@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { LogIn } from 'lucide-react'
-import AppleSignInButton from '@/components/AppleSignInButton'
 
 export default async function LoginPage() {
   const supabase = await createClient()
@@ -25,7 +24,7 @@ export default async function LoginPage() {
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
             Or{' '}
-            <a href="/auth/signup" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+            <a href="#" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
               create a new business entity
             </a>
           </p>
@@ -98,17 +97,6 @@ export default async function LoginPage() {
             >
               Sign up
             </button>
-
-            <div className="relative my-5">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-200" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white px-2 text-gray-500">Or continue with</span>
-              </div>
-            </div>
-
-            <AppleSignInButton mode="signin" />
           </div>
         </form>
       </div>

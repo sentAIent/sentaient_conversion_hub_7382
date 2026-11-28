@@ -3,7 +3,6 @@ import { Shield } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { useUIStore } from '@/store';
-import toast from 'react-hot-toast';
 
 export const EulaModal: React.FC = () => {
     const { user } = useAuth();
@@ -49,7 +48,7 @@ export const EulaModal: React.FC = () => {
 
         if (error) {
             console.error('Error accepting EULA:', error);
-            toast.error('There was a problem accepting the EULA. Please try again.');
+            alert('There was a problem accepting the EULA. Please try again.');
         } else {
             setIsVisible(false);
         }

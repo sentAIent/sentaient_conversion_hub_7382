@@ -526,3 +526,421 @@ model Report {
   reportedUser      User?    @relation("ReportedUser", fields: [reportedUserId], references: [id])
   reportedContent   Content? @relation(fields: [reportedContentId], references: [id])
 }
+
+// ==========================================
+// Nightlife Venue Operations Models
+// ==========================================
+
+model VenueDoorStats {
+  id               String   @id @default(uuid()) @db.Uuid
+  venueId          String   @unique
+  currentOccupancy Int      @default(0)
+  maxCapacity      Int      @default(320)
+  todayAdmitted    Int      @default(0)
+  updatedAt        DateTime @updatedAt
+}
+
+model DoorScanLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  venueId       String
+  passId        String
+  holderName    String
+  passType      String
+  admittedCount Int      @default(1)
+  valid         Boolean  @default(true)
+  scannedById   String?
+  createdAt     DateTime @default(now())
+
+  @@index([venueId, createdAt])
+}
+
+model ExpressDrinkOrder {
+  id                    String   @id @default(uuid()) @db.Uuid
+  orderNumber           String
+  venueId               String
+  userId                String?
+  guestName             String
+  vipStatus             Boolean  @default(false)
+  station               String
+  items                 Json
+  totalAmount           Float
+  tipAmount             Float    @default(0)
+  status                String   @default("RECEIVED") // RECEIVED, PREPARING, READY_FOR_PICKUP, COMPLETED
+  stripePaymentIntentId String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([venueId, status])
+}
+
+model TableQuorumReservation {
+  id          String   @id @default(uuid()) @db.Uuid
+  venueId     String
+  organizerId String?
+  tableName   String
+  zone        String
+  organizer   String
+  totalCost   Float
+  totalShares Int
+  sharesPaid  Int      @default(1)
+  expiresAt   DateTime
+  status      String   @default("HELD_PENDING_QUORUM") // HELD_PENDING_QUORUM, CONFIRMED, RELEASED_REFUNDED
+  members     Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([venueId, status])
+}
+
+model LostItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  itemCode    String   @unique
+  venueId     String
+  category    String
+  description String
+  zoneFound   String
+  storageBin  String
+  foundTime   String
+  status      String   @default("IN_VAULT") // IN_VAULT, CLAIM_PENDING, RETURNED
+  claim       Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([venueId, category])
+}
+
+model CoatCheckTicket {
+  id              String   @id @default(uuid()) @db.Uuid
+  ticketCode      String   @unique
+  venueId         String
+  userId          String?
+  guestName       String
+  rackLocation    String
+  itemDescription String
+  status          String   @default("CHECKED_IN") // CHECKED_IN, RETRIEVAL_REQUESTED, PICKED_UP
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([venueId, status])
+}
+
+model DJTrackRequest {
+  id                    String   @id @default(uuid()) @db.Uuid
+  venueId               String
+  userId                String?
+  guestName             String
+  trackTitle            String
+  artist                String
+  bpm                   Int
+  musicalKey            String
+  tipAmount             Float
+  status                String   @default("QUEUED") // QUEUED, ACCEPTED, PLAYED, REFUNDED
+  stripePaymentIntentId String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([venueId, status])
+}
+
+model SquadMatchProfile {
+  id            String   @id @default(uuid()) @db.Uuid
+  venueId       String
+  userId        String?
+  squadName     String
+  size          Int
+  vibeTags      Json
+  energyLevel   Int      @default(90)
+  matchedWithId String?
+  rendezvousPin String?
+  voucherCode   String?
+  status        String   @default("ACTIVE") // ACTIVE, MATCHED, REDEEMED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([venueId, status])
+}
+
+model RestroomTelemetry {
+  id                   String   @id @default(uuid()) @db.Uuid
+  venueId              String
+  zoneName             String
+  waitMinutes          Int      @default(2)
+  cleanlinessScore     Int      @default(95)
+  expressPassAvailable Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+
+  @@unique([venueId, zoneName])
+}
+
+model HangoverOrder {
+  id              String   @id @default(uuid()) @db.Uuid
+  venueId         String
+  userId          String?
+  packName        String
+  items           Json
+  totalAmount     Float
+  deliveryWindow  String
+  deliveryAddress String?
+  status          String   @default("SCHEDULED") // SCHEDULED, PREPARING, DELIVERED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, status])
+}
+
+model VenueStaffMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  venueId   String
+  userId    String?
+  name      String
+  role      String   // OWNER, MANAGER, BOUNCER, BARTENDER, DJ, COAT_CHECK
+  pinCode   String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([venueId, pinCode])
+}
+
+// ==========================================
+// Next-Gen Social, Music & B2B Yield Models
+// ==========================================
+
+model AfterpartyListing {
+  id           String   @id @default(uuid()) @db.Uuid
+  hostId       String
+  hostName     String
+  title        String
+  neighborhood String
+  musicGenre   String
+  capacity     Int      @default(40)
+  spotsLeft    Int      @default(18)
+  coverFee     Float    @default(15)
+  exactAddress String
+  doorCode     String
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+}
+
+model AfterpartyRsvp {
+  id           String   @id @default(uuid()) @db.Uuid
+  afterpartyId String   @db.Uuid
+  userId       String
+  guestName    String
+  status       String   @default("PENDING") // PENDING, APPROVED, DECLINED
+  createdAt    DateTime @default(now())
+
+  @@unique([afterpartyId, userId])
+}
+
+model SharedBarTab {
+  id              String   @id @default(uuid()) @db.Uuid
+  venueId         String
+  venueName       String
+  hostId          String
+  items           Json
+  totalAmount     Float    @default(0)
+  tipPercent      Int      @default(20)
+  autoCloseOnExit Boolean  @default(true)
+  status          String   @default("OPEN") // OPEN, CLOSED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DisposableRoll {
+  id         String   @id @default(uuid()) @db.Uuid
+  venueId    String
+  userId     String
+  shotsTaken Int      @default(0)
+  maxShots   Int      @default(12)
+  shots      Json
+  unlocksAt  DateTime
+  developed  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([venueId, userId])
+}
+
+model ResaleListing {
+  id            String   @id @default(uuid()) @db.Uuid
+  sellerId      String
+  sellerName    String
+  venueId       String
+  venueName     String
+  passType      String
+  originalPrice Float
+  askingPrice   Float
+  oldQrCode     String
+  newQrCode     String?
+  buyerId       String?
+  status        String   @default("ACTIVE") // ACTIVE, SOLD, CANCELLED
+  createdAt     DateTime @default(now())
+}
+
+model SoundboardClip {
+  id            String   @id @default(uuid()) @db.Uuid
+  venueId       String
+  userId        String
+  djHandle      String
+  trackTitle    String
+  bpm           Int
+  durationSec   Int      @default(15)
+  audioMixStatus String  @default("MIXER_SYNCED")
+  shareUrl      String
+  createdAt     DateTime @default(now())
+}
+
+model PromoterLink {
+  id               String   @id @default(uuid()) @db.Uuid
+  promoterId       String
+  venueId          String
+  venueName        String
+  referralCode     String   @unique
+  clicks           Int      @default(0)
+  checkIns         Int      @default(0)
+  commissionEarned Float    @default(0)
+  commissionRate   Float    @default(0.15)
+  createdAt        DateTime @default(now())
+}
+
+model VenueYieldRule {
+  id              String   @id @default(uuid()) @db.Uuid
+  venueId         String   @unique
+  baseCover       Float    @default(25)
+  currentCover    Float    @default(25)
+  surgeMultiplier Float    @default(1.0)
+  flashPromoActive Boolean @default(false)
+  flashPromoText  String?
+  updatedAt       DateTime @updatedAt
+}
+
+model NetworkSecurityAlert {
+  id                String   @id @default(uuid()) @db.Uuid
+  reportedByVenueId String
+  subjectName       String
+  passId            String?
+  reason            String
+  severity          String   @default("BANNED") // WARNING, BANNED
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+}
+
+model VIPTableUpsellOrder {
+  id          String   @id @default(uuid()) @db.Uuid
+  venueId     String
+  boothName   String
+  items       Json
+  totalAmount Float
+  status      String   @default("PENDING") // PENDING, DISPATCHED, DELIVERED
+  createdAt   DateTime @default(now())
+}
+
+model DaylightEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String
+  category     String   // RUN_CLUB, COFFEE_SWARM, SUPPER_CLUB, POP_UP
+  neighborhood String
+  startTime    String
+  rsvpCount    Int      @default(12)
+  perk         String
+  createdAt    DateTime @default(now())
+}
+
+// ==========================================
+// Custom Venue Perks, Loyalty, Sponsors & Patron Demand
+// ==========================================
+
+model VenuePerkConfig {
+  id                     String   @id @default(uuid()) @db.Uuid
+  venueId                String   @unique
+  linePulseRewardPts     Int      @default(50)
+  linePulseCooldownMins  Int      @default(30)
+  birthdayPerkText       String   @default("Free Champagne Sparkler + VIP Line-Skip")
+  birthdayMinCrew        Int      @default(4)
+  ddPerkText             String   @default("Free Unlimited Mocktails & Red Bulls + Priority Valet")
+  ddMinCrew              Int      @default(2)
+  silverThresholdPts     Int      @default(500)
+  silverPerkText         String   @default("10% Off Express Bar + Priority Coat Check")
+  goldThresholdPts       Int      @default(1500)
+  goldPerkText           String   @default("Free Line-Skip Before Midnight + 15% Off Bar")
+  obsidianThresholdPts   Int      @default(3000)
+  obsidianPerkText       String   @default("Permanent Zero-Cover Entry + Free Coat Check + Priority Table Holds")
+  swarmDiscountThreshold Int      @default(10)
+  swarmRewardText        String   @default("20% Off Entire Bar Tab When 10+ Friends Check In")
+  updatedAt              DateTime @updatedAt
+}
+
+model VenueLinePulse {
+  id            String   @id @default(uuid()) @db.Uuid
+  venueId       String
+  userId        String
+  waitMinutes   Int
+  coverFee      Float
+  doorVibe      String   // CHILL, STRICT, VIP_ONLY
+  rewardGranted Int      @default(50)
+  createdAt     DateTime @default(now())
+
+  @@index([venueId, createdAt])
+}
+
+model BirthdayPool {
+  id           String   @id @default(uuid()) @db.Uuid
+  venueId      String
+  hostUserId   String
+  honoreeName  String
+  targetAmount Float
+  raisedAmount Float    @default(0)
+  contributors Json
+  perkUnlocked Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model DesignatedDriverPass {
+  id               String   @id @default(uuid()) @db.Uuid
+  venueId          String
+  userId           String
+  driverName       String
+  crewSize         Int
+  mocktailsClaimed Int      @default(0)
+  perkSummary      String
+  status           String   @default("ACTIVE")
+  createdAt        DateTime @default(now())
+}
+
+model FestivalStageSet {
+  id         String   @id @default(uuid()) @db.Uuid
+  eventName  String
+  stageName  String
+  artistName String
+  startTime  String
+  endTime    String
+  attendees  Json
+  createdAt  DateTime @default(now())
+}
+
+model BrandActivation {
+  id               String   @id @default(uuid()) @db.Uuid
+  venueId          String
+  brandName        String
+  offerTitle       String
+  discountText     String
+  maxRedemptions   Int      @default(100)
+  redemptionsCount Int      @default(0)
+  minTierRequired  String   @default("ALL") // ALL, SILVER, GOLD, OBSIDIAN
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+}
+
+model PatronFeatureRequest {
+  id         String   @id @default(uuid()) @db.Uuid
+  venueId    String
+  userId     String
+  authorName String
+  category   String   // PERKS, MUSIC, BAR, DOOR, SAFETY
+  title      String
+  details    String
+  upvotes    Int      @default(1)
+  status     String   @default("OPEN") // OPEN, ADOPTED, DECLINED
+  createdAt  DateTime @default(now())
+
+  @@index([venueId, upvotes])
+}

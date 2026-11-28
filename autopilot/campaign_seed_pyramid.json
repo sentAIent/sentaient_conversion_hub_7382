@@ -1,0 +1,55 @@
+{
+  "campaign_id": "camp_pyramid_apex_launch_2026",
+  "campaign_title": "Pyramid Apex OS & 9-App Autonomous Mesh Launch",
+  "status": "READY_FOR_SYNDICATION",
+  "generated_at": 1795318100,
+  "seo_topic_clusters": [
+    {
+      "pillar": "Autonomous Profit Engines & Business AI",
+      "target_keywords": [
+        "autonomous business brain",
+        "AI profit engine",
+        "self-funding AI agents",
+        "zero-touch business operations"
+      ],
+      "primary_landing_page": "/pyramid/order",
+      "referral_code": "REF-AP-AUTONOMOUS"
+    },
+    {
+      "pillar": "Autonomous SaaS Cost Optimization & Waste Elimination",
+      "target_keywords": [
+        "SaaS waste audit",
+        "cut enterprise software spend",
+        "zombie seat license detector",
+        "automated software consolidation"
+      ],
+      "primary_landing_page": "/pyramid/order?mode=enterprise",
+      "referral_code": "REF-AP-WASTE-HUNTER"
+    },
+    {
+      "pillar": "Institutional Quant & Contango Roll Yield",
+      "target_keywords": [
+        "contango roll yield ETF",
+        "tax loss harvesting automated",
+        "delta neutral cash generation",
+        "algorithmic treasury yield"
+      ],
+      "primary_landing_page": "/pyramid/order?vertical=finance_quant",
+      "referral_code": "REF-AP-QUANT-YIELD"
+    }
+  ],
+  "remotion_video_spec": {
+    "composition": "PyramidApexTeaser",
+    "duration_seconds": 45,
+    "fps": 30,
+    "dimensions": { "width": 1080, "height": 1920 },
+    "voice_over_script": "What if your business ran completely autonomously 24/7? Meet Pyramid: the operations brain that delegates contracts to LegalEagle, video to Autopilot, and capital to Lim Quant with 99.7% profit margins. Welcome to the future of enterprise execution.",
+    "cta_url": "https://sentaient.com/pyramid/order"
+  },
+  "distribution_targets": [
+    "X / Twitter Thread Syndicate",
+    "LinkedIn Enterprise Post",
+    "YouTube Shorts & TikTok Viral Reel",
+    "Programmatic SEO Markdown Blog"
+  ]
+}

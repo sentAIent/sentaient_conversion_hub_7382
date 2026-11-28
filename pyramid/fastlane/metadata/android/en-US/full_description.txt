@@ -1,0 +1,10 @@
+Pyramid is SentAient's Autonomous AI Executive Suite and Enterprise Orchestration Engine.
+
+Key Capabilities:
+• C-Suite Multi-Agent DAG Orchestration (CEO, CFO, CTO, CLO, CMO workflows)
+• Human-in-the-Loop Policy Engine & Cryptographic Approval Gates
+• Hybrid Vector + BM25 Matrix RAG with Inline Citations
+• Statistical KPI Anomaly Detection & Monte Carlo Financial Scenario Planning
+• Automated Board Deck & Executive Briefing Generation
+• 100% Double-Entry Treasury Ledger, Tax Escrow & SHA-256 Dispute Defense Vault
+• Maya 3D Voice Concierge & Local WebGPU/ONNX Fallback

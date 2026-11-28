@@ -1,16 +1,27 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Switch, ScrollView, TouchableOpacity, ActivityIndicator, SafeAreaView, Share, Image, Modal, TextInput, Platform, Alert } from 'react-native';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
-import { gql, useMutation, useQuery } from '@apollo/client';
+import { gql, useMutation, useQuery, useLazyQuery } from '@apollo/client';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { AnimatedButton } from '../../components/AnimatedButton';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { NightRecapModal } from '../../components/NightRecapModal';
+import { SafetySuiteModal } from '../../components/SafetySuiteModal';
+import { NightlifeWalletModal } from '../../components/NightlifeWalletModal';
+import { MemoryCapsuleModal } from '../../components/MemoryCapsuleModal';
+import { GoldenWristbandModal } from '../../components/GoldenWristbandModal';
+import { LostAndFoundModal } from '../../components/LostAndFoundModal';
+import { HangoverConciergeModal } from '../../components/HangoverConciergeModal';
+import { DigitalCoatCheckModal } from '../../components/DigitalCoatCheckModal';
+import { PromoterHubModal } from '../../components/PromoterHubModal';
+import { NightOutLedgerModal } from '../../components/NightOutLedgerModal';
 import { auth, storage } from '../../utils/firebase';
 import { signOut } from 'firebase/auth';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import * as ImagePicker from 'expo-image-picker';
+import { IAP_PRODUCTS, purchaseDigitalSubscription } from '../../services/iap';
 
 const uploadPhotoToStorage = async (uri: string, userId: string): Promise<string> => {
   const response = await fetch(uri);
@@ -76,6 +87,18 @@ const DELETE_ACCOUNT = gql`
   }
 `;
 
+const EXPORT_MY_DATA = gql`
+  query ExportMyData {
+    exportMyData
+  }
+`;
+
+const VERIFY_IAP_RECEIPT = gql`
+  mutation VerifyIAPReceipt($platform: String!, $productId: String!, $receiptToken: String!) {
+    verifyIAPReceipt(platform: $platform, productId: $productId, receiptToken: $receiptToken)
+  }
+`;
+
 const COLORS = [
   { id: 'GREEN', label: 'Networking', hex: '#00E676', icon: 'briefcase' },
   { id: 'RED', label: 'Do Not Disturb', hex: '#FF1744', icon: 'remove-circle' },
@@ -93,6 +116,16 @@ export default function ProfileScreen() {
   const [showOnMap, setShowOnMap] = useState(true);
   
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [showNightRecap, setShowNightRecap] = useState(false);
+  const [showSafetySuite, setShowSafetySuite] = useState(false);
+  const [showNightlifeWallet, setShowNightlifeWallet] = useState(false);
+  const [showMemoryCapsule, setShowMemoryCapsule] = useState(false);
+  const [showGoldenWristband, setShowGoldenWristband] = useState(false);
+  const [showLostAndFound, setShowLostAndFound] = useState(false);
+  const [showHangoverConcierge, setShowHangoverConcierge] = useState(false);
+  const [showDigitalCoatCheck, setShowDigitalCoatCheck] = useState(false);
+  const [showPromoterHub, setShowPromoterHub] = useState(false);
+  const [showNightOutLedger, setShowNightOutLedger] = useState(false);
   const [editName, setEditName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -115,6 +148,44 @@ export default function ProfileScreen() {
   const [updateProfile, { loading: savingColors }] = useMutation(UPDATE_PROFILE);
   const [updatePrivacy] = useMutation(UPDATE_PRIVACY);
   const [deleteAccountMutation] = useMutation(DELETE_ACCOUNT);
+  const [verifyIAPReceiptMutation] = useMutation(VERIFY_IAP_RECEIPT);
+  const [fetchExportMyData] = useLazyQuery(EXPORT_MY_DATA, { fetchPolicy: 'network-only' });
+
+  const handleExportMyData = async () => {
+    try {
+      const res = await fetchExportMyData();
+      const jsonExport = res.data?.exportMyData;
+      if (jsonExport) {
+        await Share.share({
+          title: 'Icebreaker GDPR Data Export',
+          message: jsonExport,
+        });
+      }
+    } catch {
+      Alert.alert('Export Failed', 'Unable to export your data right now.');
+    }
+  };
+
+  const handleUpgradePro = async () => {
+    try {
+      const receipt = await purchaseDigitalSubscription(IAP_PRODUCTS.PRO_MONTHLY);
+      if (receipt.success && receipt.receiptToken) {
+        await verifyIAPReceiptMutation({
+          variables: {
+            platform: receipt.platform,
+            productId: receipt.productId,
+            receiptToken: receipt.receiptToken,
+          },
+        });
+        await refetch();
+        Alert.alert('Icebreaker Pro Active', 'Your StoreKit / Play Billing subscription is now active.');
+      } else {
+        Alert.alert('Subscription Store', 'Complete purchase via native App Store / Play Store.');
+      }
+    } catch {
+      Alert.alert('Purchase Error', 'Could not verify in-app purchase at this time.');
+    }
+  };
 
   const handlePickImage = async () => {
     if (!auth.currentUser) return;
@@ -173,9 +244,9 @@ export default function ProfileScreen() {
   const handleShare = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      const code = meData?.me?.referralCode || '';
+      const code = meData?.me?.referralCode || 'ICE';
       await Share.share({
-        message: `Join me on Icebreaker! Use my invite code: ${code}\n\nicebreaker://referral/${code}`,
+        message: `🔥 Join my network on Icebreaker! Use my invite code [${code}] to get 7 days of Pro Status & unlock local venue discounts:\n\nhttps://sentaient.com/icebreaker?code=${code}`,
       });
     } catch (error: any) {
       console.error(error.message);
@@ -331,6 +402,130 @@ export default function ProfileScreen() {
           </AnimatedButton>
         </View>
 
+        {/* Elite Nightlife Hub Actions */}
+        <View style={styles.eliteActionsRow}>
+          <TouchableOpacity 
+            style={styles.recapActionBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowNightRecap(true);
+            }}
+          >
+            <Ionicons name="stats-chart" size={16} color="#00ffcc" />
+            <Text style={styles.recapActionText}>Weekend Recap</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.safetyActionBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowSafetySuite(true);
+            }}
+          >
+            <Ionicons name="shield-checkmark" size={16} color="#ff9100" />
+            <Text style={styles.safetyActionText}>Safety Suite</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Nightlife Wallet & Sunday Memory Capsule */}
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity 
+            style={[styles.recapActionBtn, { borderColor: 'rgba(255, 215, 0, 0.4)', backgroundColor: 'rgba(255, 215, 0, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowNightlifeWallet(true);
+            }}
+          >
+            <Ionicons name="wallet" size={16} color="#FFD700" />
+            <Text style={[styles.recapActionText, { color: '#FFD700' }]}>Wallet ($42.50)</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.safetyActionBtn, { borderColor: 'rgba(168, 85, 247, 0.4)', backgroundColor: 'rgba(168, 85, 247, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowMemoryCapsule(true);
+            }}
+          >
+            <Ionicons name="camera" size={16} color="#a855f7" />
+            <Text style={[styles.safetyActionText, { color: '#d8b4fe' }]}>Memory Capsule</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* District Passes & Lost Item Claims */}
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity 
+            style={[styles.recapActionBtn, { borderColor: 'rgba(255, 215, 0, 0.4)', backgroundColor: 'rgba(255, 215, 0, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowGoldenWristband(true);
+            }}
+          >
+            <Ionicons name="sparkles" size={16} color="#FFD700" />
+            <Text style={[styles.recapActionText, { color: '#FFD700' }]}>Golden Wristband</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.safetyActionBtn, { borderColor: 'rgba(0, 255, 204, 0.4)', backgroundColor: 'rgba(0, 255, 204, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowLostAndFound(true);
+            }}
+          >
+            <Ionicons name="search" size={16} color="#00ffcc" />
+            <Text style={[styles.safetyActionText, { color: '#00ffcc' }]}>Lost & Found</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Hangover Concierge & Coat Check */}
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity 
+            style={[styles.recapActionBtn, { borderColor: 'rgba(255, 145, 0, 0.4)', backgroundColor: 'rgba(255, 145, 0, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowHangoverConcierge(true);
+            }}
+          >
+            <Ionicons name="sunny" size={16} color="#ff9100" />
+            <Text style={[styles.recapActionText, { color: '#ff9100' }]}>Hangover Cure</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.safetyActionBtn, { borderColor: 'rgba(0, 255, 204, 0.4)', backgroundColor: 'rgba(0, 255, 204, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowDigitalCoatCheck(true);
+            }}
+          >
+            <Ionicons name="pricetag" size={16} color="#00ffcc" />
+            <Text style={[styles.safetyActionText, { color: '#00ffcc' }]}>My Coat Ticket</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity 
+            style={[styles.recapActionBtn, { borderColor: 'rgba(251, 191, 36, 0.5)', backgroundColor: 'rgba(251, 191, 36, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowPromoterHub(true);
+            }}
+          >
+            <Ionicons name="trophy" size={16} color="#fbbf24" />
+            <Text style={[styles.recapActionText, { color: '#fbbf24' }]}>Promoter Rev-Share (15%)</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.safetyActionBtn, { borderColor: 'rgba(0, 255, 204, 0.5)', backgroundColor: 'rgba(0, 255, 204, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowNightOutLedger(true);
+            }}
+          >
+            <Ionicons name="receipt" size={16} color="#00ffcc" />
+            <Text style={[styles.safetyActionText, { color: '#00ffcc' }]}>Expense Ledger & NFC</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Tier & Gamification */}
         {me && (
           <BlurView intensity={20} tint="dark" style={styles.gamificationSection}>
@@ -441,6 +636,16 @@ export default function ProfileScreen() {
 
         {/* Account Management */}
         <BlurView intensity={20} tint="dark" style={[styles.section, { marginTop: 20 }]}>
+          <TouchableOpacity style={styles.row} onPress={handleUpgradePro}>
+            <Text style={[styles.label, { color: '#fbbf24', fontWeight: 'bold' }]}>Upgrade Pro (StoreKit / Play Billing)</Text>
+            <Ionicons name="sparkles-outline" size={24} color="#fbbf24" />
+          </TouchableOpacity>
+          <View style={{ height: 20 }} />
+          <TouchableOpacity style={styles.row} onPress={handleExportMyData}>
+            <Text style={[styles.label, { color: '#00D2FF', fontWeight: 'bold' }]}>Download My Data (GDPR)</Text>
+            <Ionicons name="download-outline" size={24} color="#00D2FF" />
+          </TouchableOpacity>
+          <View style={{ height: 20 }} />
           <TouchableOpacity style={styles.row} onPress={handleSignOut}>
             <Text style={[styles.label, { color: '#ff3b30', fontWeight: 'bold' }]}>Sign Out</Text>
             <Ionicons name="log-out-outline" size={24} color="#ff3b30" />
@@ -548,12 +753,111 @@ export default function ProfileScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      <NightRecapModal 
+        visible={showNightRecap} 
+        onClose={() => setShowNightRecap(false)}
+        recapData={{
+          userName: me?.name || 'Alex',
+          venuesHit: 3,
+          swarmsUnlocked: 2,
+          moneySaved: 48,
+          connectionsMade: 4,
+          topVibe: 'Deep House & Rooftops 🔥',
+          archetype: 'SWARM COMMANDER ⚡',
+          inviteCode: me?.referralCode || 'ICEVIP',
+        }}
+      />
+
+      <SafetySuiteModal 
+        visible={showSafetySuite} 
+        onClose={() => setShowSafetySuite(false)} 
+      />
+
+      <NightlifeWalletModal 
+        visible={showNightlifeWallet} 
+        onClose={() => setShowNightlifeWallet(false)} 
+      />
+
+      <MemoryCapsuleModal 
+        visible={showMemoryCapsule} 
+        onClose={() => setShowMemoryCapsule(false)} 
+      />
+
+      <GoldenWristbandModal
+        visible={showGoldenWristband}
+        onClose={() => setShowGoldenWristband(false)}
+      />
+
+      <PromoterHubModal
+        visible={showPromoterHub}
+        onClose={() => setShowPromoterHub(false)}
+      />
+
+      <NightOutLedgerModal
+        visible={showNightOutLedger}
+        onClose={() => setShowNightOutLedger(false)}
+      />
+
+      <LostAndFoundModal
+        visible={showLostAndFound}
+        onClose={() => setShowLostAndFound(false)}
+      />
+
+      <HangoverConciergeModal
+        visible={showHangoverConcierge}
+        onClose={() => setShowHangoverConcierge(false)}
+      />
+
+      <DigitalCoatCheckModal
+        visible={showDigitalCoatCheck}
+        onClose={() => setShowDigitalCoatCheck(false)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0f0f13' },
+  eliteActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 20,
+  },
+  recapActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 255, 204, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 255, 204, 0.35)',
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 6,
+  },
+  recapActionText: {
+    color: '#00ffcc',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  safetyActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 145, 0, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 145, 0, 0.35)',
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 6,
+  },
+  safetyActionText: {
+    color: '#ff9100',
+    fontSize: 13,
+    fontWeight: '800',
+  },
   topHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 15 },
   headerUsername: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
   headerIcon: { padding: 5 },

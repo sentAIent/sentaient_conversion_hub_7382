@@ -5,7 +5,7 @@ import KanbanBoard from '../components/KanbanBoard';
 import ComplianceAlerts from '../components/ComplianceAlerts';
 import CodeAuditModal from '../components/CodeAuditModal';
 import ReportGeneratorModal from '../components/ReportGeneratorModal';
-import { ShieldCheck, Settings, GitBranch, Search, FileText } from 'lucide-react';
+import { ShieldCheck, Settings, Github, Search, FileText } from 'lucide-react';
 
 export default function ComplianceBoard() {
   const { user } = useAuth();
@@ -179,7 +179,7 @@ export default function ComplianceBoard() {
               onClick={() => setShowAuditModal(true)}
               style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1rem' }}
             >
-              <GitBranch size={16} /> Scan Code (GitNexus)
+              <Github size={16} /> Scan Code (GitNexus)
             </button>
             <button 
               className="glass-button" 

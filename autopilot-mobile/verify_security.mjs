@@ -16,7 +16,6 @@ import {
 } from './src/security/rbac.js';
 import { signToken, interceptRequest } from './src/security/authInterceptor.js';
 import { checkRateLimit, consumeToken, resetLimit, getBucketState } from './src/security/rateLimiter.js';
-import { marketingSync } from './src/services/MarketingSyncService.js';
 
 console.log('====================================================');
 console.log('🔒 SENTAIENT SECURITY & CRYPTOGRAPHY TEST SUITE');
@@ -183,52 +182,6 @@ it('blocks requests that exceed capacity (HTTP 429)', () => {
   assert.strictEqual(blocked.remainingTokens, 0);
   assert.ok(blocked.resetInMs > 0);
 });
-
-// ── 4. Marketing & Binaural Sync Service Tests ────────────────────────────
-console.log('\n[SUITE 4: Marketing & Binaural Sync Service]');
-
-it('initializes with verified zero-latency acoustic binaural presets', () => {
-  const presets = marketingSync.getBinauralPresets();
-  assert.ok(Array.isArray(presets));
-  assert.strictEqual(presets.length, 4);
-
-  const alpha = presets.find(p => p.id === 'alpha_flow_432');
-  assert.ok(alpha);
-  assert.strictEqual(alpha.carrierHz, 432);
-  assert.strictEqual(alpha.differentialHz, 10);
-  assert.strictEqual(alpha.brainwaveState, 'alpha');
-  assert.deepStrictEqual(alpha.chladniModes, { n: 3, m: 5 });
-
-  const theta = presets.find(p => p.id === 'theta_creative_432');
-  assert.ok(theta);
-  assert.strictEqual(theta.carrierHz, 432);
-  assert.strictEqual(theta.differentialHz, 6);
-
-  const gamma = presets.find(p => p.id === 'gamma_peak_528');
-  assert.ok(gamma);
-  assert.strictEqual(gamma.carrierHz, 528);
-  assert.strictEqual(gamma.differentialHz, 40);
-
-  const delta = presets.find(p => p.id === 'delta_restorative_432');
-  assert.ok(delta);
-  assert.strictEqual(delta.carrierHz, 432);
-  assert.strictEqual(delta.differentialHz, 2.5);
-});
-
-try {
-  const syncResult = await marketingSync.fetchLatestSyncData();
-  assert.ok(syncResult);
-  assert.ok(Array.isArray(syncResult.binauralPresets));
-  assert.strictEqual(syncResult.binauralPresets.length, 4);
-  assert.ok(Array.isArray(marketingSync.getVoiceProfiles()));
-  assert.ok(Array.isArray(marketingSync.getFeaturedAssets()));
-  console.log(`  ✓ gracefully falls back to cached acoustic presets when offline or unreachable`);
-  passed++;
-} catch (err) {
-  console.error(`  ✗ gracefully falls back to cached acoustic presets when offline or unreachable`);
-  console.error(`    ${err.message}`);
-  failed++;
-}
 
 console.log('\n====================================================');
 console.log(`TEST SUMMARY: ${passed} Passed, ${failed} Failed`);

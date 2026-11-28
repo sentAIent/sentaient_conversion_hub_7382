@@ -1,15 +1,20 @@
 'use client';
 
-import React from 'react';
-import InstitutionalTokenStudio from '@/components/InstitutionalTokenStudio';
+import React, { useState } from 'react';
 
 export default function CryptoCreatorPage() {
-  return <InstitutionalTokenStudio />;
-}
+  const [network, setNetwork] = useState('Ethereum');
+  const [mode, setMode] = useState('Basic');
+  const [tokenName, setTokenName] = useState('');
+  const [tokenSymbol, setTokenSymbol] = useState('');
+  const [supply, setSupply] = useState('1000000');
+  
+  const handleDeploy = () => {
+    alert(`Deploying ${tokenName} (${tokenSymbol}) to ${network} in ${mode} mode...`);
+    // Will integrate with web3 providers here
+  };
 
-function LegacyCryptoCreator() {
-  return null;
-  /*
+  return (
     <div className="min-h-screen bg-gray-900 text-white p-10 font-sans">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl font-bold mb-4">Cryptocurrency Creator</h1>
@@ -97,5 +102,4 @@ function LegacyCryptoCreator() {
       </div>
     </div>
   );
-  */
 }

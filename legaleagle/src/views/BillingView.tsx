@@ -1,17 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useUIStore } from '../store/uiStore';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { CreditCard, Check, Shield, Zap, Building2, Lock } from 'lucide-react';
 
 export const BillingView: React.FC = () => {
-    const navigate = useNavigate();
-    const setActiveTab = useUIStore(s => s.setActiveTab);
-    const handleNavigateTab = (tab: string) => {
-        setActiveTab(tab);
-        navigate('/');
-    };
     const [selectedTier, setSelectedTier] = useState<string | null>(null);
     const [isCheckingOut, setIsCheckingOut] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
@@ -30,7 +22,7 @@ export const BillingView: React.FC = () => {
             <div className="flex h-screen bg-gray-50">
                 <Sidebar 
                     activeTab="billing"
-                    setActiveTab={handleNavigateTab}
+                    setActiveTab={() => {}}
                     analysisComplete={false}
                     score={0}
                     currentTheme={THEMES.light}
@@ -51,7 +43,8 @@ export const BillingView: React.FC = () => {
                         </p>
                         <button 
                             onClick={() => {
-                                handleNavigateTab('editor');
+                                setIsSuccess(false);
+                                setSelectedTier(null);
                             }}
                             className="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors"
                         >
@@ -68,7 +61,7 @@ export const BillingView: React.FC = () => {
             <div className="flex h-screen bg-gray-50">
                 <Sidebar 
                     activeTab="billing"
-                    setActiveTab={handleNavigateTab}
+                    setActiveTab={() => {}}
                     analysisComplete={false}
                     score={0}
                     currentTheme={THEMES.light}
@@ -172,7 +165,7 @@ export const BillingView: React.FC = () => {
         <div className="flex h-screen bg-gray-50">
             <Sidebar 
                 activeTab="billing"
-                setActiveTab={handleNavigateTab}
+                setActiveTab={() => {}}
                 analysisComplete={false}
                 score={0}
                 currentTheme={THEMES.light}

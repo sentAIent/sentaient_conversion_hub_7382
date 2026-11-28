@@ -1,0 +1,237 @@
+{
+  "generated_at": 1795883487.847465,
+  "total_entries": 21,
+  "entries": [
+    {
+      "entry_id": "INIT-001",
+      "timestamp": 1794108861.2242181,
+      "reference_order_id": "PORTFOLIO-SEED",
+      "app_id": "finance_app",
+      "debit_account": "Asset:Cash_Operating",
+      "credit_account": "Equity:Founder_Capital",
+      "amount_cents": 5000000,
+      "description": "Initial SentAient Treasury seed",
+      "entry_hash": "6311aa573f8098db"
+    },
+    {
+      "entry_id": "ORD-LE-101",
+      "timestamp": 1794713661.2242181,
+      "reference_order_id": "LE-9941",
+      "app_id": "legaleagle",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:Legal_Retainers",
+      "amount_cents": 240000,
+      "description": "Enterprise MSA redline deliverable",
+      "entry_hash": "a2f490443dec623a"
+    },
+    {
+      "entry_id": "ORD-AP-202",
+      "timestamp": 1794886461.2242181,
+      "reference_order_id": "AP-3829",
+      "app_id": "autopilot",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:Marketing_SaaS",
+      "amount_cents": 185000,
+      "description": "Autopilot Remotion video cluster package",
+      "entry_hash": "7f31318a518fa258"
+    },
+    {
+      "entry_id": "ORD-LQ-303",
+      "timestamp": 1795059261.2242181,
+      "reference_order_id": "LQ-1102",
+      "app_id": "lim_clone",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:Quant_Performance",
+      "amount_cents": 420000,
+      "description": "Contango roll yield performance fee",
+      "entry_hash": "3da1f58fce4d0376"
+    },
+    {
+      "entry_id": "ORD-IB-404",
+      "timestamp": 1795145661.2242181,
+      "reference_order_id": "IB-5521",
+      "app_id": "icebreaker",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:Sales_Concierge",
+      "amount_cents": 150000,
+      "description": "Maya 3D avatar B2B qualification seat",
+      "entry_hash": "9bc27f169c35ea19"
+    },
+    {
+      "entry_id": "ORD-MW-505",
+      "timestamp": 1795232061.2242181,
+      "reference_order_id": "MW-8820",
+      "app_id": "mindwave",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:Wellness_Subscriptions",
+      "amount_cents": 95000,
+      "description": "Cymatics neuroacoustic enterprise license",
+      "entry_hash": "828db97572b8cb55"
+    },
+    {
+      "entry_id": "REV-1795318473460",
+      "timestamp": 1795318473.460024,
+      "reference_order_id": "cs_legal_compliance_1795318461_ec17bc8a",
+      "app_id": "pyramid_mesh",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:PYRAMID_MESH",
+      "amount_cents": 68000,
+      "description": "Automated fulfillment for Startup Fortress & Launch Suite",
+      "entry_hash": "9407b0016c315c93"
+    },
+    {
+      "entry_id": "EXP-1795318473461",
+      "timestamp": 1795318473.461122,
+      "reference_order_id": "cs_legal_compliance_1795318461_ec17bc8a",
+      "app_id": "pyramid_mesh",
+      "debit_account": "Expense:Compute_LLM",
+      "credit_account": "Asset:Cash_Stripe",
+      "amount_cents": 204,
+      "description": "Incurred compute for gpt-4o-mini",
+      "entry_hash": "32a63ebe70750b29"
+    },
+    {
+      "entry_id": "TAX-1795318473519",
+      "timestamp": 1795318473.519545,
+      "reference_order_id": "cs_legal_compliance_1795318461_ec17bc8a",
+      "app_id": "pyramid_vault",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Liability:Tax_Escrow_Reserve",
+      "amount_cents": 16949,
+      "description": "Automated 25% tax escrow allocation",
+      "entry_hash": "acf0925e2dde0ba6"
+    },
+    {
+      "entry_id": "DIV-1795318473519",
+      "timestamp": 1795318473.5195909,
+      "reference_order_id": "MILESTONE-DIST",
+      "app_id": "pyramid_vault",
+      "debit_account": "Equity:Dividends_Paid",
+      "credit_account": "Asset:Cash_Bank",
+      "amount_cents": 33898,
+      "description": "Milestone dividend disbursed to Founder Liquidity Vault",
+      "entry_hash": "ab3f807771e067bb"
+    },
+    {
+      "entry_id": "REV-1795478282519",
+      "timestamp": 1795478282.519895,
+      "reference_order_id": "web_order_1795478274_9b06c4",
+      "app_id": "legal_compliance",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:LEGAL_COMPLIANCE",
+      "amount_cents": 15000,
+      "description": "Audit NDA",
+      "entry_hash": "3b0f8d819b6c1749"
+    },
+    {
+      "entry_id": "REV-1795478340112",
+      "timestamp": 1795478340.112351,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:LEGALEAGLE",
+      "amount_cents": 25000,
+      "description": "NDA rapid redline",
+      "entry_hash": "aa057f369270f2aa"
+    },
+    {
+      "entry_id": "EXP-1795478340113",
+      "timestamp": 1795478340.1137621,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Expense:Compute_LLM",
+      "credit_account": "Asset:Cash_Stripe",
+      "amount_cents": 45,
+      "description": "Incurred compute for gpt-4o-mini",
+      "entry_hash": "cb68c2875e694f8c"
+    },
+    {
+      "entry_id": "REV-1795478392250",
+      "timestamp": 1795478392.250301,
+      "reference_order_id": "web_order_1795478383_de49da",
+      "app_id": "academic_studio",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:ACADEMIC_STUDIO",
+      "amount_cents": 5000,
+      "description": "Organic Chemistry Synthesis Flashcards",
+      "entry_hash": "bcb180338f1a66aa"
+    },
+    {
+      "entry_id": "REV-1795478513738",
+      "timestamp": 1795478513.738369,
+      "reference_order_id": "web_order_1795478508_de49da",
+      "app_id": "academic_studio",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:ACADEMIC_STUDIO",
+      "amount_cents": 5000,
+      "description": "Organic Chemistry Synthesis Flashcards",
+      "entry_hash": "1276f2af4bd14a77"
+    },
+    {
+      "entry_id": "REV-1795478570271",
+      "timestamp": 1795478570.271421,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:LEGALEAGLE",
+      "amount_cents": 25000,
+      "description": "NDA rapid redline",
+      "entry_hash": "90c1f1bd0b052fb5"
+    },
+    {
+      "entry_id": "EXP-1795478570272",
+      "timestamp": 1795478570.272046,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Expense:Compute_LLM",
+      "credit_account": "Asset:Cash_Stripe",
+      "amount_cents": 45,
+      "description": "Incurred compute for gpt-4o-mini",
+      "entry_hash": "870a7f7645ed1104"
+    },
+    {
+      "entry_id": "REV-1795478599874",
+      "timestamp": 1795478599.874704,
+      "reference_order_id": "web_order_1795478598_de49da",
+      "app_id": "academic_studio",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:ACADEMIC_STUDIO",
+      "amount_cents": 5000,
+      "description": "Organic Chemistry Synthesis Flashcards",
+      "entry_hash": "933c6187d137840f"
+    },
+    {
+      "entry_id": "REV-1795883458837",
+      "timestamp": 1795883458.8379781,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:LEGALEAGLE",
+      "amount_cents": 25000,
+      "description": "NDA rapid redline",
+      "entry_hash": "e1ba2fba6196dc66"
+    },
+    {
+      "entry_id": "EXP-1795883458842",
+      "timestamp": 1795883458.842216,
+      "reference_order_id": "ORD-TEST-1",
+      "app_id": "legaleagle",
+      "debit_account": "Expense:Compute_LLM",
+      "credit_account": "Asset:Cash_Stripe",
+      "amount_cents": 45,
+      "description": "Incurred compute for gpt-4o-mini",
+      "entry_hash": "74b2427a29be7516"
+    },
+    {
+      "entry_id": "REV-1795883487846",
+      "timestamp": 1795883487.846594,
+      "reference_order_id": "web_order_1795883483_de49da",
+      "app_id": "academic_studio",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:ACADEMIC_STUDIO",
+      "amount_cents": 5000,
+      "description": "Organic Chemistry Synthesis Flashcards",
+      "entry_hash": "ab955880b0f91ecb"
+    }
+  ]
+}

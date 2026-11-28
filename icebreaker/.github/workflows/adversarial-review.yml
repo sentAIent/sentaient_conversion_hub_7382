@@ -1,0 +1,23 @@
+name: Adversarial Dual-Model & Zero-Mock Gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  zero-mock-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Zero TODOs or Mock Constants in Backend
+        run: |
+          ! grep -rn "MOCK_" icebreaker/backend/src/
+          ! grep -rn "TODO" icebreaker/backend/src/ icebreaker/mobile/src/
+      - name: Typecheck & Test Backend
+        run: cd icebreaker/backend && npm ci && npx prisma generate && npx tsc --noEmit && npx jest --forceExit
+      - name: Typecheck & Test Mobile
+        run: cd icebreaker/mobile && npm ci && npx tsc --noEmit && npm test

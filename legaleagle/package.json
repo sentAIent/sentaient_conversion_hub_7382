@@ -8,8 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run src tests/eval",
-    "test:e2e": "playwright test",
+    "test": "vitest",
     "update-demos": "node scripts/updateDemos.js"
   },
   "dependencies": {

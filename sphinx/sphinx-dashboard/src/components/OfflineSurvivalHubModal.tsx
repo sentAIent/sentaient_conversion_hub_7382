@@ -2,15 +2,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   BookOpen, Search, X, AlertTriangle, Copy, Check, Star, Download,
-  Wifi, WifiOff, HardDrive, ShieldCheck, Lock, RefreshCw, Trash2, ArrowUpRight,
-  Map, Radio, Compass, Shield
+  Wifi, WifiOff, HardDrive, ShieldCheck, Lock, RefreshCw, Trash2, ArrowUpRight
 } from 'lucide-react';
 import {
   SurvivalArticle, SURVIVAL_CATEGORIES, SURVIVAL_ARTICLES
 } from '../lib/survival/survivalData';
 import { offlineStorage, StorageStats } from '../lib/survival/offlineStorageEngine';
 import { OfflineGisCacheEngine, GisCacheSummary, CRITICAL_GEOJSON_TARGETS } from '../lib/survival/offlineGisCacheEngine';
-import { OfflineMapPackEngine, TacticalMapPack, OfflinePackSummary } from '../lib/survival/offlineMapPackEngine';
 
 interface OfflineSurvivalHubModalProps {
   isOpen: boolean;
@@ -57,11 +55,6 @@ export function OfflineSurvivalHubModal({
   const [gisProgress, setGisProgress] = useState(0);
   const [currentGisLayerName, setCurrentGisLayerName] = useState<string>('');
 
-  // Tactical Map Packs & Field Mode state
-  const [mapPacks, setMapPacks] = useState<TacticalMapPack[]>([]);
-  const [packSummary, setPackSummary] = useState<OfflinePackSummary | null>(null);
-  const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
-
   const isPremium = currentTier === 'pro' || currentTier === 'sovereign';
 
   // Monitor network status
@@ -88,31 +81,7 @@ export function OfflineSurvivalHubModal({
     offlineStorage.getStorageStats().then(setStorageStats);
     offlineStorage.getBookmarks().then(setBookmarks);
     OfflineGisCacheEngine.getCacheSummary().then(setGisCacheSummary);
-    setMapPacks(OfflineMapPackEngine.getMapPacks());
-    setPackSummary(OfflineMapPackEngine.getStats());
   }, [isOpen]);
-
-  const refreshPacks = () => {
-    setMapPacks(OfflineMapPackEngine.getMapPacks());
-    setPackSummary(OfflineMapPackEngine.getStats());
-  };
-
-  const handleToggleFieldMode = () => {
-    OfflineMapPackEngine.toggleFieldMode();
-    refreshPacks();
-  };
-
-  const handleDownloadPack = async (packId: string) => {
-    setDownloadingPackId(packId);
-    await OfflineMapPackEngine.cacheMapPack(packId);
-    setDownloadingPackId(null);
-    refreshPacks();
-  };
-
-  const handleDeletePack = (packId: string) => {
-    OfflineMapPackEngine.deleteMapPack(packId);
-    refreshPacks();
-  };
 
   const handleDownloadGisCache = async () => {
     if (!isPremium) {
@@ -607,160 +576,6 @@ export function OfflineSurvivalHubModal({
                       <span>Clear GIS</span>
                     </button>
                   )}
-                </div>
-              </div>
-
-              {/* TACTICAL FIELD MODE & AIR-GAPPED VECTOR MAP PACKS */}
-              <div className="bg-neutral-900/60 border border-amber-500/30 rounded-xl p-4 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400">
-                      <Shield size={20} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <span>Regional Tactical Map Packs (Air-Gapped)</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600/50 font-mono">
-                          OFFLINE BUNDLES
-                        </span>
-                      </h4>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        High-density vector topologies, infrastructure grids, water points, and evacuation routes cached locally.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Field Mode Master Toggle */}
-                  <button
-                    type="button"
-                    data-testid="btn-toggle-field-mode"
-                    onClick={handleToggleFieldMode}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition-all ${
-                      packSummary?.fieldModeActive
-                        ? 'bg-amber-500 text-black border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)] font-mono animate-pulse'
-                        : 'bg-black/60 text-gray-300 border-white/10 hover:border-amber-500/50'
-                    }`}
-                  >
-                    <Radio size={14} className={packSummary?.fieldModeActive ? 'animate-spin' : ''} />
-                    <span>{packSummary?.fieldModeActive ? 'FIELD MODE: ARMED (AIR-GAP)' : 'ENABLE FIELD MODE'}</span>
-                  </button>
-                </div>
-
-                {/* Summary Metrics Chips */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                  <div className="bg-black/40 p-2.5 rounded-lg border border-white/5">
-                    <div className="text-[10px] text-gray-400">PACKS CACHED</div>
-                    <div className="text-emerald-400 font-bold text-sm mt-0.5">
-                      {packSummary?.cachedPacksCount ?? 0} / {packSummary?.totalPacksAvailable ?? 6}
-                    </div>
-                  </div>
-                  <div className="bg-black/40 p-2.5 rounded-lg border border-white/5">
-                    <div className="text-[10px] text-gray-400">CACHED VOLUME</div>
-                    <div className="text-cyan-400 font-bold text-sm mt-0.5">
-                      {packSummary?.totalCachedBytesFormatted ?? '0 MB'}
-                    </div>
-                  </div>
-                  <div className="bg-black/40 p-2.5 rounded-lg border border-white/5">
-                    <div className="text-[10px] text-gray-400">CONNECTIVITY</div>
-                    <div className={`font-bold text-sm mt-0.5 ${packSummary?.fieldModeActive ? 'text-amber-400' : 'text-emerald-400'}`}>
-                      {packSummary?.fieldModeActive ? 'AIR-GAPPED' : 'NETWORK-LINKED'}
-                    </div>
-                  </div>
-                  <div className="bg-black/40 p-2.5 rounded-lg border border-white/5">
-                    <div className="text-[10px] text-gray-400">OFFLINE VECTOR READY</div>
-                    <div className="text-white font-bold text-sm mt-0.5">
-                      {packSummary?.offlineVectorLayersReady ? 'YES (LOCAL)' : 'INCOMPLETE'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Regional Map Packs Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  {mapPacks.map(pack => (
-                    <div
-                      key={pack.id}
-                      className={`p-3 rounded-xl border transition-all ${
-                        pack.status === 'cached'
-                          ? 'bg-black/60 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.1)]'
-                          : 'bg-black/40 border-white/5 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-xs text-white">{pack.name}</span>
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-mono">
-                              {pack.region}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-2 font-mono">
-                            <span>{pack.sizeFormatted}</span>
-                            <span>•</span>
-                            <span>{pack.featuresCount.toLocaleString()} vector elements</span>
-                          </div>
-                        </div>
-
-                        {/* Status Badge */}
-                        <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                            pack.status === 'cached'
-                              ? 'bg-emerald-950 text-emerald-300 border-emerald-500/60'
-                              : 'bg-neutral-900 text-gray-400 border-gray-700'
-                          }`}
-                        >
-                          {pack.status === 'cached' ? 'CACHED' : 'NOT DOWNLOADED'}
-                        </span>
-                      </div>
-
-                      {/* Included Layers Chips */}
-                      <div className="flex flex-wrap gap-1 mt-2.5">
-                        {pack.layersIncluded.map((layer, idx) => (
-                          <span key={idx} className="text-[9px] bg-neutral-900 text-gray-300 px-1.5 py-0.5 rounded border border-white/5">
-                            {layer}
-                          </span>
-                        ))}
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-white/5">
-                        <span className="text-[9px] text-gray-500 font-mono truncate max-w-[150px]">
-                          SHA: {pack.checksumSha256.substring(0, 10)}...
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                          {pack.status === 'cached' ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeletePack(pack.id)}
-                              className="text-[10px] px-2.5 py-1 rounded-lg bg-red-950/40 hover:bg-red-950 text-red-300 border border-red-800/40 hover:border-red-600 transition-colors flex items-center gap-1"
-                            >
-                              <Trash2 size={11} />
-                              <span>Purge</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadPack(pack.id)}
-                              disabled={downloadingPackId === pack.id}
-                              className="text-[10px] px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center gap-1 transition-all disabled:opacity-50"
-                            >
-                              {downloadingPackId === pack.id ? (
-                                <>
-                                  <RefreshCw size={11} className="animate-spin" />
-                                  <span>Downloading...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Download size={11} />
-                                  <span>Cache Pack</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
 

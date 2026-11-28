@@ -1,8 +1,11 @@
 "use client";
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
+import { FootTrafficROIDashboard } from '@/components/FootTrafficROIDashboard';
+import { getPortalDirection, PortalLocale } from '@/lib/i18n';
 
 const MY_BOUNTIES_QUERY = gql`
   query MyBounties {
@@ -19,6 +22,7 @@ const MY_BOUNTIES_QUERY = gql`
 `;
 
 export default function DashboardOverview() {
+  const [locale, setLocale] = useState<PortalLocale>('en');
   const { data, loading, error } = useQuery<any>(MY_BOUNTIES_QUERY);
 
   const activeBounties = data?.myBounties?.filter((b: any) => b.isActive).length || 0;
@@ -31,8 +35,24 @@ export default function DashboardOverview() {
   const formattedSales = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(storefrontSales / 100);
 
   return (
-    <div className="p-8">
-      <h1 className="text-3xl font-bold mb-8">Dashboard</h1>
+    <div className="p-8" dir={getPortalDirection(locale)}>
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <label className="text-xs text-white/60 flex items-center gap-2">
+          <span>Locale</span>
+          <select
+            aria-label="Select portal language"
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as PortalLocale)}
+            className="bg-black/60 border border-white/20 rounded-lg px-2 py-1 text-white"
+          >
+            <option value="en">EN</option>
+            <option value="es">ES</option>
+            <option value="fr">FR</option>
+            <option value="ar">AR (RTL)</option>
+          </select>
+        </label>
+      </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="glass rounded-2xl p-6">
@@ -106,6 +126,8 @@ export default function DashboardOverview() {
           </Link>
         </div>
       </div>
+
+      <FootTrafficROIDashboard venueId="1" />
     </div>
   );
 }

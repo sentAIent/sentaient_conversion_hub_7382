@@ -1,4 +1,0 @@
-[build]
-  command = "exit 0"
-  publish = "web"
-  ignore = "exit 0" # Guaranteed zero Netlify build credit consumption

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MFASetup } from "@/components/MFASetup";
-import DeleteAccount from "@/components/DeleteAccount";
+import { Sidebar } from "@/components/Sidebar";
 
 export default function CompliancePage() {
   const [loading, setLoading] = useState(false);
@@ -32,15 +31,12 @@ export default function CompliancePage() {
   };
 
   return (
-    <div className="space-y-6 pb-20">
-      <div>
-        <h1 className="text-3xl font-bold mb-2 bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
+    <div className="flex min-h-screen bg-slate-950 text-slate-200">
+      <Sidebar />
+      <main className="flex-1 p-8 overflow-y-auto">
+        <h1 className="text-3xl font-bold mb-8 bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
           Compliance & Security
         </h1>
-        <p className="text-gray-400 text-sm">
-          Manage data portability, cryptographic authentication, and account privacy rights.
-        </p>
-      </div>
 
         <div className="max-w-4xl space-y-6">
           {/* GDPR / CCPA Export Card */}
@@ -64,12 +60,15 @@ export default function CompliancePage() {
             <p className="text-slate-400 mb-6 text-sm">
               Secure your account by requiring an authenticator app code during sign-in.
             </p>
-            <MFASetup />
+            <button
+              onClick={() => alert("MFA Setup flow coming soon...")}
+              className="bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors px-4 py-2 rounded-lg font-medium"
+            >
+              Setup Authenticator App
+            </button>
           </div>
-
-          {/* Danger Zone: GDPR Account Deletion */}
-          <DeleteAccount />
         </div>
-      </div>
+      </main>
+    </div>
   );
 }

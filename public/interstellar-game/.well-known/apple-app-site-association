@@ -1,0 +1,20 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.sentaient.interstellar",
+        "paths": [
+          "/interstellar/*",
+          "/interstellar-game/*",
+          "/auth/callback*"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAMID.com.sentaient.interstellar"
+    ]
+  }
+}

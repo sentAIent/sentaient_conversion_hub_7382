@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { UserSettings, LocationState, SavedLocation, CursorShape } from '../lib/useSettings';
 import { CURSOR_SHAPES } from './CustomCursor';
-import { AccountDeletionModal } from './AccountDeletionModal';
-import { exportUserData } from '../lib/userDataExport';
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -16,8 +14,6 @@ interface SettingsPanelProps {
 
 export default function SettingsPanel({ isOpen, onClose, settings, updateSettings, currentViewState, onJumpTo }: SettingsPanelProps) {
   const [newLocName, setNewLocName] = useState('');
-  const [isDeletionOpen, setIsDeletionOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -320,66 +316,6 @@ export default function SettingsPanel({ isOpen, onClose, settings, updateSetting
           )}
         </div>
       </div>
-
-      {/* GDPR Data Portability & Compliance */}
-      <div className="mb-8 border-t border-cyan-900/50 pt-6">
-        <h3 className="text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider">
-          Data Portability (GDPR Art. 20)
-        </h3>
-        <p className="text-xs text-gray-400 mb-3">
-          Download a verified copy of all your custom pins, geofences, tactical metadata, and local settings.
-        </p>
-        <button
-          type="button"
-          data-testid="btn-export-user-data"
-          onClick={async () => {
-            setIsExporting(true);
-            await exportUserData();
-            setIsExporting(false);
-          }}
-          disabled={isExporting}
-          className="w-full py-2 px-3 bg-cyan-950/60 border border-cyan-700/60 hover:bg-cyan-900/60 text-cyan-300 font-bold text-xs rounded transition flex items-center justify-center gap-2"
-        >
-          {isExporting ? 'PACKAGING DATA...' : 'EXPORT MY DATA (.JSON)'}
-        </button>
-      </div>
-
-      {/* Danger Zone: Account Deletion */}
-      <div className="mb-8 border-t border-red-900/40 pt-6">
-        <h3 className="text-sm font-semibold text-red-400 mb-2 uppercase tracking-wider flex items-center gap-1.5">
-          <span>⚠️ Danger Zone</span>
-        </h3>
-        <p className="text-xs text-gray-400 mb-3">
-          Apple Guideline 5.1.1(v) & Google Play compliant account destruction. Expunges all profiles, custom pins, and server records.
-        </p>
-        <button
-          type="button"
-          data-testid="btn-open-account-deletion"
-          onClick={() => setIsDeletionOpen(true)}
-          className="w-full py-2 px-3 bg-red-950/40 border border-red-700/60 hover:bg-red-900/60 text-red-400 hover:text-red-300 font-bold text-xs rounded transition"
-        >
-          DELETE MY ACCOUNT
-        </button>
-      </div>
-
-      {/* Legal & Compliance Footer */}
-      <div className="pt-4 pb-6 border-t border-gray-900 flex items-center justify-between text-[11px] text-gray-500">
-        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 underline">
-          Privacy Policy
-        </a>
-        <span>•</span>
-        <a href="/terms" target="_blank" rel="noopener noreferrer" className="hover:text-cyan-400 underline">
-          Terms of Service
-        </a>
-        <span>•</span>
-        <span>v1.0.0 (2026)</span>
-      </div>
-
-      <AccountDeletionModal
-        isOpen={isDeletionOpen}
-        onClose={() => setIsDeletionOpen(false)}
-        userEmail="operator@sentaient.com"
-      />
     </div>
   );
 }

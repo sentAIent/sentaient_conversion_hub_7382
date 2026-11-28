@@ -7690,10 +7690,18 @@ class InterstellarEngine {
 
         // Smooth frame-independent timing
         if (!this.lastTime) this.lastTime = time;
-        this.deltaTime = time - this.lastTime;
+        const rawDelta = time - this.lastTime;
         // Cap deltaTime to prevent huge jumps if tab was suspended
-        if (this.deltaTime > 100) this.deltaTime = 16.66;
+        const clampedDelta = rawDelta > 100 ? 16.66 : rawDelta;
+        const timeScale = typeof window.__timeScale === 'number' ? Math.max(0, window.__timeScale) : 1.0;
+        this.deltaTime = clampedDelta * timeScale;
         this.lastTime = time;
+
+        // Pause rendering/audio updates when document is hidden (mobile battery & thermal guard)
+        if (document.hidden) {
+            requestAnimationFrame(this.animate);
+            return;
+        }
 
         this.frameCounter++;
 
@@ -7714,8 +7722,13 @@ class InterstellarEngine {
                     return style.display !== 'none' && style.pointerEvents !== 'none' && parseFloat(style.opacity) > 0;
                 });
 
-                if (!this.gamePaused && !isPopupOpen) {
-                    this.physics.update();
+                const activeTimeScale = typeof window.__timeScale === 'number' ? window.__timeScale : 1.0;
+                if (!this.gamePaused && !isPopupOpen && activeTimeScale > 0) {
+                    this._timeScaleAccumulator = (this._timeScaleAccumulator || 0) + activeTimeScale;
+                    if (this._timeScaleAccumulator >= 1.0) {
+                        this._timeScaleAccumulator -= 1.0;
+                        this.physics.update();
+                    }
                     this.multiplayer.update(this.deltaTime, time);
                 }
 
@@ -8850,10 +8863,16 @@ class InterstellarEngine {
             if (this.engineParticles && this.engineParticles.length > 0) {
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
+                const customTrail = this.playerShip?.trailColor || window.__shipAesthetics?.trail?.color;
                 for (const p of this.engineParticles) {
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                    ctx.fillStyle = p.color + p.life + ')';
+                    if (customTrail) {
+                        ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+                        ctx.fillStyle = customTrail;
+                    } else {
+                        ctx.fillStyle = p.color + p.life + ')';
+                    }
                     ctx.fill();
                 }
                 ctx.restore();
@@ -8861,6 +8880,24 @@ class InterstellarEngine {
 
             // Damage Effects (Under ship? Or over? Over looks better for smoke)
             this.renderPlayerShip(ctx, time);
+            if (this.playerShip && (this.playerShip.shieldColor || window.__shipAesthetics?.shieldColor)) {
+                ctx.save();
+                ctx.strokeStyle = this.playerShip.shieldColor || window.__shipAesthetics.shieldColor;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 0.45 + Math.sin(time * 0.005) * 0.15;
+                ctx.beginPath();
+                ctx.arc(this.playerShip.x, this.playerShip.y, 42, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+            if (window.__activeWeather?.color) {
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.fillStyle = window.__activeWeather.color;
+                ctx.globalAlpha = 0.06 + Math.sin(time * 0.003) * 0.02;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.restore();
+            }
             this.multiplayer.render(ctx, this.camera);
             this.renderDamageEffects(ctx);
             this.renderCollectionNotifications(ctx);

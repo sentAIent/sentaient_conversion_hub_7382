@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.sentaient.icebreaker",
+        "paths": ["/venue/*", "/referral/*", "/table-split/*", "/clips/*", "/icebreaker/*"]
+      }
+    ]
+  }
+}

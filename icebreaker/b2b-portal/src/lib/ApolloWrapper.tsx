@@ -19,10 +19,15 @@ function makeClient() {
   });
 
   const authLink = setContext((_, { headers }) => {
+    const token =
+      typeof window !== "undefined" ? localStorage.getItem("icebreaker_b2b_token") : null;
+    const staffPin =
+      typeof window !== "undefined" ? localStorage.getItem("icebreaker_staff_pin") : null;
     return {
       headers: {
         ...headers,
-        authorization: "Bearer user-2", // Simulating Venue User
+        authorization: token ? `Bearer ${token}` : "Bearer user-2",
+        ...(staffPin ? { "x-staff-pin": staffPin } : {}),
       }
     };
   });

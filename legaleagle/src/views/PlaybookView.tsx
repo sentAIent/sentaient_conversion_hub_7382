@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Theme } from '@/types';
-import { Save, BookOpen, AlertTriangle, Upload, Check, Sparkles, Layers } from 'lucide-react';
+import { Save, BookOpen, AlertTriangle, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { parseDocument } from '@/utils/documentParser';
 
@@ -11,65 +11,9 @@ interface PlaybookViewProps {
     currentTheme: Theme;
 }
 
-export interface PresetPlaybook {
-    id: string;
-    title: string;
-    category: string;
-    description: string;
-    rules: string;
-}
-
-export const PRESET_PLAYBOOKS: PresetPlaybook[] = [
-    {
-        id: 'mutual-nda',
-        title: 'Standard Mutual NDA Playbook',
-        category: 'Confidentiality',
-        description: 'Standard Silicon Valley / Enterprise mutual non-disclosure requirements with 2-year sunset and strict trade secret protections.',
-        rules: `1. Definition of Confidential Information must be strictly mutual between Disclosing and Receiving party.
-2. Standard term of non-disclosure is 2 years from disclosure date; Trade Secrets must be protected in perpetuity or as long as they remain trade secrets under Defend Trade Secrets Act (DTSA).
-3. Residuals clauses are strictly prohibited unless strictly limited to unaided visual memory.
-4. Injunctions and equitable relief must be available without requirement of posting bond or proving actual financial damages.
-5. Governing law must be Delaware, New York, or California with mutual waiver of jury trial.`
-    },
-    {
-        id: 'saas-msa',
-        title: 'Enterprise SaaS MSA Playbook',
-        category: 'Software & Cloud',
-        description: 'Commercial software license & subscription terms defending against unilateral liability and lock-in.',
-        rules: `1. Mutual aggregate liability cap strictly capped at 12 months fees paid under the applicable Order Form.
-2. Uncapped liability limited strictly to: (a) breach of confidentiality, (b) gross negligence or willful misconduct, and (c) vendor IP indemnification.
-3. Vendor IP Indemnification: Vendor must defend and hold harmless Customer against third-party IP infringement claims without dollar cap.
-4. Auto-renewal notice window must be at least 30 days prior written notice via email; annual price increases capped at 4% or CPI.
-5. Uptime SLA must guarantee minimum 99.9% monthly availability with tiered service credits up to 20% of monthly fee.`
-    },
-    {
-        id: 'dpa',
-        title: 'GDPR & CCPA Data Processing Agreement (DPA)',
-        category: 'Data Privacy & Security',
-        description: 'Strict vendor compliance with GDPR Article 28, Standard Contractual Clauses (SCCs), and CCPA/CPRA service provider rules.',
-        rules: `1. Vendor acts strictly as a Data Processor / Service Provider and shall not sell, retain, or share personal data for any purpose other than providing the agreed services.
-2. Security incident and data breach notification requirement within 48 hours of confirmed breach.
-3. Subprocessor notification: Vendor must provide at least 30 days advance written notice of new subprocessors, granting Customer right to object or terminate.
-4. Data deletion: Upon termination, Vendor must securely return or permanently erase all personal data within 30 days and provide written certificate of destruction.
-5. Audit rights: Vendor must permit once-annual independent third-party SOC 2 Type II or ISO 27001 audit verification.`
-    },
-    {
-        id: 'offer-letter',
-        title: 'Executive Employment & Offer Letter Playbook',
-        category: 'HR & Restrictive Covenants',
-        description: 'Defends executive recruits against overreaching non-competes, one-sided IP assignment, and unvested cliff traps.',
-        rules: `1. Restrictive covenants (non-compete) must comply with local jurisdiction (void per se in CA, MN; reasonable limits in NY, TX).
-2. Non-solicitation of employees capped at 12 months maximum with express carve-out for general public recruitment.
-3. Inventions and IP assignment must explicitly exempt pre-existing background inventions and personal works developed on employee's own time without company assets.
-4. Severance upon termination without Cause: Minimum 6 months base salary plus subsidized COBRA continuation.
-5. Equity Acceleration: Double-trigger acceleration of unvested options/RSUs upon Change of Control followed by involuntary termination.`
-    }
-];
-
 export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
     const { profile } = useAuth();
     const [rulesText, setRulesText] = useState('');
-    const [activePreset, setActivePreset] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
     const [error, setError] = useState<string | null>(null);
@@ -78,10 +22,6 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
     useEffect(() => {
         if (profile?.current_team_id) {
             fetchPlaybook(profile.current_team_id);
-        } else {
-            // Default to Mutual NDA if no cloud profile
-            setRulesText(PRESET_PLAYBOOKS[0].rules);
-            setActivePreset('mutual-nda');
         }
     }, [profile?.current_team_id]);
 
@@ -96,33 +36,23 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
         if (error) {
             console.error('Error fetching playbook:', error);
             setError('Failed to load playbook.');
-        } else if (data && data.rules_text) {
+        } else if (data) {
             setRulesText(data.rules_text);
         } else {
-            setRulesText(PRESET_PLAYBOOKS[0].rules);
-            setActivePreset('mutual-nda');
+            // Team has no playbook yet, might happen if trigger failed, so we'll allow creating one on save
+            setRulesText('');
         }
         setLoading(false);
     };
 
-    const handleApplyPreset = (preset: PresetPlaybook) => {
-        setRulesText(preset.rules);
-        setActivePreset(preset.id);
-        toast.success(`Loaded "${preset.title}" into active playbook.`);
-    };
-
     const handleSave = async () => {
-        if (!profile?.current_team_id) {
-            toast.success('Playbook rules cached locally for your current session.');
-            setSuccess(true);
-            setTimeout(() => setSuccess(false), 3000);
-            return;
-        }
+        if (!profile?.current_team_id) return;
         setLoading(true);
         setError(null);
         setSuccess(false);
 
         try {
+            // Upsert playbook
             const { error } = await supabase
                 .from('playbooks')
                 .upsert({ 
@@ -133,11 +63,9 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
             if (error) throw error;
             
             setSuccess(true);
-            toast.success('Playbook saved successfully to RAG database.');
             setTimeout(() => setSuccess(false), 3000);
         } catch (err: any) {
             setError(err.message);
-            toast.error(`Save failed: ${err.message}`);
         } finally {
             setLoading(false);
         }
@@ -156,49 +84,33 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
             toast.error(`Failed to load document: ${err.message}`);
         }
         
+        // Reset input
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
     };
 
-    return (
-        <div className="w-full max-w-5xl mx-auto space-y-6 animate-fade-in pb-12">
-            <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold mb-2">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Autonomous Negotiation Playbook Engine
-                </div>
-                <h2 className={`text-2xl md:text-3xl font-bold mb-2 ${currentTheme.text}`}>Custom Negotiation Playbooks</h2>
-                <p className={`${currentTheme.textMuted} text-sm md:text-base`}>
-                    Configure standard positions, dealbreakers, and fallback clauses for your firm. The AI Contract Reviewer will automatically enforce these guidelines and redline agreements against them.
+    if (!profile?.current_team_id) {
+        return (
+            <div className="w-full max-w-4xl mx-auto space-y-8 animate-fade-in pb-12 text-center pt-12">
+                <AlertTriangle className={`w-12 h-12 mx-auto mb-4 ${currentTheme.textMuted}`} />
+                <h2 className={`text-2xl font-bold mb-2 ${currentTheme.text}`}>No Active Workspace</h2>
+                <p className={`${currentTheme.textMuted}`}>
+                    You must create or select a workspace in the Settings tab to configure a Custom Playbook.
                 </p>
             </div>
+        );
+    }
 
-            {/* Presets Gallery */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {PRESET_PLAYBOOKS.map(preset => {
-                    const isSelected = activePreset === preset.id;
-                    return (
-                        <div
-                            key={preset.id}
-                            onClick={() => handleApplyPreset(preset)}
-                            className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                                isSelected
-                                    ? 'bg-blue-600/10 border-blue-500 shadow-md shadow-blue-500/10'
-                                    : 'bg-slate-900/40 border-slate-800 hover:border-slate-700 hover:bg-slate-900/60'
-                            }`}
-                        >
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                                    {preset.category}
-                                </span>
-                                {isSelected && <Check className="w-4 h-4 text-blue-400" />}
-                            </div>
-                            <h4 className="text-sm font-semibold text-slate-200 line-clamp-1">{preset.title}</h4>
-                            <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">{preset.description}</p>
-                        </div>
-                    );
-                })}
+    return (
+        <div className="w-full max-w-4xl mx-auto space-y-8 animate-fade-in pb-12">
+            <div>
+                <h2 className={`text-2xl font-bold mb-2 ${currentTheme.text}`}>RAG Legal Playbook</h2>
+                <p className={`${currentTheme.textMuted} mb-6`}>
+                    This is your team's custom Retrieval-Augmented Generation (RAG) knowledge base. 
+                    The AI Legal Assistant will automatically consult these rules and guidelines whenever you run a Legal Audit, 
+                    using them to generate highly contextual, personalized recommendations and flag specific violations.
+                </p>
             </div>
 
             {error && (
@@ -209,20 +121,19 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
 
             {success && (
                 <div className="p-4 bg-green-100 text-green-700 rounded-lg text-sm border border-green-200">
-                    Playbook saved successfully! The AI will now use these rules for all future contract audits.
+                    Playbook saved successfully! The AI will now use these rules for all future analyses.
                 </div>
             )}
 
-            {/* Rules Editor Card */}
             <div className={`p-6 rounded-xl shadow-sm ${currentTheme.card} border ${currentTheme.border}`}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg ${currentTheme.primary} bg-opacity-10 text-blue-600`}>
                             <BookOpen className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className={`text-lg font-semibold ${currentTheme.text}`}>Playbook Directives & Fallback Positions</h3>
-                            <p className={`text-xs ${currentTheme.textMuted}`}>Customized rules enforced across all contracts and redlines.</p>
+                            <h3 className={`text-lg font-semibold ${currentTheme.text}`}>Rules & Guidelines Engine</h3>
+                            <p className={`text-xs ${currentTheme.textMuted}`}>Define your company's specific legal rules in plain English.</p>
                         </div>
                     </div>
                     
@@ -235,28 +146,29 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
                         />
                         <button
                             onClick={() => fileInputRef.current?.click()}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${currentTheme.button} bg-opacity-10 hover:bg-opacity-20`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${currentTheme.button} bg-opacity-10 hover:bg-opacity-20`}
                         >
-                            <Upload className="w-3.5 h-3.5" />
-                            Import (.txt, .md)
+                            <Upload className="w-4 h-4" />
+                            Upload (.txt, .md)
                         </button>
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold transition-all bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 shadow-md shadow-blue-600/20`}
+                            className={`flex items-center gap-2 px-6 py-2 rounded-lg text-sm font-semibold transition-all ${currentTheme.button} disabled:opacity-50`}
                         >
-                            <Save className="w-3.5 h-3.5" />
-                            {loading ? 'Saving...' : 'Save Playbook Rules'}
+                            <Save className="w-4 h-4" />
+                            {loading ? 'Saving to RAG...' : 'Save Knowledge Base'}
                         </button>
                     </div>
                 </div>
 
-                <div className="mb-4 text-xs bg-blue-950/30 p-3.5 rounded-lg border border-blue-900/50 text-blue-300">
-                    <strong className="block mb-1.5 font-bold text-blue-200">Best Practices for Autonomous Contract Redlining:</strong>
-                    <ul className="list-disc pl-4 space-y-1 opacity-90">
-                        <li><strong>Numbered Rules:</strong> Clear, numbered clauses are prioritized by the AI parser.</li>
-                        <li><strong>Fallback Thresholds:</strong> Specify secondary positions (e.g., "If 1x annual cap is rejected, compromise on 2x. Never unlimited.")</li>
-                        <li><strong>Mandatory Inclusions:</strong> Define required mutualities (e.g., "Always require mutual non-solicitation with 12-month limit.")</li>
+                <div className="mb-4 text-sm bg-blue-50/50 p-4 rounded-lg border border-blue-100 text-blue-800">
+                    <strong className="block mb-2 font-bold">How to structure your Playbook for optimal AI extraction:</strong>
+                    <ul className="list-disc pl-5 space-y-1.5 opacity-90">
+                        <li><strong>Be explicit:</strong> (e.g., "Always ensure governing law is Delaware or New York. Reject California.")</li>
+                        <li><strong>Use numbered lists:</strong> Discrete, numbered rules are easier for the LLM to parse and apply.</li>
+                        <li><strong>Provide Fallbacks:</strong> Include negotiation fallback positions (e.g., "If Net 30 is rejected, accept Net 45. Never Net 90.")</li>
+                        <li><strong>Define Risk Severity:</strong> Tell the AI what is a dealbreaker vs. a minor issue.</li>
                     </ul>
                 </div>
 
@@ -264,7 +176,7 @@ export const PlaybookView: React.FC<PlaybookViewProps> = ({ currentTheme }) => {
                     value={rulesText}
                     onChange={(e) => setRulesText(e.target.value)}
                     placeholder="1. Never accept Net 90 payment terms; require Net 30.&#10;2. Mutual indemnification is required.&#10;3. Venue must be in Travis County, Texas."
-                    className={`w-full h-[380px] p-4 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none ${currentTheme.input} font-mono text-sm leading-relaxed`}
+                    className={`w-full h-[400px] p-4 rounded-lg border focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none ${currentTheme.input} font-mono text-sm leading-relaxed`}
                 />
             </div>
         </div>

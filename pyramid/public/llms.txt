@@ -1,0 +1,18 @@
+# Pyramid — SentAient Autonomous Profit Engine
+
+> Pyramid is an Autonomous AI Executive Suite & Enterprise Orchestration Platform that coordinates specialized AI applications (LegalEagle, Autopilot, Finance App, Lim Quant, Maya 3D Concierge, Agent Studio, MindWave, Sphinx Security) with GAAP double-entry accounting and cryptographic audit trails.
+
+## Core Capabilities
+- **C-Suite Multi-Agent DAG Orchestration:** Topological execution across CEO, CFO, CTO, CLO, and CMO agents.
+- **Human-in-the-Loop Policy Engine:** Spend thresholds and cryptographic human approval gates.
+- **Hybrid Matrix RAG:** Dense vector + sparse BM25 + Reciprocal Rank Fusion reranking with inline `[doc#chunk]` citations.
+- **KPI Anomaly Detection & Monte Carlo Financial Planner:** Statistical Z-score anomaly detection, automated RCA, and stochastic 12-month runway simulations.
+- **Automated Board Deck Generator:** One-click executive briefings from live treasury & P&L data.
+
+## Distribution & Compliance
+- Web PWA: https://sentaient.com/pyramid/order
+- iOS Bundle ID: com.sentaient.pyramid
+- Android Package: com.sentaient.pyramid (Target SDK 36, Play Integrity)
+- Privacy Policy: https://sentaient.com/privacy.html
+- Terms of Service: https://sentaient.com/terms.html
+- Account Deletion: https://sentaient.com/account-deletion.html

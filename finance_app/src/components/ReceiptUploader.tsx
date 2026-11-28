@@ -32,7 +32,7 @@ export default function ReceiptUploader() {
     setError(null);
 
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('receipt', file);
 
     try {
       const response = await fetch('/api/ocr', {

@@ -168,6 +168,56 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Interactive Nightlife Simulator & Trust Hub */}
+      <section className="max-w-6xl mx-auto px-8 pb-20">
+        <div className="rounded-2xl border border-white/15 bg-white/[0.03] p-8 md:p-10">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-purple-400 font-semibold mb-2">
+                Interactive Simulator &amp; Trust Hub
+              </p>
+              <h2 className="text-2xl md:text-3xl font-bold">
+                Preview Live Venue Economics &amp; Compliance
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <a href="/privacy.html" className="px-3 py-1.5 rounded-full border border-white/15 hover:border-purple-400 transition">
+                Privacy Policy
+              </a>
+              <a href="/terms.html" className="px-3 py-1.5 rounded-full border border-white/15 hover:border-purple-400 transition">
+                Terms of Service
+              </a>
+              <a href="/llms.txt" className="px-3 py-1.5 rounded-full border border-white/15 hover:border-purple-400 transition">
+                AI Citability (llms.txt)
+              </a>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="rounded-xl border border-white/10 bg-black/40 p-5">
+              <div className="text-sm text-white/60 mb-1">Table Quorum Simulation</div>
+              <div className="text-2xl font-bold text-emerald-400">4 / 4 Guests Locked</div>
+              <p className="text-xs text-white/50 mt-2">
+                Auto-triggers 15% bottle threshold reward + express bar routing when quorum completes.
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/40 p-5">
+              <div className="text-sm text-white/60 mb-1">Express Drink Queue</div>
+              <div className="text-2xl font-bold text-purple-400">~2m 10s Avg Prep</div>
+              <p className="text-xs text-white/50 mt-2">
+                Priority pickup window with real-time GraphQL subscription updates and zero tab friction.
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/40 p-5">
+              <div className="text-sm text-white/60 mb-1">App Store &amp; GDPR Ready</div>
+              <div className="text-2xl font-bold text-sky-400">RLS + SIWA + Export</div>
+              <p className="text-xs text-white/50 mt-2">
+                Row-level tenant isolation, explicit AI consent gate, content reporting, and 1-click data export.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Footer CTA */}
       <footer className="border-t border-white/10 py-8 px-8 flex items-center justify-between text-white/40 text-sm">
         <div className="flex items-center gap-2">

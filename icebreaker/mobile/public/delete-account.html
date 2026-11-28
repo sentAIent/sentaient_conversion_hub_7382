@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — Icebreaker</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #09090b; color: #f4f4f5; max-width: 680px; margin: 48px auto; padding: 0 24px; line-height: 1.6; }
+    .card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 24px; margin-top: 24px; }
+    input, button { width: 100%; padding: 10px 12px; border-radius: 8px; margin-top: 8px; box-sizing: border-box; }
+    input { border: 1px solid #3f3f46; background: #09090b; color: #fff; }
+    button { background: #ef4444; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Icebreaker Account Deletion</h1>
+    <p>Delete your account immediately in-app under <strong>Profile → Delete Account</strong>, or request web-based deletion below.</p>
+    <div class="card">
+      <form onsubmit="event.preventDefault(); document.getElementById('msg').textContent='Deletion request received.';">
+        <label for="email">Account Email</label>
+        <input id="email" type="email" required placeholder="you@example.com" />
+        <button type="submit">Request Permanent Deletion</button>
+        <p id="msg" role="status" aria-live="polite" style="color:#34d399;"></p>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

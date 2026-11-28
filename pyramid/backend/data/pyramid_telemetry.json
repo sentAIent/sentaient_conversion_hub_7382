@@ -1,0 +1,297 @@
+{
+  "timestamp": 1795478757.93484,
+  "total_treasury_balance_dollars": 797.49,
+  "gross_revenue_dollars": 800.0,
+  "total_spend_dollars": 2.51,
+  "net_profit_dollars": 797.49,
+  "aggregate_margin_pct": 99.7,
+  "solvency_health_score": 99,
+  "synaptic_pulse_intensity": 0.2,
+  "active_ventures": [
+    "Marketing Agency (#1)",
+    "Academic Synthesis Studio (#2)",
+    "Media Localization Studio (#3)",
+    "Bug Bounty Hunter (#5)",
+    "Legal & Compliance Sentinel (#6)",
+    "Finance Quant & Tax Engine (#7)",
+    "B2B Sales & Outbound SDR (#8)",
+    "Customer Retention & Concierge (#9)",
+    "E-Commerce & Amazon Brain (#10)",
+    "Clinical & Biomedical Synthesizer (#11)"
+  ],
+  "vault": {
+    "tax_escrow_dollars": 199.35,
+    "dividend_pool_available_dollars": 0.0,
+    "growth_buffer_dollars": 199.42,
+    "cumulative_dividends_paid_dollars": 398.72,
+    "milestones_reached": [
+      250.0,
+      500.0
+    ],
+    "disbursements_count": 1,
+    "latest_disbursement": {
+      "disbursement_id": "div_1795478757_250",
+      "timestamp": 1795478757.8864892,
+      "amount_dollars": 398.72,
+      "destination": "Primary_Owner_ACH_Stripe",
+      "milestone_trigger_dollars": 250.0,
+      "status": "completed"
+    }
+  },
+  "arbitrage": {
+    "total_spent_dollars": 0.93,
+    "total_saved_dollars": 1.47,
+    "arbitrage_savings_pct": 61.3,
+    "effective_margin_boost_multiplier": 2.6
+  },
+  "security": {
+    "total_inspected_payloads": 10,
+    "total_blocked_attacks": 1,
+    "security_integrity_score": 99,
+    "status": "ARMED_AND_ACTIVE"
+  },
+  "cross_pollination": {
+    "total_internal_jobs_captured": 8,
+    "total_internal_volume_dollars": 1040.0,
+    "customer_acquisition_cost_dollars": 0.0,
+    "cross_pollination_efficiency": "100% Internal Synergy"
+  },
+  "app_mesh": {
+    "total_connected_apps": 9,
+    "available_apps_count": 9,
+    "workspace_root": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website",
+    "apps": {
+      "legaleagle": {
+        "app_id": "legaleagle",
+        "app_name": "SentAient LegalEagle",
+        "category": "Legal & Compliance",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/legaleagle",
+        "is_available": true,
+        "capabilities": [
+          "contract_redline",
+          "nda_review",
+          "soc2_compliance_audit",
+          "clause_risk_scoring",
+          "gdpr_dpa_synthesis"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "autopilot": {
+        "app_id": "autopilot",
+        "app_name": "SentAient Autopilot Marketing",
+        "category": "Marketing & Conversion",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot",
+        "is_available": true,
+        "capabilities": [
+          "programmatic_seo_clusters",
+          "multi_channel_copy",
+          "video_farm_generation",
+          "conversion_funnel_optimization",
+          "social_media_syndication"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "finance_app": {
+        "app_id": "finance_app",
+        "app_name": "SentAient Finance App",
+        "category": "Finance & Accounting",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/finance_app",
+        "is_available": true,
+        "capabilities": [
+          "ledger_reconciliation",
+          "expense_classification",
+          "13_week_cash_flow_forecast",
+          "tax_deduction_scanner",
+          "invoice_audit"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "lim_quant": {
+        "app_id": "lim_quant",
+        "app_name": "SentAient Lim Institutional Quant Engine",
+        "category": "Quantitative Finance & Alphas",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/lim_clone",
+        "is_available": true,
+        "capabilities": [
+          "contango_vix_roll_harvest",
+          "tax_loss_harvesting_matrix",
+          "statistical_arbitrage",
+          "factor_risk_analysis",
+          "kelly_criterion_sizing"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "maya_concierge": {
+        "app_id": "maya_concierge",
+        "app_name": "SentAient Maya 3D AI Sales Concierge",
+        "category": "Sales & Customer Concierge",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/public/maya",
+        "is_available": true,
+        "capabilities": [
+          "3d_conversational_avatar",
+          "inbound_lead_qualification",
+          "b2b_meeting_scheduler",
+          "onboarding_concierge",
+          "churn_intervention"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "agent_studio": {
+        "app_id": "agent_studio",
+        "app_name": "SentAient Agent Studio Coder",
+        "category": "Autonomous Software Engineering",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/src/pages/AgentStudio.jsx",
+        "is_available": true,
+        "capabilities": [
+          "ast_syntax_patching",
+          "memory_leak_mitigation",
+          "automated_unit_tests",
+          "pr_diff_generation",
+          "cve_vulnerability_fix"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "comprehensive_analytics": {
+        "app_id": "comprehensive_analytics",
+        "app_name": "SentAient Comprehensive Analytics",
+        "category": "Business & Telemetry Analytics",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/src/services/ComprehensiveAnalytics.js",
+        "is_available": true,
+        "capabilities": [
+          "real_time_kpi_tracking",
+          "cross_app_session_telemetry",
+          "daily_executive_digest",
+          "retention_cohort_metrics",
+          "system_error_monitoring"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "mindwave": {
+        "app_id": "mindwave",
+        "app_name": "SentAient MindWave Neuroacoustics",
+        "category": "Health & Wellness",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/binaural-assets",
+        "is_available": true,
+        "capabilities": [
+          "binaural_frequency_synthesis",
+          "cymatics_audio_engine",
+          "deep_focus_neuro_sound",
+          "stress_reduction_protocols",
+          "sleep_recovery_soundscapes"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      },
+      "sphinx_security": {
+        "app_id": "sphinx_security",
+        "app_name": "SentAient Sphinx Base Defense & Security",
+        "category": "Cybersecurity & Threat Monitoring",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/sphinx",
+        "is_available": true,
+        "capabilities": [
+          "adversarial_prompt_firewall",
+          "zero_day_threat_monitoring",
+          "tamper_proof_audit_logs",
+          "penetration_risk_scanner",
+          "cve_surface_shield"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration"
+      }
+    }
+  },
+  "obelisks": {
+    "north": {
+      "name": "Marketing Agency (#1)",
+      "jobs": 2,
+      "revenue_dollars": 210.0,
+      "profit_dollars": 209.35
+    },
+    "east": {
+      "name": "Academic Synthesis Studio (#2)",
+      "jobs": 2,
+      "revenue_dollars": 190.0,
+      "profit_dollars": 189.49
+    },
+    "south": {
+      "name": "Media Localization Studio (#3)",
+      "jobs": 2,
+      "revenue_dollars": 190.0,
+      "profit_dollars": 188.95
+    },
+    "west": {
+      "name": "Bug Bounty Hunter (#5)",
+      "jobs": 2,
+      "revenue_dollars": 210.0,
+      "profit_dollars": 209.7
+    }
+  },
+  "recent_events": [
+    {
+      "time": "16:05:57",
+      "type": "MARGIN_DECLINE",
+      "message": "Declined 'Dub 60-minute documentary for $5'. Auto-generated counter-offer of $42.29"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_ACCEPTED",
+      "message": "Accepted 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix' (Venture: marketing_agency, Reward: $120.00)"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_DELIVERED",
+      "message": "Delivered SEO topic cluster for 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix'. Profit: +$119.66"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_ACCEPTED",
+      "message": "Accepted 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief' (Venture: academic_studio, Reward: $140.00)"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_DELIVERED",
+      "message": "Delivered study package for 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief'. Profit: +$139.77"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_ACCEPTED",
+      "message": "Accepted 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls' (Venture: bug_bounty, Reward: $150.00)"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_DELIVERED",
+      "message": "Merged PR fix for 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls'. Bounty collected: +$149.85"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_ACCEPTED",
+      "message": "Accepted 'Contango Quant: Localize Alpha Strategy Video into Japanese & German' (Venture: media_localization, Reward: $110.00)"
+    },
+    {
+      "time": "16:05:57",
+      "type": "JOB_DELIVERED",
+      "message": "Delivered localized package for 'Contango Quant: Localize Alpha Strategy Video into Japanese & German'. Profit: +$109.50"
+    },
+    {
+      "time": "16:05:57",
+      "type": "DIVIDEND_DISBURSED",
+      "message": "Milestone $250 hit! Auto-disbursed $398.72 dividend to Primary_Owner_ACH_Stripe."
+    }
+  ]
+}

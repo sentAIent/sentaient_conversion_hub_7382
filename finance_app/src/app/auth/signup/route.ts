@@ -26,8 +26,3 @@ export async function POST(request: Request) {
     status: 301,
   })
 }
-
-export async function GET(request: Request) {
-  const requestUrl = new URL(request.url)
-  return NextResponse.redirect(`${requestUrl.origin}/login`, { status: 302 })
-}

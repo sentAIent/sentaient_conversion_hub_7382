@@ -1,0 +1,15 @@
+name: Self-Evolving Store Policy Radar
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+jobs:
+  check-store-policies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Apple Developer & Google Play Policy RSS
+        run: |
+          curl -fsSL https://developer.apple.com/news/rss/news.rss | head -n 40
+          curl -fsSL https://android-developers.googleblog.com/feeds/posts/default | head -n 40

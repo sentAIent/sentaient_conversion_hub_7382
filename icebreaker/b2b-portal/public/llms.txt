@@ -1,0 +1,8 @@
+# Icebreaker — Real-Time Social & Nightlife Venue Platform
+
+> Icebreaker connects nightlife consumers and partner venues with live radar check-ins, VIP line-skip passes, Express Bar KDS ordering, VIP Table Quorum escrow splits, DJ Tip-to-Request, and custom venue loyalty tiers.
+
+## Core Capabilities
+- Consumer App (iOS & Android): Live Venue Radar, Line & Cover Pulse, Shared Auto-Close Bar Tabs, Disposable Film Mode, AI Door Fit-Check, Obsidian Black Card Tiers, and Daylight Social Mode.
+- Venue B2B Portal (Web): Door Fast-Scan Terminal, Express Bar KDS, VIP Table Quorum Monitor, Coat Check Pre-Call Queue, DJ Booth Console, Dynamic Yield Engine, and Patron Feature Request Board.
+- Legal & Compliance: https://sentaient.com/privacy.html | https://sentaient.com/terms.html

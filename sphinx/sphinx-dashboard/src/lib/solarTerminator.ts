@@ -53,8 +53,8 @@ export function computeSolarTerminator(date: Date = new Date()): SolarTerminator
 
   // Construct night hemisphere polygon
   // If sun is in southern hemisphere (latSun < 0), the north pole is in darkness (polar night)
-  // Clamp to Web Mercator latitude bounds (85.0) to prevent WebGL tile clipping errors
-  const darkPoleLat = latSun < 0 ? 85.0 : -85.0;
+  // If sun is in northern hemisphere (latSun > 0), the south pole is in darkness
+  const darkPoleLat = latSun < 0 ? 89 : -89;
   const polygonCoords: [number, number][] = [
     [-180, darkPoleLat],
     ...terminatorPoints,
@@ -180,33 +180,3 @@ export function computeSolarTerminator(date: Date = new Date()): SolarTerminator
     utcTimestamp: date.toISOString()
   };
 }
-
-export function isSunUp(lat: number, lon: number, date: Date = new Date()): boolean {
-  const rad = Math.PI / 180;
-  const deg = 180 / Math.PI;
-
-  const JD = (date.getTime() / 86400000) + 2440587.5;
-  const D = JD - 2451545.0;
-
-  const g = (357.529 + 0.98560028 * D) % 360;
-  const q = (280.459 + 0.98564736 * D) % 360;
-  const L = (q + 1.915 * Math.sin(g * rad) + 0.020 * Math.sin(2 * g * rad)) % 360;
-  const e = 23.439 - 0.00000036 * D;
-
-  const delta = Math.asin(Math.sin(e * rad) * Math.sin(L * rad)) * deg;
-  const alpha = Math.atan2(Math.cos(e * rad) * Math.sin(L * rad), Math.cos(L * rad)) * deg;
-  const GMST = ((18.697374558 + 24.06570982441908 * D) % 24) * 15;
-
-  let lonSun = (alpha - GMST) % 360;
-  if (lonSun > 180) lonSun -= 360;
-  if (lonSun < -180) lonSun += 360;
-  const latSun = delta;
-
-  const dLon = (lon - lonSun) * rad;
-  const sinElevation = 
-    Math.sin(lat * rad) * Math.sin(latSun * rad) +
-    Math.cos(lat * rad) * Math.cos(latSun * rad) * Math.cos(dLon);
-
-  return sinElevation > -0.0145;
-}
-

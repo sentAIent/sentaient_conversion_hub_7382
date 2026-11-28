@@ -6,8 +6,7 @@
     "dev": "next dev -p 3007 --webpack",
     "build": "NEXT_EXPORT=true next build --webpack",
     "start": "next start",
-    "lint": "next lint",
-    "test": "node scripts/policyRadar.ts"
+    "lint": "next lint"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",

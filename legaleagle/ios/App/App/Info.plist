@@ -47,13 +47,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>LegalEagle requires camera access to scan physical legal documents and contracts for AI OCR analysis.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>LegalEagle requires photo library access to import images and scanned PDFs of legal contracts.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>LegalEagle uses the microphone for dictation and voice briefing during contract review.</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 </dict>
 </plist>

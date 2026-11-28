@@ -5,10 +5,10 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data: https:; font-src 'self' data: https:;"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.sentaient.com wss://api.sentaient.com https://icebreaker-backend.onrender.com wss://icebreaker-backend.onrender.com https://api.stripe.com http://localhost:4000; img-src 'self' data: blob: https:; font-src 'self' data: https:; frame-src https://js.stripe.com;"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    X-XSS-Protection = "1; mode=block"
-    Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+    X-XSS-Protection = "nosniff"
+    Permissions-Policy = "geolocation=(self), microphone=(), camera=(self), payment=(self), usb=()"

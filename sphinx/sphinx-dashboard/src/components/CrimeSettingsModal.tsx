@@ -41,7 +41,7 @@ export const CrimeSettingsModal: React.FC<{ onClose: () => void }> = ({ onClose 
   };
 
   return (
-    <div data-testid="crime-settings-modal" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
       <div className="bg-gray-900 border border-red-900/50 rounded-xl p-6 w-[450px] shadow-[0_0_30px_rgba(220,38,38,0.15)]">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-red-500 font-mono text-xl tracking-wider flex items-center gap-2">

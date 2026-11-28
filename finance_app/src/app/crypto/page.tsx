@@ -1,22 +1,25 @@
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { calculateCapitalGains, calculateEstimatedTaxes, findHarvestingOpportunities, Trade, AccountingMethod } from '@/lib/taxCalculator';
-import CryptoPortfolio from '@/components/CryptoPortfolio';
+import ComingSoonOverlay from '@/components/ComingSoonOverlay';
 
-// Production Ledger Trades
-const portfolioLedgerTrades: Trade[] = [
+// Mock Data
+const mockTrades: Trade[] = [
   { id: '1', asset: 'BTC', type: 'BUY', amount: 1, priceUSD: 30000, date: new Date('2023-01-15') },
   { id: '2', asset: 'BTC', type: 'BUY', amount: 0.5, priceUSD: 45000, date: new Date('2023-06-10') },
+  // Sell at a steep loss to set up a potential wash sale
   { id: '3', asset: 'BTC', type: 'SELL', amount: 0.5, priceUSD: 20000, date: new Date('2023-06-20') },
+  // Buy back within 30 days triggers wash sale!
   { id: '4', asset: 'BTC', type: 'BUY', amount: 0.5, priceUSD: 21000, date: new Date('2023-07-10') },
   { id: '5', asset: 'BTC', type: 'SELL', amount: 0.5, priceUSD: 60000, date: new Date('2024-03-01') },
   { id: '6', asset: 'ETH', type: 'BUY', amount: 10, priceUSD: 2000, date: new Date('2023-11-20') },
   { id: '7', asset: 'ETH', type: 'SELL', amount: 5, priceUSD: 3500, date: new Date('2024-02-15'), specificLotIds: ['6'] },
+  // Add a new buy at a high price to create a harvesting opportunity
   { id: '8', asset: 'ETH', type: 'BUY', amount: 2, priceUSD: 4000, date: new Date('2024-05-01') },
 ];
 
-const DEFAULT_MARKET_PRICES: Record<string, number> = {
+const MOCK_CURRENT_PRICES = {
   'BTC': 65000,
   'ETH': 3200,
 };
@@ -24,39 +27,18 @@ const DEFAULT_MARKET_PRICES: Record<string, number> = {
 export default function CryptoPage() {
   const [taxMethod, setTaxMethod] = useState<AccountingMethod>('FIFO');
   const [applyWashSales, setApplyWashSales] = useState<boolean>(false);
-  const [livePrices, setLivePrices] = useState<Record<string, number>>(DEFAULT_MARKET_PRICES);
 
-  useEffect(() => {
-    async function fetchLiveRates() {
-      try {
-        const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.bitcoin?.usd && data.ethereum?.usd) {
-            setLivePrices({
-              'BTC': data.bitcoin.usd,
-              'ETH': data.ethereum.usd,
-            });
-          }
-        }
-      } catch (e) {
-        // Fallback to default market prices if offline
-      }
-    }
-    fetchLiveRates();
-  }, []);
-
-  const gains = useMemo(() => calculateCapitalGains(portfolioLedgerTrades, taxMethod, applyWashSales), [taxMethod, applyWashSales]);
-  const opportunities = useMemo(() => findHarvestingOpportunities(portfolioLedgerTrades, livePrices), [livePrices]);
+  const gains = useMemo(() => calculateCapitalGains(mockTrades, taxMethod, applyWashSales), [taxMethod, applyWashSales]);
+  const opportunities = useMemo(() => findHarvestingOpportunities(mockTrades, MOCK_CURRENT_PRICES), []);
   
   const totalGain = gains.reduce((sum, g) => sum + g.gainUSD, 0);
   
   const shortTermGains = gains.filter(g => g.term === 'SHORT').reduce((sum, g) => sum + g.gainUSD, 0);
   const longTermGains = gains.filter(g => g.term === 'LONG').reduce((sum, g) => sum + g.gainUSD, 0);
 
-  // Baseline ordinary income for tax bracket calculations
-  const baselineOrdinaryIncome = 100000;
-  const taxes = calculateEstimatedTaxes(Math.max(0, shortTermGains), Math.max(0, longTermGains), baselineOrdinaryIncome);
+  // Mock ordinary income for tax bracket calculations
+  const mockOrdinaryIncome = 100000;
+  const taxes = calculateEstimatedTaxes(Math.max(0, shortTermGains), Math.max(0, longTermGains), mockOrdinaryIncome);
   const taxOwed = taxes.totalEstimatedTax - taxes.ordinaryIncomeTax; // Tax isolated to just capital gains
 
   return (
@@ -94,8 +76,7 @@ export default function CryptoPage() {
         </div>
       </div>
 
-      <CryptoPortfolio />
-
+      <ComingSoonOverlay>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
           <h2 className="text-xl font-semibold mb-2">Realized Capital Gains</h2>
@@ -190,6 +171,7 @@ export default function CryptoPage() {
           </table>
         </div>
       </div>
+      </ComingSoonOverlay>
     </div>
   );
 }

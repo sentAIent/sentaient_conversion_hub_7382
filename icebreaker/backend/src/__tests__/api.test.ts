@@ -15,6 +15,31 @@ jest.mock('firebase-admin/messaging', () => ({
   })),
 }));
 
+jest.mock('firebase-admin/firestore', () => ({
+  getFirestore: jest.fn(() => ({})),
+}));
+
+jest.mock('../services/cron', () => ({
+  initCronJobs: jest.fn(),
+}));
+
+jest.mock('meilisearch', () => ({
+  Meilisearch: jest.fn().mockImplementation(() => ({ index: jest.fn() })),
+}));
+
+jest.mock('../services/aiModeration', () => ({
+  checkToxicity: jest.fn().mockResolvedValue(false),
+  checkNSFWImage: jest.fn().mockResolvedValue(false),
+}));
+
+jest.mock('../jobs/matchmakingCron', () => ({
+  runPredictiveMatchmaking: jest.fn(),
+}));
+
+jest.mock('@huggingface/inference', () => ({
+  HfInference: jest.fn().mockImplementation(() => ({})),
+}));
+
 jest.mock('@prisma/client', () => {
   return {
     PrismaClient: jest.fn().mockImplementation(() => ({

@@ -1,0 +1,6 @@
+# Icebreaker Mobile & Nightlife OS
+> Real-world proximity discovery, Express Drink Ordering, Table Quorum, and configurable venue perks.
+
+- App URL: https://sentaient.com
+- Privacy Policy: https://sentaient.com/privacy.html
+- Account Deletion: https://sentaient.com/delete-account.html

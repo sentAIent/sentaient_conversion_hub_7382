@@ -37,7 +37,7 @@ export const SolarTerminator3DLayer: React.FC<SolarTerminator3DLayerProps> = ({
           beforeId={beforeId}
           paint={{
             'fill-color': '#020617',
-            'fill-opacity': 0.38
+            'fill-opacity': 0.68
           }}
         />
       </Source>

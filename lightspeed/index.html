@@ -3,69 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LightSpeed Sentinel — Sovereign Cybersecurity & External App Runtime Intelligence</title>
-    <meta name="description" content="LightSpeed Sentinel: Autonomous enterprise cybersecurity intelligence and external app runtime defense. 80% of all cloud breaches stem from excessive IAM permissions or manual ClickOps changes. 100% private sovereign AI." />
-    <meta name="keywords" content="cybersecurity, runtime intelligence, eBPF microsegmentation, sovereign AI, IAM least privilege, zero-trust, CISO dashboard, sentinel" />
-    <meta name="author" content="sentAIent" />
-    <meta name="theme-color" content="#0a0a0f" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>LightSpeed - AI CTO Dashboard</title>
     <link rel="manifest" href="/manifest.json" />
-
-    <!-- OpenGraph Metadata -->
-    <meta property="og:title" content="LightSpeed Sentinel — Sovereign Cybersecurity Platform" />
-    <meta property="og:description" content="Autonomous enterprise cybersecurity intelligence. 80% of all cloud breaches stem from excessive IAM permissions or manual ClickOps changes. 100% private sovereign AI." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://lightspeed.sentaient.com/" />
-    <meta property="og:image" content="https://lightspeed.sentaient.com/icon-512.png" />
-
-    <!-- Twitter Card Metadata -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="LightSpeed Sentinel — Sovereign Cybersecurity Platform" />
-    <meta name="twitter:description" content="80% of all cloud breaches stem from excessive IAM permissions or manual ClickOps changes. Deploy private sovereign runtime defense." />
-    <meta name="twitter:image" content="https://lightspeed.sentaient.com/icon-512.png" />
-
-    <!-- Schema.org JSON-LD Structured Data for Search Engine & GEO AI Citability -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "name": "LightSpeed Sentinel",
-          "operatingSystem": "iOS, Android, Web, macOS, Linux",
-          "applicationCategory": "SecurityApplication",
-          "offers": {
-            "@type": "Offer",
-            "price": "0.00",
-            "priceCurrency": "USD"
-          },
-          "description": "Autonomous external application runtime intelligence and sovereign AI cybersecurity platform. Mitigates the 80% of cloud breaches stemming from excessive IAM permissions or manual ClickOps changes.",
-          "author": {
-            "@type": "Organization",
-            "name": "sentAIent",
-            "url": "https://lightspeed.sentaient.com"
-          }
-        },
-        {
-          "@type": "Organization",
-          "name": "sentAIent",
-          "url": "https://lightspeed.sentaient.com",
-          "logo": "https://lightspeed.sentaient.com/icon-512.png",
-          "sameAs": [
-            "https://twitter.com/sentaient",
-            "https://github.com/sentaient"
-          ]
-        }
-      ]
-    }
-    </script>
-
-    <!-- Preconnect CDN and External Resources -->
-    <link rel="preconnect" href="https://unpkg.com" crossorigin />
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
-
     <!-- Alibaba Page Agent for in-browser autonomy -->
     <script src="https://unpkg.com/@alibaba/page-agent@latest/dist/page-agent.umd.js"></script>
     <script>
@@ -73,7 +12,7 @@
         if (window.PageAgent) {
           window.pageAgent = new window.PageAgent({
             apiKey: localStorage.getItem('GEMINI_API_KEY') || 'INSERT_API_KEY_HERE', 
-            model: 'gemini-1.5-pro' // or Claude / Sovereign Local vLLM
+            model: 'gemini-1.5-pro' // or Claude/OpenAI
           });
           window.pageAgent.mount();
         }
@@ -95,12 +34,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
   </head>
   <body>
-    <!-- WCAG 2.1/2.2 AA Skip Navigation Link -->
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:p-3 focus:bg-cyan-500 focus:text-slate-950 focus:font-bold focus:rounded-md focus:shadow-lg">
-      Skip to main content
-    </a>
     <div id="root"></div>
-    <div id="a11y-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,29 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
-import { ErrorBoundary } from "../components/ErrorBoundary";
-import { JsonLd } from "../components/JsonLd";
-import { CookieBanner } from "../components/CookieBanner";
 
 export const metadata: Metadata = {
   title: "Sphinx Tactical OSINT Hub",
   description: "Global defense, geospatial intelligence, radar, celestial, and SIGINT situational awareness platform.",
-  metadataBase: new URL("https://sentaient.com"),
-  openGraph: {
-    title: "SPHINX Tactical OS — Sovereign Geospatial Intelligence",
-    description: "Real-time 2D/3D defense cartography, live ADS-B flight hazards, FIRMS wildfires, and grid-down offline navigation.",
-    url: "https://sentaient.com/sphinx",
-    siteName: "SPHINX Tactical OS",
-    images: [{ url: "/sphinx/og-preview.png", width: 1200, height: 630 }],
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "SPHINX Tactical OS",
-    description: "Sovereign situational awareness, tactical radar, and civil preparedness system.",
-    images: ["/sphinx/og-preview.png"],
-  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -91,19 +72,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             })();`
           }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://tile.openstreetmap.org" />
-        <link rel="preconnect" href="https://basemaps.cartocdn.com" />
-        <link rel="dns-prefetch" href="https://sentaient.com" />
-        <JsonLd />
       </head>
-      <body className="min-h-full flex flex-col">
-        <ErrorBoundary>
-          {children}
-          <CookieBanner />
-        </ErrorBoundary>
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

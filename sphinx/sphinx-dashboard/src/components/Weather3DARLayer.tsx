@@ -2,7 +2,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Marker, Popup } from 'react-map-gl/maplibre';
 import { CloudRain, CloudSnow, Zap, Wind, Droplets, Thermometer, X } from 'lucide-react';
-import { generateARWeatherCells } from '../lib/intelligence/weatherSentinelEngine';
 
 interface Weather3DARLayerProps {
   visible: boolean;
@@ -12,7 +11,6 @@ interface Weather3DARLayerProps {
     windDirectionDeg: number;
     temperatureF?: number;
   };
-  center?: { lat: number; lon: number };
 }
 
 interface ARWeatherCell {
@@ -33,8 +31,7 @@ interface ARWeatherCell {
 export const Weather3DARLayer: React.FC<Weather3DARLayerProps> = ({
   visible,
   lightningData,
-  currentWeatherVector,
-  center
+  currentWeatherVector
 }) => {
   const [selectedCell, setSelectedCell] = useState<ARWeatherCell | null>(null);
   const [pulseTick, setPulseTick] = useState(0);
@@ -48,13 +45,8 @@ export const Weather3DARLayer: React.FC<Weather3DARLayerProps> = ({
     return () => clearInterval(interval);
   }, [visible]);
 
-  // Weather cells: populate volumetric rain, snow, and severe storm cells around center
-  const weatherCells: ARWeatherCell[] = useMemo(() => {
-    if (!visible) return [];
-    const lat = center?.lat ?? 39.8283;
-    const lon = center?.lon ?? -98.5795;
-    return generateARWeatherCells(lat, lon);
-  }, [visible, center?.lat, center?.lon]);
+  // Weather cells: initialize empty so synthetic mock cells do not render false weather
+  const weatherCells: ARWeatherCell[] = useMemo(() => [], []);
 
   // Filter live lightning strikes for 3D volumetric electric arc markers
   const lightningStrikes = useMemo(() => {

@@ -3,19 +3,16 @@
     "apps": [],
     "details": [
       {
-        "appID": "TEAMID.com.sentaient.mindwave",
+        "appID": "YOUR_APPLE_TEAM_ID.com.sentaient.interstellar",
         "paths": [
-          "/mindwave/*",
-          "/session/*",
-          "/invite/*",
-          "/icebreaker/*"
+          "NOT /interstellar*",
+          "NOT /mindwave*",
+          "NOT /legaleagle*",
+          "NOT /icebreaker*",
+          "*",
+          "/*"
         ]
       }
-    ]
-  },
-  "webcredentials": {
-    "apps": [
-      "TEAMID.com.sentaient.mindwave"
     ]
   }
 }

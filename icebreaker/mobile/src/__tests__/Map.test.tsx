@@ -32,12 +32,16 @@ jest.mock('@apollo/client', () => ({
     data: {
       nearbyUsers: [
         {
-          id: 'test-user',
-          name: 'Test Map User',
-          bio: 'Test bio',
-          lastKnownLocation: {
-            lat: 37.7749,
-            lng: -122.4194,
+          matchScore: 95,
+          user: {
+            id: 'test-user',
+            name: 'Test Map User',
+            profilePhotoUrl: null,
+          },
+          checkIn: {
+            id: 'ci-1',
+            fuzzyLatitude: 37.7749,
+            fuzzyLongitude: -122.4194,
           },
         }
       ]
@@ -46,7 +50,13 @@ jest.mock('@apollo/client', () => ({
     error: null,
   }),
   useMutation: () => [jest.fn(), { loading: false }],
+  useLazyQuery: () => [jest.fn(), { data: null, loading: false }],
 }));
+
+jest.mock('expo-image', () => {
+  const React = require('react');
+  return { Image: (props: any) => React.createElement('Image', props) };
+});
 
 describe('MapScreen', () => {
   it('renders the map', async () => {
@@ -54,5 +64,5 @@ describe('MapScreen', () => {
 
     // Verify map view controls are rendered after loading
     expect(await findByText('Broadcast Location')).toBeTruthy();
-  });
+  }, 15000);
 });

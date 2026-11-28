@@ -1,8 +1,32 @@
 import cron from 'node-cron';
 import { PrismaClient } from '@prisma/client';
 import { runBountyScraper } from './scraper';
+import { stripe } from './stripe';
 
 const prisma = new PrismaClient();
+
+export async function processExpiredTableQuorums(): Promise<number> {
+  const expired = await prisma.tableQuorumReservation.findMany({
+    where: {
+      status: 'HELD_PENDING_QUORUM',
+      expiresAt: { lt: new Date() },
+    },
+  });
+
+  for (const reservation of expired) {
+    const members = Array.isArray(reservation.members) ? (reservation.members as any[]) : [];
+    for (const member of members) {
+      if (member?.stripePaymentIntentId) {
+        await stripe.refunds.create({ payment_intent: member.stripePaymentIntentId }).catch(() => {});
+      }
+    }
+    await prisma.tableQuorumReservation.update({
+      where: { id: reservation.id },
+      data: { status: 'RELEASED_REFUNDED' },
+    });
+  }
+  return expired.length;
+}
 
 export const initCronJobs = async () => {
   console.log('[Cron] Initializing background jobs...');
@@ -38,6 +62,18 @@ export const initCronJobs = async () => {
       console.log('[Cron] Extraction complete.');
     } catch (error) {
       console.error('[Cron] Crawler failed:', error);
+    }
+  });
+
+  // Schedule Table Quorum auto-refund sweep every minute
+  cron.schedule('* * * * *', async () => {
+    try {
+      const released = await processExpiredTableQuorums();
+      if (released > 0) {
+        console.log(`[Cron] Auto-released ${released} expired Table Quorum hold(s) and refunded escrow.`);
+      }
+    } catch (error) {
+      console.error('[Cron] Table Quorum refund sweep failed:', error);
     }
   });
 

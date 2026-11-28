@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Receipt, Bitcoin, Calculator, ChevronDown, FileText, Target, Layers, FileSpreadsheet, Camera, PieChart, Building2, ShieldCheck, Cpu, RefreshCw, TrendingUp, CreditCard, Key, Globe, FileCheck, Landmark, FolderLock, BookOpen, Scale } from 'lucide-react';
+import { LayoutDashboard, Receipt, Bitcoin, Calculator, ChevronDown, FileText, Target, Layers, FileSpreadsheet, Camera, PieChart, Building2 } from 'lucide-react';
 import { useEntity } from '@/context/EntityContext';
 import { useState } from 'react';
-import LocaleSwitcher from '@/components/LocaleSwitcher';
 
 export default function Sidebar() {
   const { entities, activeEntity, setActiveEntity } = useEntity();
@@ -73,10 +72,6 @@ export default function Sidebar() {
           <Receipt size={20} />
           <span>Accounting (P&L)</span>
         </Link>
-        <Link href="/accounting-pro" className={getLinkClass('/accounting-pro')}>
-          <BookOpen size={20} />
-          <span>Accounting Pro (COA)</span>
-        </Link>
         <Link href="/invoicing" className={getLinkClass('/invoicing')}>
           <FileText size={20} />
           <span>Invoicing</span>
@@ -97,10 +92,6 @@ export default function Sidebar() {
           <Calculator size={20} />
           <span>Tax Strategies</span>
         </Link>
-        <Link href="/tax-prep" className={getLinkClass('/tax-prep')}>
-          <Scale size={20} />
-          <span>Tax Prep & 1120/1040</span>
-        </Link>
         <Link href="/journaling" className={getLinkClass('/journaling')}>
           <Target size={20} />
           <span>Trade Journal</span>
@@ -109,57 +100,9 @@ export default function Sidebar() {
           <Layers size={20} />
           <span>DeFi & Staking</span>
         </Link>
-        <Link href="/continuous-close" className={getLinkClass('/continuous-close')}>
-          <RefreshCw size={20} />
-          <span>Continuous Close</span>
-        </Link>
-        <Link href="/crypto/creator" className={getLinkClass('/crypto/creator')}>
-          <Cpu size={20} />
-          <span>Token Studio</span>
-        </Link>
-        <Link href="/solvency" className={getLinkClass('/solvency')}>
-          <ShieldCheck size={20} />
-          <span>ZK Solvency</span>
-        </Link>
-        <Link href="/equity" className={getLinkClass('/equity')}>
-          <TrendingUp size={20} />
-          <span>Equity & 409A</span>
-        </Link>
-        <Link href="/treasury" className={getLinkClass('/treasury')}>
-          <Landmark size={20} />
-          <span>Treasury & Runway</span>
-        </Link>
-        <Link href="/ap-spend" className={getLinkClass('/ap-spend')}>
-          <CreditCard size={20} />
-          <span>AP & Spend Controls</span>
-        </Link>
-        <Link href="/safe-multisig" className={getLinkClass('/safe-multisig')}>
-          <Key size={20} />
-          <span>Safe Multi-Sig</span>
-        </Link>
-        <Link href="/global-tax" className={getLinkClass('/global-tax')}>
-          <Globe size={20} />
-          <span>Global Tax & FBAR</span>
-        </Link>
-        <Link href="/auditor-portal" className={getLinkClass('/auditor-portal')}>
-          <FileCheck size={20} />
-          <span>Auditor & SOC Vault</span>
-        </Link>
-        <Link href="/vdr" className={getLinkClass('/vdr')}>
-          <FolderLock size={20} />
-          <span>VDR & Investors</span>
-        </Link>
-        <Link href="/trust" className={getLinkClass('/trust')}>
-          <ShieldCheck size={20} />
-          <span>Trust & SOC 2 Hub</span>
-        </Link>
       </nav>
-      <div className="p-4 border-t border-gray-800 space-y-2.5">
-        <LocaleSwitcher />
-        <div className="text-[11px] text-gray-500 flex items-center justify-between">
-          <span>Liquid Sovereign v2.4</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-        </div>
+      <div className="p-4 border-t border-gray-800 text-sm text-gray-500">
+        Using mock data.
       </div>
     </div>
   );

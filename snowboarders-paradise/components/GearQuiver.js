@@ -1,7 +1,35 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
-import { offlineDb } from '../services/database';
+
+const MOCK_GEAR = [
+  { 
+    id: 1, 
+    type: 'Board', 
+    name: 'Jones Flagship 161', 
+    daysRidden: 24, 
+    lifespan: 100, 
+    needsService: true, // Needs wax
+    serviceMsg: 'Needs Wax!' 
+  },
+  { 
+    id: 2, 
+    type: 'Bindings', 
+    name: 'Burton Step On X', 
+    daysRidden: 45, 
+    lifespan: 150, 
+    needsService: false 
+  },
+  { 
+    id: 3, 
+    type: 'Boots', 
+    name: 'Vans Infuse', 
+    daysRidden: 85, 
+    lifespan: 100, 
+    needsService: true, // Getting worn out
+    serviceMsg: 'Pack out imminent' 
+  },
+];
 
 export function GearQuiver() {
   const [isOpen, setIsOpen] = useState(false);
@@ -9,34 +37,37 @@ export function GearQuiver() {
   const [loading, setLoading] = useState(true);
 
   const fetchGear = async () => {
+    if (!isSupabaseConfigured()) {
+      setGearData(MOCK_GEAR);
+      setLoading(false);
+      return;
+    }
+    
     try {
-      if (isSupabaseConfigured()) {
-        const { data, error } = await supabase
-          .from('gear')
-          .select('*')
-          .order('created_at', { ascending: false });
+      const { data, error } = await supabase
+        .from('gear')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-        if (!error && data && data.length > 0) {
-          const formattedData = data.map(item => ({
-            id: item.id,
-            type: item.type,
-            name: `${item.brand} ${item.model}`,
-            daysRidden: item.days_ridden,
-            lifespan: item.lifespan,
-            needsService: item.days_ridden > (item.lifespan * 0.85),
-            serviceMsg: item.days_ridden > (item.lifespan * 0.85) ? 'Check conditions!' : ''
-          }));
-          setGearData(formattedData);
-          setLoading(false);
-          return;
-        }
-      }
-      const localGear = await offlineDb.collection('gear').find();
-      setGearData(localGear);
+      if (error) throw error;
+      
+      const formattedData = data.map(item => {
+        const needsService = item.days_ridden > (item.lifespan * 0.85); // Needs service at 85% life
+        return {
+          id: item.id,
+          type: item.type,
+          name: `${item.brand} ${item.model}`,
+          daysRidden: item.days_ridden,
+          lifespan: item.lifespan,
+          needsService: needsService,
+          serviceMsg: needsService ? 'Check conditions!' : ''
+        };
+      });
+      
+      setGearData(formattedData);
     } catch (err) {
-      console.error('Error fetching gear from cloud, fallback to offline DB:', err);
-      const fallback = await offlineDb.collection('gear').find();
-      setGearData(fallback);
+      console.error('Error fetching gear:', err);
+      setGearData(MOCK_GEAR);
     } finally {
       setLoading(false);
     }

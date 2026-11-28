@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useUIStore } from '../store/uiStore';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { Search, Loader2, FileText, Globe } from 'lucide-react';
@@ -11,12 +9,6 @@ import { CopilotToggle } from '../components/CopilotToggle';
 import { MilestoneReview } from '../components/MilestoneReview';
 
 export const DeepResearchView: React.FC = () => {
-  const navigate = useNavigate();
-  const setActiveTab = useUIStore(s => s.setActiveTab);
-  const handleNavigateTab = (tab: string) => {
-    setActiveTab(tab);
-    navigate('/');
-  };
   const [topic, setTopic] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +121,7 @@ export const DeepResearchView: React.FC = () => {
     <div className="flex h-screen bg-gray-50">
       <Sidebar 
         activeTab="research"
-        setActiveTab={handleNavigateTab}
+        setActiveTab={() => {}}
         analysisComplete={false}
         score={0}
         currentTheme={THEMES.light}

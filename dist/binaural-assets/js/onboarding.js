@@ -37,10 +37,9 @@ function startTour() {
     // Step 1: The Audio Mixer (Left Sidebar)
     tour.addStep({
         id: 'step-mixer',
-        title: 'Welcome to the Sensory Hub',
-        text: 'This control center is where you calibrate your experience. You can switch between Audio and Visual controls at the top.',
+        text: `<b>Welcome to MindWave! 🧠</b><br><br>This is your Audio Mixer. Here you can blend Binaural Beats (Focus/Sleep frequencies) with soothing atmospheres like Heavy Rain or Brown Noise.`,
         attachTo: {
-            element: '#leftSidebar', // The left sidebar container
+            element: '.md\\:flex.w-80', // The left sidebar container
             on: 'right'
         },
         buttons: [

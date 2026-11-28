@@ -16,9 +16,3 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
         });
     }
 });
-
-chrome.runtime.onMessage.addListener((message, sender) => {
-    if (message.action === 'open_side_panel' && sender.tab) {
-        chrome.sidePanel.open({ windowId: sender.tab.windowId });
-    }
-});

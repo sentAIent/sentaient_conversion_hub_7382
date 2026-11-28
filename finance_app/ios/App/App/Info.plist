@@ -66,13 +66,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>We need camera access to capture and scan receipts for automated bookkeeping.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>We need photo library access to upload saved invoices and tax documents.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Liquid uses biometric authentication to secure your financial vault and treasury transactions.</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 </dict>
 </plist>

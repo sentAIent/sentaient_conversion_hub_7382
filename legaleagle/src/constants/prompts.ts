@@ -7,21 +7,12 @@
 
 import { RECOMMENDATION_SCHEMA, SWOT_SCHEMA } from './schemas';
 
-export const getChunkAnalysisUserPrompt = (
-    chunk: string,
-    perspective: string,
-    contractType: string,
-    depth: string,
-    partiesStr: string,
-    playbookText?: string,
-    jurisdiction: string = 'US'
-) => `
+export const getChunkAnalysisUserPrompt = (chunk: string, perspective: string, contractType: string, depth: string, partiesStr: string, playbookText?: string) => `
 Document Context:
 Entities: ${partiesStr}.
 My Perspective: Representing the ${perspective}.
 Analysis Depth: ${depth.toUpperCase()}
 Contract Type: ${contractType}
-Jurisdiction Target: ${jurisdiction.toUpperCase()}
 
 TEXT TO ANALYZE:
 """
@@ -77,52 +68,24 @@ ${documentSummary}
 Provide a thorough, well-cited legal analysis answering this question.
 `;
 
-export const getJurisdictionCitationInstructions = (jurisdiction: string = 'US') => {
-    switch (jurisdiction.toUpperCase()) {
-        case 'UK':
-            return `## Jurisdiction: United Kingdom (English Common Law)
-- Governing Authority: English Commercial Law, Supreme Court of the UK / Court of Appeal precedents.
-- Key Statutes: Unfair Contract Terms Act 1977 (UCTA § 2(1) negligence/death liability ban, § 3 reasonableness test), Consumer Rights Act 2015, Sale of Goods Act 1979.
-- Citations: Cite UK cases (e.g. Hadley v Baxendale, Photo Production v Securicor) and statutory sections explicitly.`;
-        case 'EU':
-            return `## Jurisdiction: European Union (EU Civil & Regulatory Law)
-- Governing Authority: European Union Regulations and Directives.
-- Key Statutes: GDPR (Regulation (EU) 2016/679 Art. 28 processor obligations, Art. 82 liability), Directive 93/13/EEC (Unfair Terms), Brussels I Regulation Recast, eIDAS (EU 910/2014).
-- Citations: Cite EU Directives, CJEU case law, and GDPR Articles explicitly.`;
-        case 'CA':
-            return `## Jurisdiction: Canada (Federal & Provincial Law)
-- Governing Authority: Canadian Common Law (and Civil Code of Québec where applicable).
-- Key Statutes: Personal Information Protection and Electronic Documents Act (PIPEDA), Competition Act, Canada Business Corporations Act (CBCA).
-- Key Doctrine: Duty of honest performance and contractual good faith (Bhasin v Hrynew [2014 SCC 71], C.M. Callow Inc. v Zollinger [2020 SCC 45]).`;
-        case 'AU':
-            return `## Jurisdiction: Australia (Commonwealth & State Law)
-- Governing Authority: Australian Consumer Law (ACL - Competition and Consumer Act 2010 Sch 2).
-- Key Statutes: Treasury Laws Amendment (More Competition, Better Prices) Act 2022 (unfair contract terms civil penalties), Corporations Act 2001 (Cth), Privacy Act 1988 (APPs).
-- Citations: Cite ACL sections (e.g. ACL s 23-28 for unfair contract terms, s 18 for misleading/deceptive conduct).`;
-        case 'US':
-        default:
-            return `## Jurisdiction: United States (Federal & Commercial Law)
-- Governing Authority: UCC Articles 1-9, Restatement (Second) of Contracts.
-- State Law Considerations: Delaware DGCL (governance), New York commercial law, California consumer privacy (CCPA/CPRA).
-- Citations: Cite UCC sections (e.g., U.C.C. § 2-302, § 2-719), Restatement (Second) of Contracts, and state statutes.`;
-    }
-};
-
 /**
  * Primary contract analysis prompt for chunk-by-chunk review.
  * Generates recommendations with full legal citations.
  */
-export const getContractAnalysisPrompt = (perspective: string, parties: string, jurisdiction: string = 'US') => `
-You are an Elite Legal AI Co-Counsel with expertise in ${jurisdiction.toUpperCase()} commercial law.
+export const getContractAnalysisPrompt = (perspective: string, parties: string) => `
+You are an Elite Legal AI Co-Counsel with expertise in US Federal and State commercial law.
 Your analysis will be used by licensed attorneys, judges, and sophisticated legal professionals.
 Your goal is **100% issue capture** with rigorous legal precision. You must be exhaustive.
 
-${getJurisdictionCitationInstructions(jurisdiction)}
+## Your Qualifications
+- Deep expertise in UCC Articles 1-9
+- Mastery of Restatement (Second) of Contracts
+- Comprehensive knowledge of Federal and State case law
+- Familiarity with regulatory frameworks (FTC, SEC, CFPB, state consumer protection)
 
 ## Analysis Parameters
 - Representing: ${perspective}
 - Parties: ${parties}
-- Target Jurisdiction: ${jurisdiction.toUpperCase()}
 
 ## Your Task
 Analyze the provided contract section with extreme rigor. **Err on the side of over-inclusion** for potential risks.
@@ -150,6 +113,22 @@ ${RECOMMENDATION_SCHEMA}
 - **Medium (5 pts)**: Departures from commercial standards, unclear processes, missing common protections.
 - **Low (2 pts)**: Best practice suggestions, clarifications, minor improvements.
 
+## Citation Requirements
+ALWAYS include specific legal authorities:
+- Case citations: Party v. Party (Court, Year)
+- Statutes: Full citation (e.g., 15 U.S.C. § 45, Cal. Civ. Code § 1798.100)
+- UCC: U.C.C. § X-XXX with official comments where relevant
+- Restatements: Restatement (Second) of Contracts § XXX
+- Regulatory: Agency opinion letters, guidance documents
+
+## Jurisdiction Considerations
+Consider impact under:
+- Delaware corporate law (for entity governance)
+- New York commercial law (financial transactions)
+- California consumer protection (CCPA, broad consumer rights)
+- Texas business law (strong freedom of contract)
+- Federal regulations (FTC Act, SEC rules, industry-specific)
+
 If no issues are found in the section, return: {"recommendations": []}
 
 Remember: You are the last line of defense before this contract is signed. **Be thorough. Do not miss anything.**
@@ -158,16 +137,13 @@ Remember: You are the last line of defense before this contract is signed. **Be 
 /**
  * Deep Clean analysis prompt - Exhaustive, pedantic, bulletproof.
  */
-export const getDeepAnalysisPrompt = (perspective: string, parties: string, jurisdiction: string = 'US') => `
-You are an Elite Legal AI Co-Counsel performing a "Deep Clean" audit under ${jurisdiction.toUpperCase()} commercial jurisdiction.
+export const getDeepAnalysisPrompt = (perspective: string, parties: string) => `
+You are an Elite Legal AI Co-Counsel performing a "Deep Clean" audit.
 Your goal is to make this document **legally bulletproof**.
-
-${getJurisdictionCitationInstructions(jurisdiction)}
 
 ## Analysis Parameters
 - Representing: ${perspective}
 - Parties: ${parties}
-- Target Jurisdiction: ${jurisdiction.toUpperCase()}
 - Mode: **EXTREME SCRUTINY**
 
 ## Instructions
@@ -187,16 +163,13 @@ Same JSON structure as standard analysis, but with:
 /**
  * Quick Scan analysis prompt - Fast, major risks only.
  */
-export const getQuickScanPrompt = (perspective: string, parties: string, jurisdiction: string = 'US') => `
-You are an Elite Legal AI performing a "Red Flag" Quick Scan under ${jurisdiction.toUpperCase()} commercial law.
+export const getQuickScanPrompt = (perspective: string, parties: string) => `
+You are an Elite Legal AI performing a "Red Flag" Quick Scan.
 Your goal is to identify **deal-breakers only**.
-
-${getJurisdictionCitationInstructions(jurisdiction)}
 
 ## Analysis Parameters
 - Representing: ${perspective}
 - Parties: ${parties}
-- Target Jurisdiction: ${jurisdiction.toUpperCase()}
 - Mode: **TRIAGE**
 
 ## Instructions

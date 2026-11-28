@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { Plus, BarChart3, TrendingUp, TrendingDown, Target, Zap } from 'lucide-react';
 import { JournaledTrade, calculateJournalMetrics } from '@/lib/journalAnalytics';
 import TradeJournalEntry from '@/components/TradeJournalEntry';
+import ComingSoonOverlay from '@/components/ComingSoonOverlay';
 import { createClient } from '@/lib/supabase/client';
 import { useEffect } from 'react';
 
@@ -183,6 +184,7 @@ export default function JournalingPage() {
         </button>
       </div>
 
+      <ComingSoonOverlay>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         <MetricCard title="Total Trades" value={metrics.totalTrades} icon={<BarChart3 className="w-5 h-5 text-gray-400" />} />
         <MetricCard 
@@ -298,6 +300,7 @@ export default function JournalingPage() {
         onSave={handleSaveTrade}
         initialData={editingTrade}
       />
+      </ComingSoonOverlay>
     </div>
   );
 }

@@ -1,18 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useUIStore } from '../store/uiStore';
 import { KnowledgeGraph } from '../components/knowledge-graph/KnowledgeGraph';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { Activity, Network } from 'lucide-react';
 
 export const KnowledgeGraphView: React.FC = () => {
-  const navigate = useNavigate();
-  const setActiveTab = useUIStore(s => s.setActiveTab);
-  const handleNavigateTab = (tab: string) => {
-    setActiveTab(tab);
-    navigate('/');
-  };
   const [graphData, setGraphData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +41,7 @@ export const KnowledgeGraphView: React.FC = () => {
     <div className="flex h-screen bg-gray-50">
       <Sidebar 
         activeTab="graph"
-        setActiveTab={handleNavigateTab}
+        setActiveTab={() => {}}
         analysisComplete={false}
         score={0}
         currentTheme={THEMES.light}

@@ -51,29 +51,12 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const demoLogin = (selectedRole = 'ciso') => {
-    const demoUser = {
-      id: `demo-${selectedRole}-user`,
-      email: `${selectedRole}@lightspeed.sentaient.com`,
-      user_metadata: { role: selectedRole }
-    };
-    setUser(demoUser);
-    setRole(selectedRole);
-    setLoading(false);
-  };
-
   const logout = async () => {
-    setUser(null);
-    setRole(null);
-    try {
-      await supabase.auth.signOut();
-    } catch (e) {
-      // offline safe
-    }
+    await supabase.auth.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, loading, logout, demoLogin }}>
+    <AuthContext.Provider value={{ user, role, loading, logout }}>
       {children}
     </AuthContext.Provider>
   );

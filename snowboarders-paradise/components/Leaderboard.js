@@ -3,12 +3,12 @@ import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Animated } from '
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { useUnits } from './UnitContext';
 
-const SEEDED_PRO_LEADERBOARD = [
-  { id: 'pro_1', name: 'Travis Rice', high_score: 846587 },
-  { id: 'pro_2', name: 'Marcus Kleveland', high_score: 745275 },
-  { id: 'pro_3', name: 'Chloe Kim', high_score: 641010 },
-  { id: 'pro_4', name: 'Elena Hight', high_score: 530840 },
-  { id: 'pro_5', name: 'Mark McMorris', high_score: 429199 },
+const MOCK_LEADERBOARD = [
+  { id: 1, name: 'Travis Rice', high_score: 846587 },
+  { id: 2, name: 'Marcus Kleveland', high_score: 745275 },
+  { id: 3, name: 'Chloe Kim', high_score: 641010 },
+  { id: 4, name: 'You (Synced)', high_score: 530840 },
+  { id: 5, name: 'Mark McMorris', high_score: 429199 },
 ];
 
 export function Leaderboard({ regionName }) {
@@ -21,8 +21,8 @@ export function Leaderboard({ regionName }) {
     async function fetchLeaderboard() {
       let dataToFormat = [];
       if (!isSupabaseConfigured()) {
-        // Fallback to seeded pro records if offline
-        dataToFormat = SEEDED_PRO_LEADERBOARD;
+        // Fallback to mock data if no Supabase keys provided
+        dataToFormat = MOCK_LEADERBOARD;
       } else {
         try {
           const { data, error } = await supabase
@@ -39,7 +39,7 @@ export function Leaderboard({ regionName }) {
           }));
         } catch (err) {
           console.error('Error fetching leaderboard:', err);
-          dataToFormat = SEEDED_PRO_LEADERBOARD; // Fallback on error
+          dataToFormat = MOCK_LEADERBOARD; // Fallback on error
         }
       }
       

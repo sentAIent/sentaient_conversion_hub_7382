@@ -188,11 +188,7 @@ export const RadioPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                       </div>
                       <p className="text-[11px] text-gray-400 leading-snug">{st.desc}</p>
                     </div>
-                    <button 
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); togglePlay(st); }}
-                      className="text-cyan-400 hover:text-cyan-300 ml-2"
-                    >
+                    <button className="text-cyan-400 hover:text-cyan-300 ml-2">
                       {isSelected ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
                     </button>
                   </div>

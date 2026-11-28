@@ -35,13 +35,7 @@ export async function syncAnalyticsToCloud(uid) {
  * @param {string} uid The user's Firebase UID
  */
 export async function syncAnalyticsFromCloud(uid) {
-    if (!uid) return;
-    
-    // Proactively skip cloud sync if device is offline to prevent Firebase offline errors
-    if (!navigator.onLine) {
-        console.log('[Cloud Sync] Device is offline. Relying on local data.');
-        return;
-    }
+    if (!uid || !db) return;
 
     try {
         const docRef = doc(db, 'users', uid, 'analytics', 'stats');
@@ -90,10 +84,6 @@ export async function syncAnalyticsFromCloud(uid) {
             }
         }
     } catch (err) {
-        if (err.message && err.message.includes('offline')) {
-            console.log('[Cloud Sync] Offline mode. Skipped analytics sync.');
-        } else {
-            console.warn('[Cloud Sync] Failed to pull analytics from cloud:', err);
-        }
+        console.warn('[Cloud Sync] Failed to pull analytics from cloud:', err);
     }
 }

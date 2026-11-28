@@ -1,0 +1,14 @@
+{
+  "appId": "com.sentaient.pyramid",
+  "appName": "Pyramid",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

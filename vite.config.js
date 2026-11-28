@@ -76,6 +76,7 @@ export default defineConfig({
         '**/fantasy-quant/**',
         '**/fantasy-quant-mobile/**',
         '**/icebreaker/**',
+        '**/matrix/dist/**',
         '**/dist/**',
       ],
     },
@@ -83,6 +84,18 @@ export default defineConfig({
       clientPort: 5173
     },
     proxy: {
+      '/api/matrix': {
+        target: 'http://127.0.0.1:5176',
+        changeOrigin: true,
+      },
+      '/api/checkout': {
+        target: 'http://127.0.0.1:5176',
+        changeOrigin: true,
+      },
+      '/api': {
+        target: 'http://localhost:8085',
+        changeOrigin: true,
+      },
       '/icebusiness': {
         target: 'https://sentaient-icebusiness-hub.netlify.app',
         changeOrigin: true,

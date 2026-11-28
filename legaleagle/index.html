@@ -2,96 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/jpeg" href="/legaleagle/logo.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0f17" />
-    <meta name="description" content="Legal Eagle - State-of-the-art legal document analysis powered by AI. Professional contract review, clause risk scoring, negotiation playbooks, and statutory citations for attorneys, enterprises, and legal professionals." />
-    <title>Legal Eagle | AI Legal Document & Contract Analysis</title>
-
-    <!-- PWA Web Manifest -->
-    <link rel="manifest" href="/legaleagle/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/legaleagle/logo.jpg" />
-
-    <!-- OpenGraph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://sentaient.com/legaleagle/" />
-    <meta property="og:title" content="Legal Eagle | AI Legal Document & Contract Analysis" />
-    <meta property="og:description" content="Analyze commercial contracts, identify predatory clauses, and generate lawyer-grade redlines in seconds with multi-agent AI." />
-    <meta property="og:image" content="https://sentaient.com/legaleagle/legal_eagle_logo.png" />
-    <meta property="og:site_name" content="Legal Eagle" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://sentaient.com/legaleagle/" />
-    <meta name="twitter:title" content="Legal Eagle | AI Legal Document & Contract Analysis" />
-    <meta name="twitter:description" content="AI contract review, risk scoring, and compromise playbooks for modern legal teams." />
-    <meta name="twitter:image" content="https://sentaient.com/legaleagle/legal_eagle_logo.png" />
-
-    <!-- Preconnect Fonts -->
+    <meta name="description" content="Legal Eagle - State-of-the-art legal document analysis powered by AI. Professional contract review for attorneys, judges, and legal professionals." />
+    <title>Legal Eagle | Legal Document Analysis</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     
-    <!-- LCP Preload Hero Image -->
-    <link rel="preload" as="image" href="/legaleagle/logo.jpg" fetchpriority="high" />
-
-    <!-- Schema.org JSON-LD Structured Data -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://sentaient.com/legaleagle/#app",
-          "name": "Legal Eagle",
-          "operatingSystem": "iOS, Android, Web, macOS, Windows",
-          "applicationCategory": "BusinessApplication",
-          "applicationSubCategory": "LegalTech",
-          "offers": {
-            "@type": "Offer",
-            "price": "0.00",
-            "priceCurrency": "USD"
-          },
-          "description": "Enterprise-grade AI legal contract analysis, predatory clause identification, and multi-agent negotiation redlines.",
-          "publisher": {
-            "@type": "Organization",
-            "name": "SentAIent",
-            "url": "https://sentaient.com"
-          }
-        },
-        {
-          "@type": "Organization",
-          "@id": "https://sentaient.com/#organization",
-          "name": "SentAIent",
-          "url": "https://sentaient.com",
-          "logo": "https://sentaient.com/legaleagle/legal_eagle_logo.png"
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://sentaient.com/legaleagle/#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Legal Eagle?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Legal Eagle is an enterprise legal document analysis platform powered by specialized multi-agent AI that flags liability traps, uncapped indemnities, and unbalanced contract terms."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Does Legal Eagle store confidential contract data?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Legal Eagle uses zero-retention local-first IndexedDB storage alongside isolated tenant encryption, strictly adhering to enterprise non-disclosure standards and GDPR Article 20."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
-
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-BZL3614FTX"></script>
     <script>
@@ -106,16 +24,5 @@
     <div id="root"></div>
 
     <script type="module" src="/src/main.tsx"></script>
-
-    <!-- PWA Service Worker Registration -->
-    <script>
-      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/legaleagle/sw.js', { scope: '/legaleagle/' })
-            .then(reg => console.log('LegalEagle SW registered successfully:', reg.scope))
-            .catch(err => console.warn('LegalEagle SW registration failed:', err));
-        });
-      }
-    </script>
   </body>
 </html>

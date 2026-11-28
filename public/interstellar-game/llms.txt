@@ -1,0 +1,8 @@
+# Interstellar — SentAIent Space Exploration & Fleet Strategy Game
+> Cross-platform WebGL/Canvas space exploration, constellation cartography, and tactical starfighter game for Web, iOS, and Android.
+
+## Key Links
+- Play Interstellar: https://sentaient.com/interstellar
+- Privacy Policy: https://sentaient.com/interstellar-game/privacy-policy.html
+- Terms of Service: https://sentaient.com/interstellar-game/terms-of-service.html
+- Account Deletion: https://sentaient.com/interstellar-game/delete-account.html

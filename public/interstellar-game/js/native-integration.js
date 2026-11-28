@@ -3,11 +3,14 @@ class NativeIntegration {
         this.isNative = !!(window.Capacitor && window.Capacitor.isNative);
         console.log("NativeIntegration init, isNative:", this.isNative);
         
-        // TODO: REPLACE WITH YOUR ACTUAL REVENUECAT PUBLIC API KEYS
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        this.revenueCatApiKey = isIOS ? 
-            'YOUR_IOS_REVENUECAT_KEY' : 
-            'YOUR_ANDROID_REVENUECAT_KEY';
+        const cfg = window.SENTAIENT_CONFIG || {};
+        const metaKey = document.querySelector(
+            isIOS ? 'meta[name="revenuecat-ios-key"]' : 'meta[name="revenuecat-android-key"]'
+        )?.getAttribute('content');
+        this.revenueCatApiKey = isIOS
+            ? (cfg.revenueCatAppleKey || metaKey || localStorage.getItem('rc_ios_key') || '')
+            : (cfg.revenueCatGoogleKey || metaKey || localStorage.getItem('rc_android_key') || '');
             
         this.initMonetization();
         this.requestNotificationPermission();
@@ -72,7 +75,7 @@ class NativeIntegration {
     }
 
     async initMonetization() {
-        if (!this.isNative) return;
+        if (!this.isNative || !this.revenueCatApiKey) return;
         try {
             const { Purchases } = capacitorExports;
             if (Purchases) {
@@ -82,6 +85,22 @@ class NativeIntegration {
         } catch (e) {
             console.warn("RevenueCat init error:", e);
         }
+    }
+
+    async restorePurchases() {
+        if (!this.isNative) {
+            return { restored: true, entitlements: [] };
+        }
+        try {
+            const { Purchases } = capacitorExports;
+            if (Purchases && typeof Purchases.restorePurchases === 'function') {
+                const info = await Purchases.restorePurchases();
+                return { restored: true, customerInfo: info };
+            }
+        } catch (e) {
+            console.error("Restore purchases failed:", e);
+        }
+        return { restored: false };
     }
 
     async purchaseProduct(productId) {
@@ -131,12 +150,32 @@ window.addEventListener('message', (event) => {
             window.game.showToast(`TARGET LOCKED: ${event.data.subsystem.toUpperCase()}`, 2000);
         }
     } else if (type === 'APPLY_LOADOUT') {
-        console.log('[NativeBridge] Loadout applied:', event.data.loadout);
+        if (window.game && window.game.playerShip && event.data.loadout) {
+            const ship = window.game.playerShip;
+            if (event.data.loadout.chassis) {
+                ship.maxSpeed = event.data.loadout.chassis.speed || ship.maxSpeed;
+                ship.maxShield = event.data.loadout.chassis.shield || ship.maxShield;
+                ship.maxHull = event.data.loadout.chassis.hull || ship.maxHull;
+            }
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`SHIP LOADOUT EQUIPPED`, 2000);
         }
     } else if (type === 'ENGAGE_NEMESIS') {
-        console.log('[NativeBridge] Engaging Nemesis Admiral:', event.data.admiral);
+        if (window.game && Array.isArray(window.game.enemyShips) && window.game.playerShip) {
+            window.game.enemyShips.push({
+                x: window.game.playerShip.x + 420,
+                y: window.game.playerShip.y - 260,
+                vx: 0,
+                vy: 0,
+                radius: 26,
+                hp: 400,
+                maxHp: 400,
+                color: event.data.admiral?.avatarColor || '#ff0055',
+                name: event.data.admiral?.name || 'Nemesis Dreadnought',
+                isBoss: true,
+            });
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`HOSTILE ENCOUNTER: ${event.data.admiral?.name || 'UNKNOWN'}`, 3000);
         }
@@ -152,7 +191,18 @@ window.addEventListener('message', (event) => {
         }
     } else if (type === 'APPLY_SHIP_AESTHETICS') {
         window.__shipAesthetics = event.data.aesthetics;
-        console.log('[NativeBridge] Applied Ship Aesthetics Forge payload:', event.data.aesthetics);
+        if (window.game && window.game.playerShip && event.data.aesthetics) {
+            const ship = window.game.playerShip;
+            if (event.data.aesthetics.hull?.accent) {
+                ship.color = event.data.aesthetics.hull.accent;
+            }
+            if (event.data.aesthetics.trail?.color) {
+                ship.trailColor = event.data.aesthetics.trail.color;
+            }
+            if (event.data.aesthetics.shieldColor) {
+                ship.shieldColor = event.data.aesthetics.shieldColor;
+            }
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`VANITY FORGE: ${event.data.aesthetics?.trail?.name || 'AESTHETICS'} EQUIPPED`, 2500);
         }
@@ -173,7 +223,14 @@ window.addEventListener('message', (event) => {
         }
     } else if (type === 'APPLY_WEATHER_HAZARD') {
         window.__activeWeather = event.data.weather;
-        console.log('[NativeBridge] Stellar Weather Hazard Applied:', event.data.weather);
+        if (window.game && window.game.playerShip) {
+            if (!window.game.playerShip._baseMaxSpeed) {
+                window.game.playerShip._baseMaxSpeed = window.game.playerShip.maxSpeed || 50;
+            }
+            const id = event.data.weather?.id;
+            const factor = id === 'ion_storm' ? 0.8 : id === 'gravity_singularity' ? 1.2 : 1.0;
+            window.game.playerShip.maxSpeed = window.game.playerShip._baseMaxSpeed * factor;
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`WEATHER ALERT: ${event.data.weather?.name || 'STELLAR HAZARD'}`, 3500);
         }
@@ -184,7 +241,9 @@ window.addEventListener('message', (event) => {
             window.game.showToast(`SHIELD POLARIZATION: ${event.data.polarization}`, 2000);
         }
     } else if (type === 'SET_NAV_WAYPOINT' || type === 'REGISTER_STAR_COORDINATES') {
-        console.log('[NativeBridge] Galactic Waypoint Registered:', event.data);
+        if (window.game) {
+            window.game.activeWaypoint = { name: event.data.name || 'WAYPOINT', coordinates: event.data.coordinates || '' };
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`NAV WAYPOINT LOCKED: ${event.data.name || 'WAYPOINT'}`, 3000);
         }
@@ -194,7 +253,20 @@ window.addEventListener('message', (event) => {
             window.game.showToast(`LEVIATHAN HIT: -${event.data.damage?.toLocaleString()} DMG`, 2000);
         }
     } else if (type === 'HUNT_BOUNTY_TARGET') {
-        console.log('[NativeBridge] Hunting Bounty Target:', event.data.target);
+        if (window.game && Array.isArray(window.game.enemyShips) && window.game.playerShip) {
+            window.game.enemyShips.push({
+                x: window.game.playerShip.x - 360,
+                y: window.game.playerShip.y - 320,
+                vx: 0,
+                vy: 0,
+                radius: 22,
+                hp: 300,
+                maxHp: 300,
+                color: '#f97316',
+                name: event.data.target?.name || 'Bounty Target',
+                isBounty: true,
+            });
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`HUNT CONTRACT ENGAGED: ${event.data.target?.name || 'TARGET'}`, 3500);
         }
@@ -209,9 +281,24 @@ window.addEventListener('message', (event) => {
             window.game.showToast(`PVP ESCROW LOCKED: ${event.data.stake?.totalPurse} PURSE`, 3500);
         }
     } else if (type === 'ONBOARD_VOICE_COMMAND') {
-        console.log('[NativeBridge] Voice Copilot Action Executed:', event.data);
+        if (window.game && window.game.playerShip && event.data.action === 'DIVERT_SHIELDS') {
+            window.game.playerShip.shield = Math.min(
+                window.game.playerShip.maxShield || 100,
+                (window.game.playerShip.shield || 0) + 25
+            );
+        }
         if (window.game && typeof window.game.showToast === 'function') {
             window.game.showToast(`VOICE PILOT: ${event.data.action}`, 2500);
+        }
+    } else if (type === 'CAPTURE_CINEMATIC_FRAME') {
+        try {
+            const canvas = document.getElementById('canvas');
+            if (canvas && window.parent) {
+                const dataUrl = canvas.toDataURL('image/png');
+                window.parent.postMessage({ type: 'CINEMATIC_FRAME_CAPTURED', dataUrl }, '*');
+            }
+        } catch (err) {
+            console.warn('[NativeBridge] Canvas capture failed:', err);
         }
     } else if (type === 'ADVANCE_RIFT_SECTOR') {
         console.log('[NativeBridge] Advancing Rift Sector:', event.data.sector);

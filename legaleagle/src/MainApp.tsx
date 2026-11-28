@@ -7,8 +7,6 @@ import { getDemoById } from '@/data/demos';
 import { Sidebar, DisclaimerModal } from '@/components';
 import { TopHeader } from '@/components/layout/TopHeader';
 import { AuthModal } from '@/components/auth/AuthModal';
-import { SignatureModal, CameraScanModal } from '@/components/features';
-import { notifyContractAudited } from '@/services/webhookService';
 import toast from 'react-hot-toast';
 import { parseDocument } from '@/utils/documentParser';
 
@@ -28,8 +26,7 @@ import {
     WorkspaceView,
     PlaybookView,
     AuditLogView,
-    CasesView,
-    ContractDiffView
+    CasesView
 } from '@/views';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { OfflineBanner } from '@/components/features/OfflineBanner';
@@ -84,8 +81,6 @@ export default function MainApp() {
     const setShowEmailModal = useUIStore(s => s.setShowEmailModal);
     const hasAcceptedDisclaimer = useUIStore(s => s.hasAcceptedDisclaimer);
     const setHasAcceptedDisclaimer = useUIStore(s => s.setHasAcceptedDisclaimer);
-    const [showSignatureModal, setShowSignatureModal] = useState(false);
-    const [showCameraModal, setShowCameraModal] = useState(false);
 
     // Document State
     const documentText = useDocumentStore(s => s.documentText);
@@ -373,8 +368,14 @@ export default function MainApp() {
 
     const handleUpgrade = async (tier: string, isAnnual: boolean) => {
         try {
-            const { purchasePlan } = await import('@/services/billingService');
-            await purchasePlan(tier, isAnnual);
+            const { data, error } = await supabase.functions.invoke('create-checkout-session', {
+                body: { tier, isAnnual }
+            });
+            
+            if (error) throw error;
+            if (data?.url) {
+                window.location.href = data.url;
+            }
         } catch (err) {
             console.error('Failed to create checkout session:', err);
             toast.error('Failed to initiate checkout.');
@@ -553,14 +554,6 @@ export default function MainApp() {
             setScore(result.score);
             setAnalysisComplete(true);
             setActiveTab('analysis');
-
-            // Dispatch Slack/Teams notification if enabled
-            notifyContractAudited(
-                documentName || 'Commercial Agreement',
-                result.score,
-                result.recommendations.filter(r => r.severity === 'Critical').length,
-                result.recommendations.length
-            ).catch(() => {});
 
             // Trigger n8n webhook if configured
             if (profile?.n8n_webhook_url && !abortControllerRef.current.signal.aborted) {
@@ -870,20 +863,6 @@ Legal Team`;
         }
     };
 
-    // Handle export Google Docs
-    const handleExportGoogleDocs = async () => {
-        if (!documentText) return;
-        const toastId = toast.loading('Exporting to Google Docs...');
-        try {
-            const { exportToGoogleDocs } = await import('@/services/exportService');
-            await exportToGoogleDocs(documentText, recommendations, documentName);
-            toast.success('Redline copied to clipboard & opened in Google Docs! Press Paste (Cmd+V).', { id: toastId, duration: 6000 });
-        } catch (e) {
-            console.error("Export Google Docs failed", e);
-            toast.error("Failed to export to Google Docs.", { id: toastId });
-        }
-    };
-
     // Update score when recommendations change
     useEffect(() => {
         if (!analysisComplete) return;
@@ -923,24 +902,6 @@ Legal Team`;
             <AuthModal
                 isOpen={isAuthModalOpen}
                 onClose={() => setIsAuthModalOpen(false)}
-            />
-            <SignatureModal
-                isOpen={showSignatureModal}
-                onClose={() => setShowSignatureModal(false)}
-                contractTitle={documentName}
-                contractText={documentText}
-                onSigned={(_rec, updatedText) => {
-                    setDocumentText(updatedText);
-                }}
-            />
-            <CameraScanModal
-                isOpen={showCameraModal}
-                onClose={() => setShowCameraModal(false)}
-                onOcrComplete={(scannedText, title) => {
-                    setDocumentText(scannedText);
-                    if (title) setDocumentName(title);
-                    handleAnalyze();
-                }}
             />
             {/* Dummy PricingModal integration to use the variables */}
             {isPricingModalOpen && <div onClick={() => setIsPricingModalOpen(false)}></div>}
@@ -997,18 +958,12 @@ Legal Team`;
                         setSelectedRecId={setSelectedRecId}
                         setActiveTab={setActiveTab}
                         onTriggerUpload={() => fileInputRef.current?.click()}
-                        onTriggerCameraScan={() => setShowCameraModal(true)}
                         handleSave={handleSave}
                         handleExportWord={handleExportWord}
-                        handleExportGoogleDocs={handleExportGoogleDocs}
-                        handleOpenSignature={() => setShowSignatureModal(true)}
                         onClearDocument={handleClearDocument}
                         currentTheme={currentTheme}
                         scanProgress={scanProgress}
-                        onAddAnnotation={(rec) => {
-                            setRecommendations([...recommendations, rec]);
-                            toast.success('Annotation added');
-                        }}
+                        onAddAnnotation={() => {}}
                         contractType={contractType}
                         setContractType={setContractType}
                         perspective={perspective}
@@ -1030,10 +985,7 @@ Legal Team`;
 
                 {activeTab === 'analysis' && (
                     <AnalysisView
-                        onDeleteAnnotation={(id) => {
-                            setRecommendations(recommendations.filter(r => r.id !== id));
-                            toast.success('Annotation deleted');
-                        }}
+                        onDeleteAnnotation={() => {}}
                         recommendations={recommendations}
                         selectedRecId={selectedRecId}
                         setSelectedRecId={setSelectedRecId}
@@ -1061,8 +1013,6 @@ Legal Team`;
                         onReanalyze={handleSilentReanalyze}
                         analysisDepth={analysisDepth}
                         setAnalysisDepth={setAnalysisDepth}
-                        documentName={documentName}
-                        documentText={documentText}
                     />
                 )}
 
@@ -1096,32 +1046,14 @@ Legal Team`;
                             
                             setActiveTab('editor');
                         }}
-                        handleExportPdf={async (text: string) => {
-                            const { exportToPdf } = await import('@/services/exportService');
-                            await exportToPdf(text, 'Generated_Draft');
-                            toast.success('Draft exported to PDF');
-                        }}
-                        handleExportWord={async (text: string, title: string) => {
-                            const { exportToWord } = await import('@/services/exportService');
-                            await exportToWord(text, [], title || 'Generated_Draft');
-                            toast.success('Draft exported to Word');
-                        }}
-                    />
-                )}
-                {activeTab === 'diff' && (
-                    <ContractDiffView
-                        currentTheme={currentTheme}
-                        initialTextA={documentText}
+                        handleExportPdf={() => {}}
+                        handleExportWord={() => {}}
                     />
                 )}
                 {activeTab === 'clauses' && (
                     <ClauseLibraryView
                         currentTheme={currentTheme}
-                        onInsertClause={(content: string) => {
-                            setDocumentText(documentText ? `${documentText}\n\n${content}` : content);
-                            toast.success('Clause inserted into document');
-                            setActiveTab('editor');
-                        }}
+                        onInsertClause={async (_clause: any) => {}}
                     />
                 )}
                 {activeTab === 'pricing' && (

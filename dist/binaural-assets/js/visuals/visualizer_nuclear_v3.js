@@ -1031,7 +1031,7 @@ export class Visualizer3D {
             else if (mode === 'zengarden') label.textContent = "ZEN GARDEN";
             else if (mode === 'ocean') label.textContent = "OCEAN WAVES";
             else if (mode === 'matrix') label.textContent = "THE MATRIX";
-            else if (mode === 'multi') label.textContent = "";
+            else if (mode === 'multi') label.textContent = "MULTI-SENSORY";
             else label.textContent = "";
         }
     }

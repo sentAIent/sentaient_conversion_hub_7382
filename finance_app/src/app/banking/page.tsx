@@ -87,10 +87,10 @@ export default function BankingPage() {
                 <p className="text-sm opacity-90">Transactions are now syncing to the ledger.</p>
               </div>
             </div>
-          ) : linkToken ? (
+          ) : (
             <button
               onClick={() => open()}
-              disabled={!ready || loading}
+              disabled={!ready || !linkToken || loading}
               className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-8 rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
@@ -99,16 +99,6 @@ export default function BankingPage() {
                 <>Connect with Plaid <ArrowRight className="w-5 h-5" /></>
               )}
             </button>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              <button
-                onClick={() => setIsSuccess(true)}
-                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-3 px-8 rounded-full transition-all shadow-lg shadow-emerald-600/20"
-              >
-                Simulate Bank Sync (Sandbox Demo) <ArrowRight className="w-5 h-5" />
-              </button>
-              <p className="text-xs text-gray-400">Local sandbox mode active (Plaid credentials optional)</p>
-            </div>
           )}
 
           <div className="mt-6 flex items-center justify-center gap-1.5 text-sm text-gray-400">

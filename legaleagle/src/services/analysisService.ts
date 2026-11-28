@@ -34,8 +34,6 @@ import type {
     AnalysisDepth,
     ContractType
 } from '@/types';
-import { useJurisdictionStore } from '@/store';
-
 
 const MODEL_CONFIG = {
     'gemini-2.0-flash': 80000,
@@ -47,7 +45,7 @@ const MODEL_CONFIG = {
  * Split document into chunks for analysis
  */
 export const splitIntoChunks = (text: string, maxChars = 30000): string[] => {
-    const paragraphs = text.split(/(?=\n--- \[Page \d+ of \d+\] ---\n|\n(?:ARTICLE|SECTION)\s+[0-9IVXLCDM]+|\n\s*\n)/i);
+    const paragraphs = text.split(/\n\s*\n/);
     const chunks: string[] = [];
     let currentChunk = "";
 
@@ -166,21 +164,20 @@ const analyzeChunk = async (
     playbookText?: string
 ): Promise<AnalysisChunkResult | null> => {
     const partiesStr = parties.map(p => `${p.name} (${p.role}, ${p.domicile})`).join(', ');
-    const jurisdiction = useJurisdictionStore.getState().activeJurisdiction;
 
-    const prompt = getChunkAnalysisUserPrompt(chunk, perspective, contractType, depth, partiesStr, playbookText, jurisdiction);
+    const prompt = getChunkAnalysisUserPrompt(chunk, perspective, contractType, depth, partiesStr, playbookText);
 
     let systemPrompt;
     switch (depth) {
         case 'deep':
-            systemPrompt = getDeepAnalysisPrompt(perspective, partiesStr, jurisdiction);
+            systemPrompt = getDeepAnalysisPrompt(perspective, partiesStr);
             break;
         case 'quick':
-            systemPrompt = getQuickScanPrompt(perspective, partiesStr, jurisdiction);
+            systemPrompt = getQuickScanPrompt(perspective, partiesStr);
             break;
         case 'standard':
         default:
-            systemPrompt = getContractAnalysisPrompt(perspective, partiesStr, jurisdiction);
+            systemPrompt = getContractAnalysisPrompt(perspective, partiesStr);
             break;
     }
 
@@ -336,14 +333,7 @@ export const analyzeDocument = async (
                 legalBasis: 'Implied warranty of merchantability',
                 roastComment: '"Do work"? Are we in preschool?',
                 scoreImpact: 5,
-                citation: (() => {
-                    const jur = useJurisdictionStore.getState().activeJurisdiction;
-                    if (jur === 'UK') return 'Sale of Goods Act 1979 s 14';
-                    if (jur === 'EU') return 'Directive (EU) 2019/770 Art 7';
-                    if (jur === 'CA') return 'Sale of Goods Act (Ontario) s 15';
-                    if (jur === 'AU') return 'ACL (CCA 2010 Sch 2) s 54';
-                    return 'UCC 2-314';
-                })(),
+                citation: 'UCC 2-314',
                 accepted: false
             });
         }

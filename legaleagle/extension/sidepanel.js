@@ -1,23 +1,15 @@
-const DEFAULT_APP_URL = "http://localhost:5173/legaleagle";
+const APP_URL = "http://localhost:4173/";
 
-function loadTextIntoFrame(text, title = '') {
-    chrome.storage.sync.get(['appUrl'], (cfg) => {
-        const baseUrl = cfg.appUrl || DEFAULT_APP_URL;
-        const frame = document.getElementById('app-frame');
-        const query = new URLSearchParams({
-            mode: 'extension',
-            text: text || '',
-            name: title || ''
-        });
-        frame.src = `${baseUrl}?${query.toString()}`;
-    });
+function loadTextIntoFrame(text) {
+    const frame = document.getElementById('app-frame');
+    frame.src = `${APP_URL}?mode=extension&text=${encodeURIComponent(text)}`;
 }
 
-// 1. Try to get text from storage (if context menu or Gmail chip was clicked)
-chrome.storage.local.get(['selectedText', 'documentTitle'], async (result) => {
+// 1. Try to get text from storage (if context menu was used on a normal site)
+chrome.storage.local.get(['selectedText'], async (result) => {
     if (result.selectedText) {
-        loadTextIntoFrame(result.selectedText, result.documentTitle || '');
-        chrome.storage.local.remove(['selectedText', 'documentTitle']);
+        loadTextIntoFrame(result.selectedText);
+        chrome.storage.local.remove('selectedText');
     } else {
         // 2. Try to grab the current selection from the active tab
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

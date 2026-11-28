@@ -153,11 +153,6 @@ export const callGemini = async (
 
                     if (!response.ok) {
                         const errText = await response.text();
-                        if (response.status === 401 || response.status === 403) {
-                            const error = new Error(`API Key is invalid or unauthorized (${response.status}): ${errText}`);
-                            (error as any).status = response.status;
-                            throw error;
-                        }
                         const error = new Error(`Gemini API error (${response.status}): ${errText}`);
                         (error as any).status = response.status;
                         throw error;
@@ -269,79 +264,5 @@ export const testConnection = async (): Promise<boolean> => {
         return result.text?.includes('successful') || false;
     } catch {
         return false;
-    }
-};
-
-/**
- * Streaming Gemini completion for low-latency token-by-token UX.
- */
-export const streamGemini = async (
-    prompt: string,
-    systemPrompt: string = '',
-    onChunk: (chunk: string) => void,
-    abortSignal?: AbortSignal
-): Promise<string> => {
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY as string | undefined;
-    if (apiKey) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?key=${apiKey}&alt=sse`;
-        const combinedPrompt = systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt;
-
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: combinedPrompt }] }],
-                    generationConfig: { temperature: 0.2 }
-                }),
-                signal: abortSignal
-            });
-
-            if (!response.ok || !response.body) {
-                const res = await callGemini(prompt, systemPrompt, false, undefined, abortSignal) as GeminiResponse;
-                const text = res.text || '';
-                onChunk(text);
-                return text;
-            }
-
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let fullText = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                const chunkStr = decoder.decode(value, { stream: true });
-                const lines = chunkStr.split('\n');
-
-                for (const line of lines) {
-                    if (line.startsWith('data: ')) {
-                        try {
-                            const parsed = JSON.parse(line.slice(6));
-                            const token = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                            if (token) {
-                                fullText += token;
-                                onChunk(token);
-                            }
-                        } catch {
-                            // ignore partial JSON buffer
-                        }
-                    }
-                }
-            }
-            return fullText;
-        } catch (err: any) {
-            if (err?.name === 'AbortError') throw err;
-            const res = await callGemini(prompt, systemPrompt, false, undefined, abortSignal) as GeminiResponse;
-            const text = res.text || '';
-            onChunk(text);
-            return text;
-        }
-    } else {
-        const res = await callGemini(prompt, systemPrompt, false, undefined, abortSignal) as GeminiResponse;
-        const text = res.text || '';
-        onChunk(text);
-        return text;
     }
 };

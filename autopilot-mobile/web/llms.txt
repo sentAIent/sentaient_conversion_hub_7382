@@ -1,2 +1,0 @@
-# AutoPilot Mobile Client — SentAIent Conversion Hub
-Mobile and cross-platform native client for autonomous AI campaign management.

@@ -1,8 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
-import { ShieldAlert, MapPin, Search, Eye, Flame, AlertTriangle, ArrowRight, X, ChevronRight, Sparkles, Settings2 } from 'lucide-react';
+import { ShieldAlert, MapPin, Search, Eye, Flame, AlertTriangle, ArrowRight, X, ChevronRight, Sparkles } from 'lucide-react';
 import { CityCrimeData, NeighborhoodProfile, PRESET_METRO_NEIGHBORHOODS, getCityCrimeData } from '../lib/intelligence/crimeEngine';
-import { CrimeSettingsModal } from './CrimeSettingsModal';
 
 interface CityCrimePanelProps {
   activeCityCrime: CityCrimeData | null;
@@ -51,7 +50,6 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
   const isSelectingRef = useRef(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -159,25 +157,14 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
             <p className="text-[10px] text-gray-400 mt-0.5">Pinpointed to central map focus • Neighborhood risk scoring</p>
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          <button 
-            type="button"
-            data-testid="btn-crime-settings"
-            onClick={() => setShowSettingsModal(true)}
-            title="Configure Threat Intel Locations & ODP Feeds"
-            className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <Settings2 size={18} />
-          </button>
-          <button 
-            type="button"
-            data-testid="btn-close-crime-panel"
-            onClick={onClose}
-            className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <X size={18} />
-          </button>
-        </div>
+        <button 
+          type="button"
+          data-testid="btn-close-crime-panel"
+          onClick={onClose}
+          className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+        >
+          <X size={18} />
+        </button>
       </div>
 
       {/* City Search & Quick Select */}
@@ -373,10 +360,6 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
           <span>Ask SPHINX AI about {currentCityName} Crime ➔</span>
         </button>
       </div>
-
-      {showSettingsModal && (
-        <CrimeSettingsModal onClose={() => setShowSettingsModal(false)} />
-      )}
     </div>
   );
 };

@@ -1,18 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useUIStore } from '../store/uiStore';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { Database, Search, Library, FileText, Bot, Folder, Plus } from 'lucide-react';
 import { DragDropUpload } from '../components/DragDropUpload';
 
 export const KnowledgeBaseView: React.FC = () => {
-    const navigate = useNavigate();
-    const setActiveTab = useUIStore(s => s.setActiveTab);
-    const handleNavigateTab = (tab: string) => {
-        setActiveTab(tab);
-        navigate('/');
-    };
     const [searchQuery, setSearchQuery] = useState('');
     const [isUploading, setIsUploading] = useState(false);
 
@@ -26,7 +18,7 @@ export const KnowledgeBaseView: React.FC = () => {
         <div className="flex h-screen bg-gray-50">
             <Sidebar 
                 activeTab="knowledge-base"
-                setActiveTab={handleNavigateTab}
+                setActiveTab={() => {}}
                 analysisComplete={false}
                 score={0}
                 currentTheme={THEMES.light}
