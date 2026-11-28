@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
@@ -22,8 +23,12 @@ type MarketData struct {
 
 // ConnectDB establishes a connection to the ClickHouse database
 func ConnectDB() (driver.Conn, error) {
+	chHost := os.Getenv("CLICKHOUSE_HOST")
+	if chHost == "" {
+		chHost = "127.0.0.1:9000"
+	}
 	conn, err := clickhouse.Open(&clickhouse.Options{
-		Addr: []string{"127.0.0.1:9000"},
+		Addr: []string{chHost},
 		Auth: clickhouse.Auth{
 			Database: "lim_db",
 			Username: "default",
@@ -48,7 +53,7 @@ func FetchData(conn driver.Conn, symbol string, start, end time.Time) ([]MarketD
 
 	query := `
 		SELECT symbol, timestamp, open, high, low, close, volume 
-		FROM market_data_1m 
+		FROM market_data 
 		WHERE symbol = $1 AND timestamp >= $2 AND timestamp <= $3
 		ORDER BY timestamp ASC
 	`
@@ -70,4 +75,43 @@ func FetchData(conn driver.Conn, symbol string, start, end time.Time) ([]MarketD
 		data = append(data, row)
 	}
 	return data, nil
+}
+
+// GetClickHouseStatus checks the ClickHouse connectivity and table row count
+func GetClickHouseStatus(conn driver.Conn) map[string]interface{} {
+	status := map[string]interface{}{
+		"connected": false,
+		"host":      os.Getenv("CLICKHOUSE_HOST"),
+		"database":  "lim_db",
+		"tables":    map[string]interface{}{},
+	}
+	if status["host"] == "" {
+		status["host"] = "127.0.0.1:9000"
+	}
+
+	if conn == nil {
+		status["status"] = "disconnected"
+		status["message"] = "No active connection"
+		return status
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	if err := conn.Ping(ctx); err != nil {
+		status["status"] = "unreachable"
+		status["message"] = err.Error()
+		return status
+	}
+
+	status["connected"] = true
+	status["status"] = "online"
+
+	var count uint64
+	row := conn.QueryRow(ctx, "SELECT count() FROM market_data_raw")
+	if err := row.Scan(&count); err == nil {
+		status["raw_rows"] = count
+	}
+
+	return status
 }

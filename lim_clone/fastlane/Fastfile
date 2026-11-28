@@ -1,0 +1,22 @@
+default_platform(:android)
+
+platform :android do
+  desc "Deploy a new version to Google Play Internal Track"
+  lane :internal do
+    gradle(task: "bundle", build_type: "Release", project_dir: "android")
+    upload_to_play_store(track: "internal", aab: "android/app/build/outputs/bundle/release/app-release.aab")
+  end
+
+  desc "Promote Internal to Alpha / Beta / Production"
+  lane :production do
+    upload_to_play_store(track: "production", skip_upload_apk: true, skip_upload_aab: true)
+  end
+end
+
+platform :ios do
+  desc "Build and upload to TestFlight / App Store Connect"
+  lane :beta do
+    build_app(workspace: "ios/App/App.xcworkspace", scheme: "App")
+    upload_to_testflight
+  end
+end

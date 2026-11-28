@@ -35,7 +35,7 @@ cd ..
 # 2. Start Go MIM Analytics Engine
 echo "🐹 Starting Go MIM Analytics Engine (8080)..."
 cd backend_go || exit
-go run main.go > ../go_backend.log 2>&1 &
+go run . > ../go_backend.log 2>&1 &
 GO_PID=$!
 cd ..
 

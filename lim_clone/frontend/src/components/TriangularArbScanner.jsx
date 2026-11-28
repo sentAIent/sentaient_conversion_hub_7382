@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const TriangularArbScanner = () => {
   const [data, setData] = useState(null);
@@ -7,7 +8,7 @@ const TriangularArbScanner = () => {
 
   const fetchLoops = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/triangular-arb/loops');
+      const res = await fetch(`${PY_API_BASE}/api/triangular-arb/loops`);
       const json = await res.json();
       setData(json);
     } catch (err) {

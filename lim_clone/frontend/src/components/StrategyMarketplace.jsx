@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const StrategyMarketplace = ({ onViewChange }) => {
+  const { addToast } = useToast();
   const [strategies, setStrategies] = useState([]);
   const [userStatus, setUserStatus] = useState({
     username: localStorage.getItem('sentaient_user') || 'QuantTrader_1',
@@ -35,12 +38,12 @@ const StrategyMarketplace = ({ onViewChange }) => {
       const username = localStorage.getItem('sentaient_user') || 'QuantTrader_1';
       
       // Fetch strategies
-      const resStrats = await fetch('http://127.0.0.1:8000/api/fincept/strategies');
+      const resStrats = await fetch(`${PY_API_BASE}/api/fincept/strategies`);
       const dataStrats = await resStrats.json();
       setStrategies(dataStrats);
 
       // Fetch user status
-      const resUser = await fetch(`http://127.0.0.1:8000/api/fincept/user/status?username=${username}`);
+      const resUser = await fetch(`${PY_API_BASE}/api/fincept/user/status?username=${username}`);
       const dataUser = await resUser.json();
       setUserStatus(dataUser);
     } catch (err) {
@@ -65,24 +68,24 @@ const StrategyMarketplace = ({ onViewChange }) => {
       const username = localStorage.getItem('sentaient_user') || 'QuantTrader_1';
 
       if (checkoutType === 'promote') {
-        const res = await fetch('http://127.0.0.1:8000/api/fincept/user/promote', {
+        const res = await fetch(`${PY_API_BASE}/api/fincept/user/promote`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, tier: selectedTier })
         });
         const result = await res.json();
         if (result.status === 'success') {
-          alert(`Successfully subscribed to ${selectedTier} tier! Your profile is now promoted.`);
+          addToast(`Successfully subscribed to ${selectedTier} tier! Your profile is now promoted.`, 'success');
         }
       } else if (checkoutType === 'purchase') {
-        const res = await fetch('http://127.0.0.1:8000/api/fincept/strategies/purchase', {
+        const res = await fetch(`${PY_API_BASE}/api/fincept/strategies/purchase`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, strategy_id: selectedStrategy.id })
         });
         const result = await res.json();
         if (result.status === 'success') {
-          alert(`Successfully purchased "${selectedStrategy.name}"!`);
+          addToast(`Successfully purchased "${selectedStrategy.name}"!`, 'success');
         }
       }
       
@@ -94,7 +97,7 @@ const StrategyMarketplace = ({ onViewChange }) => {
       setCardCvv('');
       fetchMarketData();
     } catch (err) {
-      alert('Checkout failed: ' + err.message);
+      addToast('Checkout failed: ' + err.message, 'error');
     } finally {
       setIsProcessing(false);
     }

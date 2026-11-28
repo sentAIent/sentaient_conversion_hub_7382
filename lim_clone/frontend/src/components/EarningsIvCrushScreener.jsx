@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const EarningsIvCrushScreener = () => {
   const [data, setData] = useState(null);
@@ -8,7 +9,7 @@ const EarningsIvCrushScreener = () => {
   const fetchEarnings = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/earnings-vol/screener');
+      const res = await fetch(`${PY_API_BASE}/api/earnings-vol/screener`);
       const json = await res.json();
       setData(json);
     } catch (err) {

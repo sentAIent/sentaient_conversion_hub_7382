@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const OptimalExecutionLab = () => {
   const [symbol, setSymbol] = useState('AAPL');
@@ -13,7 +14,7 @@ const OptimalExecutionLab = () => {
   const calculateTrajectory = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/execution/almgren-chriss', {
+      const res = await fetch(`${PY_API_BASE}/api/execution/almgren-chriss`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

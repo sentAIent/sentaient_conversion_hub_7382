@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE, GO_API_BASE } from '../config/api';
 
 export default function CryptoLiquidationHeatmap() {
   const [symbol, setSymbol] = useState('BTC');
@@ -9,7 +10,7 @@ export default function CryptoLiquidationHeatmap() {
   const fetchHeatmap = async (sym) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/liquidations/heatmap?symbol=${sym}`);
+      const res = await fetch(`${PY_API_BASE}/api/liquidations/heatmap?symbol=${sym}`);
       const json = await res.json();
       setData(json);
     } catch (err) {
@@ -27,7 +28,7 @@ export default function CryptoLiquidationHeatmap() {
 
   const handleArmSweep = async (targetPrice, sweepSide) => {
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/liquidations/sweep-order', {
+      const res = await fetch(`${GO_API_BASE}/api/liquidations/sweep-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

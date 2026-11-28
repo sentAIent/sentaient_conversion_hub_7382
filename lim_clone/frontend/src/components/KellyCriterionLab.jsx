@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const KellyCriterionLab = () => {
   const [winRate, setWinRate] = useState(0.58);
@@ -11,7 +12,7 @@ const KellyCriterionLab = () => {
   const calculateKelly = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/risk/kelly-sizer', {
+      const res = await fetch(`${PY_API_BASE}/api/risk/kelly-sizer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

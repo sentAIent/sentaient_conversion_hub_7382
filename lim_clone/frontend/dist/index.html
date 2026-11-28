@@ -19,18 +19,61 @@
     <meta name="twitter:description" content="A hybrid LIM & TradingView quant trading platform for automated backtesting, market sentiment analysis, and social copy-trading." />
     <meta name="twitter:image" content="/og_share.jpg" />
     
-    <link rel="icon" type="image/png" href="/contango/contango_quant_logo.png" />
+    <link rel="icon" type="image/png" href="/contango_quant_logo.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#020617" />
+    <link rel="preload" as="image" href="/contango_quant_logo.png" fetchpriority="high" />
     <!-- Modern Typography: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/contango/assets/index-BAGegTKG.js"></script>
-    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-DcSsZMRY.js">
-    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-charts-DXWTuImU.js">
-    <link rel="stylesheet" crossorigin href="/contango/assets/vendor-Cv4EUynd.css">
-    <link rel="stylesheet" crossorigin href="/contango/assets/index-CClvRARO.css">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Contango Quant",
+            "url": "https://contangoquant.com"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Contango Quant",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web, iOS, Android",
+            "description": "Institutional algorithmic trading, options volatility surface, microstructure VPIN, and AI research terminal.",
+            "url": "https://contangoquant.com"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Contango Quant include natural-language-to-AST compilation and Monte Carlo VaR?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, Contango Quant compiles plain-English strategies into executable AST symphonies and computes Parametric and Monte Carlo VaR with kill-switch circuit breakers."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script type="module" crossorigin src="/assets/index-wl8kh1xY.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-oJ5os0E3.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-charts-D5Cf1rVh.js">
+    <link rel="stylesheet" crossorigin href="/assets/vendor-Cv4EUynd.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BrjKT9TA.css">
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>

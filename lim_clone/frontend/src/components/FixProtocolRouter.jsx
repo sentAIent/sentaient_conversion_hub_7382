@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
+import { GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const FixProtocolRouter = () => {
+  const { addToast } = useToast();
   const [symbol, setSymbol] = useState('NVDA');
   const [side, setSide] = useState('BUY');
   const [qty, setQty] = useState(1000);
@@ -12,7 +15,7 @@ const FixProtocolRouter = () => {
 
   const fetchLogs = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/fix/logs');
+      const res = await fetch(`${GO_API_BASE}/api/fix/logs`);
       const data = await res.json();
       if (Array.isArray(data)) {
         setFixHistory(data);
@@ -30,7 +33,7 @@ const FixProtocolRouter = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/fix/route', {
+      const res = await fetch(`${GO_API_BASE}/api/fix/route`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -45,7 +48,7 @@ const FixProtocolRouter = () => {
       setActiveRoute(data);
       setFixHistory((prev) => [data, ...prev.slice(0, 19)]);
     } catch (err) {
-      alert('FIX SOR Routing Error: ' + err.message);
+      addToast('FIX SOR Routing Error: ' + err.message, 'error');
     } finally {
       setLoading(false);
     }

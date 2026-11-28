@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const ChatOpsModal = ({ isOpen, onClose }) => {
+  const { addToast } = useToast();
   const [discordUrl, setDiscordUrl] = useState('');
   const [telegramToken, setTelegramToken] = useState('');
   const [telegramChatId, setTelegramChatId] = useState('');
@@ -9,7 +12,7 @@ const ChatOpsModal = ({ isOpen, onClose }) => {
 
   useEffect(() => {
     if (isOpen) {
-      fetch('http://127.0.0.1:8000/api/chatops/config')
+      fetch(`${PY_API_BASE}/api/chatops/config`)
         .then(r => r.json())
         .then(data => {
           // prefill if loaded
@@ -23,7 +26,7 @@ const ChatOpsModal = ({ isOpen, onClose }) => {
   const saveConfig = async () => {
     setLoading(true);
     try {
-      await fetch('http://127.0.0.1:8000/api/chatops/config', {
+      await fetch(`${PY_API_BASE}/api/chatops/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -33,9 +36,9 @@ const ChatOpsModal = ({ isOpen, onClose }) => {
           enabled: true
         })
       });
-      alert("ChatOps Webhook configuration saved!");
+      addToast("ChatOps Webhook configuration saved!", 'success');
     } catch (e) {
-      alert("Save failed: " + e.message);
+      addToast("Save failed: " + e.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -44,7 +47,7 @@ const ChatOpsModal = ({ isOpen, onClose }) => {
   const sendTestAlert = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/chatops/test-alert', {
+      const res = await fetch(`${PY_API_BASE}/api/chatops/test-alert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -61,7 +64,7 @@ const ChatOpsModal = ({ isOpen, onClose }) => {
       const data = await res.json();
       setTestNotice(data.preview);
     } catch (e) {
-      alert("Test failed: " + e.message);
+      addToast("Test failed: " + e.message, 'error');
     } finally {
       setLoading(false);
     }

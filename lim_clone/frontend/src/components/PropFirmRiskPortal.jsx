@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
+import { GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const PropFirmRiskPortal = () => {
+  const { addToast } = useToast();
   const [portalState, setPortalState] = useState(null);
   const [loading, setLoading] = useState(true);
   const [lockdownLoading, setLockdownLoading] = useState(false);
@@ -11,7 +14,7 @@ const PropFirmRiskPortal = () => {
 
   const fetchState = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/prop/accounts');
+      const res = await fetch(`${GO_API_BASE}/api/prop/accounts`);
       const data = await res.json();
       setPortalState(data);
     } catch (err) {
@@ -28,14 +31,14 @@ const PropFirmRiskPortal = () => {
   const handleToggleLockdown = async () => {
     setLockdownLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/prop/lockdown', {
+      const res = await fetch(`${GO_API_BASE}/api/prop/lockdown`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
       const data = await res.json();
       setPortalState(data.state);
     } catch (err) {
-      alert('Lockdown toggle failed: ' + err.message);
+      addToast('Lockdown toggle failed: ' + err.message, 'error');
     } finally {
       setLockdownLoading(false);
     }
@@ -44,7 +47,7 @@ const PropFirmRiskPortal = () => {
   const handleCopyTrade = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/prop/copy-trade', {
+      const res = await fetch(`${GO_API_BASE}/api/prop/copy-trade`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -57,7 +60,7 @@ const PropFirmRiskPortal = () => {
       setReplicateResult(data);
       setTimeout(() => setReplicateResult(null), 5000);
     } catch (err) {
-      alert('Trade replication failed: ' + err.message);
+      addToast('Trade replication failed: ' + err.message, 'error');
     }
   };
 

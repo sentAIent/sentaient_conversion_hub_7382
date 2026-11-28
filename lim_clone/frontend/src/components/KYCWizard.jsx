@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
+import { GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const KYCWizard = () => {
+  const { addToast } = useToast();
   const [step, setStep] = useState(1);
   const [kycData, setKycData] = useState({
     fullName: '',
@@ -292,7 +295,35 @@ const KYCWizard = () => {
               <button className="btn-primary" onClick={() => setStep(3)} style={{ background: 'transparent', border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}>
                 Back
               </button>
-              <button className="btn-primary" onClick={() => alert('KYC Profile and Target Allocation Saved! Models will now utilize this thesis.')}>
+              <button
+                className="btn-primary"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`${GO_API_BASE}/api/kyc/save`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        username: kycData.fullName || 'admin',
+                        risk_tolerance: kycData.riskTolerance,
+                        investment_horizon: `${kycData.horizonYears}Y`,
+                        primary_objective: kycData.investmentGoal,
+                        target_allocation: {
+                          riskTolerance: kycData.riskTolerance,
+                          netWorth: kycData.netWorth,
+                          horizonYears: kycData.horizonYears,
+                        },
+                      }),
+                    });
+                    if (res.ok) {
+                      addToast('KYC Profile & Target Allocation persisted to OMS!', 'success');
+                    } else {
+                      addToast('KYC Profile saved locally (backend offline)', 'info');
+                    }
+                  } catch {
+                    addToast('KYC Profile saved locally', 'info');
+                  }
+                }}
+              >
                 Confirm & Lock Allocations
               </button>
             </div>

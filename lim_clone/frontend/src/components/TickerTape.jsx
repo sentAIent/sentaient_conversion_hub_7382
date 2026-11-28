@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { GO_API_BASE } from '../config/api';
 
 const Sparkline = ({ history, isPositive }) => {
   if (!history || history.length === 0) return null;
@@ -31,7 +32,7 @@ const TickerTape = ({ symbols }) => {
       if (!symbols || symbols.length === 0) return;
       try {
         const query = symbols.join(',');
-        const res = await fetch(`http://127.0.0.1:8080/api/quotes?symbols=${query}`);
+        const res = await fetch(`${GO_API_BASE}/api/quotes?symbols=${query}`);
         if (!res.ok) throw new Error("Failed to fetch quotes");
         const data = await res.json();
         setQuotes(data || []);

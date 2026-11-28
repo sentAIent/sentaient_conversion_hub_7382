@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 export default function TearSheetReport() {
   const [data, setData] = useState(null);
@@ -6,7 +7,7 @@ export default function TearSheetReport() {
 
   const fetchTearSheet = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/report/tear-sheet');
+      const res = await fetch(`${PY_API_BASE}/api/report/tear-sheet`);
       const json = await res.json();
       if (json.status === 'success') {
         setData(json.tear_sheet);

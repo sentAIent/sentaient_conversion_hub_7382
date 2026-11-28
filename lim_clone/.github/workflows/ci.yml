@@ -1,0 +1,20 @@
+name: Contango Quant CI & Store Readiness
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Adversarial Dual-Check & Zero-Mock Rig
+        run: node scripts/adversarial-review-rig.mjs
+      - name: Run Frontend Unit Tests & Build
+        working-directory: frontend
+        run: npm ci && npm run test:unit && npm run build

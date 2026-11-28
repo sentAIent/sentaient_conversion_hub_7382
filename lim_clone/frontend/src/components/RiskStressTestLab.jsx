@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const RiskStressTestLab = () => {
   const [stressData, setStressData] = useState(null);
@@ -13,7 +14,7 @@ const RiskStressTestLab = () => {
     setLoading(true);
     try {
       // 1. Stress test
-      const res1 = await fetch('http://127.0.0.1:8000/api/risk/stress-test', {
+      const res1 = await fetch(`${PY_API_BASE}/api/risk/stress-test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ portfolio_value: portfolioVal })
@@ -22,7 +23,7 @@ const RiskStressTestLab = () => {
       setStressData(data1);
 
       // 2. Monte Carlo
-      const res2 = await fetch('http://127.0.0.1:8000/api/risk/monte-carlo', {
+      const res2 = await fetch(`${PY_API_BASE}/api/risk/monte-carlo`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

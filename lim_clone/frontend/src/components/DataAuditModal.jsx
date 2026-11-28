@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import GitNexusAuditor from './GitNexusAuditor';
+import { PY_API_BASE } from '../config/api';
 
 const DataAuditModal = ({ isOpen, onClose, symbol = 'AAPL' }) => {
   const [auditData, setAuditData] = useState(null);
@@ -15,7 +16,7 @@ const DataAuditModal = ({ isOpen, onClose, symbol = 'AAPL' }) => {
   const runAudit = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/audit/verify?symbol=${symbol}&benchmark=${benchmark}`);
+      const res = await fetch(`${PY_API_BASE}/api/audit/verify?symbol=${symbol}&benchmark=${benchmark}`);
       const data = await res.json();
       setAuditData(data);
     } catch (e) {

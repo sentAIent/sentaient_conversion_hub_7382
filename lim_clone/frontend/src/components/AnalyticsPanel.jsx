@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import DataAuditModal from './DataAuditModal';
+import { GO_API_BASE } from '../config/api';
 
 const AnalyticsPanel = ({ symbol }) => {
   const [stats, setStats] = useState(null);
@@ -9,7 +10,7 @@ const AnalyticsPanel = ({ symbol }) => {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`http://127.0.0.1:8080/api/portfolio-stats?symbol=${symbol}&benchmark=${benchmark}`)
+    fetch(`${GO_API_BASE}/api/portfolio-stats?symbol=${symbol}&benchmark=${benchmark}`)
       .then(res => res.json())
       .then(data => {
         setStats(data);
