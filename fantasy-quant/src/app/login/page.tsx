@@ -1,6 +1,7 @@
 import { login } from './actions'
 import Link from 'next/link'
 import { Zap } from 'lucide-react'
+import OAuthButtons from '@/components/auth/OAuthButtons'
 
 export default function LoginPage() {
   return (
@@ -80,6 +81,8 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
+
+          <OAuthButtons />
         </div>
       </div>
     </div>

@@ -78,6 +78,11 @@ export default function DraftPortal() {
     window.location.href = '/api/drafts/sync/yahoo?draftId=' + sleeperId;
   };
 
+  const handleCBSAuth = () => {
+    // CBS sync endpoint
+    window.location.href = '/api/drafts/sync/cbs?draftId=' + sleeperId;
+  };
+
   const handleAnalyze = async (picks: any) => {
     setAnalyzing(true);
     try {
@@ -223,6 +228,13 @@ export default function DraftPortal() {
                     className="flex-1 py-2 bg-[#7B00DB] hover:bg-[#5A00A0] disabled:opacity-50 rounded-xl font-medium flex justify-center items-center gap-2"
                   >
                     Sync Yahoo
+                  </button>
+                  <button
+                    onClick={handleCBSAuth}
+                    disabled={!sleeperId}
+                    className="flex-1 py-2 bg-[#002B49] hover:bg-[#001D33] border border-blue-500/30 disabled:opacity-50 rounded-xl font-medium flex justify-center items-center gap-2"
+                  >
+                    Sync CBS
                   </button>
                 </div>
               </div>

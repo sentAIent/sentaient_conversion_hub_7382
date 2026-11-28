@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local python virtualenvs & caches
+.venv/
+venv/
+.cache.sqlite
+database.sqlite
+.next_dev.log

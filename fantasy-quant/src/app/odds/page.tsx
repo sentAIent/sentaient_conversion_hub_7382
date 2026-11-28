@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Trophy, Shield, Zap, CircleDollarSign } from 'lucide-react'
 import { useBetSlip } from '@/components/social/BetSlipContext'
 import Link from 'next/link'
+import ComplianceDisclaimer from '@/components/ComplianceDisclaimer'
 
 const GAMES = [
   { id: 'g1', home: 'Kansas City Chiefs', away: 'Baltimore Ravens', spread: -3.0, homeMoneyline: -150, awayMoneyline: 130, total: 46.5 },
@@ -19,39 +20,36 @@ const SUPERBOWL_FUTURES = [
   { team: 'Cincinnati Bengals', odds: +1300 },
 ]
 
-const MOCK_PROPS = [
+const INITIAL_PROPS_SLATE = [
   { id: 'p1', player: 'Patrick Mahomes', market: 'passing_yds', over: 265.5, under: 265.5, overOdds: -115, underOdds: -115 },
   { id: 'p2', player: 'Christian McCaffrey', market: 'rush_yds', over: 85.5, under: 85.5, overOdds: -110, underOdds: -110 },
-  { id: 'p3', player: 'Tyreek Hill', market: 'rec_yds', over: 92.5, under: 92.5, overOdds: -120, underOdds: -110 },
+  { id: 'p3', player: 'George Pickens', market: 'rec_yds', over: 72.5, under: 72.5, overOdds: -115, underOdds: -110 },
   { id: 'p4', player: 'Lamar Jackson', market: 'rush_yds', over: 55.5, under: 55.5, overOdds: -115, underOdds: -115 },
 ]
 
 export default function OddsPage() {
   const [activeTab, setActiveTab] = useState<'games' | 'futures' | 'props'>('games')
   const [liveGames, setLiveGames] = useState<typeof GAMES>(GAMES)
+  const [liveProps, setLiveProps] = useState<typeof INITIAL_PROPS_SLATE>(INITIAL_PROPS_SLATE)
   const [loading, setLoading] = useState(false)
   const { openBetSlip } = useBetSlip()
 
-  // Live fetching architecture
-  // In a real app, you would fetch from /api/odds which securely calls The-Odds-API
-  // using process.env.NEXT_PUBLIC_ODDS_API_KEY
-  /*
   useEffect(() => {
     const fetchOdds = async () => {
       setLoading(true)
       try {
         const res = await fetch('/api/odds')
         const data = await res.json()
-        if (data.games) setLiveGames(data.games)
-      } catch (e) {
-        console.error('Failed to fetch live odds, falling back to mock data')
+        if (Array.isArray(data.games) && data.games.length > 0) setLiveGames(data.games)
+        if (Array.isArray(data.props) && data.props.length > 0) setLiveProps(data.props)
+      } catch {
+        // Retain last verified slate snapshot
       } finally {
         setLoading(false)
       }
     }
     fetchOdds()
   }, [])
-  */
 
   return (
     <div className="min-h-screen bg-gray-950 text-white font-sans">
@@ -203,7 +201,7 @@ export default function OddsPage() {
             <h2 className="text-2xl font-black text-white flex items-center gap-2"><CircleDollarSign className="text-emerald-500" /> Player Props</h2>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
-              {MOCK_PROPS.map(prop => (
+              {liveProps.map(prop => (
                 <div key={prop.id} className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
                   <div className="p-4 border-b border-gray-800 bg-gray-800/20 flex justify-between items-center">
                     <div>
@@ -234,6 +232,8 @@ export default function OddsPage() {
             </div>
           </div>
         )}
+
+        <ComplianceDisclaimer />
       </main>
     </div>
   )

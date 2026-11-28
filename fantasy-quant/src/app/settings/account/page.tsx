@@ -113,6 +113,28 @@ export default async function AccountSettingsPage() {
           <BillingPortalButton />
         </div>
 
+        {/* GDPR Data Portability */}
+        <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800/60 p-6 rounded-xl shadow mt-8">
+          <h2 className="text-xl font-bold text-white mb-2">GDPR / CCPA Data Portability &amp; Export</h2>
+          <p className="text-slate-400 mb-4 text-sm">
+            Download a machine-readable JSON archive of your account profile, paper trading history, and saved settings, or manage public account deletion.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href="/api/user/export"
+              className="py-2 px-4 rounded-lg text-sm font-medium text-slate-950 bg-cyan-400 hover:bg-cyan-300 transition-colors"
+            >
+              Export Personal Data (JSON)
+            </a>
+            <a
+              href="/account-deletion"
+              className="py-2 px-4 rounded-lg text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 transition-colors"
+            >
+              Account Deletion Portal
+            </a>
+          </div>
+        </div>
+
         {/* Danger Zone */}
         <div className="bg-red-950/20 backdrop-blur-xl border border-red-900/50 p-6 rounded-xl shadow mt-12">
           <div className="flex items-center space-x-2 text-red-500 mb-4">

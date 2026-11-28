@@ -1,0 +1,13 @@
+{
+  "appId": "org.sentaient.fantasyquant",
+  "webDeletionUrl": "https://fantasyquant.com/account-deletion",
+  "privacyPolicyUrl": "https://fantasyquant.com/privacy",
+  "encryptedInTransit": true,
+  "supportsAccountDeletion": true,
+  "dataCollected": [
+    { "category": "Personal info", "type": "Email address", "purpose": "Account management & authentication", "optional": false },
+    { "category": "Financial info", "type": "Purchase history", "purpose": "Subscription entitlement verification", "optional": true },
+    { "category": "App activity", "type": "In-app interactions & crash diagnostics", "purpose": "Analytics & stability", "optional": false }
+  ],
+  "dataSharedWithThirdParties": "Prompt text is transmitted to third-party AI inference providers only after explicit prior user disclosure and consent."
+}

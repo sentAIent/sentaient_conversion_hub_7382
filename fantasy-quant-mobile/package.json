@@ -11,10 +11,13 @@
     "react-native-webview": "^14.0.1"
   },
   "scripts": {
+    "dev": "expo start",
     "start": "expo start",
+    "build": "expo export --platform web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "node --test tests/mobile-config.test.mjs"
   },
   "private": true
 }

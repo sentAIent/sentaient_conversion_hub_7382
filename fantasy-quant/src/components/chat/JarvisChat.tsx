@@ -6,6 +6,7 @@ import {
 } from '@/components/icons';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { AiConsentBanner, ReportAiContentButton } from '@/components/compliance/AiConsentAndModerationModal';
 
 
 interface ChatMessage {
@@ -28,6 +29,7 @@ export default function JarvisChat() {
   ]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [aiConsentGranted, setAiConsentGranted] = useState(false);
   
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -39,6 +41,17 @@ export default function JarvisChat() {
 
   const sendMessage = async (textToSend: string) => {
     if (!textToSend.trim()) return;
+    if (!aiConsentGranted) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: 'consent_' + Date.now(),
+          sender: 'jarvis',
+          text: 'Please review and accept the Third-Party AI Data Sharing Consent banner above before sending prompts to J.A.R.V.I.S.',
+        },
+      ]);
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: "msg_" + Math.random().toString(36).substring(2, 9),
@@ -46,26 +59,59 @@ export default function JarvisChat() {
       text: textToSend
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    const streamMsgId = "msg_" + Math.random().toString(36).substring(2, 9);
+    setMessages(prev => [...prev, userMsg, { id: streamMsgId, sender: 'jarvis', text: '' }]);
     setInputText('');
     setLoading(true);
 
     try {
-      const res = await fetch('/api/quant-chat', {
+      const streamRes = await fetch('/api/ai/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: textToSend })
+        body: JSON.stringify({ prompt: textToSend, aiConsentGranted: true }),
       });
-      const json = await res.json();
-      if (json.success) {
-        const jarvisMsg: ChatMessage = {
-          id: "msg_" + Math.random().toString(36).substring(2, 9),
-          sender: 'jarvis',
-          text: json.text,
-          tool: json.tool,
-          widget: json.widget
-        };
-        setMessages(prev => [...prev, jarvisMsg]);
+
+      if (streamRes.ok && streamRes.body) {
+        const reader = streamRes.body.getReader();
+        const decoder = new TextDecoder();
+        let accText = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const payload = JSON.parse(line.slice(6));
+                if (payload.token) {
+                  accText += payload.token;
+                  setMessages(prev =>
+                    prev.map(m => (m.id === streamMsgId ? { ...m, text: accText } : m))
+                  );
+                }
+              } catch {
+                // ignore partial SSE line
+              }
+            }
+          }
+        }
+      } else {
+        const res = await fetch('/api/quant-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: textToSend })
+        });
+        const json = await res.json();
+        if (json.success) {
+          setMessages(prev =>
+            prev.map(m =>
+              m.id === streamMsgId
+                ? { ...m, text: json.text, tool: json.tool, widget: json.widget }
+                : m
+            )
+          );
+        }
       }
     } catch (err) {
       console.error(err);
@@ -111,9 +157,13 @@ export default function JarvisChat() {
             <Bot className="text-indigo-400" size={18} />
             <span className="font-black text-sm uppercase tracking-wider bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">J.A.R.V.I.S. AI</span>
           </div>
-          <button onClick={() => setIsOpen(false)} className="text-gray-500 hover:text-white transition-colors">
+          <button onClick={() => setIsOpen(false)} aria-label="Close J.A.R.V.I.S. AI Drawer" className="text-gray-500 hover:text-white transition-colors">
             <X size={16} />
           </button>
+        </div>
+
+        <div className="px-4 pt-3">
+          <AiConsentBanner onConsentChange={setAiConsentGranted} />
         </div>
 
         {/* Messages list */}
@@ -133,6 +183,9 @@ export default function JarvisChat() {
                   }`}>
                     {msg.text}
                   </div>
+                  {!isUser && msg.text && (
+                    <ReportAiContentButton contentSnippet={msg.text} />
+                  )}
 
                   {/* Tool invocation badge */}
                   {msg.tool && (

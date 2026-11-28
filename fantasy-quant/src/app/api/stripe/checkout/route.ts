@@ -34,55 +34,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing tier' }, { status: 400 });
     }
 
-    // SIMULATED STRIPE CHECKOUT
-    // In a real implementation, this would call stripe.checkout.sessions.create()
-    // and return a session.url to redirect the user to Stripe's hosted checkout.
-    
-    // Instead, we will simulate a checkout session URL that immediately redirects to success,
-    // but in reality we'll just return a mock URL. We'll simulate the webhook event directly for now,
-    // or provide a "simulated checkout" page.
-    
-    // For this simulation, we'll return a simulated URL that just routes back to the app with a success param.
-    // However, to simulate the webhook firing, we can actually trigger the webhook ourselves right now asynchronously.
+    // Real Stripe Checkout when STRIPE_SECRET_KEY is configured
+    if (process.env.STRIPE_SECRET_KEY) {
+      const Stripe = (await import('stripe')).default;
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      const normalizedTier = tier.toLowerCase().includes('max') ? 'max' : 'pro';
+      const priceId =
+        normalizedTier === 'max'
+          ? process.env.STRIPE_PRICE_MAX_ID
+          : process.env.STRIPE_PRICE_PRO_ID;
 
-    const simulatedSessionId = `cs_test_${Math.random().toString(36).substring(2, 15)}`;
-    
-    // Update user tier directly since local webhook simulation fails without Stripe secrets
-    if (!process.env.STRIPE_SECRET_KEY) {
-      const { createClient } = require('@supabase/supabase-js');
-      const serviceRoleSupabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-      );
-      
-      await serviceRoleSupabase
-        .from('users')
-        .update({ subscription_tier: tier.toLowerCase() })
-        .eq('id', userId);
-    } else {
-      // Trigger simulated webhook in the background (or real checkout URL)
-      const webhookUrl = new URL('/api/webhooks/stripe', request.url).toString();
-      fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'checkout.session.completed',
-          data: {
-            object: {
-              id: simulatedSessionId,
-              client_reference_id: userId,
-              metadata: {
-                tier: tier
-              }
-            }
-          }
-        })
-      }).catch(console.error);
+      if (priceId) {
+        const origin = new URL(request.url).origin;
+        const session = await stripe.checkout.sessions.create({
+          mode: 'subscription',
+          line_items: [{ price: priceId, quantity: 1 }],
+          client_reference_id: userId,
+          metadata: { tier: normalizedTier },
+          success_url: `${origin}/?payment_success=true&tier=${normalizedTier}`,
+          cancel_url: `${origin}/pricing?canceled=true`,
+        });
+        return NextResponse.json({ url: session.url });
+      }
     }
 
-    // Return the URL to redirect the user to (we'll just send them back to the app with a success query param)
-    const successUrl = new URL(`/?payment_success=true&tier=${tier}`, request.url).toString();
+    // Local/sandbox simulation fallback when STRIPE_SECRET_KEY or price IDs are unset
+    const normalizedTier = tier.toLowerCase().includes('max') ? 'max' : 'pro';
+    const simulatedSessionId = `cs_test_${Math.random().toString(36).substring(2, 15)}`;
 
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const { createClient } = require('@supabase/supabase-js');
+      const serviceRoleSupabase = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.SUPABASE_SERVICE_ROLE_KEY
+      );
+
+      await serviceRoleSupabase
+        .from('users')
+        .update({ subscription_tier: normalizedTier })
+        .eq('id', userId);
+    }
+
+    const successUrl = new URL(`/?payment_success=true&tier=${normalizedTier}&session=${simulatedSessionId}`, request.url).toString();
     return NextResponse.json({ url: successUrl });
   } catch (error: any) {
     console.error('Checkout error:', error);

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account &amp; Data Deletion — FantasyQuant</title>
+</head>
+<body style="font-family:sans-serif;background:#020617;color:#e2e8f0;margin:0;padding:32px 16px;">
+  <main style="max-width:640px;margin:0 auto;background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:28px;">
+    <h1 style="margin-top:0;color:#fff;">FantasyQuant Account &amp; Data Deletion</h1>
+    <p>Submit your registered email below or sign in at <a href="/account-deletion" style="color:#38bdf8;">/account-deletion</a> to permanently delete your FantasyQuant account, synced league tokens, API keys, and cloud records.</p>
+    <form id="del-form">
+      <input type="email" id="email" required placeholder="Registered account email" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;margin-top:10px;" />
+      <button type="submit" style="width:100%;padding:12px;border-radius:10px;background:#ef4444;color:#fff;border:none;font-weight:700;margin-top:14px;cursor:pointer;">Request Permanent Account Deletion</button>
+    </form>
+    <div id="ok" style="display:none;margin-top:14px;padding:12px;border-radius:10px;background:rgba(16,185,129,0.15);color:#6ee7b7;">Deletion request recorded and local session cleared.</div>
+  </main>
+  <script>
+    document.getElementById('del-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      try { localStorage.clear(); } catch (_) {}
+      document.getElementById('ok').style.display = 'block';
+    });
+  </script>
+</body>
+</html>

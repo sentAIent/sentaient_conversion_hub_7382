@@ -7,6 +7,7 @@ import {
 } from '@/components/icons';
 import { Syndicate } from '@/types/models';
 import { createClient } from '@/utils/supabase/client';
+import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
 
 export default function SyndicatesPage() {
   const [syndicates, setSyndicates] = useState<Syndicate[]>([]);
@@ -644,6 +645,7 @@ export default function SyndicatesPage() {
         </div>
       )}
 
+      <ComplianceDisclaimer />
     </div>
   );
 }

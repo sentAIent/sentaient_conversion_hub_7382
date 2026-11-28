@@ -8,45 +8,52 @@ import { useSubscription, SubscriptionTier } from '@/components/SubscriptionCont
 const TIERS = [
   {
     name: 'Free',
+    tierKey: 'free',
     price: '$0',
-    description: 'Perfect for getting started with basic analytics.',
+    description: 'Essential quantitative basics for everyday fantasy managers.',
     features: [
-      'Basic Player Stats',
-      'Standard Projections',
-      'Single-Lineup Optimizer',
+      'Basic Player Projections',
+      'Quant Terminology Dictionary & On-Hover Tooltips',
+      'Single-Lineup DFS Builder',
+      'Public Injury Feeds',
     ],
     priceId: null,
     buttonText: 'Current Plan',
   },
   {
     name: 'Pro',
-    price: '$19.99',
+    tierKey: 'pro',
+    price: '$29.99',
     period: '/mo',
-    description: 'Advanced tools for the serious DFS player.',
+    description: 'Full telemetry, inactives cascade, and 1-click tournament exporter.',
     features: [
       'Everything in Free',
-      'Up to 20 Optimizer Lineups',
-      'Basic Late-Swap',
-      'Advanced Matchup Stats',
+      '10Hz RFID Kinematic Telemetry & Speedometer',
+      'Sunday Kickoff 90-Min Inactive War Room',
+      '1-Click DFS Bulk CSV Dispatcher (DraftKings & FanDuel)',
+      'Pick\'em Slip Optimizer (Underdog, PrizePicks, Sleeper)',
+      'Direct Chrome Extension Auto-Injector',
     ],
-    priceId: 'price_pro_placeholder', // User will replace with actual Stripe Price ID
+    priceId: 'price_pro_monthly_2026',
     buttonText: 'Upgrade to Pro',
     popular: true,
   },
   {
-    name: 'Max',
-    price: '$49.99',
+    name: 'Syndicate Max',
+    tierKey: 'max',
+    price: '$99.99',
     period: '/mo',
-    description: 'The ultimate MME engine for professionals.',
+    description: 'The institutional terminal for tournament syndicates and quants.',
     features: [
       'Everything in Pro',
-      '150 Lineups (Full MME)',
-      'Ensemble Projections',
-      'Live Data Hub Integrations',
-      'Advanced Vegas Props',
+      '100,000-Iteration WebGPU Local Monte Carlo',
+      'Cross-Platform Syndicate Portfolio & 35% Cap Guardrail',
+      'Student-t Copula Multi-TD Tail Modeler',
+      'Sub-Second Bloomberg Live Odds & Steam Feed',
+      'Developer REST API Keys & Automated MLOps Access',
     ],
-    priceId: 'price_max_placeholder', // User will replace with actual Stripe Price ID
-    buttonText: 'Upgrade to Max',
+    priceId: 'price_max_monthly_2026',
+    buttonText: 'Upgrade to Syndicate Max',
   },
 ]
 
@@ -57,7 +64,7 @@ export default function PricingPage() {
 
   const { setTier } = useSubscription()
 
-  const handleCheckout = async (tierName: string, priceId: string | null) => {
+  const handleCheckout = async (tierKey: string, priceId: string | null) => {
     if (!priceId) {
       setTier('Free')
       router.push('/')
@@ -75,8 +82,8 @@ export default function PricingPage() {
         // We are inside an iOS or Android WebView
         const { Purchases } = await import('@revenuecat/purchases-capacitor');
         
-        // Match the tier to a RevenueCat package identifier
-        const rcPackageIdentifier = tierName.toLowerCase(); 
+        // Match the normalized tier ('pro' | 'max') to a RevenueCat package identifier
+        const rcPackageIdentifier = tierKey.toLowerCase(); 
         
         try {
           const offerings = await Purchases.getOfferings();
@@ -87,7 +94,7 @@ export default function PricingPage() {
               const { customerInfo } = await Purchases.purchasePackage({ aPackage: packageToBuy });
               
               if (customerInfo.entitlements.active[rcPackageIdentifier] !== undefined) {
-                setTier(tierName as SubscriptionTier);
+                setTier(rcPackageIdentifier === 'max' ? 'Max' : 'Pro');
                 router.push('/?payment_success=true');
               }
             } else {
@@ -104,7 +111,7 @@ export default function PricingPage() {
         const res = await fetch('/api/stripe/checkout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tier: tierName.toLowerCase() })
+          body: JSON.stringify({ tier: tierKey.toLowerCase() })
         });
         
         const data = await res.json();
@@ -120,6 +127,25 @@ export default function PricingPage() {
       setLoading(null);
     }
   }
+
+  const handleRestorePurchases = async () => {
+    setLoading('restore');
+    setError(null);
+    try {
+      const { nativeStore } = await import('@/lib/mobile/nativeStoreService');
+      const entitlements = await nativeStore.restorePurchases();
+      if (entitlements.isActive) {
+        setTier(entitlements.tier === 'max' ? 'Max' : 'Pro');
+        router.push('/?restore_success=true');
+      } else {
+        setError('No active previous subscriptions found.');
+      }
+    } catch {
+      setError('Unable to restore purchases on this platform.');
+    } finally {
+      setLoading(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-black text-slate-200 py-20 px-4 sm:px-6 lg:px-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-black to-black">
@@ -175,7 +201,7 @@ export default function PricingPage() {
               </ul>
 
               <button
-                onClick={() => handleCheckout(tier.name, tier.priceId)}
+                onClick={() => handleCheckout(tier.tierKey, tier.priceId)}
                 disabled={loading !== null}
                 className={`w-full py-3 px-4 rounded-xl font-bold text-sm transition-colors flex justify-center items-center ${
                   tier.popular
@@ -191,6 +217,17 @@ export default function PricingPage() {
               </button>
             </div>
           ))}
+        </div>
+
+        {/* Apple App Store Guideline 3.1.1 Mandated Restore Purchases Button */}
+        <div className="mt-12 text-center">
+          <button
+            onClick={handleRestorePurchases}
+            disabled={loading !== null}
+            className="text-xs text-slate-400 hover:text-white underline transition-colors"
+          >
+            {loading === 'restore' ? 'Restoring purchases...' : 'Already a subscriber on iOS or Android? Restore Purchases'}
+          </button>
         </div>
       </div>
     </div>

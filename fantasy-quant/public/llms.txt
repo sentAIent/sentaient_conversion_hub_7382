@@ -1,0 +1,16 @@
+# FantasyQuant — Quantitative Fantasy Football & Sports Analytics Engine
+
+> Institutional-grade NFL analytics, 10Hz RFID kinematic telemetry, Student-t Copula modeling, and automated MLOps reconciliation.
+
+## Core Capabilities
+- **10Hz RFID Telemetry (`/ngs-telemetry`)**: Sub-second route velocity, acceleration vectors, and catch-point separation.
+- **Copula Tail Modeler (`/copula-modeling`)**: Student-t vs. Gaussian copula joint probability modeling for multi-TD stacks.
+- **Stadium Aerodynamics (`/stadium-aerodynamics`)**: Crosswind vector decomposition across all 30 NFL venues.
+- **Sunday Inactive War Room (`/inactive-war-room`)**: 90-minute kickoff touch cascade reallocation.
+- **Pick'em & DFS Optimizer (`/pickem-optimizer`, `/integrations`)**: 150-max DraftKings/FanDuel bulk CSV export and Underdog/PrizePicks correlated slips.
+- **Quant Terminology Dictionary (`/dictionary`)**: 32+ statistical definitions with beginner intuition and LaTeX formulas.
+
+## Legal & Account Management
+- Privacy Policy: https://fantasyquant.com/privacy
+- Terms of Service: https://fantasyquant.com/terms
+- Account Deletion: https://fantasyquant.com/account-deletion

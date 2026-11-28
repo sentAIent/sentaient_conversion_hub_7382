@@ -1,0 +1,4 @@
+# FantasyQuant Mobile — iOS & Android Sports Analytics Wrapper
+Privacy Policy: https://fantasyquant.com/privacy
+Terms of Service: https://fantasyquant.com/terms
+Account Deletion: https://fantasyquant.com/account-deletion

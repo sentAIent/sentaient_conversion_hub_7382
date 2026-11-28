@@ -28,9 +28,16 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">4. Contact Us</h2>
+            <h2 className="text-xl font-semibold text-white mb-3">4. Account Deletion & Right to Erasure (GDPR / CCPA)</h2>
             <p className="leading-relaxed">
-              If you have any questions about this Privacy Policy, please contact us at support@sentaient.com.
+              You retain full ownership of your data. You may permanently delete your account, synced fantasy rosters, paper-trading logs, and all associated personal information at any time directly within the application by navigating to <strong>Settings &gt; Account &gt; Permanently Delete Account</strong>. Upon confirmation, your data is irrevocably removed from our production databases within seconds.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-white mb-3">5. Contact Us</h2>
+            <p className="leading-relaxed">
+              If you have any questions about this Privacy Policy or your data rights, please contact us at support@sentaient.com.
             </p>
           </section>
         </div>

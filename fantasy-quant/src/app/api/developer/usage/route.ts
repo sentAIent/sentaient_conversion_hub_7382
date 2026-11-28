@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { mockUsageData } from '@/lib/developer/apiKeyFallback';
 
 export const dynamic = 'force-dynamic';
 

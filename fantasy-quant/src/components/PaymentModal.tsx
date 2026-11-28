@@ -27,6 +27,23 @@ export default function PaymentModal({ isOpen, onClose, onSuccess }: PaymentModa
         throw new Error('You must be logged in to upgrade');
       }
 
+      // Native App Store (Apple Guideline 3.1.1) StoreKit / Google Play Billing Bridge
+      const isNativeApp = typeof window !== 'undefined' && Boolean(
+        (window as any).ReactNativeWebView || 
+        (window as any).Capacitor?.isNativePlatform?.()
+      );
+
+      if (isNativeApp && (window as any).ReactNativeWebView) {
+        // Delegate to native shell RevenueCat purchase flow
+        (window as any).ReactNativeWebView.postMessage(JSON.stringify({
+          type: 'PURCHASE_TIER',
+          tier,
+          productId: tier === 'elite' ? 'fantasyquant_elite_monthly' : 'fantasyquant_pro_monthly'
+        }));
+        setLoading(null);
+        return;
+      }
+
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

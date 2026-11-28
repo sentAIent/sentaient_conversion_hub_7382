@@ -1,0 +1,1 @@
+FantasyQuant is an institutional-grade sports analytics and fantasy football research engine featuring 10Hz RFID telemetry, 10,000-run play-by-play Monte Carlo simulations, player prop covariance matrices, true-odds Same-Game Parlay (SGP) pricing, stadium wind aerodynamics, and 150-max DFS optimization. Analytics and simulation only — no real-money wagering.

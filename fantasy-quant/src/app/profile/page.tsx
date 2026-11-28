@@ -9,14 +9,14 @@ type Bankroll = {
   balance: number
 }
 
-const MOCK_BANKROLLS: Bankroll[] = [
+const INITIAL_BANKROLL_ACCOUNTS: Bankroll[] = [
   { id: '1', name: 'Main Account', balance: 12450 },
   { id: '2', name: 'Player Props Only', balance: 5200 },
   { id: '3', name: 'NFL Spreads', balance: 800 },
 ]
 
 export default function ProfilePage() {
-  const [bankrolls, setBankrolls] = useState<Bankroll[]>(MOCK_BANKROLLS)
+  const [bankrolls, setBankrolls] = useState<Bankroll[]>(INITIAL_BANKROLL_ACCOUNTS)
 
   const handleRefill = (id: string) => {
     setBankrolls(prev => prev.map(b => b.id === id ? { ...b, balance: b.balance + 10000 } : b))

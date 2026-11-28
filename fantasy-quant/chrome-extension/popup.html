@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 320px;
+      margin: 0;
+      padding: 16px;
+      background-color: #020617;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .logo {
+      font-weight: 900;
+      font-size: 16px;
+      color: #38bdf8;
+    }
+    .status-badge {
+      font-size: 10px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .info {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.4;
+      margin-bottom: 14px;
+    }
+    .btn {
+      width: 100%;
+      background: #10b981;
+      color: #020617;
+      border: none;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover {
+      background: #34d399;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">FQ DFS Injector</div>
+    <div class="status-badge">CONNECTED</div>
+  </div>
+  <div class="info">
+    Direct 1-Click DFS contest lobby injector active. Automatically bridges FantasyQuant lineups to DraftKings & FanDuel.
+  </div>
+  <button id="inject-btn" class="btn">Auto-Inject Active Lineup</button>
+  <script src="popup.js"></script>
+</body>
+</html>

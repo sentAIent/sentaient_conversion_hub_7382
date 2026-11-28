@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Trophy, Zap, Shield, TrendingUp, BarChart } from "lucide-react";
+import InteractiveTrustSimulator from "@/components/landing/InteractiveTrustSimulator";
 
 export default function LandingPage() {
   return (
@@ -14,9 +15,18 @@ export default function LandingPage() {
       <div className="relative z-10 max-w-7xl mx-auto px-6 py-12 lg:py-24">
         
         {/* Navigation */}
-        <nav className="flex items-center justify-between mb-24">
-          <div className="text-2xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
-            FantasyQuant.
+        <nav aria-label="Primary Navigation" className="flex items-center justify-between mb-24">
+          <div className="flex items-center gap-2.5 text-2xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
+            <img
+              src="/globe.svg"
+              alt="FantasyQuant Telemetry Emblem"
+              width={28}
+              height={28}
+              fetchPriority="high"
+              decoding="async"
+              className="w-7 h-7"
+            />
+            <span>FantasyQuant.</span>
           </div>
           <div className="flex gap-4 items-center">
             <Link href="/login" className="text-sm font-medium text-gray-400 hover:text-white transition-colors">
@@ -113,8 +123,16 @@ export default function LandingPage() {
 
         </section>
 
+        <InteractiveTrustSimulator />
+
         {/* App Store Compliance Footer */}
-        <footer className="mt-32 pt-8 border-t border-gray-900 text-center">
+        <footer className="mt-32 pt-8 border-t border-gray-900 text-center space-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-gray-400 font-mono">
+            <Link href="/privacy" className="hover:text-white">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-white">Terms of Service &amp; EULA</Link>
+            <Link href="/account-deletion" className="hover:text-white">Account Deletion &amp; Data Export</Link>
+            <Link href="/dictionary" className="hover:text-white">Quant Dictionary</Link>
+          </div>
           <p className="text-sm text-gray-500 max-w-3xl mx-auto leading-relaxed">
             <strong className="text-gray-400">Disclaimer:</strong> FantasyQuant is a simulated paper-trading platform designed for educational and entertainment purposes only. 
             No real money is wagered on this platform, and no real prizes are awarded based on the outcome of any simulated bets or contests. 

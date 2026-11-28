@@ -28,15 +28,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Restrict to Pro/Max tiers
-    const { data: settings } = await supabase
-      .from('user_settings')
+    // Restrict to Pro/Max/Elite tiers
+    const { data: userRow } = await supabase
+      .from('users')
       .select('subscription_tier')
       .eq('id', user.id)
       .single();
 
-    if (!settings || (settings.subscription_tier !== 'pro' && settings.subscription_tier !== 'max')) {
-      return NextResponse.json({ error: 'League Sync requires a Pro or Max subscription.' }, { status: 403 });
+    const tier = userRow?.subscription_tier?.toLowerCase() || 'free';
+    if (tier === 'free') {
+      return NextResponse.json({ error: 'League Sync requires a Pro, Max, or Elite subscription.' }, { status: 403 });
     }
 
     // CBS Integration MVP

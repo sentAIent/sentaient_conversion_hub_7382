@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "FantasyQuant Direct DFS Auto-Injector",
+  "version": "1.0.0",
+  "description": "Direct 1-Click DFS Lineup Auto-Injector for DraftKings & FanDuel, powered by Fantasy Quant analytics.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.draftkings.com/*",
+    "*://*.fanduel.com/*",
+    "*://localhost/*",
+    "*://*.fantasyquant.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "FantasyQuant DFS Injector"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.draftkings.com/*",
+        "*://*.fanduel.com/*",
+        "*://localhost/*",
+        "*://*.fantasyquant.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}

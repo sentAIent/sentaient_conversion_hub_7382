@@ -1,0 +1,73 @@
+# Fastlane Fastfile for FantasyQuant Multi-Platform Deployment
+default_platform(:ios)
+
+platform :ios do
+  desc "Push a new beta build to Apple TestFlight"
+  lane :beta do
+    setup_ci if ENV['CI']
+    
+    # 1. Sync Certificates and Profiles via Fastlane Match
+    match(
+      type: "appstore",
+      readonly: is_ci,
+      app_identifier: "com.fantasyquant.app"
+    )
+
+    # 2. Increment Build Number from Git Commits
+    increment_build_number(
+      build_number: number_of_commits.to_s
+    )
+
+    # 3. Build Native iOS App (.ipa)
+    build_app(
+      workspace: "ios/App/App.xcworkspace",
+      scheme: "App",
+      export_method: "app-store",
+      clean: true,
+      output_directory: "./build/ios"
+    )
+
+    # 4. Upload to Apple TestFlight
+    upload_to_testflight(
+      skip_waiting_for_build_processing: true,
+      changelog: "FantasyQuant 2026 Engine Upgrades: NGS Telemetry, Sub-Second Live Odds Steam, 5-Model ML Ensemble, and 10k In-Game Monte Carlo Simulator."
+    )
+  end
+
+  desc "Deploy directly to the Apple App Store"
+  lane :release do
+    match(type: "appstore", readonly: true)
+    build_app(workspace: "ios/App/App.xcworkspace", scheme: "App")
+    upload_to_app_store(
+      submit_for_review: false,
+      force: true
+    )
+  end
+end
+
+platform :android do
+  desc "Build and upload Android App Bundle (.aab) to Google Play Internal Testing Track"
+  lane :internal do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+
+    upload_to_play_store(
+      track: "internal",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Promote Internal build to Production in Google Play"
+  lane :promote_to_production do
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: "production"
+    )
+  end
+end

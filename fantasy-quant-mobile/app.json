@@ -6,12 +6,61 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "scheme": "fantasyquant",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sentaient.fantasyquant"
+      "bundleIdentifier": "com.sentaient.fantasyquant",
+      "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:fantasyquant.com",
+        "applinks:sentaient.com"
+      ],
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "FantasyQuant uses the camera only if you choose to scan contest QR codes or upload profile photos.",
+        "NSPhotoLibraryUsageDescription": "FantasyQuant accesses your photo library when you upload contest screenshots or avatar images.",
+        "NSFaceIDUsageDescription": "FantasyQuant uses Face ID to protect your synced fantasy accounts and API keys.",
+        "NSUserNotificationsUsageDescription": "Receive Sunday 11:30 AM NFL inactive alerts and sharp line movement notifications."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+          }
+        ]
+      }
     },
     "android": {
       "package": "com.sentaient.fantasyquant",
+      "compileSdkVersion": 36,
+      "targetSdkVersion": 36,
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "POST_NOTIFICATIONS",
+        "com.android.vending.BILLING"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "fantasyquant.com" },
+            { "scheme": "https", "host": "sentaient.com" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0f1115",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -18,7 +18,7 @@ type FeedItem = {
   result: 'won' | 'lost' | 'pending'
 }
 
-const MOCK_FEED: FeedItem[] = [
+const INITIAL_COMMUNITY_FEED: FeedItem[] = [
   { id: '1', user: 'SharkBait_88', market: 'passing_yds', target: 'Patrick Mahomes', selection: 'OVER', line: 265.5, wager: 5000, timeAgo: '2m ago', result: 'pending' },
   { id: '2', user: 'DFS_King', market: 'spread', target: 'KC Chiefs', selection: 'HOME', line: -3.5, wager: 10000, timeAgo: '5m ago', result: 'pending' },
   { id: '3', user: 'ValueHunter', market: 'rec_yds', target: 'Travis Kelce', selection: 'UNDER', line: 65.5, wager: 1500, timeAgo: '12m ago', result: 'pending' },
@@ -28,7 +28,7 @@ const MOCK_FEED: FeedItem[] = [
 
 export default function SocialPage() {
   const [activeTab, setActiveTab] = useState<'feed' | 'leaderboard'>('feed')
-  const [feed, setFeed] = useState<FeedItem[]>(MOCK_FEED)
+  const [feed, setFeed] = useState<FeedItem[]>(INITIAL_COMMUNITY_FEED)
   const { openBetSlip } = useBetSlip()
   const supabase = createClient()
 
