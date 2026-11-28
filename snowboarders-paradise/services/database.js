@@ -19,6 +19,14 @@ class AlpineOfflineCollection {
       } else {
         this.memoryCache = [];
       }
+      if (this.name === 'gear' && (!this.memoryCache || this.memoryCache.length === 0)) {
+        this.memoryCache = [
+          { id: 'gear_01', type: 'Board', name: 'Jones Flagship 161 (Freeride Camber)', daysRidden: 24, lifespan: 100, needsService: true, serviceMsg: 'Cold Wax Required' },
+          { id: 'gear_02', type: 'Bindings', name: 'Burton Step On X', daysRidden: 45, lifespan: 150, needsService: false },
+          { id: 'gear_03', type: 'Boots', name: 'Vans Infuse', daysRidden: 85, lifespan: 100, needsService: true, serviceMsg: 'Pack out imminent' }
+        ];
+        this._save(this.memoryCache);
+      }
     } catch (e) {
       this.memoryCache = [];
     }

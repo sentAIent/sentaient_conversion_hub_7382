@@ -23,9 +23,13 @@
   <meta name="twitter:description" content="100% procedural 3D alpine freeriding with Web Audio API sound synthesis and real-time mountain physics.">
   <meta name="twitter:image" content="https://snowboardersparadise.app/assets/icon.png">
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" href="/manifest.json" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="/sw.js" as="script">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="apple-touch-icon" href="/assets/icon.png">
+  <link rel="icon" type="image/png" href="/assets/favicon.png" width="192" height="192">
+  <link rel="apple-touch-icon" href="/assets/icon.png" width="512" height="512" fetchpriority="high">
 
   <!-- Schema.org JSON-LD Structured Data -->
   <script type="application/ld+json">

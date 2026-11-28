@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 're
 import { MockBackend } from '../utils/mockBackend';
 import { DOG_BREEDS } from './RescueDog';
 import { soundEngine } from './SoundEngine';
+import { dataExportService } from '../services/dataExportService';
 
 export function SettingsModal({ onClose, settings = {}, onUpdate = () => {} }) {
   const [currentBreed, setCurrentBreed] = useState(
@@ -47,6 +48,10 @@ export function SettingsModal({ onClose, settings = {}, onUpdate = () => {} }) {
         window.location.reload();
       }
     }
+  };
+
+  const handleExportData = async () => {
+    await dataExportService.exportUserData();
   };
 
   return (
@@ -171,7 +176,18 @@ export function SettingsModal({ onClose, settings = {}, onUpdate = () => {} }) {
             </View>
           </View>
 
-          {/* 6. DATA PRIVACY */}
+          {/* 6. GDPR DATA PORTABILITY */}
+          <View style={[styles.settingRow, { marginTop: 10, borderColor: 'rgba(56, 189, 248, 0.3)' }]}>
+            <View style={{ flex: 1, paddingRight: 20 }}>
+              <Text style={[styles.settingTitle, { color: '#38bdf8' }]}>Export Telemetry (GDPR Art. 20)</Text>
+              <Text style={styles.settingDesc}>Download full machine-readable JSON archive of your rider stats.</Text>
+            </View>
+            <TouchableOpacity style={[styles.deleteBtn, { backgroundColor: '#0284c7' }]} onPress={handleExportData}>
+              <Text style={styles.deleteBtnText}>EXPORT</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* 7. DATA PRIVACY */}
           <View style={[styles.settingRow, { marginTop: 10, borderColor: 'rgba(255, 50, 50, 0.3)' }]}>
             <View style={{ flex: 1, paddingRight: 20 }}>
               <Text style={[styles.settingTitle, { color: '#ff4444' }]}>Delete Account & Data</Text>
