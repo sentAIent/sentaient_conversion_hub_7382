@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sentaient.lightspeed">
+
+    <!-- Zero-Trust Telemetry & Ingress Networking -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Biometric Authentication for Privilege Elevation -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Push Notifications for Real-time CISO Alerts & Incident Escalation -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="LightSpeed Sentinel"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name="com.sentaient.lightspeed.MainActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:label="LightSpeed"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+            <!-- Default Launcher Intent Filter -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Google Play Verified App Links (assetlinks.json autoVerify) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lightspeed.sentaient.com" android:pathPrefix="/client" />
+                <data android:scheme="https" android:host="lightspeed.sentaient.com" android:pathPrefix="/app" />
+                <data android:scheme="https" android:host="lightspeed.sentaient.com" android:pathPrefix="/account-deletion" />
+                <data android:scheme="https" android:host="lightspeed.sentaient.com" android:pathPrefix="/trust-hub" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>

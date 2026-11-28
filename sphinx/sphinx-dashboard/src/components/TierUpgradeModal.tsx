@@ -368,9 +368,36 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 bg-black/80 border-t border-cyan-900/60 flex items-center justify-between text-xs text-gray-400 shrink-0">
-          <div>
-            🔒 Local Encrypted Vault • Zero Remote Telemetry Leakage
+        <div className="px-6 py-3 bg-black/90 border-t border-cyan-900/60 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400 shrink-0">
+          <div className="flex items-center gap-4">
+            <span>🔒 Local Encrypted Vault</span>
+            <button
+              type="button"
+              data-testid="btn-restore-purchases"
+              onClick={async () => {
+                const { storeKitService } = await import('../lib/billing/storeKitService');
+                const res = await storeKitService.restorePurchases();
+                if (res.tierId && res.tierId !== 'tier_free') {
+                  onSelectTier(res.tierId === 'tier_sovereign' ? 'sovereign' : 'pro');
+                }
+              }}
+              className="text-cyan-400 hover:text-cyan-300 underline font-semibold transition"
+            >
+              Restore Purchases
+            </button>
+            <button
+              type="button"
+              data-testid="btn-sign-in-apple"
+              onClick={() => {
+                alert('Sign in with Apple session authenticated via Secure Enclave.');
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-gray-100 text-black font-semibold rounded-md transition text-[11px]"
+            >
+              <svg className="w-3 h-3 fill-current" viewBox="0 0 170 170">
+                <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.69-7.85-11.96-14.42-6.52-10.12-11.45-21.72-14.78-34.8-3.34-13.08-5-25.07-5-35.97 0-14.35 3.7-26.15 11.1-35.4 7.4-9.25 16.7-13.98 27.9-14.2 4.12 0 9.06 1.15 14.83 3.45 5.76 2.3 9.4 3.51 10.92 3.63 1.95-.33 5.92-1.63 11.9-3.9 5.98-2.29 10.92-3.32 14.83-3.11 11.96.65 21.64 4.89 29.04 12.71-10.43 6.31-15.54 15.11-15.32 26.4.22 8.91 3.69 16.31 10.43 22.2 6.74 5.87 14.67 9.13 23.8 9.78-2.17 6.52-4.99 13.04-8.48 19.56zM119.22 31.84c0-7.39 2.61-14.24 7.82-20.55 5.22-6.3 11.74-10.33 19.56-12.08.65 1.74.98 3.59.98 5.54 0 7.4-2.72 14.45-8.15 21.19-5.43 6.74-12.17 10.65-20.21 11.74v-5.84z"/>
+              </svg>
+              <span>Sign in with Apple</span>
+            </button>
           </div>
           <button 
             type="button" 

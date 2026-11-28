@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Receipt, Bitcoin, Calculator, ChevronDown, FileText, Target, Layers, FileSpreadsheet, Camera, PieChart, Building2, ShieldCheck, Cpu, RefreshCw, TrendingUp, CreditCard, Key, Globe, FileCheck, Landmark, FolderLock } from 'lucide-react';
+import { LayoutDashboard, Receipt, Bitcoin, Calculator, ChevronDown, FileText, Target, Layers, FileSpreadsheet, Camera, PieChart, Building2, ShieldCheck, Cpu, RefreshCw, TrendingUp, CreditCard, Key, Globe, FileCheck, Landmark, FolderLock, BookOpen, Scale } from 'lucide-react';
 import { useEntity } from '@/context/EntityContext';
 import { useState } from 'react';
+import LocaleSwitcher from '@/components/LocaleSwitcher';
 
 export default function Sidebar() {
   const { entities, activeEntity, setActiveEntity } = useEntity();
@@ -72,6 +73,10 @@ export default function Sidebar() {
           <Receipt size={20} />
           <span>Accounting (P&L)</span>
         </Link>
+        <Link href="/accounting-pro" className={getLinkClass('/accounting-pro')}>
+          <BookOpen size={20} />
+          <span>Accounting Pro (COA)</span>
+        </Link>
         <Link href="/invoicing" className={getLinkClass('/invoicing')}>
           <FileText size={20} />
           <span>Invoicing</span>
@@ -91,6 +96,10 @@ export default function Sidebar() {
         <Link href="/taxes" className={getLinkClass('/taxes')}>
           <Calculator size={20} />
           <span>Tax Strategies</span>
+        </Link>
+        <Link href="/tax-prep" className={getLinkClass('/tax-prep')}>
+          <Scale size={20} />
+          <span>Tax Prep & 1120/1040</span>
         </Link>
         <Link href="/journaling" className={getLinkClass('/journaling')}>
           <Target size={20} />
@@ -140,9 +149,17 @@ export default function Sidebar() {
           <FolderLock size={20} />
           <span>VDR & Investors</span>
         </Link>
+        <Link href="/trust" className={getLinkClass('/trust')}>
+          <ShieldCheck size={20} />
+          <span>Trust & SOC 2 Hub</span>
+        </Link>
       </nav>
-      <div className="p-4 border-t border-gray-800 text-sm text-gray-500">
-        Using mock data.
+      <div className="p-4 border-t border-gray-800 space-y-2.5">
+        <LocaleSwitcher />
+        <div className="text-[11px] text-gray-500 flex items-center justify-between">
+          <span>Liquid Sovereign v2.4</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+        </div>
       </div>
     </div>
   );

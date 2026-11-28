@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useUIStore } from '../store/uiStore';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { Globe, RefreshCw, Copy, CheckCircle2, Lock, Download } from 'lucide-react';
@@ -9,6 +11,12 @@ import jsPDF from 'jspdf';
 import toast from 'react-hot-toast';
 
 export const WebScraperView: React.FC = () => {
+    const navigate = useNavigate();
+    const setActiveTab = useUIStore(s => s.setActiveTab);
+    const handleNavigateTab = (tab: string) => {
+        setActiveTab(tab);
+        navigate('/');
+    };
     const { isPremium } = useAuth();
     const [url, setUrl] = useState('');
     const [status, setStatus] = useState<'idle' | 'scraping' | 'analyzing' | 'complete'>('idle');
@@ -90,7 +98,7 @@ export const WebScraperView: React.FC = () => {
         <div className="flex h-screen bg-slate-50">
             <Sidebar 
                 activeTab="scraper"
-                setActiveTab={() => {}}
+                setActiveTab={handleNavigateTab}
                 analysisComplete={false}
                 score={0}
                 currentTheme={THEMES.light}

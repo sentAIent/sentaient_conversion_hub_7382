@@ -64,10 +64,46 @@ function getTerrainSlopePitch(z) {
   return -Math.atan2(yBack - yFront, 32);
 }
 
+// Full 2D terrain elevation calculation matching createAlpineMountainGeometry
+function getFullTerrainHeight(x, z) {
+  let baseY = getMountainTerrainY(z);
+  const dist = Math.abs(x);
+  const arenaTaper = z < -650 ? Math.max(0, (z - (-720)) / 70) : 1.0;
+  const backTaper = z > 760 ? Math.max(0, 1.0 - (z - 760) / 140) : 1.0;
+  const corridorSmooth = Math.max(0, Math.min(1, (dist - 34) / 32));
+
+  const microPowder = (Math.sin(x * 0.14 + z * 0.045) * Math.cos(x * 0.08 - z * 0.035)) * 1.4 * (1.0 - corridorSmooth);
+  const wallRise = Math.pow(Math.max(0, dist - 34) / 38, 1.25) * 44.0 * arenaTaper * backTaper;
+  const outerFlankRise = Math.pow(Math.max(0, dist - 240) / 50, 1.35) * 58.0 * arenaTaper * backTaper;
+
+  const spineDrift = Math.sin(z * 0.013 + (x > 0 ? 0.35 : -0.35)) * 1.8;
+  const spineW1 = (1.0 - Math.pow(Math.abs(Math.sin(x * 0.046 + spineDrift)), 0.65)) * 52.0;
+  const spineW2 = (1.0 - Math.pow(Math.abs(Math.sin(x * 0.092 - z * 0.015)), 0.75)) * 22.0;
+  const spineFlutes = (spineW1 + spineW2) * corridorSmooth * arenaTaper * backTaper;
+
+  const rockStrata = Math.cos(z * 0.034 + x * 0.012) * 14.0 * corridorSmooth * arenaTaper * backTaper;
+  const windCrags = Math.sin(x * 0.16 + z * 0.032) * Math.cos(x * 0.07 - z * 0.055) * 8.5 * corridorSmooth * arenaTaper * backTaper;
+
+  let cliffFracture = 0;
+  if (z >= -45 && z <= 65) {
+    cliffFracture = (Math.sin(x * 0.08) * 16.0 + Math.cos(z * 0.12) * 10.0) * corridorSmooth;
+  }
+  if (z >= -560 && z <= -430) {
+    cliffFracture = (Math.cos(x * 0.09) * 15.0 + Math.sin(z * 0.10) * 9.0) * corridorSmooth;
+  }
+
+  return baseY + microPowder + wallRise + outerFlankRise + spineFlutes + rockStrata + windCrags + cliffFracture;
+}
+
 // Absolute collision clearance for camera: guarantees camera remains safely above all terrain & cliff faces
-function getMinSafeCameraY(cz) {
-  const base = getMountainTerrainY(cz);
-  return base + 18;
+function getMinSafeCameraY(cxOrCz, cz) {
+  let x = 0;
+  let z = cxOrCz;
+  if (typeof cz === 'number') {
+    x = cxOrCz;
+    z = cz;
+  }
+  return getFullTerrainHeight(x, z) + 16;
 }
 
 // Procedural High-Definition Alaskan Mountain Terrain Generator
@@ -633,21 +669,21 @@ export default function WorldElevate({ position = [0, -11750, -33000], visible }
     // -------------------------------------------------------------
     // 2. HELICOPTER FLIGHT TRAJECTORY (PEAK DROP-OFF -> BASE LANDING -> WAIT FOR FIGHT -> FLY RIDER TO PEAK)
     // -------------------------------------------------------------
-    let hx = -55, hy = 1815, hz = 670;
+    let hx = -140, hy = 1890, hz = 710;
     let hPitch = 0, hYaw = 0.45, hRoll = 0;
 
     if (t < 0.8) {
-      // Hovering beside Summit Peak right after dropping off the snowboarder
-      hx = -55;
-      hy = 1825 + Math.sin(rawTime * 3) * 1.2;
-      hz = 670;
+      // Hovering cleanly beside Summit Peak right after dropping off the snowboarder
+      hx = -140;
+      hy = 1890 + Math.sin(rawTime * 3) * 1.2;
+      hz = 710;
       hPitch = 0.08; hYaw = 0.45; hRoll = -0.06;
     } else if (t < 10.2) {
       // High-altitude flight down the central valley corridor & vertical landing at Base Arena Helipad
       const p = (t - 0.8) / 9.4;
       const smoothDesc = p * p * (3 - 2 * p);
-      hx = THREE.MathUtils.lerp(-55, -72, smoothDesc);
-      hz = THREE.MathUtils.lerp(670, -985, smoothDesc);
+      hx = THREE.MathUtils.lerp(-140, -72, smoothDesc);
+      hz = THREE.MathUtils.lerp(710, -985, smoothDesc);
       const maxTerr = Math.max(getMountainTerrainY(hz), getMountainTerrainY(hz - 140), getMountainTerrainY(hz + 140));
       const highCruiseY = THREE.MathUtils.lerp(2080, 420, smoothDesc) + Math.sin(p * Math.PI) * 340;
       hy = p < 0.85
@@ -693,31 +729,32 @@ export default function WorldElevate({ position = [0, -11750, -33000], visible }
         hYaw = 0;
         hRoll = -Math.sin(cruiseP * Math.PI * 2) * 0.08;
       } else {
-        // Phase 3: Vertical descent from high above the summit down to hover directly over the Summit Peak!
+        // Phase 3: Vertical descent from high above the summit down to hover safely on the left flank!
         const descP = (p - 0.84) / 0.16;
         const smoothPeakDesc = descP * descP * (3 - 2 * descP);
-        hx = 0;
-        hz = 650;
-        hy = THREE.MathUtils.lerp(2280, 1813, smoothPeakDesc);
+        hx = THREE.MathUtils.lerp(-45, -140, smoothPeakDesc);
+        hz = THREE.MathUtils.lerp(650, 710, smoothPeakDesc);
+        hy = THREE.MathUtils.lerp(2280, 1890, smoothPeakDesc);
         hPitch = THREE.MathUtils.lerp(0.08, 0, smoothPeakDesc);
         hYaw = THREE.MathUtils.lerp(0, 0.45, smoothPeakDesc);
         hRoll = 0;
       }
     } else {
-      // Hovers directly over Summit Peak while rider drops out onto the peak, then slides to flank
+      // Hovers high on left flank of Summit Peak completely clear of rider path & camera
       const p = (t - 25.4) / 1.6;
-      const shiftP = Math.max(0, (p - 0.50) / 0.50);
-      const smoothShift = shiftP * shiftP * (3 - 2 * shiftP);
-      hx = THREE.MathUtils.lerp(0, -55, smoothShift);
-      hy = THREE.MathUtils.lerp(1813, 1825, smoothShift);
-      hz = THREE.MathUtils.lerp(650, 670, smoothShift);
-      hPitch = THREE.MathUtils.lerp(0, 0.08, smoothShift);
+      hx = -140;
+      hy = 1890 + Math.sin(p * Math.PI) * 1.5;
+      hz = 710;
+      hPitch = 0.08;
       hYaw = 0.45;
-      hRoll = -0.06 * smoothShift;
+      hRoll = -0.06;
     }
 
     if (heliGroupRef.current) {
-      heliGroupRef.current.position.set(hx, hy, hz);
+      // Hard terrain elevation floor: guarantees helicopter never sinks beneath the snow surface
+      const floorY = getFullTerrainHeight(hx, hz) + 26;
+      const safeHy = Math.max(hy, floorY);
+      heliGroupRef.current.position.set(hx, safeHy, hz);
       heliGroupRef.current.rotation.set(hPitch, hYaw, hRoll);
     }
 
@@ -1696,7 +1733,7 @@ export default function WorldElevate({ position = [0, -11750, -33000], visible }
     }
 
     // Absolute collision safeguard: camera can never penetrate the mountain terrain or cliff crags
-    const minSafeCamY = getMinSafeCameraY(cz);
+    const minSafeCamY = getMinSafeCameraY(cx, cz);
     if (cy < minSafeCamY) cy = minSafeCamY;
 
     const worldCamX = position[0] + cx;
@@ -1817,7 +1854,7 @@ export default function WorldElevate({ position = [0, -11750, -33000], visible }
       <group position={[0, 0, 0]}>
         {/* Procedural High-Definition Alpine Mountain Terrain with Vertex Colors */}
         <mesh geometry={mountainGeom}>
-          <meshStandardMaterial vertexColors roughness={0.88} metalness={0.0} />
+          <meshStandardMaterial vertexColors roughness={0.88} metalness={0.0} side={THREE.DoubleSide} />
         </mesh>
 
         {/* Alaskan Glaciated Mountain Massif Backdrop & Flanking Valley Walls */}

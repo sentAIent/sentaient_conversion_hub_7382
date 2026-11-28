@@ -6,7 +6,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
-    const file = formData.get('file') as File;
+    const file = (formData.get('file') || formData.get('receipt')) as File;
     
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });

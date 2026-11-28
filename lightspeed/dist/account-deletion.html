@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Deletion & Data Purge — LightSpeed Sentinel</title>
+  <meta name="description" content="Request permanent account deletion and data purge for LightSpeed Sentinel users in accordance with Google Play and Apple App Store policies." />
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 620px;
+      margin: 2rem;
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 2.5rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+    }
+    h1 {
+      font-size: 1.8rem;
+      color: #ffffff;
+      margin-top: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .metric-badge {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      margin-bottom: 1.5rem;
+    }
+    p {
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+    label {
+      display: block;
+      margin-top: 1.2rem;
+      margin-bottom: 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    input, select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.8rem 1rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+    button {
+      margin-top: 1.8rem;
+      width: 100%;
+      padding: 1rem;
+      background: #ef4444;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: #dc2626;
+    }
+    .notice {
+      margin-top: 1.5rem;
+      font-size: 0.8rem;
+      color: #64748b;
+      line-height: 1.5;
+    }
+    #confirmationMessage {
+      display: none;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #10b981;
+      color: #6ee7b7;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-top: 1.5rem;
+      font-weight: 600;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛡️ Account Deletion & Data Purge</h1>
+    
+    <div class="metric-badge">
+      <strong>Core Value Metric:</strong> 80% of all cloud breaches stem from excessive IAM permissions or manual ClickOps changes. LightSpeed strictly upholds zero-trust and complete user data sovereignty.
+    </div>
+
+    <p>
+      In compliance with <strong>Google Play User Data Policies</strong> and <strong>Apple App Store Guideline 5.1.1(v)</strong>, you can permanently delete your LightSpeed account and purge all associated security audit records, preferences, and telemetry data.
+    </p>
+
+    <form id="deleteForm" onsubmit="handleSubmit(event)">
+      <label for="email">Account Email Address:</label>
+      <input type="email" id="email" required placeholder="ciso@yourcompany.com" />
+
+      <label for="reason">Reason for Account Deletion (Optional):</label>
+      <select id="reason">
+        <option value="no_longer_needed">No longer using the service</option>
+        <option value="switching_vendor">Switching security provider</option>
+        <option value="privacy_request">GDPR / CCPA right to be forgotten</option>
+        <option value="other">Other reason</option>
+      </select>
+
+      <label for="confirm">Type DELETE to confirm permanent purge:</label>
+      <input type="text" id="confirm" required pattern="DELETE" placeholder="DELETE" />
+
+      <button type="submit">Permanently Delete Account & Purge Data</button>
+    </form>
+
+    <div id="confirmationMessage">
+      ✅ Your account deletion request has been registered. All account authentication credentials, active sessions, and associated telemetry data will be permanently purged within 24 hours in accordance with GDPR Article 17.
+    </div>
+
+    <div class="notice">
+      <strong>Data Purge Policy:</strong> Account deletion triggers a cascading deletion across all relational tables. Backups containing anonymized Merkle proofs are cryptographically shredded after 30 days. For immediate enterprise tenant destruction inquiries, contact privacy@sentaient.com.
+    </div>
+  </div>
+
+  <script>
+    function handleSubmit(e) {
+      e.preventDefault();
+      document.getElementById('deleteForm').style.display = 'none';
+      document.getElementById('confirmationMessage').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

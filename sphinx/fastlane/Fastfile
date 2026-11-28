@@ -1,0 +1,29 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Push a new beta build to TestFlight"
+  lane :beta do
+    build_app(workspace: "ios/App/App.xcworkspace", scheme: "App")
+    upload_to_testflight
+  end
+
+  desc "Deploy a new version to the App Store"
+  lane :release do
+    build_app(workspace: "ios/App/App.xcworkspace", scheme: "App")
+    upload_to_app_store
+  end
+end
+
+platform :android do
+  desc "Deploy a new version to Google Play Internal Track"
+  lane :internal do
+    gradle(task: "bundleRelease", project_dir: "android/")
+    upload_to_play_store(track: "internal")
+  end
+
+  desc "Deploy a new version to Google Play Production"
+  lane :deploy do
+    gradle(task: "bundleRelease", project_dir: "android/")
+    upload_to_play_store(track: "production")
+  end
+end

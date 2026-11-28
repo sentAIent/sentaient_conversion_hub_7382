@@ -15,6 +15,22 @@
     },
     "SSLPinning": {
       "certs": ["supabase.co"]
+    },
+    "BiometricAuth": {
+      "allowDeviceCredential": true,
+      "biometryTitle": "LightSpeed Enterprise Zero-Trust Verification",
+      "biometrySubTitle": "Authenticate using FaceID / TouchID / Biometrics"
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "AppIntegrity": {
+      "enforceAttestation": true,
+      "allowedEnvironments": ["production", "enterprise-mdm"],
+      "blockJailbrokenOrRooted": true
+    },
+    "PrivacyScreen": {
+      "enable": true
     }
   }
 }

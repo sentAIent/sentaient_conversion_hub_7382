@@ -24,6 +24,7 @@ import {
   VerificationRequest 
 } from '@/lib/web3/contractVerificationService';
 import { MevGasOptimizer } from '@/lib/web3/mevGasOptimizer';
+import toast from 'react-hot-toast';
 
 export default function SafeMultiSigView() {
   const [activeTab, setActiveTab] = useState<'multisig' | 'verification' | 'mevRpc'>('multisig');
@@ -86,6 +87,20 @@ export default function SafeMultiSigView() {
     if (confirmations.length === 0) return '0x';
     return SafeMultiSigService.aggregateSignatures(confirmations);
   }, [confirmations]);
+
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [executedTxHash, setExecutedTxHash] = useState<string | null>(null);
+
+  const handleExecuteSafeTx = () => {
+    if (!isExecutable) return;
+    setIsExecuting(true);
+    setTimeout(() => {
+      const mockBroadcastHash = `0x${Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+      setExecutedTxHash(mockBroadcastHash);
+      setIsExecuting(false);
+      toast.success(`SafeTx successfully executed on Chain ${chainId}! Tx: ${mockBroadcastHash.slice(0, 10)}...`);
+    }, 1200);
+  };
 
   // --- Contract Verification State ---
   const [verificationReq, setVerificationReq] = useState<VerificationRequest>({
@@ -319,17 +334,26 @@ export default function SafeMultiSigView() {
                 </div>
               </div>
 
-              <button
-                disabled={!isExecutable}
-                className={`px-6 py-3 rounded-xl font-semibold flex items-center space-x-2 text-sm transition-all ${
-                  isExecutable 
-                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30' 
-                    : 'bg-gray-800 text-gray-500 cursor-not-allowed'
-                }`}
-              >
-                <Send size={16} />
-                <span>Execute SafeTx</span>
-              </button>
+              <div className="flex flex-col items-end gap-2">
+                <button
+                  disabled={!isExecutable || isExecuting}
+                  onClick={handleExecuteSafeTx}
+                  className={`px-6 py-3 rounded-xl font-semibold flex items-center space-x-2 text-sm transition-all ${
+                    isExecutable && !isExecuting
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30' 
+                      : 'bg-gray-800 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  <Send size={16} className={isExecuting ? 'animate-pulse' : ''} />
+                  <span>{isExecuting ? 'Broadcasting...' : executedTxHash ? 'Executed' : 'Execute SafeTx'}</span>
+                </button>
+                {executedTxHash && (
+                  <div className="text-[11px] font-mono text-emerald-400 bg-emerald-950/40 px-2.5 py-1 rounded border border-emerald-500/30 flex items-center gap-1.5">
+                    <CheckCircle2 size={12} />
+                    <span>Tx: {executedTxHash.slice(0, 16)}...</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

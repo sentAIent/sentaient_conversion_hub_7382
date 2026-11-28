@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useUIStore } from '../store/uiStore';
 import { Shield, Activity, RefreshCw, AlertCircle, Server } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -14,6 +16,12 @@ interface SystemLog {
 }
 
 export const AdminDashboardView: React.FC = () => {
+  const navigate = useNavigate();
+  const setActiveTab = useUIStore(s => s.setActiveTab);
+  const handleNavigateTab = (tab: string) => {
+    setActiveTab(tab);
+    navigate('/');
+  };
   const [logs, setLogs] = useState<SystemLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +54,7 @@ export const AdminDashboardView: React.FC = () => {
     <div className="flex h-screen bg-gray-50">
       <Sidebar 
         activeTab="admin"
-        setActiveTab={() => {}}
+        setActiveTab={handleNavigateTab}
         analysisComplete={false}
         score={0}
         currentTheme={THEMES.light}

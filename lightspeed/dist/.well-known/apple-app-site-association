@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID1234.com.sentaient.lightspeed",
+        "paths": [
+          "/client/*",
+          "/app/*",
+          "/mobile/*",
+          "/account-deletion",
+          "/trust-hub"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAMID1234.com.sentaient.lightspeed"
+    ]
+  }
+}

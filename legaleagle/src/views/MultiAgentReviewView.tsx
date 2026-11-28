@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useUIStore } from '../store/uiStore';
 import { Sidebar } from '../components/layout/Sidebar';
 import { THEMES } from '../constants/themes';
 import { Users, Upload, RefreshCw, CheckCircle2 } from 'lucide-react';
@@ -9,6 +11,12 @@ import { CopilotToggle } from '../components/CopilotToggle';
 import { MilestoneReview } from '../components/MilestoneReview';
 
 export const MultiAgentReviewView: React.FC = () => {
+    const navigate = useNavigate();
+    const setActiveTab = useUIStore(s => s.setActiveTab);
+    const handleNavigateTab = (tab: string) => {
+        setActiveTab(tab);
+        navigate('/');
+    };
     const [contractText, setContractText] = useState('');
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<any>(null);
@@ -110,7 +118,7 @@ export const MultiAgentReviewView: React.FC = () => {
         <div className="flex h-screen bg-slate-50">
             <Sidebar 
                 activeTab="contract-team"
-                setActiveTab={() => {}}
+                setActiveTab={handleNavigateTab}
                 analysisComplete={false}
                 score={0}
                 currentTheme={THEMES.light}

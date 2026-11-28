@@ -3,7 +3,8 @@
 import { useMemo } from 'react';
 import { Transaction, categorizeTransaction, generateFinancialStatements } from '@/lib/categorizationEngine';
 import ReceiptUploader from '@/components/ReceiptUploader';
-import ComingSoonOverlay from '@/components/ComingSoonOverlay';
+import Link from 'next/link';
+import { ArrowRight, BookOpen } from 'lucide-react';
 
 // Mock Data
 const mockTransactions: Transaction[] = [
@@ -62,7 +63,26 @@ export default function AccountingPage() {
         </div>
       </div>
 
-      <ComingSoonOverlay>
+      {/* Pro Accounting Banner */}
+      <div className="bg-gradient-to-r from-blue-900 to-indigo-900 border border-blue-700/50 rounded-xl p-5 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg print-hide">
+        <div className="flex items-center space-x-3">
+          <div className="p-3 bg-blue-500/20 rounded-lg text-blue-300">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="font-semibold text-lg text-white">Need Full QuickBooks-Level Accounting Parity?</h2>
+            <p className="text-blue-200 text-sm">Explore our dedicated General Ledger, Chart of Accounts, Bank Reconciliation, and GAAP Statements.</p>
+          </div>
+        </div>
+        <Link 
+          href="/accounting-pro" 
+          className="inline-flex items-center space-x-2 bg-blue-500 hover:bg-blue-600 text-white font-medium px-4 py-2 rounded-lg transition-colors whitespace-nowrap shadow-sm text-sm"
+        >
+          <span>Open Pro Accounting Hub</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
+
       <ReceiptUploader />
 
       {/* Print only header */}
@@ -161,7 +181,6 @@ export default function AccountingPage() {
           </div>
         </div>
       </div>
-      </ComingSoonOverlay>
     </div>
   );
 }

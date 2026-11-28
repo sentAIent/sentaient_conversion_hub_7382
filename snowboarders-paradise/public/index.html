@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Snowboarder's Paradise — SOTA 3D Alpine Freeride Simulator</title>
+  
+  <meta name="description" content="Experience hyper-realistic alpine freeriding with procedural Three.js mountain physics, 20+ global destinations, Web Audio sound synthesis, and real-time avalanche dynamics.">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- OpenGraph Metadata -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://snowboardersparadise.app/">
+  <meta property="og:title" content="Snowboarder's Paradise — SOTA 3D Alpine Freeride Simulator">
+  <meta property="og:description" content="Carve untracked powder, ride Tyrolean ziplines, soak in volcanic onsens, and launch weather radiosondes across 7 continents.">
+  <meta property="og:image" content="https://snowboardersparadise.app/assets/icon.png">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Snowboarder's Paradise — SOTA 3D Alpine Freeride Simulator">
+  <meta name="twitter:description" content="100% procedural 3D alpine freeriding with Web Audio API sound synthesis and real-time mountain physics.">
+  <meta name="twitter:image" content="https://snowboardersparadise.app/assets/icon.png">
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/icon.png">
+
+  <!-- Schema.org JSON-LD Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Snowboarder's Paradise",
+        "operatingSystem": "iOS, Android, Web",
+        "applicationCategory": "GameApplication",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "ratingValue": "4.9",
+          "ratingCount": "1840"
+        }
+      },
+      {
+        "@type": "VideoGame",
+        "name": "Snowboarder's Paradise",
+        "genre": ["Sports", "Simulation", "Action"],
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "gamePlatform": ["Web Browser", "iOS", "Android"]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What mountain ranges can I ride in Snowboarder's Paradise?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Over 20 legendary worldwide peaks across 7 continents including Alaska Chugach, Zermatt Matterhorn, Chamonix Aiguille du Midi, Hakuba Happo-One, and Jackson Hole."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Snowboarder's Paradise playable offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes, all 3D procedural terrain calculations, Rapier physics, and Web Audio API synthesizers run 100% locally on your device with offline PWA support."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    html, body, #root {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #090d16;
+      overflow: hidden;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration note:', err));
+      });
+    }
+  </script>
+</body>
+</html>

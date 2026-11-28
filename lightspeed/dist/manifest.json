@@ -1,20 +1,48 @@
 {
+  "id": "com.sentaient.lightspeed",
   "short_name": "LightSpeed",
-  "name": "LightSpeed - AI CTO Dashboard",
+  "name": "LightSpeed Sentinel — Autonomous Cloud Runtime & Security Mesh",
+  "description": "Zero-trust cloud runtime intelligence, eBPF micro-segmentation, and continuous compliance for enterprise infrastructure.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#090d16",
+  "background_color": "#090d16",
+  "categories": [
+    "security",
+    "business",
+    "developer",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/vite.svg",
       "type": "image/svg+xml",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
       "src": "/vite.svg",
       "type": "image/svg+xml",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
-  "start_url": ".",
-  "display": "standalone",
-  "theme_color": "#0a0a0c",
-  "background_color": "#0a0a0c"
+  "shortcuts": [
+    {
+      "name": "CISO War Room",
+      "short_name": "War Room",
+      "description": "Active kill-chain timeline and 3-second containment",
+      "url": "/#ciso-war-room",
+      "icons": [{ "src": "/vite.svg", "sizes": "192x192" }]
+    },
+    {
+      "name": "eBPF Micro-Segmentation",
+      "short_name": "eBPF",
+      "description": "Kernel-level ring-0 syscall interception and isolation",
+      "url": "/#ebpf-microsegmentation",
+      "icons": [{ "src": "/vite.svg", "sizes": "192x192" }]
+    }
+  ]
 }

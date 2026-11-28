@@ -1,20 +1,24 @@
 import React from 'react';
 import {
     FileText, RefreshCw, Gavel, Edit3, Eye, Upload, Save, MessageSquare,
-    Loader2, ChevronsUp, ChevronsDown, ChevronUp, ChevronDown, ChevronLeft, Trash2
+    Loader2, ChevronsUp, ChevronsDown, ChevronUp, ChevronDown, ChevronLeft, Trash2, Camera
 } from 'lucide-react';
 import { useUIStore, useDocumentStore, useAnalysisStore } from '@/store';
+import { PiiStatusBadge } from '@/components/ui';
 import type { ContractType } from '@/types';
 
 interface EditorToolbarProps {
     handleAnalyze: (useDemoPlaybook?: boolean) => void;
     handleCancelAnalysis?: () => void;
     onTriggerUpload: () => void;
+    onTriggerCameraScan?: () => void;
     handleSave: () => void;
     handlePlayBriefing?: () => void;
     handleExportPdf?: () => void;
     handleExportWord?: () => void;
+    handleExportGoogleDocs?: () => void;
     handleExportMemo?: () => void;
+    handleOpenSignature?: () => void;
     onClearDocument?: () => void;
     cases: any[];
     isLimitExceeded: boolean;
@@ -27,11 +31,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     handleAnalyze,
     handleCancelAnalysis,
     onTriggerUpload,
+    onTriggerCameraScan,
     handleSave,
     handlePlayBriefing,
     handleExportPdf,
     handleExportWord,
+    handleExportGoogleDocs,
     handleExportMemo,
+    handleOpenSignature,
     onClearDocument,
     cases,
     isLimitExceeded,
@@ -43,7 +50,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     const { currentTheme, prevTab, setActiveTab } = useUIStore();
     
     // Document Store
-    const { documentName, activeCaseId, setActiveCaseId, contractType, setContractType, perspective, setPerspective } = useDocumentStore();
+    const { documentName, documentText, activeCaseId, setActiveCaseId, contractType, setContractType, perspective, setPerspective } = useDocumentStore();
     
     // Analysis Store
     const { isAnalyzing, scanProgress, analysisComplete, heatmapEnabled, setHeatmapEnabled } = useAnalysisStore();
@@ -74,6 +81,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                         <h2 className={`text-xl font-bold truncate max-w-md ${currentTheme.panelText}`}>
                             {documentName}
                         </h2>
+                        <PiiStatusBadge text={documentText} minimal />
                     </div>
                     <div className="flex gap-2">
                         <select
@@ -259,6 +267,16 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                     >
                         <Upload className="w-4 h-4" /> Upload
                     </button>
+                    {onTriggerCameraScan && (
+                        <button
+                            onClick={onTriggerCameraScan}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-sm font-medium ${currentTheme.buttonSecondary}`}
+                            title="Scan Physical Paper Contract with Camera"
+                        >
+                            <Camera className="w-4 h-4 text-indigo-400" />
+                            <span className="hidden sm:inline">Snap</span>
+                        </button>
+                    )}
                     {onClearDocument && (
                         <button
                             onClick={onClearDocument}
@@ -295,11 +313,27 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                         </button>
                         <div className="w-px h-full bg-slate-300" />
                         <button
+                            onClick={handleExportGoogleDocs}
+                            className={`px-3 py-2 transition-colors font-bold text-emerald-600 hover:bg-emerald-50`}
+                            title="Export directly to Google Docs"
+                        >
+                            GDOC
+                        </button>
+                        <div className="w-px h-full bg-slate-300" />
+                        <button
                             onClick={handleExportMemo}
                             className={`px-3 py-2 transition-colors font-bold text-purple-600 hover:bg-purple-50`}
                             title="Export as Legal Memo"
                         >
                             MEMO
+                        </button>
+                        <div className="w-px h-full bg-slate-300" />
+                        <button
+                            onClick={handleOpenSignature}
+                            className={`px-3 py-2 transition-colors font-bold text-amber-600 hover:bg-amber-50`}
+                            title="Sign & Seal with Cryptographic E-Signature"
+                        >
+                            SIGN
                         </button>
                     </div>
                 </div>

@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'fs';
 
 const html = fs.readFileSync('mindwave.html', 'utf8');
 const js = fs.readFileSync('binaural-assets/js/visuals/visualizer_vGOLD_SYNC.js', 'utf8');

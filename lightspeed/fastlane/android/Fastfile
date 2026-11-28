@@ -1,0 +1,35 @@
+# Fastlane Android Automation for LightSpeed Sentinel Enterprise
+default_platform(:android)
+
+platform :android do
+  desc "Submit a new build to Google Play Internal Test Track"
+  lane :beta do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+    upload_to_play_store(
+      track: "internal",
+      package_name: "com.sentaient.lightspeed",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab"
+    )
+  end
+
+  desc "Deploy a new version to Google Play Production Track"
+  lane :release do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+    upload_to_play_store(
+      track: "production",
+      package_name: "com.sentaient.lightspeed",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: false,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, Send, Sparkles, X, ChevronRight, CheckCircle2, ShieldCheck, TrendingUp, AlertTriangle, RefreshCw, Download, FileText, Minimize2 } from 'lucide-react';
+import { Bot, Send, Sparkles, X, ChevronRight, CheckCircle2, ShieldCheck, TrendingUp, AlertTriangle, RefreshCw, Download, FileText, Minimize2, Flag } from 'lucide-react';
+import AiContentReportModal from '@/components/AiContentReportModal';
+import AiDataConsentModal, { AI_DATA_CONSENT_KEY } from '@/components/AiDataConsentModal';
 
 interface ChatMessage {
   id: string;
@@ -25,6 +27,17 @@ export default function AiCfoCoPilot() {
     }
   ]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [reportingMessage, setReportingMessage] = useState<ChatMessage | null>(null);
+  const [showConsentModal, setShowConsentModal] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const consent = localStorage.getItem(AI_DATA_CONSENT_KEY);
+      if (!consent) {
+        setShowConsentModal(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -83,6 +96,11 @@ export default function AiCfoCoPilot() {
   };
 
   const QUICK_ACTIONS = [
+    { label: '📝 Schedule C (1040)', query: 'Analyze Schedule C gross receipts, COGS, statutory car expenses, and net profit' },
+    { label: '🏢 Form 1120 & M-1', query: 'Calculate C-Corp Form 1120 tax liability and Schedule M-1 book-to-tax permanent/temporary timing reconciliations' },
+    { label: '💰 Section 199A QBI', query: 'Evaluate Section 199A QBI deduction, phaseout threshold, and W-2 / UBIA limitation test' },
+    { label: '💵 Cash Flows (Indirect)', query: 'Generate indirect method Statement of Cash Flows with working capital deltas and non-cash addbacks' },
+    { label: '🎯 Deductions Optimizer', query: 'Compare actual vs standard mileage, home office simplified vs actual, and SEP-IRA vs Solo 401(k)' },
     { label: '📊 24M Runway Stress', query: 'Simulate 24M runway stress test under macro shock' },
     { label: '⚖️ Draft 83(b) Packet', query: 'Generate IRS Section 83(b) election package for 500k shares' },
     { label: '🏦 Evaluate T-Bill Sweeps', query: 'Evaluate excess treasury cash for tokenized T-Bill sweep' },
@@ -246,7 +264,19 @@ export default function AiCfoCoPilot() {
                     </div>
                   )}
                 </div>
-                <span className="text-[10px] text-gray-500 mt-1 px-1">{msg.timestamp}</span>
+                <div className="flex items-center space-x-2 mt-1 px-1">
+                  <span className="text-[10px] text-gray-500">{msg.timestamp}</span>
+                  {msg.sender === 'assistant' && (
+                    <button
+                      onClick={() => setReportingMessage(msg)}
+                      className="text-gray-500 hover:text-rose-400 transition-colors p-0.5 rounded text-[10px] flex items-center gap-0.5 opacity-60 hover:opacity-100"
+                      title="Report inaccurate or unsafe AI generation (Apple/Play Guideline 1.2)"
+                    >
+                      <Flag size={10} />
+                      <span>Report</span>
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
 
@@ -288,6 +318,23 @@ export default function AiCfoCoPilot() {
           </div>
         </div>
       )}
+
+      {/* AI Content Reporting Modal */}
+      <AiContentReportModal
+        isOpen={!!reportingMessage}
+        onClose={() => setReportingMessage(null)}
+        query={input}
+        aiResponse={reportingMessage?.text || ''}
+      />
+
+      {/* Third-Party AI Data Consent Modal (Apple Guideline 5.1.2(i)) */}
+      <AiDataConsentModal
+        isOpen={showConsentModal}
+        onConsentChange={(_granted) => {
+          setShowConsentModal(false);
+        }}
+        onClose={() => setShowConsentModal(false)}
+      />
     </>
   );
 }

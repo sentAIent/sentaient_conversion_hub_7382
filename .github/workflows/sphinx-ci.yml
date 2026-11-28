@@ -1,0 +1,54 @@
+name: SPHINX Tactical OS - Production Distribution CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  audit-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sphinx/sphinx-dashboard
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: sphinx/sphinx-dashboard/package.json
+
+      - name: Install Dependencies
+        run: npm ci || npm install
+
+      - name: Strict 100% Zero-Slider Rule Check
+        run: |
+          SLIDERS=$(grep -rn 'type="range"' src/ || true)
+          if [ -n "$SLIDERS" ]; then
+            echo "ERROR: Range slider detected in UI! SPHINX enforces 100% Zero-Slider Rule:"
+            echo "$SLIDERS"
+            exit 1
+          fi
+          echo "✅ Strict Zero-Slider Rule passed: Exactly 0 range sliders found."
+
+      - name: Run SPHINX Policy Radar Audit
+        run: node scripts/policyRadar.ts
+
+      - name: Build SPHINX Next.js Static Export
+        run: NEXT_EXPORT=true npm run build
+
+      - name: Verify Export Artifacts
+        run: |
+          test -f out/index.html
+          test -f out/privacy.html
+          test -f out/terms.html
+          test -f out/delete-account.html
+          test -f out/manifest.json
+          test -f out/sw.js
+          echo "✅ All core distribution artifacts verified."

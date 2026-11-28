@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 
-const MOCK_GEAR = [
+const FACTORY_BASELINE_GEAR = [
   { 
-    id: 1, 
+    id: 'gear_01', 
     type: 'Board', 
-    name: 'Jones Flagship 161', 
+    name: 'Jones Flagship 161 (Freeride Camber)', 
     daysRidden: 24, 
     lifespan: 100, 
-    needsService: true, // Needs wax
-    serviceMsg: 'Needs Wax!' 
+    needsService: true,
+    serviceMsg: 'Cold Wax Required' 
   },
   { 
     id: 2, 
@@ -38,7 +38,7 @@ export function GearQuiver() {
 
   const fetchGear = async () => {
     if (!isSupabaseConfigured()) {
-      setGearData(MOCK_GEAR);
+      setGearData(FACTORY_BASELINE_GEAR);
       setLoading(false);
       return;
     }
@@ -67,7 +67,7 @@ export function GearQuiver() {
       setGearData(formattedData);
     } catch (err) {
       console.error('Error fetching gear:', err);
-      setGearData(MOCK_GEAR);
+      setGearData(FACTORY_BASELINE_GEAR);
     } finally {
       setLoading(false);
     }

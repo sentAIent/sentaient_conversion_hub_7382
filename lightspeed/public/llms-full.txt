@@ -1,0 +1,43 @@
+# LightSpeed Sentinel — Comprehensive System Reference (llms-full.txt)
+
+## Executive Summary
+LightSpeed Sentinel is an enterprise runtime security and external application observability platform developed by sentAIent.
+Primary mission: Prevent data exfiltration, lateral movement, and unauthorized runtime mutation across modern enterprise cloud environments.
+
+## Core Security Metric
+> Industry Research Benchmark: 80% of all cloud breaches stem from excessive IAM permissions or manual ClickOps changes.
+By continuously reconciling infrastructure state against GitOps repositories and mathematically modeling IAM privilege delegation graphs, LightSpeed shrinks blast radii by up to 94% within 72 hours of deployment.
+
+## Technical Architecture
+
+### 1. Sovereign AI Multi-Model Router
+- Architecture: Provider abstraction layer with local fallback capability.
+- Supported Providers:
+  1. Google Gemini 1.5 Pro / Flash (via Enterprise API)
+  2. Anthropic Claude 3.5 Sonnet (via Enterprise API)
+  3. Sovereign Private vLLM / Ray clusters (DeepSeek-R1, Mistral-Small)
+  4. On-Device Local WebGPU (Llama-3-8B-Instruct) / Ollama
+- Policy: Zero-OpenAI policy strictly enforced. No tokens or telemetry transmitted to OpenAI infrastructure.
+- Guardrails: Pre-inference prompt injection & jailbreak heuristic filters.
+
+### 2. eBPF Kernel Micro-Segmentation
+- Intercepts Linux kernel tracepoints (sys_enter_execve, sys_enter_connect, sys_enter_ptrace).
+- Automatically halts unauthorized reverse shell spawning and memory injection attempts at zero latency.
+
+### 3. Blast Radius & Kill-Chain Simulation
+- Analyzes cloud identity state (AWS IAM, Azure Entra ID, GCP Cloud IAM).
+- Generates directed acyclic graphs (DAG) representing lateral movement paths to critical data assets.
+
+### 4. GitOps Automated Remediation
+- Automatically produces least-privilege Terraform / OpenTofu pull requests to revoke unused permissions.
+- Employs canary verification before merging security changes into production clusters.
+
+### 5. Multi-Platform Distribution Architecture
+- iOS & macOS: Native Capacitor wrapper, StoreKit 2 subscriptions, Apple Universal Links, Privacy Manifest (PrivacyInfo.xcprivacy), and Apple Sign In.
+- Android: Play Billing v6.2.1, Target SDK 35+, 16 KB page size ELF compliance, Play Integrity API attestation.
+- Browser: Manifest V3 Enterprise Extension with managed schema policies for fleet-wide MDM deployment.
+
+## Trust & Verification
+- Contact: security@sentaient.com
+- Security Bug Bounty: https://lightspeed.sentaient.com/security
+- Interactive Trust Center: https://lightspeed.sentaient.com/#trust-hub

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { CfoAgentToolsRouter, CFO_AGENT_TOOL_DEFINITIONS } from '@/lib/ai/cfoAgentTools';
+import { AiModelRouter } from '@/lib/ai/aiModelRouter';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +54,36 @@ function detectToolFromQuery(query: string): { toolName: string; args: Record<st
       args: {}
     };
   }
+  if (q.includes('schedule c') || q.includes('sole prop') || q.includes('1099 profit') || q.includes('schedule-c')) {
+    return {
+      toolName: 'generate_schedule_c',
+      args: { grossReceipts: 450000, businessMiles: 6500 }
+    };
+  }
+  if (q.includes('1120') || q.includes('corporate tax') || q.includes('c-corp return') || q.includes('schedule m-1')) {
+    return {
+      toolName: 'generate_form_1120',
+      args: { grossReceipts: 4200000, taxYear: 2026 }
+    };
+  }
+  if (q.includes('qbi') || q.includes('199a') || q.includes('pass-through deduction')) {
+    return {
+      toolName: 'calculate_qbi_deduction',
+      args: { qbiAmount: 320000, w2Wages: 120000, isSstb: false }
+    };
+  }
+  if (q.includes('cash flow') || q.includes('cash flows') || q.includes('operating cash') || q.includes('indirect method')) {
+    return {
+      toolName: 'generate_cash_flow_statement',
+      args: {}
+    };
+  }
+  if (q.includes('deduction') || q.includes('mileage') || q.includes('home office') || q.includes('deductions interview')) {
+    return {
+      toolName: 'evaluate_deductions_optimizer',
+      args: { businessMiles: 8500, officeSqFt: 280 }
+    };
+  }
   return null;
 }
 
@@ -89,28 +120,64 @@ export async function POST(req: Request) {
       }
     }
 
-    // Check Gemini API key
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
-      try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-        const promptContext = toolResult
-          ? `You are Liquid Autonomous CFO. User query: "${latestMessage}".
-Tool "${toolName}" executed with result: ${JSON.stringify(toolResult)}.
-Synthesize an executive institutional financial briefing explaining the insights clearly.`
-          : `You are Liquid, a sovereign institutional financial AI co-pilot. Context: ${latestMessage}`;
+    // Multi-Provider AI Model Router with Prompt Caching
+    try {
+      const dynamicContext = toolResult
+        ? `Tool "${toolName}" executed with result: ${JSON.stringify(toolResult)}.`
+        : '';
 
-        const result = await model.generateContent(promptContext);
-        const text = result.response.text();
-        return NextResponse.json({
-          response: text,
-          toolName: toolName || undefined,
-          toolResult: toolResult || undefined
+      const routerResult = await AiModelRouter.getInstance().generateCompletion(
+        latestMessage,
+        dynamicContext,
+        {
+          tier: 'FAST',
+          enablePromptCaching: true
+        }
+      );
+
+      // Support for Streaming token UX
+      if (body.stream) {
+        const encoder = new TextEncoder();
+        const readable = new ReadableStream({
+          start(controller) {
+            const chunks = routerResult.text.split(' ');
+            let idx = 0;
+            const interval = setInterval(() => {
+              if (idx < chunks.length) {
+                const sseData = `data: ${JSON.stringify({ token: chunks[idx] + ' ' })}\n\n`;
+                controller.enqueue(encoder.encode(sseData));
+                idx++;
+              } else {
+                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+                clearInterval(interval);
+                controller.close();
+              }
+            }, 10);
+          }
         });
-      } catch (geminiError) {
-        console.warn('Gemini chat error, falling back to institutional synthesizer:', geminiError);
+
+        return new Response(readable, {
+          headers: {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive'
+          }
+        });
       }
+
+      return NextResponse.json({
+        response: routerResult.text,
+        toolName: toolName || undefined,
+        toolResult: toolResult || undefined,
+        meta: {
+          provider: routerResult.provider,
+          model: routerResult.model,
+          cachedTokensSaved: routerResult.cachedTokensSaved,
+          latencyMs: routerResult.latencyMs
+        }
+      });
+    } catch (routerErr) {
+      console.warn('AiModelRouter dispatch error, falling back to institutional synthesizer:', routerErr);
     }
 
     // Institutional Synthesizer Fallback
@@ -155,6 +222,37 @@ Synthesize an executive institutional financial briefing explaining the insights
         syntheticAnswer = `### 🛡️ Triple-Entry Ledger Cryptographic Audit
 - **Ledger Status:** ${toolResult.isValid ? '🟢 Verified 100% Tamper-Proof' : '🔴 Hash Discrepancy Found'}
 - **Merkle DAG State:** All block SHA-256 parent-pointer hashes intact. Zero uncommitted discrepancies.`;
+      } else if (toolName === 'generate_schedule_c') {
+        syntheticAnswer = `### 📝 IRS Form 1040 Schedule C Generated
+- **Business:** ${toolResult.businessName} (NAICS: ${toolResult.naicsCode})
+- **Gross Income (Line 7):** $${toolResult.partI_Income.grossIncomeLine7.toLocaleString()}
+- **Total Deductions (Line 28):** $${toolResult.partII_Expenses.totalExpensesBeforeHomeOfficeLine28.toLocaleString()} (incl. 50% meals disallowance)
+- **Home Office (Line 30):** $${toolResult.partII_Expenses.homeOfficeDeductionLine30.toLocaleString()}
+- **Net Profit (Line 31):** **$${toolResult.partII_Expenses.netProfitOrLossLine31.toLocaleString()}** (SE Tax: $${toolResult.selfEmploymentTaxEstimateSE.totalSelfEmploymentTax.toLocaleString()})`;
+      } else if (toolName === 'generate_form_1120') {
+        syntheticAnswer = `### 🏢 IRS Form 1120 C-Corporation Return & Schedule M-1
+- **Corporation:** ${toolResult.corporationName} | **Tax Year:** ${toolResult.taxYear}
+- **Gross Receipts (Line 1c):** $${toolResult.incomeSection.netReceiptsLine1c.toLocaleString()}
+- **Taxable Income (Line 30):** **$${toolResult.taxComputation.taxableIncomeLine30.toLocaleString()}**
+- **Corporate Tax (21%):** **$${toolResult.taxComputation.totalTaxLine31.toLocaleString()}**
+- **Schedule M-1 Status:** ${toolResult.scheduleM1_Reconciliation.isM1Balanced ? '🟢 Balanced (100% Reconciled)' : '🔴 Discrepancy'}`;
+      } else if (toolName === 'calculate_qbi_deduction') {
+        syntheticAnswer = `### 💰 Section 199A Qualified Business Income (QBI) Deduction
+- **QBI Base:** $${toolResult.initial20PercentQbiUSD * 5} | **Filing Status:** ${toolResult.filingStatus}
+- **QBI 20% Deduction Allowed:** **$${toolResult.finalQbiDeductionAllowedUSD.toLocaleString()}**
+- **Estimated Federal Tax Savings:** **~$${toolResult.effectiveTaxSavingsEstimateUSD.toLocaleString()}**
+- **Audit Rationale:** ${toolResult.auditRationale}`;
+      } else if (toolName === 'generate_cash_flow_statement') {
+        syntheticAnswer = `### 💵 GAAP Statement of Cash Flows (Indirect Method)
+- **Net Operating Cash:** **$${toolResult.operatingActivities.netCashFromOperatingActivities.toLocaleString()}** (Net Income: $${toolResult.operatingActivities.netIncome.toLocaleString()})
+- **Net Investing Cash (CAPEX/T-Bills):** $${toolResult.investingActivities.netCashFromInvestingActivities.toLocaleString()}
+- **Net Financing Cash:** $${toolResult.financingActivities.netCashFromFinancingActivities.toLocaleString()}
+- **Ending Cash Balance:** **$${toolResult.cashEndOfPeriod.toLocaleString()}** (${toolResult.cashReconciledToBalanceSheet ? '🟢 Reconciled to Balance Sheet' : '🟡 Review Required'})`;
+      } else if (toolName === 'evaluate_deductions_optimizer') {
+        syntheticAnswer = `### 🎯 TurboTax-Grade Deduction Strategy Optimization
+- **Vehicle Deduction:** **${toolResult.vehicle.recommendedMethod}** ($${toolResult.vehicle.standardMileageDeductionUSD >= toolResult.vehicle.actualExpenseDeductionUSD ? toolResult.vehicle.standardMileageDeductionUSD.toLocaleString() : toolResult.vehicle.actualExpenseDeductionUSD.toLocaleString()} write-off, saves +$${toolResult.vehicle.dollarDifferenceUSD.toLocaleString()} more).
+- **Home Office:** **${toolResult.homeOffice.recommendedMethod}** ($${toolResult.homeOffice.actualExpenseDeductionUSD >= toolResult.homeOffice.simplifiedDeductionUSD ? toolResult.homeOffice.actualExpenseDeductionUSD.toLocaleString() : toolResult.homeOffice.simplifiedDeductionUSD.toLocaleString()} write-off).
+- **Retirement Strategy:** **${toolResult.retirement.recommendedPlan}** ($${toolResult.retirement.maxSolo401kContributionUSD.toLocaleString()} shelter capacity).`;
       }
 
       return NextResponse.json({

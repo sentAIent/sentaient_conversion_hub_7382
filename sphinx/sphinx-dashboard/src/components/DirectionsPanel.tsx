@@ -422,6 +422,26 @@ export function DirectionsPanel({
       </div>
 
       <div className="p-3 space-y-3">
+        {/* Tactical Egress Mode Quick Button */}
+        <button
+          type="button"
+          data-testid="btn-open-tactical-egress"
+          onClick={() => {
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('sphinx:open-tactical-egress'));
+            }
+          }}
+          className="w-full py-1.5 px-2.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 font-bold text-[10px] flex items-center justify-between transition-all shadow-[0_0_10px_rgba(16,185,129,0.15)]"
+        >
+          <span className="flex items-center gap-1.5">
+            <ShieldCheck size={12} className="text-emerald-400" />
+            <span>TACTICAL EGRESS CORRIDORS</span>
+          </span>
+          <span className="text-[9px] px-1.5 py-0.2 rounded bg-black/60 border border-emerald-500/40 text-emerald-300 font-mono">
+            ALPHA / BRAVO
+          </span>
+        </button>
+
         {/* Multi-Modal Travel Mode Selector Tabs */}
         <div>
           <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1.5 flex justify-between items-center">

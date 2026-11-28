@@ -1,0 +1,3 @@
+app_identifier("ai.sentaient.sphinx")
+apple_id("security@sentaient.ai")
+package_name("ai.sentaient.sphinx")

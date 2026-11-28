@@ -1,12 +1,36 @@
 {
   "manifest_version": 3,
-  "name": "Legal Eagle Eye",
-  "version": "1.0.0",
-  "description": "Send selected text directly to Legal Eagle for analysis.",
-  "permissions": ["contextMenus", "sidePanel", "storage", "scripting", "activeTab", "clipboardRead"],
+  "name": "Legal Eagle Eye — Contract Intelligence & Email Guardian",
+  "version": "1.1.0",
+  "description": "Audit contracts directly from Gmail, Outlook, Google Docs, and web pages with 1-click redline intelligence.",
+  "permissions": [
+    "contextMenus",
+    "sidePanel",
+    "storage",
+    "scripting",
+    "activeTab",
+    "clipboardRead"
+  ],
+  "host_permissions": [
+    "https://mail.google.com/*",
+    "https://outlook.live.com/*",
+    "https://outlook.office.com/*",
+    "https://docs.google.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*"
+      ],
+      "js": ["content_gmail.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_title": "Legal Eagle Eye"
   },

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import {
     ChevronDown,
     Mail,
@@ -12,12 +12,21 @@ import {
     CheckCircle2,
     Trash2,
     User,
-    Download
+    Download,
+    Calendar,
+    FileText,
+    Sparkles,
+    PenTool
 } from 'lucide-react';
 import { ScoreCircle, SwotCard } from '@/components/ui';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import type { Theme, Recommendation, SwotAnalysis } from '@/types';
+import toast from 'react-hot-toast';
+import { useAuth } from '@/context/AuthContext';
+import { useEscrowStore } from '@/store';
+import { ContractProtectionModal, ObligationsModal, SignatureModal } from '@/components/features';
+import { exportToGoogleDocs } from '@/services/exportService';
 
 interface AnalysisViewProps {
     recommendations: Recommendation[];
@@ -46,6 +55,8 @@ interface AnalysisViewProps {
     handleUndoRevision: () => void;
     handleUndoAllRevisions: () => void;
     canUndo: boolean;
+    documentName?: string;
+    documentText?: string;
 }
 
 export const AnalysisView: React.FC<AnalysisViewProps> = ({
@@ -75,7 +86,20 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({
     handleUndoRevision,
     handleUndoAllRevisions,
     canUndo,
+    documentName = 'Commercial Agreement',
+    documentText = '',
 }) => {
+    const { user, profile } = useAuth();
+    const isEscrowAvailable = useEscrowStore(s => s.isEscrowAvailable);
+    const guaranteeAmount = useEscrowStore(s => s.guaranteeAmount);
+    const isEscrowActive = isEscrowAvailable(user?.email || profile?.id, profile?.subscription_tier, profile?.is_premium);
+
+    const [showEscrowModal, setShowEscrowModal] = useState(false);
+    const [showObligationsModal, setShowObligationsModal] = useState(false);
+    const [showSignatureModal, setShowSignatureModal] = useState(false);
+    const [isGeneratingCard, setIsGeneratingCard] = useState(false);
+    const scorecardRef = useRef<HTMLDivElement>(null);
+
     const activeRec = recommendations.find(r => r.id === selectedRecId);
     // Depth-aware filtering: Basic/quick shows Critical+High only; standard/deep shows all
     const visibleRecommendations = useMemo(() => {
@@ -127,6 +151,29 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({
             pdf.save('legal_eagle_analysis.pdf');
         } catch (error) {
             console.error('Error generating PDF', error);
+        }
+    };
+
+    const handleShareScorecard = async () => {
+        if (!scorecardRef.current) return;
+        setIsGeneratingCard(true);
+        try {
+            const canvas = await html2canvas(scorecardRef.current, {
+                scale: 2,
+                backgroundColor: '#0f172a',
+                useCORS: true
+            });
+            const imgData = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = `${(documentName || 'contract').replace(/\s+/g, '_')}_risk_scorecard.png`;
+            link.href = imgData;
+            link.click();
+            toast.success('Risk Scorecard graphic downloaded!');
+        } catch (err) {
+            console.error('Failed to generate scorecard', err);
+            toast.error('Failed to generate scorecard image');
+        } finally {
+            setIsGeneratingCard(false);
         }
     };
 
@@ -477,14 +524,58 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({
                         ) : swotData ? (
                             <div id="analysis-summary-view" className="max-w-4xl w-full mx-auto space-y-8 bg-slate-50 p-6 rounded-lg">
                                 {/* Action Bar */}
-                                <div className="flex justify-end mb-4">
-                                    <button 
-                                        onClick={handleExportPDF}
-                                        className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors shadow-sm text-sm font-medium"
-                                    >
-                                        <Download className="w-4 h-4" />
-                                        Export Report
-                                    </button>
+                                <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+                                    {isEscrowActive ? (
+                                        <button 
+                                            onClick={() => setShowEscrowModal(true)}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg hover:from-emerald-700 hover:to-teal-700 transition shadow-sm text-xs font-bold"
+                                        >
+                                            <ShieldCheck className="w-4 h-4 text-emerald-200" />
+                                            <span>${guaranteeAmount.toLocaleString()} Guarantee Vault</span>
+                                        </button>
+                                    ) : <div />}
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <button 
+                                            onClick={() => setShowObligationsModal(true)}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-sm text-xs font-semibold"
+                                            title="Extract key obligations & sync with Google/Apple Calendar"
+                                        >
+                                            <Calendar className="w-4 h-4 text-indigo-200" />
+                                            <span>Deadlines</span>
+                                        </button>
+                                        <button 
+                                            onClick={() => exportToGoogleDocs(documentText, recommendations, documentName)}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition shadow-sm text-xs font-semibold"
+                                            title="Export formatted document and open in Google Docs"
+                                        >
+                                            <FileText className="w-4 h-4 text-blue-200" />
+                                            <span>Google Docs</span>
+                                        </button>
+                                        <button 
+                                            onClick={handleShareScorecard}
+                                            disabled={isGeneratingCard}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition shadow-sm text-xs font-semibold disabled:opacity-50"
+                                            title="Download shareable branded risk scorecard image"
+                                        >
+                                            <Share2 className="w-4 h-4 text-pink-200" />
+                                            <span>{isGeneratingCard ? 'Generating...' : 'Scorecard'}</span>
+                                        </button>
+                                        <button 
+                                            onClick={() => setShowSignatureModal(true)}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-amber-600 to-yellow-600 text-white rounded-lg hover:from-amber-700 hover:to-yellow-700 transition shadow-sm text-xs font-semibold"
+                                            title="Execute agreement with legal cryptographic E-Signature"
+                                        >
+                                            <PenTool className="w-4 h-4 text-amber-200" />
+                                            <span>Sign Contract</span>
+                                        </button>
+                                        <button 
+                                            onClick={handleExportPDF}
+                                            className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition shadow-sm text-xs font-semibold"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                            <span>Export PDF</span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {/* Risk Distribution */}
@@ -586,6 +677,138 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({
                     </div>
                 )}
             </div>
+
+            {/* Offscreen Viral Risk Scorecard Container for Canvas Generation */}
+            <div
+                style={{ position: 'fixed', left: '-9999px', top: '-9999px', opacity: 0, pointerEvents: 'none' }}
+                aria-hidden="true"
+            >
+                <div
+                    ref={scorecardRef}
+                    className="w-[640px] bg-slate-950 text-white p-8 rounded-3xl border-2 border-indigo-500/30 shadow-2xl space-y-6 font-sans relative overflow-hidden"
+                >
+                    {/* Background Glow */}
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+                    <div className="absolute bottom-0 left-0 w-64 h-64 bg-pink-500/10 rounded-full blur-3xl pointer-events-none" />
+
+                    {/* Scorecard Header */}
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-4 relative z-10">
+                        <div className="flex items-center gap-2.5">
+                            <div className="p-2 bg-indigo-600 rounded-xl text-white shadow-lg shadow-indigo-500/30">
+                                <ShieldCheck className="w-6 h-6" />
+                            </div>
+                            <div>
+                                <span className="font-extrabold text-base tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400">
+                                    LEGAL EAGLE AI
+                                </span>
+                                <p className="text-[11px] text-slate-400 font-mono uppercase tracking-widest">
+                                    Official Audit Scorecard
+                                </p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-medium border border-slate-700">
+                                {new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Contract Title & Score Section */}
+                    <div className="space-y-2 relative z-10">
+                        <h2 className="text-xl font-bold text-white truncate max-w-lg">
+                            {documentName || 'Commercial Agreement'}
+                        </h2>
+                        <div className="flex items-center gap-6 pt-2">
+                            <div className="w-24 h-24 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col items-center justify-center p-2 shadow-inner">
+                                <span className={`text-3xl font-black ${score >= 90 ? 'text-emerald-400' : score >= 70 ? 'text-yellow-400' : 'text-red-400'}`}>
+                                    {score}
+                                </span>
+                                <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
+                                    / 100 Score
+                                </span>
+                            </div>
+                            <div className="flex-1 space-y-1">
+                                <div className="flex items-center gap-2">
+                                    <span className={`text-xs px-2 py-0.5 rounded font-bold uppercase tracking-wider ${
+                                        score >= 90 ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' :
+                                        score >= 70 ? 'bg-yellow-950 text-yellow-400 border border-yellow-800' :
+                                        'bg-red-950 text-red-400 border border-red-800'
+                                    }`}>
+                                        {score >= 90 ? 'Low Risk • Robust' : score >= 70 ? 'Moderate Risk' : 'High Risk • Danger'}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-300 leading-relaxed pt-1">
+                                    {score >= 90
+                                        ? 'Agreement is balanced with enforceable bilateral protections and standard risk terms.'
+                                        : 'Critical liability traps, one-sided indemnity, or restrictive covenants identified.'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Risk Stats Grid */}
+                    <div className="grid grid-cols-4 gap-2.5 pt-1 relative z-10">
+                        <div className="p-3 rounded-xl bg-red-950/40 border border-red-900/40 text-center">
+                            <div className="text-lg font-black text-red-400">{riskDistribution.dist.Critical}</div>
+                            <div className="text-[10px] text-red-300/70 uppercase font-semibold">Critical</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-orange-950/40 border border-orange-900/40 text-center">
+                            <div className="text-lg font-black text-orange-400">{riskDistribution.dist.High}</div>
+                            <div className="text-[10px] text-orange-300/70 uppercase font-semibold">High</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-yellow-950/40 border border-yellow-900/40 text-center">
+                            <div className="text-lg font-black text-yellow-400">{riskDistribution.dist.Medium}</div>
+                            <div className="text-[10px] text-yellow-300/70 uppercase font-semibold">Medium</div>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 text-center">
+                            <div className="text-lg font-black text-slate-300">{visibleRecommendations.length}</div>
+                            <div className="text-[10px] text-slate-400 uppercase font-semibold">Total Flags</div>
+                        </div>
+                    </div>
+
+                    {/* Top Red Flag Quote if available */}
+                    {visibleRecommendations.length > 0 && (
+                        <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-800 relative z-10">
+                            <div className="text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                                <Sparkles className="w-3 h-3" /> Top Vulnerability Flag
+                            </div>
+                            <p className="text-xs text-slate-300 line-clamp-2 italic font-serif">
+                                "{visibleRecommendations[0].currentText || visibleRecommendations[0].title}"
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Scorecard Footer */}
+                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 relative z-10">
+                        <span>Audited with Legal Eagle AI Contract Guard</span>
+                        <span className="font-mono text-indigo-400 font-semibold">legaleagle.io</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Contract Protection Escrow Modal */}
+            <ContractProtectionModal
+                isOpen={showEscrowModal}
+                onClose={() => setShowEscrowModal(false)}
+                documentName={documentName}
+                score={score}
+            />
+
+            {/* Obligations & Deadlines Calendar Modal */}
+            <ObligationsModal
+                isOpen={showObligationsModal}
+                onClose={() => setShowObligationsModal(false)}
+                contractText={documentText}
+                contractTitle={documentName}
+            />
+
+            {/* Cryptographic E-Signature Modal */}
+            <SignatureModal
+                isOpen={showSignatureModal}
+                onClose={() => setShowSignatureModal(false)}
+                contractTitle={documentName}
+                contractText={documentText}
+            />
         </div>
     );
 };

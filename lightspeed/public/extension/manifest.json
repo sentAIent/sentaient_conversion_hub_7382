@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "LightSpeed Zero-Trust Enterprise Browser Shield",
+  "version": "1.0.0",
+  "description": "Zero-trust browser security, clipboard Data Loss Prevention (DLP), phishing interception, and hardware biometric elevation.",
+  "permissions": [
+    "declarativeNetRequest",
+    "clipboardRead",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "LightSpeed Zero-Trust Shield"
+  }
+}
