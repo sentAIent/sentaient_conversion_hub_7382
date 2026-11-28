@@ -16,3 +16,7 @@ dist/
 # OS
 .DS_Store
 *.log
+
+# Temp / Scratch
+tmp_awesome_llm_apps/
+supabase/.temp/

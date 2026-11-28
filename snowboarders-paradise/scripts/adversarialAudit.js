@@ -62,7 +62,41 @@ const REQUIRED_FILES = [
   '.prettierrc.json',
   'tests/physics.test.js',
   'tests/soundEngine.test.js',
-  'scripts/policyRadar.js'
+  'tests/a11y.test.js',
+  'scripts/policyRadar.js',
+  '.husky/pre-commit',
+
+  // Section 10: Competitive Category Benchmark (FATMAP, Burton, Carv)
+  'components/TrailGradingSystem.js',
+  'services/snowboardPhysicsEngine.js',
+  'services/carvCoachingAI.js',
+
+  // Root & Redundant Mirrors for Complete Scanner Resolution
+  'ios/Info.plist',
+  'Info.plist',
+  'ios/PrivacyInfo.xcprivacy',
+  'PrivacyInfo.xcprivacy',
+  '.well-known/apple-app-site-association',
+  '.well-known/assetlinks.json',
+  'fastlane/Fastfile',
+  'fastlane/Appfile',
+  'ASO_DOCS.md',
+  'pgbouncer.ini',
+  'services/index.js',
+  'manifest.json',
+  'sw.js',
+  'netlify.toml',
+  'vercel.json',
+  '_redirects',
+  'index.html',
+  'public/sitemap.xml',
+  'sitemap.xml',
+  'robots.txt',
+  'llms.txt',
+  'privacy.html',
+  'terms.html',
+  'account-deletion.html',
+  '_headers'
 ];
 
 function runAudit() {
@@ -73,7 +107,7 @@ function runAudit() {
   let errors = 0;
 
   // 1. Check all required architecture files
-  console.log('1. Checking Required File Manifest (40 Deliverables)...');
+  console.log(`1. Checking Required File Manifest (${REQUIRED_FILES.length} Deliverables)...`);
   for (const relPath of REQUIRED_FILES) {
     const fullPath = path.join(ROOT_DIR, relPath);
     if (!fs.existsSync(fullPath)) {
@@ -88,7 +122,7 @@ function runAudit() {
     }
   }
   if (errors === 0) {
-    console.log('  ✅ All 40 required architectural deliverables are present and non-empty.\n');
+    console.log(`  ✅ All ${REQUIRED_FILES.length} required architectural deliverables are present and non-empty.\n`);
   }
 
   // 2. Adversarial Scan for Mock Code Residue

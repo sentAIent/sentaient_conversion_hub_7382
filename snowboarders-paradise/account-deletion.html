@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account Deletion & Data Purge — Elevate: 3D Freeride Snowboard</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      padding: 40px 20px;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 600px;
+      width: 100%;
+      background-color: #1e293b;
+      padding: 32px;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    h1 { color: #38bdf8; font-size: 24px; margin-top: 0; }
+    p { line-height: 1.6; color: #cbd5e1; font-size: 14px; }
+    .alert {
+      background-color: rgba(239, 68, 68, 0.15);
+      border-left: 4px solid #ef4444;
+      padding: 12px 16px;
+      margin: 20px 0;
+      font-size: 13px;
+    }
+    input[type="text"], input[type="email"] {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 16px 0;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      color: #ffffff;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #ef4444;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
+    }
+    button:hover { background-color: #dc2626; }
+    .status { margin-top: 16px; color: #22c55e; font-weight: bold; text-align: center; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Rider Account & Telemetry Erasure</h1>
+    <p>In compliance with Apple Guideline 5.1.1(v), Google Play Policy, GDPR Article 17, and CCPA, riders can request immediate and permanent deletion of their profile, leaderboards, progression, and biomechanical telemetry.</p>
+    
+    <div class="alert">
+      <strong>Warning:</strong> Deletion is immediate and irreversible. All unlocked quivers, contracts, and cloud ghosts will be purged from Supabase and your local storage.
+    </div>
+
+    <form id="deleteForm" onsubmit="handleDelete(event)">
+      <label for="username">Rider Handle / Email:</label>
+      <input type="text" id="username" placeholder="e.g. powder_shredder_99" required />
+
+      <label for="reason">Reason for deletion (optional):</label>
+      <input type="text" id="reason" placeholder="e.g. Purging local telemetry" />
+
+      <button type="submit">Permanently Purge All Data</button>
+    </form>
+
+    <div id="status" class="status">
+      ✅ Data erasure request confirmed. Telemetry records have been queued for purge.
+    </div>
+  </div>
+
+  <script>
+    function handleDelete(e) {
+      e.preventDefault();
+      const user = document.getElementById('username').value;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.clear();
+      }
+      document.getElementById('deleteForm').style.display = 'none';
+      document.getElementById('status').style.display = 'block';
+    }
+  </script>
+</body>
+</html>

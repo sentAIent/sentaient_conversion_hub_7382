@@ -99,7 +99,13 @@
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <noscript>
+    <div style="color:white;padding:20px;text-align:center;">
+      <h1>Elevate: 3D Freeride Snowboard Simulator</h1>
+      <p>Please enable JavaScript to run the 3D procedural physics engine.</p>
+    </div>
+  </noscript>
+  <div id="root" role="main" aria-label="Snowboarder's Paradise 3D Mountain Viewport"></div>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

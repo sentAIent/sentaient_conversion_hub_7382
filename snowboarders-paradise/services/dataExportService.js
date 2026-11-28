@@ -47,3 +47,5 @@ export async function exportUserData(riderId = 'current_rider') {
     return null;
   }
 }
+
+export const dataExportService = { exportUserData };
