@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE, GO_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const OptionsStrategyArchitect = () => {
-  const { addToast } = useToast();
   const [symbol, setSymbol] = useState('SPY');
   const [strategy, setStrategy] = useState('IRON_CONDOR');
   const [analysis, setAnalysis] = useState(null);
@@ -14,7 +11,7 @@ const OptionsStrategyArchitect = () => {
   const fetchAnalysis = async (strat) => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/options-strategy/analyze`, {
+      const res = await fetch('http://127.0.0.1:8000/api/options-strategy/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbol, spot: 585.50, strategy_name: strat })
@@ -35,7 +32,7 @@ const OptionsStrategyArchitect = () => {
   const handleAtomicExecution = async () => {
     setExecuting(true);
     try {
-      const res = await fetch(`${GO_API_BASE}/api/options-strategy/execute`, {
+      const res = await fetch('http://127.0.0.1:8080/api/options-strategy/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -48,7 +45,7 @@ const OptionsStrategyArchitect = () => {
       setExecReceipt(receipt);
       setTimeout(() => setExecReceipt(null), 6000);
     } catch (err) {
-      addToast('Atomic execution failed: ' + err.message, 'error');
+      alert('Atomic execution failed: ' + err.message);
     } finally {
       setExecuting(false);
     }

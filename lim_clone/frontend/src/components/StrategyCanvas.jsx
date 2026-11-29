@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Excalidraw } from "@excalidraw/excalidraw";
-import { PY_API_BASE } from '../config/api';
 
 const StrategyCanvas = () => {
   const [excalidrawAPI, setExcalidrawAPI] = useState(null);
@@ -12,7 +11,7 @@ const StrategyCanvas = () => {
 
     const loadCanvas = async () => {
       try {
-        const res = await fetch(`${PY_API_BASE}/api/fincept/canvas`);
+        const res = await fetch('http://127.0.0.1:8000/api/fincept/canvas');
         if (res.ok) {
           const data = await res.json();
           if (data && data.elements && data.elements.length > 0) {
@@ -35,7 +34,7 @@ const StrategyCanvas = () => {
     setSaveStatus('Saving...');
     try {
       const elements = excalidrawAPI.getSceneElements();
-      const res = await fetch(`${PY_API_BASE}/api/fincept/canvas/save`, {
+      const res = await fetch('http://127.0.0.1:8000/api/fincept/canvas/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

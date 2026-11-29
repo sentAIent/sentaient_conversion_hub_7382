@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const TacticalFleetOverlay = ({ isOpen, onClose, onSendOrder, iframeRef }) => {
   const [isListening, setIsListening] = useState(false);
@@ -38,7 +39,7 @@ export const TacticalFleetOverlay = ({ isOpen, onClose, onSendOrder, iframeRef }
   const toggleSpeechRecognition = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice orders require a supported browser (Chrome, Edge, Safari). Using manual input.");
+      notifyInterstellar('Voice orders require Chrome, Edge, or Safari. Using manual directives.', 'warning');
       return;
     }
 

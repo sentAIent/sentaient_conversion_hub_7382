@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 const DemarkExhaustionLab = () => {
   const [symbol, setSymbol] = useState('SPY');
@@ -9,7 +8,7 @@ const DemarkExhaustionLab = () => {
   const fetchDemark = async (sym) => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/demark/signals?symbol=${encodeURIComponent(sym)}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/demark/signals?symbol=${encodeURIComponent(sym)}`);
       const json = await res.json();
       setData(json);
     } catch (err) {

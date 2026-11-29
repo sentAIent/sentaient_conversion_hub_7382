@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { GO_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const AlgoExecutionPanel = () => {
-  const { addToast } = useToast();
   const [algoType, setAlgoType] = useState('TWAP'); // TWAP, VWAP, ICEBERG
   const [symbol, setSymbol] = useState('NVDA');
   const [side, setSide] = useState('BUY');
@@ -17,7 +14,7 @@ const AlgoExecutionPanel = () => {
 
   const fetchActiveAlgos = async () => {
     try {
-      const res = await fetch(`${GO_API_BASE}/api/algo/orders`);
+      const res = await fetch('http://127.0.0.1:8080/api/algo/orders');
       if (res.ok) {
         const data = await res.json();
         setActiveAlgos(data || []);
@@ -36,7 +33,7 @@ const AlgoExecutionPanel = () => {
   const submitAlgoOrder = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${GO_API_BASE}/api/algo/order`, {
+      const res = await fetch('http://127.0.0.1:8080/api/algo/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -54,7 +51,7 @@ const AlgoExecutionPanel = () => {
       setTimeout(() => setReceiptNotice(null), 8000);
       fetchActiveAlgos();
     } catch (e) {
-      addToast("Failed to submit algo order: " + e.message, 'error');
+      alert("Failed to submit algo order: " + e.message);
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 export default function L3MicrostructureReplay() {
   const [ticker, setTicker] = useState('NVDA');
@@ -12,7 +11,7 @@ export default function L3MicrostructureReplay() {
   const fetchReplay = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/microstructure/l3-replay?ticker=${ticker}&side=${side}&order_qty=${orderQty}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/microstructure/l3-replay?ticker=${ticker}&side=${side}&order_qty=${orderQty}`);
       const json = await res.json();
       setData(json);
     } catch (err) {

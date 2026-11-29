@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
-export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef }) => {
+export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef, generateText, isAIReady }) => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [copilotReply, setCopilotReply] = useState('Voice telemetry linked. Say "Status report", "Divert shields", or "Scan sector".');
@@ -76,7 +77,7 @@ export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef }) => {
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert('Speech Recognition is not supported by your browser engine. You can type instructions or use the quick buttons below.');
+      notifyInterstellar('Speech Recognition unsupported in this browser. Use quick presets below.', 'warning');
       return;
     }
 
@@ -117,8 +118,8 @@ export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef }) => {
     }
   };
 
-  // Process Natural Voice Commands
-  const processVoiceCommand = (commandText) => {
+  // Process Natural Voice Commands (with live Sentaient LLM fallback when ready)
+  const processVoiceCommand = async (commandText) => {
     const text = commandText.toLowerCase();
     let reply = '';
     let actionType = 'VOICE_COMMAND';
@@ -138,8 +139,14 @@ export const VoiceCopilotSystem = ({ isOpen, onClose, iframeRef }) => {
     } else if (text.includes('afterburner') || text.includes('speed') || text.includes('thrust')) {
       reply = 'Opening impulse nozzles. Afterburners ignited!';
       actionType = 'ENGAGE_AFTERBURNER';
+    } else if (isAIReady && typeof generateText === 'function') {
+      try {
+        reply = await generateText(`As a calm, natural-sounding human spacecraft flight officer, respond concisely in 1-2 sentences to the pilot: "${commandText}"`);
+      } catch (e) {
+        reply = `Copy that, Commander. Processing "${commandText}" across tactical navigation now.`;
+      }
     } else {
-      reply = `Command received: "${commandText}". Processing tactical neural vectors across the fleet.`;
+      reply = `Copy that, Commander. Processing "${commandText}" across tactical navigation now.`;
     }
 
     setCopilotReply(reply);

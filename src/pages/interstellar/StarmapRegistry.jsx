@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
+import { saveCloudProfileState, loadCloudProfileState } from '../../services/interstellarEconomy';
 
 export const UNCHARTED_SECTORS = [
   { id: 'sec_7_omicron', defaultName: 'Sector 7-Omicron', coordinates: 'X: 412.8 // Y: -89.4', starClass: 'O-Type Blue Supergiant', minerals: 'Hyper-Dense Platinum', transitTolls: 340 },
@@ -9,22 +11,28 @@ export const UNCHARTED_SECTORS = [
   { id: 'sec_cygnus', defaultName: 'Cygnus Shroud', coordinates: 'X: 890.1 // Y: -310.5', starClass: 'Proto-Stellar Nebula', minerals: 'Precursor Crystals', transitTolls: 510 }
 ];
 
-export const StarmapRegistry = ({ isOpen, onClose, iframeRef }) => {
+export const StarmapRegistry = ({ isOpen, onClose, iframeRef, onCreditsAwarded, userId }) => {
   const [sectors, setSectors] = useState(UNCHARTED_SECTORS);
   const [selectedSector, setSelectedSector] = useState(UNCHARTED_SECTORS[0]);
   const [customNameInput, setCustomNameInput] = useState('');
   const [isNamingModal, setIsNamingModal] = useState(false);
   const [totalRoyaltiesEarned, setTotalRoyaltiesEarned] = useState(1860);
 
-  // Load registered sectors from localStorage
+  // Load registered sectors from cloud or localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem('interstellar_chartered_stars');
-      if (saved) {
-        setSectors(JSON.parse(saved));
-      }
+      if (saved) setSectors(JSON.parse(saved));
     } catch (e) {}
-  }, []);
+    if (userId) {
+      loadCloudProfileState(userId).then((profile) => {
+        if (Array.isArray(profile?.chartered_stars) && profile.chartered_stars.length > 0) {
+          setSectors(profile.chartered_stars);
+          localStorage.setItem('interstellar_chartered_stars', JSON.stringify(profile.chartered_stars));
+        }
+      });
+    }
+  }, [userId]);
 
   const triggerHaptic = async (style = ImpactStyle.Light) => {
     try {
@@ -50,6 +58,7 @@ export const StarmapRegistry = ({ isOpen, onClose, iframeRef }) => {
 
     setSectors(updated);
     localStorage.setItem('interstellar_chartered_stars', JSON.stringify(updated));
+    if (userId) saveCloudProfileState(userId, { chartered_stars: updated });
     setIsNamingModal(false);
 
     if (iframeRef && iframeRef.current && iframeRef.current.contentWindow) {
@@ -60,7 +69,7 @@ export const StarmapRegistry = ({ isOpen, onClose, iframeRef }) => {
       }, '*');
     }
 
-    alert(`Star System formally charted as "${customNameInput.trim()}"! Broadcast to Galactic Cartography.`);
+    notifyInterstellar(`Star System charted as "${customNameInput.trim()}" on Galactic Cartography.`, 'success');
   };
 
   const setNavWaypoint = async (sec) => {
@@ -72,13 +81,14 @@ export const StarmapRegistry = ({ isOpen, onClose, iframeRef }) => {
         name: sec.customName || sec.defaultName
       }, '*');
     }
-    alert(`Hyper-Warp Waypoint locked: ${sec.customName || sec.defaultName}`);
+    notifyInterstellar(`Hyper-Warp Waypoint locked: ${sec.customName || sec.defaultName}`, 'info');
   };
 
   const collectRoyalties = async () => {
     if (totalRoyaltiesEarned <= 0) return;
     await triggerHaptic(ImpactStyle.Heavy);
-    alert(`Collected +${totalRoyaltiesEarned} Sentaient Compute Credits from interstellar transit tolls!`);
+    if (onCreditsAwarded) onCreditsAwarded(totalRoyaltiesEarned);
+    notifyInterstellar(`Collected +${totalRoyaltiesEarned} Compute Credits from transit tolls!`, 'success');
     setTotalRoyaltiesEarned(0);
   };
 

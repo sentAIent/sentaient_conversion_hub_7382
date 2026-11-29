@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 const DarkPoolTape = () => {
   const [symbol, setSymbol] = useState('SPY');
@@ -9,7 +8,7 @@ const DarkPoolTape = () => {
 
   const fetchTape = async (sym) => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/darkpool/prints?symbol=${encodeURIComponent(sym)}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/darkpool/prints?symbol=${encodeURIComponent(sym)}`);
       const json = await res.json();
       setTapeData(json);
     } catch (err) {

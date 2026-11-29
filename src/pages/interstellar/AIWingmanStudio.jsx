@@ -56,7 +56,7 @@ export const WINGMAN_ORDERS = [
   { id: 'DISENGAGE_AND_REPAIR', label: 'Pull Back & Regen', icon: '🔋', desc: 'Disengage fire to recharge shields' }
 ];
 
-export const AIWingmanStudio = ({ isOpen, onClose, iframeRef }) => {
+export const AIWingmanStudio = ({ isOpen, onClose, iframeRef, generateText, isAIReady }) => {
   const [selectedWingman, setSelectedWingman] = useState(WINGMAN_ARCHETYPES[0]);
   const [activeDirective, setActiveDirective] = useState('FORM_ON_MY_WING');
   const [radioLog, setRadioLog] = useState([
@@ -100,7 +100,7 @@ export const AIWingmanStudio = ({ isOpen, onClose, iframeRef }) => {
     }
   };
 
-  const handleCustomDirective = (e) => {
+  const handleCustomDirective = async (e) => {
     e.preventDefault();
     if (!customDirectiveText.trim()) return;
 
@@ -108,11 +108,7 @@ export const AIWingmanStudio = ({ isOpen, onClose, iframeRef }) => {
     const text = customDirectiveText.trim();
     setCustomDirectiveText('');
 
-    setRadioLog(prev => [
-      ...prev,
-      { sender: 'You', text: `Radio: "${text}"` },
-      { sender: selectedWingman.name, text: `Synthesizing neural intent: "${text}"... Proceeding as ordered!` }
-    ]);
+    setRadioLog(prev => [...prev, { sender: 'You', text: `Radio: "${text}"` }]);
 
     if (iframeRef && iframeRef.current && iframeRef.current.contentWindow) {
       iframeRef.current.contentWindow.postMessage({
@@ -121,6 +117,14 @@ export const AIWingmanStudio = ({ isOpen, onClose, iframeRef }) => {
         wingman: selectedWingman
       }, '*');
     }
+
+    let reply = `Copy, Commander — executing "${text}" on your wing.`;
+    if (isAIReady && typeof generateText === 'function') {
+      try {
+        reply = await generateText(`Roleplay concisely (1-2 sentences) as starfighter wingman ${selectedWingman.name} (${selectedWingman.role}, ${selectedWingman.personality}) responding to flight lead: "${text}"`);
+      } catch (err) {}
+    }
+    setRadioLog(prev => [...prev, { sender: selectedWingman.name, text: reply }]);
   };
 
   if (!isOpen) return null;

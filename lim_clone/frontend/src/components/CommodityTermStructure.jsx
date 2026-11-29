@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 export default function CommodityTermStructure() {
   const [data, setData] = useState(null);
@@ -9,7 +8,7 @@ export default function CommodityTermStructure() {
 
   const fetchCurves = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/commodity/curves`);
+      const res = await fetch('http://127.0.0.1:8000/api/commodity/curves');
       const json = await res.json();
       setData(json);
     } catch (err) {

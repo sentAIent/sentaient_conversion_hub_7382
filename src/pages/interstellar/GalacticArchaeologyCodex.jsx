@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const CODEX_LOGS = [
   {
@@ -32,9 +33,26 @@ export const CODEX_LOGS = [
   }
 ];
 
-export const GalacticArchaeologyCodex = ({ isOpen, onClose, iframeRef }) => {
+export const GalacticArchaeologyCodex = ({ isOpen, onClose, iframeRef, onCreditsAwarded }) => {
   const [selectedLog, setSelectedLog] = useState(CODEX_LOGS[0]);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [claimedLogs, setClaimedLogs] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('interstellar_claimed_codex') || '[]');
+    } catch (e) {
+      return [];
+    }
+  });
+
+  const claimCodexReward = async (log) => {
+    if (claimedLogs.includes(log.id)) return;
+    await triggerHaptic(ImpactStyle.Heavy);
+    const updated = [...claimedLogs, log.id];
+    setClaimedLogs(updated);
+    localStorage.setItem('interstellar_claimed_codex', JSON.stringify(updated));
+    if (onCreditsAwarded) onCreditsAwarded(log.reward);
+    notifyInterstellar(`Codex reward claimed: +${log.reward} Compute Credits!`, 'success');
+  };
 
   // Warm Human Voice Narrator
   const playHumanAudioLog = (text) => {
@@ -167,8 +185,14 @@ export const GalacticArchaeologyCodex = ({ isOpen, onClose, iframeRef }) => {
               </div>
 
               <div className="flex justify-between items-center text-xs font-mono text-neutral-400 pt-2 border-t border-neutral-800">
-                <span>Codex Completion Reward:</span>
-                <span className="text-emerald-400 font-bold">+{selectedLog.reward} Compute Credits</span>
+                <span>Codex Completion Reward: <strong className="text-emerald-400">+{selectedLog.reward} CR</strong></span>
+                <button
+                  onClick={() => claimCodexReward(selectedLog)}
+                  disabled={claimedLogs.includes(selectedLog.id)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-neutral-800 disabled:text-neutral-500 text-black font-bold text-xs transition-all"
+                >
+                  {claimedLogs.includes(selectedLog.id) ? '✓ Reward Claimed' : `Claim +${selectedLog.reward} CR`}
+                </button>
               </div>
             </div>
           </div>

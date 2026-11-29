@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const DERELICT_SITES = [
   {
@@ -101,7 +102,7 @@ export const DerelictAnomalies = ({ isOpen, onClose, iframeRef, onLootClaimed })
       }, '*');
     }
 
-    alert(`Salvage Secured from ${selectedDerelict.name}! Transferred to Hangar Vault.`);
+    notifyInterstellar(`Salvage secured from ${selectedDerelict.name} and transferred to Hangar Vault.`, 'success');
     setIsBreaching(false);
     setBreachStage('scan');
   };

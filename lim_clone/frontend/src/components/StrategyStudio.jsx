@@ -4,11 +4,8 @@ import { ChartIcon } from "./icons/ChartIcon";
 import { TargetIcon } from "./icons/TargetIcon";
 import PineCompiler from './PineCompiler';
 import GitNexusAuditor from './GitNexusAuditor';
-import { PY_API_BASE, GO_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const StrategyStudio = () => {
-  const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('backtest'); // 'backtest', 'greeks', 'alpha-stream'
   const [universes, setUniverses] = useState([]);
   const [selectedUniverse, setSelectedUniverse] = useState('SP500_MOMENTUM');
@@ -62,7 +59,7 @@ const StrategyStudio = () => {
     setOptLoading(true);
     try {
       const sym = customSymbols ? customSymbols.split(',')[0].trim() : 'NVDA';
-      const res = await fetch(`${PY_API_BASE}/api/quant/optimize`, {
+      const res = await fetch('http://127.0.0.1:8000/api/quant/optimize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbol: sym, trials: optTrials })
@@ -70,7 +67,7 @@ const StrategyStudio = () => {
       const data = await res.json();
       setOptimizationResult(data);
     } catch (e) {
-      addToast("Optimization failed: " + e.message, 'error');
+      alert("Optimization failed: " + e.message);
     } finally {
       setOptLoading(false);
     }
@@ -89,7 +86,7 @@ const StrategyStudio = () => {
     const runAutoPilotCycle = async () => {
       try {
         const sym = customSymbols ? customSymbols.split(',')[0].trim() : 'AAPL';
-        const res = await fetch(`${PY_API_BASE}/api/research/alpha?symbol=${sym}`);
+        const res = await fetch(`http://127.0.0.1:8000/api/research/alpha?symbol=${sym}`);
         const data = await res.json();
         if (data && data.confidence_score >= 0.80) {
           // Auto-execute high confidence signal
@@ -113,7 +110,7 @@ const StrategyStudio = () => {
   const executeLiveOMS = async (sig, isAutomated = false) => {
     setExecutingSignal(sig.symbol);
     try {
-      const res = await fetch(`${GO_API_BASE}/api/alpha/execute`, {
+      const res = await fetch('http://127.0.0.1:8080/api/alpha/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -133,7 +130,7 @@ const StrategyStudio = () => {
       });
       setTimeout(() => setTradeToast(null), 6000);
     } catch (err) {
-      addToast("OMS Execution Error: " + err.message, 'error');
+      alert("OMS Execution Error: " + err.message);
     } finally {
       setExecutingSignal(null);
     }
@@ -142,7 +139,7 @@ const StrategyStudio = () => {
   const handleIngestClickHouse = async () => {
     setIngestLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/clickhouse/ingest`, {
+      const res = await fetch('http://127.0.0.1:8000/api/clickhouse/ingest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbols: customSymbols })
@@ -151,7 +148,7 @@ const StrategyStudio = () => {
       setIngestNotice(data.message || 'Ingestion completed.');
       setTimeout(() => setIngestNotice(null), 6000);
     } catch (e) {
-      addToast("ClickHouse Ingestion Error: " + e.message, 'error');
+      alert("ClickHouse Ingestion Error: " + e.message);
     } finally {
       setIngestLoading(false);
     }
@@ -159,20 +156,20 @@ const StrategyStudio = () => {
 
   const fetchUniverses = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/quant/universes`);
+      const res = await fetch('http://127.0.0.1:8000/api/quant/universes');
       const data = await res.json();
       if (data.universes) {
         setUniverses(data.universes);
       }
     } catch (e) {
       console.error('Failed to load universes:', e);
-      addToast('Error connecting to Python API: ' + e.message, 'error');
+      alert('Error connecting to Python API: ' + e.message);
     }
   };
 
   const fetchAlphaSignals = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/quant/alpha-signals?strategy=${encodeURIComponent(selectedStrategySignal)}&symbols=${customSymbols}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/quant/alpha-signals?strategy=${encodeURIComponent(selectedStrategySignal)}&symbols=${customSymbols}`);
       const data = await res.json();
       if (data.signals) {
         setAlphaSignals(data.signals);
@@ -185,7 +182,7 @@ const StrategyStudio = () => {
   const handleRunBacktest = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/quant/backtest`, {
+      const res = await fetch('http://127.0.0.1:8000/api/quant/backtest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -203,7 +200,7 @@ const StrategyStudio = () => {
       const data = await res.json();
       setBacktestResult(data);
     } catch (e) {
-      addToast('Backtest simulation failed: ' + e.message, 'error');
+      alert('Backtest simulation failed: ' + e.message);
     } finally {
       setLoading(false);
     }
@@ -217,7 +214,7 @@ const StrategyStudio = () => {
     const updated = { ...greeksInput, ...newInputs };
     setGreeksInput(updated);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/quant/options-greeks`, {
+      const res = await fetch('http://127.0.0.1:8000/api/quant/options-greeks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updated)
@@ -789,7 +786,7 @@ const StrategyStudio = () => {
                   setLoading(true);
                   try {
                     const sym = customSymbols ? customSymbols.split(',')[0].trim() : 'AAPL';
-                    const res = await fetch(`${PY_API_BASE}/api/research/alpha?symbol=${sym}`);
+                    const res = await fetch(`http://127.0.0.1:8000/api/research/alpha?symbol=${sym}`);
                     const data = await res.json();
                     if (data.final_report) {
                       setAlphaSignals([{

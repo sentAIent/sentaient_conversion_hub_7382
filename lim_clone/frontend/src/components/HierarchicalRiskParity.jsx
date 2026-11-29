@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 const HierarchicalRiskParity = () => {
   const [data, setData] = useState(null);
@@ -8,7 +7,7 @@ const HierarchicalRiskParity = () => {
   const fetchHrp = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/portfolio/hrp-optimize`, {
+      const res = await fetch('http://127.0.0.1:8000/api/portfolio/hrp-optimize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

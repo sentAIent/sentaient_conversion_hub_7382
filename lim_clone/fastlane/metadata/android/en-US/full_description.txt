@@ -1,1 +1,0 @@
-Contango Quant delivers Bloomberg/Koyfin-grade futures term structures, 3D SVI options volatility surfaces, VPIN order-flow toxicity, natural-language-to-AST strategy compilation, and Aladdin-grade Parametric & Monte Carlo Value-at-Risk (VaR) with automated kill-switch circuit breakers.

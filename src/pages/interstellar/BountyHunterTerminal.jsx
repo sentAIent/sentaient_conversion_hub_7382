@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const BOUNTY_TARGETS = [
   {
@@ -46,6 +47,13 @@ export const BountyHunterTerminal = ({ isOpen, onClose, iframeRef, onBountyClaim
   const [selectedBounty, setSelectedBounty] = useState(BOUNTY_TARGETS[0]);
   const [hunterRank, setHunterRank] = useState('Apex Void Hunter (Tier 4)');
   const [trackingActive, setTrackingActive] = useState(false);
+  const [completedIds, setCompletedIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('interstellar_completed_bounties') || '[]');
+    } catch (e) {
+      return [];
+    }
+  });
 
   const triggerHaptic = async (style = ImpactStyle.Light) => {
     try {
@@ -64,12 +72,16 @@ export const BountyHunterTerminal = ({ isOpen, onClose, iframeRef, onBountyClaim
       }, '*');
     }
 
-    alert(`Nav-Computer Locked onto ${selectedBounty.name}! Tachyon sensor ping sent to HUD.`);
+    notifyInterstellar(`Nav-Computer locked onto ${selectedBounty.name}. Tachyon sensor ping sent to HUD.`, 'info');
   };
 
   const claimBounty = async () => {
+    if (completedIds.includes(selectedBounty.id)) return;
     await triggerHaptic(ImpactStyle.Heavy);
     const rewardCredits = selectedBounty.reward;
+    const nextCompleted = [...completedIds, selectedBounty.id];
+    setCompletedIds(nextCompleted);
+    localStorage.setItem('interstellar_completed_bounties', JSON.stringify(nextCompleted));
 
     if (onBountyClaimed) {
       onBountyClaimed(rewardCredits);
@@ -83,7 +95,7 @@ export const BountyHunterTerminal = ({ isOpen, onClose, iframeRef, onBountyClaim
       }, '*');
     }
 
-    alert(`Bounty Claimed! +${rewardCredits} Compute Credits credited to your Sentaient Wallet.`);
+    notifyInterstellar(`Bounty claimed! +${rewardCredits} Compute Credits added to your ledger.`, 'success');
   };
 
   if (!isOpen) return null;
@@ -203,9 +215,10 @@ export const BountyHunterTerminal = ({ isOpen, onClose, iframeRef, onBountyClaim
                 </button>
                 <button
                   onClick={claimBounty}
-                  className="px-5 py-3 bg-neutral-800 hover:bg-neutral-700 text-emerald-400 border border-emerald-500/30 font-bold text-xs rounded-xl transition-all"
+                  disabled={!trackingActive || completedIds.includes(selectedBounty.id)}
+                  className="px-5 py-3 bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 text-emerald-400 border border-emerald-500/30 font-bold text-xs rounded-xl transition-all"
                 >
-                  Simulate Subjugation & Claim
+                  {completedIds.includes(selectedBounty.id) ? '✓ Contract Claimed' : 'Confirm Kill & Claim'}
                 </button>
               </div>
             </div>

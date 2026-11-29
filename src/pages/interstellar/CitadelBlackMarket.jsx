@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
+import { saveCloudProfileState, loadCloudProfileState } from '../../services/interstellarEconomy';
 
 export const OUTPOST_MODULES = [
   { id: 'defense_turret', name: 'Automated Flak Battery', level: 2, bonus: 'Defends outpost from automated pirate raids' },
@@ -15,10 +17,48 @@ export const SALVAGE_ITEMS = [
   { id: 'alien_logic_core', name: 'Precursor AI Logic Module', count: 4, rate: 1, unitCredits: 125 }
 ];
 
-export const CitadelBlackMarket = ({ isOpen, onClose, onCreditsAwarded }) => {
+export const CitadelBlackMarket = ({ isOpen, onClose, onCreditsAwarded, userId }) => {
   const [activeTab, setActiveTab] = useState('citadel'); // 'citadel' | 'market'
+  const [modules, setModules] = useState(OUTPOST_MODULES);
   const [salvage, setSalvage] = useState(SALVAGE_ITEMS);
   const [totalCreditsEarned, setTotalCreditsEarned] = useState(0);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('interstellar_citadel_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.modules) setModules(parsed.modules);
+        if (parsed.salvage) setSalvage(parsed.salvage);
+        if (typeof parsed.totalCreditsEarned === 'number') setTotalCreditsEarned(parsed.totalCreditsEarned);
+      }
+    } catch (e) {}
+    if (userId) {
+      loadCloudProfileState(userId).then((profile) => {
+        const c = profile?.citadel_outpost;
+        if (c && c.modules) {
+          setModules(c.modules);
+          if (c.salvage) setSalvage(c.salvage);
+          if (typeof c.totalCreditsEarned === 'number') setTotalCreditsEarned(c.totalCreditsEarned);
+        }
+      });
+    }
+  }, [userId]);
+
+  const persistState = (nextModules, nextSalvage, nextTotal) => {
+    const state = { modules: nextModules, salvage: nextSalvage, totalCreditsEarned: nextTotal };
+    localStorage.setItem('interstellar_citadel_state', JSON.stringify(state));
+    if (userId) saveCloudProfileState(userId, { citadel_outpost: state });
+  };
+
+  const upgradeModule = async (modId) => {
+    await triggerHaptic();
+    const nextModules = modules.map((m) => (m.id === modId ? { ...m, level: m.level + 1 } : m));
+    setModules(nextModules);
+    persistState(nextModules, salvage, totalCreditsEarned);
+    const upgraded = nextModules.find((m) => m.id === modId);
+    notifyInterstellar(`${upgraded.name} upgraded to Tier ${upgraded.level}!`, 'success');
+  };
 
   const triggerHaptic = async () => {
     try {
@@ -35,16 +75,18 @@ export const CitadelBlackMarket = ({ isOpen, onClose, onCreditsAwarded }) => {
       const item = prev.find(i => i.id === itemId);
       if (!item || item.count <= 0) return prev;
 
-      const creditsEarned = item.unitCredits * item.rate;
-      setTotalCreditsEarned(curr => curr + creditsEarned);
+      const nextTotal = totalCreditsEarned + creditsEarned;
+      setTotalCreditsEarned(nextTotal);
+      const nextSalvage = prev.map(i => i.id === itemId ? { ...i, count: Math.max(0, i.count - i.rate) } : i);
+      persistState(modules, nextSalvage, nextTotal);
 
       if (onCreditsAwarded) {
         onCreditsAwarded(creditsEarned);
       }
 
-      alert(`Transferred to Sentaient Hub: +${creditsEarned} Compute Credits!`);
+      notifyInterstellar(`Transferred to Sentaient Hub: +${creditsEarned} Compute Credits!`, 'success');
 
-      return prev.map(i => i.id === itemId ? { ...i, count: Math.max(0, i.count - i.rate) } : i);
+      return nextSalvage;
     });
   };
 
@@ -109,7 +151,7 @@ export const CitadelBlackMarket = ({ isOpen, onClose, onCreditsAwarded }) => {
 
               {/* Modules Grid */}
               <div className="grid grid-cols-2 gap-2 mb-4">
-                {OUTPOST_MODULES.map(mod => (
+                {modules.map(mod => (
                   <div key={mod.id} className="p-3 bg-black/40 border border-white/10 rounded-xl">
                     <div className="flex justify-between items-center text-xs font-bold text-white mb-1">
                       <span>{mod.name}</span>
@@ -117,7 +159,7 @@ export const CitadelBlackMarket = ({ isOpen, onClose, onCreditsAwarded }) => {
                     </div>
                     <p className="text-[10px] text-gray-400">{mod.bonus}</p>
                     <button
-                      onClick={triggerHaptic}
+                      onClick={() => upgradeModule(mod.id)}
                       className="mt-2 w-full py-1 bg-amber-950/40 hover:bg-amber-900/60 border border-amber-600/40 text-amber-200 text-[10px] font-bold rounded-lg transition-colors"
                     >
                       Upgrade Module

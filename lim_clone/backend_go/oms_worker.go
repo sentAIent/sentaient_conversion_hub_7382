@@ -35,7 +35,7 @@ func NewExecuteTradeTask(symbol string, quantity float64, side string) (*asynq.T
 func HandleExecuteTradeTask(ctx context.Context, t *asynq.Task) error {
 	var p TradePayload
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
-		log.Printf("json.Unmarshal failed: %v: %v", err, asynq.SkipRetry)
+		log.Printf("json.Unmarshal failed: %v: %w", err, asynq.SkipRetry)
 		return nil // Return nil so it doesn't retry on fatal payload errors
 	}
 

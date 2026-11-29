@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { PY_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const services = [
   { id: 'nocodb', name: 'NocoDB (CRM & Data)' },
@@ -12,14 +10,13 @@ const services = [
 ];
 
 const ServiceManager = ({ activeServices, onToggleService }) => {
-  const { addToast } = useToast();
   const [loading, setLoading] = useState(null);
 
   const handleToggle = async (id, isCurrentlyActive) => {
     setLoading(id);
     const action = isCurrentlyActive ? 'stop' : 'start';
     try {
-      const res = await fetch(`${PY_API_BASE}/api/services/toggle`, {
+      const res = await fetch('http://127.0.0.1:8000/api/services/toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ service: id, action })
@@ -27,10 +24,10 @@ const ServiceManager = ({ activeServices, onToggleService }) => {
       if (res.ok) {
         onToggleService(id, !isCurrentlyActive);
       } else {
-        addToast('Failed to toggle service', 'error');
+        alert('Failed to toggle service');
       }
     } catch (e) {
-      addToast('Error connecting to backend', 'error');
+      alert('Error connecting to backend');
     }
     setLoading(null);
   };

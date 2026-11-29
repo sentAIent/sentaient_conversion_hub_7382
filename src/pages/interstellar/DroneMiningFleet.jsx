@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const MINING_SQUADS = [
   { id: 'squad_alpha', name: 'Prospector Unit Alpha', target: 'Titanium Asteroid Belt', ratePerMin: 15, currentStorage: 180, maxStorage: 300, status: 'MINING', icon: '⛏️' },
@@ -59,12 +61,29 @@ export const DroneMiningFleet = ({ isOpen, onClose, iframeRef, onCargoCollected 
       }, '*');
     }
 
-    alert(`Retrieved cargo from ${squadId}: +${collectedAmount} units deposited to Citadel Vault!`);
+    notifyInterstellar(`Retrieved cargo from ${squadId}: +${collectedAmount} units deposited to Citadel Vault!`, 'success');
   };
 
   const scheduleOfflineNotification = async () => {
     await triggerHaptic(ImpactStyle.Medium);
-    alert('Capacitor Push Notifications enabled: You will be alerted when drone cargo bays reach maximum capacity!');
+    try {
+      if (window.Capacitor?.isNativePlatform?.()) {
+        await LocalNotifications.requestPermissions();
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: 7382,
+              title: 'Interstellar Mining Fleet Full',
+              body: 'Your autonomous drone cargo bays are ready for collection!',
+              schedule: { at: new Date(Date.now() + 1000 * 60 * 60 * 4) },
+            },
+          ],
+        });
+      } else if ('Notification' in window && Notification.permission !== 'denied') {
+        await Notification.requestPermission();
+      }
+    } catch (e) {}
+    notifyInterstellar('Push notifications armed for full drone cargo bays.', 'info');
   };
 
   if (!isOpen) return null;

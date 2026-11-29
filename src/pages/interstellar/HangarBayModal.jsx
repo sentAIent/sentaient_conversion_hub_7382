@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { saveCloudProfileState, loadCloudProfileState } from '../../services/interstellarEconomy';
 
 export const SHIPS = [
   {
@@ -54,7 +55,7 @@ export const MODULES = [
   { id: 'ai_copilot', name: 'Tactical AI Targeting Core', bonus: '+20% Critical Hit Chance' }
 ];
 
-export const HangarBayModal = ({ isOpen, onClose, onApplyLoadout }) => {
+export const HangarBayModal = ({ isOpen, onClose, onApplyLoadout, userId }) => {
   const [selectedShip, setSelectedShip] = useState('interceptor');
   const [selectedWeapon, setSelectedWeapon] = useState('plasma_pulse');
   const [selectedModule, setSelectedModule] = useState('phase_shield');
@@ -68,10 +69,18 @@ export const HangarBayModal = ({ isOpen, onClose, onApplyLoadout }) => {
         if (parsed.weapon) setSelectedWeapon(parsed.weapon);
         if (parsed.module) setSelectedModule(parsed.module);
       }
-    } catch (e) {
-      // Ignore
+    } catch (e) {}
+    if (userId) {
+      loadCloudProfileState(userId).then((profile) => {
+        const l = profile?.hangar_loadout;
+        if (l?.ship) {
+          setSelectedShip(l.ship);
+          if (l.weapon) setSelectedWeapon(l.weapon);
+          if (l.module) setSelectedModule(l.module);
+        }
+      });
     }
-  }, []);
+  }, [userId]);
 
   const triggerHaptic = async () => {
     try {
@@ -91,6 +100,7 @@ export const HangarBayModal = ({ isOpen, onClose, onApplyLoadout }) => {
     };
 
     localStorage.setItem('interstellar_loadout', JSON.stringify(loadout));
+    if (userId) saveCloudProfileState(userId, { hangar_loadout: loadout });
     if (onApplyLoadout) onApplyLoadout(loadout);
     onClose();
   };

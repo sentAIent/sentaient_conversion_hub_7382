@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 export default function LeadLagMatrix() {
   const [data, setData] = useState(null);
@@ -8,7 +7,7 @@ export default function LeadLagMatrix() {
 
   const fetchMatrix = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/lead-lag/matrix`);
+      const res = await fetch('http://127.0.0.1:8000/api/lead-lag/matrix');
       const json = await res.json();
       setData(json);
     } catch (err) {

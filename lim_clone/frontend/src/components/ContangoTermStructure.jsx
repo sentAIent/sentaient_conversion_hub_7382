@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE, GO_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const ContangoTermStructure = () => {
-  const { addToast } = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [tradeNotice, setTradeNotice] = useState(null);
@@ -11,7 +8,7 @@ const ContangoTermStructure = () => {
   const fetchTermStructure = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/contango/term-structure`);
+      const res = await fetch('http://127.0.0.1:8000/api/contango/term-structure');
       const json = await res.json();
       setData(json);
     } catch (err) {
@@ -29,7 +26,7 @@ const ContangoTermStructure = () => {
 
   const executeRollHarvest = async (signal) => {
     try {
-      const res = await fetch(`${GO_API_BASE}/api/alpha/execute`, {
+      const res = await fetch('http://127.0.0.1:8080/api/alpha/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -45,7 +42,7 @@ const ContangoTermStructure = () => {
       setTradeNotice(`⚡ Roll-Yield Trade Dispatched: ${receipt.side} ${receipt.qty} ${receipt.symbol} @ ~$${receipt.fill_price} (Trailing Stop: $${receipt.stop_loss_price})`);
       setTimeout(() => setTradeNotice(null), 7000);
     } catch (e) {
-      addToast("Execution error: " + e.message, 'error');
+      alert("Execution error: " + e.message);
     }
   };
 

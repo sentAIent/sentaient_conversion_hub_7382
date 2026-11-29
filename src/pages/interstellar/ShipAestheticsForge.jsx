@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
+import { saveCloudProfileState, loadCloudProfileState } from '../../services/interstellarEconomy';
 
 export const TRAIL_PRESETS = [
   { id: 'cyan_stream', name: 'Cyber Neon Cyan', color: '#00f3ff', glow: 'rgba(0, 243, 255, 0.8)', speed: 'Hyper-Fast' },
@@ -43,7 +45,7 @@ export const DECALS = [
   { id: 'dragon_sigil', name: 'Cyber Drake', symbol: '🐉' }
 ];
 
-export const ShipAestheticsForge = ({ isOpen, onClose, iframeRef }) => {
+export const ShipAestheticsForge = ({ isOpen, onClose, iframeRef, userId }) => {
   const [activeTab, setActiveTab] = useState('trails'); // 'trails' | 'shields' | 'hulls' | 'horns' | 'decals'
   
   // Customization State
@@ -68,24 +70,33 @@ export const ShipAestheticsForge = ({ isOpen, onClose, iframeRef }) => {
   // Audio Context Ref for synthesizers
   const audioCtxRef = useRef(null);
 
-  // Load Saved Aesthetics
+  // Load Saved Aesthetics (cloud + localStorage)
   useEffect(() => {
+    const applyParsed = (parsed) => {
+      if (!parsed) return;
+      if (parsed.trail) setSelectedTrail(TRAIL_PRESETS.find(t => t.id === parsed.trail.id) || TRAIL_PRESETS[0]);
+      if (parsed.trailLength) setTrailLength(parsed.trailLength);
+      if (parsed.particleDensity) setParticleDensity(parsed.particleDensity);
+      if (parsed.shield) setSelectedShield(SHIELD_PATTERNS.find(s => s.id === parsed.shield.id) || SHIELD_PATTERNS[0]);
+      if (parsed.shieldColor) setShieldColor(parsed.shieldColor);
+      if (parsed.hull) setSelectedHull(HULL_FINISHES.find(h => h.id === parsed.hull.id) || HULL_FINISHES[0]);
+      if (parsed.battleScars !== undefined) setBattleScars(parsed.battleScars);
+      if (parsed.warhorn) setSelectedWarhorn(WARHORN_EFFECTS.find(w => w.id === parsed.warhorn.id) || WARHORN_EFFECTS[0]);
+      if (parsed.decal) setSelectedDecal(DECALS.find(d => d.id === parsed.decal.id) || DECALS[0]);
+    };
     try {
       const saved = localStorage.getItem('interstellar_aesthetics');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.trail) setSelectedTrail(TRAIL_PRESETS.find(t => t.id === parsed.trail.id) || TRAIL_PRESETS[0]);
-        if (parsed.trailLength) setTrailLength(parsed.trailLength);
-        if (parsed.particleDensity) setParticleDensity(parsed.particleDensity);
-        if (parsed.shield) setSelectedShield(SHIELD_PATTERNS.find(s => s.id === parsed.shield.id) || SHIELD_PATTERNS[0]);
-        if (parsed.shieldColor) setShieldColor(parsed.shieldColor);
-        if (parsed.hull) setSelectedHull(HULL_FINISHES.find(h => h.id === parsed.hull.id) || HULL_FINISHES[0]);
-        if (parsed.battleScars !== undefined) setBattleScars(parsed.battleScars);
-        if (parsed.warhorn) setSelectedWarhorn(WARHORN_EFFECTS.find(w => w.id === parsed.warhorn.id) || WARHORN_EFFECTS[0]);
-        if (parsed.decal) setSelectedDecal(DECALS.find(d => d.id === parsed.decal.id) || DECALS[0]);
-      }
+      if (saved) applyParsed(JSON.parse(saved));
     } catch (e) {}
-  }, []);
+    if (userId) {
+      loadCloudProfileState(userId).then((profile) => {
+        if (profile?.ship_aesthetics?.trail) {
+          applyParsed(profile.ship_aesthetics);
+          localStorage.setItem('interstellar_aesthetics', JSON.stringify(profile.ship_aesthetics));
+        }
+      });
+    }
+  }, [userId]);
 
   // Live Canvas Particle Preview
   useEffect(() => {
@@ -308,6 +319,7 @@ export const ShipAestheticsForge = ({ isOpen, onClose, iframeRef }) => {
     };
 
     localStorage.setItem('interstellar_aesthetics', JSON.stringify(payload));
+    if (userId) saveCloudProfileState(userId, { ship_aesthetics: payload });
 
     if (iframeRef && iframeRef.current && iframeRef.current.contentWindow) {
       iframeRef.current.contentWindow.postMessage({
@@ -316,7 +328,7 @@ export const ShipAestheticsForge = ({ isOpen, onClose, iframeRef }) => {
       }, '*');
     }
 
-    alert('Ship Vanity & Aesthetics Calibrated! Hull synced with Aether Starmap.');
+    notifyInterstellar('Ship Vanity & Aesthetics calibrated and synced with vessel!', 'success');
   };
 
   if (!isOpen) return null;

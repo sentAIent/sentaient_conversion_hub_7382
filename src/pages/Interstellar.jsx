@@ -1,30 +1,35 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, Suspense, lazy } from 'react';
 import { Helmet } from 'react-helmet';
 import Header from '../components/ui/Header';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import SettingsModal from '../components/SettingsModal';
 import { useAIEngine } from '../hooks/useAIEngine';
 import { useMultiplayer } from '../hooks/useMultiplayer';
-import HangarBayModal from './interstellar/HangarBayModal';
-import TacticalFleetOverlay from './interstellar/TacticalFleetOverlay';
-import CombatOverdrive from './interstellar/CombatOverdrive';
-import NemesisFleetSystem from './interstellar/NemesisFleetSystem';
-import GalacticFactionWars from './interstellar/GalacticFactionWars';
-import CitadelBlackMarket from './interstellar/CitadelBlackMarket';
-import ShipAestheticsForge from './interstellar/ShipAestheticsForge';
-import DerelictAnomalies from './interstellar/DerelictAnomalies';
-import AIWingmanStudio from './interstellar/AIWingmanStudio';
-import CosmicWeatherRadar from './interstellar/CosmicWeatherRadar';
-import StarmapRegistry from './interstellar/StarmapRegistry';
-import LeviathanRaids from './interstellar/LeviathanRaids';
-import BountyHunterTerminal from './interstellar/BountyHunterTerminal';
-import PvPArenaStaking from './interstellar/PvPArenaStaking';
-import VoiceCopilotSystem from './interstellar/VoiceCopilotSystem';
-import HyperSpaceRifts from './interstellar/HyperSpaceRifts';
-import DroneMiningFleet from './interstellar/DroneMiningFleet';
-import HoloCinematicDirector from './interstellar/HoloCinematicDirector';
-import GalacticArchaeologyCodex from './interstellar/GalacticArchaeologyCodex';
-import SectorMissionCreator from './interstellar/SectorMissionCreator';
+import { useAuth } from '../contexts/AuthContext';
+import { getCreditBalance, awardComputeCredits } from '../services/interstellarEconomy';
+import { notifyInterstellar } from '../utils/interstellarToast';
+import { InterstellarErrorBoundary } from './interstellar/InterstellarErrorBoundary';
+
+const HangarBayModal = lazy(() => import('./interstellar/HangarBayModal'));
+const TacticalFleetOverlay = lazy(() => import('./interstellar/TacticalFleetOverlay'));
+const CombatOverdrive = lazy(() => import('./interstellar/CombatOverdrive'));
+const NemesisFleetSystem = lazy(() => import('./interstellar/NemesisFleetSystem'));
+const GalacticFactionWars = lazy(() => import('./interstellar/GalacticFactionWars'));
+const CitadelBlackMarket = lazy(() => import('./interstellar/CitadelBlackMarket'));
+const ShipAestheticsForge = lazy(() => import('./interstellar/ShipAestheticsForge'));
+const DerelictAnomalies = lazy(() => import('./interstellar/DerelictAnomalies'));
+const AIWingmanStudio = lazy(() => import('./interstellar/AIWingmanStudio'));
+const CosmicWeatherRadar = lazy(() => import('./interstellar/CosmicWeatherRadar'));
+const StarmapRegistry = lazy(() => import('./interstellar/StarmapRegistry'));
+const LeviathanRaids = lazy(() => import('./interstellar/LeviathanRaids'));
+const BountyHunterTerminal = lazy(() => import('./interstellar/BountyHunterTerminal'));
+const PvPArenaStaking = lazy(() => import('./interstellar/PvPArenaStaking'));
+const VoiceCopilotSystem = lazy(() => import('./interstellar/VoiceCopilotSystem'));
+const HyperSpaceRifts = lazy(() => import('./interstellar/HyperSpaceRifts'));
+const DroneMiningFleet = lazy(() => import('./interstellar/DroneMiningFleet'));
+const HoloCinematicDirector = lazy(() => import('./interstellar/HoloCinematicDirector'));
+const GalacticArchaeologyCodex = lazy(() => import('./interstellar/GalacticArchaeologyCodex'));
+const SectorMissionCreator = lazy(() => import('./interstellar/SectorMissionCreator'));
 
 const Interstellar = () => {
     const [isLoading, setIsLoading] = useState(true);
@@ -50,6 +55,11 @@ const Interstellar = () => {
     const [isCinematicOpen, setIsCinematicOpen] = useState(false);
     const [isArchaeologyOpen, setIsArchaeologyOpen] = useState(false);
     const [isSectorCreatorOpen, setIsSectorCreatorOpen] = useState(false);
+    const [isHudExpanded, setIsHudExpanded] = useState(true);
+    const [computeCredits, setComputeCredits] = useState(1250);
+    const [hudToasts, setHudToasts] = useState([]);
+    const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem('interstellar_onboarded'));
+    const [aiConsentGranted, setAiConsentGranted] = useState(() => localStorage.getItem('interstellar_ai_consent') === '1');
     const [aiInput, setAiInput] = useState("");
     const [aiLog, setAiLog] = useState([{ sender: 'AI', text: 'SYSTEM ONLINE. AWAITING INPUT.' }]);
     
@@ -57,9 +67,32 @@ const Interstellar = () => {
     const [chatInput, setChatInput] = useState("");
     const [chatLog, setChatLog] = useState([]);
     
+    const { currentUser } = useAuth();
     const { isReady, isGenerating, downloadStatus, generateText } = useAIEngine();
     const logEndRef = useRef(null);
     const iframeRef = useRef(null);
+
+    useEffect(() => {
+        getCreditBalance(currentUser?.uid).then(setComputeCredits);
+    }, [currentUser]);
+
+    useEffect(() => {
+        const onToast = (e) => {
+            const toast = e.detail;
+            if (!toast) return;
+            setHudToasts((prev) => [...prev.slice(-3), toast]);
+            setTimeout(() => {
+                setHudToasts((prev) => prev.filter((t) => t.id !== toast.id));
+            }, 4000);
+        };
+        window.addEventListener('interstellar-toast', onToast);
+        return () => window.removeEventListener('interstellar-toast', onToast);
+    }, []);
+
+    const handleAwardCredits = async (amount, reason) => {
+        const nextBalance = await awardComputeCredits(currentUser?.uid, amount, reason);
+        setComputeCredits(nextBalance);
+    };
 
     // Multiplayer Hook
     const handleRemotePlayerUpdate = (playerId, data) => {
@@ -212,16 +245,16 @@ const Interstellar = () => {
             <Header />
 
             {/* Fullscreen Game Iframe */}
-            <div className="fixed top-0 left-0 w-full h-full" style={{ paddingTop: '60px' }}>
+            <div className="fixed top-0 left-0 w-full h-full pb-[env(safe-area-inset-bottom)]" style={{ paddingTop: 'calc(60px + env(safe-area-inset-top))' }}>
                 <iframe
                     ref={iframeRef}
-                    src={`/interstellar-game/index.html?v=${Date.now()}`}
+                    src="/interstellar-game/index.html?v=1.0.0"
                     title="Interstellar Game - Aether Map"
                     width="100%"
                     height="100%"
                     frameBorder="0"
                     className="w-full h-full"
-                    allow="autoplay"
+                    allow="autoplay; microphone"
                     style={{ border: 'none', display: 'block' }}
                 ></iframe>
                 
@@ -232,8 +265,36 @@ const Interstellar = () => {
                             <span className="font-exo font-bold text-[#00f3ff] text-sm tracking-widest">
                                 {isReady ? 'AI COMMS SECURE' : (downloadStatus || 'INITIALIZING AI...')}
                             </span>
-                            <button onClick={() => setIsCommsOpen(false)} className="text-white hover:text-red-400">✕</button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => notifyInterstellar('AI output flagged for safety review.', 'warning')}
+                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-red-400/40 text-red-300 hover:bg-red-500/20"
+                                    title="Report AI Content"
+                                >
+                                    Report
+                                </button>
+                                <button onClick={() => setIsCommsOpen(false)} className="text-white hover:text-red-400">✕</button>
+                            </div>
                         </div>
+
+                        {!aiConsentGranted ? (
+                            <div className="p-4 space-y-3 text-xs font-mono text-gray-300">
+                                <p className="text-[#00f3ff] font-bold">Third-Party AI Data Disclosure</p>
+                                <p className="leading-relaxed text-[11px]">
+                                    AI Comms &amp; Wingman messages may be processed by SentAIent&apos;s AI providers to generate tactical responses. Do you consent to AI data processing?
+                                </p>
+                                <button
+                                    onClick={() => {
+                                        localStorage.setItem('interstellar_ai_consent', '1');
+                                        setAiConsentGranted(true);
+                                    }}
+                                    className="w-full py-2 bg-[#00f3ff] text-black font-bold rounded-lg"
+                                >
+                                    I Consent &amp; Enable AI Comms
+                                </button>
+                            </div>
+                        ) : (
+                        <>
                         
                         <div className="h-64 p-3 overflow-y-auto space-y-3 font-mono text-sm custom-scrollbar">
                             {aiLog.map((log, i) => (
@@ -267,6 +328,8 @@ const Interstellar = () => {
                                 ↑
                             </button>
                         </form>
+                        </>
+                        )}
                     </div>
                 )}
                 
@@ -312,8 +375,65 @@ const Interstellar = () => {
                     </div>
                 )}
                 
+                {/* Non-Blocking Cyberpunk HUD Toast Stack */}
+                {hudToasts.length > 0 && (
+                    <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-md pointer-events-none">
+                        {hudToasts.map((t) => (
+                            <div
+                                key={t.id}
+                                className={`px-4 py-2.5 rounded-xl border backdrop-blur-md font-mono text-xs font-bold shadow-xl text-center ${
+                                    t.tone === 'success'
+                                        ? 'bg-emerald-950/90 border-emerald-400/60 text-emerald-200'
+                                        : t.tone === 'warning'
+                                        ? 'bg-amber-950/90 border-amber-400/60 text-amber-200'
+                                        : 'bg-cyan-950/90 border-cyan-400/60 text-cyan-200'
+                                }`}
+                            >
+                                {t.message}
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {/* First-Flight Onboarding Guide */}
+                {showOnboarding && (
+                    <div className="absolute bottom-4 left-4 z-20 max-w-xs p-3.5 rounded-xl bg-black/80 border border-cyan-400/40 backdrop-blur-md text-xs font-mono shadow-xl">
+                        <div className="flex justify-between items-center mb-1.5">
+                            <span className="text-cyan-300 font-bold">🚀 FIRST-FLIGHT BRIEFING</span>
+                            <button
+                                onClick={() => {
+                                    localStorage.setItem('interstellar_onboarded', '1');
+                                    setShowOnboarding(false);
+                                }}
+                                className="text-neutral-400 hover:text-white"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <p className="text-[11px] text-neutral-300 leading-relaxed">
+                            Customize your ship in <span className="text-amber-300">Hangar</span> & <span className="text-purple-300">Cosmic Forge</span>, deploy <span className="text-cyan-300">AI Wingmen</span>, or stake credits in the <span className="text-fuchsia-300">1v1 Arena</span>.
+                        </p>
+                    </div>
+                )}
+
+                {/* HUD Credits & Collapse Toggle */}
+                <div className="absolute top-20 right-4 flex items-center gap-2 z-20 pr-[env(safe-area-inset-right)]">
+                    <div className="px-3 py-1.5 rounded-full bg-black/75 border border-emerald-400/40 text-emerald-300 font-mono text-xs font-bold backdrop-blur-md shadow-lg">
+                        ⚡ {computeCredits.toLocaleString()} CR
+                    </div>
+                    <button
+                        onClick={() => setIsHudExpanded(!isHudExpanded)}
+                        className="px-2.5 py-1.5 rounded-full bg-black/75 border border-white/30 text-white hover:border-cyan-400 text-xs font-mono backdrop-blur-md shadow-lg"
+                        title={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
+                        aria-label={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
+                    >
+                        {isHudExpanded ? '▾ HUD' : '▸ HUD'}
+                    </button>
+                </div>
+
                 {/* HUD Buttons Container */}
-                <div className="absolute top-20 right-4 flex flex-col gap-2.5 z-10 max-h-[calc(100vh-100px)] overflow-y-auto pr-1 pb-4 no-scrollbar">
+                {isHudExpanded && (
+                <div className="absolute top-32 right-4 flex flex-col gap-2.5 z-10 max-h-[calc(100vh-150px)] overflow-y-auto pr-1 pb-4 pr-[env(safe-area-inset-right)] no-scrollbar">
                     {/* Hangar Bay Customization Toggle */}
                     <button 
                         onClick={() => setIsHangarOpen(!isHangarOpen)}
@@ -543,11 +663,14 @@ const Interstellar = () => {
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                     </button>
                 </div>
-                
+                )}
+
+                <Suspense fallback={null}>
                 {/* Modals & Overlays */}
                 <HangarBayModal 
                     isOpen={isHangarOpen} 
                     onClose={() => setIsHangarOpen(false)} 
+                    userId={currentUser?.uid}
                     onApplyLoadout={(loadout) => {
                         if (iframeRef.current && iframeRef.current.contentWindow) {
                             iframeRef.current.contentWindow.postMessage({
@@ -585,27 +708,30 @@ const Interstellar = () => {
                 <CitadelBlackMarket
                     isOpen={isMarketOpen}
                     onClose={() => setIsMarketOpen(false)}
-                    onCreditsAwarded={(credits) => {
-                        console.log(`[Interstellar Economy] Credits deposited: +${credits}`);
-                    }}
+                    userId={currentUser?.uid}
+                    onCreditsAwarded={(credits) => handleAwardCredits(credits, 'black_market_salvage')}
                 />
 
                 <ShipAestheticsForge
                     isOpen={isAestheticsOpen}
                     onClose={() => setIsAestheticsOpen(false)}
                     iframeRef={iframeRef}
+                    userId={currentUser?.uid}
                 />
 
                 <DerelictAnomalies
                     isOpen={isDerelictOpen}
                     onClose={() => setIsDerelictOpen(false)}
                     iframeRef={iframeRef}
+                    onLootClaimed={(loot) => handleAwardCredits((loot?.length || 1) * 150, 'derelict_salvage')}
                 />
 
                 <AIWingmanStudio
                     isOpen={isWingmanOpen}
                     onClose={() => setIsWingmanOpen(false)}
                     iframeRef={iframeRef}
+                    generateText={generateText}
+                    isAIReady={isReady}
                 />
 
                 <CosmicWeatherRadar
@@ -618,6 +744,8 @@ const Interstellar = () => {
                     isOpen={isStarmapOpen}
                     onClose={() => setIsStarmapOpen(false)}
                     iframeRef={iframeRef}
+                    userId={currentUser?.uid}
+                    onCreditsAwarded={(credits) => handleAwardCredits(credits, 'starmap_royalties')}
                 />
 
                 <LeviathanRaids
@@ -630,39 +758,39 @@ const Interstellar = () => {
                     isOpen={isBountyOpen}
                     onClose={() => setIsBountyOpen(false)}
                     iframeRef={iframeRef}
+                    onBountyClaimed={(credits) => handleAwardCredits(credits, 'bounty_contract')}
                 />
 
                 <PvPArenaStaking
                     isOpen={isPvpArenaOpen}
                     onClose={() => setIsPvpArenaOpen(false)}
                     iframeRef={iframeRef}
-                    onPurseWon={(purse) => {
-                        console.log(`[Gladiator Arena] Winner-Take-All purse awarded: +${purse}`);
-                    }}
+                    userId={currentUser?.uid}
+                    computeCredits={computeCredits}
+                    onBalanceUpdated={setComputeCredits}
+                    onPurseWon={(purse) => handleAwardCredits(purse, 'pvp_escrow_purse')}
                 />
 
                 <VoiceCopilotSystem
                     isOpen={isVoiceCopilotOpen}
                     onClose={() => setIsVoiceCopilotOpen(false)}
                     iframeRef={iframeRef}
+                    generateText={generateText}
+                    isAIReady={isReady}
                 />
 
                 <HyperSpaceRifts
                     isOpen={isRiftsOpen}
                     onClose={() => setIsRiftsOpen(false)}
                     iframeRef={iframeRef}
-                    onLootExtracted={(shards) => {
-                        console.log(`[Rift Run] Shards extracted: +${shards}`);
-                    }}
+                    onLootExtracted={(shards) => handleAwardCredits(shards, 'rift_extraction')}
                 />
 
                 <DroneMiningFleet
                     isOpen={isDroneFleetOpen}
                     onClose={() => setIsDroneFleetOpen(false)}
                     iframeRef={iframeRef}
-                    onCargoCollected={(cargo) => {
-                        console.log(`[Mining Fleet] Cargo bay collected: +${cargo}`);
-                    }}
+                    onCargoCollected={(cargo) => handleAwardCredits(cargo, 'drone_mining_yield')}
                 />
 
                 <HoloCinematicDirector
@@ -675,6 +803,7 @@ const Interstellar = () => {
                     isOpen={isArchaeologyOpen}
                     onClose={() => setIsArchaeologyOpen(false)}
                     iframeRef={iframeRef}
+                    onCreditsAwarded={(credits) => handleAwardCredits(credits, 'archaeology_codex')}
                 />
 
                 <SectorMissionCreator
@@ -682,6 +811,7 @@ const Interstellar = () => {
                     onClose={() => setIsSectorCreatorOpen(false)}
                     iframeRef={iframeRef}
                 />
+                </Suspense>
 
                 <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
             </div>
@@ -689,4 +819,10 @@ const Interstellar = () => {
     );
 };
 
-export default Interstellar;
+const InterstellarWithBoundary = () => (
+    <InterstellarErrorBoundary>
+        <Interstellar />
+    </InterstellarErrorBoundary>
+);
+
+export default InterstellarWithBoundary;

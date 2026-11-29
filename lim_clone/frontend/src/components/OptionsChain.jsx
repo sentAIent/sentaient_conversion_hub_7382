@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import VolatilitySurface3D from './VolatilitySurface3D';
-import { PY_API_BASE } from '../config/api';
 
 const OptionsChain = ({ symbol }) => {
   const [options, setOptions] = useState([]);
@@ -9,7 +8,7 @@ const OptionsChain = ({ symbol }) => {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`${PY_API_BASE}/api/options-chain?symbol=${symbol}`)
+    fetch(`http://127.0.0.1:8000/api/options-chain?symbol=${symbol}`)
       .then(res => res.json())
       .then(data => {
         setOptions(data);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const RIFT_AUGMENTS = [
   { id: 'chain_lightning', name: 'Chain-Lightning Coils', icon: '⚡', desc: 'Beam weapons arc to 3 adjacent enemy craft dealing 65% splash damage', rarity: 'Rare' },
@@ -67,7 +68,7 @@ export const HyperSpaceRifts = ({ isOpen, onClose, iframeRef, onLootExtracted })
       }, '*');
     }
 
-    alert(`Rift Extraction Successful! Banked ${accumulatedShards} Rift Shards & Compute Credits.`);
+    notifyInterstellar(`Rift extraction successful! Banked +${accumulatedShards} Rift Shards & Credits.`, 'success');
   };
 
   if (!isOpen) return null;

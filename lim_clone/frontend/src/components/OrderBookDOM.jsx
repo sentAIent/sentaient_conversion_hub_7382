@@ -1,9 +1,6 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
-import { useTradeTicket } from './TradeTicketProvider';
 
 const OrderBookDOM = () => {
-  const { openTicket } = useTradeTicket();
   const [symbol, setSymbol] = useState('SPY');
   const [depthData, setDepthData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -11,7 +8,7 @@ const OrderBookDOM = () => {
 
   const fetchDepth = async (sym) => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/market/depth?symbol=${encodeURIComponent(sym)}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/market/depth?symbol=${encodeURIComponent(sym)}`);
       const json = await res.json();
       setDepthData(json);
     } catch (err) {
@@ -225,27 +222,13 @@ const OrderBookDOM = () => {
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
-                  onClick={() => openTicket({
-                    symbol,
-                    side: 'BUY',
-                    orderType: 'LIMIT',
-                    quantity: 100,
-                    limitPrice: parseFloat(selectedPrice.toFixed(2)),
-                    sourceEngine: 'ORDER_BOOK_DOM',
-                  })}
+                  onClick={() => alert(`Staged BUY Limit order: 100 ${symbol} @ $${selectedPrice.toFixed(2)}`)}
                   style={{ padding: '6px 14px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}
                 >
                   Buy @ ${selectedPrice.toFixed(2)}
                 </button>
                 <button
-                  onClick={() => openTicket({
-                    symbol,
-                    side: 'SELL',
-                    orderType: 'LIMIT',
-                    quantity: 100,
-                    limitPrice: parseFloat(selectedPrice.toFixed(2)),
-                    sourceEngine: 'ORDER_BOOK_DOM',
-                  })}
+                  onClick={() => alert(`Staged SELL Limit order: 100 ${symbol} @ $${selectedPrice.toFixed(2)}`)}
                   style={{ padding: '6px 14px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}
                 >
                   Sell @ ${selectedPrice.toFixed(2)}

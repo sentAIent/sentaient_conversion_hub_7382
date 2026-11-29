@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import BrokerVaultModal from './BrokerVaultModal';
-import { GO_API_BASE } from '../config/api';
 
 const SettingsModal = ({ isOpen, onClose, customTickers, setCustomTickers }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -21,7 +20,7 @@ const SettingsModal = ({ isOpen, onClose, customTickers, setCustomTickers }) => 
       setIsSearching(true);
       setError('');
       try {
-        const res = await fetch(`${GO_API_BASE}/api/search-asset?q=${searchQuery}`);
+        const res = await fetch(`http://127.0.0.1:8080/api/search-asset?q=${searchQuery}`);
         if (!res.ok) {
           if (res.status === 404) throw new Error("Ticker not found or invalid.");
           throw new Error("Search failed.");

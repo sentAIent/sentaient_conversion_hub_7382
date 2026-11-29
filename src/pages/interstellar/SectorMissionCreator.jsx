@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const SectorMissionCreator = ({ isOpen, onClose, iframeRef }) => {
   const [sectorName, setSectorName] = useState('Nebula Outpost Alpha');
@@ -31,7 +32,7 @@ export const SectorMissionCreator = ({ isOpen, onClose, iframeRef }) => {
     try {
       await navigator.clipboard.writeText(generatedSeed);
     } catch (e) {}
-    alert(`Sector Seed "${generatedSeed}" copied to clipboard! Share with friends in chat.`);
+    notifyInterstellar(`Sector Seed "${generatedSeed}" copied to clipboard!`, 'info');
   };
 
   const launchSectorMission = async () => {
@@ -49,7 +50,7 @@ export const SectorMissionCreator = ({ isOpen, onClose, iframeRef }) => {
         }
       }, '*');
     }
-    alert(`Custom Sector "${sectorName}" (${generatedSeed}) generated! Warping into custom simulation.`);
+    notifyInterstellar(`Custom Sector "${sectorName}" (${generatedSeed}) generated! Warping now.`, 'success');
   };
 
   const loadEnteredSeed = async (e) => {
@@ -59,7 +60,7 @@ export const SectorMissionCreator = ({ isOpen, onClose, iframeRef }) => {
     setGeneratedSeed(seedInput.trim().toUpperCase());
     setSectorName(`Sector ${seedInput.trim().toUpperCase()}`);
     setSeedInput('');
-    alert(`Loaded seed ${seedInput.trim().toUpperCase()}! Ready for launch.`);
+    notifyInterstellar(`Loaded seed ${seedInput.trim().toUpperCase()}! Ready for launch.`, 'success');
   };
 
   if (!isOpen) return null;

@@ -1,9 +1,0 @@
-# Contango Quant
-
-> Institutional Algorithmic Trading, Options Volatility Surface, Microstructure VPIN, and AI Quant Research Platform.
-
-## Core Capabilities
-- **Options & Volatility:** 3D SVI Volatility Surface, GEX & 0DTE Dealer Gamma, Multi-Leg Payoff & IV-Crush Simulator, Convertible Arb.
-- **Microstructure & Execution:** Level 2 DOM, Dark Pool Tape, VPIN Flow Toxicity, L3 OUCH/ITCH Queue Replay, Post-Trade TCA Attribution, Almgren-Chriss Optimal Execution, FIX 4.4 Router.
-- **Macro & AI Intelligence:** Earnings Call & FOMC Transcript Tone Divergence Analyzer, Systemic Contagion MST Graph, Geopolitical Chokepoint Alpha Map, Text-to-Alpha Compiler, Self-Driving AI Pod Allocator.
-- **Compliance & Security:** SEC 17a-4 / MiFID II SHA-256 WORM Audit Logs, GDPR Data Export, In-App Account Deletion (`/account-deletion.html`), Privacy Policy (`/privacy.html`), Terms of Service (`/terms.html`).

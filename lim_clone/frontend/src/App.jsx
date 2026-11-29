@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createChart, ColorType } from 'lightweight-charts';
 import AnalyticsPanel from './components/AnalyticsPanel';
 import OptionsChain from './components/OptionsChain';
 import TickerTape from './components/TickerTape';
@@ -47,37 +48,8 @@ import LeadLagMatrix from './components/LeadLagMatrix';
 import ConvertibleArbLab from './components/ConvertibleArbLab';
 import CommodityTermStructure from './components/CommodityTermStructure';
 import L3MicrostructureReplay from './components/L3MicrostructureReplay';
-import TradingViewProStudio from './components/TradingViewProStudio';
-import FundamentalHealthLab from './components/FundamentalHealthLab';
-import AutonomousExecutionHub from './components/AutonomousExecutionHub';
-import MacroCalendarRadar from './components/MacroCalendarRadar';
-import EnterpriseAuditLogs from './components/EnterpriseAuditLogs';
-import ErrorBoundary from './components/ErrorBoundary';
-import { ToastProvider } from './components/ToastProvider';
-import CommandPalette from './components/CommandPalette';
-import AnalyticsQaMonitor from './components/AnalyticsQaMonitor';
-import { TradeTicketProvider, useTradeTicket } from './components/TradeTicketProvider';
-import PortfolioRiskAggregator from './components/PortfolioRiskAggregator';
-const AiPodAllocator = lazy(() => import('./components/AiPodAllocator'));
-const OptionsPayoffSimulator = lazy(() => import('./components/OptionsPayoffSimulator'));
-const TextToAlphaCompiler = lazy(() => import('./components/TextToAlphaCompiler'));
-const CrisisReplaySandbox = lazy(() => import('./components/CrisisReplaySandbox'));
-const VoiceQuantCopilot = lazy(() => import('./components/VoiceQuantCopilot'));
-const GeopoliticalAlphaMap = lazy(() => import('./components/GeopoliticalAlphaMap'));
-const VerifiedCopyTrading = lazy(() => import('./components/VerifiedCopyTrading'));
-const WorkspaceLaunchpad = lazy(() => import('./components/WorkspaceLaunchpad'));
-const TriggerMeshBuilder = lazy(() => import('./components/TriggerMeshBuilder'));
-const TranscriptToneAnalyzer = lazy(() => import('./components/TranscriptToneAnalyzer'));
-const TcaAttributionConsole = lazy(() => import('./components/TcaAttributionConsole'));
-const ContagionNetworkGraph = lazy(() => import('./components/ContagionNetworkGraph'));
-const CapitalFlowRadar = lazy(() => import('./components/CapitalFlowRadar'));
-const ResearchNotebookVault = lazy(() => import('./components/ResearchNotebookVault'));
-import ComplianceCenterModal from './components/ComplianceCenterModal';
-import { LOCALES, applyLocaleDirection } from './i18n/locales';
-import { GO_API_BASE } from './config/api';
 
 function App() {
-  const { openTicket } = useTradeTicket();
   const chartContainerRef = useRef(null);
   const [query, setQuery] = useState('What happens to AAPL when it drops 5% over 10 days?');
   const [symbol, setSymbol] = useState('AAPL');
@@ -87,20 +59,6 @@ function App() {
   const [accountData, setAccountData] = useState(null);
   const [paperBalance, setPaperBalance] = useState(0.00);
   const [activeView, setActiveView] = useState('terminal');
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsCommandPaletteOpen((prev) => !prev);
-      } else if (e.key === 'Escape') {
-        setIsCommandPaletteOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return !!localStorage.getItem('sentaient_jwt');
   });
@@ -108,8 +66,6 @@ function App() {
   // Deep Preferences State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isChatOpsOpen, setIsChatOpsOpen] = useState(false);
-  const [isComplianceOpen, setIsComplianceOpen] = useState(false);
-  const [locale, setLocale] = useState('en');
   const [customTickers, setCustomTickers] = useState(() => {
     const saved = localStorage.getItem('contango_tickers');
     return saved ? JSON.parse(saved) : ['SPY', 'QQQ', 'AAPL', 'MSFT', 'TSLA'];
@@ -119,9 +75,79 @@ function App() {
     localStorage.setItem('contango_tickers', JSON.stringify(customTickers));
   }, [customTickers]);
 
+  useEffect(() => {
+    // Initialize lightweight-charts with sleek dark mode styling
+    const chart = createChart(chartContainerRef.current, {
+      layout: {
+        background: { type: ColorType.Solid, color: 'transparent' },
+        textColor: '#94a3b8',
+      },
+      grid: {
+        vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      },
+      width: chartContainerRef.current.clientWidth,
+      height: chartContainerRef.current.clientHeight,
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#10b981',
+      downColor: '#ef4444',
+      borderVisible: false,
+      wickUpColor: '#10b981',
+      wickDownColor: '#ef4444',
+    });
+
+    // Fetch initial historical data first (fallback or seed data)
+    fetch(`http://127.0.0.1:8080/api/market-data?symbol=${symbol}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.length > 0) {
+          candleSeries.setData(data);
+        }
+      })
+      .catch(err => {
+        console.error("Failed to fetch initial market data:", err);
+      });
+
+    // Establish WebSocket for real-time live streaming from Alpaca
+    const ws = new WebSocket(`ws://127.0.0.1:8080/ws/market-data`);
+    ws.onmessage = (event) => {
+      // Check if paused
+      if (window.isLivePaused) return;
+      
+      try {
+        const tick = JSON.parse(event.data);
+        // Only update chart if tick matches our currently selected symbol
+        if (tick.symbol === symbol) {
+          candleSeries.update(tick);
+        }
+      } catch (err) {
+        console.error("Failed to parse websocket tick", err);
+      }
+    };
+    ws.onerror = (err) => {
+      console.error("Market data websocket error", err);
+    };
+
+    const handleResize = () => {
+      chart.applyOptions({
+        width: chartContainerRef.current.clientWidth,
+        height: chartContainerRef.current.clientHeight,
+      });
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      ws.close();
+      chart.remove();
+    };
+  }, [symbol]);
+
   // Fetch live account data from Go backend (Alpaca)
   const fetchAccountData = () => {
-    fetch(`${GO_API_BASE}/api/account`)
+    fetch('http://127.0.0.1:8080/api/account')
       .then(res => res.json())
       .then(data => {
         if (data && data.equity !== undefined) {
@@ -171,7 +197,7 @@ function App() {
   const executePaperTrade = async (type) => {
     setStatus(`Executing LIVE PAPER ${type} order for ${symbol}...`);
     try {
-      const response = await fetch(`${GO_API_BASE}/api/trade`, {
+      const response = await fetch('http://127.0.0.1:8080/api/trade', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -234,12 +260,6 @@ function App() {
               Terminal
             </button>
             <button 
-              onClick={() => setActiveView('chart_studio')}
-              style={{ padding: '4px 12px', borderRadius: '4px', border: 'none', background: activeView === 'chart_studio' ? '#3b82f6' : 'transparent', color: activeView === 'chart_studio' ? '#fff' : '#94a3b8', cursor: 'pointer', fontSize: '0.85rem' }}
-            >
-              📊 Chart Studio
-            </button>
-            <button 
               onClick={() => setActiveView('portfolio')}
               style={{ padding: '4px 12px', borderRadius: '4px', border: 'none', background: activeView === 'portfolio' ? '#3b82f6' : 'transparent', color: activeView === 'portfolio' ? '#fff' : '#94a3b8', cursor: 'pointer', fontSize: '0.85rem' }}
             >
@@ -277,63 +297,12 @@ function App() {
             </button>
           </div>
 
-          <button
-            onClick={() => openTicket({ symbol, sourceEngine: 'HEADER_TICKET' })}
-            style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.12)', color: '#10b981', fontWeight: 700, fontSize: '0.82rem' }}
-          >
-            🎫 Ticket
-          </button>
-
-          <button
-            onClick={() => setActiveView('voice_copilot')}
-            style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(56,189,248,0.12)', color: '#38bdf8', fontWeight: 700, fontSize: '0.82rem' }}
-          >
-            🎙️ Voice
-          </button>
-
-          <button
-            onClick={() => setActiveView('launchpad')}
-            style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(168,85,247,0.35)', background: 'rgba(168,85,247,0.12)', color: '#c084fc', fontWeight: 700, fontSize: '0.82rem' }}
-          >
-            🧩 Launchpad
-          </button>
-
-          <button
-            onClick={() => setIsCommandPaletteOpen(true)}
-            style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(56,189,248,0.12)', color: '#38bdf8', fontWeight: 700, fontSize: '0.82rem' }}
-          >
-            ⌘K Quick Jump
-          </button>
-
           <button 
             onClick={() => setIsChatOpsOpen(true)}
             style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(139,92,246,0.3)', background: 'rgba(139,92,246,0.15)', color: '#c084fc', fontWeight: 600, fontSize: '0.85rem' }}
           >
             📲 ChatOps
           </button>
-
-          <button
-            onClick={() => setIsComplianceOpen(true)}
-            aria-label="Open App Store, Play, AI Consent and GDPR Compliance Center"
-            style={{ padding: '6px 12px', borderRadius: '4px', cursor: 'pointer', border: '1px solid rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.12)', color: '#34d399', fontWeight: 700, fontSize: '0.82rem' }}
-          >
-            {(LOCALES[locale] || LOCALES.en).compliance}
-          </button>
-
-          <select
-            aria-label="Language and RTL layout direction"
-            value={locale}
-            onChange={(e) => {
-              const next = e.target.value;
-              setLocale(next);
-              applyLocaleDirection(next);
-            }}
-            style={{ padding: '5px 8px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.15)', background: '#0f172a', color: '#cbd5e1', fontSize: '0.78rem', cursor: 'pointer' }}
-          >
-            {Object.values(LOCALES).map((loc) => (
-              <option key={loc.code} value={loc.code}>{loc.label}</option>
-            ))}
-          </select>
 
           <button 
             onClick={() => setIsSettingsOpen(true)}
@@ -389,27 +358,7 @@ function App() {
           { id: 'lead_lag', label: '🔗 Lead-Lag Matrix', color: '#10b981' },
           { id: 'convertible', label: '💎 Convertible Arb', color: '#38bdf8' },
           { id: 'commodity', label: '🌾 Commodity Roll', color: '#f59e0b' },
-          { id: 'l3_replay', label: '⏱️ L3 Queue Replay', color: '#10b981' },
-          { id: 'fundamentals', label: '🏛️ Fundamentals & DCF', color: '#10b981' },
-          { id: 'autonomous_exec', label: '🤖 Autonomous Hub', color: '#38bdf8' },
-          { id: 'macro_cal', label: '🌐 Macro & FOMC', color: '#f59e0b' },
-          { id: 'audit_logs', label: '🛡️ WORM Audit Logs', color: '#c084fc' },
-          { id: 'risk_aggregator', label: '⚖️ Cross-Asset Risk', color: '#38bdf8' },
-          { id: 'qa_monitor', label: '🔬 Quant QA Monitor', color: '#10b981' },
-          { id: 'ai_pods', label: '🤖 AI Pod Allocator', color: '#38bdf8' },
-          { id: 'payoff_sim', label: '🦋 Options Payoff Sim', color: '#a855f7' },
-          { id: 'text_alpha', label: '🧬 Text-to-Alpha', color: '#10b981' },
-          { id: 'crisis_replay', label: '⏳ Crisis Replay', color: '#ef4444' },
-          { id: 'voice_copilot', label: '🎙️ Voice Copilot', color: '#38bdf8' },
-          { id: 'geo_map', label: '🌍 Geopolitical Map', color: '#f59e0b' },
-          { id: 'copy_trading', label: '🔐 Copy-Trading', color: '#c084fc' },
-          { id: 'launchpad', label: '🧩 Launchpad', color: '#38bdf8' },
-          { id: 'trigger_mesh', label: '⚡ Trigger Mesh', color: '#fbbf24' },
-          { id: 'transcript_tone', label: '🎙️ Transcript Tone', color: '#38bdf8' },
-          { id: 'tca_console', label: '🔬 Post-Trade TCA', color: '#10b981' },
-          { id: 'contagion_graph', label: '🕸️ Contagion Graph', color: '#38bdf8' },
-          { id: 'flow_radar', label: '🌊 Flow Radar', color: '#34d399' },
-          { id: 'research_vault', label: '📓 Research Vault', color: '#a855f7' }
+          { id: 'l3_replay', label: '⏱️ L3 Queue Replay', color: '#10b981' }
         ].map((eng) => {
           const isActive = activeView === eng.id;
           return (
@@ -434,13 +383,7 @@ function App() {
         })}
       </div>
 
-      <main id="main-workspace" role="main" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#38bdf8' }}>Loading Institutional Quant Engine...</div>}>
-      {activeView === 'chart_studio' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} />
-        </div>
-      ) : activeView === 'portfolio' ? (
+      {activeView === 'portfolio' ? (
         <div className="portfolio-view">
           <PortfolioDashboard />
         </div>
@@ -593,118 +536,6 @@ function App() {
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
           <L3MicrostructureReplay />
         </div>
-      ) : activeView === 'fundamentals' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <FundamentalHealthLab />
-        </div>
-      ) : activeView === 'autonomous_exec' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <AutonomousExecutionHub />
-        </div>
-      ) : activeView === 'macro_cal' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <MacroCalendarRadar />
-        </div>
-      ) : activeView === 'audit_logs' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <EnterpriseAuditLogs />
-        </div>
-      ) : activeView === 'qa_monitor' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <AnalyticsQaMonitor />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'risk_aggregator' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <PortfolioRiskAggregator />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'ai_pods' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <AiPodAllocator />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'payoff_sim' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <OptionsPayoffSimulator />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'text_alpha' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TextToAlphaCompiler />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'crisis_replay' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <CrisisReplaySandbox />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'voice_copilot' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <VoiceQuantCopilot />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'geo_map' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <GeopoliticalAlphaMap />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'copy_trading' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <VerifiedCopyTrading />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'launchpad' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <WorkspaceLaunchpad />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'trigger_mesh' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TriggerMeshBuilder />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'transcript_tone' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TranscriptToneAnalyzer />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'tca_console' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TcaAttributionConsole />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'contagion_graph' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <ContagionNetworkGraph />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'flow_radar' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <CapitalFlowRadar />
-          </ErrorBoundary>
-        </div>
-      ) : activeView === 'research_vault' ? (
-        <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <ResearchNotebookVault />
-          </ErrorBoundary>
-        </div>
       ) : activeView === 'research' ? (
         <div className="research-view" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '16px', padding: '0 16px' }}>
@@ -776,7 +607,7 @@ function App() {
 
           {/* Main Chart Area & Right Panels */}
           <div className="panel chart-area" style={{ display: 'flex', flexDirection: 'column', gap: '16px', background: 'transparent' }}>
-            <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} />
+            <div className="chart-container" ref={chartContainerRef} style={{ background: '#1e293b', borderRadius: '8px', minHeight: '400px' }}></div>
             
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <AnalyticsPanel symbol={symbol} />
@@ -816,8 +647,6 @@ function App() {
           </div>
         </>
       )}
-      </Suspense>
-      </main>
       
       {/* Settings Modal */}
       <SettingsModal 
@@ -832,81 +661,9 @@ function App() {
         isOpen={isChatOpsOpen} 
         onClose={() => setIsChatOpsOpen(false)} 
       />
-
-      {/* Cmd+K Command Palette */}
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        onSelectView={setActiveView}
-        onSelectSymbol={setSymbol}
-      />
-
-      {/* App Store / Play / AI Consent / GDPR Compliance Center */}
-      <ComplianceCenterModal
-        isOpen={isComplianceOpen}
-        onClose={() => setIsComplianceOpen(false)}
-      />
-
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
-        {[
-          { id: 'terminal', label: 'Terminal', icon: '🖥️' },
-          { id: 'chart_studio', label: 'Charts', icon: '📊' },
-          { id: 'risk_aggregator', label: 'Risk', icon: '⚖️' },
-          { id: 'autonomous_exec', label: 'Auto', icon: '🤖' },
-        ].map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setActiveView(item.id)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: activeView === item.id ? '#38bdf8' : '#94a3b8',
-              fontSize: '11px',
-              fontWeight: activeView === item.id ? '700' : '500',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '2px',
-              cursor: 'pointer'
-            }}
-          >
-            <span style={{ fontSize: '16px' }}>{item.icon}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-        <button
-          onClick={() => setIsCommandPaletteOpen(true)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#38bdf8',
-            fontSize: '11px',
-            fontWeight: '700',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '2px',
-            cursor: 'pointer'
-          }}
-        >
-          <span style={{ fontSize: '16px' }}>⌘</span>
-          <span>Engines</span>
-        </button>
-      </nav>
       
     </div>
   );
 }
 
-export default function AppWithProviders() {
-  return (
-    <ToastProvider>
-      <TradeTicketProvider>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </TradeTicketProvider>
-    </ToastProvider>
-  );
-}
+export default App;

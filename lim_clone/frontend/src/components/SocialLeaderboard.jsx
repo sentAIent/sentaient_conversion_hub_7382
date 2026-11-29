@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useToast } from './ToastProvider';
 
 const SocialLeaderboard = () => {
-  const { addToast } = useToast();
   const [activeLeader, setActiveLeader] = useState(null);
   const [checkoutProcessing, setCheckoutProcessing] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState(() => {
@@ -42,13 +40,13 @@ const SocialLeaderboard = () => {
       const updated = [...blockedUsers, user.id];
       setBlockedUsers(updated);
       localStorage.setItem('contango_blocked_traders', JSON.stringify(updated));
-      addToast(`${user.name} has been blocked.`, 'success');
+      alert(`${user.name} has been blocked.`);
     }
   };
 
   const handleReportSubmit = (e) => {
     e.preventDefault();
-    addToast(`Report submitted for ${reportingUser.name}. Reason: "${reportReason}". Our compliance and safety moderation team will review this account within 24 hours pursuant to Apple & Google UGC guidelines.`, 'success');
+    alert(`Report submitted for ${reportingUser.name}. Reason: "${reportReason}". Our compliance and safety moderation team will review this account within 24 hours pursuant to Apple & Google UGC guidelines.`);
     setReportingUser(null);
   };
 
@@ -57,7 +55,7 @@ const SocialLeaderboard = () => {
     setCheckoutProcessing(true);
 
     setTimeout(() => {
-      addToast(`Subscription Success! You have subscribed to ${activeLeader.name}'s "${activeLeader.strategyName}" strategy via ${isMobilePlatform ? 'Store In-App Purchase' : 'Secure Checkout'}. The algorithm is now live on your Strategy Canvas.`, 'success');
+      alert(`Subscription Success! You have subscribed to ${activeLeader.name}'s "${activeLeader.strategyName}" strategy via ${isMobilePlatform ? 'Store In-App Purchase' : 'Secure Checkout'}. The algorithm is now live on your Strategy Canvas.`);
       setCheckoutProcessing(false);
       setActiveLeader(null);
     }, 1200);

@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const AutoHedgeSwarm = () => {
-  const { addToast } = useToast();
   const [logs, setLogs] = useState([]);
   const [isSwarmRunning, setIsSwarmRunning] = useState(false);
   const [metrics, setMetrics] = useState({
@@ -16,7 +13,7 @@ const AutoHedgeSwarm = () => {
   // Pull status from the FastAPI backend
   const fetchStatus = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/fincept/swarm/status`);
+      const res = await fetch('http://127.0.0.1:8000/api/fincept/swarm/status');
       const data = await res.json();
       setIsSwarmRunning(data.is_running);
       setLogs(data.logs || []);
@@ -45,27 +42,27 @@ const AutoHedgeSwarm = () => {
 
   const handleStartSwarm = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/fincept/swarm/start`, { method: 'POST' });
+      const res = await fetch('http://127.0.0.1:8000/api/fincept/swarm/start', { method: 'POST' });
       const result = await res.json();
       if (result.status === 'success' || result.status === 'already_running') {
         setIsSwarmRunning(true);
         fetchStatus();
       }
     } catch (err) {
-      addToast('Failed to start swarm: ' + err.message, 'error');
+      alert('Failed to start swarm: ' + err.message);
     }
   };
 
   const handleStopSwarm = async () => {
     try {
-      const res = await fetch(`${PY_API_BASE}/api/fincept/swarm/stop`, { method: 'POST' });
+      const res = await fetch('http://127.0.0.1:8000/api/fincept/swarm/stop', { method: 'POST' });
       const result = await res.json();
       if (result.status === 'success' || result.status === 'not_running') {
         setIsSwarmRunning(false);
         fetchStatus();
       }
     } catch (err) {
-      addToast('Failed to stop swarm: ' + err.message, 'error');
+      alert('Failed to stop swarm: ' + err.message);
     }
   };
 

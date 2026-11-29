@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE, GO_API_BASE } from '../config/api';
-import { useToast } from './ToastProvider';
 
 const MicroserviceHealthBar = () => {
-  const { addToast } = useToast();
   const [goHealth, setGoHealth] = useState({ online: false, latency: null, data: null });
   const [pythonHealth, setPythonHealth] = useState({ online: false, latency: null, data: null });
   const [clickhouseHealth, setClickhouseHealth] = useState({ online: false, rows: 0, status: 'standby' });
@@ -16,7 +13,7 @@ const MicroserviceHealthBar = () => {
     // 1. Check Go Engine (8080)
     const t0 = performance.now();
     try {
-      const res = await fetch(`${GO_API_BASE}/api/health`, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch('http://127.0.0.1:8080/api/health', { signal: AbortSignal.timeout(3000) });
       const lat = Math.round(performance.now() - t0);
       if (res.ok) {
         const data = await res.json();
@@ -40,7 +37,7 @@ const MicroserviceHealthBar = () => {
     // 2. Check Python Gateway (8000)
     const t1 = performance.now();
     try {
-      const res = await fetch(`${PY_API_BASE}/api/health`, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch('http://127.0.0.1:8000/api/health', { signal: AbortSignal.timeout(3000) });
       const lat = Math.round(performance.now() - t1);
       if (res.ok) {
         const data = await res.json();
@@ -54,7 +51,7 @@ const MicroserviceHealthBar = () => {
 
     // 3. Check ClickHouse Status
     try {
-      const res = await fetch(`${GO_API_BASE}/api/clickhouse/status`, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch('http://127.0.0.1:8080/api/clickhouse/status', { signal: AbortSignal.timeout(3000) });
       if (res.ok) {
         const data = await res.json();
         setClickhouseHealth({
@@ -80,12 +77,12 @@ const MicroserviceHealthBar = () => {
     }
     setKillSwitchLoading(true);
     try {
-      const res = await fetch(`${GO_API_BASE}/api/trade/kill-switch`, { method: 'POST' });
+      const res = await fetch('http://127.0.0.1:8080/api/trade/kill-switch', { method: 'POST' });
       const data = await res.json();
       setKillNotice(data.message || 'Market risk flattened.');
       setTimeout(() => setKillNotice(null), 6000);
     } catch (e) {
-      addToast("Kill switch error: " + e.message, 'error');
+      alert("Kill switch error: " + e.message);
     } finally {
       setKillSwitchLoading(false);
     }

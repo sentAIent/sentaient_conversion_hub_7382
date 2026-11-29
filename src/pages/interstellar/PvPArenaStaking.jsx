@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { settleEscrowMatch } from '../../services/interstellarEconomy';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const ARENA_ZONES = [
   { id: 'neon_nebula', name: 'Neon Nebula Gladiatorial Ring', hazard: 'Ion clouds scramble missile locks; close quarters only', bg: 'from-fuchsia-950/60 to-purple-950/40', color: '#d946ef' },
@@ -15,15 +17,15 @@ export const RESOURCE_TYPES = [
   { id: 'logic_modules', name: 'Precursor AI Cores', unitVal: 125, icon: '🧠', increments: [2, 4, 8, 16] }
 ];
 
-export const MOCK_CHALLENGERS = [
+export const ARENA_CHALLENGERS = [
   { id: 'pilot_phantom', name: 'Commander Nova_Prime', rank: 'Apex Ace (ELO 1940)', winRate: '78%', ship: 'Interceptor X Custom' },
   { id: 'pilot_reaper', name: 'ShadowPilot_Kael', rank: 'Void Veteran (ELO 1880)', winRate: '72%', ship: 'Viper Phantom' },
   { id: 'pilot_aegis', name: 'Valkyrie_9', rank: 'Gladiator Champion (ELO 2010)', winRate: '84%', ship: 'Aegis Heavy Bastion' }
 ];
 
-export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon }) => {
+export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon, userId, computeCredits, onBalanceUpdated }) => {
   const [selectedArena, setSelectedArena] = useState(ARENA_ZONES[0]);
-  const [selectedChallenger, setSelectedChallenger] = useState(MOCK_CHALLENGERS[0]);
+  const [selectedChallenger, setSelectedChallenger] = useState(ARENA_CHALLENGERS[0]);
   const [resourceType, setResourceType] = useState(RESOURCE_TYPES[0]);
   const [stakeAmount, setStakeAmount] = useState(1000);
   const [opponentAgreed, setOpponentAgreed] = useState(true);
@@ -62,6 +64,10 @@ export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon }) => {
 
   // Start Duel & Escrow Agreement
   const initiateStakedDuel = async () => {
+    if (resourceType.id === 'credits' && typeof computeCredits === 'number' && stakeAmount > computeCredits) {
+      notifyInterstellar(`Insufficient Compute Credits (need ${stakeAmount.toLocaleString()} CR).`, 'warning');
+      return;
+    }
     await triggerHaptic(ImpactStyle.Heavy);
     setDuelStage('countdown');
     const totalPurse = stakeAmount * 2;
@@ -109,12 +115,30 @@ export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon }) => {
         ...prev.slice(0, 5)
       ]);
 
-      if (oHealth <= 0) {
+      if (oHealth <= 0 || pHealth <= 0) {
         clearInterval(interval);
-        setDuelStage('victory');
+        const playerWon = oHealth <= 0;
         const totalPurse = stakeAmount * 2;
-        speakNatural(`Target vessel incapacitated! Victory is yours, Commander. The entire escrow purse of ${totalPurse} ${resourceType.name} has been transferred to your vault.`);
-        if (onPurseWon) onPurseWon(totalPurse);
+        setDuelStage(playerWon ? 'victory' : 'defeat');
+
+        settleEscrowMatch({
+          userId,
+          resourceType: resourceType.id,
+          stakeAmount,
+          won: playerWon,
+        }).then((res) => {
+          if (typeof res?.balance === 'number' && onBalanceUpdated) {
+            onBalanceUpdated(res.balance);
+          } else if (playerWon && onPurseWon) {
+            onPurseWon(totalPurse);
+          }
+        });
+
+        if (playerWon) {
+          speakNatural(`Target vessel incapacitated! Victory is yours, Commander. The entire escrow purse of ${totalPurse} ${resourceType.name} has been transferred to your vault.`);
+        } else {
+          speakNatural(`Hull integrity critical! Your vessel was disabled and the staked ${stakeAmount} ${resourceType.name} was awarded to ${selectedChallenger.name}.`);
+        }
       }
     }, 1200);
   };
@@ -233,7 +257,7 @@ export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon }) => {
                     Select Ready Challenger (Verified Escrow Balance)
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {MOCK_CHALLENGERS.map(c => (
+                    {ARENA_CHALLENGERS.map(c => (
                       <div
                         key={c.id}
                         onClick={() => {
@@ -361,6 +385,30 @@ export const PvPArenaStaking = ({ isOpen, onClose, iframeRef, onPurseWon }) => {
                 <button
                   onClick={() => setDuelStage('lobby')}
                   className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs rounded-xl font-mono shadow-[0_0_20px_rgba(16,185,129,0.4)] transition-all"
+                >
+                  Return to Duel Lobby
+                </button>
+              </div>
+            )}
+
+            {duelStage === 'defeat' && (
+              <div className="p-8 rounded-2xl bg-neutral-900/60 border border-red-500/50 text-center space-y-4">
+                <div className="text-5xl">💥</div>
+                <div className="text-xl font-black font-mono text-red-400">
+                  VESSEL DISABLED — STAKE FORFEITED
+                </div>
+                <p className="text-sm font-mono text-white">
+                  {selectedChallenger.name} claimed the escrow pot in {selectedArena.name}.
+                </p>
+                <div className="p-4 rounded-xl bg-black/80 border border-red-500/30 max-w-sm mx-auto">
+                  <div className="text-xs text-neutral-400 font-mono">Escrow Deducted:</div>
+                  <div className="text-2xl font-black font-mono text-red-400">
+                    -{stakeAmount.toLocaleString()} {resourceType.name}
+                  </div>
+                </div>
+                <button
+                  onClick={() => setDuelStage('lobby')}
+                  className="px-6 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl font-mono transition-all"
                 >
                   Return to Duel Lobby
                 </button>

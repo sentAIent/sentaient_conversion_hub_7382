@@ -10,22 +10,16 @@ logger = logging.getLogger(__name__)
 # --- Admin Alerting System ---
 def send_admin_alert(symbol: str, issue: str, raw_data: dict = None):
     """
-    Dispatches critical data integrity alerts to configured Discord/Telegram admin channels.
+    Mock function to send an alert to admins (e.g. via Slack/Email/PagerDuty)
+    so they can review and potentially add a manual override.
     """
     alert_msg = f"[CRITICAL DATA ALERT] Symbol: {symbol} | Issue: {issue}"
     if raw_data:
         alert_msg += f" | Data: {raw_data}"
-
+    
     logger.error(alert_msg)
-    try:
-        from alert_dispatcher import AlertDispatcher
-        AlertDispatcher.broadcast_alert(
-            title=f"Data Integrity Alert: {symbol}",
-            description=alert_msg,
-            color=15158332
-        )
-    except Exception as exc:
-        logger.warning(f"AlertDispatcher fallback: {exc}")
+    # TODO: Implement actual Slack/Email API call here
+    # requests.post("https://hooks.slack.com/...", json={"text": alert_msg})
 
 
 # --- Data Validation ---

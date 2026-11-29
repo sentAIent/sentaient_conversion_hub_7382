@@ -1,3 +1,0 @@
-json_key_file("play-store-key.json")
-package_name("com.sentaient.contangoquant")
-app_identifier("com.sentaient.contangoquant")

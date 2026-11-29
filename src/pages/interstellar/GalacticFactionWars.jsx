@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { getFactionControl, contributeFactionControl, getTimeTrials } from '../../services/interstellarEconomy';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const FACTIONS = [
   { id: 'vanguard', name: 'Aether Vanguard', color: '#00f3ff', control: 42, moto: 'Order & Cosmic Stability' },
@@ -24,7 +26,54 @@ export const TIME_TRIALS = [
 
 export const GalacticFactionWars = ({ isOpen, onClose, iframeRef }) => {
   const [activeTab, setActiveTab] = useState('factions'); // 'factions' | 'timetrials'
+  const [factions, setFactions] = useState(FACTIONS);
+  const [timeTrials, setTimeTrials] = useState(TIME_TRIALS);
   const [selectedSector, setSelectedSector] = useState(SECTORS[0]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    getFactionControl().then((rows) => {
+      if (Array.isArray(rows) && rows.length > 0) {
+        setFactions(rows.map((r) => ({
+          id: r.faction_id,
+          name: r.name,
+          color: r.color,
+          control: r.control_pct,
+          moto: r.moto,
+        })));
+      }
+    });
+    getTimeTrials().then((rows) => {
+      if (Array.isArray(rows) && rows.length > 0) {
+        setTimeTrials(rows.map((r, idx) => ({
+          rank: idx + 1,
+          pilot: r.pilot_name,
+          time: r.best_time,
+          ship: r.ship_name,
+        })));
+      }
+    });
+  }, [isOpen]);
+
+  const handlePatrolSupport = async (factionId) => {
+    await triggerHaptic();
+    const updated = await contributeFactionControl(factionId);
+    if (Array.isArray(updated) && updated.length > 0) {
+      setFactions(updated.map((r) => ({
+        id: r.faction_id,
+        name: r.name,
+        color: r.color,
+        control: r.control_pct,
+        moto: r.moto,
+      })));
+    } else {
+      setFactions((prev) => prev.map((f) => (f.id === factionId ? { ...f, control: Math.min(80, f.control + 1) } : f)));
+    }
+    if (iframeRef?.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({ type: 'CONTRIBUTE_FACTION', factionId, sectorId: selectedSector.id }, '*');
+    }
+    notifyInterstellar(`Sector patrol logged for ${factionId.toUpperCase()}!`, 'success');
+  };
 
   const triggerHaptic = async () => {
     try {
@@ -98,7 +147,7 @@ export const GalacticFactionWars = ({ isOpen, onClose, iframeRef }) => {
               <div className="bg-black/60 border border-white/10 rounded-xl p-3 mb-4">
                 <span className="text-xs text-gray-400 uppercase tracking-wider block mb-2">Galactic Power Balance</span>
                 <div className="w-full h-3 bg-gray-900 rounded-full overflow-hidden flex">
-                  {FACTIONS.map(f => (
+                  {factions.map(f => (
                     <div
                       key={f.id}
                       style={{ width: `${f.control}%`, backgroundColor: f.color }}
@@ -107,11 +156,16 @@ export const GalacticFactionWars = ({ isOpen, onClose, iframeRef }) => {
                   ))}
                 </div>
                 <div className="flex justify-between items-center text-[10px] mt-2 text-gray-300">
-                  {FACTIONS.map(f => (
-                    <span key={f.id} className="flex items-center gap-1.5">
+                  {factions.map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => handlePatrolSupport(f.id)}
+                      className="flex items-center gap-1.5 hover:text-white transition-colors"
+                      title={`Support ${f.name}`}
+                    >
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: f.color }}></span>
                       {f.name} ({f.control}%)
-                    </span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -161,7 +215,7 @@ export const GalacticFactionWars = ({ isOpen, onClose, iframeRef }) => {
                 </div>
 
                 <div className="space-y-2">
-                  {TIME_TRIALS.map((record, i) => (
+                  {timeTrials.map((record, i) => (
                     <div
                       key={i}
                       className={`flex justify-between items-center p-2 rounded-lg text-xs ${

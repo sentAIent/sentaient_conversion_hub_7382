@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { strikeWorldBoss, getWorldBosses } from '../../services/interstellarEconomy';
+import { notifyInterstellar } from '../../utils/interstellarToast';
 
 export const LEVIATHANS = [
   {
@@ -45,6 +47,21 @@ export const LeviathanRaids = ({ isOpen, onClose, iframeRef }) => {
   ]);
   const [playerDamageContributed, setPlayerDamageContributed] = useState(48200);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    getWorldBosses().then((rows) => {
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      const match = rows.find((r) => r.boss_id === activeBoss.id);
+      if (match) {
+        setActiveBoss((prev) => ({
+          ...prev,
+          currentHp: Number(match.current_hp),
+          activePilots: Number(match.active_pilots || prev.activePilots),
+        }));
+      }
+    });
+  }, [isOpen, activeBoss.id]);
+
   const triggerHaptic = async (style = ImpactStyle.Light) => {
     try {
       await Haptics.impact({ style });
@@ -57,10 +74,12 @@ export const LeviathanRaids = ({ isOpen, onClose, iframeRef }) => {
 
     setPlayerDamageContributed((prev) => prev + damageDealt);
 
+    const serverHp = await strikeWorldBoss(activeBoss.id, damageDealt);
     setActiveBoss((prev) => ({
       ...prev,
-      currentHp: Math.max(0, prev.currentHp - damageDealt)
+      currentHp: typeof serverHp === 'number' ? serverHp : Math.max(0, prev.currentHp - damageDealt)
     }));
+    notifyInterstellar(`Leviathan strike landed: -${damageDealt.toLocaleString()} HP!`, 'warning');
 
     setCombatLog((prev) => [
       `You struck ${weakpointId} with heavy torpedoes for ${damageDealt.toLocaleString()} DPS!`,

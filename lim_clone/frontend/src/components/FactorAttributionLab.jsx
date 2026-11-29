@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 const FactorAttributionLab = () => {
   const [data, setData] = useState(null);
@@ -10,7 +9,7 @@ const FactorAttributionLab = () => {
     setLoading(true);
     try {
       const symList = symbols.split(',').map((s) => s.trim()).filter(Boolean);
-      const res = await fetch(`${PY_API_BASE}/api/factor/attribution`, {
+      const res = await fetch('http://127.0.0.1:8000/api/factor/attribution', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbols: symList, benchmark: 'SPY' })

@@ -126,67 +126,22 @@ class QuantLeanEngine:
 
         period = config.get("period", "2y")
 
-        # Fetch market historical data (ClickHouse -> Yahoo Finance -> Synthetic fallback)
+        # Fetch market historical data
         price_dict = {}
         dates = None
+        for sym in symbols:
+            try:
+                t = yf.Ticker(sym)
+                hist = t.history(period=period)
+                if not hist.empty and len(hist) > 50:
+                    price_dict[sym] = hist
+                    if dates is None or len(hist.index) < len(dates):
+                        dates = hist.index
+            except Exception as e:
+                logger.warning(f"Error fetching {sym}: {e}")
 
-        # 1. Attempt ClickHouse high-speed columnar read
-        try:
-            import os
-            import clickhouse_connect
-            ch_host = os.getenv("CLICKHOUSE_HOST", "localhost")
-            ch_client = clickhouse_connect.get_client(host=ch_host, username='default', password='', database='lim_db', connect_timeout=1)
-            for sym in symbols:
-                query = f"SELECT timestamp, open, high, low, close, volume FROM market_data WHERE symbol = '{sym}' ORDER BY timestamp ASC"
-                df = ch_client.query_df(query)
-                if not df.empty and len(df) > 50:
-                    df.set_index('timestamp', inplace=True)
-                    df.columns = [c.capitalize() for c in df.columns]
-                    price_dict[sym] = df
-                    if dates is None or len(df.index) < len(dates):
-                        dates = df.index
-            if price_dict:
-                logger.info(f"Loaded {len(price_dict)} symbols from ClickHouse high-speed tick store.")
-        except Exception as e:
-            logger.debug(f"ClickHouse read bypassed ({e}), reading from live feeds...")
-
-        # 2. Live feed fallback if not populated from ClickHouse
         if not price_dict:
-            for sym in symbols:
-                try:
-                    t = yf.Ticker(sym)
-                    hist = t.history(period=period)
-                    if not hist.empty and len(hist) > 50:
-                        price_dict[sym] = hist
-                        if dates is None or len(hist.index) < len(dates):
-                            dates = hist.index
-                except Exception as e:
-                    logger.warning(f"Error fetching {sym}: {e}")
-
-        # 3. Resilient Synthetic Market Walk generator (ensures 100% uptime if offline/sandboxed)
-        if not price_dict:
-            logger.info("Generating high-fidelity synthetic institutional market series...")
-            now = datetime.now()
-            dt_index = pd.date_range(end=now, periods=252, freq='B')
-            dates = dt_index
-            for idx, sym in enumerate(symbols):
-                base_price = 100.0 + (idx * 45.0)
-                np.random.seed(42 + idx)
-                returns = np.random.normal(0.0006, 0.015, len(dt_index))
-                price_series = base_price * np.cumprod(1 + returns)
-                high_series = price_series * (1 + np.abs(np.random.normal(0.004, 0.003, len(dt_index))))
-                low_series = price_series * (1 - np.abs(np.random.normal(0.004, 0.003, len(dt_index))))
-                open_series = (high_series + low_series) / 2.0
-                volume_series = np.random.randint(1000000, 20000000, len(dt_index))
-
-                synth_df = pd.DataFrame({
-                    'Open': open_series,
-                    'High': high_series,
-                    'Low': low_series,
-                    'Close': price_series,
-                    'Volume': volume_series
-                }, index=dt_index)
-                price_dict[sym] = synth_df
+            raise ValueError(f"Failed to fetch market data for {symbols}. Network restricted or API limits exceeded.")
 
 
         # Common date index

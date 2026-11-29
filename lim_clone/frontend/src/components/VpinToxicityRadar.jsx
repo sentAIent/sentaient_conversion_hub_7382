@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE, GO_API_BASE } from '../config/api';
 
 export default function VpinToxicityRadar() {
   const [ticker, setTicker] = useState('SPY');
@@ -10,7 +9,7 @@ export default function VpinToxicityRadar() {
   const fetchVpin = async (sym) => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/microstructure/vpin?ticker=${sym}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/microstructure/vpin?ticker=${sym}`);
       const json = await res.json();
       setData(json);
     } catch (err) {
@@ -29,7 +28,7 @@ export default function VpinToxicityRadar() {
   const handleActivateDefensiveQuoting = async () => {
     if (!data) return;
     try {
-      const res = await fetch(`${GO_API_BASE}/api/microstructure/defensive-quote`, {
+      const res = await fetch('http://127.0.0.1:8080/api/microstructure/defensive-quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
 
 const MacroRegimeRadar = () => {
   const [macroData, setMacroData] = useState(null);
@@ -8,7 +7,7 @@ const MacroRegimeRadar = () => {
   const fetchMacro = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${PY_API_BASE}/api/macro/regime`);
+      const res = await fetch('http://127.0.0.1:8000/api/macro/regime');
       const json = await res.json();
       setMacroData(json);
     } catch (err) {

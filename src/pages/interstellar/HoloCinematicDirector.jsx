@@ -16,7 +16,22 @@ export const HoloCinematicDirector = ({ isOpen, onClose, iframeRef }) => {
   const [aspectRatio, setAspectRatio] = useState('9:16'); // '9:16' | '16:9'
   const [isTimeFrozen, setIsTimeFrozen] = useState(false);
   const [watermarkEnabled, setWatermarkEnabled] = useState(true);
+  const [liveFrameUrl, setLiveFrameUrl] = useState(null);
   const canvasRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onMessage = (event) => {
+      if (event.data?.type === 'CINEMATIC_FRAME_CAPTURED' && event.data.dataUrl) {
+        setLiveFrameUrl(event.data.dataUrl);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    if (iframeRef?.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({ type: 'CAPTURE_CINEMATIC_FRAME' }, '*');
+    }
+    return () => window.removeEventListener('message', onMessage);
+  }, [isOpen, iframeRef]);
 
   const triggerHaptic = async (style = ImpactStyle.Light) => {
     try {
@@ -77,17 +92,34 @@ export const HoloCinematicDirector = ({ isOpen, onClose, iframeRef }) => {
     ctx.fill();
     ctx.restore();
 
-    ctx.filter = 'none';
+    const drawWatermark = () => {
+      ctx.filter = 'none';
+      if (watermarkEnabled) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('SENTAIENT // INTERSTELLAR', w - 12, h - 14);
+        ctx.fillText('SECTOR 4 • 4K ULTRA', w - 12, h - 26);
+      }
+    };
 
-    // Watermark
-    if (watermarkEnabled) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.font = '10px monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText('SENTAIENT // INTERSTELLAR', w - 12, h - 14);
-      ctx.fillText('SECTOR 4 • 4K ULTRA', w - 12, h - 26);
+    if (liveFrameUrl) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, w, h);
+        const dofBlur = depthOfField > 10 ? ` blur(${((depthOfField - 10) / 45).toFixed(2)}px)` : '';
+        const bloomBoost = ` brightness(${(0.9 + bloomIntensity / 250).toFixed(2)})`;
+        ctx.filter = `${selectedLut.filter}${dofBlur}${bloomBoost}`;
+        ctx.drawImage(img, 0, 0, w, h);
+        drawWatermark();
+      };
+      img.src = liveFrameUrl;
+      return;
     }
-  }, [isOpen, selectedLut, depthOfField, bloomIntensity, watermarkEnabled]);
+
+    ctx.filter = 'none';
+    drawWatermark();
+  }, [isOpen, selectedLut, depthOfField, bloomIntensity, watermarkEnabled, liveFrameUrl, aspectRatio]);
 
   const toggleFreezeTime = async () => {
     await triggerHaptic(ImpactStyle.Medium);
@@ -104,7 +136,34 @@ export const HoloCinematicDirector = ({ isOpen, onClose, iframeRef }) => {
 
   const captureViralShot = async () => {
     await triggerHaptic(ImpactStyle.Heavy);
-    alert(`Captured ${aspectRatio} Cinematic Frame with ${selectedLut.name} LUT! Ready for 1-click sharing to TikTok, Reels, & X.`);
+
+    if (iframeRef && iframeRef.current && iframeRef.current.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({ type: 'CAPTURE_CINEMATIC_FRAME' }, '*');
+    }
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dataUrl = canvas.toDataURL('image/png');
+
+    try {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `interstellar-${aspectRatio.replace(':', 'x')}.png`, { type: 'image/png' });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: 'Sentaient // Interstellar',
+          text: `Captured in ${selectedLut.name} (${aspectRatio})`,
+          files: [file],
+        });
+        return;
+      }
+    } catch (e) {}
+
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `interstellar-${aspectRatio.replace(':', 'x')}-${Date.now()}.png`;
+    link.click();
   };
 
   if (!isOpen) return null;
@@ -246,13 +305,39 @@ export const HoloCinematicDirector = ({ isOpen, onClose, iframeRef }) => {
                 </div>
               </div>
 
-              {/* 1-Click Export Button */}
-              <button
-                onClick={captureViralShot}
-                className="w-full py-3 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold text-xs rounded-xl shadow-[0_0_25px_rgba(236,72,153,0.4)] transition-all font-mono tracking-widest flex items-center justify-center gap-2"
-              >
-                <span>🚀</span> EXPORT FOR TIKTOK, REELS & X (1-CLICK CAPTURE)
-              </button>
+              {/* 1-Click Export & 5s Video Capture Buttons */}
+              <div className="flex gap-2">
+                <button
+                  onClick={captureViralShot}
+                  className="flex-1 py-3 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold text-xs rounded-xl shadow-[0_0_25px_rgba(236,72,153,0.4)] transition-all font-mono tracking-wider flex items-center justify-center gap-2"
+                >
+                  <span>📸</span> EXPORT PNG
+                </button>
+                <button
+                  onClick={() => {
+                    const canvas = canvasRef.current;
+                    if (!canvas || typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') return;
+                    const stream = canvas.captureStream(30);
+                    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+                    const chunks = [];
+                    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+                    recorder.onstop = () => {
+                      const blob = new Blob(chunks, { type: 'video/webm' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `interstellar-clip-${Date.now()}.webm`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    };
+                    recorder.start();
+                    setTimeout(() => recorder.stop(), 5000);
+                  }}
+                  className="px-4 py-3 bg-neutral-900 hover:bg-neutral-800 border border-pink-500/40 text-pink-300 font-bold text-xs rounded-xl transition-all font-mono"
+                >
+                  🎥 5s CLIP
+                </button>
+              </div>
             </div>
           </div>
         </motion.div>

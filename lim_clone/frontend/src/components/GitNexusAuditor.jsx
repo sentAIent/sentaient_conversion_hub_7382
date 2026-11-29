@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { LightningIcon } from "./icons/LightningIcon";
 import { CloseIcon } from "./icons/CloseIcon";
-import { PY_API_BASE } from '../config/api';
 
 const GitNexusAuditor = ({ algorithmId, codeString, onClose }) => {
   const [messages, setMessages] = useState([
@@ -26,7 +25,7 @@ const GitNexusAuditor = ({ algorithmId, codeString, onClose }) => {
     setInput('');
     
     try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || `${PY_API_BASE}`}/api/copilot`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'}/api/copilot`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query, algorithmId: algorithmId || 'default' })
