@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MATRIX_ROOT = path.resolve(__dirname, '..');
+
+test('Matrix required store & web files exist', () => {
+  const required = [
+    'package.json',
+    'index.html',
+    'capacitor.config.json',
+    'ios/App/App/Info.plist',
+    'ios/App/App/PrivacyInfo.xcprivacy',
+    'android/variables.gradle',
+    'android/app/build.gradle',
+    'android/app/src/main/AndroidManifest.xml',
+    'fastlane/Fastfile',
+    'public/manifest.json',
+    'public/robots.txt',
+    'public/sitemap.xml',
+    'public/llms.txt',
+    'public/privacy.html',
+    'public/tos.html',
+    'public/.well-known/apple-app-site-association',
+    'public/.well-known/assetlinks.json',
+    'supabase/migrations/001_matrix_schema.sql',
+  ];
+  for (const rel of required) {
+    assert.equal(fs.existsSync(path.join(MATRIX_ROOT, rel)), true, `Missing ${rel}`);
+  }
+});
+
+test('Android variables.gradle targets SDK 36 and 16KB page alignment is enabled', () => {
+  const vars = fs.readFileSync(path.join(MATRIX_ROOT, 'android/variables.gradle'), 'utf8');
+  assert.match(vars, /targetSdkVersion\s*=\s*36/);
+  const buildGradle = fs.readFileSync(path.join(MATRIX_ROOT, 'android/app/build.gradle'), 'utf8');
+  assert.match(buildGradle, /useLegacyPackaging\s*=\s*false/);
+  assert.match(buildGradle, /minifyEnabled\s+true/);
+});
+
+test('Competitive Category Benchmark covers all 15 targets with top competitors and 10 SOTA checks each', async () => {
+  const { CATEGORY_BENCHMARKS, evaluateCategoryBenchmark } = await import('../server/categoryBenchmarks.mjs');
+  const expectedIds = [
+    'sentaient-web', 'matrix', 'autopilot', 'fantasy-quant', 'pyramid',
+    'liquid', 'contango', 'icebreaker', 'maya', 'legaleagle',
+    'lightspeed', 'sphinx', 'elevate', 'mindwave', 'interstellar',
+  ];
+  for (const id of expectedIds) {
+    assert.ok(CATEGORY_BENCHMARKS[id], `Missing benchmark definition for ${id}`);
+    assert.ok(CATEGORY_BENCHMARKS[id].competitors.length >= 4, `${id} should list >= 4 top category competitors`);
+    assert.equal(CATEGORY_BENCHMARKS[id].checks.length, 10, `${id} should have 10 competitive benchmark checks`);
+  }
+
+  const matrixPkg = JSON.parse(fs.readFileSync(path.join(MATRIX_ROOT, 'package.json'), 'utf8'));
+  const matrixDeps = { ...matrixPkg.dependencies, ...matrixPkg.devDependencies };
+  const section = evaluateCategoryBenchmark({
+    targetId: 'matrix',
+    baseDir: [MATRIX_ROOT],
+    srcDir: [path.join(MATRIX_ROOT, 'src')],
+    pubDir: [path.join(MATRIX_ROOT, 'public')],
+    deps: matrixDeps,
+    scanDirText: (dirs, pattern) => {
+      for (const dir of dirs) {
+        const stack = [dir];
+        while (stack.length) {
+          const cur = stack.pop();
+          for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+            const full = path.join(cur, ent.name);
+            if (ent.isDirectory() && ent.name !== 'node_modules' && ent.name !== 'dist') stack.push(full);
+            else if (ent.isFile() && /\.(jsx?|tsx?|json|md|sql)$/.test(ent.name)) {
+              if (pattern.test(fs.readFileSync(full, 'utf8'))) return path.relative(MATRIX_ROOT, full);
+            }
+          }
+        }
+      }
+      return false;
+    },
+    findFirstExisting: (dirs, rels) => {
+      for (const d of dirs) {
+        for (const r of rels) {
+          const full = path.join(d, r);
+          if (fs.existsSync(full)) return { rel: r, full };
+        }
+      }
+      return null;
+    },
+  });
+
+  assert.equal(section.id, 'competitive_benchmark');
+  assert.equal(section.items.length, 10);
+  const failed = section.items.filter((i) => !i.done);
+  assert.equal(failed.length, 0, `Matrix failed competitive checks: ${failed.map((f) => f.label).join(', ')}`);
+});
+
+test('Stripe Price & Checkout Manager maintains full catalog, persists price updates, and builds valid Stripe Checkout payloads', async () => {
+  const { getDefaultCatalog, buildCheckoutSessionPayload } = await import('../server/stripeManager.mjs');
+  const catalog = getDefaultCatalog();
+
+  // Must cover consulting plans, role stacks, credit packs, subscriptions, and all 14 apps
+  for (const requiredKey of [
+    'aiReadinessAudit', 'aiImplementationStarter', 'aiImplementationPro', 'enterpriseMonthly',
+    'stack_real_estate', 'stack_quant_finance', 'stack_autonomous_founder', 'stack_enterprise_infra', 'stack_peak_human',
+    'thruster', 'antigravity', 'warp', 'hyperdrive', 'lightspeed', 'eventHorizon', 'singularity',
+    'proPilotMonthly', 'aiCompanionMonthly', 'app_matrix_pro', 'app_fantasy_quant_pro', 'app_pyramid_pro', 'app_liquid_pro',
+  ]) {
+    assert.ok(catalog[requiredKey], `Missing SKU ${requiredKey} in Stripe catalog`);
+    assert.equal(typeof catalog[requiredKey].price, 'number');
+    assert.ok(catalog[requiredKey].price > 0);
+  }
+
+  // Unsynced SKU uses inline Stripe price_data with exact cents
+  const payload1 = buildCheckoutSessionPayload(
+    { productKey: 'aiReadinessAudit', clientReferenceId: 'user_123', metadata: { source: 'test' } },
+    catalog,
+    'https://sentaient.com'
+  );
+  assert.equal(payload1.mode, 'payment');
+  assert.equal(payload1.line_items[0].price_data.unit_amount, 99700);
+  assert.ok(payload1.success_url.includes('{CHECKOUT_SESSION_ID}'));
+
+  // Synced SKU with stripePriceId and needsStripeSync=false uses stripePriceId directly
+  const syncedCatalog = {
+    ...catalog,
+    enterpriseMonthly: {
+      ...catalog.enterpriseMonthly,
+      stripePriceId: 'price_1RealSyncedTestId',
+      needsStripeSync: false,
+    },
+  };
+  const payload2 = buildCheckoutSessionPayload(
+    { productKey: 'enterpriseMonthly' },
+    syncedCatalog,
+    'https://sentaient.com'
+  );
+  assert.equal(payload2.mode, 'subscription');
+  assert.equal(payload2.line_items[0].price, 'price_1RealSyncedTestId');
+
+  // Dynamic custom amount (e.g., StackBuilder team-size multiplier or Pyramid Order tier)
+  const payload3 = buildCheckoutSessionPayload(
+    { name: 'Custom Stack Bundle', amountDollars: 2390, mode: 'subscription', interval: 'month' },
+    catalog,
+    'https://sentaient.com'
+  );
+  assert.equal(payload3.mode, 'subscription');
+  assert.equal(payload3.line_items[0].price_data.unit_amount, 239000);
+  assert.equal(payload3.line_items[0].price_data.recurring.interval, 'month');
+});
+
+test('Multi-client portfolio registry & selective targetIds subset rescan work accurately', async () => {
+  const { getDefaultClients } = await import('../server/clientWorkspaces.mjs');
+  const { evaluatePortfolio } = await import('../server/index.mjs');
+
+  const clients = getDefaultClients();
+  assert.ok(clients.sentaient);
+  assert.equal(clients.sentaient.name, 'sentAIent');
+  assert.equal(clients.sentaient.targets.length, 15);
+
+  // Selective subset scan: only scan matrix and fantasy-quant
+  const subset = await evaluatePortfolio({
+    clientId: 'sentaient',
+    targetIds: ['matrix', 'fantasy-quant'],
+    scanSource: 'local',
+  });
+  assert.equal(subset.clientId, 'sentaient');
+  assert.equal(subset.clientName, 'sentAIent');
+  assert.equal(subset.scanSource, 'local');
+  assert.equal(subset.apps.length, 2);
+  assert.deepEqual(subset.apps.map((a) => a.id), ['matrix', 'fantasy-quant']);
+  assert.equal(subset.availableTargets.length, 15);
+});
+
+test('GitHub Scanner parses repo URLs, maps sentAIent repos, and exposes dual-mode GitHub/Local target configs', async () => {
+  const { parseGitHubSlug, matchRepoNameToTargetId } = await import('../server/githubScanner.mjs');
+  const { getDefaultClients } = await import('../server/clientWorkspaces.mjs');
+
+  assert.deepEqual(parseGitHubSlug('https://github.com/sentAIent/sentaient_conversion_hub_7382.git'), {
+    owner: 'sentAIent',
+    repo: 'sentaient_conversion_hub_7382',
+  });
+  assert.deepEqual(parseGitHubSlug('git@github.com:sentAIent/snowboarders-paradise.git'), {
+    owner: 'sentAIent',
+    repo: 'snowboarders-paradise',
+  });
+  assert.deepEqual(parseGitHubSlug('sentAIent/sphinx'), {
+    owner: 'sentAIent',
+    repo: 'sphinx',
+  });
+
+  assert.equal(matchRepoNameToTargetId('snowboarders-paradise'), 'elevate');
+  assert.equal(matchRepoNameToTargetId('finance_app'), 'liquid');
+  assert.equal(matchRepoNameToTargetId('autopilot'), 'autopilot');
+  assert.equal(matchRepoNameToTargetId('legaleagle'), 'legaleagle');
+
+  const clients = getDefaultClients();
+  for (const t of clients.sentaient.targets) {
+    assert.ok(t.githubRepo, `Target ${t.id} should include a default githubRepo`);
+  }
+});
+
+test('Git Forensics & Self-Healing Engineering Agent audits commit history, verifies collision shield, and passes hygiene checks', async () => {
+  const workspaceRoot = path.resolve(MATRIX_ROOT, '..');
+  const { analyzeGitForensics } = await import('../server/gitForensicsAgent.mjs');
+  const report = analyzeGitForensics(workspaceRoot, { depth: 12 });
+
+  assert.equal(report.ok, true);
+  assert.ok(report.scannedCommits >= 5);
+  assert.equal(report.totalPendingFiles, 0, `Expected 0 un-restored clobbered files, got ${report.totalPendingFiles}`);
+  assert.equal(report.engineeringChecks.length, 6);
+  for (const chk of report.engineeringChecks) {
+    assert.equal(chk.passed, true, `Engineering check failed: ${chk.label} — ${chk.detail}`);
+  }
+});

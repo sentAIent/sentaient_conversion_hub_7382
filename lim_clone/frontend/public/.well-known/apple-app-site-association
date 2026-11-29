@@ -1,0 +1,26 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "TEAMID.com.sentaient.contangoquant"
+        ],
+        "components": [
+          {
+            "/": "/app/*",
+            "comment": "Deep link to Contango Quant workspace views"
+          },
+          {
+            "/": "/snapshot/*",
+            "comment": "Deep link to SHA-256 research snapshots"
+          }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAMID.com.sentaient.contangoquant"
+    ]
+  }
+}

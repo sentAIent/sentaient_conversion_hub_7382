@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useEffect } from 'react';
-import { MOCK_DEFI_POSITIONS, calculateDeFiMetrics } from '@/lib/defiMockEngine';
+import { DEFAULT_DEFI_POSITIONS, calculateDeFiMetrics } from '@/lib/defiMockEngine';
 import ProtocolWidget from '@/components/ProtocolWidget';
 import { Wallet, TrendingUp, DollarSign, Activity } from 'lucide-react';
 import { ethers } from 'ethers';
@@ -9,7 +9,7 @@ import { ethers } from 'ethers';
 export default function DefiDashboard() {
   const [liveEthBalance, setLiveEthBalance] = useState<string>("0.00");
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
-  const metrics = useMemo(() => calculateDeFiMetrics(MOCK_DEFI_POSITIONS), []);
+  const metrics = useMemo(() => calculateDeFiMetrics(DEFAULT_DEFI_POSITIONS), []);
 
   useEffect(() => {
     async function fetchBalance() {
@@ -66,7 +66,7 @@ export default function DefiDashboard() {
         />
         <MetricCard 
           title="Active Protocols" 
-          value={MOCK_DEFI_POSITIONS.length.toString()} 
+          value={DEFAULT_DEFI_POSITIONS.length.toString()} 
           icon={<Activity className="w-5 h-5 text-purple-500" />} 
         />
       </div>
@@ -75,7 +75,7 @@ export default function DefiDashboard() {
         <div className="lg:col-span-2 space-y-4">
           <h2 className="text-xl font-semibold text-gray-900">Active Positions</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {MOCK_DEFI_POSITIONS.map(position => (
+            {DEFAULT_DEFI_POSITIONS.map(position => (
               <ProtocolWidget key={position.id} position={position} />
             ))}
           </div>

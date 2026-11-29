@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePassport } from '../context/PassportContext';
 import Button from '../components/ui/Button';
 import Header from '../components/ui/Header';
 import Icon from '../components/AppIcon';
@@ -13,7 +14,8 @@ const Register = () => {
     const [username, setUsername] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const { signup } = useAuth();
+    const { signup, signInWithApple } = useAuth();
+    const { signInPassport } = usePassport();
     const navigate = useNavigate();
 
     async function handleSubmit(e) {
@@ -27,6 +29,7 @@ const Register = () => {
             setError('');
             setLoading(true);
             await signup(email, password, username);
+            signInPassport({ email, name: username });
             navigate('/interstellar');
         } catch (err) {
             setError('Failed to create an account. ' + (err.message || ''));
@@ -147,6 +150,27 @@ const Register = () => {
                                 className="bg-gradient-to-r from-conversion to-orange-500 hover:from-conversion/90 hover:to-orange-500/90 text-white font-bold h-12 rounded-xl text-lg shadow-[0_0_20px_rgba(249,115,22,0.3)] hover:shadow-[0_0_30px_rgba(249,115,22,0.5)] transition-all border-0 mt-2"
                             >
                                 Complete Registration
+                            </Button>
+
+                            <Button
+                                variant="outline"
+                                size="lg"
+                                fullWidth
+                                type="button"
+                                className="bg-white text-black hover:bg-neutral-200 h-12 rounded-xl text-md font-semibold flex items-center justify-center gap-3 transition-all"
+                                onClick={async () => {
+                                    try {
+                                        setError('');
+                                        const res = await signInWithApple();
+                                        const appleEmail = res?.user?.email || 'apple-member@sentaient.com';
+                                        signInPassport({ email: appleEmail, name: res?.user?.displayName || 'Apple Member' });
+                                        navigate('/interstellar');
+                                    } catch (e) {
+                                        setError('Sign in with Apple could not be started.');
+                                    }
+                                }}
+                            >
+                                <span>Continue with Apple</span>
                             </Button>
                         </form>
 

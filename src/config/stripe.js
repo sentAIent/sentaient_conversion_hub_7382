@@ -1,38 +1,34 @@
-// Stripe configuration
-// Replace with your actual Stripe publishable key
-// Get from: https://dashboard.stripe.com/apikeys
+// Unified Stripe Product & Price Fallback Catalog
+// Live prices & Stripe Price/PaymentLink IDs are dynamically managed via Matrix -> Stripe Price & Link Studio
+// (/api/matrix/stripe/catalog) and executed via server-side Stripe Checkout Sessions (/api/matrix/stripe/checkout).
 
-export const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_REPLACE_WITH_YOUR_KEY';
+export const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '';
 
-// Product/Price IDs from your Stripe Dashboard
-// Create these products at: https://dashboard.stripe.com/products
 export const STRIPE_PRODUCTS = {
-    aiReadinessAudit: {
-        name: 'AI Readiness Audit',
-        priceId: import.meta.env.VITE_STRIPE_PRICE_AUDIT || 'price_REPLACE_WITH_AUDIT_PRICE_ID',
-        price: 997,
-        mode: 'payment', // one-time payment
-    },
-    aiImplementationStarter: {
-        name: 'AI Implementation - Starter',
-        priceId: import.meta.env.VITE_STRIPE_PRICE_IMPLEMENTATION_STARTER || 'price_REPLACE_WITH_IMPL_STARTER_ID',
-        price: 4997,
-        mode: 'payment',
-    },
-    aiImplementationPro: {
-        name: 'AI Implementation - Pro',
-        priceId: import.meta.env.VITE_STRIPE_PRICE_IMPLEMENTATION_PRO || 'price_REPLACE_WITH_IMPL_PRO_ID',
-        price: 9997,
-        mode: 'payment',
-    },
-    enterpriseMonthly: {
-        name: 'Enterprise Partnership',
-        priceId: import.meta.env.VITE_STRIPE_PRICE_ENTERPRISE || 'price_REPLACE_WITH_ENTERPRISE_PRICE_ID',
-        price: 2997,
-        mode: 'subscription', // recurring payment
-    },
+  aiReadinessAudit: { name: 'AI Readiness Audit', price: 997, mode: 'payment' },
+  aiImplementationStarter: { name: 'AI Implementation — Growth', price: 4997, mode: 'payment' },
+  aiImplementationPro: { name: 'AI Implementation — Pro', price: 9997, mode: 'payment' },
+  aiImplementationMonthly: { name: 'AI Implementation Retainer', price: 1497, mode: 'subscription', interval: 'month' },
+  enterpriseMonthly: { name: 'Enterprise AI Partnership', price: 2997, mode: 'subscription', interval: 'month' },
+
+  stack_real_estate: { name: 'Real Estate & Geospatial Stack', price: 1497, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_quant_finance: { name: 'Quant & Financial Intelligence Stack', price: 1997, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_autonomous_founder: { name: 'Autonomous Revenue & Growth Stack', price: 1497, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_enterprise_infra: { name: 'AI CTO & Zero-Trust Stack', price: 2497, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_peak_human: { name: 'Peak Performance & Network Stack', price: 497, mode: 'subscription', interval: 'month', credits: 1000 },
+
+  thruster: { name: 'Thruster — 500 Aether Credits', price: 2.99, mode: 'payment', credits: 500 },
+  antigravity: { name: 'Antigravity — 1,200 Aether Credits', price: 5.99, mode: 'payment', credits: 1200 },
+  warp: { name: 'Warp — 2,800 Aether Credits', price: 12.99, mode: 'payment', credits: 2800 },
+  hyperdrive: { name: 'Hyperdrive — 6,500 Aether Credits', price: 29.99, mode: 'payment', credits: 6500 },
+  lightspeed: { name: 'Lightspeed — 15,000 Aether Credits', price: 59.99, mode: 'payment', credits: 15000 },
+  eventHorizon: { name: 'Event Horizon — 35,000 Aether Credits', price: 119.99, mode: 'payment', credits: 35000 },
+  singularity: { name: 'Singularity — 100,000 Aether Credits', price: 299.99, mode: 'payment', credits: 100000 },
+
+  proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, mode: 'subscription', interval: 'month', credits: 2000 },
+  aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, mode: 'subscription', interval: 'month' },
 };
 
-// URLs for checkout redirect
-export const CHECKOUT_SUCCESS_URL = `${window.location.origin}/checkout-success`;
-export const CHECKOUT_CANCEL_URL = `${window.location.origin}/pricing`;
+const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com';
+export const CHECKOUT_SUCCESS_URL = `${origin}/checkout-success`;
+export const CHECKOUT_CANCEL_URL = `${origin}/pricing`;

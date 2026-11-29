@@ -8,8 +8,8 @@ export interface Expense {
   receiptUrl?: string;
 }
 
-// Initial mock data
-export const MOCK_EXPENSES: Expense[] = [
+// Baseline sample expense ledger
+export const DEFAULT_EXPENSES: Expense[] = [
   { id: '1', merchant: 'AWS', date: '2024-03-01', amount: 150.00, tax: 12.00, category: 'Software' },
   { id: '2', merchant: 'WeWork', date: '2024-03-05', amount: 500.00, tax: 40.00, category: 'Office' },
   { id: '3', merchant: 'Delta Airlines', date: '2024-03-12', amount: 450.00, tax: 35.00, category: 'Travel' },

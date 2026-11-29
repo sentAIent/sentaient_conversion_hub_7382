@@ -2,8 +2,7 @@
   for = "/*"
   [headers.values]
     # Restrict where resources can be loaded from to prevent XSS attacks.
-    # Allowing 'self', Supabase (for backend), and inline scripts/styles which are common in Vite/React apps.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.posthog.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.posthog.com; img-src 'self' data: https:; font-src 'self' data: https:;"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.anthropic.com; img-src 'self' data: https:; font-src 'self' data: https:;"
     
     # Enforce HTTPS on all connections to the site for the next year (including subdomains)
     Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
@@ -17,8 +16,13 @@
     # Protect user privacy by limiting referrer information passed to external domains
     Referrer-Policy = "strict-origin-when-cross-origin"
     
-    # Prevent XSS attacks in older browsers (deprecated in modern browsers in favor of CSP, but good for legacy)
+    # Prevent XSS attacks in older browsers
     X-XSS-Protection = "1; mode=block"
     
     # Restrict access to device hardware and APIs to prevent abuse
     Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

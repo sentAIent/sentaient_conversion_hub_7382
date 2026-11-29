@@ -242,6 +242,44 @@ export class FarmsRanchesEngine {
       color: '#eab308'
     },
     {
+      id: 'farm-flint-creek-iowa',
+      name: 'Skunk River & Des Moines County Grain & Cattle Tract',
+      category: 'crop_grain_farm',
+      categoryLabel: 'Prime Feed Corn, Soybeans & Pastured Beef',
+      region: 'Southeast Iowa Till Plain / Middletown Perimeter',
+      stateOrCountry: 'Iowa, USA',
+      coordinates: [-91.3120, 40.7550], // ~9 km SSW of Middletown along plume vector
+      acreage: 26500,
+      primaryOutput: ['Non-GMO Field Corn', 'High-Protein Soybeans', 'Angus Beef Cattle', 'Alfalfa Hay'],
+      farmingPractice: 'Conventional Commercial',
+      waterSource: 'Skunk River alluvial aquifer & surface runoff ponds',
+      livestockCapacity: '4,200 head of cattle',
+      foodResilienceRating: 'CRITICAL_BREADBASKET',
+      notableFeatures: 'High-density grain silos and cattle pastures located directly in the downwind Skunk River drainage corridor.',
+      operatorOrHeritage: 'Generational Iowa Family Farms Cooperative',
+      icon: '🌽',
+      color: '#eab308'
+    },
+    {
+      id: 'farm-tri-state-dairy-belt',
+      name: 'Tri-State Mississippi Bottomlands Dairy & Swine Hub',
+      category: 'dairy_farm',
+      categoryLabel: 'Grade A Raw Milk & Pastured Swine',
+      region: 'Lee County / Keokuk Mississippi Drainage',
+      stateOrCountry: 'Iowa, USA',
+      coordinates: [-91.3850, 40.5200], // ~36 km SSW of Middletown
+      acreage: 18400,
+      primaryOutput: ['Grade A Bulk Milk', 'Market Hogs', 'Silage Corn'],
+      farmingPractice: 'Conventional Commercial',
+      waterSource: 'Deep Jordan Aquifer wells & Mississippi River backwater tributaries',
+      livestockCapacity: '12,500 dairy cows & swine',
+      foodResilienceRating: 'CRITICAL_BREADBASKET',
+      notableFeatures: 'Major regional raw milk supplier to regional Midwest dairy processors and export meat packers.',
+      operatorOrHeritage: 'Midwest Dairy Producers Alliance',
+      icon: '🥛',
+      color: '#38bdf8'
+    },
+    {
       id: 'farm-salinas-valley-ca',
       name: 'Salinas Valley Salad Bowl Farmlands',
       category: 'crop_grain_farm',

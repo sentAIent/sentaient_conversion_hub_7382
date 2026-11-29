@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const AltDataIntelligence = () => {
   const [symbol, setSymbol] = useState('NVDA');
@@ -10,7 +11,7 @@ const AltDataIntelligence = () => {
   const fetchAltData = async (sym) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/api/altdata/signals?symbol=${encodeURIComponent(sym)}`);
+      const res = await fetch(`${PY_API_BASE}/api/altdata/signals?symbol=${encodeURIComponent(sym)}`);
       const json = await res.json();
       setAltData(json);
     } catch (err) {

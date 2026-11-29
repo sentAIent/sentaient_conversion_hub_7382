@@ -1,31 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-import { loadStripe } from '@stripe/stripe-js';
 import Icon from '../../components/AppIcon';
 import Button from '../../components/ui/Button';
 import Header from '../../components/ui/Header';
-import { STRIPE_PUBLISHABLE_KEY, STRIPE_PRODUCTS, CHECKOUT_SUCCESS_URL, CHECKOUT_CANCEL_URL } from '../../config/stripe';
-
-// Initialize Stripe
-const stripePromise = loadStripe(STRIPE_PUBLISHABLE_KEY);
+import StackBuilder from '../../components/ecosystem/StackBuilder';
+import { STRIPE_PRODUCTS } from '../../config/stripe';
+import { fetchLiveCatalog, startStripeCheckout } from '../../services/checkoutClient';
 
 const Pricing = () => {
+    const [searchParams] = useSearchParams();
     const [isVisible, setIsVisible] = useState(false);
-    const [billingCycle, setBillingCycle] = useState('one-time'); // 'one-time' or 'monthly'
+    const [billingCycle, setBillingCycle] = useState('one-time');
     const [selectedPlan, setSelectedPlan] = useState(null);
+    const [liveCatalog, setLiveCatalog] = useState(STRIPE_PRODUCTS);
+    const [checkoutError, setCheckoutError] = useState(null);
 
     useEffect(() => {
         setIsVisible(true);
         window.scrollTo(0, 0);
-    }, []);
+        fetchLiveCatalog().then((cat) => setLiveCatalog(cat));
+        const buyKey = searchParams.get('buy');
+        if (buyKey) {
+            startStripeCheckout({ productKey: buyKey }).catch((err) => setCheckoutError(err.message));
+        }
+    }, [searchParams]);
 
     const plans = [
         {
             id: 'starter',
             name: 'AI Readiness Audit',
             subtitle: 'Perfect for exploring AI opportunities',
-            price: 997,
+            price: liveCatalog.aiReadinessAudit?.price ?? 997,
             priceMonthly: null,
             popular: false,
             stripeProductKey: 'aiReadinessAudit',
@@ -50,9 +56,9 @@ const Pricing = () => {
             id: 'growth',
             name: 'AI Implementation',
             subtitle: 'Most popular for growing businesses',
-            price: 4997,
-            priceHigh: 9997,
-            priceMonthly: 1497,
+            price: liveCatalog.aiImplementationStarter?.price ?? 4997,
+            priceHigh: liveCatalog.aiImplementationPro?.price ?? 9997,
+            priceMonthly: liveCatalog.aiImplementationMonthly?.price ?? 1497,
             popular: true,
             stripeProductKey: 'aiImplementationStarter',
             description: 'Full AI solution implementation tailored to your specific business needs.',
@@ -77,7 +83,7 @@ const Pricing = () => {
             name: 'Enterprise Partnership',
             subtitle: 'For organizations with complex needs',
             price: null,
-            priceMonthly: 2997,
+            priceMonthly: liveCatalog.enterpriseMonthly?.price ?? 2997,
             popular: false,
             stripeProductKey: 'enterpriseMonthly',
             description: 'Dedicated AI partnership with ongoing development and support.',
@@ -92,8 +98,8 @@ const Pricing = () => {
                 { text: 'SLA guarantees', included: true },
                 { text: 'White-label options', included: true },
             ],
-            cta: 'Contact Us',
-            ctaIcon: 'MessageCircle',
+            cta: 'Start Enterprise Partnership',
+            ctaIcon: 'CreditCard',
             deliveryTime: 'Ongoing',
             guarantee: 'Cancel anytime',
         },
@@ -103,41 +109,16 @@ const Pricing = () => {
 
     const handleSelectPlan = async (plan) => {
         setSelectedPlan(plan.id);
-
-        // Enterprise plan - redirect to contact/booking
-        if (plan.id === 'enterprise') {
-            window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank');
-            return;
-        }
-
-        // Check if Stripe is configured
-        const product = STRIPE_PRODUCTS[plan.stripeProductKey];
-        if (!product || STRIPE_PUBLISHABLE_KEY.includes('REPLACE') || product.priceId.includes('REPLACE')) {
-            // Fallback to booking if Stripe not configured
-            console.warn('Stripe not configured. Redirecting to booking.');
-            window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank');
-            return;
-        }
-
-        // Process Stripe checkout
+        setCheckoutError(null);
         setCheckoutLoading(plan.id);
         try {
-            const stripe = await stripePromise;
-            if (!stripe) throw new Error('Stripe failed to load');
-
-            const { error } = await stripe.redirectToCheckout({
-                lineItems: [{ price: product.priceId, quantity: 1 }],
-                mode: product.mode,
-                successUrl: CHECKOUT_SUCCESS_URL,
-                cancelUrl: CHECKOUT_CANCEL_URL,
-                billingAddressCollection: 'auto',
+            await startStripeCheckout({
+                productKey: plan.stripeProductKey,
+                cancelPath: '/pricing',
             });
-
-            if (error) throw error;
         } catch (err) {
             console.error('Checkout error:', err);
-            // Fallback to booking on error
-            window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank');
+            setCheckoutError(err.message || 'Unable to start Stripe Checkout.');
         } finally {
             setCheckoutLoading(null);
         }
@@ -218,6 +199,36 @@ const Pricing = () => {
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            {/* Role-Based AI Stack Builder */}
+            <section className="px-6 lg:px-8 pb-10">
+                <div className="max-w-7xl mx-auto space-y-4">
+                    {checkoutError && (
+                        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-sm flex flex-wrap items-center justify-between gap-3">
+                            <span>{checkoutError}</span>
+                            <Link to="/matrix" className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">
+                                Open Matrix Stripe Studio
+                            </Link>
+                        </div>
+                    )}
+                    <StackBuilder
+                        onCheckoutStack={(stack, estMonthly) => {
+                            const skuKey = `stack_${stack.id.replace(/-/g, '_')}`;
+                            setCheckoutError(null);
+                            startStripeCheckout({
+                                productKey: skuKey,
+                                name: stack.name,
+                                description: stack.description,
+                                amountDollars: estMonthly,
+                                mode: 'subscription',
+                                interval: 'month',
+                                cancelPath: '/pricing#stack-builder',
+                                metadata: { stackId: stack.id },
+                            }).catch((err) => setCheckoutError(err.message));
+                        }}
+                    />
                 </div>
             </section>
 

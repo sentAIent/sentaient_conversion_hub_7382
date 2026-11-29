@@ -1,0 +1,23 @@
+{
+  "appName": "Matrix Engineering Lab",
+  "packageName": "com.sentaient.matrix",
+  "privacyPolicyUrl": "https://sentaient.com/privacy",
+  "accountDeletionUrl": "https://sentaient.com/matrix/delete-account",
+  "collectsData": true,
+  "encryptedInTransit": true,
+  "supportsAccountDeletion": true,
+  "dataTypes": [
+    {
+      "category": "Personal info",
+      "type": "Email address",
+      "purpose": "App functionality, Account management",
+      "optional": false
+    },
+    {
+      "category": "App info and performance",
+      "type": "Crash logs",
+      "purpose": "Analytics, App functionality",
+      "optional": true
+    }
+  ]
+}

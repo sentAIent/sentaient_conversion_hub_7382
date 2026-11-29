@@ -5,7 +5,7 @@ import path from 'node:path';
 // so roadmap docs or generic JSON keys never inflate competitive benchmark scores.
 const CODE_EXTS = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.py', '.go', '.rs', '.sql', '.swift', '.kt']);
 const SKIP_DIRS = new Set([
-  'node_modules', '.git', 'vendor', 'dist', 'build', 'out', '.next', '.vite', '.vite-cache',
+  'node_modules', '.git', 'vendor', 'dist', 'build', 'out', '.next', '_next', '.github-scan-cache', '.vite', '.vite-cache',
   'coverage', 'Pods', 'testenv', 'venv', '__pycache__', 'fincept_analytics', 'FinceptTerminal_reference',
   'tile_cache', 'Crucix', 'osiris', 'ruview', 'moneyprinterturbo', 'open-seo', 'openmontage',
   'short-video-generator-AI', 'general-legal-mcp', 'contract-risk-auditor', 'tmp_awesome_llm_apps',

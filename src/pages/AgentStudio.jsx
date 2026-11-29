@@ -30,6 +30,17 @@ import ComplianceSentry from '../components/ComplianceSentry';
 import B2BNegotiationEngine from '../components/B2BNegotiationEngine';
 import PredictiveLTVAnalytics from '../components/PredictiveLTVAnalytics';
 import VoiceDevPod from '../components/VoiceDevPod';
+import UniversalMobileBridge from '../components/UniversalMobileBridge';
+import FastlaneAutopilot from '../components/FastlaneAutopilot';
+import AppStoreRejectionShield from '../components/AppStoreRejectionShield';
+import InteractiveDeviceSimulator from '../components/InteractiveDeviceSimulator';
+import AdversarialReviewHarness from '../components/AdversarialReviewHarness';
+import AppStoreComplianceCockpit from '../components/AppStoreComplianceCockpit';
+import UniversalSEOGeoEngine from '../components/UniversalSEOGeoEngine';
+import SelfEvolvingStandardsRadar from '../components/SelfEvolvingStandardsRadar';
+import ZeroMockDataRig from '../components/ZeroMockDataRig';
+import GlobalLocalizationEngine from '../components/GlobalLocalizationEngine';
+import CrashlyticsHotfixSentry from '../components/CrashlyticsHotfixSentry';
 import CodeGraphViewer3D from '../components/CodeGraphViewer3D';
 import LocalWebLLM from '../components/LocalWebLLM';
 import QuantDataGrid from '../components/QuantDataGrid';
@@ -118,7 +129,18 @@ export default function AgentStudio() {
         complianceSentry: { x: 900, y: 5850 },
         b2bNegotiation: { x: 50, y: 6400 },
         predictiveLTV: { x: 900, y: 6400 },
-        voiceDevPod: { x: 50, y: 6950 }
+        voiceDevPod: { x: 50, y: 6950 },
+        mobileBridge: { x: 900, y: 6950 },
+        fastlaneAutopilot: { x: 50, y: 7500 },
+        rejectionShield: { x: 900, y: 7500 },
+        deviceSimulator: { x: 50, y: 8050 },
+        adversarialHarness: { x: 900, y: 8050 },
+        complianceCockpit: { x: 50, y: 8600 },
+        seoGeoEngine: { x: 900, y: 8600 },
+        standardsRadar: { x: 50, y: 9150 },
+        zeroMockRig: { x: 900, y: 9150 },
+        localizationEngine: { x: 50, y: 9700 },
+        crashlyticsSentry: { x: 900, y: 9700 }
     });
 
     const [activeDragCard, setActiveDragCard] = useState(null);
@@ -215,7 +237,18 @@ export default function AgentStudio() {
             complianceSentry: { x: 900, y: 5850 },
             b2bNegotiation: { x: 50, y: 6400 },
             predictiveLTV: { x: 900, y: 6400 },
-            voiceDevPod: { x: 50, y: 6950 }
+            voiceDevPod: { x: 50, y: 6950 },
+            mobileBridge: { x: 900, y: 6950 },
+            fastlaneAutopilot: { x: 50, y: 7500 },
+            rejectionShield: { x: 900, y: 7500 },
+            deviceSimulator: { x: 50, y: 8050 },
+            adversarialHarness: { x: 900, y: 8050 },
+            complianceCockpit: { x: 50, y: 8600 },
+            seoGeoEngine: { x: 900, y: 8600 },
+            standardsRadar: { x: 50, y: 9150 },
+            zeroMockRig: { x: 900, y: 9150 },
+            localizationEngine: { x: 50, y: 9700 },
+            crashlyticsSentry: { x: 900, y: 9700 }
         });
     };
 
@@ -1051,6 +1084,105 @@ export function probePort(server) {
                         <VoiceDevPod />
                     </div>
 
+                    {/* Draggable Card 36: Universal Mobile Runtime Bridge */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'mobileBridge')}
+                        style={{ left: cardPositions.mobileBridge?.x || 900, top: cardPositions.mobileBridge?.y || 6950 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <UniversalMobileBridge />
+                    </div>
+
+                    {/* Draggable Card 37: Fastlane CI/CD Autopilot */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'fastlaneAutopilot')}
+                        style={{ left: cardPositions.fastlaneAutopilot?.x || 50, top: cardPositions.fastlaneAutopilot?.y || 7500 }}
+                        className="absolute w-[800px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <FastlaneAutopilot />
+                    </div>
+
+                    {/* Draggable Card 38: App Store Pre-Flight & Rejection Shield */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'rejectionShield')}
+                        style={{ left: cardPositions.rejectionShield?.x || 900, top: cardPositions.rejectionShield?.y || 7500 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <AppStoreRejectionShield />
+                    </div>
+
+                    {/* Draggable Card 39: Interactive Multi-Device Simulator */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'deviceSimulator')}
+                        style={{ left: cardPositions.deviceSimulator?.x || 50, top: cardPositions.deviceSimulator?.y || 8050 }}
+                        className="absolute w-[800px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <InteractiveDeviceSimulator />
+                    </div>
+
+                    {/* Draggable Card 40: Dual-Model Adversarial Reviewer (Santa Loop) */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'adversarialHarness')}
+                        style={{ left: cardPositions.adversarialHarness?.x || 900, top: cardPositions.adversarialHarness?.y || 8050 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <AdversarialReviewHarness />
+                    </div>
+
+                    {/* Draggable Card 41: App Store Submission & Compliance Cockpit */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'complianceCockpit')}
+                        style={{ left: cardPositions.complianceCockpit?.x || 50, top: cardPositions.complianceCockpit?.y || 8600 }}
+                        className="absolute w-[800px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <AppStoreComplianceCockpit />
+                    </div>
+
+                    {/* Draggable Card 42: Universal SEO, GEO & Social Engine */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'seoGeoEngine')}
+                        style={{ left: cardPositions.seoGeoEngine?.x || 900, top: cardPositions.seoGeoEngine?.y || 8600 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <UniversalSEOGeoEngine />
+                    </div>
+
+                    {/* Draggable Card 43: Self-Evolving Standards & Policy Radar */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'standardsRadar')}
+                        style={{ left: cardPositions.standardsRadar?.x || 50, top: cardPositions.standardsRadar?.y || 9150 }}
+                        className="absolute w-[800px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <SelfEvolvingStandardsRadar />
+                    </div>
+
+                    {/* Draggable Card 44: Zero-Mock Data Rig & Schema Contract Verifier */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'zeroMockRig')}
+                        style={{ left: cardPositions.zeroMockRig?.x || 900, top: cardPositions.zeroMockRig?.y || 9150 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <ZeroMockDataRig />
+                    </div>
+
+                    {/* Draggable Card 45: Global Localization & i18n Engine */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'localizationEngine')}
+                        style={{ left: cardPositions.localizationEngine?.x || 50, top: cardPositions.localizationEngine?.y || 9700 }}
+                        className="absolute w-[800px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <GlobalLocalizationEngine />
+                    </div>
+
+                    {/* Draggable Card 46: Crashlytics & Autonomous Hotfix Sentry */}
+                    <div
+                        onMouseDown={(e) => handleCardMouseDown(e, 'crashlyticsSentry')}
+                        style={{ left: cardPositions.crashlyticsSentry?.x || 900, top: cardPositions.crashlyticsSentry?.y || 9700 }}
+                        className="absolute w-[750px] h-[520px] bg-slate-950/80 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl cursor-default flex flex-col z-10"
+                    >
+                        <CrashlyticsHotfixSentry />
+                    </div>
+
                     {/* DYNAMIC MIND MAP CARDS */}
                     {mindmapNodes.map((node) => (
                         <div
@@ -1133,6 +1265,24 @@ export function probePort(server) {
                             className="px-2.5 py-1 hover:bg-slate-900 rounded-md text-amber-400 hover:bg-amber-500/10 transition-colors"
                         >
                             B2B & DevPod
+                        </button>
+                        <button 
+                            onClick={() => { setPanOffset({ x: 0, y: -7400 }); setZoom(0.85); }} 
+                            className="px-2.5 py-1 hover:bg-slate-900 rounded-md text-indigo-400 hover:bg-indigo-500/10 transition-colors"
+                        >
+                            Mobile Lab
+                        </button>
+                        <button 
+                            onClick={() => { setPanOffset({ x: 0, y: -8500 }); setZoom(0.85); }} 
+                            className="px-2.5 py-1 hover:bg-slate-900 rounded-md text-pink-400 hover:bg-pink-500/10 transition-colors"
+                        >
+                            Store Cockpit & SEO
+                        </button>
+                        <button 
+                            onClick={() => { setPanOffset({ x: 0, y: -9500 }); setZoom(0.85); }} 
+                            className="px-2.5 py-1 hover:bg-slate-900 rounded-md text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                        >
+                            Data Rig & Hotfixes
                         </button>
                     </div>
 

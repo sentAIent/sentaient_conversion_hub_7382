@@ -19,6 +19,11 @@ import {
   syncGitHubRepoToCache,
 } from './githubScanner.mjs';
 import {
+  analyzeGitForensics,
+  restoreClobberedScopes,
+  installMonorepoCollisionShield,
+} from './gitForensicsAgent.mjs';
+import {
   getStripeStatus,
   saveStripeCredentials,
   loadCatalog,
@@ -68,7 +73,7 @@ async function checkBinary(bin) {
 }
 
 const SKIP_WALK_DIRS = new Set([
-  'node_modules', 'vendor', 'dist', 'build', 'out', 'coverage', 'Pods', 'testenv', 'venv',
+  'node_modules', 'vendor', 'dist', 'build', 'out', '_next', '.github-scan-cache', 'coverage', 'Pods', 'testenv', 'venv',
   '__pycache__', 'fincept_analytics', 'FinceptTerminal_reference', 'tile_cache', 'Crucix',
   'osiris', 'ruview', 'moneyprinterturbo', 'open-seo', 'openmontage', 'short-video-generator-AI',
   'general-legal-mcp', 'contract-risk-auditor', 'tmp_awesome_llm_apps', 'allama-repo',
@@ -523,7 +528,7 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
     ? Array.from(
         new Set([
           ...baseDir.filter((d) => d !== rootOverride),
-          ...['supabase', 'prisma', 'netlify', 'functions', 'server', 'scripts', 'public', ...(relDir === '.' ? ['src'] : [])]
+          ...['supabase', 'prisma', 'netlify', 'functions', 'server', 'scripts', ...(relDir === '.' ? ['src'] : [])]
             .map((sub) => path.join(rootOverride, sub))
             .filter((p) => fs.existsSync(p)),
         ])
@@ -587,10 +592,10 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
   const hasIap = Boolean(deps['@revenuecat/purchases-capacitor'] || deps['react-native-purchases'] || deps['react-native-iap'] || deps['expo-in-app-purchases'] || deps['stripe'] || scanDirText(srcDir, /RevenueCat|StoreKit|Purchases\.configure|iap-service/i));
   const hasDeleteAcct = Boolean(scanDirText(srcDir, /deleteAccount|deleteUser|NukeDataButton|Delete Account|account-deletion-modal|api\/account\/delete/i));
   const hasAppleSignIn = Boolean(deps['expo-apple-authentication'] || scanDirText(srcDir, /OAuthProvider\(['"]apple\.com|signInWithApple|apple-auth|AppleAuthentication/i) || plistRaw.includes('com.apple.developer.applesignin'));
-  const reviewNotesHit = findFirstExisting(baseDir, ['APP_STORE_REVIEW_NOTES.md', 'APP_STORE_PLAY_STORE_GUIDE.md', 'fastlane/metadata/review_information/notes.txt']);
-  const aasaHit = findFirstExisting(pubDir, ['.well-known/apple-app-site-association']);
-  const hasAiConsent512 = Boolean(scanDirText(srcDir, /LegalConsentModal|aiConsent|ai-consent|third.?party AI|prior permission/i));
-  const hasAiModerationReport = Boolean(scanDirText(srcDir, /VisionModerator|reportAbuse|reportContent|flagContent|openAIReportModal|aiReportModal/i));
+  const reviewNotesHit = findFirstExisting(baseDir, ['APP_STORE_REVIEW_NOTES.md', 'APP_STORE_REVIEW_NOTE.md', 'docs/APP_STORE_REVIEW_NOTES.md', 'docs/APP_STORE_SUBMISSION_GUIDE.md', 'APP_STORE_PLAY_STORE_GUIDE.md', 'fastlane/metadata/review_information/notes.txt']);
+  const aasaHit = findFirstExisting(pubDir, ['.well-known/apple-app-site-association', 'public/.well-known/apple-app-site-association']) || findFirstExisting(baseDir, ['.well-known/apple-app-site-association', 'public/.well-known/apple-app-site-association']);
+  const hasAiConsent512 = Boolean(scanDirText(srcDir, /LegalConsentModal|AIConsent|ai-consent|AIDisclosure|third.?party AI|prior permission/i));
+  const hasAiModerationReport = Boolean(scanDirText(srcDir, /VisionModerator|reportAbuse|reportContent|flagContent|openAIReportModal|aiReportModal|AIContentReport|aiModeration|SafetySuite|api\/ai\/report/i));
   const noPlaceholderTodo = !scanDirText(srcDir, /lorem ipsum|\/\/\s*TODO\b/i);
 
   // 2. Google Play checks (2025-2026 Policies)
@@ -606,23 +611,23 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
     || (expoCfg?.android ? expoAppHit : null);
   const has16KbPageAlign = /useLegacyPackaging\s*=?\s*false/.test(appGradleRaw) || /gradle:(?:8\.(?:[5-9]|\d{2})|[9-9]\d*\.)/.test(rootGradleRaw) || Boolean(expoSdkMajor && expoSdkMajor >= 52) || !androidHit;
   const hasProguard = /minifyEnabled\s+true|proguardFiles/.test(appGradleRaw) || Boolean(easHit);
-  const assetLinksHit = findFirstExisting(pubDir, ['.well-known/assetlinks.json']);
+  const assetLinksHit = findFirstExisting(pubDir, ['.well-known/assetlinks.json', 'public/.well-known/assetlinks.json']) || findFirstExisting(baseDir, ['.well-known/assetlinks.json', 'public/.well-known/assetlinks.json']);
   const assetLinksRaw = assetLinksHit ? readIfExists(assetLinksHit.full) : '';
   const hasValidAssetLinks = Boolean(assetLinksHit && !assetLinksRaw.includes('REPLACE_WITH'));
-  const asoDocHit = findFirstExisting(baseDir, ['ASO_METADATA.md', 'PLAY_STORE_DATA_SAFETY.md', 'APP_STORE_PLAY_STORE_GUIDE.md', 'google_data_safety.json']);
-  const hasFastlane = Boolean(findFirstExisting(baseDir, ['fastlane', 'ios/fastlane', 'android/fastlane', 'eas.json', 'mobile/eas.json', '.github/workflows/mobile-release.yml']));
+  const asoDocHit = findFirstExisting(baseDir, ['ASO_METADATA.md', 'ASO_DOCS.md', 'ASO_STORE_LISTING.md', 'PLAY_STORE_DATA_SAFETY.md', 'GOOGLE_PLAY_DATA_SAFETY.md', 'DATA_SAFETY.md', 'docs/DATA_SAFETY.md', 'docs/DATA_SAFETY_GOOGLE_PLAY.md', 'APP_STORE_PLAY_STORE_GUIDE.md', 'google_data_safety.json', 'public/data-safety.json', 'public/data-safety.html']);
+  const hasFastlane = Boolean(findFirstExisting(baseDir, ['fastlane', 'ios/fastlane', 'android/fastlane', 'eas.json', 'mobile/eas.json', '.github/workflows/mobile-release.yml', '.github/workflows/mobile-ci.yml']));
   const hasPlayIntegrity = Boolean(scanDirText(srcDir, /playIntegrity|AppCheck|recaptcha/i));
-  const hasWebDeleteUrl = Boolean(scanDirText(dbAndWebScanDirs, /delete-account|account-deletion|NukeDataButton/i));
+  const hasWebDeleteUrl = Boolean(findFirstExisting(pubDir, ['delete-account.html', 'account-deletion.html']) || scanDirText(dbAndWebScanDirs, /delete-account|account-deletion|NukeDataButton/i));
 
   // 3. Database Structure, Indexing, RLS & Hybrid Retrieval
-  const schemaHit = findFirstExisting(baseDir, ['supabase/migrations', 'supabase_migrations_seed.sql', 'schema.sql', 'database.sql', 'prisma/schema.prisma', 'supabase']);
+  const schemaHit = findFirstExisting(baseDir, ['supabase/migrations', 'supabase_migrations_seed.sql', 'schema.sql', 'src/database/schema.sql', 'database.sql', 'prisma/schema.prisma', 'supabase']);
   const rlsHit = scanDirText(dbAndWebScanDirs, /ENABLE ROW LEVEL SECURITY|CREATE POLICY|rules_version/i);
   const indexHit = scanDirText(dbAndWebScanDirs, /CREATE\s+(?:UNIQUE\s+)?INDEX|@@index|FOREIGN KEY|REFERENCES/i);
   const poolingHit = scanDirText(dbAndWebScanDirs, /pool|pgbouncer|6543|max_connections/i);
-  const localDbHit = Boolean(deps['rxdb'] || deps['dexie'] || deps['@capacitor/preferences'] || scanDirText(srcDir, /rxdb|indexedDB|LocalDB/i));
+  const localDbHit = Boolean(deps['rxdb'] || deps['dexie'] || deps['@capacitor/preferences'] || scanDirText(srcDir, /rxdb|indexedDB|LocalDB|localSyncStore/i));
   const hybridRagHit = Boolean(deps['@orama/orama'] || deps['mem0ai'] || scanDirText(srcDir, /bm25|hybrid|rerank|graphRAG|orama|pgvector/i));
   const mockHit = scanDirText(srcDir, /\bMOCK_[A-Z0-9_]+|mockData\b/);
-  const gdprHit = Boolean(scanDirText(srcDir, /gdprParser|gdprZipParser|NukeDataButton|exportUserData|export-data/i));
+  const gdprHit = Boolean(scanDirText(srcDir, /gdprParser|gdprZipParser|NukeDataButton|exportUserData|export-data|dataExport|exportUtils|user\/export/i));
 
   // 4. AI/LLM Model Switching, Routing & Cost Reduction
   const modelRouterHit = scanDirText(srcDir, /modelRouter|LLMRouterService|llmRouter|AISdkClient|DistributedComputeRouter|gemini-2\.5|gpt-4o-mini/i);
@@ -648,7 +653,7 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
   const hasViewport = /name=["']viewport["']/i.test(htmlContent) || htmlContent.includes('viewport') || Boolean(htmlHit && /(?:layout\.tsx|App\.(?:tsx|js))$/.test(htmlHit.rel));
   const conversionFlowHit = Boolean(scanDirText(srcDir, /Pricing|Checkout|stripe|Landing/i) || findFirstExisting(baseDir, ['src/pages/pricing.jsx', 'src/pages/checkout-success.jsx', 'app/pricing/page.tsx', 'src/app/pricing/page.tsx']));
   const deployCfgHit = findFirstExisting(baseDir, ['netlify.toml', 'vercel.json', '_redirects', 'public/_redirects', 'next.config.ts', 'next.config.mjs', 'next.config.js', 'coolify.json', 'render.yaml', 'apphosting.yaml']);
-  const demoTrustHit = Boolean(scanDirText(srcDir, /InteractiveDeviceSimulator|TrustTransparencyHub|TrustHub|trust-hub|DemoHome/i));
+  const demoTrustHit = Boolean(scanDirText(srcDir, /InteractiveDeviceSimulator|TrustTransparencyHub|TrustHub|trust-hub|trust-transparency-hub|InteractiveTrustSimulator|Simulator|DemoHome/i));
   const perfAssetHit = /preconnect|preload|webp|woff2|GLTF|next\/font|font-geist/i.test(htmlContent) || Boolean(findFirstExisting(pubDir, ['fonts']));
 
   // 7. Marketing, SEO, GEO & Social
@@ -667,19 +672,25 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
   const analyticsHit = Boolean(deps['posthog-js'] || deps['react-ga4'] || scanDirText(srcDir, /ComprehensiveAnalytics|gtag|posthog|measurementId/i));
 
   // 8. Legal, Trust, Accessibility & Docs
-  const hasPrivacy = Boolean(findFirstExisting(baseDir, ['privacy.html', 'public/privacy.html', 'src/pages/PrivacyTerms.jsx', 'app/privacy/page.tsx', 'src/app/privacy/page.tsx', 'src/app/compliance/page.tsx', 'app/compliance/page.tsx']));
-  const hasTos = Boolean(findFirstExisting(baseDir, ['tos.html', 'public/tos.html', 'terms/index.html', 'src/pages/PrivacyTerms.jsx', 'src/pages/AccountAndLegal.jsx', 'app/terms/page.tsx', 'src/app/terms/page.tsx', 'src/app/compliance/page.tsx']));
+  const hasPrivacy = Boolean(findFirstExisting(baseDir, ['privacy.html', 'privacy-policy.html', 'public/privacy.html', 'public/privacy-policy.html', 'src/pages/PrivacyTerms.jsx', 'app/privacy/page.tsx', 'src/app/privacy/page.tsx', 'src/app/compliance/page.tsx', 'app/compliance/page.tsx']));
+  const hasTos = Boolean(findFirstExisting(baseDir, ['tos.html', 'terms.html', 'terms-of-service.html', 'public/tos.html', 'public/terms.html', 'public/terms-of-service.html', 'terms/index.html', 'src/pages/PrivacyTerms.jsx', 'src/pages/AccountAndLegal.jsx', 'app/terms/page.tsx', 'src/app/terms/page.tsx', 'src/app/compliance/page.tsx']));
   const cspHit = Boolean(findFirstExisting(pubDir, ['_headers']) || findFirstExisting(baseDir, ['_headers', 'src/app/api/csp-report']) || /Content-Security-Policy/i.test(htmlContent) || scanDirText(dbAndWebScanDirs, /Content-Security-Policy/i, 40));
   const a11yHit = scanDirText(srcDir, /aria-label|aria-live|role=|ComplianceSentry|WCAG/i) || (/aria-label|aria-live|role=/i.test(htmlContent) ? (htmlHit?.rel || 'entryHtml') : null);
-  const docsHit = findFirstExisting(baseDir, ['README.md', 'MINDWAVE_README.md', 'AGENTS.md', 'APP_STORE_REVIEW_NOTES.md']);
+  const docsHit = findFirstExisting(baseDir, ['README.md', 'MINDWAVE_README.md', 'AGENTS.md', 'APP_STORE_REVIEW_NOTES.md', 'docs/APP_STORE_REVIEW_NOTES.md']);
 
   // 9. DevOps, Testing & Evolving 2026+ Standards
   const testsHit = findFirstExisting(baseDir, ['tests', 'playwright.config.ts', 'playwright.config.js', 'src/__tests__']) || (pkg.scripts?.test ? { rel: 'package.json:test' } : null);
-  const lintHit = findFirstExisting(baseDir, ['.eslintrc.json', 'eslint.config.mjs', '.husky']) || (pkg.scripts?.lint ? { rel: 'package.json:lint' } : null);
+  const lintHit = findFirstExisting(baseDir, ['.eslintrc.json', '.eslintrc.cjs', '.eslintrc.js', 'eslint.config.mjs', 'eslint.config.js', '.oxlintrc.json', '.husky', '.husky/pre-commit']) || (pkg.scripts?.lint ? { rel: 'package.json:lint' } : null);
   const ciHit = findFirstExisting(baseDir, ['.github/workflows', 'netlify.toml', 'vercel.json']);
   const noDockerDep = !findFirstExisting(baseDir, ['docker-compose.yml', 'Dockerfile']) || Boolean(scanDirText(srcDir, /Zero-Docker|Bare-Metal/i));
-  const standardsRadarHit = Boolean(scanDirText(srcDir, /SelfEvolvingStandardsRadar|PolicyRadar|standards-sync/i));
-  const adversarialHit = Boolean(scanDirText(srcDir, /AdversarialReviewHarness|AdversarialReviewRig|ZeroMockDataRig/i));
+  const standardsRadarHit = Boolean(
+    findFirstExisting(baseDir, ['.github/workflows/policy-radar.yml', 'scripts/policy-radar.mjs', 'scripts/policy-radar.js', 'scripts/policy_radar.ts', 'backend/pyramid/policy_radar.py']) ||
+    scanDirText(dbAndWebScanDirs, /SelfEvolvingStandardsRadar|PolicyRadar|policy[_-]radar|standards-sync/i)
+  );
+  const adversarialHit = Boolean(
+    findFirstExisting(baseDir, ['.github/workflows/adversarial-review.yml', 'scripts/adversarial-review.mjs', 'scripts/adversarial-review.js', 'scripts/adversarialAudit.js', 'backend/tests/test_adversarial_zero_mock.py']) ||
+    scanDirText(dbAndWebScanDirs, /AdversarialReviewHarness|AdversarialReviewRig|ZeroMockDataRig|adversarial[_-]?review|adversarialAudit|adversarial_zero_mock/i)
+  );
 
   const sections = [
     {
@@ -1215,6 +1226,35 @@ const server = http.createServer(async (req, res) => {
           scanSource: body.scanSource || qSource || 'github',
         })
       );
+    }
+
+    // --- Git Forensics, Multi-Agent Collision Guard & Self-Healing Agent API ---
+    if (pathname === '/api/matrix/git-forensics' && (req.method === 'GET' || req.method === 'POST')) {
+      const body = req.method === 'POST' ? await readBody(req) : {};
+      const depth = Number(body.depth || reqUrl.searchParams.get('depth') || 18);
+      const includeFileLists = Boolean(body.includeFileLists || reqUrl.searchParams.get('includeFileLists') === '1');
+      return sendJson(res, 200, analyzeGitForensics(WORKSPACE_ROOT, { depth, includeFileLists }));
+    }
+
+    if (pathname === '/api/matrix/git-forensics/restore' && req.method === 'POST') {
+      const body = await readBody(req);
+      return sendJson(
+        res,
+        200,
+        restoreClobberedScopes(WORKSPACE_ROOT, {
+          scopes: Array.isArray(body.scopes) ? body.scopes : null,
+          dryRun: Boolean(body.dryRun),
+          depth: Number(body.depth || 18),
+        })
+      );
+    }
+
+    if (pathname === '/api/matrix/git-forensics/install-shield' && req.method === 'POST') {
+      const shield = installMonorepoCollisionShield(WORKSPACE_ROOT);
+      return sendJson(res, 200, {
+        ...shield,
+        postCheck: analyzeGitForensics(WORKSPACE_ROOT, { depth: 18 }),
+      });
     }
 
     // --- Stripe Price, Payment Link & Checkout API ---

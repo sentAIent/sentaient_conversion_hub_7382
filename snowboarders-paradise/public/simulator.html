@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Mountain Simulator — Snowboarder's Paradise</title>
+  <style>
+    body {
+      margin: 0;
+      background: #090d16;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      text-align: center;
+    }
+    .badge {
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+    h1 { font-size: 36px; margin: 0 0 12px 0; color: #ffffff; }
+    p { max-width: 540px; line-height: 1.6; color: #94a3b8; font-size: 15px; margin-bottom: 30px; }
+    .cta-btn {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+      padding: 14px 32px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 800;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);
+      transition: transform 0.2s;
+    }
+    .cta-btn:hover { transform: scale(1.05); }
+    .features {
+      display: flex;
+      gap: 24px;
+      margin-top: 50px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .card {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      width: 180px;
+      font-size: 13px;
+    }
+    .card-icon { font-size: 24px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="badge">SOTA ALPINE SIMULATOR</div>
+  <h1>Drop In to the Backcountry</h1>
+  <p>Experience the world's most authentic procedural 3D snowboarding engine with zero external textures, real-time ceramic edge beveling, and Web Audio acoustics.</p>
+  <a href="/" class="cta-btn">LAUNCH MOUNTAIN FREERIDE</a>
+
+  <div class="features">
+    <div class="card">
+      <div class="card-icon">🚡</div>
+      <strong>Tyrolean Zipline</strong>
+      <p style="font-size:11px; margin-top:4px;">Gorge canopy traverse</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">♨️</div>
+      <strong>Volcanic Onsen</strong>
+      <p style="font-size:11px; margin-top:4px;">41.8°C thermal recovery</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🧊</div>
+      <strong>Sub-Glacial Cave</strong>
+      <p style="font-size:11px; margin-top:4px;">Low-friction sapphire ice</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🎈</div>
+      <strong>Weather Radiosonde</strong>
+      <p style="font-size:11px; margin-top:4px;">10,000m balloon telemetry</p>
+    </div>
+  </div>
+</body>
+</html>

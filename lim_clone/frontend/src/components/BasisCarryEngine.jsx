@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE, GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const BasisCarryEngine = () => {
+  const { addToast } = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [deployingId, setDeployingId] = useState(null);
@@ -8,7 +11,7 @@ const BasisCarryEngine = () => {
 
   const fetchCarry = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/basis-carry/scan');
+      const res = await fetch(`${PY_API_BASE}/api/basis-carry/scan`);
       const json = await res.json();
       setData(json);
     } catch (err) {
@@ -20,7 +23,7 @@ const BasisCarryEngine = () => {
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/basis-carry/orders');
+      const res = await fetch(`${GO_API_BASE}/api/basis-carry/orders`);
       const orders = await res.json();
       if (Array.isArray(orders)) {
         setActiveReceipts(orders);
@@ -40,7 +43,7 @@ const BasisCarryEngine = () => {
   const handleDeployCarry = async (opp) => {
     setDeployingId(opp.id);
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/basis-carry/deploy', {
+      const res = await fetch(`${GO_API_BASE}/api/basis-carry/deploy`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -54,7 +57,7 @@ const BasisCarryEngine = () => {
       const receipt = await res.json();
       setActiveReceipts((prev) => [receipt, ...prev.slice(0, 15)]);
     } catch (err) {
-      alert('Basis carry deployment failed: ' + err.message);
+      addToast('Basis carry deployment failed: ' + err.message, 'error');
     } finally {
       setDeployingId(null);
     }

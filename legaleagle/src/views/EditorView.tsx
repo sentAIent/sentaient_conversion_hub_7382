@@ -15,7 +15,10 @@ interface EditorViewProps {
     handlePlayBriefing?: () => void;
     handleExportPdf?: () => void;
     handleExportWord?: () => void;
+    handleExportGoogleDocs?: () => void;
     handleExportMemo?: () => void;
+    handleOpenSignature?: () => void;
+    onTriggerCameraScan?: () => void;
     onAddAnnotation: (rec: Recommendation) => void;
     onClearDocument?: () => void;
 }
@@ -28,7 +31,10 @@ export const EditorView: React.FC<EditorViewProps> = ({
     handlePlayBriefing,
     handleExportPdf,
     handleExportWord,
+    handleExportGoogleDocs,
     handleExportMemo,
+    handleOpenSignature,
+    onTriggerCameraScan,
     onAddAnnotation,
     onClearDocument,
 }) => {
@@ -127,7 +133,10 @@ export const EditorView: React.FC<EditorViewProps> = ({
                 handlePlayBriefing={handlePlayBriefing}
                 handleExportPdf={handleExportPdf}
                 handleExportWord={handleExportWord}
+                handleExportGoogleDocs={handleExportGoogleDocs}
                 handleExportMemo={handleExportMemo}
+                handleOpenSignature={handleOpenSignature}
+                onTriggerCameraScan={onTriggerCameraScan}
                 onClearDocument={onClearDocument}
                 cases={cases}
                 isLimitExceeded={isLimitExceeded}

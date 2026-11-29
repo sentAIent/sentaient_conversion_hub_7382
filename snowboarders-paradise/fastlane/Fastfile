@@ -1,0 +1,62 @@
+# Fastfile for Snowboarders Paradise (iOS & Android Automation)
+default_platform(:ios)
+
+platform :ios do
+  desc "Push a new beta build to TestFlight"
+  lane :beta do
+    increment_build_number(xcodeproj: "ios/SnowboardersParadise.xcodeproj")
+    build_app(
+      workspace: "ios/SnowboardersParadise.xcworkspace",
+      scheme: "SnowboardersParadise",
+      clean: true,
+      export_method: "app-store"
+    )
+    upload_to_testflight(
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  desc "Deploy a new version to the App Store"
+  lane :release do
+    build_app(
+      workspace: "ios/SnowboardersParadise.xcworkspace",
+      scheme: "SnowboardersParadise",
+      export_method: "app-store"
+    )
+    upload_to_app_store(
+      force: true,
+      skip_metadata: false,
+      skip_screenshots: false
+    )
+  end
+end
+
+platform :android do
+  desc "Deploy Internal Track build to Google Play Console"
+  lane :internal do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+    upload_to_play_store(
+      track: "internal",
+      release_status: "draft",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab"
+    )
+  end
+
+  desc "Deploy Production build to Google Play Console"
+  lane :production do
+    gradle(
+      task: "bundle",
+      build_type: "Release",
+      project_dir: "android/"
+    )
+    upload_to_play_store(
+      track: "production",
+      release_status: "completed",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab"
+    )
+  end
+end

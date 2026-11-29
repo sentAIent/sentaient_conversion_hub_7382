@@ -109,6 +109,7 @@ export interface UserSettings {
     fuel_pipelines: boolean;
     water_aqueducts: boolean;
     strategic_facilities: boolean;
+    cyber_attacks: boolean;
     [key: string]: boolean | undefined;
   };
   basemap_mode?: 'street' | 'dark' | 'satellite';
@@ -192,6 +193,7 @@ const DEFAULT_SETTINGS: UserSettings = {
     fuel_pipelines: false,
     water_aqueducts: false,
     strategic_facilities: false,
+    cyber_attacks: true,
   },
   basemap_mode: 'street',
   satellite_provider: 'hd_arcgis',

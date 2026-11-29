@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { GO_API_BASE } from '../config/api';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
 
@@ -40,7 +41,7 @@ const PortfolioDashboard = () => {
       return;
     }
     try {
-      const res = await fetch('http://127.0.0.1:8080/api/trade', {
+      const res = await fetch(`${GO_API_BASE}/api/trade`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ symbol: orderSymbol.toUpperCase(), side, qty: orderQty })
@@ -48,7 +49,7 @@ const PortfolioDashboard = () => {
       if (res.ok) {
         setOrderStatus({ type: 'success', msg: `Successfully placed ${side} order for ${orderQty} ${orderSymbol.toUpperCase()}` });
         // Refresh positions
-        const posRes = await fetch('http://127.0.0.1:8080/api/portfolio/positions');
+        const posRes = await fetch(`${GO_API_BASE}/api/portfolio/positions`);
         const posData = await posRes.json();
         setPositions(posData || []);
         const total = (posData || []).reduce((acc, pos) => acc + (pos.qty * pos.currentPrice), 0);
@@ -70,7 +71,7 @@ const PortfolioDashboard = () => {
   useEffect(() => {
     const fetchPortfolio = async () => {
       try {
-        const posRes = await fetch('http://127.0.0.1:8080/api/portfolio/positions');
+        const posRes = await fetch(`${GO_API_BASE}/api/portfolio/positions`);
         const posData = await posRes.json();
         setPositions(posData || []);
 
@@ -92,7 +93,7 @@ const PortfolioDashboard = () => {
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const histRes = await fetch(`http://127.0.0.1:8080/api/portfolio/history?period=${timeframe}`);
+        const histRes = await fetch(`${GO_API_BASE}/api/portfolio/history?period=${timeframe}`);
         const histData = await histRes.json();
         
         const formattedHistory = (histData || []).map(pt => {

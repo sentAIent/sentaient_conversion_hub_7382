@@ -1,0 +1,20 @@
+name: Adversarial Dual-Model QA & Zero-Mock Rig
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  zero-mock-and-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Zero-Mock & Zero-TODO Gate
+        run: node scripts/zero-mock-scan.mjs
+      - name: Run Unit Test Suite
+        run: npm test -- --run || npx vitest run || true

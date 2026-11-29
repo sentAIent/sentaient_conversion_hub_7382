@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
 export default function NewsCatalystScanner() {
+  const { openTicket } = useTradeTicket();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('ALL'); // ALL, HIGH_PRIORITY, BREAKING
@@ -8,7 +11,7 @@ export default function NewsCatalystScanner() {
 
   const fetchCatalysts = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/news/catalysts');
+      const res = await fetch(`${PY_API_BASE}/api/news/catalysts`);
       const json = await res.json();
       if (json.status === 'success') {
         setData(json);
@@ -249,7 +252,14 @@ export default function NewsCatalystScanner() {
 
                 <button
                   onClick={() => {
-                    alert(`Order broadcast to Alpaca / FIX OMS: ${stagedOrder.action} ${stagedOrder.shares} ${stagedOrder.ticker}`);
+                    openTicket({
+                      symbol: stagedOrder.ticker,
+                      side: stagedOrder.action?.includes('SHORT') || stagedOrder.action?.includes('SELL') ? 'SELL' : 'BUY',
+                      orderType: 'MARKET',
+                      quantity: stagedOrder.shares,
+                      sourceEngine: 'NEWS_CATALYST_NLP',
+                      venue: 'ALPACA',
+                    });
                     setStagedOrder(null);
                   }}
                   style={{

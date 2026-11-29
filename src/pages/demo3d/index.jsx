@@ -5,6 +5,10 @@ import Scene3D from './components/Scene3D';
 import { goToStation } from './navigation/WaypointNavigator';
 import { useAutoTour } from './navigation/useAutoTour';
 import FeedbackModal from '../../components/analytics/FeedbackModal';
+import AskMayaConcierge, { PassportModal } from '../../components/ecosystem/AskMayaConcierge';
+import EcosystemDirectoryModal from '../../components/ecosystem/EcosystemDirectoryModal';
+import MiniSandboxDrawer from '../../components/ecosystem/MiniSandboxDrawer';
+import { usePassport } from '../../context/PassportContext';
 
 const ReturnToHubButton = () => {
   const [visible, setVisible] = useState(false);
@@ -95,11 +99,37 @@ const ReturnToHubButton = () => {
 };
 
 const Demo3DHome = () => {
+  const { passport } = usePassport();
+  const [mayaOpen, setMayaOpen] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [sandboxApp, setSandboxApp] = useState(null);
+
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
     window.scrollTo(0, 0);
+
+    window._openEcosystemSandbox = (worldName) => {
+      if (worldName && String(worldName).toLowerCase() !== 'cloveh2o') {
+        setSandboxApp(worldName);
+      }
+    };
+    window._openEcosystemDirectory = () => setDirectoryOpen(true);
+
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setDirectoryOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      delete window._openEcosystemSandbox;
+      delete window._openEcosystemDirectory;
+    };
   }, []);
 
   return (
@@ -126,11 +156,57 @@ const Demo3DHome = () => {
         <Scene3D />
       </div>
 
+      {/* Ecosystem Command Dock: Ask Maya, App Directory (Cmd+K), Universal Passport */}
+      <div className="fixed top-[52px] left-2.5 sm:top-[66px] sm:left-4 lg:top-3.5 lg:left-48 z-[75] flex items-center gap-1.5">
+        <button
+          onClick={() => setMayaOpen(true)}
+          className="px-2.5 py-1 rounded-full bg-indigo-950/85 hover:bg-indigo-900/90 border border-indigo-400/50 text-indigo-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
+          title="Ask Maya AI Concierge"
+        >
+          ✦ MAYA
+        </button>
+        <button
+          onClick={() => setDirectoryOpen(true)}
+          className="px-2.5 py-1 rounded-full bg-slate-900/85 hover:bg-slate-800/95 border border-sky-400/45 text-sky-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
+          title="Browse all active platforms (Cmd+K)"
+        >
+          APPS ⌘K
+        </button>
+        <button
+          onClick={() => setPassportOpen(true)}
+          className="px-2.5 py-1 rounded-full bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/45 text-emerald-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
+          title="sentAIent Universal Passport & Shared Credits"
+        >
+          {passport.credits} CR
+        </button>
+      </div>
+
       {/* Interactive User Feedback Widget */}
       <FeedbackModal
         currentApp="3D Space Experience"
         enableAutoPrompt={false}
         triggerClassName="fixed top-[92px] right-2.5 sm:top-[104px] sm:right-4 lg:top-[76px] lg:right-5 z-[80] flex items-center gap-2"
+      />
+
+      {/* Ecosystem Overlays */}
+      <AskMayaConcierge
+        isOpen={mayaOpen}
+        onClose={() => setMayaOpen(false)}
+        onOpenSandbox={(appId) => setSandboxApp(appId)}
+      />
+      <EcosystemDirectoryModal
+        isOpen={directoryOpen}
+        onClose={() => setDirectoryOpen(false)}
+        onOpenSandbox={(appId) => setSandboxApp(appId)}
+      />
+      <MiniSandboxDrawer
+        appNameOrId={sandboxApp}
+        isOpen={Boolean(sandboxApp)}
+        onClose={() => setSandboxApp(null)}
+      />
+      <PassportModal
+        isOpen={passportOpen}
+        onClose={() => setPassportOpen(false)}
       />
     </div>
   );

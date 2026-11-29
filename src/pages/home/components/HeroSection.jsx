@@ -172,6 +172,7 @@ const HeroSection = () => {
             <div className="w-20 h-20 rounded-2xl bg-black/40 border border-white/10 backdrop-blur-md shadow-2xl flex items-center justify-center overflow-hidden">
               <img
                 src={slide.logo}
+                fetchPriority="high"
                 alt={`${slide.appName} logo`}
                 width={80}
                 height={80}

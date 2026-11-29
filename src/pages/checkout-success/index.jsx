@@ -4,10 +4,12 @@ import { Helmet } from 'react-helmet';
 import Icon from '../../components/AppIcon';
 import Button from '../../components/ui/Button';
 import Header from '../../components/ui/Header';
+import { verifyStripeSession } from '../../services/checkoutClient';
 
 const CheckoutSuccess = () => {
     const [searchParams] = useSearchParams();
     const [isVisible, setIsVisible] = useState(false);
+    const [verifiedReceipt, setVerifiedReceipt] = useState(null);
 
     // Get session_id from URL if using Stripe Sessions
     const sessionId = searchParams.get('session_id');
@@ -16,10 +18,10 @@ const CheckoutSuccess = () => {
         setIsVisible(true);
         window.scrollTo(0, 0);
 
-        // You could verify the session with your backend here
-        // and update order status, send confirmation email, etc.
         if (sessionId) {
-            console.log('Payment successful! Session:', sessionId);
+            verifyStripeSession(sessionId).then((receipt) => {
+                if (receipt?.verified) setVerifiedReceipt(receipt);
+            });
         }
     }, [sessionId]);
 
@@ -49,6 +51,21 @@ const CheckoutSuccess = () => {
                         <p className="text-xl text-muted-foreground mb-8">
                             Thank you for your purchase! We're excited to work with you on your AI transformation journey.
                         </p>
+
+                        {verifiedReceipt && (
+                            <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 mb-8 text-sm text-left space-y-1">
+                                <div className="font-bold text-emerald-400">Verified Stripe Receipt</div>
+                                <div className="text-foreground">Item: <strong>{verifiedReceipt.productName}</strong></div>
+                                {verifiedReceipt.amountTotalDollars !== null && (
+                                    <div className="text-foreground">
+                                        Amount Paid: <strong>${verifiedReceipt.amountTotalDollars.toFixed(2)} {verifiedReceipt.currency}</strong> ({verifiedReceipt.paymentStatus})
+                                    </div>
+                                )}
+                                {verifiedReceipt.customerEmail && (
+                                    <div className="text-muted-foreground">Receipt sent to: {verifiedReceipt.customerEmail}</div>
+                                )}
+                            </div>
+                        )}
 
                         {/* Next Steps */}
                         <div className="bg-card border border-border rounded-xl p-8 mb-8 text-left">

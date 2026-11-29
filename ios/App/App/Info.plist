@@ -58,5 +58,7 @@
 	<string>This app requires FaceID to authenticate and unlock your secure local agent vault.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>This app requires local network access to communicate with your local machine learning bridge.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

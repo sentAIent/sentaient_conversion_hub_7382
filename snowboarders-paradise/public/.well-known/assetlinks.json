@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sentaient.snowboardersparadise",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:CD:AB:4B:B1:38:52:19:D4:58:69:64:1B:54:19:43:08:95:C0:02:18:CE:6F:4C:AB:05:8B:79:32:04"
+      ]
+    }
+  }
+]

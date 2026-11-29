@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const TaxLossHarvesting = () => {
   const [data, setData] = useState(null);
@@ -8,7 +9,7 @@ const TaxLossHarvesting = () => {
   const fetchLots = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/tax/harvest-opportunities');
+      const res = await fetch(`${PY_API_BASE}/api/tax/harvest-opportunities`);
       const json = await res.json();
       setData(json);
     } catch (err) {

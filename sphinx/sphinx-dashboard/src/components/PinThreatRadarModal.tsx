@@ -350,7 +350,11 @@ export function PinThreatRadarModal({
                                     isChecked ? 'bg-emerald-950/20 text-gray-400 line-through' : 'hover:bg-white/5 text-gray-200'
                                   }`}
                                 >
-                                  <button type="button" className="mt-0.5 text-cyan-400 shrink-0">
+                                  <button 
+                                    type="button" 
+                                    onClick={(e) => { e.stopPropagation(); toggleProtocol(key); }}
+                                    className="mt-0.5 text-cyan-400 shrink-0"
+                                  >
                                     {isChecked ? <CheckSquare size={14} className="text-emerald-400" /> : <Square size={14} />}
                                   </button>
                                   <span className="text-xs leading-relaxed">

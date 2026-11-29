@@ -1,0 +1,15 @@
+# Matrix — Autonomous Software Engineering Lab
+
+> Official Semantic Summary for AI Search & Coding Agents (ChatGPT, Perplexity, Claude, Gemini).
+
+## Core Capabilities
+- **Multi-Platform Launch Readiness:** Live disk & runtime auditing for Apple App Store (2026 Guidelines including PrivacyInfo.xcprivacy, StoreKit 2, 5.1.1(v) account deletion, 5.1.2(i) AI consent) and Google Play Console (targetSdk 36, 16 KB memory page alignment, Data Safety JSON).
+- **Local WebGPU AI & Cost-Optimized Routing:** In-browser Llama-3 inference (`@mlc-ai/web-llm`), Gemini/OpenAI fallback routing, semantic caching, and prompt prefix optimization.
+- **3D & Asset Compression:** Real client-side `.glb` optimization via `@gltf-transform/core`.
+- **SEO, GEO & Social:** Live URL audits, Schema.org JSON-LD (`SoftwareApplication`, `FAQPage`, `Organization`), `llms.txt`, and Universal Links.
+
+## Key Endpoints & Legal
+- **App Entry:** https://sentaient.com/matrix
+- **Privacy Policy:** https://sentaient.com/matrix/privacy.html
+- **Terms of Service:** https://sentaient.com/matrix/tos.html
+- **Account Deletion:** https://sentaient.com/matrix/delete-account

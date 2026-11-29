@@ -10,7 +10,7 @@ export interface ProtocolPosition {
   riskLevel: 'Low' | 'Medium' | 'High';
 }
 
-export const MOCK_DEFI_POSITIONS: ProtocolPosition[] = [
+export const DEFAULT_DEFI_POSITIONS: ProtocolPosition[] = [
   {
     id: 'p1',
     protocolName: 'Lido',

@@ -154,13 +154,14 @@ const HTMLStations = () => {
   const tagsRef = useRef();
   const enterAppBtnRef = useRef();
   const comingSoonRef = useRef();
+  const tryLiveBtnRef = useRef();
   
   // Keep track of the currently active world to avoid redundant DOM updates
   const activeWorldRef = useRef(null);
 
   useWaypointControls(scroll);
 
-  // Clean up any stale or orphaned duplicate portals from previous renders/HMR
+  // Clean up any stale or orphaned duplicate portals from previous renders/HMR & re-apply card layout on resize/rotate
   useEffect(() => {
     const existingPortals = document.querySelectorAll('.demo3d-portal-root');
     if (existingPortals.length > 1) {
@@ -168,6 +169,9 @@ const HTMLStations = () => {
         existingPortals[i].remove();
       }
     }
+    const handleResize = () => { activeWorldRef.current = null; };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   useFrame(() => {
@@ -397,6 +401,11 @@ const HTMLStations = () => {
                 if (cardRef.current) {
                   cardRef.current.style.borderTop = `2px solid ${world.color || '#38bdf8'}`;
                   cardRef.current.style.boxShadow = `0 24px 60px rgba(0, 0, 0, 0.9), 0 0 35px ${world.color || '#38bdf8'}22`;
+                }
+
+                if (tryLiveBtnRef.current) {
+                  tryLiveBtnRef.current.style.display = world.name === 'CloveH2O' ? 'none' : 'inline-flex';
+                  tryLiveBtnRef.current.style.padding = (isPhone || isTablet) ? '6px 10px' : '8px 12px';
                 }
 
                 // Update Enter App Button or Coming Soon Badge
@@ -679,6 +688,40 @@ const HTMLStations = () => {
               <span>COMING SOON</span>
             </div>
 
+            {/* 10-Second Interactive Sandbox Trigger */}
+            <button
+              ref={tryLiveBtnRef}
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (activeWorldRef.current && window._openEcosystemSandbox) {
+                  window._openEcosystemSandbox(activeWorldRef.current);
+                }
+              }}
+              style={{
+                width: '100%',
+                padding: '7px 10px',
+                borderRadius: '8px',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: 'rgba(56, 189, 248, 0.14)',
+                color: '#7dd3fc',
+                fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+                fontSize: '10.5px',
+                fontWeight: 800,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                boxSizing: 'border-box'
+              }}
+            >
+              <span>⚡ TRY LIVE SANDBOX</span>
+            </button>
+
             {/* Auto Tour Progression Bar: Back Button + Continue Button + Seconds Adjuster */}
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', width: '100%', gap: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', width: '100%', gap: '5px', minWidth: 0 }}>
@@ -950,8 +993,11 @@ const HTMLStations = () => {
           zIndex: 90,
           display: 'flex',
           alignItems: 'center',
-          gap: '10px',
-          padding: '6px 14px 6px 16px',
+          justifyContent: 'center',
+          gap: '8px',
+          maxWidth: 'calc(100vw - 16px)',
+          padding: '6px 12px',
+          whiteSpace: 'nowrap',
           borderRadius: '9999px',
           background: 'linear-gradient(135deg, rgba(8, 14, 28, 0.92) 0%, rgba(3, 7, 18, 0.97) 100%)',
           backdropFilter: 'blur(24px) saturate(190%)',
@@ -1069,8 +1115,7 @@ const Scene3D = () => {
     <>
     <Canvas 
       camera={{ fov: 55, near: 2, far: 25000, position: [0, 0, 100] }}
-      dpr={[1, 1.5]} 
-      performance={{ min: 0.5 }} 
+      dpr={[1, 2.5]} 
       gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
     >
       {/* Background color removed for transparency */}

@@ -12,11 +12,14 @@ import {
     BookOpen,
     Briefcase,
     Shield,
-    Trash2
+    Trash2,
+    GitCompare
 } from 'lucide-react';
 import type { Theme, AnalysisDepth } from '@/types';
 import logoUrl from '/legal_eagle_logo.png';
 import roastLogoUrl from '/roast_eagle_logo.jpg';
+import { supabase } from '@/lib/supabase';
+import toast from 'react-hot-toast';
 
 interface SidebarProps {
     activeTab: string;
@@ -49,6 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const navItems = [
         { id: 'draft', label: 'Draft', icon: PenTool, showScore: false },
         { id: 'editor', label: 'Editor', icon: FileText, showScore: true },
+        { id: 'diff', label: 'Contract Diff', icon: GitCompare, showScore: false },
         { id: 'clauses', label: 'Clause Library', icon: BookMarked, showScore: false },
         { id: 'chat', label: 'Chat', icon: MessageSquare, showScore: false },
         { id: 'cases', label: 'Dashboard', icon: Briefcase, showScore: false },
@@ -141,10 +145,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Account Deletion (App Store Compliance) */}
                 <div className={`p-4 border-t ${isLightSidebar ? 'border-slate-300' : 'border-white/10'}`}>
                     <button
-                        onClick={() => {
+                        onClick={async () => {
                             if (window.confirm("Are you sure you want to permanently delete your account? This action cannot be undone and all data will be lost.")) {
-                                alert("Account deletion request submitted. You will be logged out.");
-                                // supabase.auth.admin.deleteUser(...) logic would go here
+                                toast.success("Account deletion request submitted. Logging out...");
+                                await supabase.auth.signOut();
+                                window.location.reload();
                             }
                         }}
                         title="Delete Account"

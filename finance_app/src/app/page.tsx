@@ -6,6 +6,10 @@ import { ArrowUpRight, ArrowDownRight, DollarSign, Wallet, TrendingUp, CreditCar
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { FinancialHealthScore } from '@/components/FinancialHealthScore';
+import CashFlowWidget from '@/components/CashFlowWidget';
+import InteractiveSimulator from '@/components/InteractiveSimulator';
+import Treasury3DTopology from '@/components/Treasury3DTopology';
 
 const CASH_FLOW_DATA = [
   { month: 'Jan', income: 4000, expenses: 2400 },
@@ -137,6 +141,22 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* Financial Health & Run-Rate Projections */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-1">
+          <FinancialHealthScore />
+        </div>
+        <div className="lg:col-span-2">
+          <CashFlowWidget currentBalance={124500} monthlyRunRate={12450} />
+        </div>
+      </div>
+
+      {/* 3D WebGL Treasury Topology */}
+      <Treasury3DTopology />
+
+      {/* Interactive Capital & Tax Simulator */}
+      <InteractiveSimulator />
     </div>
   );
 }

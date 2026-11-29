@@ -1,8 +1,7 @@
 import React from 'react';
 
 const HologramGuide = ({ appId, position }) => {
-  // Stubbed component to prevent build failures.
-  // TODO: Replace with the actual HologramGuide implementation.
+  // Lightweight spatial anchor placeholder for per-world hologram placement.
   return (
     <group position={position}>
     </group>

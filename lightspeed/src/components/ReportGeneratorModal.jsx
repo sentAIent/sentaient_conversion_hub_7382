@@ -1,7 +1,5 @@
 import React, { useState, useRef } from 'react';
 import { FileText, Download } from 'lucide-react';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function ReportGeneratorModal({ onClose }) {
@@ -27,15 +25,18 @@ export default function ReportGeneratorModal({ onClose }) {
   const handleDownload = async () => {
     if (!reportRef.current) return;
     
-    // Hide UI elements during print
-    const canvas = await html2canvas(reportRef.current, { scale: 2 });
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`LightSpeed_${reportType}_Report.pdf`);
+    if (window.html2canvas && window.jspdf) {
+      const canvas = await window.html2canvas(reportRef.current, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`LightSpeed_${reportType}_Report.pdf`);
+    } else {
+      window.print();
+    }
   };
 
   return (

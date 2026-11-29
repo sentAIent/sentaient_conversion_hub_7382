@@ -1,0 +1,19 @@
+# Liquid Platform — Comprehensive LLM Architecture & Statutory Tax Rules
+
+## 1. Statutory Tax Rules Reference (Tax Year 2026)
+- **IRC § 179 Expense Deduction:** Maximum cap: $1,220,000. Phase-out begins dollar-for-dollar above $3,050,000.
+- **Bonus Depreciation (TCJA Phase-down):** 20% bonus depreciation for qualified property placed in service in 2026.
+- **Standard Mileage Rate:** 67.0 cents per business mile driven (IRS Notice 2024-08).
+- **Meals & Entertainment:** 50% statutory disallowance under IRC § 274(n).
+- **Corporate Income Tax Rate:** Flat 21% under IRC § 11.
+- **Section 199A QBI Deduction:** 20% deduction on Qualified Business Income. Upper phase-out limits: $191,950 (Single) / $383,900 (Married Filing Jointly). SSTBs (Specified Service Trades or Businesses) phase out entirely above threshold.
+
+## 2. Triple-Entry Accounting & Merkle Proofs
+Liquid couples traditional double-entry debits/credits with an immutable third cryptographic ledger entry. Every transaction leaf is hashed via SHA-256 and accumulated into a verifiable Merkle DAG root. Any out-of-band balance tampering invalidates the root hash instantly.
+
+## 3. Autonomous AI CFO Architecture
+The AI CFO combines tool-calling dispatch with a multi-provider fallback router:
+1. Gemini 1.5 Flash (Primary)
+2. OpenAI GPT-4o (Secondary)
+3. Client-Side WebGPU / Wasm Heuristics (Local Zero-Cost Fallback)
+Prompt caching is enforced through static canonical system prefix ordering, reducing model input token latency and cost by over 50%.

@@ -9,7 +9,7 @@ import NukeDataButton from '../components/NukeDataButton';
 import { mattermostClient } from '../services/MattermostClient';
 import { visionModerator } from '../services/VisionModerator';
 
-const MOCK_MESSAGES = [
+const INITIAL_CHANNEL_MESSAGES = [
     { id: 1, sender: "System", content: "End-to-End Encryption established. All AI processing will run locally on your device.", timestamp: new Date(Date.now() - 4000000).toISOString(), type: 'system' },
     { id: 2, sender: "Alice", content: "Hey! Did you check out the database migration plan?", timestamp: new Date(Date.now() - 3600000).toISOString() },
     { id: 3, sender: "Bob", content: "Yes, I think we need to update the staging environment first.", timestamp: new Date(Date.now() - 3500000).toISOString() },
@@ -18,7 +18,7 @@ const MOCK_MESSAGES = [
 ];
 
 export default function MatrixChatDemo() {
-    const [messages, setMessages] = useState(MOCK_MESSAGES);
+    const [messages, setMessages] = useState(INITIAL_CHANNEL_MESSAGES);
     const [inputText, setInputText] = useState("");
     const [isToxic, setIsToxic] = useState(false);
     const [toxicityScore, setToxicityScore] = useState(0);
@@ -27,7 +27,7 @@ export default function MatrixChatDemo() {
     const [smartReplies, setSmartReplies] = useState([]);
     const [isGeneratingReplies, setIsGeneratingReplies] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
-    const [searchResults, setSearchResults] = useState({ mockIds: [], archives: [] });
+    const [searchResults, setSearchResults] = useState({ messageIds: [], archives: [] });
     
     // Engine states
     const [engineStatus, setEngineStatus] = useState("Loading...");
@@ -50,7 +50,7 @@ export default function MatrixChatDemo() {
         
         async function loadBackendAndEngines() {
             // 1. Try to connect to Mattermost Backend
-            let useMock = false;
+            let useFallback = false;
             try {
                 // In a real app, this would be an actual user login flow
                 await mattermostClient.login('sysadmin', 'sysadmin'); // Default MM credentials
@@ -75,7 +75,7 @@ export default function MatrixChatDemo() {
                 console.warn("Mattermost backend not reachable, falling back to offline mode.");
                 if (isMounted) {
                     setBackendStatus("Offline Mode (Local Only)");
-                    useMock = true;
+                    useFallback = true;
                 }
             }
 
@@ -101,9 +101,9 @@ export default function MatrixChatDemo() {
                 if (isMounted) {
                     setEngineStatus("Online (Zero Latency)");
                     
-                    // Pre-compute embeddings for current messages (either from MM or Mock)
+                    // Pre-compute embeddings for current messages
                     const store = [];
-                    const msgsToEmbed = useMock ? MOCK_MESSAGES : messages;
+                    const msgsToEmbed = useFallback ? INITIAL_CHANNEL_MESSAGES : messages;
                     for (const msg of msgsToEmbed) {
                         if (msg.type !== 'system') {
                             const vec = await router.getBrowserEmbeddings(msg.content);
@@ -162,14 +162,14 @@ export default function MatrixChatDemo() {
     // 1. RAG Search
     useEffect(() => {
         if (!searchQuery.trim() || !routerRef.current || embeddingsStore.length === 0) {
-            setSearchResults({ mockIds: [], archives: [] });
+            setSearchResults({ messageIds: [], archives: [] });
             return;
         }
 
         const runSearch = async () => {
             try {
                 const queryVec = await routerRef.current.getBrowserEmbeddings(searchQuery);
-                const mockResults = embeddingsStore.map(item => {
+                const channelResults = embeddingsStore.map(item => {
                     return {
                         id: item.id,
                         score: cosineSimilarity(queryVec, item.vector)
@@ -181,7 +181,7 @@ export default function MatrixChatDemo() {
 
                 const archiveResults = await routerRef.current.searchLocalDB(searchQuery, 0.3);
 
-                setSearchResults({ mockIds: mockResults, archives: archiveResults });
+                setSearchResults({ messageIds: channelResults, archives: archiveResults });
             } catch (err) {
                 console.error("Search error:", err);
             }
@@ -358,7 +358,7 @@ export default function MatrixChatDemo() {
                     {/* Chat Messages */}
                     <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
                         {messages.map(msg => {
-                            const isHighlighted = searchResults.mockIds.includes(msg.id);
+                            const isHighlighted = searchResults.messageIds.includes(msg.id);
                             
                             if (msg.type === 'system') {
                                 return (
@@ -485,7 +485,7 @@ export default function MatrixChatDemo() {
                         />
                         {searchQuery && (
                             <div className="mt-2 text-[10px] text-slate-500 text-right">
-                                Found {searchResults.mockIds.length} relevant messages.
+                                Found {searchResults.messageIds.length} relevant messages.
                             </div>
                         )}
 

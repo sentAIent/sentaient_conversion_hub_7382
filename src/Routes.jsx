@@ -22,16 +22,19 @@ const ITravel = React.lazy(() => import('./pages/iTravel'));
 const ScenerySimulator = React.lazy(() => import('./components/ScenerySimulator'));
 const IntegrationsDemo = React.lazy(() => import('./components/IntegrationsDemo'));
 const PrivacyTerms = React.lazy(() => import('./pages/PrivacyTerms'));
+const AccountDeletion = React.lazy(() => import('./pages/AccountDeletion'));
 const Login = React.lazy(() => import('./pages/Login'));
 const Register = React.lazy(() => import('./pages/Register'));
 const HomeAlt = React.lazy(() => import('./pages/home-alt'));
 const AutopilotPrivacy = React.lazy(() => import('./pages/AutopilotPrivacy'));
 const AutopilotTerms = React.lazy(() => import('./pages/AutopilotTerms'));
 const ContangoOldPage = React.lazy(() => import('./pages/ContangoOldPage'));
-const AgentStudio = React.lazy(() => import('./pages/AgentStudio'));
+const AgentStudio = React.lazy(() => import('../matrix/src/pages/AgentStudio'));
 const AdminAnalyticsDashboard = React.lazy(() => import('./pages/analytics/AdminAnalyticsDashboard'));
 const SportsAnalytics = React.lazy(() => import('./pages/SportsAnalytics'));
 const MatrixChatDemo = React.lazy(() => import('./pages/MatrixChatDemo'));
+const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal'));
+const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -91,15 +94,20 @@ const ProjectRoutes = () => {
               
               {/* App Routes (Public for Marketing Phase) */}
               <Route path="/fantasyquant" element={<SportsAnalytics />} />
-              <Route path="/matrix" element={<MatrixChatDemo />} />
-              <Route path="/sentaient" element={<Navigate to="/agent-studio" replace />} />
+              <Route path="/matrix" element={<AgentStudio />} />
+              <Route path="/matrix-chat" element={<MatrixChatDemo />} />
+              <Route path="/sentaient" element={<Navigate to="/matrix" replace />} />
               <Route path="/maya" element={<MayaRedirect />} />
               <Route path="/maya/*" element={<MayaRedirect />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
               <Route path="/pyramid" element={<AdminAnalyticsDashboard />} />
+              <Route path="/pyramid/order" element={<PyramidOrderPortal />} />
+              <Route path="/pyramid-order" element={<PyramidOrderPortal />} />
+              <Route path="/interstellar" element={<Interstellar />} />
               {/* Legal Pages */}
               <Route path="/autopilot/privacy" element={<AutopilotPrivacy />} />
               <Route path="/autopilot/terms" element={<AutopilotTerms />} />
+              <Route path="/account-deletion" element={<AccountDeletion />} />
 
               <Route path="/portfolio" element={<Navigate to="/landing" replace />} />
               <Route path="*" element={<NotFound />} />

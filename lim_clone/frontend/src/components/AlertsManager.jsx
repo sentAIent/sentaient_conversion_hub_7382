@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const AlertsManager = ({ symbol, currentPrice, alerts, setAlerts }) => {
   const [activeTab, setActiveTab] = useState('price_alerts'); // 'price_alerts', 'webhooks'
@@ -18,7 +19,7 @@ const AlertsManager = ({ symbol, currentPrice, alerts, setAlerts }) => {
 
   const fetchAlertsConfig = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/alerts/config');
+      const res = await fetch(`${PY_API_BASE}/api/alerts/config`);
       const data = await res.json();
       if (data.discord_webhook_url) setDiscordWebhookUrl(data.discord_webhook_url);
       if (data.telegram_bot_token) setTelegramBotToken(data.telegram_bot_token);
@@ -32,7 +33,7 @@ const AlertsManager = ({ symbol, currentPrice, alerts, setAlerts }) => {
     e.preventDefault();
     setSaveStatus('Saving...');
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/alerts/configure', {
+      const res = await fetch(`${PY_API_BASE}/api/alerts/configure`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -57,7 +58,7 @@ const AlertsManager = ({ symbol, currentPrice, alerts, setAlerts }) => {
   const handleSendTestAlert = async (channel) => {
     setTestStatus(`Testing ${channel}...`);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/alerts/test-webhook', {
+      const res = await fetch(`${PY_API_BASE}/api/alerts/test-webhook`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,5 @@
-import React, { useRef, useMemo } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import React, { useRef, useMemo, useEffect } from 'react';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 // ============================================================================
@@ -33,9 +33,18 @@ export default function ToroidalSentaientCore({
   const particlesRef = useRef();
   const emblemRef = useRef();
 
-  // Load official high-res sentAIent emblem
+  // Load official high-res sentAIent emblem with crisp mobile filtering
+  const { gl } = useThree();
   const logoTex = useLoader(THREE.TextureLoader, '/sentaient_logo_final.png');
   logoTex.colorSpace = THREE.SRGBColorSpace;
+  useEffect(() => {
+    if (!logoTex) return;
+    logoTex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    logoTex.minFilter = THREE.LinearFilter;
+    logoTex.magFilter = THREE.LinearFilter;
+    logoTex.generateMipmaps = false;
+    logoTex.needsUpdate = true;
+  }, [logoTex, gl]);
 
   // Soft holographic backing glow texture for central emblem
   const glowTex = useMemo(() => {

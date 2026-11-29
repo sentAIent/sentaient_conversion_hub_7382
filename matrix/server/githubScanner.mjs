@@ -332,14 +332,14 @@ const SCANNABLE_FILE_GLOBS = [
   'icon-512*.png',
 ];
 
-const SPARSE_SPEC_VERSION = 3;
+const SPARSE_SPEC_VERSION = 4;
 const rawHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32 });
 
 const TREE_SKIP_SEGMENT_RE = /(^|\/)(dist|build|\.next|node_modules|testenv|venv|\.venv|__pycache__|fincept_analytics|FinceptTerminal_reference|tile_cache|Crucix|osiris|ruview|moneyprinterturbo|open-seo|openmontage|short-video-generator-AI|general-legal-mcp|contract-risk-auditor|tmp_awesome_llm_apps|allama-repo|\.agent|\.agents|\.claude|archive|scratch|react_backup|backups_perfect|public_html_backup|Pods|coverage|playwright-report|test-results|tmp_npm)(\/|$)/i;
 const TREE_SKIP_BACKUP_RE = /(_backup|BROKEN)/i;
 const TREE_SKIP_FILE_RE = /(^|\/)(out\.js|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb)$|\.(bundle|min\.js|min\.css|map)$/i;
 const TREE_TEXT_EXT_RE = /\.(js|jsx|ts|tsx|mjs|cjs|vue|svelte|json|html|css|scss|md|txt|yml|yaml|toml|xml|plist|xcprivacy|pbxproj|xcworkspacedata|gradle|kts|properties|pro|py|go|rs|swift|kt|java|sql|prisma|graphql|gql|sh|svg|ico|storekit|webmanifest)$/i;
-const TREE_EXACT_TEXT_RE = /(^|\/)(Fastfile|Appfile|Podfile|Dockerfile|_headers|_redirects|apple-app-site-association|\.eslintrc[^/]*|\.prettierrc[^/]*)$/i;
+const TREE_EXACT_TEXT_RE = /(^|\/)(Fastfile|Appfile|Podfile|Dockerfile|_headers|_redirects|apple-app-site-association|pre-commit|\.eslintrc[^/]*|\.prettierrc[^/]*|\.oxlintrc[^/]*)$/i;
 const TREE_ICON_STUB_RE = /(^|\/)(favicon[^/]*\.png|apple-touch-icon[^/]*\.png|og-[^/]*\.png|og_[^/]*\.png|icon-192[^/]*\.png|icon-512[^/]*\.png)$/i;
 
 function classifyTreePath(relPath, size = 0) {
@@ -437,10 +437,20 @@ async function syncViaGitHubTreeAndRaw({ owner, repo, remoteHeadSha, repoCacheDi
     toDownload.push({ relPath: item.path, fullDest });
   }
 
-  // Remove any tracked files deleted since previous commit
+  // Remove any tracked or stale files deleted since previous commit/clone
+  const pruneStack = Object.keys(prevBlobs).length > 0 ? null : [repoCacheDir];
   for (const oldPath of Object.keys(prevBlobs)) {
     if (!nextBlobs[oldPath]) {
       fs.rmSync(path.join(repoCacheDir, oldPath), { force: true });
+    }
+  }
+  while (pruneStack && pruneStack.length > 0) {
+    const dir = pruneStack.pop();
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === '.git' || ent.name === '.matrix-scan-meta.json') continue;
+      const fp = path.join(dir, ent.name);
+      if (ent.isDirectory()) pruneStack.push(fp);
+      else if (!nextBlobs[path.relative(repoCacheDir, fp).split(path.sep).join('/')]) fs.rmSync(fp, { force: true });
     }
   }
 
@@ -610,7 +620,7 @@ export async function syncGitHubRepoToCache(githubRepoSlug, branch = '', request
     for (const cand of candidates) {
       try {
         const refArg = branch || 'HEAD';
-        const { stdout } = await execFileAsync('git', ['ls-remote', cand.url, refArg], {
+        const { stdout } = await execFileAsync('git', ['-c', 'credential.helper=', 'ls-remote', cand.url, refArg], {
           env: gitEnv,
           maxBuffer: 8 * 1024 * 1024,
           timeout: 10000,

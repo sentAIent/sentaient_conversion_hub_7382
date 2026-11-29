@@ -1,8 +1,10 @@
 import React, { useState, useCallback } from 'react';
-import { LogIn, LogOut, User as UserIcon, Palette, ShieldCheck, Flame } from 'lucide-react';
+import { LogIn, LogOut, User as UserIcon, Palette, ShieldCheck, Flame, Globe } from 'lucide-react';
 import type { Theme } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { ThemeGalleryModal } from '@/components/features/ThemeGalleryModal';
+import { useJurisdictionStore, JURISDICTIONS, JurisdictionCode } from '@/store';
+
 
 interface TopHeaderProps {
     currentTheme: Theme;
@@ -22,6 +24,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     onOpenPricing
 }) => {
     const { user, signOut } = useAuth();
+    const { activeJurisdiction, setJurisdiction } = useJurisdictionStore();
     const [showThemeGallery, setShowThemeGallery] = useState(false);
     const [isToggling, setIsToggling] = useState(false);
 
@@ -64,7 +67,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     </div>
                 </button>
 
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-3">
+                    {/* Jurisdiction Selector Pill */}
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/10 bg-black/20 text-xs shadow-inner">
+                        <Globe className="w-4 h-4 text-blue-400 shrink-0" />
+                        <select
+                            value={activeJurisdiction}
+                            onChange={(e) => setJurisdiction(e.target.value as JurisdictionCode)}
+                            title="Governing Jurisdiction & Commercial Law Authority"
+                            aria-label="Governing Jurisdiction"
+                            className="bg-transparent text-xs font-bold outline-none cursor-pointer text-slate-200"
+                        >
+                            {Object.values(JURISDICTIONS).map((j) => (
+                                <option key={j.code} value={j.code} className="bg-slate-900 text-white">
+                                    {j.flag} {j.code} — {j.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     {/* Upgrade Button */}
                     <button
                         onClick={onOpenPricing}

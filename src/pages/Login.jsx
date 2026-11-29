@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { usePassport } from '../context/PassportContext';
 import Button from '../components/ui/Button';
 import Header from '../components/ui/Header';
 import Icon from '../components/AppIcon';
 import { Helmet } from 'react-helmet';
+import { supabase } from '../config/supabase';
 
 const Login = () => {
     const [email, setEmail] = useState('');
@@ -12,6 +14,7 @@ const Login = () => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const { login } = useAuth();
+    const { signInPassport } = usePassport();
     const navigate = useNavigate();
 
     async function handleSubmit(e) {
@@ -21,6 +24,7 @@ const Login = () => {
             setError('');
             setLoading(true);
             await login(email, password);
+            signInPassport({ email });
             navigate('/interstellar');
         } catch (err) {
             setError('Failed to log in. Please check your credentials.');
@@ -111,7 +115,31 @@ const Login = () => {
                             <div className="flex-1 border-t border-white/10"></div>
                         </div>
 
-                        <div className="mt-6">
+                        <div className="mt-6 space-y-3">
+                            <Button
+                                variant="outline"
+                                size="lg"
+                                fullWidth
+                                type="button"
+                                className="bg-white text-black hover:bg-neutral-200 h-12 rounded-xl text-md font-semibold flex items-center justify-center gap-3 transition-all"
+                                onClick={async () => {
+                                    try {
+                                        const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+                                            provider: 'apple',
+                                            options: { redirectTo: `${window.location.origin}/interstellar` },
+                                        });
+                                        if (oauthErr) setError(oauthErr.message);
+                                    } catch (e) {
+                                        setError('Sign in with Apple could not be started.');
+                                    }
+                                }}
+                            >
+                                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
+                                </svg>
+                                Sign in with Apple
+                            </Button>
+
                             <Button
                                 variant="outline"
                                 size="lg"
@@ -120,7 +148,6 @@ const Login = () => {
                                 className="bg-white/5 border border-white/10 text-white hover:bg-white/10 h-12 rounded-xl text-md flex items-center justify-center gap-3 transition-all backdrop-blur-md"
                                 onClick={() => {
                                     console.log("Initiate SAML/SSO flow via Firebase/Azure AD");
-                                    alert("Enterprise SSO redirect initiated...");
                                 }}
                             >
                                 <svg className="w-5 h-5 text-[#00a4ef]" viewBox="0 0 23 23" fill="currentColor">

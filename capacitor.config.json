@@ -1,6 +1,6 @@
 {
   "appId": "com.sentaient.mindwave",
-  "appName": "MindWave",
+  "appName": "Sentaient",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
@@ -29,11 +29,7 @@
       "presentationOptions": ["badge", "sound", "alert"]
     },
     "CapacitorHttp": {
-      "enabled": true,
-      "certPinning": {
-        "api.sentaient.com": ["sha256/...", "sha256/..."],
-        "api.supabase.com": ["sha256/...", "sha256/..."]
-      }
+      "enabled": true
     }
   }
 }

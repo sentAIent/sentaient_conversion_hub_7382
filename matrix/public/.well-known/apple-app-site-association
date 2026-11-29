@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "SENTAIENT.com.sentaient.matrix",
+        "paths": ["/matrix/*", "/studio/*", "/delete-account"]
+      }
+    ]
+  }
+}

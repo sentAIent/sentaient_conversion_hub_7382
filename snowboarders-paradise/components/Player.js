@@ -4,6 +4,10 @@ import { useGLTF, useAnimations, useKeyboardControls, Html } from '@react-three/
 import * as THREE from 'three';
 import { getTerrainHeight, getTerrainNormal } from './Terrain';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
+import { soundEngine } from './SoundEngine';
+import { getNearestRail } from './Rails';
+import { getBoardConfig, getActiveBoardId, SnowboardModel } from './BoardQuiver';
+import { recordSkierKO } from './GameModeManager';
 
 export function Player() {
   const bodyRef = useRef();
@@ -67,14 +71,129 @@ export function Player() {
     }
   }, [actions]);
 
+  // Sync outerwear jacket tint from Pro Closet
+  useEffect(() => {
+    const applyOuterwear = () => {
+      if (typeof window !== 'undefined' && window.playerOuterwearColor && scene) {
+        scene.traverse((child) => {
+          if (child.isMesh && child.material && child.material.color) {
+            child.material = child.material.clone();
+            child.material.color.set(window.playerOuterwearColor);
+          }
+        });
+      }
+    };
+    applyOuterwear();
+    window.addEventListener('outerwearChanged', applyOuterwear);
+    return () => window.removeEventListener('outerwearChanged', applyOuterwear);
+  }, [scene]);
+
   useFrame((state, delta) => {
     if (!bodyRef.current || !modelRef.current) return;
     
     // Cap delta to prevent massive physics explosions on tab switch
     const dt = Math.min(delta, 0.1);
 
-    const { left, right, forward, backward, jump, melee, throwProjectile } = getKeys();
+    // If player is driving / mounted on a snowmobile, follow snowmobile and hide foot board
+    if (typeof window !== 'undefined' && window.playerRidingSnowmobile && window.mountedSnowmobilePos) {
+      if (boardGroupRef.current) boardGroupRef.current.visible = false;
+      currentPos.set(window.mountedSnowmobilePos.x, window.mountedSnowmobilePos.y + 0.6, window.mountedSnowmobilePos.z);
+      stateRef.current.rotationY = window.mountedSnowmobileRot || 0;
+      modelRef.current.rotation.y = stateRef.current.rotationY;
+      bodyRef.current.setNextKinematicTranslation(currentPos);
+      
+      const dist = 7.5;
+      const height = 3.2;
+      idealCamPos.set(
+        currentPos.x - Math.sin(stateRef.current.rotationY) * dist,
+        currentPos.y + height,
+        currentPos.z - Math.cos(stateRef.current.rotationY) * dist
+      );
+      lookAtPos.set(currentPos.x, currentPos.y + 1.2, currentPos.z);
+      state.camera.position.lerp(idealCamPos, dt * 6);
+      state.camera.lookAt(lookAtPos);
+      return;
+    } else {
+      if (boardGroupRef.current) boardGroupRef.current.visible = true;
+    }
+
+    // If player is riding inside a resort gondola cabin
+    if (typeof window !== 'undefined' && window.playerRidingGondola && window.mountedGondolaPos) {
+      currentPos.set(window.mountedGondolaPos.x, window.mountedGondolaPos.y, window.mountedGondolaPos.z);
+      stateRef.current.rotationY = Math.PI;
+      modelRef.current.rotation.y = stateRef.current.rotationY;
+      bodyRef.current.setNextKinematicTranslation(currentPos);
+      if (boardGroupRef.current) boardGroupRef.current.visible = true;
+
+      // Panoramic tourist camera tracking
+      idealCamPos.set(currentPos.x - 3.5, currentPos.y + 2.0, currentPos.z + 5.5);
+      lookAtPos.set(currentPos.x, currentPos.y + 0.5, currentPos.z - 20);
+      state.camera.position.lerp(idealCamPos, dt * 4);
+      state.camera.lookAt(lookAtPos);
+      return;
+    }
+
+    // If player is driving a PistenBully 600 Heavy Snowcat Groomer
+    if (typeof window !== 'undefined' && window.playerRidingSnowcat && window.mountedSnowcatPos) {
+      if (boardGroupRef.current) boardGroupRef.current.visible = false;
+      currentPos.set(window.mountedSnowcatPos.x, window.mountedSnowcatPos.y + 1.2, window.mountedSnowcatPos.z);
+      stateRef.current.rotationY = window.mountedSnowcatRot || 0;
+      modelRef.current.rotation.y = stateRef.current.rotationY;
+      bodyRef.current.setNextKinematicTranslation(currentPos);
+
+      const dist = 9.5;
+      const height = 4.5;
+      idealCamPos.set(
+        currentPos.x - Math.sin(stateRef.current.rotationY) * dist,
+        currentPos.y + height,
+        currentPos.z - Math.cos(stateRef.current.rotationY) * dist
+      );
+      lookAtPos.set(currentPos.x, currentPos.y + 1.5, currentPos.z);
+      state.camera.position.lerp(idealCamPos, dt * 5);
+      state.camera.lookAt(lookAtPos);
+      return;
+    }
+
+    // If player is piloting Eurocopter B3 Helicopter
+    if (typeof window !== 'undefined' && window.playerPilotingHeli && window.mountedHeliPos) {
+      if (boardGroupRef.current) boardGroupRef.current.visible = false;
+      currentPos.set(window.mountedHeliPos.x, window.mountedHeliPos.y, window.mountedHeliPos.z);
+      stateRef.current.rotationY = window.playerCurrentRotY || 0;
+      modelRef.current.rotation.y = stateRef.current.rotationY;
+      bodyRef.current.setNextKinematicTranslation(currentPos);
+
+      // Trailing cockpit chase camera
+      const dist = 14.0;
+      const height = 4.0;
+      idealCamPos.set(
+        currentPos.x - Math.sin(stateRef.current.rotationY) * dist,
+        currentPos.y + height,
+        currentPos.z - Math.cos(stateRef.current.rotationY) * dist
+      );
+      lookAtPos.set(currentPos.x, currentPos.y + 0.5, currentPos.z + 5);
+      state.camera.position.lerp(idealCamPos, dt * 6);
+      state.camera.lookAt(lookAtPos);
+      return;
+    }
+
+    const rawKeys = getKeys();
+    const gp = (typeof window !== 'undefined' && window.gamepadState) ? window.gamepadState : {};
+    const left = Boolean(rawKeys.left || gp.left);
+    const right = Boolean(rawKeys.right || gp.right);
+    const forward = Boolean(rawKeys.forward || gp.forward);
+    const backward = Boolean(rawKeys.backward || gp.backward);
+    const jump = Boolean(rawKeys.jump || gp.jump);
+    const grab = Boolean(rawKeys.grab || gp.grab);
+    const melee = Boolean(rawKeys.melee || gp.melee);
+    const throwProjectile = Boolean(rawKeys.throwProjectile || gp.throwProjectile);
+    const nitro = Boolean(rawKeys.nitro || gp.nitro);
+    const { uber1, uber2, uber3 } = rawKeys;
     const st = stateRef.current;
+    const activeBoardId = (typeof window !== 'undefined' && window.activeBoardId) ? window.activeBoardId : getActiveBoardId();
+    const boardCfg = getBoardConfig(activeBoardId);
+    
+    // Smooth procedural board flex decay
+    st.boardFlex = THREE.MathUtils.lerp(st.boardFlex || 0, 0, dt * 6);
     
     // --- Physics State ---
     if (st.velocity === undefined) {
@@ -94,6 +213,8 @@ export function Player() {
     } else if (!jump && st.wasJumping && !st.isAirborne) {
         // Released jump! POP!
         st.isAirborne = true;
+        soundEngine.playPop();
+        st.boardFlex = -0.55; // Reverse flex on pop
         // Pop strength depends on charge (min 10, max 25)
         const popForce = 10 + (st.popCharge * 15);
         st.verticalVelocity = Math.max(st.verticalVelocity, 0) + popForce;
@@ -105,19 +226,105 @@ export function Player() {
 
     // --- Airborne vs Grounded Physics ---
     if (st.isAirborne) {
-        st.verticalVelocity -= 40 * dt; // Gravity
+        if (typeof window !== 'undefined' && window.isSpeedwingActive) {
+            st.verticalVelocity = THREE.MathUtils.lerp(st.verticalVelocity, -2.2, dt * 3.5);
+            const speedwingSpeed = 42.0;
+            const forwardX = Math.sin(st.rotationY) * speedwingSpeed;
+            const forwardZ = Math.cos(st.rotationY) * speedwingSpeed;
+            st.velocity.set(forwardX, 0, forwardZ);
+        } else if (typeof window !== 'undefined' && window.isWingsuitActive) {
+            st.verticalVelocity = THREE.MathUtils.lerp(st.verticalVelocity, -3.5, dt * 4.0);
+            const glideSpeed = 36.0;
+            const forwardX = Math.sin(st.rotationY) * glideSpeed;
+            const forwardZ = Math.cos(st.rotationY) * glideSpeed;
+            st.velocity.set(forwardX, 0, forwardZ);
+        } else {
+            st.verticalVelocity -= 40 * dt; // Gravity
+        }
         currentPos.y += st.verticalVelocity * dt;
 
         if (currentPos.y <= terrainY + 0.5) {
             // Landed
             st.isAirborne = false;
             currentPos.y = terrainY + 0.5;
-            if (st.trickMultiplier > 1) {
-                const finalCombo = st.trickMultiplier.toFixed(1);
-                setComboDisplay(`x${finalCombo} Landed!`);
-                if (comboTimeout.current) clearTimeout(comboTimeout.current);
-                comboTimeout.current = setTimeout(() => setComboDisplay(null), 2000);
+
+            // Landing Alignment Detection (The Stomp Mechanic)
+            const downhillX = -normal.x;
+            const downhillZ = -normal.z;
+            const downhillLen = Math.hypot(downhillX, downhillZ);
+            let headingError = 0;
+            if (downhillLen > 0.05) {
+                const normDx = downhillX / downhillLen;
+                const normDz = downhillZ / downhillLen;
+                const boardDx = Math.sin(st.rotationY);
+                const boardDz = Math.cos(st.rotationY);
+                const dot = Math.max(-1, Math.min(1, boardDx * normDx + boardDz * normDz));
+                const angleDeg = Math.acos(dot) * (180 / Math.PI);
+                headingError = Math.min(angleDeg, Math.abs(180 - angleDeg)); // Regular or Switch
             }
+
+            let normalizedFlip = st.flipX % (Math.PI * 2);
+            if (normalizedFlip > Math.PI) normalizedFlip -= Math.PI * 2;
+            if (normalizedFlip < -Math.PI) normalizedFlip += Math.PI * 2;
+            const flipError = Math.abs(normalizedFlip) * (180 / Math.PI);
+
+            const landingImpact = Math.min(2.0, Math.abs(st.verticalVelocity) / 25);
+            st.boardFlex = 0.65 * landingImpact; // Visual board bends up under impact
+            const hadAirTrick = (st.airPoints || 0) > 20 || st.trickMultiplier > 1.2 || (st.spinDeg || 0) > 90 || (st.flipDeg || 0) > 90;
+
+            if (headingError <= 22 && flipError <= 26 && hadAirTrick) {
+                // PERFECT STOMP!
+                st.trickMultiplier = (st.trickMultiplier || 1) * 1.5;
+                st.velocity.multiplyScalar(1.25);
+                soundEngine.playPerfectLanding();
+                soundEngine.playStomp(1.4 * landingImpact);
+                const trickPts = Math.round((st.airPoints || 120) * st.trickMultiplier);
+                if (typeof window !== 'undefined') {
+                    window.totalScore = (window.totalScore || 0) + trickPts;
+                    if (window.onTrickLanded) window.onTrickLanded(comboDisplay || "PERFECT STOMP", trickPts);
+                }
+                setComboDisplay(`🌟 PERFECT STOMP! +${trickPts} pts (x${st.trickMultiplier.toFixed(1)})`);
+                st.cameraShake = 0.35;
+            } else if (headingError <= 45 && flipError <= 42) {
+                // CLEAN LANDING
+                soundEngine.playStomp(1.0 * landingImpact);
+                soundEngine.triggerHaptic(landingImpact > 1.2 ? 'heavy' : 'medium', 160);
+                if (hadAirTrick) {
+                    const trickPts = Math.round((st.airPoints || 60) * st.trickMultiplier);
+                    if (typeof window !== 'undefined') {
+                        window.totalScore = (window.totalScore || 0) + trickPts;
+                        if (window.onTrickLanded) window.onTrickLanded(comboDisplay || "CLEAN AIR", trickPts);
+                    }
+                    setComboDisplay(`CLEAN LANDING! +${trickPts} pts (x${st.trickMultiplier.toFixed(1)})`);
+                }
+            } else if (hadAirTrick && (headingError > 45 || flipError > 42)) {
+                // EDGE CATCH / SKETCHY LANDING
+                st.trickMultiplier = 1.0;
+                st.velocity.multiplyScalar(0.35);
+                soundEngine.playEdgeCatch();
+                soundEngine.triggerHaptic('heavy', 240);
+                setComboDisplay(`⚠️ EDGE CATCH! Speed Lost`);
+                st.cameraShake = 0.5;
+                if (landingImpact > 1.8 && typeof window !== 'undefined' && window.triggerMedevac) {
+                    window.triggerMedevac();
+                }
+            } else {
+                soundEngine.playStomp(0.8 * landingImpact);
+                soundEngine.triggerHaptic('light', 80);
+                if (landingImpact > 1.8 && typeof window !== 'undefined' && window.triggerMedevac) {
+                    window.triggerMedevac();
+                }
+            }
+
+            if (comboTimeout.current) clearTimeout(comboTimeout.current);
+            comboTimeout.current = setTimeout(() => setComboDisplay(null), 2500);
+
+            // Reset trick tracking accumulators
+            st.airPoints = 0;
+            st.spinDeg = 0;
+            st.flipDeg = 0;
+            st.grabPose = null;
+            st.activeGrab = null;
             st.trickMultiplier = 1;
         }
     } else {
@@ -131,24 +338,130 @@ export function Player() {
         }
     }
 
+    // --- Rail & Fallen Log & Overhead Cable Grinding ---
+    const railHit = getNearestRail(currentPos.x, currentPos.y, currentPos.z, 3.8);
+    const cableHit = window.cableGrindHit;
+    const activeHit = railHit || cableHit;
+
+    if (activeHit && (st.isAirborne || Math.abs(currentPos.y - (activeHit.railY !== undefined ? activeHit.railY : activeHit.y)) < 2.5)) {
+        const hitY = activeHit.railY !== undefined ? activeHit.railY : activeHit.y;
+        if (!st.isGrinding) {
+            st.isGrinding = true;
+            soundEngine.playGrindLand();
+            soundEngine.triggerHaptic('medium', 120);
+        }
+        st.isAirborne = false;
+        currentPos.y = hitY + 0.5;
+        if (cableHit && activeHit.x !== undefined) {
+            currentPos.x = THREE.MathUtils.lerp(currentPos.x, activeHit.x, dt * 8);
+        }
+        const grindSpeed = Math.max(st.velocity ? st.velocity.length() : 0, 26);
+        const tangent = activeHit.tangent || new THREE.Vector3(0, 0, activeHit.dir || 1);
+        st.velocity.copy(tangent).multiplyScalar(grindSpeed);
+        st.trickMultiplier += dt * 3.0;
+        st.airPoints = (st.airPoints || 0) + dt * 450;
+        setComboDisplay(cableHit ? `MID-AIR CABLE 50-50 x${st.trickMultiplier.toFixed(1)}` : `50-50 RAIL GRIND x${st.trickMultiplier.toFixed(1)}`);
+        if (activeHit.isEnd) {
+            st.isGrinding = false;
+            st.isAirborne = true;
+            st.verticalVelocity = 14;
+            soundEngine.playGrindDismount();
+        }
+    } else if (st.isGrinding) {
+        st.isGrinding = false;
+        soundEngine.playGrindDismount();
+    }
+
     // --- Carving & Momentum (Shredders style) ---
     // Smooth steering instead of instant snapping
     const targetTurn = left ? 3.5 : (right ? -3.5 : 0);
     st.turnSpeed = THREE.MathUtils.lerp(st.turnSpeed || 0, targetTurn, dt * 5);
     
     if (st.isAirborne) {
-        // Advanced Trick System
-        if (left || right || forward || backward) {
-            st.trickMultiplier += dt * 2.0; // Build combo faster
-            
-            // Left/Right = Spins (Helicopters)
-            st.rotationY += st.turnSpeed * 2 * dt;
-            
-            // Forward/Backward = Flips (Frontflips/Backflips)
-            const flipDir = forward ? 5 : (backward ? -5 : 0);
-            st.flipX += flipDir * dt;
-        }
+        // --- Advanced Trick & Directional Grab System ---
         st.sprayIntensity = THREE.MathUtils.lerp(st.sprayIntensity, 0, dt * 10);
+        let currentGrabName = null;
+        let grabBonus = 1.0;
+
+        if (grab) {
+            if (left) {
+                currentGrabName = "METHOD AIR";
+                grabBonus = 2.5;
+                st.grabPose = { roll: -0.4, pitch: 0.25, yaw: 0.2 };
+            } else if (right) {
+                currentGrabName = "STALEFISH";
+                grabBonus = 2.2;
+                st.grabPose = { roll: 0.4, pitch: -0.2, yaw: -0.2 };
+            } else if (forward) {
+                currentGrabName = "JAPAN AIR";
+                grabBonus = 2.8;
+                st.grabPose = { roll: -0.3, pitch: -0.45, yaw: 0.1 };
+            } else if (backward) {
+                currentGrabName = "TAIL GRAB";
+                grabBonus = 2.0;
+                st.grabPose = { roll: 0.1, pitch: 0.5, yaw: 0 };
+            } else {
+                currentGrabName = "INDY AIR";
+                grabBonus = 1.8;
+                st.grabPose = { roll: -0.2, pitch: 0.15, yaw: 0 };
+            }
+            st.trickMultiplier += dt * 2.5 * grabBonus;
+            st.airPoints = (st.airPoints || 0) + dt * 450 * grabBonus;
+            st.activeGrab = currentGrabName;
+        } else {
+            st.grabPose = null;
+        }
+
+        // SSX Overdrive Super Uber Tricks Execution
+        if (typeof window !== 'undefined' && window.isOverdriveActive) {
+            if (uber1) {
+                st.activeGrab = "THE FLYING SWISS";
+                window.currentUberTrick = "THE FLYING SWISS";
+                st.trickMultiplier += dt * 4.0;
+                st.airPoints = (st.airPoints || 0) + dt * 2500;
+                st.grabPose = { roll: -0.8, pitch: 0.9, yaw: 0.6 };
+            } else if (uber2) {
+                st.activeGrab = "SNOWBOARD GUILLOTINE";
+                window.currentUberTrick = "SNOWBOARD GUILLOTINE";
+                st.trickMultiplier += dt * 4.5;
+                st.airPoints = (st.airPoints || 0) + dt * 3000;
+                st.grabPose = { roll: 0.9, pitch: 0.0, yaw: -0.9 };
+            } else if (uber3) {
+                st.activeGrab = "MATRIX FLOAT";
+                window.currentUberTrick = "MATRIX FLOAT";
+                st.trickMultiplier += dt * 5.0;
+                st.airPoints = (st.airPoints || 0) + dt * 3500;
+                st.grabPose = { roll: 0.0, pitch: -0.9, yaw: 0.0 };
+            }
+        }
+
+        // Spins (Helicopters) & Flips with Board Quiver Modifiers
+        if (left || right) {
+            const spinDelta = (left ? 1 : -1) * 3.8 * dt * (boardCfg.spinMult || 1.0);
+            st.rotationY += spinDelta;
+            st.spinDeg = (st.spinDeg || 0) + Math.abs(spinDelta) * (180 / Math.PI);
+            st.trickMultiplier += dt * 1.5;
+            st.airPoints = (st.airPoints || 0) + dt * 300;
+        }
+
+        if (forward || backward) {
+            const flipDelta = (forward ? 5.5 : -5.5) * dt * (boardCfg.flipMult || 1.0);
+            st.flipX += flipDelta;
+            st.flipDeg = (st.flipDeg || 0) + Math.abs(flipDelta) * (180 / Math.PI);
+            st.trickMultiplier += dt * 1.8;
+            st.airPoints = (st.airPoints || 0) + dt * 350;
+        }
+
+        // Live trick announcement string
+        const totalSpin180 = Math.floor((st.spinDeg || 0) / 180) * 180;
+        const totalFlip180 = Math.floor((st.flipDeg || 0) / 360) * 360;
+        const parts = [];
+        if (st.activeGrab) parts.push(st.activeGrab);
+        if (totalFlip180 >= 360) parts.push(totalFlip180 >= 720 ? "DOUBLE BACKFLIP" : "BACKFLIP");
+        if (totalSpin180 >= 180) parts.push(`${totalSpin180}°`);
+        if (parts.length > 0) {
+            setComboDisplay(`${parts.join(' ')} x${st.trickMultiplier.toFixed(1)}`);
+        }
     } else {
         // Ground Carving
         st.rotationY += st.turnSpeed * dt;
@@ -172,19 +485,61 @@ export function Player() {
 
         let targetAnimation = 'Idle';
 
-        if (isFlat) {
-            // Flat ground mechanics
-            if (forward && speed < 30) {
-                targetAnimation = 'Run'; // Push with back foot
-                st.velocity.add(boardDir.clone().multiplyScalar(40 * dt)); // Push acceleration
+        if (isFlat || speed < 36) {
+            // Flat Ground & Low-Speed Butter Trick Mechanics
+            if (forward && (left || right)) {
+                // Tripod 360 Nose Butter Spin
+                st.isButter = true;
+                st.butterType = 'TRIPOD 360 NOSE BUTTER';
+                st.boardFlex = 0.55;
+                st.rotationY += (left ? 6.5 : -6.5) * dt;
+                st.trickMultiplier += dt * 2.2;
+                st.airPoints = (st.airPoints || 0) + dt * 450;
+                setComboDisplay(`TRIPOD 360 BUTTER SPIN x${st.trickMultiplier.toFixed(1)}`);
+                soundEngine.playButterSlide();
+            } else if (backward && (left || right)) {
+                // Tripod 360 Tail Press Spin
+                st.isButter = true;
+                st.butterType = 'TRIPOD 360 TAIL BUTTER';
+                st.boardFlex = -0.55;
+                st.rotationY += (left ? 6.5 : -6.5) * dt;
+                st.trickMultiplier += dt * 2.2;
+                st.airPoints = (st.airPoints || 0) + dt * 450;
+                setComboDisplay(`TRIPOD 360 TAIL BUTTER x${st.trickMultiplier.toFixed(1)}`);
+                soundEngine.playButterSlide();
+            } else if (forward && speed > 4) {
+                // Nose Butter Press
+                st.isButter = true;
+                st.butterType = 'NOSE BUTTER';
+                st.boardFlex = 0.45;
+                st.trickMultiplier += dt * 1.5;
+                st.airPoints = (st.airPoints || 0) + dt * 280;
+                setComboDisplay(`NOSE BUTTER PRESS x${st.trickMultiplier.toFixed(1)}`);
+                soundEngine.playButterSlide();
+            } else if (backward && speed > 4) {
+                // Tail Press
+                st.isButter = true;
+                st.butterType = 'TAIL PRESS';
+                st.boardFlex = -0.45;
+                st.trickMultiplier += dt * 1.5;
+                st.airPoints = (st.airPoints || 0) + dt * 280;
+                setComboDisplay(`TAIL PRESS x${st.trickMultiplier.toFixed(1)}`);
+                soundEngine.playButterSlide();
+            } else {
+                st.isButter = false;
+                st.butterType = null;
+                if (forward && speed < 30) {
+                    targetAnimation = 'Run'; // Push with back foot
+                    st.velocity.add(boardDir.clone().multiplyScalar(40 * dt));
+                }
             }
         } else {
+            st.isButter = false;
+            st.butterType = null;
             // Downhill mechanics
             if (forward) {
-                // Lean forward / tuck for extra speed
                 st.velocity.add(boardDir.clone().multiplyScalar(20 * dt));
             } else if (!left && !right) {
-                // Auto-carve when not actively steering
                 st.autoCarvePhase = (st.autoCarvePhase || 0) + dt * speed * 0.05;
                 st.rotationY += Math.sin(st.autoCarvePhase) * 0.3 * dt;
             }
@@ -202,6 +557,101 @@ export function Player() {
         // Friction and Drag
         let dragCoefficient = st.isTucking ? 0.1 : 0.6; // Reduced friction so you don't lose speed instantly
         if (backward) dragCoefficient = 3.0; // Braking/Snowplow
+        if (typeof window !== 'undefined' && window.isInIceCavern) {
+            dragCoefficient = 0.02; // Frictionless blue ice slide!
+            st.velocity.add(boardDir.clone().multiplyScalar(32 * dt)); // Downhill cavern thrust
+        }
+
+        // Corduroy Groomed Track Speed & Carving Boost (+40%)
+        let onCorduroy = false;
+        if (typeof window !== 'undefined' && window.corduroyTracks && window.corduroyTracks.length > 0) {
+            for (let i = window.corduroyTracks.length - 1; i >= Math.max(0, window.corduroyTracks.length - 40); i--) {
+                const tr = window.corduroyTracks[i];
+                if (Math.hypot(tr.x - currentPos.x, tr.z - currentPos.z) < 3.2) {
+                    onCorduroy = true;
+                    break;
+                }
+            }
+        }
+        if (onCorduroy) {
+            dragCoefficient *= 0.58; // +40% speed boost & smooth glide
+            st.velocity.add(boardDir.clone().multiplyScalar(16 * dt));
+            if (!st.wasOnCorduroy) {
+                soundEngine.playCorduroyCarve();
+                st.wasOnCorduroy = true;
+            }
+        } else {
+            st.wasOnCorduroy = false;
+        }
+
+        // Synchronized Freeride Train Slipstream Drafting (+25 km/h surge, zero drag)
+        if (typeof window !== 'undefined' && window.isInFreerideSlipstream) {
+            dragCoefficient = 0.0;
+            st.velocity.add(boardDir.clone().multiplyScalar(28 * dt));
+            st.trickMultiplier += dt * 1.5;
+            setComboDisplay(`TRAIN DRAFT SURGE! x${st.trickMultiplier.toFixed(1)}`);
+        }
+
+        // Hot Wax Tuning Compound Buff
+        if (typeof window !== 'undefined' && window.playerWaxBuff) {
+            dragCoefficient /= (window.playerWaxBuff.speed || 1.0);
+        }
+
+        // Decades Time Warp Era Board Physics (1970s Snurfer to 2020s Carbon)
+        if (typeof window !== 'undefined' && window.currentSnowboardEra && window.currentSnowboardEra.physics) {
+            dragCoefficient /= (window.currentSnowboardEra.physics.speedMult || 1.0);
+        }
+
+        // Banked Powder Trench Edge Acceleration Boost ("First Tracks")
+        if (typeof window !== 'undefined' && window.isInPowderTrench) {
+            dragCoefficient = 0.02;
+            st.velocity.add(boardDir.clone().multiplyScalar(14 * dt));
+        }
+
+        // Splitboard Touring Uphill Skinning Pace
+        if (typeof window !== 'undefined' && window.isSplitboardTouring) {
+            dragCoefficient = 0.35;
+            // Allow steady uphill forward skinning glide
+            if (forward) {
+                st.velocity.add(boardDir.clone().multiplyScalar(8 * dt));
+            }
+        }
+
+        // Snowpack Metamorphism Aspect & Crystal Science (Champagne to Corn)
+        if (typeof window !== 'undefined' && window.currentSnowpack && window.currentSnowpack.frictionMod) {
+            dragCoefficient *= window.currentSnowpack.frictionMod;
+        }
+
+        // Base Chalet Hot-Wax Tuning Glide
+        if (typeof window !== 'undefined' && window.currentWaxConfig && window.currentWaxConfig.frictionMod) {
+            dragCoefficient *= window.currentWaxConfig.frictionMod;
+        }
+
+        // Spring Pond Skim Hydroplane Glide
+        if (typeof window !== 'undefined' && window.isPlayerPondSkimming) {
+            dragCoefficient = 0.01;
+            st.velocity.add(boardDir.clone().multiplyScalar(18 * dt));
+        }
+
+        // Custom Snowboard Shaper Core & Camber Dynamics
+        if (typeof window !== 'undefined' && window.customShapedBoard) {
+            const shaper = window.customShapedBoard;
+            if (shaper.speedMult) dragCoefficient /= shaper.speedMult;
+            if (shaper.powderFloat && typeof window !== 'undefined' && window.snowpackCondition && window.snowpackCondition.includes('Powder')) {
+                st.velocity.add(boardDir.clone().multiplyScalar(6 * (shaper.powderFloat - 1) * dt));
+            }
+        }
+
+        // NOS Nitro Rocket Boost
+        if (st.nitroCooldown) st.nitroCooldown -= dt;
+        if (nitro && (!st.nitroCooldown || st.nitroCooldown <= 0) && typeof window !== 'undefined' && (window.playerNitroCharges || 0) > 0) {
+            window.playerNitroCharges -= 1;
+            st.nitroCooldown = 2.5;
+            soundEngine.playOverdriveSurge();
+            st.velocity.add(boardDir.clone().multiplyScalar(48));
+            st.cameraShake = 0.6;
+            setComboDisplay(`🚀 NOS NITRO BOOST! 160+ KM/H (${window.playerNitroCharges} LEFT)`);
+        }
 
         // Carving: Vector projection to simulate edge bite
         // We lerp the actual velocity towards the direction the board is facing
@@ -209,9 +659,14 @@ export function Player() {
         const finalSpeed = st.velocity.length();
         const idealVelocity = boardDir.clone().multiplyScalar(finalSpeed);
         
-        // How much the board's edge bites into the snow (carving response)
-        const edgeGrip = 6.0 * dt; // Stronger bite
+        // Tungsten Edges perk upgrade (+35% edge grip & acceleration)
+        const hasTungsten = typeof window !== 'undefined' && window.hasTungstenEdges;
+        const waxGrip = (typeof window !== 'undefined' && window.playerWaxBuff && window.playerWaxBuff.grip) ? window.playerWaxBuff.grip : 1.0;
+        const edgeGrip = (hasTungsten ? 9.5 : 6.0) * waxGrip * dt;
         st.velocity.lerp(idealVelocity, edgeGrip);
+        if (hasTungsten && (left || right)) {
+            st.velocity.add(boardDir.clone().multiplyScalar(16 * dt));
+        }
         
         // Apply framerate-independent drag
         const dragFactor = Math.max(0, 1.0 - dragCoefficient * dt);
@@ -252,6 +707,8 @@ export function Player() {
                     const dist = Math.hypot(npc.x - currentPos.x, npc.z - currentPos.z);
                     if (dist < 4) { // Hit radius
                         npc.knockedOut = true;
+                        soundEngine.playSmackdownHit();
+                        recordSkierKO(350);
                         // Apply ragdoll force away from player
                         npc.knockoutVelocity.set(
                             (npc.x - currentPos.x) * 10,
@@ -338,9 +795,20 @@ export function Player() {
         }
     }
 
-    // Apply flip to the visual board and bindings ONLY
+    // Apply flip and grab bone-out tweak to the visual board and bindings ONLY
     if (flipGroupRef.current) {
-        flipGroupRef.current.quaternion.slerp(flipQuat, dt * 10);
+        if (st.grabPose) {
+            const grabEuler = new THREE.Euler(st.flipX + st.grabPose.pitch, st.grabPose.yaw, st.grabPose.roll);
+            const grabQuat = new THREE.Quaternion().setFromEuler(grabEuler);
+            flipGroupRef.current.quaternion.slerp(grabQuat, dt * 15);
+        } else if (st.isButter) {
+            const butterPitch = (st.boardFlex || 0) * 0.75;
+            const butterEuler = new THREE.Euler(butterPitch, 0, 0);
+            const butterQuat = new THREE.Quaternion().setFromEuler(butterEuler);
+            flipGroupRef.current.quaternion.slerp(butterQuat, dt * 15);
+        } else {
+            flipGroupRef.current.quaternion.slerp(flipQuat, dt * 10);
+        }
     }
 
     // --- Snow Spray Particles ---
@@ -362,6 +830,10 @@ export function Player() {
 
     // --- Dynamic Smooth Camera (Fixes jumpy graphics) ---
     const currentSpeed = st.velocity ? st.velocity.length() : 0;
+    if (typeof window !== 'undefined') {
+        window.playerCurrentSpeed = currentSpeed * 3.6;
+        window.playerIsAirborne = Boolean(st.isAirborne);
+    }
     const speedRatio = Math.min(currentSpeed / 60, 1.0); // Cap FOV expansion
     state.camera.fov = THREE.MathUtils.lerp(state.camera.fov, 60 + (speedRatio * 15), dt * 2);
     state.camera.updateProjectionMatrix();
@@ -373,28 +845,106 @@ export function Player() {
     const forwardX = Math.sin(st.rotationY);
     const forwardZ = Math.cos(st.rotationY);
     
-    idealCamPos.set(
+    // Autonomous Follow-Cam Drone Cinematography Suite or Standard Chase
+    if (typeof window !== 'undefined' && window.isCinemaActive) {
+      const droneMode = window.cinemaMode || 'GIMBAL_LOW';
+      if (droneMode === 'GIMBAL_LOW') {
+        // Ultra-low follow right above board edge
+        idealCamPos.set(
+          currentPos.x - forwardX * 4.2,
+          currentPos.y + 0.9,
+          currentPos.z - forwardZ * 4.2
+        );
+        lookAtPos.set(currentPos.x + forwardX * 7, currentPos.y + 0.5, currentPos.z + forwardZ * 7);
+      } else if (droneMode === 'FPV_CHASE') {
+        // High-speed acrobatic diving chaser drone
+        idealCamPos.set(
+          currentPos.x - forwardX * 5.8 + Math.cos(st.rotationY) * 2.0,
+          currentPos.y + 2.5,
+          currentPos.z - forwardZ * 5.8 - Math.sin(st.rotationY) * 2.0
+        );
+        lookAtPos.set(currentPos.x + forwardX * 2, currentPos.y + 0.6, currentPos.z + forwardZ * 2);
+      } else if (droneMode === 'CABLE_CAM') {
+        // High wire traverse tracking big jumps
+        idealCamPos.set(currentPos.x + 8.5, currentPos.y + 6.5, currentPos.z - 3.5);
+        lookAtPos.set(currentPos.x, currentPos.y + 0.4, currentPos.z);
+      } else if (droneMode === 'BULLET_TIME') {
+        // 360° Matrix freeze-orbit revolution
+        const orbitAngle = state.clock.getElapsedTime() * 2.8;
+        idealCamPos.set(
+          currentPos.x + Math.sin(orbitAngle) * 5.2,
+          currentPos.y + 1.8,
+          currentPos.z + Math.cos(orbitAngle) * 5.2
+        );
+        lookAtPos.set(currentPos.x, currentPos.y + 0.7, currentPos.z);
+      }
+    } else {
+      idealCamPos.set(
         currentPos.x - forwardX * 7, // pull slightly further back for speed feel
         st.camY + 3.5, 
         currentPos.z - forwardZ * 7
-    );
-    
-    // Enforce camera ground clearance so it never clips into the mountain
-    const camTerrainY = getTerrainHeight(idealCamPos.x, idealCamPos.z);
-    if (idealCamPos.y < camTerrainY + 1.5) {
-        idealCamPos.y = camTerrainY + 1.5;
-    }
-    
-    // Look slightly further down the mountain
-    lookAtPos.set(
+      );
+      lookAtPos.set(
         currentPos.x + forwardX * 10, 
         st.camY - 1, 
         currentPos.z + forwardZ * 10
-    );
+      );
+    }
     
     // Elastic camera drag that feels grounded and smooth
     state.camera.position.lerp(idealCamPos, dt * 8); // Was 15
     state.camera.lookAt(lookAtPos);
+
+    // Screen Shake Pulse (Stomps, Edge Catches, Avalanche proximity)
+    if (st.cameraShake && st.cameraShake > 0) {
+        st.cameraShake = Math.max(0, st.cameraShake - dt * 2.5);
+        state.camera.position.x += (Math.random() - 0.5) * st.cameraShake * 0.9;
+        state.camera.position.y += (Math.random() - 0.5) * st.cameraShake * 0.9;
+    }
+
+    // --- Audio Overhaul: Continuous Web Audio Synthesis Update ---
+    const avDist = (typeof window !== 'undefined' && window.avalancheState && window.avalancheState.active)
+        ? Math.abs(currentPos.z - window.avalancheState.z)
+        : null;
+    soundEngine.updateContinuous({
+        speed: currentSpeed,
+        isAirborne: st.isAirborne,
+        isBraking: backward,
+        carveRoll: st.turnSpeed * 0.08,
+        isGrinding: st.isGrinding,
+        isBoosting: forward && !st.isAirborne,
+        avalancheDist: avDist,
+        droneActive: typeof window !== 'undefined' && window.escortMode === 'DRONE',
+        timeScale: typeof window !== 'undefined' ? (window.timeScale || 1.0) : 1.0,
+    });
+
+    // --- Broadcast Global Player Position for Drone, Heli, Ghost, and HUD ---
+    if (typeof window !== 'undefined') {
+        window.playerWorldPos = {
+            x: currentPos.x,
+            y: currentPos.y,
+            z: currentPos.z,
+            rotationY: st.rotationY,
+            speed: currentSpeed,
+            isAirborne: st.isAirborne,
+            isGrinding: st.isGrinding,
+            trickMultiplier: st.trickMultiplier,
+            score: window.totalScore || 0,
+            flex: st.boardFlex || 0,
+            boardId: activeBoardId,
+            skiersKO: window.skiersKO || 0,
+            skiersBuried: window.skiersBuried || 0,
+            gearLooted: window.gearLooted || 0,
+            currentTrick: (st.isAirborne && st.activeGrab) ? `${st.activeGrab.toUpperCase()}` : null,
+        };
+
+        // Auto-trigger Avalanche on Cliff 1 (Z~50) or Cliff 2 (Z~-460) heavy drops if enabled
+        if (!window.avalancheTriggered && (currentPos.z <= 60 && currentPos.z >= 40) && st.isAirborne && Math.abs(st.verticalVelocity) > 18) {
+            if (window.triggerAvalanche) {
+                window.triggerAvalanche();
+            }
+        }
+    }
     
     // Infinite Mountain Loop - reset if falling off the Z=-1000 edge
     if (currentPos.y < -250 || currentPos.z < -1000) {
@@ -423,21 +973,8 @@ export function Player() {
       {/* Board and Particles (Yaw + Pitch/Roll for terrain) */}
       <group ref={boardGroupRef}>
         <group ref={flipGroupRef}>
-          {/* Realistic Snowboard */}
-          <mesh ref={boardRef} position={[0, -0.5, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.2]} castShadow receiveShadow>
-              <capsuleGeometry args={[0.15, 1.5, 4, 16]} />
-              <meshStandardMaterial color="#222222" roughness={0.6} metalness={0.4} />
-          </mesh>
-          
-          {/* Snowboard bindings (moved in to perfectly cup the rider's stance) */}
-          <mesh position={[0, -0.45, 0.22]} castShadow>
-              <boxGeometry args={[0.25, 0.1, 0.15]} />
-              <meshStandardMaterial color="#444444" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, -0.45, -0.22]} castShadow>
-              <boxGeometry args={[0.25, 0.1, 0.15]} />
-              <meshStandardMaterial color="#444444" roughness={0.8} />
-          </mesh>
+          {/* Parametric 3D Snowboard with Archetype Profiles and Dynamic Procedural Flex */}
+          <SnowboardModel archetype={activeBoardId} flexAmount={stateRef.current.boardFlex || 0} />
         </group>
         
         {/* Snow Spray Particles */}

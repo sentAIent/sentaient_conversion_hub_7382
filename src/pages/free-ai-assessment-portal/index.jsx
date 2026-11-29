@@ -5,6 +5,7 @@ import AssessmentIntro from './components/AssessmentIntro';
 import AssessmentProgress from './components/AssessmentProgress';
 import QuestionCard from './components/QuestionCard';
 import AssessmentResults from './components/AssessmentResults';
+import StackBuilder from '../../components/ecosystem/StackBuilder';
 import { secureStorage } from '../../utils/secureStorage';
 
 const FreeAIAssessmentPortal = () => {
@@ -456,11 +457,16 @@ const FreeAIAssessmentPortal = () => {
           )}
 
           {currentStep === 'results' && assessmentResults && (
-            <div className="max-w-6xl mx-auto">
+            <div className="max-w-6xl mx-auto space-y-10">
               <AssessmentResults
                 results={assessmentResults}
                 onStartOver={handleStartOver}
                 onBookConsultation={handleBookConsultation}
+              />
+              <StackBuilder
+                onCheckoutStack={() => {
+                  window.location.href = '/pricing#stack-builder';
+                }}
               />
             </div>
           )}

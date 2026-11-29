@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 const BrokerVaultModal = ({ isOpen, onClose }) => {
   const [brokers, setBrokers] = useState([]);
@@ -19,7 +20,7 @@ const BrokerVaultModal = ({ isOpen, onClose }) => {
 
   const fetchBrokers = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/vault/brokers');
+      const res = await fetch(`${PY_API_BASE}/api/vault/brokers`);
       const data = await res.json();
       if (data.brokers) {
         setBrokers(data.brokers);
@@ -42,7 +43,7 @@ const BrokerVaultModal = ({ isOpen, onClose }) => {
     setLoading(true);
     setSaveStatus('');
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/vault/save', {
+      const res = await fetch(`${PY_API_BASE}/api/vault/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -67,7 +68,7 @@ const BrokerVaultModal = ({ isOpen, onClose }) => {
   const handleTestConnection = async (brokerId) => {
     setTestResult({ brokerId, status: 'testing' });
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/vault/test-connection', {
+      const res = await fetch(`${PY_API_BASE}/api/vault/test-connection`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ broker_id: brokerId })

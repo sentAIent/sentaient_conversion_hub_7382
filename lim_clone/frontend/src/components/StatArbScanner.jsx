@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE, GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 const StatArbScanner = () => {
+  const { addToast } = useToast();
   const [pairsData, setPairsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [deployNotice, setDeployNotice] = useState(null);
@@ -8,7 +11,7 @@ const StatArbScanner = () => {
   const fetchPairs = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/stat-arb/scan');
+      const res = await fetch(`${PY_API_BASE}/api/stat-arb/scan`);
       const data = await res.json();
       setPairsData(data);
     } catch (e) {
@@ -30,7 +33,7 @@ const StatArbScanner = () => {
       const leg1Side = pair.signal === 'LONG_SPREAD' ? 'BUY' : 'SELL';
       const leg2Side = pair.signal === 'LONG_SPREAD' ? 'SELL' : 'BUY';
 
-      const res = await fetch('http://127.0.0.1:8080/api/alpha/execute', {
+      const res = await fetch(`${GO_API_BASE}/api/alpha/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -46,7 +49,7 @@ const StatArbScanner = () => {
       setDeployNotice(`⚡ Stat-Arb Arbitrage Pair Deployed: ${leg1Side} ${pair.asset_a} & ${leg2Side} ${pair.asset_b} (Hedge Ratio: ${pair.hedge_ratio})`);
       setTimeout(() => setDeployNotice(null), 7000);
     } catch (e) {
-      alert("Pair trade error: " + e.message);
+      addToast("Pair trade error: " + e.message, 'error');
     }
   };
 

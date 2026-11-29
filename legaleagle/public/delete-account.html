@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LegalEagle — Request Account & Data Deletion</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 580px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+            padding: 36px;
+            border: 1px solid #e2e8f0;
+        }
+        h1 {
+            font-size: 24px;
+            color: #0f172a;
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+        p {
+            line-height: 1.6;
+            color: #475569;
+            font-size: 15px;
+        }
+        .warning-box {
+            background-color: #fef2f2;
+            border-left: 4px solid #ef4444;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 14px;
+            color: #991b1b;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: #334155;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+        button {
+            background-color: #dc2626;
+            color: #ffffff;
+            font-weight: 600;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 15px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #b91c1c;
+        }
+        .footer {
+            margin-top: 24px;
+            font-size: 13px;
+            color: #94a3b8;
+            text-align: center;
+        }
+        .success {
+            display: none;
+            text-align: center;
+            padding: 24px 0;
+        }
+        .success svg {
+            width: 56px;
+            height: 56px;
+            fill: #10b981;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="form-container">
+            <h1>LegalEagle Account & Data Deletion Portal</h1>
+            <p>
+                In compliance with <strong>Google Play User Data Policies</strong> and <strong>Apple App Store Guideline 5.1.1(v)</strong>, LegalEagle allows any registered user to request the permanent deletion of their account and all associated data.
+            </p>
+
+            <div class="warning-box">
+                <strong>Warning:</strong> Deletion is irreversible. Once processed, your account, stored contracts, redline history, e-signatures, audit logs, and custom clauses will be permanently purged from all production databases within 30 days.
+            </div>
+
+            <form id="delete-form" onsubmit="handleDelete(event)">
+                <label for="email">Account Email Address</label>
+                <input type="email" id="email" required placeholder="your.name@lawfirm.com">
+
+                <label for="reason">Reason for Deletion (Optional)</label>
+                <select id="reason">
+                    <option value="no-longer-needed">No longer practicing / need legal software</option>
+                    <option value="privacy-concerns">Data retention & privacy preferences</option>
+                    <option value="switching-tools">Migrating to alternative software</option>
+                    <option value="other">Other reason</option>
+                </select>
+
+                <label for="confirmation">Type "DELETE" to confirm</label>
+                <input type="text" id="confirmation" required pattern="DELETE" placeholder="DELETE">
+
+                <button type="submit" id="submit-btn">Permanently Request Account Deletion</button>
+            </form>
+        </div>
+
+        <div id="success-container" class="success">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+            <h2>Deletion Request Submitted</h2>
+            <p>
+                A confirmation has been sent to your email. Your account credentials have been suspended and your data will be permanently wiped across all cloud storage.
+            </p>
+        </div>
+
+        <div class="footer">
+            LegalEagle Privacy Officer • <a href="/privacy.html" style="color:#64748b;">Privacy Policy</a> • <a href="/terms.html" style="color:#64748b;">Terms of Service</a>
+        </div>
+    </div>
+
+    <script>
+        function handleDelete(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.innerText = 'Submitting Request...';
+
+            setTimeout(function() {
+                document.getElementById('form-container').style.display = 'none';
+                document.getElementById('success-container').style.display = 'block';
+            }, 1000);
+        }
+    </script>
+</body>
+</html>

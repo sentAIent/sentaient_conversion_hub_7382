@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.sentaient.legaleagle",
+        "paths": [
+          "/review/*",
+          "/case/*",
+          "/landing/*",
+          "/diff/*",
+          "/simulator"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAMID.com.sentaient.legaleagle"
+    ]
+  }
+}

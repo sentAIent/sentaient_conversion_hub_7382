@@ -19,3 +19,8 @@ export { WebSearchView } from './WebSearchView';
 export { DueDiligenceView } from './DueDiligenceView';
 export { WebScraperView } from './WebScraperView';
 export { MultiAgentReviewView } from './MultiAgentReviewView';
+export { ContractDiffView } from './ContractDiffView';
+export { FreeAuditView } from './FreeAuditView';
+export { SharedReviewView } from './SharedReviewView';
+export { DeleteAccountView } from './DeleteAccountView';
+export { SimulatorView } from './SimulatorView';

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# MULTI_AGENT_COLLISION_SHIELD — Managed by Matrix Autonomous Engineering Lab
+set -euo pipefail
+
+if [ "${ALLOW_CROSS_APP_DELETE:-0}" = "1" ]; then
+  exit 0
+fi
+
+# 1. Block unresolved merge conflict markers in staged files
+STAGED_MODS=$(git diff --cached --name-only --diff-filter=ACM || true)
+if [ -n "$STAGED_MODS" ]; then
+  if echo "$STAGED_MODS" | xargs grep -lE '^(<{7} |>{7} )' 2>/dev/null | head -n 1 | grep -q .; then
+    echo "❌ [Matrix Shield] Commit blocked: Unresolved git merge conflict markers (<<<<<<< / >>>>>>>) detected in staged files." >&2
+    exit 1
+  fi
+  if echo "$STAGED_MODS" | xargs grep -lE '(sk_live_[0-9a-zA-Z]{20,}|ghp_[0-9a-zA-Z]{30,}|-{5}BEGIN RSA PRIVATE KEY-{5})' 2>/dev/null | head -n 1 | grep -q .; then
+    echo "❌ [Matrix Shield] Commit blocked: Live secret key or private key detected in staged files." >&2
+    exit 1
+  fi
+fi
+
+# 2. Block stale-checkout cross-app mass deletions (when an agent runs 'git add -A' from an un-rebased tree)
+DELETED_NON_DIST=$(git diff --cached --name-only --diff-filter=D | grep -vE '^(dist|build|\.next|_next|node_modules)/' || true)
+ADDED_OR_MOD=$(git diff --cached --name-only --diff-filter=AM | grep -vE '^(dist|build|\.next|_next|node_modules)/' || true)
+
+if [ -n "$DELETED_NON_DIST" ] && [ -n "$ADDED_OR_MOD" ]; then
+  DEL_COUNT=$(echo "$DELETED_NON_DIST" | wc -l | tr -d ' ')
+  DEL_APPS=$(echo "$DELETED_NON_DIST" | awk -F/ 'NF>1 {print $1}' | sort -u | tr '\n' ' ')
+  MOD_APPS=$(echo "$ADDED_OR_MOD" | awk -F/ 'NF>1 {print $1}' | sort -u | tr '\n' ' ')
+  if [ "$DEL_COUNT" -ge 10 ]; then
+    echo "❌ [Matrix Multi-Agent Collision Shield] Commit blocked!" >&2
+    echo "   Staged commit deletes $DEL_COUNT non-build source files across: [$DEL_APPS]" >&2
+    echo "   while modifying/adding files in: [$MOD_APPS]" >&2
+    echo "   Fix: Run 'git reset', then 'git pull --rebase --autostash origin main', and stage ONLY your app directory ('git add <your-app>/')." >&2
+    echo "   (If intentional, re-run with ALLOW_CROSS_APP_DELETE=1)" >&2
+    exit 1
+  fi
+fi
+
+exit 0

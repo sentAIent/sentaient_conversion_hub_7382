@@ -8,7 +8,9 @@ import {
     updateProfile,
     sendEmailVerification,
     setPersistence,
-    browserSessionPersistence
+    browserSessionPersistence,
+    OAuthProvider,
+    signInWithPopup
 } from 'firebase/auth';
 import { auth, db } from '../config/firebase';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -172,10 +174,19 @@ export function AuthProvider({ children }) {
         return unsubscribe;
     }, []);
 
+    async function signInWithApple() {
+        await setPersistence(auth, browserSessionPersistence);
+        const provider = new OAuthProvider('apple.com');
+        provider.addScope('email');
+        provider.addScope('name');
+        return signInWithPopup(auth, provider);
+    }
+
     const value = {
         currentUser,
         login,
         signup,
+        signInWithApple,
         logout,
         resetPassword
     };

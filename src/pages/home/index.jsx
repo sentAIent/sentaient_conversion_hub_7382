@@ -1,11 +1,23 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import Header from '../../components/ui/Header';
 import HeroSection from './components/HeroSection';
 import PortfolioSection from './components/PortfolioSection';
 import CoreValuesSection from './components/CoreValuesSection';
+import StackBuilder from '../../components/ecosystem/StackBuilder';
+import AskMayaConcierge, { PassportModal } from '../../components/ecosystem/AskMayaConcierge';
+import EcosystemDirectoryModal from '../../components/ecosystem/EcosystemDirectoryModal';
+import MiniSandboxDrawer from '../../components/ecosystem/MiniSandboxDrawer';
+import { usePassport } from '../../context/PassportContext';
+import { startStripeCheckout } from '../../services/checkoutClient';
 
 const PortfolioHome = () => {
+  const { passport } = usePassport();
+  const [mayaOpen, setMayaOpen] = useState(false);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [sandboxApp, setSandboxApp] = useState(null);
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -27,8 +39,54 @@ const PortfolioHome = () => {
       <main>
         <HeroSection />
         <PortfolioSection />
+        <section className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
+          <StackBuilder
+            onCheckoutStack={(stack, estMonthly) => {
+              const skuKey = `stack_${stack.id.replace(/-/g, '_')}`;
+              startStripeCheckout({
+                productKey: skuKey,
+                name: stack.name,
+                description: stack.description,
+                amountDollars: estMonthly,
+                mode: 'subscription',
+                interval: 'month',
+                cancelPath: '/#stack-builder',
+                metadata: { stackId: stack.id },
+              }).catch(() => {
+                window.location.href = `/pricing?buy=${encodeURIComponent(skuKey)}`;
+              });
+            }}
+          />
+        </section>
         <CoreValuesSection />
       </main>
+
+      {/* Ecosystem Quick-Access Dock */}
+      <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2">
+        <button
+          onClick={() => setMayaOpen(true)}
+          className="px-3 py-1.5 rounded-full bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/50 text-indigo-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
+        >
+          ✦ MAYA
+        </button>
+        <button
+          onClick={() => setDirectoryOpen(true)}
+          className="px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-400/50 text-sky-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
+        >
+          APPS ⌘K
+        </button>
+        <button
+          onClick={() => setPassportOpen(true)}
+          className="px-3 py-1.5 rounded-full bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/50 text-emerald-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
+        >
+          {passport.credits} CR
+        </button>
+      </div>
+
+      <AskMayaConcierge isOpen={mayaOpen} onClose={() => setMayaOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
+      <EcosystemDirectoryModal isOpen={directoryOpen} onClose={() => setDirectoryOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
+      <MiniSandboxDrawer appNameOrId={sandboxApp} isOpen={Boolean(sandboxApp)} onClose={() => setSandboxApp(null)} />
+      <PassportModal isOpen={passportOpen} onClose={() => setPassportOpen(false)} />
 
       {/* Expanded Footer with Bento Grid */}
       <footer className="bg-[#0A0A0B] border-t border-white/5 py-12">
@@ -40,7 +98,7 @@ const PortfolioHome = () => {
               { name: 'Icebreaker', tag: 'Real-world Social', logo: '/icebreaker_logo.png', gradient: 'from-rose-600/20 to-orange-600/20', scale: 'scale-[0.85]' },
               { name: 'Interstellar', tag: 'Cosmic Exploration', logo: '/interstellar_logo.png', gradient: 'from-gray-800/40 to-indigo-900/40', scale: 'scale-100' },
               {name: 'AutoPilot', tag: 'B2B Marketing', logo: '/autopilot_logo.png', gradient: 'from-[#8E9AAF]/25 to-[#4A5568]/25', scale: 'scale-[1.4] translate-y-2'},
-              { name: 'CloveH2O', tag: 'Smart Hydration', logo: '/cloveh2o_logo.png', gradient: 'from-teal-500/20 to-cyan-500/20', scale: 'scale-[1.4] translate-y-2' }
+              { name: 'Sphinx', tag: 'Real Estate Intel', logo: '/sphinx_logo_final.png', gradient: 'from-amber-500/20 to-orange-500/20', scale: 'scale-100' }
             ].map((app, i) => (
               <a
                 key={app.name}

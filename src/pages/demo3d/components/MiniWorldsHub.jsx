@@ -5,7 +5,18 @@ import * as THREE from 'three';
 import ToroidalSentaientCore from './ToroidalSentaientCore';
 
 const LogoMesh = ({ url, scaleX, scaleY }) => {
+  const { gl } = useThree();
   const texture = useTexture(url);
+
+  useEffect(() => {
+    if (!texture) return;
+    texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    texture.needsUpdate = true;
+  }, [texture, gl]);
+
   return (
     <mesh scale={[70 * scaleX, 70 * scaleY, 1]} position={[0, 0, 2]} renderOrder={100}>
       <planeGeometry args={[1, 1]} />
@@ -463,8 +474,9 @@ export default function MiniWorldsHub({ visible = true }) {
   const maxRadiusY = (visibleH - (safePadTop + safePadBottom)) / 2;
   const maxRadiusX = (visibleW / 2) - safePadX;
 
-  const dynamicRadius = Math.max(135, Math.min(maxRadiusX * 0.85, maxRadiusY * 0.88));
-  const itemScale = Math.max(0.60, Math.min(1.00, dynamicRadius / 225));
+  const minRadius = (size.width || 1280) < 430 ? 108 : 135;
+  const dynamicRadius = Math.max(minRadius, Math.min(maxRadiusX * 0.85, maxRadiusY * 0.88));
+  const itemScale = Math.max(0.55, Math.min(1.00, dynamicRadius / 225));
 
   // Center ring vertically in safe zone between header and bottom launcher
   const hubCenterY = (safePadBottom - safePadTop) / 2;

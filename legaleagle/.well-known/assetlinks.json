@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.legaleagle.app",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:7D:6D:4E:9F:8B:2B:6F:0E:9F:8A:2A:4C:6D:8E:2F:1B:3A:5C:7E:9F:0B:2D:4F:6A:8C:0E:2F:4B:6D",
+        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
+      ]
+    }
+  }
+]

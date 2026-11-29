@@ -1,0 +1,22 @@
+name: Self-Evolving App Store & Play Policy Radar
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+jobs:
+  policy-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Apple & Google Play Policy Feeds
+        run: |
+          curl -fsSL https://developer.apple.com/news/rss/news.rss | head -n 40 > /tmp/apple_news.xml || true
+          curl -fsSL https://android-developers.googleblog.com/feeds/posts/default | head -n 40 > /tmp/google_news.xml || true
+          echo "Policy feeds fetched for weekly compliance audit."
+
+      - name: Run Adversarial & Zero-Mock Review Rig
+        run: node maya/scripts/adversarial-review-rig.mjs

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import ForceGraph2D from 'react-force-graph-2d';
+import ForceGraph2D from '../components/ForceGraphShim';
 import realKgData from '../../.ua/knowledge-graph.json';
 import GraphRAG from '../components/GraphRAG';
+import ThreatMap from './ThreatMap';
 
 export default function Cybersecurity() {
   const [threatData, setThreatData] = useState([]);
@@ -214,6 +215,12 @@ export default function Cybersecurity() {
         >
           Cloud Graph-RAG
         </button>
+        <button 
+          onClick={() => setActiveTab('threatmap')}
+          style={{ padding: '0.5rem 1rem', background: activeTab === 'threatmap' ? 'rgba(255,255,255,0.1)' : 'transparent', border: '1px solid var(--border-glass)', color: 'white', borderRadius: '4px', cursor: 'pointer' }}
+        >
+          Global Threat Map
+        </button>
       </div>
 
       {activeTab === 'overview' ? (
@@ -422,6 +429,8 @@ export default function Cybersecurity() {
             </div>
           </div>
         </div>
+      ) : activeTab === 'threatmap' ? (
+        <ThreatMap />
       ) : (
         <div className="widgets-grid" style={{ marginBottom: '2rem' }}>
           <div className="widget glass" style={{ gridColumn: '1 / -1' }}>

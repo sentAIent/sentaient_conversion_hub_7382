@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
-import { loadStripe } from '@stripe/stripe-js';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import Icon from '../components/AppIcon';
 import Button from '../components/ui/Button';
-import { STRIPE_PUBLISHABLE_KEY, STRIPE_PRODUCTS, CHECKOUT_SUCCESS_URL, CHECKOUT_CANCEL_URL } from '../config/stripe';
-
-const stripePromise = loadStripe(STRIPE_PUBLISHABLE_KEY);
+import { STRIPE_PRODUCTS } from '../config/stripe';
+import { fetchLiveCatalog, startStripeCheckout } from '../services/checkoutClient';
 
 // 7 Credit Pack Tiers + Nirvana Pilot
 const creditPacks = [
@@ -73,41 +71,39 @@ const CreditStore = ({ isOpen, onClose }) => {
     const { currentUser } = useAuth();
     const [loading, setLoading] = useState(null);
     const [activeTab, setActiveTab] = useState('credits'); // 'credits' | 'proPilot' | 'aiCompanion'
+    const [liveCatalog, setLiveCatalog] = useState(STRIPE_PRODUCTS);
+    const [storeError, setStoreError] = useState(null);
+
+    useEffect(() => {
+        if (isOpen) {
+            fetchLiveCatalog().then((cat) => setLiveCatalog(cat));
+        }
+    }, [isOpen]);
 
     const handlePurchase = async (pack) => {
         if (!currentUser) {
             window.location.href = '/login';
             return;
         }
-
-        const product = STRIPE_PRODUCTS[pack.id];
-        if (!product || product.priceId.includes('REPLACE') || product.priceId.includes('price_')) {
-            console.warn('Stripe product not configured. Please set up products in Stripe Dashboard.');
-            alert('Store coming soon! Credit packs are being set up.');
-            return;
-        }
-
+        setStoreError(null);
         setLoading(pack.id);
         try {
-            const stripe = await stripePromise;
-            if (!stripe) throw new Error('Stripe failed to load');
-
-            const { error } = await stripe.redirectToCheckout({
-                lineItems: [{ price: product.priceId, quantity: 1 }],
+            await startStripeCheckout({
+                productKey: pack.id,
+                amountDollars: liveCatalog[pack.id]?.price ?? pack.price,
                 mode: 'payment',
-                successUrl: `${CHECKOUT_SUCCESS_URL}?credits=${pack.credits}`,
-                cancelUrl: CHECKOUT_CANCEL_URL,
+                successPath: `/checkout-success?credits=${pack.credits}`,
+                cancelPath: '/pricing',
                 clientReferenceId: currentUser.uid,
+                customerEmail: currentUser.email,
                 metadata: {
-                    credits: pack.credits.toString(),
-                    productKey: pack.id
-                }
+                    credits: String(pack.credits),
+                    productKey: pack.id,
+                },
             });
-
-            if (error) throw error;
         } catch (err) {
             console.error('Checkout error:', err);
-            alert('Unable to process purchase. Please try again.');
+            setStoreError(err.message || 'Unable to process purchase.');
         } finally {
             setLoading(null);
         }
@@ -118,34 +114,25 @@ const CreditStore = ({ isOpen, onClose }) => {
             window.location.href = '/login';
             return;
         }
-
-        const product = STRIPE_PRODUCTS.proPilotMonthly;
-        if (!product || product.priceId.includes('REPLACE') || product.priceId.includes('price_')) {
-            alert('Nirvana Pilot subscription coming soon!');
-            return;
-        }
-
+        setStoreError(null);
         setLoading('proPilot');
         try {
-            const stripe = await stripePromise;
-            if (!stripe) throw new Error('Stripe failed to load');
-
-            const { error } = await stripe.redirectToCheckout({
-                lineItems: [{ price: product.priceId, quantity: 1 }],
+            await startStripeCheckout({
+                productKey: 'proPilotMonthly',
                 mode: 'subscription',
-                successUrl: `${CHECKOUT_SUCCESS_URL}?subscription=pro_pilot`,
-                cancelUrl: CHECKOUT_CANCEL_URL,
+                interval: 'month',
+                successPath: '/checkout-success?subscription=pro_pilot',
+                cancelPath: '/pricing',
                 clientReferenceId: currentUser.uid,
+                customerEmail: currentUser.email,
                 metadata: {
                     type: 'pro_pilot',
-                    proPilot: 'true'
-                }
+                    proPilot: 'true',
+                },
             });
-
-            if (error) throw error;
         } catch (err) {
             console.error('Subscription error:', err);
-            alert('Unable to process subscription. Please try again.');
+            setStoreError(err.message || 'Unable to process subscription.');
         } finally {
             setLoading(null);
         }
@@ -156,36 +143,25 @@ const CreditStore = ({ isOpen, onClose }) => {
             window.location.href = '/login';
             return;
         }
-
+        setStoreError(null);
         setLoading('aiCompanion');
         try {
-            // Check if user is on a desktop environment using Tauri checks
-            const isDesktop = window.__TAURI__ !== undefined;
-            if (!isDesktop && process.env.NODE_ENV === 'production') {
-                 alert('The AI Companion requires the Interstellar Desktop Client to access your local Screenpipe instance. Please install the desktop app to subscribe.');
-                 setLoading(null);
-                 return;
-            }
-
-            const stripe = await stripePromise;
-            if (!stripe) throw new Error('Stripe failed to load');
-
-            const { error } = await stripe.redirectToCheckout({
-                lineItems: [{ price: 'price_ai_companion_monthly', quantity: 1 }],
+            await startStripeCheckout({
+                productKey: 'aiCompanionMonthly',
                 mode: 'subscription',
-                successUrl: `${CHECKOUT_SUCCESS_URL}?subscription=ai_companion`,
-                cancelUrl: CHECKOUT_CANCEL_URL,
+                interval: 'month',
+                successPath: '/checkout-success?subscription=ai_companion',
+                cancelPath: '/pricing',
                 clientReferenceId: currentUser.uid,
+                customerEmail: currentUser.email,
                 metadata: {
                     type: 'ai_companion',
-                    isAiCompanionActive: 'true'
-                }
+                    isAiCompanionActive: 'true',
+                },
             });
-
-            if (error) throw error;
         } catch (err) {
             console.error('Subscription error:', err);
-            alert('Unable to process AI Companion subscription. Please try again.');
+            setStoreError(err.message || 'Unable to process AI Companion subscription.');
         } finally {
             setLoading(null);
         }
@@ -245,6 +221,12 @@ const CreditStore = ({ isOpen, onClose }) => {
                     </div>
                 </div>
 
+                {storeError && (
+                    <div className="mx-6 mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs">
+                        {storeError}
+                    </div>
+                )}
+
                 {activeTab === 'proPilot' && (
                     /* Nirvana Pilot Subscription */
                     <div className="p-6">
@@ -272,7 +254,7 @@ const CreditStore = ({ isOpen, onClose }) => {
                             </div>
 
                             <div className="text-4xl font-bold text-primary mb-2">
-                                $9.99<span className="text-lg text-muted-foreground">/month</span>
+                                ${(liveCatalog.proPilotMonthly?.price ?? 14.99).toFixed(2)}<span className="text-lg text-muted-foreground">/month</span>
                             </div>
 
                             <Button
@@ -315,7 +297,7 @@ const CreditStore = ({ isOpen, onClose }) => {
                             </div>
 
                             <div className="text-4xl font-bold text-primary mb-2">
-                                $4.99<span className="text-lg text-muted-foreground">/month</span>
+                                ${(liveCatalog.aiCompanionMonthly?.price ?? 19.99).toFixed(2)}<span className="text-lg text-muted-foreground">/month</span>
                             </div>
 
                             <Button
@@ -391,7 +373,7 @@ const CreditStore = ({ isOpen, onClose }) => {
                                     loading={loading === pack.id}
                                     onClick={() => handlePurchase(pack)}
                                 >
-                                    ${pack.price.toFixed(2)}
+                                    ${Number(liveCatalog[pack.id]?.price ?? pack.price).toFixed(2)}
                                 </Button>
                             </div>
                         ))}

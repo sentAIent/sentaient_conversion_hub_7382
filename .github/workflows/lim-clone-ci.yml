@@ -1,0 +1,66 @@
+name: Contango Quant CI (Python, Go -race, Frontend)
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'lim_clone/**'
+      - '.github/workflows/lim-clone-ci.yml'
+  pull_request:
+    paths:
+      - 'lim_clone/**'
+
+jobs:
+  python-quant-tests:
+    name: Python Quant & Invariant Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lim_clone/backend_python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Syntax check all modules
+        run: python -m py_compile *.py
+      - name: Run unit & mathematical invariant tests
+        run: python -m unittest discover -s tests -v
+
+  go-oms-tests:
+    name: Go OMS & Race Detector Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lim_clone/backend_go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - name: Go vet & race tests
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+  frontend-tests-and-build:
+    name: Frontend Indicator Tests & Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lim_clone/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Run Technical Analysis indicator tests
+        run: node --test tests/indicators.test.mjs
+      - name: Production Vite build
+        run: npm run build

@@ -1,0 +1,33 @@
+{
+  "name": "sphinx-tactical-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SPHINX Tactical OS - Global Threat & Asset Intelligence Suite",
+  "scripts": {
+    "dev": "npm --prefix sphinx-dashboard run dev",
+    "build": "npm --prefix sphinx-dashboard run build",
+    "start": "npm --prefix sphinx-dashboard run start",
+    "lint": "npm --prefix sphinx-dashboard run lint",
+    "test": "node scripts/policyRadar.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.116.0",
+    "@types/maplibre-gl": "^1.14.0",
+    "lucide-react": "^1.45.0",
+    "maplibre-gl": "^4.7.1",
+    "next": "16.3.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-map-gl": "^7.1.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.5",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

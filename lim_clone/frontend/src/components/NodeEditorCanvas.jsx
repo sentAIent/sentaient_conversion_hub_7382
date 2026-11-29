@@ -14,6 +14,7 @@ import '@xyflow/react/dist/style.css';
 
 // Custom Node: Data Ingestion
 const DataNode = ({ data, selected }) => {
+  const { addToast } = useToast();
   return (
     <div style={{ background: '#1e293b', padding: '10px', borderRadius: '8px', border: selected ? '2px solid #fff' : '1px solid #3b82f6', color: '#f8fafc', minWidth: '150px' }}>
       <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '8px' }}>Ingestion</div>
@@ -84,6 +85,8 @@ const initialEdges = [
 ];
 
 import { useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
 
 export default function NodeEditorCanvas() {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -120,7 +123,7 @@ export default function NodeEditorCanvas() {
     setChatLoading(true);
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/fincept/pipeline/generate', {
+      const response = await fetch(`${PY_API_BASE}/api/fincept/pipeline/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: userMessage })
@@ -234,12 +237,12 @@ export default function NodeEditorCanvas() {
 
   const handleSaveStrategy = async () => {
     if (!stratName.trim()) {
-      alert('Strategy name is required.');
+      addToast('Strategy name is required.', 'error');
       return;
     }
     try {
       const authorName = localStorage.getItem('sentaient_user') || 'AnonymousUser';
-      const response = await fetch('http://127.0.0.1:8000/api/fincept/strategies/save', {
+      const response = await fetch(`${PY_API_BASE}/api/fincept/strategies/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -262,10 +265,10 @@ export default function NodeEditorCanvas() {
         setStratTags('');
         setStratPrice('0');
       } else {
-        alert('Failed to save strategy: ' + (result.error || 'Unknown error'));
+        addToast('Failed to save strategy: ' + (result.error || 'Unknown error', 'error'));
       }
     } catch (err) {
-      alert('Error saving strategy: ' + err.message);
+      addToast('Error saving strategy: ' + err.message, 'error');
     }
   };
 
@@ -273,7 +276,7 @@ export default function NodeEditorCanvas() {
     setIsRunning(true);
     setLogs([{ type: 'info', msg: 'Initiating pipeline execution...' }]);
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/fincept/pipeline/execute', {
+      const response = await fetch(`${PY_API_BASE}/api/fincept/pipeline/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nodes, edges })

@@ -5,12 +5,21 @@ import mammoth from 'mammoth';
 // Configure pdfjs worker using Vite's URL import
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export async function parseDocument(file: File): Promise<string> {
+export interface ParsedDocumentResult {
+  text: string;
+  pageCount: number;
+  charCount: number;
+}
+
+export async function parseDocumentWithMeta(file: File): Promise<ParsedDocumentResult> {
   const extension = file.name.split('.').pop()?.toLowerCase();
 
   try {
     if (extension === 'txt' || extension === 'md') {
-      return await file.text();
+      const text = await file.text();
+      // Estimate page count for plain text (~2500 chars/page)
+      const pageCount = Math.max(1, Math.ceil(text.length / 2500));
+      return { text: text.trim(), pageCount, charCount: text.length };
     }
     
     if (extension === 'pdf') {
@@ -24,16 +33,19 @@ export async function parseDocument(file: File): Promise<string> {
         const content = await page.getTextContent();
         // @ts-ignore
         const pageText = content.items.map((item) => item.str).join(' ');
-        fullText += pageText + '\n\n';
+        fullText += `\n--- [Page ${i} of ${pdf.numPages}] ---\n${pageText}\n\n`;
       }
       
-      return fullText.trim();
+      const clean = fullText.trim();
+      return { text: clean, pageCount: pdf.numPages, charCount: clean.length };
     }
     
     if (extension === 'docx') {
       const arrayBuffer = await file.arrayBuffer();
       const result = await mammoth.extractRawText({ arrayBuffer });
-      return result.value.trim();
+      const text = result.value.trim();
+      const pageCount = Math.max(1, Math.ceil(text.length / 2500));
+      return { text, pageCount, charCount: text.length };
     }
     
     throw new Error(`Unsupported file format: .${extension}`);
@@ -41,4 +53,9 @@ export async function parseDocument(file: File): Promise<string> {
     console.error('Error parsing document:', error);
     throw new Error(`Failed to parse ${file.name}: ${error.message}`);
   }
+}
+
+export async function parseDocument(file: File): Promise<string> {
+  const result = await parseDocumentWithMeta(file);
+  return result.text;
 }

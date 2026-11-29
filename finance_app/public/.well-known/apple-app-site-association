@@ -1,0 +1,25 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID12345.com.sentaient.liquid",
+        "paths": [
+          "/",
+          "/dashboard/*",
+          "/accounting/*",
+          "/tax-prep/*",
+          "/treasury/*",
+          "/ap-spend/*",
+          "/vdr/*",
+          "/auth/*"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "TEAMID12345.com.sentaient.liquid"
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.sentaient.matrix",
+  "appName": "Matrix Engineering Lab",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#030712"
+    }
+  }
+}

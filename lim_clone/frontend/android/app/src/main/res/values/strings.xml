@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Contango Quant</string>
+    <string name="title_activity_main">Contango Quant</string>
+    <string name="package_name">com.sentaient.contangoquant</string>
+    <string name="custom_url_scheme">com.sentaient.contangoquant</string>
+</resources>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PY_API_BASE } from '../config/api';
 
 export default function YieldCurveButterflyLab() {
   const [data, setData] = useState(null);
@@ -7,7 +8,7 @@ export default function YieldCurveButterflyLab() {
 
   const fetchYieldCurve = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/yield-curve/sofr');
+      const res = await fetch(`${PY_API_BASE}/api/yield-curve/sofr`);
       const json = await res.json();
       setData(json);
     } catch (err) {
