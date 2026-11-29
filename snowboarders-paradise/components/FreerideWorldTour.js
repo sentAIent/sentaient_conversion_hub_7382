@@ -85,7 +85,7 @@ export function FreerideWorldTour({ playerPos, speedKmh = 0, onScoreRun }) {
 
 // 2D Freeride World Tour Official Judging HUD
 export function FWTHUD({
-  isOpen = true,
+  isOpen = false,
   currentScore = 94.4,
   line = 18.5,
   fluidity = 19.0,

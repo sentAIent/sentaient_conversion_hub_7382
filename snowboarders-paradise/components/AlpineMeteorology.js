@@ -86,7 +86,7 @@ export function AlpineMeteorology({ playerPos }) {
 }
 
 // 2D Alpine Meteorology HUD
-export function MeteorologyHUD({ isOpen = true, onToggleStorm }) {
+export function MeteorologyHUD({ isOpen = false, onToggleStorm }) {
   const [meteo, setMeteo] = useState({ pressure: 992, windKnots: 28, snowAccumCm: 14.5 });
 
   useEffect(() => {

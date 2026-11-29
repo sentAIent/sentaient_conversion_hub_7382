@@ -355,40 +355,46 @@ export default function App() {
       <View style={{
         position: 'absolute',
         top: 14,
-        left: 20,
-        zIndex: 9999,
+        left: '50%',
+        transform: [{ translateX: -190 }],
+        zIndex: 99999,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(9, 13, 22, 0.85)',
-        backdropFilter: 'blur(10px)',
-        borderRadius: 12,
-        padding: 4,
-        borderWidth: 1,
-        borderColor: '#1e3a8a',
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backdropFilter: 'blur(16px)',
+        borderRadius: 14,
+        padding: 5,
+        borderWidth: 1.5,
+        borderColor: 'rgba(56, 189, 248, 0.5)',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.6)',
       }}>
         <TouchableOpacity 
           style={{
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: 8,
-            backgroundColor: '#0284c7',
-            marginRight: 4,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: appMode === 'GAMEPLAY' ? '#0284c7' : 'transparent',
+            marginRight: 6,
           }}
           onPress={() => setAppMode('GAMEPLAY')}
         >
-          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>🎮 3D FREERIDE</Text>
+          <Text style={{ color: appMode === 'GAMEPLAY' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🎮 3D FREERIDE GAME
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity 
           style={{
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: 8,
-            backgroundColor: 'transparent',
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: appMode === 'ON_MOUNTAIN' ? '#0284c7' : 'transparent',
           }}
           onPress={() => setAppMode('ON_MOUNTAIN')}
         >
-          <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '800' }}>🏔️ ON-MOUNTAIN COMPANION</Text>
+          <Text style={{ color: appMode === 'ON_MOUNTAIN' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🏔️ ON-MOUNTAIN COMPANION
+          </Text>
         </TouchableOpacity>
       </View>
 

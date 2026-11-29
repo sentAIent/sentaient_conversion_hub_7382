@@ -30,8 +30,9 @@ export function Player() {
   const lookAtPos = useMemo(() => new THREE.Vector3(), []);
   const velocity = useMemo(() => new THREE.Vector3(0, 0, -20), []);
   
-  // Start player safely above the new high mountain terrain
-  const currentPos = useMemo(() => new THREE.Vector3(0, 1000, 900), []);
+  // Start player safely at the mountain peak terrain height
+  const initialSpawnY = getTerrainHeight(0, 900) + 0.5;
+  const currentPos = useMemo(() => new THREE.Vector3(0, initialSpawnY, 900), [initialSpawnY]);
   
   const [comboDisplay, setComboDisplay] = useState(null);
   const comboTimeout = useRef(null);
@@ -46,7 +47,7 @@ export function Player() {
     flipX: 0,
     trickMultiplier: 1,
     sprayIntensity: 0,
-    camY: 180,
+    camY: initialSpawnY,
   });
 
   // Bulletproof particle geometry
@@ -683,6 +684,9 @@ export function Player() {
     // Apply velocity to position
     currentPos.x += st.velocity.x * dt;
     currentPos.z += st.velocity.z * dt;
+    if (!st.isAirborne) {
+        currentPos.y = getTerrainHeight(currentPos.x, currentPos.z) + 0.5;
+    }
 
     // --- Melee Combat & Trick Strikes ---
     if (melee && !st.isSwinging) {
@@ -950,14 +954,16 @@ export function Player() {
     
     // Infinite Mountain Loop - reset if falling off the Z=-1000 edge
     if (currentPos.y < -250 || currentPos.z < -1000) {
-       currentPos.set(0, 1000, 900);
+       currentPos.set(0, initialSpawnY, 900);
        st.rotationY = Math.PI;
-       st.camY = 1000;
+       st.camY = initialSpawnY;
+       st.verticalVelocity = 0;
+       st.isAirborne = false;
     }
   });
 
   return (
-    <RigidBody ref={bodyRef} type="kinematicPosition" colliders={false} position={[0, 180, 900]}>
+    <RigidBody ref={bodyRef} type="kinematicPosition" colliders={false} position={[0, initialSpawnY, 900]}>
       <CuboidCollider args={[0.5, 1, 0.5]} position={[0, 0.5, 0]} />
       {/* Soldier Avatar (Yaw only) */}
       <group ref={modelRef}>
