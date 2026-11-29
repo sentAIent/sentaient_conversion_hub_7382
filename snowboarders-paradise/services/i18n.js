@@ -116,3 +116,5 @@ class I18nService {
 }
 
 export const i18n = new I18nService();
+export const t = (k) => i18n.t(k);
+export const isRTL = () => i18n.isRTL();

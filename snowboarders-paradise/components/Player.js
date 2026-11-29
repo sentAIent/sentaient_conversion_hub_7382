@@ -36,6 +36,8 @@ export function Player() {
   const [comboDisplay, setComboDisplay] = useState(null);
   const comboTimeout = useRef(null);
 
+  const activeBoardId = (typeof window !== 'undefined' && window.activeBoardId) ? window.activeBoardId : getActiveBoardId();
+
   // State flags
   const stateRef = useRef({
     isAirborne: false,

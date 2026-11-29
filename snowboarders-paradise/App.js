@@ -146,6 +146,7 @@ import { GlacialIceCave, GlacialIceCaveHUD } from './components/GlacialIceCave';
 import { WeatherRadiosonde, RadiosondeHUD } from './components/WeatherRadiosonde';
 import { CineChaseDrone, CineDroneHUD } from './components/CineChaseDrone';
 import { AIConsentModal } from './components/AIConsentModal';
+import { OnMountainCompanionView } from './components/companion/OnMountainCompanionView';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -158,6 +159,7 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  const [appMode, setAppMode] = useState('GAMEPLAY'); // 'GAMEPLAY' (3D Freeride) or 'ON_MOUNTAIN' (Slopes + Shredder Companion)
   const [zoneId, setZoneId] = useState('alaska');
   const [escortMode, setEscortMode] = useState('OFF'); // 'OFF', 'HELICOPTER', 'DRONE'
   const [skyMode, setSkyMode] = useState('DAY'); // 'DAY', 'ALPENGLOW', 'NIGHT'
@@ -336,9 +338,60 @@ export default function App() {
     });
   };
 
+  if (appMode === 'ON_MOUNTAIN') {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+
+      {/* Global Top-Bar Mode Switcher */}
+      <View style={{
+        position: 'absolute',
+        top: 14,
+        left: 20,
+        zIndex: 9999,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(9, 13, 22, 0.85)',
+        backdropFilter: 'blur(10px)',
+        borderRadius: 12,
+        padding: 4,
+        borderWidth: 1,
+        borderColor: '#1e3a8a',
+      }}>
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 8,
+            backgroundColor: '#0284c7',
+            marginRight: 4,
+          }}
+          onPress={() => setAppMode('GAMEPLAY')}
+        >
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>🎮 3D FREERIDE</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 8,
+            backgroundColor: 'transparent',
+          }}
+          onPress={() => setAppMode('ON_MOUNTAIN')}
+        >
+          <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '800' }}>🏔️ ON-MOUNTAIN COMPANION</Text>
+        </TouchableOpacity>
+      </View>
+
       <KeyboardControls
         map={[
           { name: "forward", keys: ["ArrowUp", "w", "W"] },
@@ -1315,6 +1368,14 @@ export default function App() {
 
       {/* Quick Action Dock on Right Edge */}
       <View style={styles.actionDock}>
+        <TouchableOpacity 
+          style={[styles.dockButton, { borderColor: '#38bdf8', backgroundColor: 'rgba(2, 132, 199, 0.45)' }]} 
+          onPress={() => setAppMode('ON_MOUNTAIN')}
+        >
+          <Text style={styles.dockIcon}>🏔️</Text>
+          <Text style={[styles.dockLabel, { color: '#38bdf8' }]}>ON-MOUNTAIN COMPANION</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.dockButton} onPress={() => setShowZonePicker(p => !p)}>
           <Text style={styles.dockIcon}>🌍</Text>
           <Text style={styles.dockLabel}>ZONES [Z]</Text>

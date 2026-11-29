@@ -11,7 +11,9 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
+      return Promise.allSettled(
+        PRECACHE_URLS.map(url => cache.add(url).catch(err => console.log('SW cache skip:', url, err)))
+      );
     }).then(() => self.skipWaiting())
   );
 });

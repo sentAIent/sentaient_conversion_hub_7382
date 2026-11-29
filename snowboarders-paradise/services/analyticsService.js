@@ -37,3 +37,4 @@ class AlpineAnalyticsService {
 }
 
 export const analytics = new AlpineAnalyticsService();
+export const analyticsService = analytics;
