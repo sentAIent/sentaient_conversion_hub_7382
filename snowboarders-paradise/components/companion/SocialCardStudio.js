@@ -120,34 +120,123 @@ export function SocialCardStudio({ summary = null, onClose, onPostToIcebreaker }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const grad = ctx.createLinearGradient(0, 0, width, height);
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
     grad.addColorStop(0, cond.color1);
-    grad.addColorStop(1, cond.color2);
+    grad.addColorStop(0.55, cond.color2);
+    grad.addColorStop(1, '#050811');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-    ctx.lineWidth = 4;
+    // Layer 1: Distant Majestic Alpine Mountain Peaks Silhouette
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
     ctx.beginPath();
-    ctx.moveTo(0, height * 0.45);
-    ctx.lineTo(width * 0.3, height * 0.32);
-    ctx.lineTo(width * 0.55, height * 0.42);
-    ctx.lineTo(width * 0.8, height * 0.28);
-    ctx.lineTo(width, height * 0.5);
-    ctx.stroke();
+    ctx.moveTo(0, height * 0.58);
+    ctx.lineTo(width * 0.18, height * 0.36);
+    ctx.lineTo(width * 0.32, height * 0.46);
+    ctx.lineTo(width * 0.52, height * 0.28);
+    ctx.lineTo(width * 0.74, height * 0.44);
+    ctx.lineTo(width * 0.88, height * 0.32);
+    ctx.lineTo(width, height * 0.48);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
 
-    if (cond.id === 'BLUEBIRD') {
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+    // Layer 2: Midground Alpine Ridge & Glacier Knife Edge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.65);
+    ctx.lineTo(width * 0.22, height * 0.48);
+    ctx.lineTo(width * 0.48, height * 0.62);
+    ctx.lineTo(width * 0.68, height * 0.42);
+    ctx.lineTo(width * 0.85, height * 0.55);
+    ctx.lineTo(width, height * 0.46);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Layer 3: Foreground Snow Slope with Pine Forest Silhouettes
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.72);
+    ctx.lineTo(width * 0.35, height * 0.66);
+    ctx.lineTo(width * 0.7, height * 0.74);
+    ctx.lineTo(width, height * 0.68);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Decorative Pine Tree Silhouettes along the ridge
+    ctx.fillStyle = 'rgba(6, 78, 59, 0.55)';
+    const treeXCoords = [0.08, 0.15, 0.25, 0.38, 0.65, 0.78, 0.92];
+    treeXCoords.forEach(tx => {
+      const bx = width * tx;
+      const by = height * 0.68 + (tx * 30);
+      const th = height * 0.055;
       ctx.beginPath();
-      ctx.arc(width * 0.85, height * 0.15, 140, 0, Math.PI * 2);
+      ctx.moveTo(bx, by - th);
+      ctx.lineTo(bx - 16, by);
+      ctx.lineTo(bx + 16, by);
+      ctx.closePath();
       ctx.fill();
-    } else if (cond.id === 'BLIZZARD') {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-      for (let i = 0; i < 70; i++) {
+    });
+
+    // Condition-Specific Atmospheric Graphic Overlays
+    if (cond.id === 'BLUEBIRD') {
+      // Golden Alpine Sun & Radiant Lens Flare Corona
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.16, 150, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.16, 45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Atmospheric Sun Rays
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.15)';
+      ctx.lineWidth = 3;
+      for (let r = 0; r < 8; r++) {
+        const angle = (r * Math.PI) / 4;
         ctx.beginPath();
-        ctx.arc((i * 47) % width, (i * 83) % height, 3 + (i % 4), 0, Math.PI * 2);
+        ctx.moveTo(width * 0.82 + Math.cos(angle) * 70, height * 0.16 + Math.sin(angle) * 70);
+        ctx.lineTo(width * 0.82 + Math.cos(angle) * 260, height * 0.16 + Math.sin(angle) * 260);
+        ctx.stroke();
+      }
+    } else if (cond.id === 'BLIZZARD') {
+      // Intense Swirling Blizzard Snow Particles
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      for (let i = 0; i < 110; i++) {
+        ctx.beginPath();
+        const px = (i * 47) % width;
+        const py = (i * 83) % height;
+        const pr = 2.5 + (i % 5.5);
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (cond.id === 'ALPENGLOW') {
+      // Alpenglow Twilight Gradient Corona
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
+      ctx.beginPath();
+      ctx.arc(width * 0.5, height * 0.38, 280, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (cond.id === 'NIGHT_LIGHTS') {
+      // Celestial Moon & Aurora Wave
+      ctx.fillStyle = 'rgba(147, 197, 253, 0.8)';
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.14, 40, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Aurora Borealis Shimmer Curtain
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(0, height * 0.22);
+      ctx.bezierCurveTo(width * 0.35, height * 0.12, width * 0.65, height * 0.28, width, height * 0.15);
+      ctx.stroke();
     }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';

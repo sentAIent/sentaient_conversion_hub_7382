@@ -186,6 +186,44 @@ export function SkyAtmosphere({ mode = 'DAY', zoneId }) {
         <sphereGeometry args={[14000, 32, 24]} />
       </mesh>
 
+      {/* Majestic Panoramic Alpine Mountain Ridges and Jagged Peaks */}
+      <group position={[0, -200, 0]}>
+        {[
+          // Distant Massive Horizon Peaks (North, South, East, West)
+          { pos: [0, 450, -3600], scale: [2200, 1400, 1600], rotY: 0.1, color: mode === 'ALPENGLOW' ? '#fda4af' : (mode === 'NIGHT' ? '#1e293b' : '#cbd5e1') },
+          { pos: [-1800, 520, -3200], scale: [1800, 1650, 1400], rotY: -0.3, color: mode === 'ALPENGLOW' ? '#f472b6' : (mode === 'NIGHT' ? '#0f172a' : '#94a3b8') },
+          { pos: [1900, 480, -3300], scale: [1900, 1500, 1500], rotY: 0.4, color: mode === 'ALPENGLOW' ? '#fb923c' : (mode === 'NIGHT' ? '#0f172a' : '#94a3b8') },
+          { pos: [-3400, 380, -1800], scale: [2000, 1300, 1800], rotY: 0.7, color: mode === 'ALPENGLOW' ? '#e879f9' : (mode === 'NIGHT' ? '#1e293b' : '#cbd5e1') },
+          { pos: [3400, 410, -1700], scale: [2100, 1350, 1800], rotY: -0.6, color: mode === 'ALPENGLOW' ? '#f43f5e' : (mode === 'NIGHT' ? '#1e293b' : '#cbd5e1') },
+          { pos: [-2400, 360, 1200], scale: [1900, 1250, 1600], rotY: 1.2, color: mode === 'ALPENGLOW' ? '#c084fc' : (mode === 'NIGHT' ? '#0f172a' : '#94a3b8') },
+          { pos: [2500, 390, 1400], scale: [2000, 1300, 1600], rotY: -1.1, color: mode === 'ALPENGLOW' ? '#fb7185' : (mode === 'NIGHT' ? '#0f172a' : '#94a3b8') },
+          { pos: [0, 350, 3200], scale: [2400, 1200, 1800], rotY: 0.0, color: mode === 'ALPENGLOW' ? '#e2e8f0' : (mode === 'NIGHT' ? '#1e293b' : '#cbd5e1') },
+        ].map((peak, idx) => (
+          <group key={`alpine-peak-${idx}`} position={peak.pos} rotation={[0, peak.rotY, 0]}>
+            {/* Rock massif pyramid base */}
+            <mesh scale={peak.scale}>
+              <coneGeometry args={[1, 1, 5]} />
+              <meshStandardMaterial 
+                color={peak.color} 
+                roughness={0.88} 
+                metalness={0.05} 
+                flatShading={true}
+              />
+            </mesh>
+            {/* Snowcap glacier summit */}
+            <mesh position={[0, peak.scale[1] * 0.28, 0]} scale={[peak.scale[0] * 0.58, peak.scale[1] * 0.45, peak.scale[2] * 0.58]}>
+              <coneGeometry args={[1, 1, 5]} />
+              <meshStandardMaterial 
+                color={mode === 'ALPENGLOW' ? '#fff1f2' : (mode === 'NIGHT' ? '#93c5fd' : '#ffffff')} 
+                roughness={0.5} 
+                metalness={0.1}
+                flatShading={true}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
       {/* Distant Valley Basin Cloud Sea */}
       <group position={[0, -500, -3200]}>
         {[

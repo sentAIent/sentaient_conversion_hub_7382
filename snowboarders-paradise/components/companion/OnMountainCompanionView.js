@@ -3,7 +3,7 @@
 // Coordinates Live Tracker, Run Map, Logbook, Social Cards, Icebreaker Feed, Lift Line, and Friend Radar
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { LiveMountainTracker } from './LiveMountainTracker';
 import { MountainRunMap } from './MountainRunMap';
 import { SessionLogbook } from './SessionLogbook';
@@ -37,55 +37,61 @@ export function OnMountainCompanionView({ onSwitchTo3DFreeride }) {
       </View>
 
       {/* Primary Sub-Navigation Tab Bar */}
-      <View style={styles.subTabBar}>
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'TRACKER' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('TRACKER')}
+      <View style={styles.subTabBarContainer}>
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.subTabBarContent}
         >
-          <Text style={[styles.tabText, activeTab === 'TRACKER' && styles.tabTextActive]}>⏱️ LIVE TRACKER</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'TRACKER' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('TRACKER')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'TRACKER' && styles.tabTextActive]}>⏱️ LIVE TRACKER</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'MAP' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('MAP')}
-        >
-          <Text style={[styles.tabText, activeTab === 'MAP' && styles.tabTextActive]}>🗺️ RUN MAP</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'MAP' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('MAP')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'MAP' && styles.tabTextActive]}>🗺️ RUN MAP</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'LOGBOOK' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('LOGBOOK')}
-        >
-          <Text style={[styles.tabText, activeTab === 'LOGBOOK' && styles.tabTextActive]}>📖 LOGBOOK</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'LOGBOOK' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('LOGBOOK')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'LOGBOOK' && styles.tabTextActive]}>📖 LOGBOOK</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'STUDIO' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('STUDIO')}
-        >
-          <Text style={[styles.tabText, activeTab === 'STUDIO' && styles.tabTextActive]}>🎨 CARDS</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'STUDIO' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('STUDIO')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'STUDIO' && styles.tabTextActive]}>🎨 CARDS</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'ICEBREAKER' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('ICEBREAKER')}
-        >
-          <Text style={[styles.tabText, activeTab === 'ICEBREAKER' && styles.tabTextActive]}>❄️ FEED</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'ICEBREAKER' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('ICEBREAKER')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'ICEBREAKER' && styles.tabTextActive]}>❄️ FEED</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'LIFT_LINE' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('LIFT_LINE')}
-        >
-          <Text style={[styles.tabText, activeTab === 'LIFT_LINE' && styles.tabTextActive]}>🎿 LIFT LINE</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'LIFT_LINE' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('LIFT_LINE')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'LIFT_LINE' && styles.tabTextActive]}>🎿 LIFT LINE</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={[styles.tabBtn, activeTab === 'RADAR' && styles.tabBtnActive]} 
-          onPress={() => handleTabChange('RADAR')}
-        >
-          <Text style={[styles.tabText, activeTab === 'RADAR' && styles.tabTextActive]}>📡 RADAR</Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'RADAR' && styles.tabBtnActive]} 
+            onPress={() => handleTabChange('RADAR')}
+          >
+            <Text numberOfLines={1} style={[styles.tabText, activeTab === 'RADAR' && styles.tabTextActive]}>📡 RADAR</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
 
       {/* Main Sub-View Content */}
@@ -187,13 +193,16 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.5,
   },
-  subTabBar: {
-    flexDirection: 'row',
+  subTabBarContainer: {
     backgroundColor: '#0b1329',
     borderBottomWidth: 1,
     borderBottomColor: '#1e293b',
+  },
+  subTabBarContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   tabBtn: {
     paddingHorizontal: 10,
