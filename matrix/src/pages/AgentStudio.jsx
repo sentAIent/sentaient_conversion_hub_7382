@@ -48,8 +48,9 @@ import VoiceAgent from '../components/VoiceAgent';
 import LaunchReadinessChecklist from '../components/LaunchReadinessChecklist';
 import StripePriceManager from '../components/StripePriceManager';
 import GitForensicsSentry from '../components/GitForensicsSentry';
+import CompetitiveAnalysisView from '../components/CompetitiveAnalysisView';
 
-export default function AgentStudio() {
+export default function AgentStudio({ initialSection = 'all' }) {
     const { currentUser } = useAuth();
     
     // Deployment & Config states
@@ -79,7 +80,8 @@ export default function AgentStudio() {
     const [selectedNode, setSelectedNode] = useState(null);
     const [isDragOver, setIsDragOver] = useState(false);
     const [uploadedFile, setUploadedFile] = useState(null);
-    const [activeSection, setActiveSection] = useState('all');
+    const [activeSection, setActiveSection] = useState(initialSection || 'all');
+    const [competitiveTargetId, setCompetitiveTargetId] = useState('matrix');
 
     // Dynamic Window-Fit Canvas states
     const DESIGN_CANVAS_WIDTH = 1740;
@@ -472,6 +474,7 @@ export function probePort(server) {
     const sectionTabs = [
         { id: 'all', label: 'All Modules' },
         { id: 'checklists', label: `${activeClient.name} Apps Checklists` },
+        { id: 'competitive_analysis', label: 'Competitive Analysis & Pricing' },
         { id: 'git_forensics', label: 'Git Forensics & Self-Healing Agent' },
         { id: 'stripe_pricing', label: 'Stripe Pricing & Links' },
         { id: 'store_seo', label: 'Store Cockpit & SEO' },
@@ -519,6 +522,16 @@ export function probePort(server) {
                 ref={canvasRef}
                 className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-16 space-y-10"
             >
+                {/* DEDICATED SEPARATE VIEW: Competitive Market, Pricing Tiers & Feature Intelligence */}
+                {activeSection === 'competitive_analysis' && (
+                    <section className="space-y-4">
+                        <CompetitiveAnalysisView
+                            initialAppId={competitiveTargetId}
+                            onOpenStripeStudio={() => setActiveSection('stripe_pricing')}
+                        />
+                    </section>
+                )}
+
                 {/* SECTION 1: Active Client Apps Launch Readiness Checklists */}
                 {showSec('checklists') && (
                     <section className="space-y-4">
@@ -526,6 +539,10 @@ export function probePort(server) {
                             activeClient={activeClient}
                             onClientChange={setActiveClient}
                             onOpenGitForensics={() => setActiveSection('git_forensics')}
+                            onOpenCompetitiveAnalysis={(appId) => {
+                                if (appId) setCompetitiveTargetId(appId);
+                                setActiveSection('competitive_analysis');
+                            }}
                         />
                     </section>
                 )}

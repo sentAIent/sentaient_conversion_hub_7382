@@ -55,7 +55,7 @@ const INITIAL_SENTAIENT_TARGETS = [
     { id: 'interstellar', name: 'Interstellar (Galactic Strategy Game)', shortName: 'Interstellar', dir: 'interstellar', githubRepo: 'sentAIent/sentaient_conversion_hub_7382', githubSubdir: 'interstellar', type: '3D WebGL Game' },
 ];
 
-export default function LaunchReadinessChecklist({ activeClient, onClientChange, onOpenGitForensics }) {
+export default function LaunchReadinessChecklist({ activeClient, onClientChange, onOpenGitForensics, onOpenCompetitiveAnalysis }) {
     const [clients, setClients] = useState([
         { id: 'sentaient', name: 'sentAIent', domain: 'sentaient.com', targetCount: INITIAL_SENTAIENT_TARGETS.length, targets: INITIAL_SENTAIENT_TARGETS },
     ]);
@@ -72,6 +72,7 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
     const [portfolio, setPortfolio] = useState(null);
     const [selectedAppId, setSelectedAppId] = useState('matrix');
     const [appSortBy, setAppSortBy] = useState('default');
+    const rightChecklistPaneRef = useRef(null);
     const [checkedScanIds, setCheckedScanIds] = useState(() => INITIAL_SENTAIENT_TARGETS.map((t) => t.id));
     const [scanDropdownOpen, setScanDropdownOpen] = useState(false);
     const [showClientModal, setShowClientModal] = useState(false);
@@ -616,6 +617,18 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                         </button>
                     )}
 
+                    {onOpenCompetitiveAnalysis && (
+                        <button
+                            type="button"
+                            onClick={() => onOpenCompetitiveAnalysis(activeApp?.id || 'matrix')}
+                            title="Open dedicated Competitive Market, Pricing Tiers & Feature Matrix view"
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 flex items-center gap-1.5"
+                        >
+                            <Trophy size={13} className="text-amber-400" />
+                            <span>Competitor Pricing &amp; Matrix</span>
+                        </button>
+                    )}
+
                     {/* Multi-Select Checkbox Dropdown + Selective Re-Scan */}
                     <div className="relative flex items-center" ref={dropdownRef}>
                         <button
@@ -932,9 +945,9 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                 </div>
             )}
 
-            <div className="flex flex-col xl:flex-row xl:items-start bg-[#0a0d14] rounded-b-2xl">
-                {/* App Selector Panel (Sticky + Independent Scrollbar) */}
-                <div className="w-full xl:w-80 xl:shrink-0 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] flex flex-col border-b xl:border-b-0 xl:border-r border-slate-800 p-4 bg-slate-950/60 xl:rounded-bl-2xl">
+            <div className="flex flex-col xl:flex-row xl:h-[calc(100vh-11.5rem)] xl:min-h-[620px] xl:overflow-hidden bg-[#0a0d14] rounded-b-2xl">
+                {/* App Selector Panel (Independent Left Scrollbar) */}
+                <div className="w-full xl:w-80 xl:shrink-0 xl:h-full xl:min-h-0 flex flex-col overflow-hidden border-b xl:border-b-0 xl:border-r border-slate-800 p-4 bg-slate-950/60 xl:rounded-bl-2xl">
                     <div className="shrink-0 space-y-2.5 pb-2.5 mb-2.5 border-b border-slate-800/80">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -987,7 +1000,10 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                         {sortedApps.map((app) => (
                             <button
                                 key={app.id}
-                                onClick={() => setSelectedAppId(app.id)}
+                                onClick={() => {
+                                    setSelectedAppId(app.id);
+                                    rightChecklistPaneRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
                                 className={`w-full text-left p-3 rounded-xl border transition-all space-y-2 ${
                                     activeApp?.id === app.id
                                         ? 'bg-cyan-500/10 border-cyan-500/50 shadow-md shadow-cyan-950/40'
@@ -1012,8 +1028,11 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                     </div>
                 </div>
 
-                {/* Main Detailed Section Checklists */}
-                <div className="flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+                {/* Main Detailed Section Checklists (Independent Right Scrollbar) */}
+                <div
+                    ref={rightChecklistPaneRef}
+                    className="flex-1 min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 [scrollbar-width:thin] [scrollbar-color:#334155_#0a0d14] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-slate-950 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60"
+                >
                     {activeApp ? (
                         <>
                             <div className="p-4 sm:p-5 bg-slate-900/70 border border-slate-800 rounded-xl space-y-3">
@@ -1178,8 +1197,19 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                                 </div>
                                                 {isBenchmark && (
                                                     <div className="p-2.5 rounded-lg bg-purple-950/30 border border-purple-500/25 space-y-1.5">
-                                                        <div className="text-[11px] text-purple-200 font-semibold break-words">
-                                                            Vertical: <span className="text-slate-200 font-normal">{sec.categoryName}</span>
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <div className="text-[11px] text-purple-200 font-semibold break-words">
+                                                                Vertical: <span className="text-slate-200 font-normal">{sec.categoryName}</span>
+                                                            </div>
+                                                            {onOpenCompetitiveAnalysis && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => onOpenCompetitiveAnalysis(activeApp.id)}
+                                                                    className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 shrink-0"
+                                                                >
+                                                                    Full Pricing &amp; Feature Analysis →
+                                                                </button>
+                                                            )}
                                                         </div>
                                                         <div className="flex flex-wrap items-center gap-1.5">
                                                             <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300">

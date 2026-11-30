@@ -24,6 +24,10 @@ import {
   installMonorepoCollisionShield,
 } from './gitForensicsAgent.mjs';
 import {
+  getCompetitiveIntelligence,
+  addCustomCompetitor,
+} from './competitiveIntelligence.mjs';
+import {
   getStripeStatus,
   saveStripeCredentials,
   loadCatalog,
@@ -1254,6 +1258,26 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ...shield,
         postCheck: analyzeGitForensics(WORKSPACE_ROOT, { depth: 18 }),
+      });
+    }
+
+    // --- Competitive Analysis, Pricing Tiers & Feature Matrix API ---
+    if (pathname === '/api/matrix/competitive-analysis' && req.method === 'GET') {
+      const withLive = reqUrl.searchParams.get('live') === '1';
+      let portfolioApps = null;
+      if (withLive) {
+        const p = await evaluatePortfolio({ clientId: 'sentaient', scanSource: 'local' });
+        portfolioApps = p.apps;
+      }
+      return sendJson(res, 200, getCompetitiveIntelligence({ portfolioApps }));
+    }
+
+    if (pathname === '/api/matrix/competitive-analysis/add-competitor' && req.method === 'POST') {
+      const body = await readBody(req);
+      const created = addCustomCompetitor(body);
+      return sendJson(res, 200, {
+        created,
+        report: getCompetitiveIntelligence(),
       });
     }
 

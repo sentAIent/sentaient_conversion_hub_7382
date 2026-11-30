@@ -1,0 +1,1 @@
+function e(t,n="info"){typeof window>"u"||window.dispatchEvent(new CustomEvent("interstellar-toast",{detail:{id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,message:t,tone:n}}))}export{e as n};

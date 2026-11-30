@@ -15,10 +15,13 @@ import {
 export default function StripePriceManager({ clientName = 'sentAIent' }) {
     const groups = [
         { id: 'all', label: 'All SKUs' },
-        { id: 'consulting', label: 'Consulting & Retainers' },
-        { id: 'stacks', label: 'StackBuilder Bundles' },
+        { id: 'apps', label: `${clientName} Apps — Pro` },
+        { id: 'apps_premium', label: `${clientName} Apps — Premium` },
+        { id: 'apps_enterprise', label: `${clientName} Apps — Enterprise` },
+        { id: 'bundles', label: '2–3 App Bundles' },
+        { id: 'stacks', label: '3–4 App Suites' },
         { id: 'credits', label: 'Aether Credits & Subs' },
-        { id: 'apps', label: `${clientName} Apps Pro Plans` },
+        { id: 'consulting', label: 'Consulting & Retainers' },
         { id: 'custom', label: 'Custom SKUs' },
     ];
     const [status, setStatus] = useState(null);
