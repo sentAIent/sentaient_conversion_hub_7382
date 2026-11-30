@@ -137,9 +137,9 @@ export function TopoMinimap({
   const cliff2X = Math.round(((700 - -460) / 1550) * profileSvgW);
 
   return (
-    <View style={styles.hudContainer}>
+    <View pointerEvents="box-none" style={styles.hudContainer}>
       {/* 1. TOP HEADER: ZONE, CONDITIONS & SCORE */}
-      <View style={styles.topHeader}>
+      <View pointerEvents="box-none" style={styles.topHeader}>
         <View style={styles.zoneBadge}>
           <Text style={[styles.zoneFlag, { color: cfg.zoneType === 'RESORT' ? '#38bdf8' : '#f59e0b' }]}>
             {cfg.zoneType === 'RESORT' ? '🚡 RESORT GONDOLA' : '🚁 100% HELI-OP BACKCOUNTRY'} • {cfg.continent}
@@ -149,7 +149,7 @@ export function TopoMinimap({
         </View>
 
         {/* Unified Glass Stat Cluster (Board, Mode, Cash, Score) */}
-        <View style={styles.unifiedStatCluster}>
+        <View pointerEvents="box-none" style={styles.unifiedStatCluster}>
           {/* Board Quiver Badge */}
           {(() => {
             const bCfg = getBoardConfig(telemetry.boardId);
@@ -272,7 +272,7 @@ export function TopoMinimap({
       )}
 
       {/* 4. BOTTOM GPS TOPO PROFILE & TELEMETRY CLUSTER */}
-      <View style={styles.bottomCluster}>
+      <View pointerEvents="box-none" style={styles.bottomCluster}>
         {/* Telemetry Gauge Cards */}
         <View style={styles.telemetryRow}>
           <View style={styles.statBox}>

@@ -24,10 +24,10 @@ export function GamepadManager() {
   const [joyPos, setJoyPos] = useState({ x: 0, y: 0 });
   const [isDraggingJoy, setIsDraggingJoy] = useState(false);
 
-  // Detect Touch Device
+  // Detect Touch Device (Only enable on actual mobile screens to avoid desktop action dock collision)
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      const hasTouch = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && window.innerWidth <= 768;
       setIsTouchDevice(hasTouch);
       if (hasTouch) setTouchEnabled(true);
     }

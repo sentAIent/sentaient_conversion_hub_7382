@@ -24,17 +24,6 @@ export function OnMountainCompanionView({ onSwitchTo3DFreeride }) {
 
   return (
     <View style={styles.container}>
-      {/* Top Global Mode Navigation Bar */}
-      <View style={styles.topBar}>
-        <View style={styles.brandRow}>
-          <Text style={styles.appLogo}>🏂 ELEVATE</Text>
-          <Text style={styles.modeBadge}>ON-MOUNTAIN COMPANION</Text>
-        </View>
-
-        <TouchableOpacity style={styles.switchModeBtn} onPress={onSwitchTo3DFreeride}>
-          <Text style={styles.switchModeText}>🎮 SWITCH TO 3D FREERIDE</Text>
-        </TouchableOpacity>
-      </View>
 
       {/* Primary Sub-Navigation Tab Bar */}
       <View style={styles.subTabBarContainer}>

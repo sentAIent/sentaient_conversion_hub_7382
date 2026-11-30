@@ -436,14 +436,6 @@ export default function App() {
     });
   };
 
-  if (appMode === 'ON_MOUNTAIN') {
-    return (
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>
@@ -555,7 +547,13 @@ export default function App() {
         </ScrollView>
       </View>
 
-      <KeyboardControls
+      {appMode === 'ON_MOUNTAIN' ? (
+        <View style={{ flex: 1, width: '100%', height: '100%', paddingTop: 64 }}>
+          <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
+        </View>
+      ) : (
+        <>
+          <KeyboardControls
         map={[
           { name: "forward", keys: ["ArrowUp", "w", "W"] },
           { name: "backward", keys: ["ArrowDown", "s", "S"] },
@@ -1530,7 +1528,7 @@ export default function App() {
       <CineDroneHUD />
 
       {/* Minimal Floating Mountain Ops Action Button */}
-      <View style={styles.actionDock}>
+      <View pointerEvents="box-none" style={styles.actionDock}>
         <TouchableOpacity 
           style={styles.floatingOpsButton} 
           activeOpacity={0.8}
@@ -1540,6 +1538,8 @@ export default function App() {
           <Text style={styles.floatingOpsText}>MOUNTAIN OPS</Text>
         </TouchableOpacity>
       </View>
+        </>
+      )}
 
       {/* Modern Categorized Mountain Operations Drawer */}
       <MountainOpsDrawer
