@@ -1814,4 +1814,3 @@ ${h[1].content}
 <|assistant|>
 `,f=(await l(a,{max_new_tokens:50,temperature:.7,do_sample:!0}))[0].generated_text,c=f.split(`<|assistant|>
 `)[1]||f;self.postMessage({id:t,status:"complete",result:c.trim()})}catch(l){self.postMessage({id:t,status:"error",error:l.message})}})})();
-//# sourceMappingURL=aiWorker-CrVwxxx8.js.map

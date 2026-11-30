@@ -78,6 +78,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<AgentStudio />} />
               <Route path="/studio" element={<AgentStudio />} />
+              <Route path="/competitive" element={<AgentStudio initialSection="competitive_analysis" />} />
               <Route path="/privacy" element={<LegalDocPage mode="privacy" />} />
               <Route path="/tos" element={<LegalDocPage mode="tos" />} />
               <Route path="/delete-account" element={<DeleteAccountPage />} />

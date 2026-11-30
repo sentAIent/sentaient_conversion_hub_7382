@@ -213,3 +213,30 @@ test('Git Forensics & Self-Healing Engineering Agent audits commit history, veri
     assert.equal(chk.passed, true, `Engineering check failed: ${chk.label} — ${chk.detail}`);
   }
 });
+
+test('Competitive Intelligence covers all 15 verticals with full pricing tiers, TCO models, and 16-row feature matrices', async () => {
+  const { getCompetitiveIntelligence } = await import('../server/competitiveIntelligence.mjs');
+  const intel = getCompetitiveIntelligence();
+
+  assert.equal(intel.totalVerticals, 15);
+  assert.ok(intel.totalTrackedCompetitors >= 50, `Expected >=50 tracked rivals, got ${intel.totalTrackedCompetitors}`);
+
+  for (const v of intel.verticals) {
+    assert.ok(v.proMonthlyPrice > 0, `Vertical ${v.id} missing live Pro price`);
+    assert.ok(v.premiumMonthlyPrice > v.proMonthlyPrice, `Vertical ${v.id} Premium must exceed Pro`);
+    assert.ok(v.enterpriseMonthlyPrice > v.premiumMonthlyPrice, `Vertical ${v.id} Enterprise must exceed Premium`);
+    assert.equal(v.ourTiers.length, 4, `Vertical ${v.id} should expose 4 standalone single-app tiers (Free, Pro, Premium, Enterprise)`);
+    assert.equal(v.ourBundles.length, 2, `Vertical ${v.id} should expose 2 separate bundle options`);
+    assert.ok(v.ourBundles[0].appCount >= 2 && v.ourBundles[0].appCount <= 3, `Bundle 1 on ${v.id} must have 2-3 apps`);
+    assert.ok(v.ourBundles[1].appCount >= 3 && v.ourBundles[1].appCount <= 4, `Bundle 2 on ${v.id} must have 3-4 apps`);
+    assert.ok(v.ourBundles[0].rawPrice < v.ourBundles[0].standaloneSum, `Bundle 1 on ${v.id} must discount standalone sum`);
+    assert.ok(v.ourBundles[1].rawPrice < v.ourBundles[1].standaloneSum, `Bundle 2 on ${v.id} must discount standalone sum`);
+    assert.ok(v.competitors.length >= 3, `Vertical ${v.id} should include >=3 competitors`);
+    assert.equal(v.featureRows.length, 16, `Vertical ${v.id} should expose 16 feature matrix rows`);
+
+    for (const c of v.competitors) {
+      assert.ok(Array.isArray(c.tiers) && c.tiers.length >= 1, `Competitor ${c.name} missing pricing tiers`);
+      assert.ok(c.winWedge, `Competitor ${c.name} missing winWedge`);
+    }
+  }
+});
