@@ -25,8 +25,9 @@ export function ParkBuilder({ active = true }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       const k = e.key.toLowerCase();
-      if (k === 'k') {
+      if (k === 'k' && e.shiftKey) {
         window.isParkBuilderMode = !window.isParkBuilderMode;
       } else if (window.isParkBuilderMode) {
         if (k === '1') dropJump(0);

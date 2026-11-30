@@ -18,10 +18,11 @@ export function AvalancheMitigation({ active = true }) {
   const [dynamites, setDynamites] = useState([]);
   const [avalauncherPos] = useState({ x: 45, z: -860, y: 0 });
 
-  // Keyboard trigger [B] to throw dynamite satchel
+  // Keyboard trigger [Shift + B] to throw dynamite satchel (prevent conflict with Quiver [B])
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key.toLowerCase() === 'b') {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key.toLowerCase() === 'b' && e.shiftKey) {
         throwDynamiteSatchel();
       }
     };
@@ -206,16 +207,18 @@ export function AvalancheMitigationHUD() {
 
   return (
     <View style={styles.hudWrapper} pointerEvents="box-none">
-      {/* Dynamite Satchel Ammo Indicator */}
-      <View style={styles.dynamiteBadge}>
-        <View style={styles.dynamiteIconBox}>
-          <Text style={styles.dynamiteIcon}>🧨</Text>
+      {/* Dynamite Satchel Ammo Indicator (only shown if player has dynamite) */}
+      {charges > 0 && (
+        <View style={styles.dynamiteBadge}>
+          <View style={styles.dynamiteIconBox}>
+            <Text style={styles.dynamiteIcon}>🧨</Text>
+          </View>
+          <View>
+            <Text style={styles.dynamiteTitle}>AVALANCHE DYNAMITE [SHIFT+B]</Text>
+            <Text style={styles.dynamiteCount}>{charges} SATCHELS LOADED</Text>
+          </View>
         </View>
-        <View>
-          <Text style={styles.dynamiteTitle}>AVALANCHE DYNAMITE [B]</Text>
-          <Text style={styles.dynamiteCount}>{charges} SATCHELS LOADED</Text>
-        </View>
-      </View>
+      )}
 
       {/* Avalauncher Proximity Trigger */}
       {nearAvalauncher && (

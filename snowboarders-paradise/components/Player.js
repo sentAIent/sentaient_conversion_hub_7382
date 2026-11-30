@@ -66,10 +66,10 @@ export function Player() {
   }, []);
 
   useEffect(() => {
-    if (actions['Idle']) {
+    if (actions && actions['Idle']) {
       actions['Idle'].reset().play();
       stateRef.current.currentAnimation = 'Idle';
-    } else if (actions['TPose']) {
+    } else if (actions && actions['TPose']) {
       actions['TPose'].reset().play();
       stateRef.current.currentAnimation = 'TPose';
     }
@@ -549,10 +549,12 @@ export function Player() {
             }
         }
 
-        // Apply animation state changes
+        // Apply animation state changes safely
         if (st.currentAnimation !== targetAnimation) {
-            if (actions[targetAnimation] && actions[st.currentAnimation]) {
+            if (actions && actions[targetAnimation] && actions[st.currentAnimation]) {
                 actions[st.currentAnimation].fadeOut(0.2);
+                actions[targetAnimation].reset().fadeIn(0.2).play();
+            } else if (actions && actions[targetAnimation]) {
                 actions[targetAnimation].reset().fadeIn(0.2).play();
             }
             st.currentAnimation = targetAnimation;

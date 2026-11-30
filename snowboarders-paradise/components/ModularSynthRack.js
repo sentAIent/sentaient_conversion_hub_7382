@@ -59,16 +59,21 @@ export function ModularSynthHUD() {
   const [feedback, setFeedback] = useState(0.45);
   const [biometricSync, setBiometricSync] = useState(true);
 
-  // Toggle rack with [M]
+  // Toggle rack with [Shift + M] or dock action
   useEffect(() => {
+    window.toggleModularSynth = () => setIsOpen((prev) => !prev);
     const onKeyDown = (e) => {
-      if (e.key.toLowerCase() === 'm') {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key.toLowerCase() === 'm' && e.shiftKey) {
         setIsOpen((prev) => !prev);
       }
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', onKeyDown);
-      return () => window.removeEventListener('keydown', onKeyDown);
+      return () => {
+        window.removeEventListener('keydown', onKeyDown);
+        delete window.toggleModularSynth;
+      };
     }
   }, []);
 
@@ -118,16 +123,7 @@ export function ModularSynthHUD() {
     soundEngine.triggerHaptic('heavy', 200);
   };
 
-  if (!isOpen) {
-    return (
-      <View style={styles.minimizedContainer}>
-        <TouchableOpacity style={styles.miniButton} onPress={() => setIsOpen(true)}>
-          <Text style={styles.miniKey}>[M]</Text>
-          <Text style={styles.miniText}>EURORACK SYNTH</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  if (!isOpen) return null;
 
   const currentP = PRESETS[activePreset];
 
