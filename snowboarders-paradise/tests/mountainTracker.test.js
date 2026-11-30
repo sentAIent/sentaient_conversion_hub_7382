@@ -145,4 +145,5 @@ if (failed > 0) {
   process.exit(1);
 } else {
   console.log('ALL MOUNTAIN COMPANION & TELEMETRY TESTS PASSED PERFECTLY!\n');
+  process.exit(0);
 }

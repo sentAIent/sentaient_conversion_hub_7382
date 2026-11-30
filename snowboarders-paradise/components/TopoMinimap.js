@@ -41,6 +41,7 @@ export function TopoMinimap({
   });
 
   const [activeSplit, setActiveSplit] = useState(null);
+  const [showControls, setShowControls] = useState(false);
 
   const cfg = getZoneConfig(zoneId);
 
@@ -147,63 +148,50 @@ export function TopoMinimap({
           <Text style={styles.zoneSubtitle}>{cfg.country} • {cfg.snowType}</Text>
         </View>
 
-        {/* Board Quiver Badge */}
-        {(() => {
-          const bCfg = getBoardConfig(telemetry.boardId);
-          return (
-            <TouchableOpacity 
-              activeOpacity={0.8}
-              onPress={onCycleBoard}
-              style={[styles.boardBadge, { borderColor: bCfg.colorAccent || '#38bdf8' }]}
-            >
-              <Text style={[styles.boardArchetype, { color: bCfg.colorAccent || '#38bdf8' }]}>
-                🏂 {bCfg.name.toUpperCase()}
-              </Text>
-              <Text style={styles.boardSpecs}>
-                {bCfg.length} • {bCfg.flexRating}
-              </Text>
-              <Text style={styles.boardAction}>TAP / [B] TO SWITCH</Text>
-            </TouchableOpacity>
-          );
-        })()}
+        {/* Unified Glass Stat Cluster (Board, Mode, Cash, Score) */}
+        <View style={styles.unifiedStatCluster}>
+          {/* Board Quiver Badge */}
+          {(() => {
+            const bCfg = getBoardConfig(telemetry.boardId);
+            return (
+              <TouchableOpacity 
+                activeOpacity={0.8}
+                onPress={onCycleBoard}
+                style={[styles.boardBadge, { borderColor: bCfg.colorAccent || '#38bdf8' }]}
+              >
+                <Text style={[styles.boardArchetype, { color: bCfg.colorAccent || '#38bdf8' }]}>
+                  🏂 {bCfg.name.toUpperCase()}
+                </Text>
+                <Text style={styles.boardSpecs}>
+                  {bCfg.length} • {bCfg.flexRating}
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
 
-        {/* Game Mode Selector Badge */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onToggleGameMode}
-          style={[styles.modeBadge, { borderColor: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}
-        >
-          <Text style={[styles.modeTitle, { color: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}>
-            {telemetry.gameMode === GAME_MODES.RACE ? '🏁 RACE MODE' : '🏂 FREESTYLE MODE'}
-          </Text>
-          <Text style={styles.modeSub}>
-            {telemetry.gameMode === GAME_MODES.RACE ? 'SPEED & TIME SPLITS' : 'TRICKS & SKIER BURIALS'}
-          </Text>
-          <Text style={styles.modeAction}>TAP / [G] TO TOGGLE</Text>
-        </TouchableOpacity>
-
-        {/* Freestyle Skier Combat & Loot Stats */}
-        {telemetry.gameMode === GAME_MODES.FREESTYLE && (
-          <View style={styles.combatBadge}>
-            <Text style={styles.combatStat}>🥊 {telemetry.skiersKO} KOS</Text>
-            <Text style={styles.combatStat}>❄️ {telemetry.skiersBuried} BURIED</Text>
-            <Text style={styles.combatStat}>🎒 {telemetry.gearLooted} LOOT</Text>
-            <Text style={[styles.combatStat, { color: (telemetry.goldChainsLooted || 0) > 0 ? '#fbbf24' : '#e2e8f0' }]}>
-              ⛓️ {telemetry.chainsLooted || 0} CHAINS{(telemetry.goldChainsLooted || 0) > 0 ? ` (🪙${telemetry.goldChainsLooted} GOLD)` : ''}
+          {/* Game Mode Selector Badge */}
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={onToggleGameMode}
+            style={[styles.modeBadge, { borderColor: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}
+          >
+            <Text style={[styles.modeTitle, { color: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}>
+              {telemetry.gameMode === GAME_MODES.RACE ? '🏁 RACE' : '🏂 FREESTYLE'}
             </Text>
+            <Text style={styles.modeSub}>
+              {telemetry.gameMode === GAME_MODES.RACE ? 'TIME SPLITS' : 'COMBOS & TRICKS'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Alpine Cash & Score Cluster */}
+          <View style={styles.scoreBadge}>
+            <Text style={styles.scoreLabel}>💰 ${(telemetry.alpineCash || 0).toLocaleString()} • {telemetry.score.toLocaleString()} PTS</Text>
+            {telemetry.gameMode === GAME_MODES.FREESTYLE && (telemetry.skiersKO > 0 || (telemetry.chainsLooted || 0) > 0) && (
+              <Text style={styles.combatInline}>
+                🥊 {telemetry.skiersKO} KO • ⛓️ {telemetry.chainsLooted || 0}
+              </Text>
+            )}
           </View>
-        )}
-
-        {/* Alpine Cash Balance & Wanted Heat Badge */}
-        <View style={[styles.scoreBadge, { borderColor: '#f59e0b', backgroundColor: 'rgba(15, 23, 42, 0.92)' }]}>
-          <Text style={[styles.scoreLabel, { color: '#fbbf24' }]}>💰 ALPINE CASH [U]</Text>
-          <Text style={[styles.scoreValue, { color: '#10b981' }]}>${(telemetry.alpineCash || 0).toLocaleString()}</Text>
-        </View>
-
-        {/* Real-time Score Counter */}
-        <View style={styles.scoreBadge}>
-          <Text style={styles.scoreLabel}>{telemetry.gameMode === GAME_MODES.RACE ? 'RACE TIME PTS' : 'FREERIDE SCORE'}</Text>
-          <Text style={styles.scoreValue}>{telemetry.score.toLocaleString()} PTS</Text>
         </View>
       </View>
 
@@ -376,41 +364,55 @@ export function TopoMinimap({
           </View>
         </View>
 
-        {/* Mode Toggles & Controls Bar */}
-        <View style={styles.controlsBar}>
-          <Text style={styles.controlItem}>[SPACE] POP / STOMP</Text>
-          <Text style={styles.controlItem}>[SHIFT/J]+DIR GRABS</Text>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleEscort}>
-            <Text style={[styles.controlItem, { color: escortMode !== 'OFF' ? '#38bdf8' : '#cbd5e1' }]}>[H] ESCORT: {escortMode}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleSky}>
-            <Text style={[styles.controlItem, { color: skyMode === 'NIGHT' ? '#a855f7' : (skyMode === 'ALPENGLOW' ? '#f97316' : '#cbd5e1') }]}>[L] SKY: {skyMode}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleAvalanche}>
-            <Text style={[styles.controlItem, { color: '#ef4444' }]}>[V] AVALANCHE</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleReplay}>
-            <Text style={[styles.controlItem, { color: '#facc15' }]}>[P] REPLAY THEATER</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onCycleBoard}>
-            <Text style={[styles.controlItem, { color: '#38bdf8' }]}>[B] QUIVER</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleGameMode}>
-            <Text style={[styles.controlItem, { color: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}>
-              [G] {telemetry.gameMode}
+        {/* Minimal Controls Toggle & Expandable Bar */}
+        <View style={{ marginTop: 4, alignItems: 'flex-start' }}>
+          <TouchableOpacity 
+            activeOpacity={0.8}
+            onPress={() => setShowControls(p => !p)}
+            style={styles.controlsToggleBtn}
+          >
+            <Text style={styles.controlsToggleText}>
+              ⌨️ {showControls ? 'HIDE CONTROLS' : 'CONTROLS / KEYBINDS'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleBuilder}>
-            <Text style={[styles.controlItem, { color: '#a855f7' }]}>[C] BUILDER</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleCareer}>
-            <Text style={[styles.controlItem, { color: '#ec4899' }]}>[J] CONTRACTS</Text>
-          </TouchableOpacity>
-          <TouchableOpacity activeOpacity={0.7} onPress={onToggleBinaural}>
-            <Text style={[styles.controlItem, { color: binauralActive ? '#22c55e' : '#cbd5e1' }]}>
-              [K] BINAURAL: {binauralActive ? 'ON' : 'OFF'}
-            </Text>
-          </TouchableOpacity>
+
+          {showControls && (
+            <View style={styles.controlsBar}>
+              <Text style={styles.controlItem}>[SPACE] POP / STOMP</Text>
+              <Text style={styles.controlItem}>[SHIFT/J]+DIR GRABS</Text>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleEscort}>
+                <Text style={[styles.controlItem, { color: escortMode !== 'OFF' ? '#38bdf8' : '#cbd5e1' }]}>[H] ESCORT: {escortMode}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleSky}>
+                <Text style={[styles.controlItem, { color: skyMode === 'NIGHT' ? '#a855f7' : (skyMode === 'ALPENGLOW' ? '#f97316' : '#cbd5e1') }]}>[L] SKY: {skyMode}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleAvalanche}>
+                <Text style={[styles.controlItem, { color: '#ef4444' }]}>[V] AVALANCHE</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleReplay}>
+                <Text style={[styles.controlItem, { color: '#facc15' }]}>[P] REPLAY THEATER</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onCycleBoard}>
+                <Text style={[styles.controlItem, { color: '#38bdf8' }]}>[B] QUIVER</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleGameMode}>
+                <Text style={[styles.controlItem, { color: telemetry.gameMode === GAME_MODES.RACE ? '#f59e0b' : '#38bdf8' }]}>
+                  [G] {telemetry.gameMode}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleBuilder}>
+                <Text style={[styles.controlItem, { color: '#a855f7' }]}>[C] BUILDER</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleCareer}>
+                <Text style={[styles.controlItem, { color: '#ec4899' }]}>[J] CONTRACTS</Text>
+              </TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.7} onPress={onToggleBinaural}>
+                <Text style={[styles.controlItem, { color: binauralActive ? '#22c55e' : '#cbd5e1' }]}>
+                  [K] BINAURAL: {binauralActive ? 'ON' : 'OFF'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -702,10 +704,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 8,
     maxWidth: 580,
+    marginTop: 6,
   },
   controlItem: {
     color: '#cbd5e1',
     fontSize: 11,
     fontWeight: '700',
+  },
+  unifiedStatCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    pointerEvents: 'box-none',
+  },
+  combatInline: {
+    color: '#f472b6',
+    fontSize: 10,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  controlsToggleBtn: {
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  controlsToggleText: {
+    color: '#94a3b8',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 });

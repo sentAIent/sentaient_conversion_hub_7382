@@ -969,6 +969,7 @@ export function Player() {
        st.verticalVelocity = 0;
        st.isAirborne = false;
        st.cameraInitialized = false;
+       bodyRef.current.setNextKinematicTranslation(currentPos);
     }
   });
 
