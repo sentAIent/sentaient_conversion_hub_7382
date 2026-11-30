@@ -147,6 +147,7 @@ import { WeatherRadiosonde, RadiosondeHUD } from './components/WeatherRadiosonde
 import { CineChaseDrone, CineDroneHUD } from './components/CineChaseDrone';
 import { AIConsentModal } from './components/AIConsentModal';
 import { OnMountainCompanionView } from './components/companion/OnMountainCompanionView';
+import { MountainOpsDrawer } from './components/MountainOpsDrawer';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -213,6 +214,8 @@ export default function App() {
   const [showProClosetModal, setShowProClosetModal] = useState(false);
   const [showTraverseHUD, setShowTraverseHUD] = useState(false);
   const [showGeocacheHUD, setShowGeocacheHUD] = useState(false);
+  const [isOpsDrawerOpen, setIsOpsDrawerOpen] = useState(false);
+  const [opsDrawerTab, setOpsDrawerTab] = useState('ALL'); // 'ALL', 'VEHICLES', 'BACKCOUNTRY', 'COMPETITION', 'GEAR'
 
   // Cycle board archetype
   const cycleBoard = () => {
@@ -244,6 +247,101 @@ export default function App() {
   const toggleBinaural = () => {
     const active = soundEngine.toggleBinauralBeats('ALPHA');
     setBinauralActive(active);
+  };
+
+  const handleTriggerAction = (actionId) => {
+    if (typeof window === 'undefined') return;
+    switch (actionId) {
+      case 'pilotHeli':
+        if (window.takeOverHelicopterAnytime) window.takeOverHelicopterAnytime();
+        break;
+      case 'heliLZ':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
+        break;
+      case 'cogTransit':
+        if (window.startTransit) window.startTransit('train', 4);
+        break;
+      case 'chaseDrone':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+        break;
+      case 'shredTrain':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
+        break;
+      case 'zipline':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y' }));
+        break;
+      case 'avalauncher':
+        window.isAvalauncherActive = !window.isAvalauncherActive;
+        break;
+      case 'bivouac':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
+        break;
+      case 'rappel':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
+        break;
+      case 'viaFerrata':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+        break;
+      case 'rescueSled':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+        break;
+      case 'sar911':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
+        break;
+      case 'foilKite':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
+        break;
+      case 'loupe':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
+        break;
+      case 'vhfRadio':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
+        break;
+      case 'radiosonde':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
+        break;
+      case 'webcams':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+        break;
+      case 'radar':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
+        break;
+      case 'calving':
+        if (window.triggerGlacialCalving) window.triggerGlacialCalving();
+        break;
+      case 'olympic':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
+        break;
+      case 'synchro':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y' }));
+        break;
+      case 'filmStudio':
+        if (window.toggleFilmStudio) window.toggleFilmStudio();
+        break;
+      case 'broadcast':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+        break;
+      case 'shaperBay':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
+        break;
+      case 'edgeTune':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
+        break;
+      case 'onsen':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }));
+        break;
+      case 'iceCave':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
+        break;
+      case 'refuge':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
+        break;
+      case 'resortPass':
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
+        break;
+      default:
+        break;
+    }
   };
 
   // Keyboard shortcuts for quick mode switching
@@ -1397,782 +1495,161 @@ export default function App() {
       {/* 2D FPV Cine Chase Drone Director HUD */}
       <CineDroneHUD />
 
-      {/* Quick Action Dock on Right Edge */}
+      {/* Minimal Floating Mountain Ops Action Button */}
       <View style={styles.actionDock}>
         <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8', backgroundColor: 'rgba(2, 132, 199, 0.45)' }]} 
-          onPress={() => setAppMode('ON_MOUNTAIN')}
-        >
-          <Text style={styles.dockIcon}>🏔️</Text>
-          <Text style={[styles.dockLabel, { color: '#38bdf8' }]}>ON-MOUNTAIN COMPANION</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.dockButton} onPress={() => setShowZonePicker(p => !p)}>
-          <Text style={styles.dockIcon}>🌍</Text>
-          <Text style={styles.dockLabel}>ZONES [Z]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showBlackMarket && styles.dockButtonActive]} 
-          onPress={() => setShowBlackMarket(p => !p)}
-        >
-          <Text style={styles.dockIcon}>💰</Text>
-          <Text style={styles.dockLabel}>BLACK MARKET [M]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, gameMode === 'FREESTYLE' && { borderColor: '#38bdf8', backgroundColor: 'rgba(2, 132, 199, 0.4)' }]} 
-          onPress={toggleMode}
-        >
-          <Text style={styles.dockIcon}>{gameMode === 'RACE' ? '🏁' : '🏂'}</Text>
-          <Text style={styles.dockLabel}>{gameMode} [G]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showBuilder && styles.dockButtonActive]} 
-          onPress={() => setShowBuilder(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🔨</Text>
-          <Text style={styles.dockLabel}>BUILDER [C]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showCareer && styles.dockButtonActive]} 
-          onPress={() => setShowCareer(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🏆</Text>
-          <Text style={styles.dockLabel}>CONTRACTS [J]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, binauralActive && { borderColor: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.4)' }]} 
-          onPress={toggleBinaural}
-        >
-          <Text style={styles.dockIcon}>🎧</Text>
-          <Text style={styles.dockLabel}>{binauralActive ? 'BINAURAL ON' : 'BINAURAL OFF'} [K]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.dockButton} onPress={cycleBoard}>
-          <Text style={styles.dockIcon}>🏂</Text>
-          <Text style={styles.dockLabel}>QUIVER [B]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isReplayActive && styles.dockButtonActive]} 
-          onPress={toggleReplay}
-        >
-          <Text style={styles.dockIcon}>🎬</Text>
-          <Text style={styles.dockLabel}>REPLAY [P]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.dockButton} onPress={toggleEscort}>
-          <Text style={styles.dockIcon}>{escortMode === 'HELICOPTER' ? '🚁' : (escortMode === 'DRONE' ? '🛸' : '🔦')}</Text>
-          <Text style={styles.dockLabel}>{escortMode} [H]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.dockButton} onPress={toggleSky}>
-          <Text style={styles.dockIcon}>{skyMode === 'ALPENGLOW' ? '🌄' : (skyMode === 'NIGHT' ? '🌌' : '☀️')}</Text>
-          <Text style={styles.dockLabel}>{skyMode} [L]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, avalancheActive && styles.dockButtonActive]} 
-          onPress={toggleAvalanche}
-        >
-          <Text style={styles.dockIcon}>❄️</Text>
-          <Text style={styles.dockLabel}>AVALANCHE [V]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, speedwingDeployed && { borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.4)' }]} 
-          onPress={() => {
-            setSpeedwingDeployed((prev) => {
-              const next = !prev;
-              if (typeof window !== 'undefined') window.isSpeedwingActive = next;
-              return next;
-            });
-            soundEngine.playWhoosh?.();
-          }}
-        >
-          <Text style={styles.dockIcon}>🪂</Text>
-          <Text style={styles.dockLabel}>SPEEDWING [K]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={styles.dockButton} 
-          onPress={() => {
-            const nextIdx = (DECADE_ERAS.findIndex(e => e.id === currentEra.id) + 1) % DECADE_ERAS.length;
-            const era = DECADE_ERAS[nextIdx];
-            setCurrentEra(era);
-            soundEngine.playDecadeTheme?.(era.id);
-            if (typeof window !== 'undefined') {
-              window.currentSnowboardEra = era;
-              const canvas = document.querySelector('canvas');
-              if (canvas) canvas.style.filter = era.filter;
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>⏳</Text>
-          <Text style={styles.dockLabel}>TIME WARP [N]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isTorchActive && { borderColor: '#fb923c', backgroundColor: 'rgba(251, 146, 60, 0.4)' }]} 
-          onPress={() => {
-            setIsTorchActive((prev) => {
-              const next = !prev;
-              if (next) soundEngine.playTorchRoar(2.0);
-              if (typeof window !== 'undefined') window.isTorchActive = next;
-              return next;
-            });
-          }}
-        >
-          <Text style={styles.dockIcon}>🔥</Text>
-          <Text style={styles.dockLabel}>TORCH [T]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isBeaconSearching && { borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.4)' }]} 
-          onPress={() => setIsBeaconSearching((prev) => !prev)}
-        >
-          <Text style={styles.dockIcon}>🚨</Text>
-          <Text style={styles.dockLabel}>BEACON [X]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8', backgroundColor: 'rgba(2, 132, 199, 0.25)' }]} 
-          onPress={() => {
-            // Trigger Tab keypress to toggle Icebreaker smartphone
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
-          }}
-        >
-          <Text style={styles.dockIcon}>🧊</Text>
-          <Text style={styles.dockLabel}>ICEBREAKER [TAB]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isAirbagInflated && { borderColor: '#f97316', backgroundColor: 'rgba(249, 115, 22, 0.4)' }]} 
-          onPress={() => {
-            if (!isAirbagInflated) {
-              setIsAirbagInflated(true);
-              if (typeof window !== 'undefined') {
-                window.playerAirbagInflated = true;
-                if (window.addPoints) window.addPoints(2500);
-              }
-              soundEngine.playAirbagDetonation?.();
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🎈</Text>
-          <Text style={styles.dockLabel}>{isAirbagInflated ? 'AIRBAG INFLATED' : 'AIRBAG [U]'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isSplitboardTouring && { borderColor: '#a855f7', backgroundColor: 'rgba(168, 85, 247, 0.4)' }]} 
-          onPress={() => {
-            setIsSplitboardTouring((prev) => {
-              const next = !prev;
-              if (typeof window !== 'undefined') window.isSplitboardTouring = next;
-              return next;
-            });
-          }}
-        >
-          <Text style={styles.dockIcon}>🎿</Text>
-          <Text style={styles.dockLabel}>{isSplitboardTouring ? 'SKINNING ON' : 'SKINNING [O]'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={styles.dockButton} 
-          onPress={() => {
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
-          }}
-        >
-          <Text style={styles.dockIcon}>📻</Text>
-          <Text style={styles.dockLabel}>VHF RADIO [R]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={styles.dockButton} 
-          onPress={() => {
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
-          }}
-        >
-          <Text style={styles.dockIcon}>🔬</Text>
-          <Text style={styles.dockLabel}>LOUPE [L]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isTramBoarded && { borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.4)' }]} 
-          onPress={() => {
-            setIsTramBoarded((prev) => {
-              const next = !prev;
-              if (next) soundEngine.playTramDepartureHorn();
-              if (typeof window !== 'undefined') window.isRidingTram = next;
-              return next;
-            });
-          }}
-        >
-          <Text style={styles.dockIcon}>🚡</Text>
-          <Text style={styles.dockLabel}>{isTramBoarded ? 'TRAM BOARDED' : 'TRAM [T]'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showReelStudio && styles.dockButtonActive]} 
-          onPress={() => setShowReelStudio(p => !p)}
-        >
-          <Text style={styles.dockIcon}>📹</Text>
-          <Text style={styles.dockLabel}>REELS STUDIO</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showWorkshop && styles.dockButtonActive]} 
-          onPress={() => setShowWorkshop(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🛠️</Text>
-          <Text style={styles.dockLabel}>WAX LAB</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showSettingsModal && styles.dockButtonActive]} 
-          onPress={() => setShowSettingsModal(true)}
-        >
-          <Text style={styles.dockIcon}>⚙️</Text>
-          <Text style={styles.dockLabel}>SETTINGS [DOGS]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showBankedSlalomHUD && styles.dockButtonActive]} 
-          onPress={() => setShowBankedSlalomHUD(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🏁</Text>
-          <Text style={styles.dockLabel}>SLALOM</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showHeliDropModal && styles.dockButtonActive]} 
-          onPress={() => setShowHeliDropModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🚁</Text>
-          <Text style={styles.dockLabel}>HELI-DROP</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showFWTHUD && styles.dockButtonActive]} 
-          onPress={() => setShowFWTHUD(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🏆</Text>
-          <Text style={styles.dockLabel}>FWT [BEC]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showDogAcademy && styles.dockButtonActive]} 
-          onPress={() => setShowDogAcademy(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🐕‍🦺</Text>
-          <Text style={styles.dockLabel}>K-9 ACADEMY</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showLodgeModal && styles.dockButtonActive]} 
-          onPress={() => setShowLodgeModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>♨️</Text>
-          <Text style={styles.dockLabel}>ONSEN LODGE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showXGamesModal && styles.dockButtonActive]} 
-          onPress={() => setShowXGamesModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🏟️</Text>
-          <Text style={styles.dockLabel}>X GAMES [PIPE]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showRopeModal && styles.dockButtonActive]} 
-          onPress={() => setShowRopeModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🧗</Text>
-          <Text style={styles.dockLabel}>ROPE RESCUE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showGuideModal && styles.dockButtonActive]} 
-          onPress={() => setShowGuideModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>💵</Text>
-          <Text style={styles.dockLabel}>AMGA GUIDE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showMedevacModal && styles.dockButtonActive]} 
-          onPress={() => setShowMedevacModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🚑</Text>
-          <Text style={styles.dockLabel}>MEDEVAC</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showDroneModal && styles.dockButtonActive]} 
-          onPress={() => setShowDroneModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🚁</Text>
-          <Text style={styles.dockLabel}>CINEMA DRONE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showSkiPlaneModal && styles.dockButtonActive]} 
-          onPress={() => setShowSkiPlaneModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🛩️</Text>
-          <Text style={styles.dockLabel}>SKI-PLANE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showCogwheelModal && styles.dockButtonActive]} 
-          onPress={() => setShowCogwheelModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🚂</Text>
-          <Text style={styles.dockLabel}>COG TRAIN</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showSkiPortModal && styles.dockButtonActive]} 
-          onPress={() => setShowSkiPortModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🌐</Text>
-          <Text style={styles.dockLabel}>SKI-PORT</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showSnowPitModal && styles.dockButtonActive]} 
-          onPress={() => setShowSnowPitModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>❄️</Text>
-          <Text style={styles.dockLabel}>SNOW PIT</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, isSkijoringHarnessed && { borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.4)' }]} 
-          onPress={() => {
-            setIsSkijoringHarnessed((prev) => {
-              const next = !prev;
-              if (next) soundEngine.playHarnessClink?.();
-              if (typeof window !== 'undefined') window.isSkijoringActive = next;
-              return next;
-            });
-          }}
-        >
-          <Text style={styles.dockIcon}>🐕</Text>
-          <Text style={styles.dockLabel}>{isSkijoringHarnessed ? 'SKIJORING ON' : 'SKIJORING'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showSpineSculptorModal && styles.dockButtonActive]} 
-          onPress={() => setShowSpineSculptorModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🪵</Text>
-          <Text style={styles.dockLabel}>SCULPTOR</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, winterfestActive && { borderColor: '#ec4899', backgroundColor: 'rgba(236, 72, 153, 0.4)' }]} 
-          onPress={() => {
-            setWinterfestActive((prev) => {
-              const next = !prev;
-              if (next) soundEngine.playDroneSwarmChime?.();
-              return next;
-            });
-          }}
-        >
-          <Text style={styles.dockIcon}>🎆</Text>
-          <Text style={styles.dockLabel}>{winterfestActive ? 'WINTERFEST ON' : 'WINTERFEST'}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showProClosetModal && styles.dockButtonActive]} 
-          onPress={() => setShowProClosetModal(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🧥</Text>
-          <Text style={styles.dockLabel}>PRO CLOSET</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#eab308' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined' && window.takeOverHelicopterAnytime) {
-              window.takeOverHelicopterAnytime();
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚁</Text>
-          <Text style={styles.dockLabel}>PILOT HELI [H]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#06b6d4' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined' && window.toggleFilmStudio) {
-              window.toggleFilmStudio();
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🎬</Text>
-          <Text style={styles.dockLabel}>FILM STUDIO</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showTraverseHUD && styles.dockButtonActive]} 
-          onPress={() => setShowTraverseHUD(p => !p)}
-        >
-          <Text style={styles.dockIcon}>🧭</Text>
-          <Text style={styles.dockLabel}>EXPEDITION</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, showGeocacheHUD && styles.dockButtonActive]} 
-          onPress={() => setShowGeocacheHUD(p => !p)}
-        >
-          <Text style={styles.dockIcon}>📦</Text>
-          <Text style={styles.dockLabel}>GEOCACHE GPS</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined' && window.startTransit) {
-              window.startTransit('train', 4);
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚂</Text>
-          <Text style={styles.dockLabel}>COG TRANSIT</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ea580c' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.isAvalauncherActive = !window.isAvalauncherActive;
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🎯</Text>
-          <Text style={styles.dockLabel}>AVALAUNCHER</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#22c55e' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>⛺</Text>
-          <Text style={styles.dockLabel}>BIVOUAC [B]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#f59e0b' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🪵</Text>
-          <Text style={styles.dockLabel}>SHAPER BAY [U]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🧗</Text>
-          <Text style={styles.dockLabel}>RAPPEL [R]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#06b6d4' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>📡</Text>
-          <Text style={styles.dockLabel}>RADAR [M]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ef4444' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🛷</Text>
-          <Text style={styles.dockLabel}>RESCUE SLED [J]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#eab308' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'i' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🥇</Text>
-          <Text style={styles.dockLabel}>OLYMPIC [I]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#22c55e' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>👥</Text>
-          <Text style={styles.dockLabel}>SYNCHRO [Y]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>💳</Text>
-          <Text style={styles.dockLabel}>RESORT PASS [P]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ea580c' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🪁</Text>
-          <Text style={styles.dockLabel}>FOIL KITE [K]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ef4444' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚨</Text>
-          <Text style={styles.dockLabel}>SAR 911 [R]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#f59e0b' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🫕</Text>
-          <Text style={styles.dockLabel}>REFUGE [H]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ec4899' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>📺</Text>
-          <Text style={styles.dockLabel}>BROADCAST [V]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined' && window.triggerGlacialCalving) {
-              window.triggerGlacialCalving();
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🧊</Text>
-          <Text style={styles.dockLabel}>SÉRAC CALVE</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ef4444' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🦅</Text>
-          <Text style={styles.dockLabel}>SPEED-WING [F]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#0284c7' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>📹</Text>
-          <Text style={styles.dockLabel}>WEBCAMS [W]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#a855f7' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 't' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🎿</Text>
-          <Text style={styles.dockLabel}>SPLITBOARD [T]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#f97316' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🔥</Text>
-          <Text style={styles.dockLabel}>TORCH [L]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🧗</Text>
-          <Text style={styles.dockLabel}>VIA FERRATA [E]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#eab308' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚁</Text>
-          <Text style={styles.dockLabel}>HELI LZ [H]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#10b981' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🛠️</Text>
-          <Text style={styles.dockLabel}>EDGE TUNE [U]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#ec4899' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚂</Text>
-          <Text style={styles.dockLabel}>SHRED TRAIN [P]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#38bdf8' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🚡</Text>
-          <Text style={styles.dockLabel}>ZIPLINE [Y]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#14b8a6' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>♨️</Text>
-          <Text style={styles.dockLabel}>ONSEN [O]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#0284c7' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🧊</Text>
-          <Text style={styles.dockLabel}>ICE CAVE [C]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#f59e0b' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🎈</Text>
-          <Text style={styles.dockLabel}>RADIOSONDE [B]</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity 
-          style={[styles.dockButton, { borderColor: '#a855f7' }]} 
-          onPress={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
-            }
-          }}
-        >
-          <Text style={styles.dockIcon}>🛸</Text>
-          <Text style={styles.dockLabel}>CHASE DRONE [D]</Text>
+          style={styles.floatingOpsButton} 
+          activeOpacity={0.8}
+          onPress={() => setIsOpsDrawerOpen(true)}
+        >
+          <Text style={{ fontSize: 18 }}>⚡</Text>
+          <Text style={styles.floatingOpsText}>MOUNTAIN OPS</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Modern Categorized Mountain Operations Drawer */}
+      <MountainOpsDrawer
+        isOpen={isOpsDrawerOpen}
+        onClose={() => setIsOpsDrawerOpen(false)}
+        onOpenCompanion={() => setAppMode("ON_MOUNTAIN")}
+        onToggleZones={() => setShowZonePicker(p => !p)}
+        onToggleBlackMarket={() => setShowBlackMarket(p => !p)}
+        onToggleGameMode={toggleMode}
+        gameMode={gameMode}
+        onToggleBuilder={() => setShowBuilder(p => !p)}
+        showBuilder={showBuilder}
+        onToggleCareer={() => setShowCareer(p => !p)}
+        showCareer={showCareer}
+        onToggleBinaural={toggleBinaural}
+        binauralActive={binauralActive}
+        onCycleBoard={cycleBoard}
+        onToggleReplay={toggleReplay}
+        isReplayActive={isReplayActive}
+        onToggleEscort={toggleEscort}
+        escortMode={escortMode}
+        onToggleSky={toggleSky}
+        skyMode={skyMode}
+        onToggleAvalanche={toggleAvalanche}
+        avalancheActive={avalancheActive}
+        speedwingDeployed={speedwingDeployed}
+        onToggleSpeedwing={() => {
+          setSpeedwingDeployed(prev => {
+            const next = !prev;
+            if (typeof window !== "undefined") window.isSpeedwingActive = next;
+            return next;
+          });
+          soundEngine.playWhoosh?.();
+        }}
+        onNextEra={() => {
+          const nextIdx = (DECADE_ERAS.findIndex(e => e.id === currentEra.id) + 1) % DECADE_ERAS.length;
+          const era = DECADE_ERAS[nextIdx];
+          setCurrentEra(era);
+          soundEngine.playDecadeTheme?.(era.id);
+          if (typeof window !== "undefined") {
+            window.currentSnowboardEra = era;
+            const canvas = document.querySelector("canvas");
+            if (canvas) canvas.style.filter = era.filter;
+          }
+        }}
+        isTorchActive={isTorchActive}
+        onToggleTorch={() => {
+          setIsTorchActive(prev => {
+            const next = !prev;
+            if (next) soundEngine.playTorchRoar(2.0);
+            if (typeof window !== "undefined") window.isTorchActive = next;
+            return next;
+          });
+        }}
+        isBeaconSearching={isBeaconSearching}
+        onToggleBeacon={() => setIsBeaconSearching(p => !p)}
+        isAirbagInflated={isAirbagInflated}
+        onInflateAirbag={() => {
+          if (!isAirbagInflated) {
+            setIsAirbagInflated(true);
+            if (typeof window !== "undefined") {
+              window.playerAirbagInflated = true;
+              if (window.addPoints) window.addPoints(2500);
+            }
+            soundEngine.playAirbagDetonation?.();
+          }
+        }}
+        isSplitboardTouring={isSplitboardTouring}
+        onToggleSplitboard={() => {
+          setIsSplitboardTouring(prev => {
+            const next = !prev;
+            if (typeof window !== "undefined") window.isSplitboardTouring = next;
+            return next;
+          });
+        }}
+        isTramBoarded={isTramBoarded}
+        onToggleTram={() => {
+          setIsTramBoarded(prev => {
+            const next = !prev;
+            if (next) soundEngine.playTramDepartureHorn();
+            if (typeof window !== "undefined") window.isRidingTram = next;
+            return next;
+          });
+        }}
+        showReelStudio={showReelStudio}
+        onToggleReels={() => setShowReelStudio(p => !p)}
+        showWorkshop={showWorkshop}
+        onToggleWorkshop={() => setShowWorkshop(p => !p)}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        showBankedSlalom={showBankedSlalomHUD}
+        onToggleSlalom={() => setShowBankedSlalomHUD(p => !p)}
+        showHeliDrop={showHeliDropModal}
+        onToggleHeliDrop={() => setShowHeliDropModal(p => !p)}
+        showFWT={showFWTHUD}
+        onToggleFWT={() => setShowFWTHUD(p => !p)}
+        showDogAcademy={showDogAcademy}
+        onToggleDogAcademy={() => setShowDogAcademy(p => !p)}
+        showLodge={showLodgeModal}
+        onToggleLodge={() => setShowLodgeModal(p => !p)}
+        showXGames={showXGamesModal}
+        onToggleXGames={() => setShowXGamesModal(p => !p)}
+        showRopeModal={showRopeModal}
+        onToggleRope={() => setShowRopeModal(p => !p)}
+        showGuide={showGuideModal}
+        onToggleGuide={() => setShowGuideModal(p => !p)}
+        showMedevac={showMedevacModal}
+        onToggleMedevac={() => setShowMedevacModal(p => !p)}
+        showDrone={showDroneModal}
+        onToggleDrone={() => setShowDroneModal(p => !p)}
+        showSkiPlane={showSkiPlaneModal}
+        onToggleSkiPlane={() => setShowSkiPlaneModal(p => !p)}
+        showCogwheel={showCogwheelModal}
+        onToggleCogwheel={() => setShowCogwheelModal(p => !p)}
+        showSkiPort={showSkiPortModal}
+        onToggleSkiPort={() => setShowSkiPortModal(p => !p)}
+        showSnowPit={showSnowPitModal}
+        onToggleSnowPit={() => setShowSnowPitModal(p => !p)}
+        isSkijoring={isSkijoringHarnessed}
+        onToggleSkijoring={() => {
+          setIsSkijoringHarnessed(prev => {
+            const next = !prev;
+            if (next) soundEngine.playHarnessClink?.();
+            if (typeof window !== "undefined") window.isSkijoringActive = next;
+            return next;
+          });
+        }}
+        showSculptor={showSpineSculptorModal}
+        onToggleSculptor={() => setShowSpineSculptorModal(p => !p)}
+        winterfestActive={winterfestActive}
+        onToggleWinterfest={() => {
+          setWinterfestActive(prev => {
+            const next = !prev;
+            if (next) soundEngine.playDroneSwarmChime?.();
+            return next;
+          });
+        }}
+        showProCloset={showProClosetModal}
+        onToggleProCloset={() => setShowProClosetModal(p => !p)}
+        showTraverse={showTraverseHUD}
+        onToggleTraverse={() => setShowTraverseHUD(p => !p)}
+        showGeocache={showGeocacheHUD}
+        onToggleGeocache={() => setShowGeocacheHUD(p => !p)}
+        onTriggerAction={handleTriggerAction}
+      />
 
       {/* Worldwide Alpine Destinations Modal Picker (7-Continent Matrix) */}
       {showZonePicker && (
@@ -2248,11 +1725,32 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   actionDock: {
     position: 'absolute',
-    right: 16,
-    top: 90,
-    gap: 10,
-    alignItems: 'center',
+    right: 20,
+    bottom: 24,
+    alignItems: 'flex-end',
     pointerEvents: 'box-none',
+    zIndex: 9999,
+  },
+  floatingOpsButton: {
+    backgroundColor: 'rgba(15, 23, 42, 0.94)',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: '#38bdf8',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+  },
+  floatingOpsText: {
+    color: '#38bdf8',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.8,
   },
   dockButton: {
     backgroundColor: 'rgba(15, 23, 42, 0.88)',
@@ -2263,10 +1761,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(56, 189, 248, 0.35)',
     alignItems: 'center',
     minWidth: 90,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
   },
   dockButtonActive: {
     backgroundColor: 'rgba(220, 38, 38, 0.92)',
