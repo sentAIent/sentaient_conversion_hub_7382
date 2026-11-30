@@ -427,6 +427,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
     justifyContent: 'space-between',
     padding: 16,
+    paddingTop: 68,
   },
   topHeader: {
     flexDirection: 'row',

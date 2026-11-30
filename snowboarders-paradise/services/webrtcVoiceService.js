@@ -51,3 +51,4 @@ class WebRTCVoiceService {
 }
 
 export const webrtcVoice = new WebRTCVoiceService();
+export const webrtcVoiceService = webrtcVoice;

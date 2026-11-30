@@ -1,7 +1,7 @@
 // Local-First Offline Database Engine with IndexedDB / LocalStorage & Supabase Sync
 // Zero external dependency footprint - works across Web, iOS, and Android
 
-import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { supabase, isSupabaseConfigured } from './supabaseClient.js';
 
 class AlpineOfflineCollection {
   constructor(name) {

@@ -63,33 +63,7 @@ export function IcebreakerLiveHUD({ currentSpeed = 0, currentCombo = 1, onCamera
   };
 
   if (!isLive) {
-    return (
-      <button
-        onClick={toggleLive}
-        style={{
-          position: "absolute",
-          top: 20,
-          left: 20,
-          background: "linear-gradient(135deg, #e11d48, #be123c)",
-          border: "none",
-          borderRadius: 24,
-          padding: "8px 16px",
-          color: "#ffffff",
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          fontSize: 11,
-          fontWeight: 900,
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          boxShadow: "0 4px 16px rgba(225, 29, 72, 0.4)",
-          zIndex: 100,
-        }}
-      >
-        <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#fff" }} />
-        <span>GO LIVE ON ICEBREAKER</span>
-      </button>
-    );
+    return null;
   }
 
   return (

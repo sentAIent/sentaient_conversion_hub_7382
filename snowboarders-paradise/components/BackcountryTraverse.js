@@ -124,7 +124,7 @@ export function BackcountryTraverse({ playerPos, onStageComplete }) {
 }
 
 // 2D Expedition Traverse & Avalanche Bulletin HUD
-export function BackcountryTraverseHUD({ isOpen = true, onToggle }) {
+export function BackcountryTraverseHUD({ isOpen = false, onToggle }) {
   const [activeStage, setActiveStage] = useState(TRAVERSE_STAGES[0]);
   const [distToHut, setDistToHut] = useState(0);
   const [elevationGain, setElevationGain] = useState(1420);

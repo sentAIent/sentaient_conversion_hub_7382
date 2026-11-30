@@ -58,9 +58,10 @@ export function AlpineHutHUD() {
   const [customMsg, setCustomMsg] = useState('');
 
   useEffect(() => {
+    window.toggleAlpineHut = () => setIsOpen(prev => !prev);
     const handleKey = (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      if (e.key === 'h' || e.key === 'H') {
+      if ((e.key === 'h' || e.key === 'H') && e.shiftKey) {
         // Toggle Refuge HUD
         setIsOpen(prev => {
           const next = !prev;
@@ -70,7 +71,10 @@ export function AlpineHutHUD() {
       }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      delete window.toggleAlpineHut;
+    };
   }, []);
 
   const feastFondue = () => {

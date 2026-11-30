@@ -146,6 +146,7 @@ import { GlacialIceCave, GlacialIceCaveHUD } from './components/GlacialIceCave';
 import { WeatherRadiosonde, RadiosondeHUD } from './components/WeatherRadiosonde';
 import { CineChaseDrone, CineDroneHUD } from './components/CineChaseDrone';
 import { AIConsentModal } from './components/AIConsentModal';
+import { OnMountainCompanionView } from './components/companion/OnMountainCompanionView';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -158,6 +159,7 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  const [appMode, setAppMode] = useState('GAMEPLAY'); // 'GAMEPLAY' (3D Freeride) or 'ON_MOUNTAIN' (Slopes + Shredder Companion)
   const [zoneId, setZoneId] = useState('alaska');
   const [escortMode, setEscortMode] = useState('OFF'); // 'OFF', 'HELICOPTER', 'DRONE'
   const [skyMode, setSkyMode] = useState('DAY'); // 'DAY', 'ALPENGLOW', 'NIGHT'
@@ -336,9 +338,91 @@ export default function App() {
     });
   };
 
+  if (appMode === 'ON_MOUNTAIN') {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+
+      {/* Global Top-Bar Mode Switcher */}
+      <View style={{
+        position: 'absolute',
+        top: 14,
+        left: '50%',
+        transform: [{ translateX: -290 }],
+        zIndex: 99999,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backdropFilter: 'blur(16px)',
+        borderRadius: 14,
+        padding: 5,
+        borderWidth: 1.5,
+        borderColor: 'rgba(56, 189, 248, 0.5)',
+        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.7)',
+      }}>
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#0284c7' : 'transparent',
+            marginRight: 4,
+          }}
+          onPress={() => {
+            setAppMode('GAMEPLAY');
+            if (!isResortZone(zoneId)) {
+              handleSelectZone('chamonix');
+            }
+          }}
+        >
+          <Text style={{ color: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🎮 3D RESORT GAME
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#d97706' : 'transparent',
+            marginRight: 4,
+          }}
+          onPress={() => {
+            setAppMode('GAMEPLAY');
+            if (!isBackcountryZone(zoneId)) {
+              handleSelectZone('alaska');
+            }
+          }}
+        >
+          <Text style={{ color: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🚁 BACKCOUNTRY RIDING
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: appMode === 'ON_MOUNTAIN' ? '#0284c7' : 'transparent',
+          }}
+          onPress={() => setAppMode('ON_MOUNTAIN')}
+        >
+          <Text style={{ color: appMode === 'ON_MOUNTAIN' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🏔️ ON-MOUNTAIN COMPANION & STATS
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       <KeyboardControls
         map={[
           { name: "forward", keys: ["ArrowUp", "w", "W"] },
@@ -906,7 +990,7 @@ export default function App() {
 
       {/* 2D Natural Selection Tour Broadcast Lower Thirds & Multi-Platform Social Export Studio */}
       <NaturalSelectionHUD
-        isInVenue={typeof window !== 'undefined' ? Boolean(window.isInNSTVenue) : true}
+        isInVenue={typeof window !== 'undefined' ? Boolean(window.isInNSTVenue) : false}
         score={typeof window !== 'undefined' && window.playerScore ? (window.playerScore / 1000).toFixed(1) : 94.5}
         speedKmh={typeof window !== 'undefined' ? (window.playerCurrentSpeed || 74) : 74}
         trickName={typeof window !== 'undefined' && window.playerCurrentTrick ? window.playerCurrentTrick : "Backside Rodeo 720"}
@@ -1315,6 +1399,14 @@ export default function App() {
 
       {/* Quick Action Dock on Right Edge */}
       <View style={styles.actionDock}>
+        <TouchableOpacity 
+          style={[styles.dockButton, { borderColor: '#38bdf8', backgroundColor: 'rgba(2, 132, 199, 0.45)' }]} 
+          onPress={() => setAppMode('ON_MOUNTAIN')}
+        >
+          <Text style={styles.dockIcon}>🏔️</Text>
+          <Text style={[styles.dockLabel, { color: '#38bdf8' }]}>ON-MOUNTAIN COMPANION</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.dockButton} onPress={() => setShowZonePicker(p => !p)}>
           <Text style={styles.dockIcon}>🌍</Text>
           <Text style={styles.dockLabel}>ZONES [Z]</Text>

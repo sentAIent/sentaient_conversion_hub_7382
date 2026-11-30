@@ -82,11 +82,13 @@ export function DecadesTimeWarpHUD({ currentEra, onSelectEra }) {
   const [isOpen, setIsOpen] = useState(false);
   const activeEra = currentEra || DECADE_ERAS[3];
 
+  if (!isOpen) return null;
+
   return (
     <div
       style={{
         position: "absolute",
-        top: 20,
+        top: 70,
         right: 20,
         fontFamily: "system-ui, -apple-system, sans-serif",
         zIndex: 100,

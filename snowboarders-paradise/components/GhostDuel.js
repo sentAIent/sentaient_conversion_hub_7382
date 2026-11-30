@@ -146,21 +146,23 @@ export function GhostDuelHUD() {
 
   return (
     <View style={styles.hudWrapper} pointerEvents="box-none">
-      {/* 1. Real-time Split Delta Timing */}
-      <View style={styles.deltaBox}>
-        <Text style={styles.ghostLabel}>RECORD GHOST DUEL</Text>
-        <Text
-          style={[
-            styles.deltaNumber,
-            delta < 0 ? { color: '#00e676' } : { color: '#ff5252' },
-          ]}
-        >
-          {delta < 0 ? `${delta.toFixed(2)}s` : `+${delta.toFixed(2)}s`}
-        </Text>
-        <Text style={styles.deltaStatus}>
-          {delta < 0 ? 'AHEAD OF RECORD' : 'BEHIND RECORD'}
-        </Text>
-      </View>
+      {/* 1. Real-time Split Delta Timing (only shown during active ghost duel race) */}
+      {window.isGhostDuelActive && (
+        <View style={styles.deltaBox}>
+          <Text style={styles.ghostLabel}>RECORD GHOST DUEL</Text>
+          <Text
+            style={[
+              styles.deltaNumber,
+              delta < 0 ? { color: '#00e676' } : { color: '#ff5252' },
+            ]}
+          >
+            {delta < 0 ? `${delta.toFixed(2)}s` : `+${delta.toFixed(2)}s`}
+          </Text>
+          <Text style={styles.deltaStatus}>
+            {delta < 0 ? 'AHEAD OF RECORD' : 'BEHIND RECORD'}
+          </Text>
+        </View>
+      )}
 
       {/* 2. Photo Finish Card */}
       {photoFinish && (

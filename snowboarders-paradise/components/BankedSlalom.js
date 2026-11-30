@@ -124,7 +124,7 @@ export function BankedSlalom({ playerPos, onFinishCourse }) {
 }
 
 // 2D Mt. Baker Banked Slalom HUD
-export function BankedSlalomHUD({ isOpen = true, onReset }) {
+export function BankedSlalomHUD({ isOpen = false, onReset }) {
   const [timeStr, setTimeStr] = useState('00:00.000');
   const [gateNum, setGateNum] = useState(0);
 

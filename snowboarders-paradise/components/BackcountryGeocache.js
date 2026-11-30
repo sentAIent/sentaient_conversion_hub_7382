@@ -194,7 +194,7 @@ export function BackcountryGeocache({ playerPos, onCacheOpened }) {
 }
 
 // 2D Wrist GPS Altimeter & Geocache Radar HUD
-export function GeocacheGPSHUD({ isOpen = true, onToggle }) {
+export function GeocacheGPSHUD({ isOpen = false, onToggle }) {
   const [distance, setDistance] = useState(0);
   const [cacheName, setCacheName] = useState('Needle Peak Ridge Ammo Can');
   const [canOpen, setCanOpen] = useState(false);
