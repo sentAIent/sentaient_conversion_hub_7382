@@ -205,10 +205,12 @@ export function AvalancheMitigationHUD() {
     }, 1400);
   };
 
+  if (!nearAvalauncher && !window.dynamiteActive) return null;
+
   return (
     <View style={styles.hudWrapper} pointerEvents="box-none">
-      {/* Dynamite Satchel Ammo Indicator (only shown if player has dynamite) */}
-      {charges > 0 && (
+      {/* Dynamite Satchel Ammo Indicator */}
+      {window.dynamiteActive && charges > 0 && (
         <View style={styles.dynamiteBadge}>
           <View style={styles.dynamiteIconBox}>
             <Text style={styles.dynamiteIcon}>🧨</Text>

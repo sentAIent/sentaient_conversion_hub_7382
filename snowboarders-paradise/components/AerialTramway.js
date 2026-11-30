@@ -274,6 +274,8 @@ export function TramwayHUD({
   onToggleRoof = () => {},
   onPlunge = () => {}
 }) {
+  if (!isBoarded) return null;
+
   return (
     <div
       style={{

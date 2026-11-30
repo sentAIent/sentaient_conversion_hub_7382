@@ -204,32 +204,6 @@ export function DeckArtStudioHUD() {
           </button>
         </div>
       )}
-
-      {/* Floating Art Studio Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        style={{
-          position: 'fixed',
-          bottom: '220px',
-          right: '24px',
-          zIndex: 99996,
-          background: 'linear-gradient(135deg, #ec4899, #be185d)',
-          border: '2px solid #f472b6',
-          color: '#fff',
-          padding: '8px 18px',
-          borderRadius: '12px',
-          fontWeight: 900,
-          fontSize: '12px',
-          cursor: 'pointer',
-          boxShadow: '0 0 20px rgba(236, 72, 153, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}
-      >
-        <span>🎨</span>
-        <span>[C] DECK ART STUDIO</span>
-      </button>
     </>
   );
 }

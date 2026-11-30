@@ -108,6 +108,8 @@ export function CanineTrialsHUD({
   foundRelics = [],
   onWhistle,
 }) {
+  if (!nearbyRelic && command === "HEEL" && foundRelics.length === 0) return null;
+
   return (
     <div
       style={{

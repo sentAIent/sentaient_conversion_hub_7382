@@ -524,32 +524,6 @@ export function RescueDogHUD() {
           </div>
         </div>
       )}
-
-      {/* Floating Dog Launcher Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        style={{
-          position: 'fixed',
-          bottom: '172px',
-          right: '24px',
-          zIndex: 99996,
-          background: 'linear-gradient(135deg, #d97706, #b45309)',
-          border: '2px solid #fbbf24',
-          color: '#fff',
-          padding: '8px 18px',
-          borderRadius: '12px',
-          fontWeight: 900,
-          fontSize: '12px',
-          cursor: 'pointer',
-          boxShadow: '0 0 20px rgba(245, 158, 11, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}
-      >
-        <span>🐕</span>
-        <span>[K] RESCUE DOG</span>
-      </button>
     </>
   );
 }

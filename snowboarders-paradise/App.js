@@ -1280,7 +1280,7 @@ export default function App() {
       <MeteorologyHUD />
 
       {/* 2D Mt. Baker Banked Slalom HUD */}
-      <BankedSlalomHUD />
+      <BankedSlalomHUD isOpen={showBankedSlalomHUD} />
 
       {/* 2D Heli-Op Matrix Peak Drop Selector HUD */}
       <HeliDropHUD

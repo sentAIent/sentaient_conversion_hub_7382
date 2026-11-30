@@ -142,6 +142,8 @@ export function CinemaDroneHUD({ isOpen, onClose }) {
     if (window.addPoints) window.addPoints(1000);
   };
 
+  if (!isOpen) return null;
+
   return (
     <>
       {/* Floating Drone Controller Quick Dock on Bottom-Center */}
