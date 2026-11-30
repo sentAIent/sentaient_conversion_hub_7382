@@ -14,7 +14,7 @@ export function TorchlightDescent() {
   useEffect(() => {
     const handleKey = (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-      if (e.key === 'l' || e.key === 'L') {
+      if (e.key === 't' || e.key === 'T') {
         setActive(prev => {
           const next = !prev;
           window.isTorchDescentActive = next;

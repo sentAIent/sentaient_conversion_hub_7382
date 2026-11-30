@@ -92,16 +92,20 @@ export function WildlifePhotoHUD({ playerPos, onPhotoSave }) {
   const [selectedPlatform, setSelectedPlatform] = useState("icebreaker");
   const [exportNotice, setExportNotice] = useState("");
 
-  // Keybind [C] to toggle camera viewfinder
+  // Keybind [Shift + C] or dock action to toggle camera viewfinder
   useEffect(() => {
+    window.toggleWildlifeCamera = () => setIsOpen((prev) => !prev);
     const handleKeyDown = (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if (e.key.toUpperCase() === "C") {
+      if (e.key.toUpperCase() === "C" && e.shiftKey) {
         setIsOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      delete window.toggleWildlifeCamera;
+    };
   }, []);
 
   const takeSnapshot = () => {

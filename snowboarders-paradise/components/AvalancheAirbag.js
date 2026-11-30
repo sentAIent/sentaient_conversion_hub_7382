@@ -151,6 +151,8 @@ export function AvalancheAirbag({ playerPos, slopeGradient = 48, speedKmh = 0 })
 
 // 2D Avalanche Airbag Pack HUD
 export function AirbagHUD({ isInflated, sluffThreat = 0, onDeploy }) {
+  if (!isInflated && sluffThreat <= 50) return null;
+
   return (
     <div
       style={{

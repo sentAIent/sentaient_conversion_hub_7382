@@ -356,7 +356,7 @@ export default function App() {
         position: 'absolute',
         top: 14,
         left: '50%',
-        transform: [{ translateX: -190 }],
+        transform: [{ translateX: -290 }],
         zIndex: 99999,
         flexDirection: 'row',
         alignItems: 'center',
@@ -366,20 +366,45 @@ export default function App() {
         padding: 5,
         borderWidth: 1.5,
         borderColor: 'rgba(56, 189, 248, 0.5)',
-        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.6)',
+        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.7)',
       }}>
         <TouchableOpacity 
           style={{
             paddingHorizontal: 16,
             paddingVertical: 8,
             borderRadius: 10,
-            backgroundColor: appMode === 'GAMEPLAY' ? '#0284c7' : 'transparent',
-            marginRight: 6,
+            backgroundColor: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#0284c7' : 'transparent',
+            marginRight: 4,
           }}
-          onPress={() => setAppMode('GAMEPLAY')}
+          onPress={() => {
+            setAppMode('GAMEPLAY');
+            if (!isResortZone(zoneId)) {
+              handleSelectZone('chamonix');
+            }
+          }}
         >
-          <Text style={{ color: appMode === 'GAMEPLAY' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
-            🎮 3D FREERIDE GAME
+          <Text style={{ color: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🎮 3D RESORT GAME
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity 
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderRadius: 10,
+            backgroundColor: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#d97706' : 'transparent',
+            marginRight: 4,
+          }}
+          onPress={() => {
+            setAppMode('GAMEPLAY');
+            if (!isBackcountryZone(zoneId)) {
+              handleSelectZone('alaska');
+            }
+          }}
+        >
+          <Text style={{ color: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
+            🚁 BACKCOUNTRY RIDING
           </Text>
         </TouchableOpacity>
 
@@ -393,7 +418,7 @@ export default function App() {
           onPress={() => setAppMode('ON_MOUNTAIN')}
         >
           <Text style={{ color: appMode === 'ON_MOUNTAIN' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
-            🏔️ ON-MOUNTAIN COMPANION
+            🏔️ ON-MOUNTAIN COMPANION & STATS
           </Text>
         </TouchableOpacity>
       </View>
@@ -965,7 +990,7 @@ export default function App() {
 
       {/* 2D Natural Selection Tour Broadcast Lower Thirds & Multi-Platform Social Export Studio */}
       <NaturalSelectionHUD
-        isInVenue={typeof window !== 'undefined' ? Boolean(window.isInNSTVenue) : true}
+        isInVenue={typeof window !== 'undefined' ? Boolean(window.isInNSTVenue) : false}
         score={typeof window !== 'undefined' && window.playerScore ? (window.playerScore / 1000).toFixed(1) : 94.5}
         speedKmh={typeof window !== 'undefined' ? (window.playerCurrentSpeed || 74) : 74}
         trickName={typeof window !== 'undefined' && window.playerCurrentTrick ? window.playerCurrentTrick : "Backside Rodeo 720"}

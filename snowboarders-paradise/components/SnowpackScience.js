@@ -74,11 +74,12 @@ export function SnowCrystalLoupeHUD({ currentSnowpack }) {
   const [isOpen, setIsOpen] = useState(false);
   const snow = currentSnowpack || (typeof window !== "undefined" && window.currentSnowpack) || SNOW_CRYSTAL_TYPES[0];
 
-  // Keybind [L] to toggle 10x field loupe magnifier
+  // Keybind [Shift + L] or dock action to toggle 10x field loupe magnifier
   useEffect(() => {
+    window.toggleSnowLoupe = () => setIsOpen((prev) => !prev);
     const handleKeyDown = (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if (e.key.toUpperCase() === "L") {
+      if (e.key.toUpperCase() === "L" && e.shiftKey) {
         setIsOpen((prev) => {
           const next = !prev;
           soundEngine.playCarabinerSnap?.();
@@ -87,7 +88,10 @@ export function SnowCrystalLoupeHUD({ currentSnowpack }) {
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      delete window.toggleSnowLoupe;
+    };
   }, []);
 
   if (!isOpen) return null;

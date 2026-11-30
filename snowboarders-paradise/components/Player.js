@@ -48,6 +48,7 @@ export function Player() {
     trickMultiplier: 1,
     sprayIntensity: 0,
     camY: initialSpawnY,
+    cameraInitialized: false,
   });
 
   // Bulletproof particle geometry
@@ -897,9 +898,15 @@ export function Player() {
       );
     }
     
-    // Elastic camera drag that feels grounded and smooth
-    state.camera.position.lerp(idealCamPos, dt * 8); // Was 15
-    state.camera.lookAt(lookAtPos);
+    // Snap camera immediately on first frame, then elastic drag
+    if (!st.cameraInitialized) {
+      state.camera.position.copy(idealCamPos);
+      state.camera.lookAt(lookAtPos);
+      st.cameraInitialized = true;
+    } else {
+      state.camera.position.lerp(idealCamPos, dt * 8);
+      state.camera.lookAt(lookAtPos);
+    }
 
     // Screen Shake Pulse (Stomps, Edge Catches, Avalanche proximity)
     if (st.cameraShake && st.cameraShake > 0) {
@@ -952,13 +959,14 @@ export function Player() {
         }
     }
     
-    // Infinite Mountain Loop - reset if falling off the Z=-1000 edge
-    if (currentPos.y < -250 || currentPos.z < -1000) {
+    // Infinite Mountain Loop - reset if falling off the Z=-1000 edge or way below terrain
+    if (currentPos.y < terrainY - 40 || currentPos.z < -1000) {
        currentPos.set(0, initialSpawnY, 900);
        st.rotationY = Math.PI;
        st.camY = initialSpawnY;
        st.verticalVelocity = 0;
        st.isAirborne = false;
+       st.cameraInitialized = false;
     }
   });
 
@@ -967,8 +975,38 @@ export function Player() {
       <CuboidCollider args={[0.5, 1, 0.5]} position={[0, 0.5, 0]} />
       {/* Soldier Avatar (Yaw only) */}
       <group ref={modelRef}>
-        {/* Drop avatar so feet sit perfectly in the bindings */}
-        <primitive object={scene} scale={[0.8, 0.8, 0.8]} position={[0, -0.45, 0]} rotation={[0, 1.57, 0]} />
+        {/* Render Soldier model if scene is loaded */}
+        {scene ? (
+          <primitive object={scene} scale={[0.8, 0.8, 0.8]} position={[0, -0.45, 0]} rotation={[0, 1.57, 0]} />
+        ) : (
+          /* Procedural Stylized Rider Mesh Fallback */
+          <group position={[0, -0.45, 0]}>
+            {/* Torso / Snowboard Jacket */}
+            <mesh position={[0, 0.85, 0]} castShadow>
+              <cylinderGeometry args={[0.26, 0.22, 0.7, 12]} />
+              <meshStandardMaterial color="#0284c7" roughness={0.5} />
+            </mesh>
+            {/* Head & Beanie */}
+            <mesh position={[0, 1.35, 0]} castShadow>
+              <sphereGeometry args={[0.2, 16, 16]} />
+              <meshStandardMaterial color="#ea580c" roughness={0.6} />
+            </mesh>
+            {/* Reflective Goggles */}
+            <mesh position={[0.14, 1.37, 0]}>
+              <boxGeometry args={[0.1, 0.08, 0.22]} />
+              <meshStandardMaterial color="#38bdf8" metalness={0.9} roughness={0.1} />
+            </mesh>
+            {/* Snowboard Pants / Legs */}
+            <mesh position={[0, 0.35, 0.12]} castShadow>
+              <cylinderGeometry args={[0.1, 0.12, 0.65, 8]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 0.35, -0.12]} castShadow>
+              <cylinderGeometry args={[0.1, 0.12, 0.65, 8]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.7} />
+            </mesh>
+          </group>
+        )}
         {/* Weapon (Tree Branch / Bat) attached to rider */}
         <group ref={weaponRef} position={[0.4, 0.5, 0]} rotation={[0, 0, Math.PI / 4]}>
           <mesh position={[0, 0.6, 0]}>
