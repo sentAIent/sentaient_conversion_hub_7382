@@ -386,8 +386,8 @@ export function TrickBattleManager() {
           onClick={() => setIsOpen(true)}
           style={{
             position: 'fixed',
-            bottom: '76px',
-            right: '24px',
+            bottom: '92px',
+            right: '20px',
             zIndex: 99996,
             background: 'linear-gradient(135deg, #8b5cf6, #6366f1)',
             border: '2px solid #c084fc',
