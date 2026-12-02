@@ -373,4 +373,70 @@ test('Live HTTP API endpoints serve health, radar, competitive intelligence, and
   assert.equal(batchJson.ok, true);
   assert.equal(batchJson.dryRun, true);
   assert.equal(batchJson.summary.targetsProcessed, 1);
+
+  const searchRes = await invokeServer('POST', '/api/matrix/workspace-search', {
+    query: 'runTierAAutoFix',
+    maxResults: 5,
+  });
+  assert.equal(searchRes.status, 200);
+  const searchJson = searchRes.json();
+  assert.equal(searchJson.ok, true);
+  assert.ok(searchJson.totalMatches >= 1);
+
+  const prPreviewRes = await invokeServer('POST', '/api/matrix/readiness/autofix-pr', {
+    clientId: 'sentaient',
+    targetId: 'matrix',
+    dryRun: true,
+  });
+  assert.equal(prPreviewRes.status, 200);
+  const prPreviewJson = prPreviewRes.json();
+  assert.equal(prPreviewJson.ok, true);
+  assert.equal(prPreviewJson.dryRun, true);
+  assert.ok(Array.isArray(prPreviewJson.files) && prPreviewJson.files.length >= 6);
+});
+
+test('Remote GitHub PR Tier A mode supports dry-run planning and PR creation', async () => {
+  const { createTierAGitHubPR } = await import('../server/readinessAutoFixer.mjs');
+  const target = {
+    id: 'demo-remote',
+    name: 'Demo Remote',
+    shortName: 'Demo',
+    githubRepo: 'sentAIent/demo-remote',
+    githubSubdir: '.',
+    url: 'https://demo.sentaient.com',
+  };
+
+  const dry = await createTierAGitHubPR(target, { dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.repo, 'sentAIent/demo-remote');
+  assert.ok(dry.files.length >= 6);
+
+  const calls = [];
+  const mockFetch = async (url, opts = {}) => {
+    calls.push({ url, method: opts.method || 'GET' });
+    if (url.endsWith('/repos/sentAIent/demo-remote')) {
+      return new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 });
+    }
+    if (url.includes('/git/ref/heads/main')) {
+      return new Response(JSON.stringify({ object: { sha: 'abc123' } }), { status: 200 });
+    }
+    if (url.endsWith('/git/refs') && opts.method === 'POST') {
+      return new Response(JSON.stringify({ ref: 'refs/heads/matrix/tier-a' }), { status: 201 });
+    }
+    if (opts.method === 'PUT' && url.includes('/contents/')) {
+      return new Response(JSON.stringify({ content: { sha: 'file123' } }), { status: 201 });
+    }
+    if (url.endsWith('/pulls') && opts.method === 'POST') {
+      return new Response(JSON.stringify({ number: 42, html_url: 'https://github.com/sentAIent/demo-remote/pull/42' }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const created = await createTierAGitHubPR(target, { token: 'ghp_testtoken123', dryRun: false, fetchImpl: mockFetch });
+  assert.equal(created.ok, true);
+  assert.equal(created.prNumber, 42);
+  assert.equal(created.prUrl, 'https://github.com/sentAIent/demo-remote/pull/42');
+  assert.ok(created.filesCommitted.length >= 6);
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.endsWith('/pulls')));
 });

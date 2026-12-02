@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { chromium } from 'playwright';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, firefox } from 'playwright';
 
 const TARGET_URL = process.env.MATRIX_URL || 'http://localhost:5175';
-const SYSTEM_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const FIREFOX_BIN = path.join(os.homedir(), 'Library/Caches/ms-playwright/firefox-1532/firefox/Nightly.app/Contents/MacOS/firefox');
+const CANDIDATE_CHROMIUM = [
+  path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-x64/chrome-headless-shell'),
+  path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1228/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+];
 
 async function runUiSmoke() {
   let browser;
@@ -19,10 +26,15 @@ async function runUiSmoke() {
   }
 
   try {
-    const launchOpts = fs.existsSync(SYSTEM_CHROME)
-      ? { headless: true, executablePath: SYSTEM_CHROME }
-      : { headless: true };
-    browser = await chromium.launch(launchOpts);
+    if (fs.existsSync(FIREFOX_BIN)) {
+      browser = await firefox.launch({ headless: true, executablePath: FIREFOX_BIN, timeout: 45000 });
+    } else {
+      const executablePath = CANDIDATE_CHROMIUM.find((p) => fs.existsSync(p));
+      const launchOpts = executablePath
+        ? { headless: true, executablePath, timeout: 30000 }
+        : { headless: true, timeout: 30000 };
+      browser = await chromium.launch(launchOpts);
+    }
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));

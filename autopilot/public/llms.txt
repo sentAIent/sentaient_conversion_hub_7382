@@ -1,0 +1,8 @@
+# AutoPilot (Marketing Studio — Web + Mobile)
+
+> AutoPilot (Marketing Studio — Web + Mobile) — Production web and mobile application.
+
+## Canonical Links
+- Home: https://sentaient.com/
+- Privacy Policy: https://sentaient.com/privacy
+- Terms of Service: https://sentaient.com/terms

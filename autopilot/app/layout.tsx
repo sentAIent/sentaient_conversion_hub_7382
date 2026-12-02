@@ -1,14 +1,41 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Toaster } from 'react-hot-toast';
 
 import Sidebar from '@/components/layout/Sidebar';
 import { WorkspaceProvider } from '@/components/providers/WorkspaceProvider';
 import { AuthProvider } from '@/components/providers/AuthProvider';
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
-  title: 'SentAIent Marketing Studio',
-  description: 'AI-Powered Marketing Campaign Studio',
+  title: 'SentAIent Autopilot Studio — Autonomous AI Growth & Ad Engine',
+  description:
+    'Full-stack autonomous marketing studio: multi-format ad synthesis, Bayesian ROAS attribution, email/SMS lifecycle drips, and live competitor ad intelligence.',
+  openGraph: {
+    type: 'website',
+    title: 'SentAIent Autopilot Studio',
+    description: 'Autonomous AI Growth, Multi-Touch ROAS Attribution & Campaign Orchestration.',
+    url: 'https://sentaient.com/autopilot',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'SentAIent Autopilot Studio',
+    description: 'Autonomous AI Growth & Campaign Orchestration.',
+  },
+};
+
+const JSON_LD_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'SentAIent Autopilot Studio',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web, iOS, Android',
+  url: 'https://sentaient.com/autopilot',
 };
 
 export default function RootLayout({
@@ -18,6 +45,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preload" as="style" href="/globals.css" fetchPriority="high" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_SCHEMA) }}
+        />
+      </head>
       <body className="flex h-screen overflow-hidden bg-[#202733]">
         <AuthProvider>
           <WorkspaceProvider>

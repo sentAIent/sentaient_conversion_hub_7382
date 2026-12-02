@@ -27,7 +27,7 @@ import {
   getCompetitiveIntelligence,
   addCustomCompetitor,
 } from './competitiveIntelligence.mjs';
-import { runTierAAutoFix } from './readinessAutoFixer.mjs';
+import { runTierAAutoFix, createTierAGitHubPR } from './readinessAutoFixer.mjs';
 import {
   evaluateMirzaComplianceChecks,
   saveAttestationFile,
@@ -1087,6 +1087,52 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, runZeroMockScan(target));
     }
 
+    if (pathname === '/api/matrix/workspace-search' && req.method === 'POST') {
+      const body = await readBody(req);
+      const query = String(body.query || '').trim();
+      if (!query) return sendJson(res, 400, { error: 'Missing query parameter' });
+      const maxResults = Math.min(50, Math.max(1, Number(body.maxResults) || 25));
+      const searchDirs = [
+        path.join(MATRIX_ROOT, 'src'),
+        path.join(MATRIX_ROOT, 'server'),
+        path.join(MATRIX_ROOT, 'tests'),
+      ];
+      const files = searchDirs.flatMap((d) =>
+        fs.existsSync(d)
+          ? walkFiles(d, ['.js', '.jsx', '.mjs', '.json', '.md', '.ts', '.tsx'])
+          : []
+      );
+      const needle = query.toLowerCase();
+      const results = [];
+      let totalMatches = 0;
+      for (const file of files) {
+        try {
+          const content = fs.readFileSync(file, 'utf8');
+          const lines = content.split('\n');
+          lines.forEach((lineText, idx) => {
+            if (lineText.toLowerCase().includes(needle)) {
+              totalMatches += 1;
+              if (results.length < maxResults) {
+                results.push({
+                  file: path.relative(WORKSPACE_ROOT, file),
+                  line: idx + 1,
+                  snippet: lineText.trim().slice(0, 140),
+                });
+              }
+            }
+          });
+        } catch {}
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        query,
+        filesScanned: files.length,
+        totalMatches,
+        results,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     if (pathname === '/api/matrix/audit-store-compliance' && req.method === 'POST') {
       return sendJson(res, 200, runStoreComplianceAudit());
     }
@@ -1371,6 +1417,16 @@ const server = http.createServer(async (req, res) => {
           totalSkipped,
         },
       });
+    }
+
+    if (pathname === '/api/matrix/readiness/autofix-pr' && req.method === 'POST') {
+      const body = await readBody(req);
+      const clients = loadClients();
+      const client = clients[body.clientId || 'sentaient'] || clients.sentaient;
+      const target = (client?.targets || []).find((t) => t.id === body.targetId);
+      if (!target) return sendJson(res, 404, { error: `Unknown targetId "${body.targetId}"` });
+      const prResult = await createTierAGitHubPR(target, { dryRun: Boolean(body.dryRun) });
+      return sendJson(res, prResult.ok ? 200 : 400, prResult);
     }
 
     // --- Stripe Price, Payment Link & Checkout API ---

@@ -81,7 +81,7 @@ export default function AgentStudio({ initialSection = 'all' }) {
     const [selectedNode, setSelectedNode] = useState(null);
     const [isDragOver, setIsDragOver] = useState(false);
     const [uploadedFile, setUploadedFile] = useState(null);
-    const [activeSection, setActiveSection] = useState(initialSection || 'all');
+    const [activeSection, setActiveSection] = useState(initialSection || 'command_center');
     const [competitiveTargetId, setCompetitiveTargetId] = useState('matrix');
 
     // Process Real GDPR Zip File
@@ -251,7 +251,7 @@ export function probePort(server) {
     };
 
     const sectionTabs = [
-        { id: 'all', label: 'All Modules' },
+        { id: 'command_center', label: 'Command Center' },
         { id: 'checklists', label: `${activeClient.name} Apps Checklists` },
         { id: 'competitive_analysis', label: 'Competitive Analysis & Pricing' },
         { id: 'intelligence_radar', label: 'Policy, SOTA & Rival Radar' },
@@ -264,9 +264,14 @@ export function probePort(server) {
         { id: 'infra_rag', label: 'Infra & RAG' },
         { id: 'autopilot_ab', label: 'Autopilot & Queues' },
         { id: 'revenue_b2b', label: 'Revenue, Omnichannel & B2B' },
+        { id: 'all', label: 'All Modules' },
     ];
 
-    const showSec = (id) => activeSection === 'all' || activeSection === id;
+    const COMMAND_CENTER_SECTIONS = new Set(['checklists', 'intelligence_radar', 'git_forensics']);
+    const showSec = (id) =>
+        activeSection === 'all' ||
+        activeSection === id ||
+        (activeSection === 'command_center' && COMMAND_CENTER_SECTIONS.has(id));
 
     return (
         <div className="min-h-screen w-full bg-gradient-to-br from-[#0B0C10] via-[#12141A] to-[#1A1C24] text-slate-200 overflow-x-hidden">
@@ -311,16 +316,6 @@ export function probePort(server) {
                     </section>
                 )}
 
-                {/* DEDICATED VIEW: Ongoing Store Policy, SOTA Tech & Competitor Watchdog Radar */}
-                {showSec('intelligence_radar') && (
-                    <section className="space-y-4">
-                        <IntelligenceRadarPanel
-                            onOpenCompetitive={() => setActiveSection('competitive_analysis')}
-                            onOpenChecklists={() => setActiveSection('checklists')}
-                        />
-                    </section>
-                )}
-
                 {/* SECTION 1: Active Client Apps Launch Readiness Checklists */}
                 {showSec('checklists') && (
                     <section className="space-y-4">
@@ -332,6 +327,16 @@ export function probePort(server) {
                                 if (appId) setCompetitiveTargetId(appId);
                                 setActiveSection('competitive_analysis');
                             }}
+                        />
+                    </section>
+                )}
+
+                {/* DEDICATED VIEW: Ongoing Store Policy, SOTA Tech & Competitor Watchdog Radar */}
+                {showSec('intelligence_radar') && (
+                    <section className="space-y-4">
+                        <IntelligenceRadarPanel
+                            onOpenCompetitive={() => setActiveSection('competitive_analysis')}
+                            onOpenChecklists={() => setActiveSection('checklists')}
                         />
                     </section>
                 )}

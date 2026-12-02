@@ -36,6 +36,8 @@
 	<string>LightSpeed discovers and monitors sovereign local network honeypots, eBPF kernel daemons, and microservices.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>LightSpeed saves exported cryptographic security evidence dossiers, Merkle proofs, and compliance audit certificates.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>LightSpeed Sentinel does not track users across third-party apps or websites.</string>
 	
 	<key>UIBackgroundModes</key>
 	<array>

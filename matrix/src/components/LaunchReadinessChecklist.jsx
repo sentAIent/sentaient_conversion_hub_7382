@@ -93,10 +93,12 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
     const [autoFixReport, setAutoFixReport] = useState(null);
     const [isBatchFixing, setIsBatchFixing] = useState(false);
     const [batchFixReport, setBatchFixReport] = useState(null);
+    const [isCreatingPr, setIsCreatingPr] = useState(false);
+    const [prReport, setPrReport] = useState(null);
     const splitPaneStyle = useDynamicPaneHeight(
         splitPaneRef,
         { breakpoint: 1280, minHeight: 380, bottomGap: 24 },
-        [portfolio?.apps?.length, showGithubModal, showClientModal, autoFixReport, batchFixReport, error]
+        [portfolio?.apps?.length, showGithubModal, showClientModal, autoFixReport, batchFixReport, prReport, error]
     );
 
     const dropdownRef = useRef(null);
@@ -338,6 +340,28 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
             setError(`Batch Tier A auto-fix failed: ${err.message}`);
         } finally {
             setIsBatchFixing(false);
+        }
+    };
+
+    const handleTierAGitHubPR = async (targetId, dryRun = true) => {
+        if (!targetId) return;
+        setIsCreatingPr(true);
+        setError(null);
+        try {
+            const res = await fetch('/api/matrix/readiness/autofix-pr', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId, targetId, dryRun }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+            setPrReport(data);
+        } catch (err) {
+            setError(`GitHub PR (Tier A) failed: ${err.message}`);
+        } finally {
+            setIsCreatingPr(false);
         }
     };
 
@@ -1328,6 +1352,18 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                             <Wrench size={12} className={isAutoFixing ? 'animate-spin' : ''} />
                                             <span>{isAutoFixing ? 'Previewing...' : 'Auto-Fix Configs (Tier A)'}</span>
                                         </button>
+                                        {activeApp.githubRepo && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleTierAGitHubPR(activeApp.id, true)}
+                                                disabled={isCreatingPr || isLoading}
+                                                title="Preview & open a remote GitHub Pull Request with missing Tier A configs"
+                                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                                            >
+                                                <GitBranch size={12} className={isCreatingPr ? 'animate-spin' : ''} />
+                                                <span>{isCreatingPr ? 'Preparing PR...' : 'GitHub PR (Tier A)'}</span>
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => copyTextWithFeedback(`fixprompt_${activeApp.id}`, buildAgentFixPrompt(activeApp))}
@@ -1369,6 +1405,60 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                     </div>
                                 </div>
                                 <StatusBar percentage={activeApp.overallPercentage} />
+
+                                {prReport && prReport.targetId === activeApp.id && (
+                                    <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/40 text-xs space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="font-semibold text-indigo-200 flex items-center gap-1.5">
+                                                <GitBranch size={13} className="text-indigo-400" />
+                                                <span>
+                                                    {prReport.dryRun
+                                                        ? `GitHub PR Preview (${prReport.repo} -> ${prReport.branch}): ${(prReport.files || []).length} Tier A files ready`
+                                                        : prReport.prUrl
+                                                        ? `Opened PR #${prReport.prNumber} on ${prReport.repo} (${(prReport.filesCommitted || []).length} committed)`
+                                                        : prReport.detail || `Branch ${prReport.branch} checked`}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {prReport.dryRun ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleTierAGitHubPR(activeApp.id, false)}
+                                                        disabled={isCreatingPr}
+                                                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] disabled:opacity-40"
+                                                    >
+                                                        {isCreatingPr ? 'Opening PR...' : 'Open Pull Request Now'}
+                                                    </button>
+                                                ) : prReport.prUrl ? (
+                                                    <a
+                                                        href={prReport.prUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]"
+                                                    >
+                                                        View PR #{prReport.prNumber}
+                                                    </a>
+                                                ) : null}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPrReport(null)}
+                                                    className="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-900/60 border border-slate-700"
+                                                >
+                                                    {prReport.dryRun ? 'Cancel' : 'Dismiss'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {prReport.dryRun && prReport.files && (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {prReport.files.map((f) => (
+                                                    <span key={f.id} className="px-2 py-0.5 rounded bg-slate-950/75 border border-slate-800 text-[10px] font-mono text-indigo-300">
+                                                        {f.path}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 {autoFixReport && autoFixReport.targetId === activeApp.id && (
                                     <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs space-y-2">

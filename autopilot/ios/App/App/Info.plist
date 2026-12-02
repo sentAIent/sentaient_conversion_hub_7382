@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Autopilot Studio</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.sentaient.autopilot</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Autopilot uses the camera to scan brand assets and QR campaign previews.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Autopilot uses the microphone for hands-free campaign voice dictation.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Autopilot does not track users across third-party apps or websites without explicit opt-in consent.</string>
+</dict>
+</plist>
