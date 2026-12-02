@@ -18,7 +18,7 @@ const firebaseConfig = {
     storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "mindwave-binaural-beats.firebasestorage.app",
     messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "281133643186",
     appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:281133643186:web:f61fb74e2fcf4cc4e660ab",
-    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-XZNENWWFQG"
+    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-TENPZ98XDX"
 };
 
 // Initialize Firebase safely to prevent app crashes on invalid config

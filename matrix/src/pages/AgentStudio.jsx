@@ -49,6 +49,7 @@ import LaunchReadinessChecklist from '../components/LaunchReadinessChecklist';
 import StripePriceManager from '../components/StripePriceManager';
 import GitForensicsSentry from '../components/GitForensicsSentry';
 import CompetitiveAnalysisView from '../components/CompetitiveAnalysisView';
+import IntelligenceRadarPanel from '../components/IntelligenceRadarPanel';
 
 export default function AgentStudio({ initialSection = 'all' }) {
     const { currentUser } = useAuth();
@@ -82,228 +83,6 @@ export default function AgentStudio({ initialSection = 'all' }) {
     const [uploadedFile, setUploadedFile] = useState(null);
     const [activeSection, setActiveSection] = useState(initialSection || 'all');
     const [competitiveTargetId, setCompetitiveTargetId] = useState('matrix');
-
-    // Dynamic Window-Fit Canvas states
-    const DESIGN_CANVAS_WIDTH = 1740;
-    const computeFitZoom = (viewportWidth) => {
-        if (!viewportWidth) return 0.85;
-        return Math.min(1.15, Math.max(0.28, Number(((viewportWidth - 32) / DESIGN_CANVAS_WIDTH).toFixed(3))));
-    };
-
-    const [autoFit, setAutoFit] = useState(true);
-    const [zoom, setZoom] = useState(() =>
-        typeof window !== 'undefined' ? computeFitZoom(window.innerWidth) : 0.85
-    );
-    const [panOffset, setPanOffset] = useState({ x: 0, y: 16 });
-    const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
-    const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-    const canvasRef = useRef(null);
-
-    // Dynamically rescale UI on initial load and whenever the window resizes
-    useEffect(() => {
-        const updateScale = () => {
-            if (!autoFit) return;
-            const width = canvasRef.current?.clientWidth || window.innerWidth;
-            setZoom(computeFitZoom(width));
-            setPanOffset((prev) => ({ x: 0, y: prev.y }));
-        };
-
-        updateScale();
-        window.addEventListener('resize', updateScale);
-
-        let observer;
-        if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
-            observer = new ResizeObserver(updateScale);
-            observer.observe(canvasRef.current);
-        }
-
-        return () => {
-            window.removeEventListener('resize', updateScale);
-            if (observer) observer.disconnect();
-        };
-    }, [autoFit]);
-
-    // Card Positions (including generated mind map nodes)
-    const [cardPositions, setCardPositions] = useState({
-        controls: { x: 50, y: 50 },
-        router: { x: 50, y: 430 },
-        swarm: { x: 500, y: 50 },
-        terminal: { x: 500, y: 350 },
-        editor: { x: 980, y: 50 },
-        preview: { x: 980, y: 470 },
-        caching: { x: 50, y: 730 },
-        instatic: { x: 1450, y: 50 },
-        node_center: { x: 1500, y: 400 },
-        node_coding: { x: 1850, y: 200 },
-        node_strategy: { x: 1850, y: 600 },
-        node_research: { x: 1200, y: 200 },
-        node_daily: { x: 1200, y: 600 },
-        node_gen_coding_0: { x: 2200, y: 100 },
-        node_gen_coding_1: { x: 2200, y: 300 },
-        node_gen_strategy_0: { x: 2200, y: 600 },
-        node_gen_research_0: { x: 900, y: 150 },
-        node_gen_daily_0: { x: 900, y: 650 },
-        auditor: { x: 50, y: 920 },
-        workflow: { x: 980, y: 730 },
-        gitnexus: { x: 50, y: 1450 },
-        webllm: { x: 500, y: 620 },
-        quantGrid: { x: 1600, y: 50 },
-        voiceAgent: { x: 980, y: 50 },
-        gitnexusScanner: { x: 50, y: 1450 },
-        optimizer3d: { x: 700, y: 1450 },
-        infra: { x: 50, y: 1950 },
-        ragHub: { x: 900, y: 1950 },
-        blogAutomator: { x: 50, y: 2550 },
-        enterpriseSuite: { x: 900, y: 2550 },
-        computeRouter: { x: 50, y: 3100 },
-        ghostAutopilot: { x: 900, y: 3100 },
-        abEngine: { x: 50, y: 3650 },
-        clientPortal: { x: 900, y: 3650 },
-        revenueRecovery: { x: 50, y: 4200 },
-        warRoom: { x: 900, y: 4200 },
-        omnichannel: { x: 50, y: 4750 },
-        attentionHeatmap: { x: 900, y: 4750 },
-        healingSentry: { x: 50, y: 5300 },
-        personaStudio: { x: 900, y: 5300 },
-        pricingRadar: { x: 50, y: 5850 },
-        complianceSentry: { x: 900, y: 5850 },
-        b2bNegotiation: { x: 50, y: 6400 },
-        predictiveLTV: { x: 900, y: 6400 },
-        voiceDevPod: { x: 50, y: 6950 },
-        mobileBridge: { x: 900, y: 6950 },
-        fastlaneAutopilot: { x: 50, y: 7500 },
-        rejectionShield: { x: 900, y: 7500 },
-        deviceSimulator: { x: 50, y: 8050 },
-        adversarialHarness: { x: 900, y: 8050 },
-        complianceCockpit: { x: 50, y: 8600 },
-        seoGeoEngine: { x: 900, y: 8600 },
-        standardsRadar: { x: 50, y: 9150 },
-        zeroMockRig: { x: 900, y: 9150 },
-        localizationEngine: { x: 50, y: 9700 },
-        crashlyticsSentry: { x: 900, y: 9700 },
-        launchChecklists: { x: 50, y: 10250 }
-    });
-
-    const [activeDragCard, setActiveDragCard] = useState(null);
-    const [cardDragStart, setCardDragStart] = useState({ x: 0, y: 0 });
-
-    // Handle Card Dragging (scale-aware)
-    const handleCardMouseDown = (e, cardKey) => {
-        e.stopPropagation();
-        if (e.target.closest('button, input, textarea, select, a, label')) return;
-        const pos = cardPositions[cardKey] || { x: 0, y: 0 };
-        setActiveDragCard(cardKey);
-        setCardDragStart({
-            x: e.clientX / zoom - pos.x,
-            y: e.clientY / zoom - pos.y
-        });
-    };
-
-    const handleCanvasMouseDown = (e) => {
-        if (e.button === 0) { // Left click
-            setIsDraggingCanvas(true);
-            setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
-        }
-    };
-
-    const handleMouseMove = (e) => {
-        if (activeDragCard) {
-            const newX = Math.round(e.clientX / zoom - cardDragStart.x);
-            const newY = Math.round(e.clientY / zoom - cardDragStart.y);
-            setCardPositions(prev => ({
-                ...prev,
-                [activeDragCard]: { x: newX, y: newY }
-            }));
-        } else if (isDraggingCanvas) {
-            setPanOffset({
-                x: Math.round(e.clientX - dragStart.x),
-                y: Math.round(e.clientY - dragStart.y)
-            });
-        }
-    };
-
-    const handleMouseUp = () => {
-        setIsDraggingCanvas(false);
-        setActiveDragCard(null);
-    };
-
-    const handleZoom = (factor) => {
-        setAutoFit(false);
-        setZoom(prev => Math.min(1.5, Math.max(0.25, Number((prev + factor).toFixed(2)))));
-    };
-
-    const jumpToSection = (sectionTopY) => {
-        const width = canvasRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1440);
-        const fit = autoFit ? computeFitZoom(width) : zoom;
-        if (autoFit) setZoom(fit);
-        setPanOffset({ x: 0, y: Math.round(-sectionTopY * fit + 76) });
-    };
-
-    const resetCanvas = () => {
-        const width = canvasRef.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1440);
-        setAutoFit(true);
-        setZoom(computeFitZoom(width));
-        setPanOffset({ x: 0, y: 16 });
-        setCardPositions({
-            controls: { x: 50, y: 50 },
-            router: { x: 50, y: 430 },
-            swarm: { x: 500, y: 50 },
-            terminal: { x: 500, y: 350 },
-            editor: { x: 980, y: 50 },
-            preview: { x: 980, y: 470 },
-            caching: { x: 50, y: 730 },
-            instatic: { x: 1450, y: 50 },
-            node_center: { x: 1500, y: 400 },
-            node_coding: { x: 1850, y: 200 },
-            node_strategy: { x: 1850, y: 600 },
-            node_research: { x: 1200, y: 200 },
-            node_daily: { x: 1200, y: 600 },
-            node_gen_coding_0: { x: 2200, y: 100 },
-            node_gen_coding_1: { x: 2200, y: 300 },
-            node_gen_strategy_0: { x: 2200, y: 600 },
-            node_gen_research_0: { x: 900, y: 150 },
-            node_gen_daily_0: { x: 900, y: 650 },
-            auditor: { x: 50, y: 920 },
-            workflow: { x: 980, y: 730 },
-            gitnexus: { x: 50, y: 1450 },
-            webllm: { x: 500, y: 620 },
-            quantGrid: { x: 1600, y: 50 },
-            voiceAgent: { x: 980, y: 50 },
-            gitnexusScanner: { x: 50, y: 1450 },
-            optimizer3d: { x: 700, y: 1450 },
-            infra: { x: 50, y: 1950 },
-            ragHub: { x: 900, y: 1950 },
-            blogAutomator: { x: 50, y: 2550 },
-            enterpriseSuite: { x: 900, y: 2550 },
-            computeRouter: { x: 50, y: 3100 },
-            ghostAutopilot: { x: 900, y: 3100 },
-            abEngine: { x: 50, y: 3650 },
-            clientPortal: { x: 900, y: 3650 },
-            revenueRecovery: { x: 50, y: 4200 },
-            warRoom: { x: 900, y: 4200 },
-            omnichannel: { x: 50, y: 4750 },
-            attentionHeatmap: { x: 900, y: 4750 },
-            healingSentry: { x: 50, y: 5300 },
-            personaStudio: { x: 900, y: 5300 },
-            pricingRadar: { x: 50, y: 5850 },
-            complianceSentry: { x: 900, y: 5850 },
-            b2bNegotiation: { x: 50, y: 6400 },
-            predictiveLTV: { x: 900, y: 6400 },
-            voiceDevPod: { x: 50, y: 6950 },
-            mobileBridge: { x: 900, y: 6950 },
-            fastlaneAutopilot: { x: 50, y: 7500 },
-            rejectionShield: { x: 900, y: 7500 },
-            deviceSimulator: { x: 50, y: 8050 },
-            adversarialHarness: { x: 900, y: 8050 },
-            complianceCockpit: { x: 50, y: 8600 },
-            seoGeoEngine: { x: 900, y: 8600 },
-            standardsRadar: { x: 50, y: 9150 },
-            zeroMockRig: { x: 900, y: 9150 },
-            localizationEngine: { x: 50, y: 9700 },
-            crashlyticsSentry: { x: 900, y: 9700 },
-            launchChecklists: { x: 50, y: 10250 }
-        });
-    };
 
     // Process Real GDPR Zip File
     const processRealGDPRArchive = async (file) => {
@@ -475,6 +254,7 @@ export function probePort(server) {
         { id: 'all', label: 'All Modules' },
         { id: 'checklists', label: `${activeClient.name} Apps Checklists` },
         { id: 'competitive_analysis', label: 'Competitive Analysis & Pricing' },
+        { id: 'intelligence_radar', label: 'Policy, SOTA & Rival Radar' },
         { id: 'git_forensics', label: 'Git Forensics & Self-Healing Agent' },
         { id: 'stripe_pricing', label: 'Stripe Pricing & Links' },
         { id: 'store_seo', label: 'Store Cockpit & SEO' },
@@ -519,8 +299,7 @@ export function probePort(server) {
             </div>
 
             <main
-                ref={canvasRef}
-                className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-16 space-y-10"
+                className="w-full max-w-[1920px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-8 sm:pb-12 space-y-8"
             >
                 {/* DEDICATED SEPARATE VIEW: Competitive Market, Pricing Tiers & Feature Intelligence */}
                 {activeSection === 'competitive_analysis' && (
@@ -528,6 +307,16 @@ export function probePort(server) {
                         <CompetitiveAnalysisView
                             initialAppId={competitiveTargetId}
                             onOpenStripeStudio={() => setActiveSection('stripe_pricing')}
+                        />
+                    </section>
+                )}
+
+                {/* DEDICATED VIEW: Ongoing Store Policy, SOTA Tech & Competitor Watchdog Radar */}
+                {showSec('intelligence_radar') && (
+                    <section className="space-y-4">
+                        <IntelligenceRadarPanel
+                            onOpenCompetitive={() => setActiveSection('competitive_analysis')}
+                            onOpenChecklists={() => setActiveSection('checklists')}
                         />
                     </section>
                 )}
@@ -584,7 +373,7 @@ export function probePort(server) {
                         </h2>
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
                             <div className="min-w-0 w-full"><UniversalMobileBridge /></div>
-                            <div className="min-w-0 w-full min-h-[540px] flex flex-col"><InteractiveDeviceSimulator /></div>
+                            <div className="min-w-0 w-full min-h-[clamp(360px,62dvh,680px)] flex flex-col"><InteractiveDeviceSimulator /></div>
                             <div className="min-w-0 w-full"><GlobalLocalizationEngine /></div>
                             <div className="min-w-0 w-full"><AdversarialReviewHarness /></div>
                         </div>
@@ -802,17 +591,17 @@ export function probePort(server) {
                         )}
 
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-                            <div className="w-full min-w-0 min-h-[480px] p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
+                            <div className="w-full min-w-0 min-h-[clamp(340px,54dvh,620px)] p-4 sm:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
                                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2 pb-2 border-b border-slate-900">
                                     <Icon name="Cpu" size={16} className="text-indigo-400" />
                                     Local WebGPU LLM (Zero Server)
                                 </h3>
-                                <div className="flex-1 min-h-[400px] rounded-xl overflow-hidden border border-slate-800">
+                                <div className="flex-1 min-h-[clamp(260px,44dvh,540px)] rounded-xl overflow-hidden border border-slate-800">
                                     <LocalWebLLM />
                                 </div>
                             </div>
 
-                            <div className="w-full min-w-0 min-h-[480px] p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
+                            <div className="w-full min-w-0 min-h-[clamp(340px,54dvh,620px)] p-4 sm:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
                                 <h3 className="text-sm font-bold text-slate-100 flex items-center justify-between pb-2 border-b border-slate-900">
                                     <span className="flex items-center gap-2">
                                         <Icon name="Activity" size={16} className="text-emerald-400" />
@@ -820,12 +609,12 @@ export function probePort(server) {
                                     </span>
                                     <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded">RxDB Offline-First</span>
                                 </h3>
-                                <div className="flex-1 min-h-[400px] rounded-xl overflow-hidden border border-slate-800">
+                                <div className="flex-1 min-h-[clamp(260px,44dvh,540px)] rounded-xl overflow-hidden border border-slate-800">
                                     <QuantDataGrid />
                                 </div>
                             </div>
 
-                            <div className="w-full min-w-0 h-[500px] p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
+                            <div className="w-full min-w-0 h-[clamp(360px,56dvh,640px)] p-4 sm:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
                                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2 pb-2 border-b border-slate-900">
                                     <Icon name="GitBranch" size={16} className="text-pink-400" />
                                     Agent Orchestration (LangGraph + Mem0)
@@ -835,7 +624,7 @@ export function probePort(server) {
                                 </div>
                             </div>
 
-                            <div className="w-full min-w-0 h-[500px] p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
+                            <div className="w-full min-w-0 h-[clamp(360px,56dvh,640px)] p-4 sm:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl flex flex-col space-y-3">
                                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2 pb-2 border-b border-slate-900">
                                     <Icon name="Box" size={16} className="text-cyan-400" />
                                     GitNexus 3D Architecture Map

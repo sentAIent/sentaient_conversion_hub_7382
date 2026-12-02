@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Smartphone, Apple, Download, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
+import { Smartphone, Apple, Download, RefreshCw, CheckCircle2, XCircle, Copy, Check } from 'lucide-react';
 
 export default function UniversalMobileBridge() {
     const [targetPlatform, setTargetPlatform] = useState('ios'); // 'ios' | 'android' | 'pwa'
     const [isChecking, setIsChecking] = useState(false);
     const [workspaceStatus, setWorkspaceStatus] = useState(null);
     const [error, setError] = useState(null);
+    const [copied, setCopied] = useState(false);
 
     const checkWorkspace = async () => {
         setIsChecking(true);
@@ -26,23 +27,32 @@ export default function UniversalMobileBridge() {
         checkWorkspace();
     }, []);
 
+    const capacitorConfigJson = JSON.stringify({
+        appId: 'com.sentaient.matrix',
+        appName: 'Matrix Lab',
+        webDir: 'dist',
+        server: { androidScheme: 'https' },
+        plugins: {
+            PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
+        },
+    }, null, 2);
+
     const handleDownloadCapacitorConfig = () => {
-        const config = {
-            appId: 'com.sentaient.matrix',
-            appName: 'Matrix Lab',
-            webDir: 'dist',
-            server: { androidScheme: 'https' },
-            plugins: {
-                PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
-            },
-        };
-        const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+        const blob = new Blob([capacitorConfigJson], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = 'capacitor.config.json';
         a.click();
         URL.revokeObjectURL(url);
+    };
+
+    const handleCopyCapacitorConfig = async () => {
+        try {
+            await navigator.clipboard?.writeText(capacitorConfigJson);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {}
     };
 
     return (
@@ -71,6 +81,14 @@ export default function UniversalMobileBridge() {
                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5"
                     >
                         <Download size={12} /> Export capacitor.config.json
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleCopyCapacitorConfig}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5"
+                    >
+                        {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} className="text-cyan-400" />}
+                        <span>{copied ? 'Copied!' : 'Copy Config'}</span>
                     </button>
                 </div>
             </div>

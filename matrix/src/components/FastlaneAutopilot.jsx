@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Rocket, Apple, Play, Download, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
+import { Rocket, Apple, Play, Download, RefreshCw, CheckCircle2, XCircle, Copy, Check } from 'lucide-react';
 
 export default function FastlaneAutopilot() {
     const [selectedLane, setSelectedLane] = useState('testflight'); // 'testflight' | 'google_play'
     const [status, setStatus] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [copied, setCopied] = useState(false);
 
     const inspectMobileToolchain = async () => {
         setIsLoading(true);
@@ -59,6 +60,20 @@ export default function FastlaneAutopilot() {
                         className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white flex items-center gap-1.5"
                     >
                         <Download size={13} /> Download Fastfile
+                    </button>
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            try {
+                                await navigator.clipboard?.writeText(fastfileContent);
+                                setCopied(true);
+                                setTimeout(() => setCopied(false), 2000);
+                            } catch {}
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5"
+                    >
+                        {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-cyan-400" />}
+                        <span>{copied ? 'Copied!' : 'Copy Fastfile'}</span>
                     </button>
                 </div>
             </div>

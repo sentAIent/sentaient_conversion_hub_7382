@@ -27,6 +27,17 @@ import {
   getCompetitiveIntelligence,
   addCustomCompetitor,
 } from './competitiveIntelligence.mjs';
+import { runTierAAutoFix } from './readinessAutoFixer.mjs';
+import {
+  evaluateMirzaComplianceChecks,
+  saveAttestationFile,
+  ATTESTATION_DEFS,
+} from './storeComplianceDeepChecks.mjs';
+import {
+  loadRadarState,
+  runIntelligenceSweep,
+  startIntelligenceRadarScheduler,
+} from './intelligenceRadar.mjs';
 import {
   getStripeStatus,
   saveStripeCredentials,
@@ -831,6 +842,20 @@ function evaluateSingleTarget(target, rootOverride = WORKSPACE_ROOT, scanMeta = 
       findFirstExisting,
       workspaceRoot: rootOverride,
     }),
+    evaluateMirzaComplianceChecks({
+      baseDir: dbAndWebScanDirs,
+      srcDir,
+      dbAndWebScanDirs,
+      deps,
+      pkg,
+      plistRaw,
+      appGradleRaw,
+      manifestXmlRaw: manifestXmlHit ? readIfExists(manifestXmlHit.full) : '',
+      expoCfg,
+      findFirstExisting,
+      scanDirText,
+      readIfExists,
+    }),
   ];
 
   let totalItems = 0;
@@ -1281,6 +1306,73 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // --- Ongoing Policy, SOTA Tech & Competitor Change Radar + Store Console Attestation API ---
+    if (pathname === '/api/matrix/radar' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ...loadRadarState(),
+        attestationDefs: ATTESTATION_DEFS,
+      });
+    }
+
+    if (pathname === '/api/matrix/radar/sweep' && req.method === 'POST') {
+      const state = await runIntelligenceSweep();
+      return sendJson(res, 200, {
+        ...state,
+        attestationDefs: ATTESTATION_DEFS,
+      });
+    }
+
+    if (pathname === '/api/matrix/readiness/attest' && req.method === 'POST') {
+      const body = await readBody(req);
+      const clients = loadClients();
+      const client = clients[body.clientId || 'sentaient'] || clients.sentaient;
+      const target = (client?.targets || []).find((t) => t.id === body.targetId);
+      if (!target) return sendJson(res, 404, { error: `Unknown targetId "${body.targetId}"` });
+      const targetDir = path.join(WORKSPACE_ROOT, target.dir === '.' ? '' : target.dir);
+      const saved = saveAttestationFile(targetDir, body.checks || {});
+      return sendJson(res, 200, { ok: true, targetId: target.id, attestation: saved });
+    }
+
+    if (pathname === '/api/matrix/readiness/autofix' && req.method === 'POST') {
+      const body = await readBody(req);
+      const clients = loadClients();
+      const client = clients[body.clientId || 'sentaient'] || clients.sentaient;
+      const target = (client?.targets || []).find((t) => t.id === body.targetId);
+      if (!target) return sendJson(res, 404, { error: `Unknown targetId "${body.targetId}"` });
+      const fixReport = runTierAAutoFix(target, WORKSPACE_ROOT, { dryRun: Boolean(body.dryRun) });
+      const evaluation = fixReport.ok && !body.dryRun ? evaluateSingleTarget(target) : null;
+      return sendJson(res, fixReport.ok ? 200 : 400, { ...fixReport, evaluation });
+    }
+
+    if (pathname === '/api/matrix/readiness/autofix-batch' && req.method === 'POST') {
+      const body = await readBody(req);
+      const clients = loadClients();
+      const client = clients[body.clientId || 'sentaient'] || clients.sentaient;
+      const requestedIds = Array.isArray(body.targetIds) && body.targetIds.length > 0 ? new Set(body.targetIds) : null;
+      const targets = (client?.targets || []).filter((t) => !requestedIds || requestedIds.has(t.id));
+      const dryRun = Boolean(body.dryRun);
+      const results = targets.map((t) => ({
+        targetId: t.id,
+        name: t.name,
+        shortName: t.shortName || t.name,
+        ...runTierAAutoFix(t, WORKSPACE_ROOT, { dryRun }),
+      }));
+      const totalFixed = results.reduce((sum, r) => sum + (r.summary?.fixed || 0), 0);
+      const totalAlreadyOk = results.reduce((sum, r) => sum + (r.summary?.alreadyOk || 0), 0);
+      const totalSkipped = results.reduce((sum, r) => sum + (r.summary?.skipped || 0), 0);
+      return sendJson(res, 200, {
+        ok: true,
+        dryRun,
+        results,
+        summary: {
+          targetsProcessed: results.length,
+          totalFixed,
+          totalAlreadyOk,
+          totalSkipped,
+        },
+      });
+    }
+
     // --- Stripe Price, Payment Link & Checkout API ---
     if (pathname === '/api/matrix/stripe/status' && req.method === 'GET') {
       return sendJson(res, 200, await getStripeStatus());
@@ -1358,5 +1450,8 @@ const server = http.createServer(async (req, res) => {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   server.listen(PORT, () => {
     console.log(`[Matrix Backend] Listening on http://localhost:${PORT} & http://127.0.0.1:${PORT} (Workspace: ${WORKSPACE_ROOT})`);
+    startIntelligenceRadarScheduler(6);
   });
 }
+
+export { server };

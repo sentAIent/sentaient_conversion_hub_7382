@@ -31,7 +31,7 @@ const Header = () => {
             <div className="relative">
               <div className="flex items-center justify-center">
                 <div className="flex items-center justify-center">
-                  <img src={logo} alt="sentAIent" className="h-10 sm:h-16 md:h-24 w-auto object-contain opacity-90" />
+                  <img src={logo} alt="sentAIent" width={240} height={96} fetchPriority="high" className="h-10 sm:h-16 md:h-24 w-auto object-contain opacity-90" />
                 </div>
                 <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
               </div>

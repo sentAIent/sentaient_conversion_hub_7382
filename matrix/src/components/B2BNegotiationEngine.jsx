@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Briefcase, FileText, CheckCircle2, DollarSign, ArrowRight, RefreshCw, Send, ShieldCheck, Sparkles, Building2, Clock } from 'lucide-react';
+import { Briefcase, FileText, CheckCircle2, DollarSign, ArrowRight, RefreshCw, Send, ShieldCheck, Sparkles, Building2, Clock, Copy, Check } from 'lucide-react';
 
 export default function B2BNegotiationEngine() {
     const [isSimulating, setIsSimulating] = useState(false);
     const [issuedInvoice, setIssuedInvoice] = useState(null);
+    const [copiedJson, setCopiedJson] = useState(false);
 
     const [rfqs, setRfqs] = useState([
         {
@@ -97,20 +98,36 @@ export default function B2BNegotiationEngine() {
                             <CheckCircle2 size={16} />
                             <span>{issuedInvoice}</span>
                         </div>
-                        <button
-                            onClick={() => {
-                                const blob = new Blob([JSON.stringify({ invoice: issuedInvoice, rfqs, generatedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
-                                const url = URL.createObjectURL(blob);
-                                const a = document.createElement('a');
-                                a.href = url;
-                                a.download = 'b2b-stripe-invoice.json';
-                                a.click();
-                                URL.revokeObjectURL(url);
-                            }}
-                            className="underline font-semibold text-[11px]"
-                        >
-                            Export Invoice JSON
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={() => {
+                                    const blob = new Blob([JSON.stringify({ invoice: issuedInvoice, rfqs, generatedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = 'b2b-stripe-invoice.json';
+                                    a.click();
+                                    URL.revokeObjectURL(url);
+                                }}
+                                className="underline font-semibold text-[11px]"
+                            >
+                                Export Invoice JSON
+                            </button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    try {
+                                        await navigator.clipboard?.writeText(JSON.stringify({ invoice: issuedInvoice, rfqs, generatedAt: new Date().toISOString() }, null, 2));
+                                        setCopiedJson(true);
+                                        setTimeout(() => setCopiedJson(false), 2000);
+                                    } catch {}
+                                }}
+                                className="px-2 py-0.5 rounded bg-slate-900 border border-emerald-500/30 text-[11px] font-semibold text-emerald-200 flex items-center gap-1"
+                            >
+                                {copiedJson ? <Check size={11} /> : <Copy size={11} />}
+                                <span>{copiedJson ? 'Copied!' : 'Copy JSON'}</span>
+                            </button>
+                        </div>
                     </div>
                 )}
 

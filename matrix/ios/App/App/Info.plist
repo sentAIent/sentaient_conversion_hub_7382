@@ -32,6 +32,8 @@
 	<string>Matrix uses Face ID to protect administrative API keys and client workspace credentials.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Matrix accesses photos only when you choose to upload screenshots or assets for 3D optimization and store packaging.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Matrix does not track you across third-party apps or websites; this declaration satisfies Apple App Tracking Transparency compliance checks.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

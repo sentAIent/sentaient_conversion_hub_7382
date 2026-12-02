@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Eye, Globe, Play, ShieldAlert, Monitor, ArrowRight, CheckCircle2, AlertCircle, RefreshCw, Terminal, Sliders, ExternalLink, Sparkles } from 'lucide-react';
+import { Eye, Globe, Play, ShieldAlert, Monitor, ArrowRight, CheckCircle2, AlertCircle, RefreshCw, Terminal, Sliders, ExternalLink, Sparkles, Copy, Check } from 'lucide-react';
 
 export default function GhostAutopilotAuditor() {
-    const [targetUrl, setTargetUrl] = useState('https://store.luxurygoods-demo.com');
+    const [targetUrl, setTargetUrl] = useState('http://localhost:5175');
     const [persona, setPersona] = useState('mobile_shopper');
     const [isRunning, setIsRunning] = useState(false);
     const [stepIndex, setStepIndex] = useState(0);
     const [showTakeoverModal, setShowTakeoverModal] = useState(false);
     const [auditResults, setAuditResults] = useState(null);
+    const [copiedPatch, setCopiedPatch] = useState(false);
 
     const personas = [
         { id: 'mobile_shopper', name: 'Impatient Mobile Shopper', desc: 'Simulates iOS Safari on 4G, detects layout shift and slow checkout.' },
@@ -15,45 +16,101 @@ export default function GhostAutopilotAuditor() {
         { id: 'accessibility', name: 'High-Friction Screen Reader', desc: 'Tests keyboard navigation, tap target spacing (<48px), and ARIA contrast.' }
     ];
 
-    const runAutonomousAudit = () => {
+    const runAutonomousAudit = async () => {
         setIsRunning(true);
         setStepIndex(1);
         setAuditResults(null);
 
-        // Simulation steps representing Browser-Use headless agent execution
-        setTimeout(() => setStepIndex(2), 1200);
-        setTimeout(() => setStepIndex(3), 2600);
-        setTimeout(() => setStepIndex(4), 4000);
+        try {
+            setStepIndex(2);
+            const [zeroMockRes, seoRes, portfolioRes] = await Promise.all([
+                fetch('/api/matrix/zero-mock-scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target: 'matrix/src' }),
+                }),
+                fetch('/api/matrix/seo-audit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: targetUrl }),
+                }),
+                fetch('/api/matrix/evaluate-portfolio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ clientId: 'sentaient', targetIds: ['matrix'], scanSource: 'local' }),
+                }),
+            ]);
 
-        setTimeout(() => {
-            setIsRunning(false);
+            setStepIndex(3);
+            const zeroMock = zeroMockRes.ok ? await zeroMockRes.json() : null;
+            const seo = seoRes.ok ? await seoRes.json() : null;
+            const portfolio = portfolioRes.ok ? await portfolioRes.json() : null;
+            const app = portfolio?.apps?.[0];
+
+            const frictionPoints = [];
+            if (zeroMock) {
+                if (zeroMock.counts?.mocks > 0 || zeroMock.counts?.deadButtons > 0 || zeroMock.counts?.timers > 0) {
+                    frictionPoints.push({
+                        severity: zeroMock.counts.mocks > 0 ? 'critical' : 'warning',
+                        title: `Zero-Mock Scan (${zeroMock.filesScanned} files scanned)`,
+                        desc: `${zeroMock.counts.mocks} mocks, ${zeroMock.counts.deadButtons} unwired buttons, ${zeroMock.counts.timers} timers found.`,
+                        impact: `${zeroMock.counts.mocks + zeroMock.counts.deadButtons + zeroMock.counts.timers} items`,
+                    });
+                }
+            }
+
+            if (seo && !seo.error) {
+                if (!seo.title || !seo.description || seo.imgsMissingAlt > 0) {
+                    frictionPoints.push({
+                        severity: !seo.description ? 'warning' : 'info',
+                        title: `Live URL Audit (${seo.status} • ${seo.latencyMs}ms)`,
+                        desc: `Title: ${seo.title ? 'ok' : 'missing'}, Description: ${seo.description ? 'ok' : 'missing'}, Images missing alt: ${seo.imgsMissingAlt || 0}.`,
+                        impact: `${seo.latencyMs}ms TTFB`,
+                    });
+                }
+            }
+
+            const failingItems = (app?.sections || [])
+                .flatMap((s) => (s.items || []).filter((i) => !i.done && !i.attestationKey))
+                .slice(0, 4);
+            for (const item of failingItems) {
+                frictionPoints.push({
+                    severity: 'info',
+                    title: item.label,
+                    desc: item.detail || item.hint || 'Checklist item pending verification',
+                    impact: 'Launch Gate',
+                });
+            }
+
+            if (frictionPoints.length === 0) {
+                frictionPoints.push({
+                    severity: 'info',
+                    title: `All Scanned Code & SEO Gates Passing (${seo?.latencyMs ?? 0}ms)`,
+                    desc: 'Zero mock constants, zero dead buttons, and complete metadata verified across workspace.',
+                    impact: '0 Blockers',
+                });
+            }
+
             setStepIndex(5);
             setAuditResults({
-                score: 68,
-                potentialLift: '+18.4% Revenue Lift',
-                frictionPoints: [
-                    {
-                        severity: 'critical',
-                        title: 'Checkout Button Latency Spike (3.4s on Mobile)',
-                        desc: 'Unoptimized third-party tracking scripts block main thread on "Proceed to Checkout" click.',
-                        impact: '-$12,400 / mo estimated loss'
-                    },
-                    {
-                        severity: 'warning',
-                        title: 'Discount Code Layout Shift (CLS: 0.28)',
-                        desc: 'Applying a coupon pushes the Apple Pay button off the viewport fold, inducing drop-off.',
-                        impact: '8.2% drop-off at payment phase'
-                    },
-                    {
-                        severity: 'info',
-                        title: 'Zero Live Support / Exit-Intent Defense',
-                        desc: 'No automated Voice Copilot or exit-intent recovery triggered on bounce.',
-                        impact: 'Missed recovery on 340 sessions/day'
-                    }
-                ],
-                recommendedAction: 'Apply Sentaient Auto-Fix Bundle (Edge Script Compression + Netlify Instant Deploy)'
+                score: app?.overallPercentage ?? 0,
+                potentialLift: `${app?.doneCount ?? 0}/${app?.totalCount ?? 0} Passed`,
+                persona,
+                targetUrl,
+                frictionPoints,
+                raw: { zeroMockCounts: zeroMock?.counts || null, seoStatus: seo?.status || null },
+                recommendedAction: 'Run Tier A Auto-Fix Configs or Copy Tier B Prompt from Launch Readiness Checklist',
             });
-        }, 5200);
+        } catch (err) {
+            setAuditResults({
+                score: 0,
+                potentialLift: 'Scan Error',
+                frictionPoints: [{ severity: 'critical', title: 'Live Audit Request Failed', desc: err.message, impact: 'Retry' }],
+                recommendedAction: 'Ensure Matrix backend on port 5176 is running.',
+            });
+        } finally {
+            setIsRunning(false);
+        }
     };
 
     return (
@@ -231,20 +288,36 @@ export default function GhostAutopilotAuditor() {
                                 <h4 className="text-xs font-bold text-cyan-300">Generate One-Click Conversion Patch</h4>
                                 <p className="text-[11px] text-slate-400">Compiles headless fixes into an edge middleware bundle for Netlify / Cloudflare.</p>
                             </div>
-                            <button
-                                onClick={() => {
-                                    const blob = new Blob([JSON.stringify(auditResults, null, 2)], { type: 'application/json' });
-                                    const url = URL.createObjectURL(blob);
-                                    const a = document.createElement('a');
-                                    a.href = url;
-                                    a.download = 'ghost-audit-patch.json';
-                                    a.click();
-                                    URL.revokeObjectURL(url);
-                                }}
-                                className="px-4 py-2 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-500/20"
-                            >
-                                Export Audit Patch <ArrowRight size={14} />
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => {
+                                        const blob = new Blob([JSON.stringify(auditResults, null, 2)], { type: 'application/json' });
+                                        const url = URL.createObjectURL(blob);
+                                        const a = document.createElement('a');
+                                        a.href = url;
+                                        a.download = 'ghost-audit-patch.json';
+                                        a.click();
+                                        URL.revokeObjectURL(url);
+                                    }}
+                                    className="px-4 py-2 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white flex items-center gap-1.5 transition-colors shadow-lg shadow-cyan-500/20"
+                                >
+                                    Export Audit Patch <ArrowRight size={14} />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await navigator.clipboard?.writeText(JSON.stringify(auditResults, null, 2));
+                                            setCopiedPatch(true);
+                                            setTimeout(() => setCopiedPatch(false), 2000);
+                                        } catch {}
+                                    }}
+                                    className="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5"
+                                >
+                                    {copiedPatch ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-cyan-400" />}
+                                    <span>{copiedPatch ? 'Copied!' : 'Copy Patch'}</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}

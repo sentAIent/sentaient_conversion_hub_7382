@@ -1,0 +1,29 @@
+name: Matrix Autonomous Policy, SOTA & Competitor Radar
+
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+jobs:
+  intelligence-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Live Policy, SOTA & Competitor Radar Sweep
+        run: |
+          node --input-type=module -e '
+            import { runIntelligenceSweep } from "./matrix/server/intelligenceRadar.mjs";
+            const state = await runIntelligenceSweep();
+            console.log("Sweep completed at:", state.lastSweepAt);
+            console.log("Policy feed items:", state.storePolicyFeeds.length);
+            console.log("Mirza compliance commits:", state.mirzaComplianceCommits.length);
+            console.log("SOTA signals:", state.sotaTechSignals.length);
+            console.log("Competitors probed:", state.competitorWatch.length);
+            console.log("Competitor alerts:", state.competitorAlerts.length);
+          '
+      - name: Run Matrix Compliance & Benchmark Unit Tests
+        run: npm --prefix matrix test
