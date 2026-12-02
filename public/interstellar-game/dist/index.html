@@ -3,10 +3,20 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Interstellar Map | Pre-Placement Cartographer</title>
+    <meta name="description" content="Interstellar by SentAIent: an interactive 3D/2D space exploration, cartography, and tactical fleet combat experience." />
+    <meta property="og:title" content="Interstellar — Space Exploration & Fleet Combat | SentAIent" />
+    <meta property="og:description" content="Chart star systems, customize your ship, and command AI wingmen in Interstellar." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Interstellar","applicationCategory":"GameApplication","operatingSystem":"Web, iOS, Android","url":"https://sentaient.com/interstellar"}
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Exo+2:wght@300;600&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="./styles.css?v=ray_fix_v11">
@@ -27,7 +37,10 @@
 
     <!-- === TOP BAR === -->
     <div class="top-bar">
-        <h1>Interstellar Spacetime</h1>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <img src="./logo.png" alt="Interstellar Logo" width="32" height="32" fetchpriority="high" style="height: 32px; width: 32px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(100, 220, 255, 0.6));">
+            <h1>Interstellar</h1>
+        </div>
 
         <div class="top-bar-center">
             <!-- Star Colors Group -->
@@ -42,7 +55,6 @@
             </div>
             <!-- Motion Group -->
             <div class="bar-group">
-                <button class="btn-small" id="bgDriftBtn" onclick="app.toggleBgDrift()">Stardrift</button>
                 <button class="btn-small" id="bgDriftBtn" onclick="window.game.toggleBgDrift()">Stardrift</button>
                                 <button class="btn-small" id="bgWarpBtn" onclick="window.game.toggleBgWarp()">Lightspeed</button>
                 <span id="warpSpeedValue" class="editable-value-span" style="font-size:10px; margin-left:5px;">10x</span>
@@ -60,7 +72,9 @@
                 <button class="btn-small" id="battleToggleBtn" style="display: none; color: #ff5555; font-weight: bold; padding: 4px 8px; border-color: rgba(255, 85, 85, 0.4);"
                     onclick="window.game.toggleBgBattles()">⚔️ Battle</button>
                 <button class="btn-small bg-toggle" data-style="cyber"
-                    onclick="window.game.toggleBgStyle('cyber')">Matrix</button>
+                    onclick="window.game.toggleBgStyle('cyber')">Cyber</button>
+                <button class="btn-small bg-toggle" data-style="matrix"
+                    onclick="window.game.toggleBgStyle('matrix')">Matrix</button>
                 <button class="btn-small btn-regen" onclick="window.game.generateBackground()"
                     title="Regenerate Background">⟳</button>
             </div>
@@ -82,6 +96,7 @@
             <div class="divider"></div>
             <button class="btn-small" id="hangarBtn" onclick="app.showShipModal()">🚀 Hangar</button>
             <button class="btn-small" id="rotationToggle" onclick="app.toggleRotationPanel()">3D</button>
+            <button class="btn-small" id="batteryToggle" onclick="window.game && window.game.toggleBatterySaver()" style="color: #ffaa00; border-color: rgba(255,170,0,0.3);">⚡ 60 FPS</button>
             <div class="divider"></div>
             <span id="authStatusText" style="font-size: 10px; color: #888; margin-right: 5px;">Not logged in</span>
             <button class="btn-small" id="loginBtn" onclick="document.getElementById('authModal').classList.remove('hidden')" style="color: #00ff88; border-color: rgba(0,255,136,0.3);">Login</button>
@@ -90,6 +105,8 @@
             <button class="btn-small" id="leaderboardBtn" onclick="document.getElementById('leaderboardModal').classList.remove('hidden'); window.populateLeaderboard();" style="color: #ffd700; border-color: rgba(255,215,0,0.3);">🏆 Ranks</button>
             <button class="btn-small" id="achievementsBtn" onclick="document.getElementById('achievementsModal').classList.remove('hidden'); window.game.populateAchievements();" style="color: #00ffff; border-color: rgba(0,255,255,0.3);">🏅 Medals</button>
             <button class="btn-small" id="shareBtn" onclick="window.game.shareScore()" style="color: #ff00ff; border-color: rgba(255,0,255,0.3);">🚀 Share</button>
+            <button class="btn-small" id="storeBtn" onclick="const m = document.getElementById('galacticExchangeModal'); m.style.display='flex'; m.classList.remove('hidden'); m.classList.add('active'); if(window.hapticFeedback) window.hapticFeedback(10);" style="color: #a855f7; border-color: rgba(168, 85, 247, 0.3); font-weight: bold; box-shadow: 0 0 10px rgba(168, 85, 247, 0.5);">💎 STORE</button>
+            <button class="btn-small" id="marketplaceBtn" onclick="app.openMarketplace()" style="color: #4ade80; border-color: rgba(74, 222, 128, 0.3); font-weight: bold; box-shadow: 0 0 10px rgba(74, 222, 128, 0.5);">🛒 MARKET</button>
             <button class="btn-small" onclick="document.getElementById('settingsModal').classList.remove('hidden')">⚙️ Settings</button>
             <button class="btn-small" id="dashcamBtn" style="color: #ff3333; border-color: rgba(255,51,51,0.3);">⏺ Dashcam</button>
             <div class="divider"></div>
@@ -120,6 +137,26 @@
                 <button class="btn-small" id="matrixRainbowBtn" onclick="app.toggleMatrixRainbow()"
                     style="font-size:10px;padding:6px">🌈</button>
             </div>
+        </div>
+    </div>
+
+    <!-- === CYBER CONTROLS POPUP === -->
+    <div id="cyberPanel" class="popup-panel hidden">
+        <h3 style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;" onclick="document.getElementById('cyberPanelBody').classList.toggle('hidden')">
+            Cyber <span style="font-size: 12px; color: rgba(255,255,255,0.5);">▼</span>
+        </h3>
+        <div id="cyberPanelBody">
+            <label style="font-size:10px;display:block">Rings Color:</label>
+            <div style="display:flex; gap:4px; margin-top:4px; margin-bottom:8px; align-items:center">
+                <input type="color" id="cyberColor1Picker" class="color-picker-mini" value="#ff007f" style="width:24px;height:24px">
+            </div>
+
+            <label style="font-size:10px;display:block">Spirals Color:</label>
+            <div style="display:flex; gap:4px; margin-top:4px; margin-bottom:8px; align-items:center">
+                <input type="color" id="cyberColor2Picker" class="color-picker-mini" value="#00ffff" style="width:24px;height:24px">
+            </div>
+
+            <button class="btn-small" id="cyberRainbowBtn" onclick="app.toggleCyberRainbow()" style="font-size:10px;padding:6px;width:100%;text-align:center">🌈 Rainbow: OFF</button>
         </div>
     </div>
 
@@ -208,7 +245,7 @@
             </div>
 
             <div class="modal-actions">
-                <button class="btn-secondary" onclick="window.game.hideShipModal()">EXIT HANGAR</button>
+                <button class="btn-close-modal" onclick="window.game.hideShipModal()" style="width: auto;">EXIT HANGAR</button>
             </div>
         </div>
     </div>
@@ -226,28 +263,97 @@
             style="width:100%; margin-top:8px;font-size:10px;padding:6px">Reset</button>
     </div>
 
-    <!-- === UPGRADE STATION POPUP === -->
-    <div id="upgradePanel" class="popup-panel hidden"
-        style="width: 220px; max-height: 500px; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 12px; z-index: 200;">
-        <h3
-            style="text-align: center; font-size: 16px; margin-bottom: 15px; border-bottom: 1px solid var(--accent); padding-bottom: 8px;">
-            Interstellar Dock</h3>
+    <!-- === SPACESHIP FACTORY === -->
+    <div id="factoryModal" class="modal-overlay hidden" style="background: rgba(0, 5, 10, 0.95); backdrop-filter: blur(20px); z-index: 1000; align-items: stretch; justify-content: stretch; padding: 20px;">
+        <div class="factory-container" style="display: flex; flex-direction: column; width: 100%; height: 100%; border: 1px solid rgba(0, 243, 255, 0.2); border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, rgba(0, 20, 40, 0.6) 0%, rgba(0, 5, 10, 0.8) 100%); box-shadow: 0 0 50px rgba(0, 243, 255, 0.1) inset;">
+            
+            <!-- Header -->
+            <div class="factory-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; border-bottom: 1px solid rgba(0, 243, 255, 0.2); background: rgba(0, 10, 20, 0.5);">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00f3ff" stroke-width="2"><path d="M12 2L2 22h20L12 2zm0 3.5L18.5 20h-13L12 5.5z" /></svg>
+                    <h2 style="margin: 0; font-size: 24px; letter-spacing: 4px; color: #fff; text-shadow: 0 0 10px #00f3ff;">SPACESHIP FACTORY</h2>
+                </div>
+                <div class="factory-credits" style="font-size: 18px; color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); letter-spacing: 2px;">
+                    CREDITS: <span id="factoryCreditBalance">0</span>
+                </div>
+                <button class="btn-close-modal" onclick="window.game.closeFactory()" style="width: auto; margin: 0;">EXIT FACILITY</button>
+            </div>
 
-        <div
-            style="margin-bottom: 15px; text-align: center; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px;">
-            <div style="font-size: 10px; color: #5c7a8a; letter-spacing: 2px;">AVAILABLE CREDITS</div>
-            <div style="font-size: 24px; color: #ffd700; font-weight: bold; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);"
-                id="dockCredits">$0</div>
+            <!-- Main Workspace -->
+            <div class="factory-workspace" style="display: flex; flex: 1; overflow: hidden;">
+                
+                <!-- Left: Categories -->
+                <div class="factory-sidebar" style="width: 250px; border-right: 1px solid rgba(0, 243, 255, 0.1); padding: 20px; display: flex; flex-direction: column; gap: 15px;">
+                    <div style="font-size: 12px; color: #5c7a8a; letter-spacing: 2px; margin-bottom: 10px;">SYSTEM ARCHITECTURE</div>
+                    
+                    <button class="factory-tab active" data-category="chassis" style="background: rgba(0, 243, 255, 0.1); border: 1px solid #00f3ff; color: #fff; padding: 15px; text-align: left; border-radius: 8px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: space-between;">
+                        <span style="letter-spacing: 1px;">CHASSIS</span> <span style="color: #00f3ff;">▶</span>
+                    </button>
+                    <button class="factory-tab" data-category="weapons" style="background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #88a0b0; padding: 15px; text-align: left; border-radius: 8px; cursor: pointer; transition: all 0.3s;">
+                        <span style="letter-spacing: 1px;">WEAPON SYSTEMS</span>
+                    </button>
+                    <button class="factory-tab" data-category="shields" style="background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #88a0b0; padding: 15px; text-align: left; border-radius: 8px; cursor: pointer; transition: all 0.3s;">
+                        <span style="letter-spacing: 1px;">DEFENSE MATRIX</span>
+                    </button>
+                    <button class="factory-tab" data-category="engines" style="background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #88a0b0; padding: 15px; text-align: left; border-radius: 8px; cursor: pointer; transition: all 0.3s;">
+                        <span style="letter-spacing: 1px;">PROPULSION</span>
+                    </button>
+                    <button class="factory-tab" data-category="core" style="background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #88a0b0; padding: 15px; text-align: left; border-radius: 8px; cursor: pointer; transition: all 0.3s;">
+                        <span style="letter-spacing: 1px;">ENERGY CORES</span>
+                    </button>
+                </div>
+
+                <!-- Center: Holographic Visualizer -->
+                <div class="factory-visualizer" style="flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, rgba(0, 243, 255, 0.05) 0%, transparent 70%);">
+                    
+                    <!-- Decorative Grid overlay -->
+                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: linear-gradient(rgba(0, 243, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 243, 255, 0.05) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none;"></div>
+                    
+                    <canvas id="factoryPreviewCanvas" width="600" height="600" style="position: relative; z-index: 2; filter: drop-shadow(0 0 20px rgba(0, 243, 255, 0.6));"></canvas>
+                    
+                    <!-- Tech Ring purely for aesthetics -->
+                    <div class="tech-ring" style="position: absolute; width: 450px; height: 450px; border: 1px dashed rgba(0, 243, 255, 0.3); border-radius: 50%; pointer-events: none; animation: spin-slow 20s linear infinite;"></div>
+                    <div class="tech-ring-inner" style="position: absolute; width: 300px; height: 300px; border: 1px solid rgba(0, 243, 255, 0.1); border-radius: 50%; pointer-events: none;"></div>
+                </div>
+
+                <!-- Right: Inventory / Item Selection -->
+                <div class="factory-inventory" style="width: 320px; border-left: 1px solid rgba(0, 243, 255, 0.1); padding: 20px; display: flex; flex-direction: column; background: rgba(0, 10, 20, 0.3);">
+                    <div style="font-size: 12px; color: #5c7a8a; letter-spacing: 2px; margin-bottom: 15px; display: flex; justify-content: space-between;">
+                        <span>AVAILABLE COMPONENTS</span>
+                        <span id="factoryCategoryLabel" style="color: #00f3ff;">CHASSIS</span>
+                    </div>
+                    
+                    <div id="factoryItemList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 5px;">
+                        <!-- JS WILL POPULATE THIS -->
+                        <div style="text-align: center; color: #5c7a8a; padding: 40px 0;">INITIALIZING...</div>
+                    </div>
+                    
+                    <div class="factory-stats-panel" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(0, 243, 255, 0.2);">
+                        <div style="font-size: 12px; color: #5c7a8a; letter-spacing: 2px; margin-bottom: 15px;">PROJECTED METRICS</div>
+                        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+                            <div style="display: flex; justify-content: space-between;"><span style="color: #88a0b0;">SPEED</span> <span id="facStatSpeed" style="color: #fff;">100</span></div>
+                            <div style="display: flex; justify-content: space-between;"><span style="color: #88a0b0;">FIREPOWER</span> <span id="facStatFire" style="color: #fff;">50</span></div>
+                            <div style="display: flex; justify-content: space-between;"><span style="color: #88a0b0;">SHIELDS</span> <span id="facStatShield" style="color: #fff;">200</span></div>
+                            <div style="display: flex; justify-content: space-between;"><span style="color: #88a0b0;">ENERGY</span> <span id="facStatEnergy" style="color: #fff;">150</span></div>
+                        </div>
+                        <button id="factoryApplyBtn" style="width: 100%; margin-top: 20px; padding: 15px; background: rgba(0, 243, 255, 0.2); border: 1px solid #00f3ff; color: #fff; font-weight: bold; letter-spacing: 2px; cursor: pointer; border-radius: 8px; transition: all 0.2s;">
+                            FINALIZE BUILD
+                        </button>
+                    </div>
+                </div>
+
+            </div>
         </div>
-
-        <div id="upgradeList"
-            style="display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 300px; padding-right: 4px;">
-            <!-- Generated via JS -->
-        </div>
-
-        <button class="btn-small" onclick="document.getElementById('upgradePanel').classList.add('hidden')"
-            style="width: 100%; margin-top: 15px; padding: 10px; font-weight: bold;">CLOSE DOCK</button>
+        <style>
+            @keyframes spin-slow { 100% { transform: rotate(360deg); } }
+            .factory-tab:hover { background: rgba(255,255,255,0.05) !important; color: #fff !important; }
+            .factory-item { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.2s; }
+            .factory-item:hover { border-color: rgba(0,243,255,0.5); background: rgba(0,243,255,0.05); }
+            .factory-item.equipped { border-color: #00f3ff; background: rgba(0,243,255,0.1); box-shadow: 0 0 10px rgba(0,243,255,0.2); }
+            #factoryApplyBtn:hover { background: rgba(0,243,255,0.4) !important; box-shadow: 0 0 20px rgba(0,243,255,0.4); }
+        </style>
     </div>
+
 
 
     <!-- === BOTTOM BAR === -->
@@ -336,8 +442,8 @@
                     data-tooltip="Enter Flight Mode">🚀 FLY</button>
                 <button class="btn game-btn" id="selectShipBtn" onclick="window.game.showShipModal()"
                     data-tooltip="Choose Your Spaceship" style="display:none">🛸 <span class="hide-mobile">SHIP</span></button>
-                <button class="btn game-btn" id="dockBtn" onclick="window.game.toggleUpgradePanel()"
-                    data-tooltip="Upgrade Your Ship" style="display:none">🛠️ <span class="hide-mobile">UPGRADES</span></button>
+                <button class="btn game-btn" id="dockBtn" onclick="window.game.openFactory()"
+                    data-tooltip="Spaceship Factory" style="display:none">🛠️ <span class="hide-mobile">FACTORY</span></button>
                 <button class="btn game-btn" id="pauseBtn" onclick="window.game.togglePause()"
                     data-tooltip="Pause Game" style="display:none">⏸️ <span class="hide-mobile">PAUSE</span></button>
                 <button class="btn game-btn" id="missionsBtn" onclick="window.game.toggleMissionBoard()"
@@ -478,7 +584,7 @@
             <p style="color: #888; margin-bottom: 20px;">This will remove all stars. This action cannot be undone
                 easily.</p>
             <div class="modal-actions">
-                <button class="btn-secondary" onclick="app.closeModal()">Cancel</button>
+                <button class="btn-close-modal" onclick="app.closeModal()" style="width: auto;">CANCEL</button>
                 <button class="btn-primary" onclick="app.confirmClear()"
                     style="background-color: #ff3333; border-color: #cc0000; color: white;">Implode</button>
             </div>
@@ -1014,7 +1120,77 @@
 
     <!-- Style for Mobile Visibility & UI Polish -->
     <!-- Main Game Script -->
+    <!-- Third Party Libraries -->
+    <script src="js/lib/three.min.js"></script>
+
     <script type="module" src="script.js?v=63"></script>
+    <!-- GALACTIC EXCHANGE MODAL -->
+    <div id="galacticExchangeModal" class="modal-overlay" style="display: none; z-index: 20000; position: fixed; top:0; left:0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); justify-content: center; align-items: center;">
+        <div class="modal-content" style="width: 800px; max-width: 95vw; max-height: 90vh; overflow-y: auto; background: linear-gradient(135deg, rgba(20, 20, 40, 0.95), rgba(40, 20, 60, 0.95)); border: 2px solid #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.5); border-radius: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(168, 85, 247, 0.3); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #d8b4fe; font-size: 28px; text-shadow: 0 0 10px rgba(216, 180, 254, 0.8);">✨ Galactic Exchange</h2>
+                <button class="btn-close-modal" onclick="const m = document.getElementById('galacticExchangeModal'); m.style.display='none'; m.classList.remove('active'); m.classList.add('hidden');" style="width: auto; padding: 10px 20px;">CLOSE STORE</button>
+            </div>
+
+            <!-- Promotional Banner -->
+            <div style="background: rgba(168, 85, 247, 0.2); border: 1px solid #a855f7; border-radius: 8px; padding: 15px; text-align: center; margin-bottom: 25px;">
+                <h3 style="margin: 0 0 10px 0; color: #fff; font-size: 20px;">STARTER BUNDLE - 80% OFF!</h3>
+                <p style="margin: 0 0 15px 0; color: #e9d5ff;">Get the Dreadnought class ship + 50,000 Credits instantly.</p>
+                <button class="menu-btn" onclick="window.purchaseItem('bundle_starter')" style="background: linear-gradient(90deg, #9333ea, #c084fc); border: none; font-size: 18px; font-weight: bold; padding: 10px 30px; box-shadow: 0 0 15px #a855f7;">UNLOCK NOW - $4.99</button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px;">
+                <!-- Item 1 -->
+                <div style="background: rgba(0,0,0,0.6); border: 1px solid #4ade80; border-radius: 8px; padding: 20px; text-align: center; transition: transform 0.2s;">
+                    <div style="font-size: 40px; margin-bottom: 15px;">💎</div>
+                    <h3 style="color: #4ade80; margin: 0 0 10px 0;">Crystal Pack</h3>
+                    <p style="color: #aaa; font-size: 14px; margin-bottom: 15px;">10,000 Premium Crystals for base building.</p>
+                    <button class="menu-btn" onclick="window.purchaseItem('crystals_10k')" style="width: 100%; border-color: #4ade80; color: #4ade80;">$1.99</button>
+                </div>
+
+                <!-- Item 2 -->
+                <div style="background: rgba(0,0,0,0.6); border: 1px solid #f87171; border-radius: 8px; padding: 20px; text-align: center; transition: transform 0.2s;">
+                    <div style="font-size: 40px; margin-bottom: 15px;">🚀</div>
+                    <h3 style="color: #f87171; margin: 0 0 10px 0;">Phantom Ship</h3>
+                    <p style="color: #aaa; font-size: 14px; margin-bottom: 15px;">Invisible to radar. Fast firing rate.</p>
+                    <button class="menu-btn" onclick="window.purchaseItem('ship_phantom')" style="width: 100%; border-color: #f87171; color: #f87171;">$9.99</button>
+                </div>
+
+                <!-- Item 3 -->
+                <div style="background: rgba(0,0,0,0.6); border: 1px solid #60a5fa; border-radius: 8px; padding: 20px; text-align: center; transition: transform 0.2s;">
+                    <div style="font-size: 40px; margin-bottom: 15px;">🛡️</div>
+                    <h3 style="color: #60a5fa; margin: 0 0 10px 0;">Titan Shield</h3>
+                    <p style="color: #aaa; font-size: 14px; margin-bottom: 15px;">Permanent 50% damage reduction.</p>
+                    <button class="menu-btn" onclick="window.purchaseItem('upgrade_shield')" style="width: 100%; border-color: #60a5fa; color: #60a5fa;">$14.99</button>
+                </div>
+            </div>
+            
+            <div style="margin-top: 20px; text-align: center;">
+                <button class="menu-btn" onclick="window.restorePurchases()" style="font-size: 12px; border: none; text-decoration: underline; color: #aaa;">Restore Purchases</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PLAYER MARKETPLACE MODAL -->
+    <div id="marketplaceModal" class="modal-overlay" style="display: none; z-index: 20000; position: fixed; top:0; left:0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); justify-content: center; align-items: center;">
+        <div class="modal-content" style="width: 800px; max-width: 95vw; max-height: 90vh; overflow-y: auto; background: linear-gradient(135deg, rgba(10, 30, 20, 0.95), rgba(20, 50, 30, 0.95)); border: 2px solid #4ade80; box-shadow: 0 0 40px rgba(74, 222, 128, 0.4); border-radius: 12px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(74, 222, 128, 0.3); padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 style="margin: 0; color: #4ade80; font-size: 28px; text-shadow: 0 0 10px rgba(74, 222, 128, 0.8);">🛒 Player Marketplace</h2>
+                <button class="btn-close-modal" onclick="document.getElementById('marketplaceModal').style.display='none';" style="width: auto; padding: 10px 20px;">CLOSE</button>
+            </div>
+            
+            <!-- Filter Tabs -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button class="menu-btn selected" id="marketTabBases" onclick="app.setMarketTab('bases')" style="flex: 1; border-color: #4ade80; color: #4ade80;">Planetary Bases</button>
+                <button class="menu-btn" id="marketTabShips" onclick="app.setMarketTab('ships')" style="flex: 1;">Spaceships</button>
+            </div>
+            
+            <div id="marketplaceListings" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px;">
+                <!-- JS populated -->
+            </div>
+        </div>
+    </div>
+
     <!-- BASE BUILDER MODAL -->
     <div class="modal-overlay" id="baseBuilderModal">
         <div class="modal-content" style="width: 800px; max-width: 95vw; background: rgba(10, 20, 30, 0.95); border: 2px solid #228B22; box-shadow: 0 0 30px rgba(34, 139, 34, 0.4);">
@@ -1041,6 +1217,17 @@
                             ❌ Demolish Structure
                         </button>
                     </div>
+                    
+                    <div style="margin-top: 20px; font-size: 11px; color: #888; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
+                        <strong>Base Administration</strong><br>
+                        <button class="upgrade-btn" onclick="app.abandonCurrentBase()" style="margin-top: 10px; padding: 8px; width: 100%; border-color: #ff4444; color: #ffadad; text-align: center;">
+                            ⚠️ Abandon Entire Base
+                        </button>
+                        <button class="upgrade-btn" id="btnListBaseSale" onclick="app.toggleBaseSale()" style="margin-top: 10px; padding: 8px; width: 100%; border-color: #ffd700; color: #ffd700; text-align: center;">
+                            💰 List Base for Sale
+                        </button>
+                    </div>
+                    
                     <div style="margin-top: 20px; font-size: 11px; color: #888;">
                         Select a tool and click on the planetary grid to construct. Construction requires credits or gems.
                     </div>
@@ -1062,7 +1249,7 @@
         <div class="modal-content" style="width: 700px; max-width: 95vw; background: rgba(10, 20, 40, 0.95); border: 2px solid #00f3ff; box-shadow: 0 0 30px rgba(0, 243, 255, 0.4); border-radius: 10px; padding: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 20px;">
                 <h2 style="margin: 0; color: #00f3ff; font-size: 24px;">🎵 Music & Frequencies</h2>
-                <button class="menu-btn" onclick="if(window.app){app.closeMusicSettings();} document.getElementById('musicSettingsModal').style.setProperty('display','none','important');" style="padding: 5px 15px;">CLOSE</button>
+                <button class="btn-close-modal" onclick="if(window.app){app.closeMusicSettings();} document.getElementById('musicSettingsModal').style.setProperty('display','none','important');" style="width: auto; padding: 10px 20px;">CLOSE</button>
             </div>
             
             <div style="display: flex; gap: 10px; margin-bottom: 15px;">
@@ -1185,7 +1372,7 @@
                 <button class="btn-small" onclick="if(document.getElementById('authTosCheck').checked) { window.dbSync.login(document.getElementById('authEmail').value, document.getElementById('authPassword').value) } else { alert('You must agree to the Terms of Service to continue.'); }" style="flex: 1; border-color: #00ff88; color: #00ff88;">Login</button>
                 <button class="btn-small" onclick="if(document.getElementById('authTosCheck').checked) { window.dbSync.register(document.getElementById('authEmail').value, document.getElementById('authPassword').value, document.getElementById('authUsername').value) } else { alert('You must agree to the Terms of Service to continue.'); }" style="flex: 1;">Register</button>
             </div>
-            <button class="btn-small" onclick="document.getElementById('authModal').classList.add('hidden')" style="margin-top: 5px;">Cancel</button>
+            <button class="btn-close-modal" onclick="document.getElementById('authModal').classList.add('hidden')">CANCEL</button>
         </div>
     </div>
 
@@ -1216,7 +1403,7 @@
                 <button class="btn-small" onclick="window.dbSync.deleteAccount()" style="width: 100%; background: rgba(255,51,51,0.2); border-color: #ff3333; color: #ff3333;">Delete Entire Account</button>
             </div>
 
-            <button class="btn-small" onclick="document.getElementById('accountModal').classList.add('hidden')" style="margin-top: 5px;">Close</button>
+            <button class="btn-close-modal" onclick="document.getElementById('accountModal').classList.add('hidden')">CLOSE ACCOUNT</button>
             <div style="text-align: center; font-size: 10px; display: flex; flex-direction: column; gap: 5px; margin-top: 10px;">
                 <div>
                     <a href="terms-of-service.html" target="_blank" style="color: #888;">Terms</a> | 
@@ -1233,7 +1420,7 @@
         <div id="leaderboardList" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; margin-bottom: 15px;">
             <div style="text-align:center; color:#aaa;">Loading...</div>
         </div>
-        <button class="btn-small" onclick="document.getElementById('leaderboardModal').classList.add('hidden')" style="width: 100%;">Close</button>
+        <button class="btn-close-modal" onclick="document.getElementById('leaderboardModal').classList.add('hidden')">CLOSE RANKS</button>
     </div>
 
     <!-- === SETTINGS MODAL === -->
@@ -1275,7 +1462,7 @@
             </div>
         </div>
         
-        <button class="btn-small" onclick="document.getElementById('settingsModal').classList.add('hidden')" style="width: 100%; margin-top: 15px;">Close</button>
+        <button class="btn-close-modal" onclick="document.getElementById('settingsModal').classList.add('hidden')">CLOSE SETTINGS</button>
     </div>
 
     <!-- === ACHIEVEMENTS MODAL === -->
@@ -1283,7 +1470,8 @@
         <h3 style="text-align: center; margin-bottom: 15px; color: #00ffff;">Achievements</h3>
         <div id="achievementsList" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; margin-bottom: 15px;">
             <div style="text-align:center; color:#aaa;">Loading...</div>
-                <button class="btn-small" onclick="document.getElementById('achievementsModal').classList.add('hidden')" style="width: 100%;">Close</button>
+        </div>
+        <button class="btn-close-modal" onclick="document.getElementById('achievementsModal').classList.add('hidden')">CLOSE MEDALS</button>
     </div>
 
     <!-- === HUD GEM DISPLAY === -->
@@ -1293,6 +1481,7 @@
 
     <!-- Firebase Scripts -->
     <script type="module" src="js/firebase-integration.js"></script>
+    <script src="js/native-integration.js"></script>
 
     <!-- Slider Edit Script -->
     <script>
@@ -1382,6 +1571,29 @@
         });
     </script>
 
+    <script src="./js/systems/proceduralGalaxy.js"></script>
+    <script src="./js/systems/tacticalCombat.js"></script>
+    <script src="./js/systems/empireDiplomacy.js"></script>
+    <script src="./js/systems/saveStateManager.js"></script>
+    <script src="./js/systems/aiCopilotRouter.js"></script>
+    <script type="module" src="./js/engine/index.js"></script>
+    <script>
+      window.addEventListener('error', function (evt) {
+        console.error('[Interstellar ErrorBoundary]', evt.message);
+      });
+      window.addEventListener('unhandledrejection', function (evt) {
+        console.error('[Interstellar PromiseBoundary]', evt.reason);
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').then(registration => {
+            console.log('SW registered: ', registration);
+          }).catch(registrationError => {
+            console.log('SW registration failed: ', registrationError);
+          });
+        });
+      }
+    </script>
 </body>
 
 </html>
