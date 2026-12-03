@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
+
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
     const res = await fetch('https://api.sleeper.app/v1/players/nfl');
     const sleeperData = await res.json();
@@ -20,9 +22,8 @@ export async function GET(request: Request) {
     if (!dbPlayers) throw new Error("Could not fetch players");
 
     const overrides: Record<string, string> = {
-      'Aaron Donald': 'LAR',
-      'Myles Garrett': 'LAR',
-      'Trent McDuffie': 'LAR'
+      'Sam Darnold': 'SEA',
+      'George Pickens': 'DAL',
     };
 
     let updates = [];

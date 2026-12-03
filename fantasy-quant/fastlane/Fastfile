@@ -10,7 +10,7 @@ platform :ios do
     match(
       type: "appstore",
       readonly: is_ci,
-      app_identifier: "com.fantasyquant.app"
+      app_identifier: "org.sentaient.fantasyquant"
     )
 
     # 2. Increment Build Number from Git Commits
@@ -57,7 +57,7 @@ platform :android do
     upload_to_play_store(
       track: "internal",
       aab: "android/app/build/outputs/bundle/release/app-release.aab",
-      skip_upload_metadata: true,
+      skip_upload_metadata: false,
       skip_upload_images: true,
       skip_upload_screenshots: true
     )

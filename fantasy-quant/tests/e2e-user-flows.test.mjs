@@ -215,3 +215,34 @@ test('E2E Flow 7: Launch Readiness Artifacts, Zero-Mock & Competitive Benchmarks
   const out = execFileSync(process.execPath, [scriptPath], { encoding: 'utf8' });
   assert.ok(out.includes('Adversarial Review Rig Passed'), 'Adversarial review rig must pass 100%');
 });
+
+// 8. PRODUCTION CRON, STORE BILLING & MV3 EXTENSION INVARIANTS
+test('E2E Flow 8: Production Crons, RevenueCat Max Mapping & MV3 Extension Bundle', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
+  assert.equal(vercelJson.crons.length, 5, 'All 5 production crons must be scheduled in vercel.json');
+  for (const cron of vercelJson.crons) {
+    const cleanPath = cron.path.split('?')[0];
+    const routeFile = path.join(rootDir, 'src', 'app', cleanPath, 'route.ts');
+    assert.ok(fs.existsSync(routeFile), `Cron route ${cleanPath} must exist`);
+    const src = fs.readFileSync(routeFile, 'utf8');
+    assert.ok(/export\s+async\s+function\s+GET/.test(src), `Cron route ${cleanPath} must export GET handler`);
+  }
+
+  const rcWebhook = fs.readFileSync(path.join(rootDir, 'src/app/api/webhooks/revenuecat/route.ts'), 'utf8');
+  assert.ok(rcWebhook.includes("return 'max'"), 'RevenueCat webhook must map Syndicate Max to max tier');
+  assert.ok(rcWebhook.includes('timingSafeEqual'), 'RevenueCat webhook must verify Bearer token safely');
+
+  const capConfig = fs.readFileSync(path.join(rootDir, 'capacitor.config.ts'), 'utf8');
+  assert.ok(!capConfig.includes('mock_key'), 'Capacitor config must not contain hardcoded mock API keys');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'chrome-extension/manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(manifest.host_permissions.some((h) => h.includes('underdogfantasy.com')));
+  assert.ok(manifest.host_permissions.some((h) => h.includes('prizepicks.com')));
+  assert.ok(manifest.host_permissions.some((h) => h.includes('sleeper.com')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'public/downloads/fantasyquant-chrome-extension.zip')));
+});

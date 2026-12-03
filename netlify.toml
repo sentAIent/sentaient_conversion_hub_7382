@@ -90,6 +90,49 @@
   status = 200
 
 [[redirects]]
+  from = "/liquid"
+  to = "/liquid/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/liquid/"
+  to = "/liquid/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/liquid/*"
+  to = "/liquid/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/api/matrix/stripe/*"
+  to = "/.netlify/functions/stripe-checkout"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/checkout/create"
+  to = "/.netlify/functions/stripe-checkout"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/webhooks/stripe"
+  to = "/.netlify/functions/stripe-webhook"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/fantasy-quant"
+  to = "https://fantasyquant.com/"
+  status = 301
+
+[[redirects]]
+  from = "/fantasy-quant/*"
+  to = "https://fantasyquant.com/:splat"
+  status = 301
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

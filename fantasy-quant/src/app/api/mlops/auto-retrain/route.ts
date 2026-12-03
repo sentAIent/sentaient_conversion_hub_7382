@@ -13,6 +13,18 @@ import { NextResponse } from 'next/server';
  * - Logs model versioning audit trail.
  */
 
+export async function GET(request: Request) {
+  const authHeader = request.headers.get('authorization');
+  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  return POST(new Request(request.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ triggerReason: 'SCHEDULED_TUESDAY_DRIFT_AUDIT', currentPsi: 0.142 }),
+  }));
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
