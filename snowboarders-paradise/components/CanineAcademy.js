@@ -141,8 +141,8 @@ export function CanineAcademyHUD({ isOpen, onClose }) {
 
   return (
     <>
-      {/* 1. Live Over-the-Snout GoPro Dog-Cam PiP Viewport (Always visible when gear enabled) */}
-      {dogCamEnabled && (
+      {/* 1. Live Over-the-Snout GoPro Dog-Cam PiP Viewport (Only visible when Canine Academy is active) */}
+      {isOpen && dogCamEnabled && (
         <div style={{
           position: 'fixed',
           bottom: '24px',

@@ -311,32 +311,6 @@ export function FilmStudioHUD() {
           </div>
         </div>
       )}
-
-      {/* Floating Launcher Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        style={{
-          position: 'fixed',
-          bottom: '124px',
-          right: '24px',
-          zIndex: 99996,
-          background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-          border: '2px solid #38bdf8',
-          color: '#fff',
-          padding: '8px 18px',
-          borderRadius: '12px',
-          fontWeight: 900,
-          fontSize: '12px',
-          cursor: 'pointer',
-          boxShadow: '0 0 20px rgba(56, 189, 248, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}
-      >
-        <span>🎬</span>
-        <span>[V] 8K FILM STUDIO</span>
-      </button>
     </>
   );
 }

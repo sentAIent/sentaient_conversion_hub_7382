@@ -436,14 +436,6 @@ export default function App() {
     });
   };
 
-  if (appMode === 'ON_MOUNTAIN') {
-    return (
-      <View style={styles.container}>
-        <StatusBar style="light" />
-        <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>
@@ -452,76 +444,116 @@ export default function App() {
       {/* Global Top-Bar Mode Switcher */}
       <View style={{
         position: 'absolute',
-        top: 14,
-        left: '50%',
-        transform: [{ translateX: -290 }],
+        top: 12,
+        left: 0,
+        right: 0,
         zIndex: 99999,
-        flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
-        backdropFilter: 'blur(16px)',
-        borderRadius: 14,
-        padding: 5,
-        borderWidth: 1.5,
-        borderColor: 'rgba(56, 189, 248, 0.5)',
-        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.7)',
+        paddingHorizontal: 8,
+        pointerEvents: 'box-none',
       }}>
-        <TouchableOpacity 
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            borderRadius: 10,
-            backgroundColor: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#0284c7' : 'transparent',
-            marginRight: 4,
-          }}
-          onPress={() => {
-            setAppMode('GAMEPLAY');
-            if (!isResortZone(zoneId)) {
-              handleSelectZone('chamonix');
-            }
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+            backdropFilter: 'blur(16px)',
+            borderRadius: 14,
+            padding: 4,
+            borderWidth: 1.5,
+            borderColor: 'rgba(56, 189, 248, 0.5)',
+            boxShadow: '0 4px 24px rgba(0, 0, 0, 0.7)',
           }}
         >
-          <Text style={{ color: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
-            🎮 3D RESORT GAME
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 10,
+              backgroundColor: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#0284c7' : 'transparent',
+              marginRight: 4,
+            }}
+            onPress={() => {
+              setAppMode('GAMEPLAY');
+              if (!isResortZone(zoneId)) {
+                handleSelectZone('chamonix');
+              }
+            }}
+          >
+            <Text 
+              numberOfLines={1} 
+              style={{ 
+                color: (appMode === 'GAMEPLAY' && isResortZone(zoneId)) ? '#ffffff' : '#94a3b8', 
+                fontSize: 11, 
+                fontWeight: '900', 
+                letterSpacing: 0.5 
+              }}
+            >
+              🎮 3D RESORT GAME
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            borderRadius: 10,
-            backgroundColor: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#d97706' : 'transparent',
-            marginRight: 4,
-          }}
-          onPress={() => {
-            setAppMode('GAMEPLAY');
-            if (!isBackcountryZone(zoneId)) {
-              handleSelectZone('alaska');
-            }
-          }}
-        >
-          <Text style={{ color: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
-            🚁 BACKCOUNTRY RIDING
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 10,
+              backgroundColor: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#d97706' : 'transparent',
+              marginRight: 4,
+            }}
+            onPress={() => {
+              setAppMode('GAMEPLAY');
+              if (!isBackcountryZone(zoneId)) {
+                handleSelectZone('alaska');
+              }
+            }}
+          >
+            <Text 
+              numberOfLines={1} 
+              style={{ 
+                color: (appMode === 'GAMEPLAY' && isBackcountryZone(zoneId)) ? '#ffffff' : '#94a3b8', 
+                fontSize: 11, 
+                fontWeight: '900', 
+                letterSpacing: 0.5 
+              }}
+            >
+              🚁 BACKCOUNTRY RIDING
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity 
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            borderRadius: 10,
-            backgroundColor: appMode === 'ON_MOUNTAIN' ? '#0284c7' : 'transparent',
-          }}
-          onPress={() => setAppMode('ON_MOUNTAIN')}
-        >
-          <Text style={{ color: appMode === 'ON_MOUNTAIN' ? '#ffffff' : '#94a3b8', fontSize: 12, fontWeight: '900', letterSpacing: 0.5 }}>
-            🏔️ ON-MOUNTAIN COMPANION & STATS
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity 
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 10,
+              backgroundColor: appMode === 'ON_MOUNTAIN' ? '#0284c7' : 'transparent',
+            }}
+            onPress={() => setAppMode('ON_MOUNTAIN')}
+          >
+            <Text 
+              numberOfLines={1} 
+              style={{ 
+                color: appMode === 'ON_MOUNTAIN' ? '#ffffff' : '#94a3b8', 
+                fontSize: 11, 
+                fontWeight: '900', 
+                letterSpacing: 0.5 
+              }}
+            >
+              🏔️ ON-MOUNTAIN COMPANION & STATS
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
 
-      <KeyboardControls
+      {appMode === 'ON_MOUNTAIN' ? (
+        <View style={{ flex: 1, width: '100%', height: '100%', paddingTop: 64 }}>
+          <OnMountainCompanionView onSwitchTo3DFreeride={() => setAppMode('GAMEPLAY')} />
+        </View>
+      ) : (
+        <>
+          <KeyboardControls
         map={[
           { name: "forward", keys: ["ArrowUp", "w", "W"] },
           { name: "backward", keys: ["ArrowDown", "s", "S"] },
@@ -1280,7 +1312,7 @@ export default function App() {
       <MeteorologyHUD />
 
       {/* 2D Mt. Baker Banked Slalom HUD */}
-      <BankedSlalomHUD />
+      <BankedSlalomHUD isOpen={showBankedSlalomHUD} />
 
       {/* 2D Heli-Op Matrix Peak Drop Selector HUD */}
       <HeliDropHUD
@@ -1496,7 +1528,7 @@ export default function App() {
       <CineDroneHUD />
 
       {/* Minimal Floating Mountain Ops Action Button */}
-      <View style={styles.actionDock}>
+      <View pointerEvents="box-none" style={styles.actionDock}>
         <TouchableOpacity 
           style={styles.floatingOpsButton} 
           activeOpacity={0.8}
@@ -1506,6 +1538,8 @@ export default function App() {
           <Text style={styles.floatingOpsText}>MOUNTAIN OPS</Text>
         </TouchableOpacity>
       </View>
+        </>
+      )}
 
       {/* Modern Categorized Mountain Operations Drawer */}
       <MountainOpsDrawer

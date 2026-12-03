@@ -132,6 +132,8 @@ export function WinterfestHUD({ active, onToggle, formation, onSetFormation }) {
     soundEngine.playDroneSwarmChime?.();
   };
 
+  if (!active) return null;
+
   return (
     <View style={styles.container}>
       <View style={styles.panel}>

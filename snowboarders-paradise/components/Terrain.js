@@ -72,6 +72,32 @@ export function Terrain() {
       pos.setY(i, y);
     }
     geo.computeVertexNormals();
+    // Compute natural alpine slope colors (rock outcroppings vs pure powder snow)
+    const colors = new Float32Array(pos.count * 3);
+    const rockColor = new THREE.Color('#334155');
+    const snowColor = new THREE.Color('#f8fafc');
+    const shadowSnow = new THREE.Color('#cbd5e1');
+    const normalAttr = geo.attributes.normal;
+    
+    for (let i = 0; i < pos.count; i++) {
+      const ny = normalAttr.getY(i);
+      // Steeper cliffs (low normal Y) show exposed granite/slate rock
+      let color;
+      if (ny < 0.72) {
+        color = rockColor;
+      } else if (ny < 0.88) {
+        const t = (ny - 0.72) / 0.16;
+        color = rockColor.clone().lerp(shadowSnow, t);
+      } else {
+        const t = (ny - 0.88) / 0.12;
+        color = shadowSnow.clone().lerp(snowColor, t);
+      }
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    
     return geo;
   }, []);
 
@@ -79,11 +105,9 @@ export function Terrain() {
     <RigidBody type="fixed" colliders="trimesh" friction={0.1} restitution={0.0}>
       <mesh geometry={geometry} receiveShadow>
         <meshStandardMaterial 
-          color="#ffffff" 
-          roughness={0.65} 
-          metalness={0.05} 
-          emissive="#ffffff"
-          emissiveIntensity={0.05}
+          vertexColors={true}
+          roughness={0.7} 
+          metalness={0.04} 
         />
       </mesh>
     </RigidBody>

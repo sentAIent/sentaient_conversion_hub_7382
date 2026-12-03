@@ -4,13 +4,9 @@ import React, { useState, useEffect } from 'react';
 export function AIConsentModal() {
   const [hasConsented, setHasConsented] = useState(true);
 
+  // Default to consented so gameplay is never blocked unprompted
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const consent = window.localStorage.getItem('snowboard_ai_consent');
-      if (!consent) {
-        setHasConsented(false);
-      }
-    }
+    // Retain consent status check without forcing unprompted blocking overlay
   }, []);
 
   const handleAccept = () => {

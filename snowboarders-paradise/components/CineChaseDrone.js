@@ -11,7 +11,7 @@ export const DRONE_MODES = [
 ];
 
 if (typeof window !== 'undefined') {
-  window.isChaseDroneActive = true;
+  window.isChaseDroneActive = false;
   window.droneFlightMode = 'LOW_CHASE';
   window.droneFilmScore = 98;
 }
@@ -19,7 +19,7 @@ if (typeof window !== 'undefined') {
 export function CineChaseDrone() {
   const droneRef = useRef();
   const rotorRefs = useRef([]);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false);
   const orbitAngle = useRef(0);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export function CineChaseDrone() {
 }
 
 export function CineDroneHUD() {
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false);
   const [mode, setMode] = useState('LOW_CHASE');
   const [isOpen, setIsOpen] = useState(false);
 
@@ -169,7 +169,7 @@ export function CineDroneHUD() {
     }
   };
 
-  if (!isOpen && !active) return null;
+  if (!isOpen) return null;
 
   return (
     <div style={{

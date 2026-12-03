@@ -156,7 +156,7 @@ export function RadiosondeHUD() {
     return () => clearInterval(interval);
   }, []);
 
-  if (!isOpen && !launched) return null;
+  if (!isOpen) return null;
 
   return (
     <div style={{
