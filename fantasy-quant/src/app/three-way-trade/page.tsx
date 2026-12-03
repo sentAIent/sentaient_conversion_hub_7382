@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { ArrowRight, Copy, Check, Sparkles, Scale, RefreshCw, MessageSquare } from 'lucide-react';
 
 interface ThreeWayTradeScenario {
@@ -40,16 +41,32 @@ export default function ThreeWayTradePage() {
   const [trades, setTrades] = useState<ThreeWayTradeScenario[]>([]);
   const [selectedTrade, setSelectedTrade] = useState<ThreeWayTradeScenario | null>(null);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadTrades = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/three-way-trade')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Three-way trade error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.tradeScenarios) {
           setTrades(json.tradeScenarios);
           setSelectedTrade(json.tradeScenarios[0]);
         }
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to compute Pareto trade scenarios.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadTrades();
   }, []);
 
   const copyToClipboard = (text: string) => {
@@ -87,6 +104,8 @@ export default function ThreeWayTradePage() {
         </div>
 
         {/* Trade Scenarios Selector */}
+        {loading && <QuantLoadingSkeleton rows={2} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadTrades} />}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
           {trades.map((t) => {
             const isSelected = selectedTrade?.id === t.id;

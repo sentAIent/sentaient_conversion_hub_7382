@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, Send, Plus, CheckCircle2 } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface AlertBotRule {
   id: string;
@@ -31,51 +32,76 @@ export default function AlertBotsPage() {
   const [triggerType, setTriggerType] = useState<'INACTIVE_DOWNGRADE' | 'EV_THRESHOLD' | 'RLM_STEAM'>('EV_THRESHOLD');
   const [thresholdPct, setThresholdPct] = useState(5.5);
   const [webhookTarget, setWebhookTarget] = useState('https://discord.com/api/webhooks/demo/custom');
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadRules = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/alert-bots')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`Alert bots error (${r.status})`);
+        return r.json();
+      })
       .then((json) => {
         setRules(json.rules || []);
         setHistory(json.history || []);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load alert bot rules.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadRules();
   }, []);
 
   const handleCreateRule = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/alert-bots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create', name, channel, triggerType, thresholdPct, webhookTarget }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/alert-bots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', name, channel, triggerType, thresholdPct, webhookTarget }),
+      });
+      if (!res.ok) throw new Error('Failed to create alert rule');
       const json = await res.json();
       setRules(json.rules || []);
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to create alert rule.');
     }
   };
 
   const handleToggle = async (id: string) => {
-    const res = await fetch('/api/alert-bots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'toggle', id }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/alert-bots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle', id }),
+      });
+      if (!res.ok) throw new Error('Failed to toggle rule');
       const json = await res.json();
       setRules(json.rules || []);
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to toggle rule.');
     }
   };
 
   const handleTestDispatch = async (id: string) => {
-    const res = await fetch('/api/alert-bots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'test_dispatch', id }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/alert-bots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test_dispatch', id }),
+      });
+      if (!res.ok) throw new Error('Failed to test dispatch');
       const json = await res.json();
       setRules(json.rules || []);
       setHistory(json.history || []);
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to dispatch test webhook.');
     }
   };
 
@@ -96,6 +122,9 @@ export default function AlertBotsPage() {
             Configure custom rules to fire sub-second alerts when starters are downgraded, props cross +EV thresholds, or RLM steam hits.
           </p>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={2} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadRules} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form onSubmit={handleCreateRule} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">

@@ -8,8 +8,10 @@ import {
 import { Syndicate } from '@/types/models';
 import { createClient } from '@/utils/supabase/client';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function SyndicatesPage() {
+  const { showToast } = useToast();
   const [syndicates, setSyndicates] = useState<Syndicate[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<'all' | 'my' | 'entered'>('all');
@@ -153,11 +155,11 @@ export default function SyndicatesPage() {
       });
       const json = await res.json();
       if (json.success) {
-        alert(`Successfully pooled ${contributeAmount} Coins into ${showContributeModal.name}!`);
+        showToast(`Successfully pooled ${contributeAmount} Coins into ${showContributeModal.name}!`, 'success');
         setShowContributeModal(null);
         loadSyndicates();
       } else {
-        alert(json.error || "Contribution failed");
+        showToast(json.error || "Contribution failed", 'error');
       }
     } catch (err) {
       console.error(err);
@@ -183,7 +185,7 @@ export default function SyndicatesPage() {
       });
       const json = await res.json();
       if (json.success) {
-        alert(`Syndicate "${newName}" spawned successfully!`);
+        showToast(`Syndicate "${newName}" spawned successfully!`, 'success');
         setShowCreateModal(false);
         setNewName('');
         setNewDesc('');

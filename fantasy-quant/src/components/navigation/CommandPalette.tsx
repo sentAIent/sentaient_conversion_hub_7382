@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, X, Compass, Trophy, Zap, RefreshCw, Brain, BookOpen, ArrowRight } from 'lucide-react';
+import { Search, X, ArrowRight } from 'lucide-react';
 import { QUANT_DICTIONARY } from '@/data/quantDictionary';
+import { useLocale } from '@/components/i18n/LocaleProvider';
 
 interface NavItem {
   title: string;
@@ -54,6 +55,83 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { title: 'Nash Equilibrium FAAB Bidder', href: '/faab', category: 'In-Season & Leagues', description: 'Unexploitable waiver wire pricing matrix' },
   { title: 'Roster Surgeon Diagnostic', href: '/roster-surgeon', category: 'In-Season & Leagues', description: 'Deep health, bye-week, and depth deficiency analysis' },
 
+  // Expanded Matchup, Analytics, Account & Compliance Routes
+  { title: 'QB Contain Geometry', href: '/qb-contain-geometry', category: 'Scouting & Matchups', description: 'Edge rush contain integrity & QB scramble lanes' },
+  { title: 'All-Play Rankings', href: '/allplay-rankings', category: 'In-Season & Leagues', description: 'Schedule-independent all-play win percentage power rankings' },
+  { title: 'Deep Analysis Hub', href: '/analysis', category: 'Scouting & Matchups', description: 'Deep statistical matchup & player efficiency breakdowns' },
+  { title: 'Backup RB Cascade', href: '/backup-cascade', category: 'In-Season & Leagues', description: 'Handcuff & vacated touch reallocation modeling' },
+  { title: 'Bust Probability Autopsy', href: '/bust-autopsy', category: 'Quant Lab & MLOps', description: 'Historical bust risk profiles & floor decay indicators' },
+  { title: 'Cash-Out EV Forecaster', href: '/cashout-ev', category: 'Odds & Betting', description: 'Sportsbook cash-out offer vs true hold EV calculator' },
+  { title: 'J.A.R.V.I.S. Quant Chat Terminal', href: '/chat', category: 'Quant Lab & MLOps', description: 'Full-screen AI SQL & quantitative research assistant' },
+  { title: 'Clock Bleed Simulator', href: '/clock-bleed', category: 'Quant Lab & MLOps', description: 'Late-game kneel-down & 4-minute offense variance' },
+  { title: 'Coaching Tendencies PROE Matrix', href: '/coaching', category: 'Scouting & Matchups', description: 'Play-caller pace vs Pass Rate Over Expectation' },
+  { title: 'Contingent Value Matrix', href: '/contingent-value', category: 'In-Season & Leagues', description: 'Zero-RB & injury-upside bench stash valuations' },
+  { title: 'Contract Incentives Tracker', href: '/contract-incentives', category: 'Scouting & Matchups', description: 'Late-season yardage & TD bonus escalators' },
+  { title: 'NFL Data Explorer', href: '/data', category: 'Quant Lab & MLOps', description: 'Raw play-by-play & advanced metrics dataset explorer' },
+  { title: 'Interactive Data Explorer', href: '/data-explorer', category: 'Quant Lab & MLOps', description: 'Filterable player telemetry & target share explorer' },
+  { title: 'Defensive Rankings Matrix', href: '/defenses', category: 'Scouting & Matchups', description: 'Position-adjusted defensive points allowed ranks' },
+  { title: 'Defensive Disguise Radar', href: '/defensive-disguise', category: 'Scouting & Matchups', description: 'Pre-snap to post-snap shell rotation entropy' },
+  { title: 'DFS Home Dashboard', href: '/dfs', category: 'DFS & Tournaments', description: 'Core lineup builder, locks, stacks & late swap' },
+  { title: 'Drive Expectancy Engine', href: '/drive-expectancy', category: 'Quant Lab & MLOps', description: 'Expected points per offensive drive progression' },
+  { title: 'Dynasty Age-Curve Calculator', href: '/dynasty', category: 'In-Season & Leagues', description: 'Multi-season discounted VORP & rookie pick pricing' },
+  { title: 'Guillotine & Survivor Optimizer', href: '/guillotine-survivor', category: 'In-Season & Leagues', description: 'Weekly survival probability maximization' },
+  { title: 'Halftime Adjustments Tracker', href: '/halftime-adjustments', category: 'Quant Lab & MLOps', description: '3rd-quarter EPA & play-calling pivot differentials' },
+  { title: 'Historical Player Comps', href: '/historical-comps', category: 'Scouting & Matchups', description: 'K-nearest-neighbor NFL career & efficiency comparables' },
+  { title: 'Injury Recovery Calibrator', href: '/injury-calibrator', category: 'Scouting & Matchups', description: 'Position-specific post-injury efficiency ramp curves' },
+  { title: 'Kicker FGOM Indoor/Wind Model', href: '/kicker-fgom', category: 'Scouting & Matchups', description: 'Field goal odds multiplier above expectation' },
+  { title: 'GPP Ownership Leverage', href: '/leverage', category: 'DFS & Tournaments', description: 'High-upside ownership leverage differential finder' },
+  { title: '10Hz Motion Telemetry', href: '/motion-telemetry', category: 'Scouting & Matchups', description: 'Pre-snap motion rate boost to yards per route run' },
+  { title: 'Live Vegas Props & Odds Board', href: '/odds', category: 'Odds & Betting', description: 'Player props, alternate lines & sportsbook pricing' },
+  { title: 'Pace Forecaster', href: '/pace-forecaster', category: 'Scouting & Matchups', description: 'Neutral situation seconds-per-snap projections' },
+  { title: 'Paper Trading Simulator', href: '/paper-trading', category: 'Odds & Betting', description: 'Risk-free simulated wagering & leaderboard ledger' },
+  { title: 'Simulated Pickem Slip', href: '/paper-trading/pickem', category: 'Odds & Betting', description: 'Multi-leg Pickem paper-trading simulator' },
+  { title: 'Draft Pick Arbitrage', href: '/pick-arbitrage', category: 'In-Season & Leagues', description: 'Trade-down & rookie pick surplus value calculator' },
+  { title: 'NFL Player Directory', href: '/players', category: 'Scouting & Matchups', description: 'Searchable player database & deep-dive cards' },
+  { title: 'Playoff Stash Finder', href: '/playoff-stash', category: 'In-Season & Leagues', description: 'Week 15-17 dome & funnel-matchup stashes' },
+  { title: 'Playoff Fantasy Calculator', href: '/playoffs', category: 'In-Season & Leagues', description: 'Postseason bracket advancement & fantasy EV' },
+  { title: 'Portfolio Cash Hedge', href: '/portfolio-hedge', category: 'Odds & Betting', description: 'Mean-variance bankroll hedge optimizer' },
+  { title: 'Rookie Prospect Profiles', href: '/prospects', category: 'Scouting & Matchups', description: 'Combine athleticism, Speed Score & college dominator' },
+  { title: 'Sunday Quant Briefing', href: '/quant-briefing', category: 'In-Season & Leagues', description: 'Automated Sunday slate weather, injury & +EV digest' },
+  { title: 'Executive Quant Dashboard', href: '/quant-dashboard', category: 'Quant Lab & MLOps', description: 'Unified KPI summary of projections & edge signals' },
+  { title: 'Weekly Slate Recap', href: '/recap', category: 'DFS & Tournaments', description: 'Post-week slate winners, busts & ownership recap' },
+  { title: 'Referee Crew Penalty Bias', href: '/referee-bias', category: 'Odds & Betting', description: 'Officiating crew DPI & holding tendency adjustments' },
+  { title: 'Retro Matchup Analyzer', href: '/retro', category: 'Scouting & Matchups', description: 'Historical scheme-vs-scheme performance splits' },
+  { title: 'Historical Matchup Simulator', href: '/retro-matchup', category: 'Scouting & Matchups', description: 'Replay historical slates under 2026 rules' },
+  { title: 'Offensive Scheme Explorer', href: '/schemes', category: 'Scouting & Matchups', description: 'Shanahan, McVay, Air Raid & Spread scheme metrics' },
+  { title: 'Scoring Format Arbitrage', href: '/scoring-arbitrage', category: 'In-Season & Leagues', description: 'Half-PPR vs Full-PPR vs TE-Premium value deltas' },
+  { title: 'QB Scramble Forecaster', href: '/scramble-forecaster', category: 'Scouting & Matchups', description: 'Designed rush + broken-pocket scramble yards model' },
+  { title: 'Short Week & TNF Fatigue', href: '/short-week-fatigue', category: 'Scouting & Matchups', description: 'Thursday night travel & rest disadvantage impacts' },
+  { title: 'Live Social Syndicate Feed', href: '/social', category: 'In-Season & Leagues', description: 'Verified slips, leaderboard & community analysis' },
+  { title: 'Strength of Schedule Matrix', href: '/sos', category: 'In-Season & Leagues', description: 'Team positional matchup difficulty calendar' },
+  { title: 'Full Season SOS Heatmap', href: '/sos-heatmap', category: 'In-Season & Leagues', description: 'Weeks 1-17 positional matchup heat matrix' },
+  { title: 'Special Teams Field Position Synergy', href: '/special-teams-synergy', category: 'Scouting & Matchups', description: 'Hidden yardage & DST return efficiency' },
+  { title: 'Vegas Steam Radar', href: '/steam-radar', category: 'Odds & Betting', description: 'Sharp line movement consensus alerts' },
+  { title: 'Sunday Live Sweat Meter', href: '/sweat-meter', category: 'In-Season & Leagues', description: 'Real-time matchup win probability volatility tracker' },
+  { title: 'DFS Syndicates Hub', href: '/syndicates', category: 'DFS & Tournaments', description: 'Collaborative coin pooling & shared MME lineups' },
+  { title: 'Taxi Squad Optimizer', href: '/taxi-squad-optimizer', category: 'In-Season & Leagues', description: 'Dynasty roster stash upside & roster spot value' },
+  { title: 'Third Down Bailout Targets', href: '/third-down-bailout', category: 'Scouting & Matchups', description: 'High-leverage chain-mover target earners' },
+  { title: 'Fair Trade Arbitrator', href: '/trade-arbitrator', category: 'In-Season & Leagues', description: 'Instant multi-player trade fairness audit' },
+  { title: 'Dynasty Trade Finder', href: '/trade-finder', category: 'In-Season & Leagues', description: 'Automated leaguemate roster fit trade generator' },
+  { title: 'Two-Minute Drill Tempo', href: '/two-minute-tempo', category: 'Scouting & Matchups', description: 'Hurry-up snap rates & trailing fantasy boosts' },
+  { title: 'Model Verification Ledger', href: '/verification', category: 'Quant Lab & MLOps', description: 'Immutable prediction timestamp & Brier score proofs' },
+  { title: 'Waiver Freeze Trap Detector', href: '/waiver-freeze-trap', category: 'In-Season & Leagues', description: 'Schedule & bye-week waiver lock arbitrage' },
+  { title: 'NFL Weather Center', href: '/weather', category: 'Scouting & Matchups', description: 'Live kickoff wind, precipitation & dome splits' },
+  { title: 'Strategy Whiteboard', href: '/whiteboard', category: 'DFS & Tournaments', description: 'Excalidraw canvas for roster & stack mapping' },
+  { title: 'Expected TD (xTD) Screener', href: '/xtd-screener', category: 'Scouting & Matchups', description: 'Red-zone & goal-line touchdown regression candidates' },
+
+  // Account, Admin & Legal Compliance
+  { title: 'Account Settings & API Keys', href: '/settings/account', category: 'Account & Compliance', description: 'Password, ensemble weights, billing & GDPR export' },
+  { title: 'User Profile & Bankrolls', href: '/profile', category: 'Account & Compliance', description: 'Tracked bankroll ledger & personal account stats' },
+  { title: 'Sign In / Sign in with Apple', href: '/login', category: 'Account & Compliance', description: 'Authenticate with Email, Apple, or Google' },
+  { title: 'Create Account', href: '/register', category: 'Account & Compliance', description: 'Register a new FantasyQuant account' },
+  { title: 'Password Recovery', href: '/forgot-password', category: 'Account & Compliance', description: 'Send password reset verification email' },
+  { title: 'Reset Password', href: '/reset-password', category: 'Account & Compliance', description: 'Complete password update with recovery token' },
+  { title: 'Account Deletion & GDPR Export', href: '/account-deletion', category: 'Account & Compliance', description: 'Public data archive download & permanent deletion' },
+  { title: 'Privacy Policy', href: '/privacy', category: 'Account & Compliance', description: 'Data privacy, third-party AI disclosure & user rights' },
+  { title: 'Terms of Service & EULA', href: '/terms', category: 'Account & Compliance', description: 'Analytics disclaimer & subscription terms' },
+  { title: 'Admin Model Control Center', href: '/admin', category: 'Quant Lab & MLOps', description: 'Admin diagnostics, user tiers & system health' },
+  { title: 'Admin Methodologies Console', href: '/admin/methodologies', category: 'Quant Lab & MLOps', description: 'Review active statistical methodologies' },
+
   // Quant Lab & MLOps
   { title: 'Game Day Live Simulator', href: '/admin/gameday-simulator', category: 'Quant Lab & MLOps', description: 'Admin event dispatcher & QA live control deck' },
   { title: 'Store Assets Generator', href: '/admin/store-assets', category: 'Quant Lab & MLOps', description: 'App Store & Google Play marketing cards' },
@@ -71,6 +149,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
 ];
 
 export default function CommandPalette() {
+  const { t } = useLocale();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const router = useRouter();
@@ -109,7 +188,7 @@ export default function CommandPalette() {
         title="Open Command Palette (Cmd + K)"
       >
         <Search size={12} className="text-cyan-400" />
-        <span className="hidden sm:inline">Search Engine</span>
+        <span className="hidden sm:inline">{t.navSearchPlaceholder}</span>
         <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 border border-slate-700">
           ⌘K
         </kbd>

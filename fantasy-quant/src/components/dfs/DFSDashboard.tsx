@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { BetButton } from '../social/BetButton';
 import { useSubscription } from '@/components/SubscriptionContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { useToast } from '@/components/common/ToastProvider';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export type DashboardLayout = {
@@ -340,6 +341,7 @@ export default function DFSDashboard() {
 
 function DFSDashboardContent() {
   const { tier } = useSubscription();
+  const { showToast } = useToast();
   const [optimizerLoading, setOptimizerLoading] = useState(false);
   const [platform, setPlatform] = useState<'dk' | 'fd'>('dk');
   const [week, setWeek] = useState(1);
@@ -675,9 +677,9 @@ function DFSDashboardContent() {
     
     if (swappedCount > 0) {
       setLineup(newLineup);
-      alert(`Late Swap Executed [${strategy.toUpperCase()}]: Pivoted ${swappedCount} players for higher upside!`);
+      showToast(`Late Swap Executed [${strategy.toUpperCase()}]: Pivoted ${swappedCount} players for higher upside!`, 'success');
     } else {
-      alert(`No optimal pivots found within budget constraints [${strategy.toUpperCase()}].`);
+      showToast(`No optimal pivots found within budget constraints [${strategy.toUpperCase()}].`, 'info');
     }
   };
 
@@ -855,12 +857,12 @@ function DFSDashboardContent() {
         // copy link to clipboard
         const url = `${window.location.origin}/lineup/${data.id}`;
         await navigator.clipboard.writeText(url);
-        alert('Share link copied to clipboard!');
+        showToast('Share link copied to clipboard!', 'success');
       } else {
-        alert(data.error || 'Failed to share lineup');
+        showToast(data.error || 'Failed to share lineup', 'error');
       }
     } catch (e) {
-      alert('Error sharing lineup');
+      showToast('Error sharing lineup', 'error');
     } finally {
       setSharingIdx(null);
     }
@@ -1078,7 +1080,7 @@ function DFSDashboardContent() {
             <button 
               onClick={() => {
                 if (tier === 'Free') {
-                  alert('Deep Learning Mode is a Pro feature. Please upgrade your plan.');
+                  showToast('Deep Learning Mode is a Pro feature. Please upgrade your plan.', 'info');
                   return;
                 }
                 setDeepLearningMode(m => !m)

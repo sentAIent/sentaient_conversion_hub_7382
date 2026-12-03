@@ -3,9 +3,11 @@
 import React, { useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { Loader2 } from 'lucide-react';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function OAuthButtons() {
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
+  const { showToast } = useToast();
 
   const handleOAuth = async (provider: 'apple' | 'google') => {
     setLoadingProvider(provider);
@@ -22,7 +24,7 @@ export default function OAuthButtons() {
 
       if (error) {
         console.error(`${provider} sign-in error:`, error.message);
-        alert(`Authentication error: ${error.message}`);
+        showToast(`Authentication error: ${error.message}`, 'error');
         setLoadingProvider(null);
       }
     } catch (e: any) {

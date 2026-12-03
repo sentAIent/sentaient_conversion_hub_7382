@@ -4,8 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { Upload, Database, Activity, RefreshCw, AlertCircle, Sparkles } from '@/components/icons';
 import { createClient } from '@/utils/supabase/client';
 import DraftBoard from '@/components/draft/DraftBoard';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function DraftPortal() {
+  const { showToast } = useToast();
   const supabase = createClient();
   const [activeTab, setActiveTab] = useState<'import' | 'live' | 'tendencies'>('import');
   
@@ -35,7 +37,7 @@ export default function DraftPortal() {
 
   const handleParse = async () => {
     if (userTier === 'free') {
-      alert('AI Parsing requires a Premium subscription.');
+      showToast('AI Parsing requires a Premium subscription.', 'info');
       return;
     }
     

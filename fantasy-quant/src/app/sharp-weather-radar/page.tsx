@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { Wind, Flame, Bell, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { enablePushLineAlerts } from '@/lib/mobile/pushLineAlerts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface SharpWeatherAlert {
   id: string;
@@ -29,11 +31,29 @@ interface SharpWeatherAlert {
 export default function SharpWeatherRadarPage() {
   const [feed, setFeed] = useState<SharpWeatherAlert[]>([]);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  const loadRadar = () => {
+    setLoading(true);
+    setFetchError(null);
+    fetch('/api/sharp-weather-radar')
+      .then((r) => {
+        if (!r.ok) throw new Error(`Radar feed error (${r.status})`);
+        return r.json();
+      })
+      .then((json) => {
+        setFeed(json.feed || []);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load sharp weather & RLM radar.');
+        setLoading(false);
+      });
+  };
 
   useEffect(() => {
-    fetch('/api/sharp-weather-radar')
-      .then((r) => r.json())
-      .then((json) => setFeed(json.feed || []));
+    loadRadar();
   }, []);
 
   const handleEnablePush = async () => {
@@ -72,6 +92,36 @@ export default function SharpWeatherRadarPage() {
         {pushStatus && (
           <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" /> {pushStatus}
+          </div>
+        )}
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadRadar} />}
+
+        {feed.length > 0 && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-3">
+              Public Ticket % vs. Sharp Institutional Money % (RLM Divergence)
+            </div>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={feed.map((f) => ({
+                    matchup: f.matchup.split(' @ ')[0],
+                    publicTicketPct: f.publicTicketPct,
+                    sharpMoneyPct: f.sharpMoneyPct,
+                  }))}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis dataKey="matchup" stroke="#64748b" fontSize={11} />
+                  <YAxis stroke="#64748b" fontSize={11} unit="%" />
+                  <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="publicTicketPct" name="Public Tickets %" fill="#64748b" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="sharpMoneyPct" name="Sharp Money %" fill="#10b981" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
 

@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { Play, RotateCw, Activity, Zap, TrendingUp, Clock, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 interface LiveSimulationScenario {
   gameId: string;
@@ -33,31 +35,65 @@ interface LiveSimulationScenario {
     bustProbabilityPct?: number;
     simulationVarianceBand: string;
     percentiles?: { p10: number; p25: number; p50: number; p75: number; p90: number; p99: number };
+    distributionBins?: { bucket: string; count: number; pct: number }[];
   }[];
+  lastPlayEvent?: string;
 }
 
 export default function LiveMonteCarloPage() {
   const [sims, setSims] = useState<LiveSimulationScenario[]>([]);
   const [selectedSim, setSelectedSim] = useState<LiveSimulationScenario | null>(null);
+  const [selectedPlayerIdx, setSelectedPlayerIdx] = useState(0);
   const [isSimulating, setIsSimulating] = useState(false);
-  const [extraIterations, setExtraIterations] = useState(10000);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [simSeed, setSimSeed] = useState(20261202);
+
+  const loadSimulations = async () => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const res = await fetch('/api/live-monte-carlo');
+      if (!res.ok) throw new Error(`Simulation engine error (${res.status})`);
+      const json = await res.json();
+      if (json.activeLiveSimulations) {
+        setSims(json.activeLiveSimulations);
+        setSelectedSim(json.activeLiveSimulations[0]);
+      }
+    } catch (err: any) {
+      setFetchError(err.message || 'Unable to load live Monte Carlo simulations.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetch('/api/live-monte-carlo')
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.activeLiveSimulations) {
-          setSims(json.activeLiveSimulations);
-          setSelectedSim(json.activeLiveSimulations[0]);
-        }
-      });
+    loadSimulations();
   }, []);
 
-  const triggerReSimulation = () => {
+  const triggerReSimulation = async () => {
+    if (!selectedSim) return;
     setIsSimulating(true);
-    setTimeout(() => {
+    setFetchError(null);
+    const nextSeed = simSeed + 101;
+    setSimSeed(nextSeed);
+    try {
+      const res = await fetch('/api/live-monte-carlo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gameId: selectedSim.gameId, seed: nextSeed, iterations: 10000 }),
+      });
+      if (!res.ok) throw new Error(`Re-simulation failed (${res.status})`);
+      const json = await res.json();
+      if (json.simulation) {
+        setSelectedSim(json.simulation);
+        setSims((prev) => prev.map((s) => (s.gameId === json.simulation.gameId ? json.simulation : s)));
+      }
+    } catch (err: any) {
+      setFetchError(err.message || 'Play re-simulation error.');
+    } finally {
       setIsSimulating(false);
-    }, 800);
+    }
   };
 
   return (
@@ -95,6 +131,8 @@ export default function LiveMonteCarloPage() {
         </div>
 
         {/* Live Games Selector Bar */}
+        {loading && <QuantLoadingSkeleton rows={2} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadSimulations} />}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
           {sims.map((s) => {
             const isSelected = selectedSim?.gameId === s.gameId;
@@ -228,6 +266,60 @@ export default function LiveMonteCarloPage() {
                     </div>
                   ))}
                 </div>
+
+                {/* Interactive Recharts Fantasy Point Probability Density */}
+                {selectedSim.keyPlayerRestOfGameOutputs[selectedPlayerIdx]?.distributionBins && (
+                  <div className="mt-6 pt-6 border-t border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                          10,000-Run Fantasy Score Density Distribution
+                        </h3>
+                        {selectedSim.lastPlayEvent && (
+                          <span className="text-[11px] font-mono text-emerald-400">
+                            Last Play Event: {selectedSim.lastPlayEvent}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex gap-1.5">
+                        {selectedSim.keyPlayerRestOfGameOutputs.map((pl, idx) => (
+                          <button
+                            key={pl.playerId}
+                            type="button"
+                            onClick={() => setSelectedPlayerIdx(idx)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                              selectedPlayerIdx === idx
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                                : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                            }`}
+                          >
+                            {pl.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="h-56 w-full bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={selectedSim.keyPlayerRestOfGameOutputs[selectedPlayerIdx].distributionBins}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                          <XAxis dataKey="bucket" stroke="#64748b" fontSize={11} />
+                          <YAxis stroke="#64748b" fontSize={11} unit="%" />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="pct"
+                            name="Probability %"
+                            stroke="#10b981"
+                            fill="#10b981"
+                            fillOpacity={0.25}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

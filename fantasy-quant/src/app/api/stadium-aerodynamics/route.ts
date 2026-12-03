@@ -21,13 +21,15 @@ interface RawVenueConfig {
   stadiumName: string;
   team: string;
   city: string;
+  lat: number;
+  lon: number;
   isDomeOrRetractableClosed: boolean;
   fieldOrientationDeg: number;
   currentWindSpeedMph: number;
   currentWindDirectionDeg: number;
 }
 
-const NFL_30_VENUES: RawVenueConfig[] = [
+const NFL_30_VENUES: (Omit<RawVenueConfig, 'lat' | 'lon'> & { lat?: number; lon?: number })[] = [
   { stadiumId: 'cle-huntington', stadiumName: 'Huntington Bank Field', team: 'CLE', city: 'Cleveland, OH', isDomeOrRetractableClosed: false, fieldOrientationDeg: 40, currentWindSpeedMph: 22.4, currentWindDirectionDeg: 310 },
   { stadiumId: 'buf-highmark', stadiumName: 'Highmark Stadium', team: 'BUF', city: 'Orchard Park, NY', isDomeOrRetractableClosed: false, fieldOrientationDeg: 125, currentWindSpeedMph: 18.5, currentWindDirectionDeg: 240 },
   { stadiumId: 'sea-lumen', stadiumName: 'Lumen Field', team: 'SEA', city: 'Seattle, WA', isDomeOrRetractableClosed: false, fieldOrientationDeg: 0, currentWindSpeedMph: 8.5, currentWindDirectionDeg: 180 },
@@ -60,10 +62,23 @@ const NFL_30_VENUES: RawVenueConfig[] = [
   { stadiumId: 'was-northwest', stadiumName: 'Northwest Stadium', team: 'WAS', city: 'Landover, MD', isDomeOrRetractableClosed: false, fieldOrientationDeg: 75, currentWindSpeedMph: 10.6, currentWindDirectionDeg: 330 },
 ];
 
-function computeVenueAerodynamics(v: RawVenueConfig): StadiumAerodynamics {
-  if (v.isDomeOrRetractableClosed || v.currentWindSpeedMph === 0) {
+function computeVenueAerodynamics(
+  v: Omit<RawVenueConfig, 'lat' | 'lon'> & { lat?: number; lon?: number },
+  liveOverride?: { windMph: number; windDeg: number }
+): StadiumAerodynamics {
+  const windMph = liveOverride ? liveOverride.windMph : v.currentWindSpeedMph;
+  const windDeg = liveOverride ? liveOverride.windDeg : v.currentWindDirectionDeg;
+
+  if (v.isDomeOrRetractableClosed || windMph === 0) {
     return {
-      ...v,
+      stadiumId: v.stadiumId,
+      stadiumName: v.stadiumName,
+      team: v.team,
+      city: v.city,
+      isDomeOrRetractableClosed: v.isDomeOrRetractableClosed,
+      fieldOrientationDeg: v.fieldOrientationDeg,
+      currentWindSpeedMph: 0,
+      currentWindDirectionDeg: 0,
       crossfieldWindVectorMph: 0,
       headwindTailwindVectorMph: 0,
       deepPassAccuracyDropPct: 0,
@@ -72,9 +87,9 @@ function computeVenueAerodynamics(v: RawVenueConfig): StadiumAerodynamics {
     };
   }
 
-  const deltaRad = ((v.fieldOrientationDeg - v.currentWindDirectionDeg) * Math.PI) / 180;
-  const crossfield = Math.round(Math.abs(v.currentWindSpeedMph * Math.sin(deltaRad)) * 10) / 10;
-  const parallel = Math.round(v.currentWindSpeedMph * Math.cos(deltaRad) * 10) / 10;
+  const deltaRad = ((v.fieldOrientationDeg - windDeg) * Math.PI) / 180;
+  const crossfield = Math.round(Math.abs(windMph * Math.sin(deltaRad)) * 10) / 10;
+  const parallel = Math.round(windMph * Math.cos(deltaRad) * 10) / 10;
   const accuracyDrop = Math.round(crossfield * 1.95 * 10) / 10;
   const fgDegradation = Math.round(crossfield * 0.32 * 10) / 10;
 
@@ -86,7 +101,14 @@ function computeVenueAerodynamics(v: RawVenueConfig): StadiumAerodynamics {
   }
 
   return {
-    ...v,
+    stadiumId: v.stadiumId,
+    stadiumName: v.stadiumName,
+    team: v.team,
+    city: v.city,
+    isDomeOrRetractableClosed: v.isDomeOrRetractableClosed,
+    fieldOrientationDeg: v.fieldOrientationDeg,
+    currentWindSpeedMph: Math.round(windMph * 10) / 10,
+    currentWindDirectionDeg: Math.round(windDeg),
     crossfieldWindVectorMph: crossfield,
     headwindTailwindVectorMph: parallel,
     deepPassAccuracyDropPct: accuracyDrop,
@@ -95,12 +117,51 @@ function computeVenueAerodynamics(v: RawVenueConfig): StadiumAerodynamics {
   };
 }
 
+const KEY_OUTDOOR_COORDS: Record<string, [number, number]> = {
+  'cle-huntington': [41.5061, -81.6995],
+  'buf-highmark': [42.7738, -78.787],
+  'chi-soldier': [41.8623, -87.6167],
+  'gb-lambeau': [44.5013, -88.0622],
+  'sea-lumen': [47.5952, -122.3316],
+};
+
 export async function GET() {
-  const computedVenues = NFL_30_VENUES.map(computeVenueAerodynamics);
+  const liveOverrides: Record<string, { windMph: number; windDeg: number }> = {};
+  let dataSource: 'live_open_meteo' | 'noaa_baseline' = 'noaa_baseline';
+
+  try {
+    const entries = Object.entries(KEY_OUTDOOR_COORDS);
+    const results = await Promise.allSettled(
+      entries.map(async ([id, [lat, lon]]) => {
+        const res = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=mph`,
+          { signal: AbortSignal.timeout(1800) }
+        );
+        if (!res.ok) return null;
+        const json = await res.json();
+        const cur = json?.current;
+        if (typeof cur?.wind_speed_10m === 'number' && typeof cur?.wind_direction_10m === 'number') {
+          return { id, windMph: cur.wind_speed_10m, windDeg: cur.wind_direction_10m };
+        }
+        return null;
+      })
+    );
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) {
+        liveOverrides[r.value.id] = { windMph: r.value.windMph, windDeg: r.value.windDeg };
+        dataSource = 'live_open_meteo';
+      }
+    }
+  } catch {
+    // Offline/sandboxed fallback to NOAA venue baseline
+  }
+
+  const computedVenues = NFL_30_VENUES.map((v) => computeVenueAerodynamics(v, liveOverrides[v.stadiumId]));
 
   return NextResponse.json({
     success: true,
-    engine: 'Stadium Aerodynamics & Doppler Crossfield Vector Wind Model v3.6',
+    dataSource,
+    engine: 'Stadium Aerodynamics & Doppler Crossfield Vector Wind Model v4.0',
     vectorFormula: 'V_cross = V_wind * sin(theta_stadium - theta_wind)',
     totalVenuesTracked: computedVenues.length,
     stadiumsTracked: computedVenues,

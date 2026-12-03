@@ -5,6 +5,7 @@ import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
 import QuantTooltip from '@/components/common/QuantTooltip';
 import StadiumWebGLCanvas from '@/components/telemetry/StadiumWebGLCanvas';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { Wind, Compass, AlertTriangle, CheckCircle2, Shield, ArrowUpRight, Gauge } from 'lucide-react';
 
 interface StadiumAerodynamics {
@@ -26,16 +27,32 @@ interface StadiumAerodynamics {
 export default function StadiumAerodynamicsPage() {
   const [stadiums, setStadiums] = useState<StadiumAerodynamics[]>([]);
   const [selectedStadium, setSelectedStadium] = useState<StadiumAerodynamics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadStadiums = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/stadium-aerodynamics')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Stadium aerodynamics error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.stadiumsTracked) {
           setStadiums(json.stadiumsTracked);
           setSelectedStadium(json.stadiumsTracked[0]);
         }
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load stadium wind vectors.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadStadiums();
   }, []);
 
   return (
@@ -67,6 +84,8 @@ export default function StadiumAerodynamicsPage() {
         </div>
 
         {/* Stadiums Selector Grid */}
+        {loading && <QuantLoadingSkeleton rows={4} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadStadiums} />}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {stadiums.map((s) => {
             const isSelected = selectedStadium?.stadiumId === s.stadiumId;

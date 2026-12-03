@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
 import QuantTooltip from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { Layers, Activity, TrendingUp, Sparkles, AlertCircle, ArrowUpRight, Scale } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 interface CopulaStackPair {
   id: string;
@@ -27,16 +29,32 @@ interface CopulaStackPair {
 export default function CopulaModelingPage() {
   const [pairs, setPairs] = useState<CopulaStackPair[]>([]);
   const [selectedPair, setSelectedPair] = useState<CopulaStackPair | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadCopulas = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/copula-engine')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Copula engine error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.pairs) {
           setPairs(json.pairs);
           setSelectedPair(json.pairs[0]);
         }
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load Copula modeling pairs.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadCopulas();
   }, []);
 
   return (
@@ -69,6 +87,8 @@ export default function CopulaModelingPage() {
         </div>
 
         {/* Stack Pairs Selector Bar */}
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadCopulas} />}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {pairs.map((p) => {
             const isSelected = selectedPair?.id === p.id;
@@ -163,13 +183,33 @@ export default function CopulaModelingPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2 mb-6">
                   <span className="text-xs font-mono text-purple-400 font-bold uppercase tracking-wider block">
                     Institutional Quant Rationale
                   </span>
                   <p className="text-xs text-slate-300 font-sans leading-relaxed">
                     {selectedPair.quantExplanation}
                   </p>
+                </div>
+
+                <div className="h-52 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                  <div className="text-[11px] font-mono text-slate-400 mb-2">Joint Tail Probability Comparison (%)</div>
+                  <ResponsiveContainer width="100%" height="85%">
+                    <BarChart
+                      data={[
+                        { model: 'Naive Indep.', prob: +(selectedPair.marginalProbA * selectedPair.marginalProbB * 100).toFixed(1) },
+                        { model: 'Sportsbook', prob: +(selectedPair.sportsbookImpliedProbability * 100).toFixed(1) },
+                        { model: 'Gaussian Copula', prob: +(selectedPair.gaussianCopulaProbability * 100).toFixed(1) },
+                        { model: 'Student-t Tail', prob: +(selectedPair.studentTCopulaProbability * 100).toFixed(1) },
+                      ]}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="model" stroke="#64748b" fontSize={11} />
+                      <YAxis stroke="#64748b" fontSize={11} unit="%" />
+                      <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }} />
+                      <Bar dataKey="prob" name="Joint Prob %" fill="#a855f7" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
             </div>

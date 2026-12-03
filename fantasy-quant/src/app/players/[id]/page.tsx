@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Title, Card, Text, AreaChart, BarChart, Flex, Grid, Badge, Switch } from '@tremor/react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 export default function PlayerDeepDive({ params }: { params: { id: string } }) {
   const [zoomLevel, setZoomLevel] = useState<'CAREER' | 'SEASON' | 'GAME'>('CAREER');
@@ -11,21 +12,30 @@ export default function PlayerDeepDive({ params }: { params: { id: string } }) {
   const [selectedGame, setSelectedGame] = useState<any | null>(null);
   const [isPremium, setIsPremium] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const fetchData = (premium: boolean) => {
     setLoading(true);
+    setFetchError(null);
     fetch(`/api/player-deep-dive?team=${params.id}&position=WR&premium=${premium}`)
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`Player deep-dive error (${res.status})`);
+        return res.json();
+      })
       .then(json => {
         if (json.success) setData(json.data);
         setLoading(false);
         // If we are currently zoomed into a game, update the selected game data
-        if (selectedGame) {
+        if (selectedGame && Array.isArray(json.data)) {
            for (let s of json.data) {
              const g = s.games.find((x:any) => x.gameId === selectedGame.gameId);
              if (g) setSelectedGame(g);
            }
         }
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load player deep-dive telemetry.');
+        setLoading(false);
       });
   };
 
@@ -88,8 +98,9 @@ export default function PlayerDeepDive({ params }: { params: { id: string } }) {
           </button>
         </div>
 
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={() => fetchData(isPremium)} />}
         {loading ? (
-           <Text className="text-gray-500 animate-pulse font-mono">Loading Neural Matrices...</Text>
+           <QuantLoadingSkeleton rows={3} />
         ) : (
         <AnimatePresence mode="wait">
           {/* ZOOM LEVEL 1: CAREER MACRO */}

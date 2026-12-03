@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Volume2, Play, Square, ArrowRight, RefreshCw, Radio, Clock } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface BriefingChapter {
   id: string;
@@ -22,14 +23,23 @@ export default function AudioBriefingPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1.1);
   const [activeChapterIdx, setActiveChapterIdx] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const loadBriefing = async () => {
-    const res = await fetch('/api/audio-briefing');
-    if (res.ok) {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const res = await fetch('/api/audio-briefing');
+      if (!res.ok) throw new Error(`Audio briefing error (${res.status})`);
       const data = await res.json();
       setChapters(data.chapters || []);
       setFullTranscript(data.fullTranscript || '');
       if (data.slate) setSlateTitle(data.slate);
+    } catch (err: any) {
+      setFetchError(err.message || 'Unable to load Sunday audio briefing.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -122,6 +132,9 @@ export default function AudioBriefingPage() {
             )}
           </div>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={2} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadBriefing} />}
 
         {/* Chapters */}
         <div className="space-y-4">
