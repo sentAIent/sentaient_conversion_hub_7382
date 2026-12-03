@@ -47,5 +47,13 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Interstellar uses the microphone for hands-free Voice Copilot flight commands and tactical fleet radio.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Interstellar uses speech recognition to convert spoken pilot commands into ship actions.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Interstellar saves Holo-Cinematic screenshots and clips to your photo library when you export them.</string>
 </dict>
 </plist>

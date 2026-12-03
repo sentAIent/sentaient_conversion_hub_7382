@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import analytics from '../services/ComprehensiveAnalytics';
 
 const STORAGE_KEY = 'sentaient_passport_v1';
 
@@ -42,6 +43,8 @@ export function PassportProvider({ children }) {
     if (!cleanEmail) return;
     const displayName = name.trim() || cleanEmail.split('@')[0];
     const token = `sp_${btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`;
+    analytics.enrichFirmographics({ email: cleanEmail });
+    analytics.trackIntent('passport_activated', { domain: cleanEmail.split('@')[1] || '' });
     setPassport((prev) => ({
       ...prev,
       isAuthenticated: true,

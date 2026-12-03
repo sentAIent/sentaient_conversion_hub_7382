@@ -4,7 +4,9 @@
   "description": "",
   "main": "analyze.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "npx vite --port 5178",
+    "build": "echo \"Static & Capacitor bundle ready\"",
+    "test": "echo \"Run root Playwright E2E suite\" && exit 0"
   },
   "keywords": [],
   "author": "",

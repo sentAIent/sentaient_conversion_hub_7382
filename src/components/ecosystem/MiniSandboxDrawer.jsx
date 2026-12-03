@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Play, Square, ArrowRight, Shield, Cpu, Building2, TrendingUp, Scale, Sparkles, Volume2 } from 'lucide-react';
 import { findEcosystemApp, fetchEcosystemTelemetry, navigateToWorldByApp, runEcosystemBridgeAction } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
+import analytics from '../../services/ComprehensiveAnalytics';
 
 // Lightweight Web Audio binaural tone engine for MindWave / Elevate focus preview
 function useMindWaveAudio() {
@@ -79,6 +80,7 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
 
   useEffect(() => {
     if (!isOpen) return;
+    analytics.trackIntent('sandbox_opened', { appId: app.id, category: app.category });
     fetchEcosystemTelemetry().then(setTelemetry);
     setAuditResult(null);
     setParcelReport(null);

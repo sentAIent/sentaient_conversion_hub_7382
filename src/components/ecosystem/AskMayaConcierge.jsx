@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sparkles, Send, Mic, X, Compass, ArrowRight, KeyRound } from 'lucide-react';
 import { ECOSYSTEM_APPS, ROLE_STACKS, navigateToWorldByApp } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
+import analytics from '../../services/ComprehensiveAnalytics';
 
 function buildMayaReply(rawInput) {
   const q = rawInput.trim().toLowerCase();
@@ -172,6 +173,7 @@ export default function AskMayaConcierge({ isOpen, onClose, onOpenSandbox }) {
   const sendMessage = (textToSend) => {
     const clean = (textToSend ?? input).trim();
     if (!clean) return;
+    analytics.trackIntent('maya_query', { query: clean });
     const reply = buildMayaReply(clean);
     setMessages((prev) => [...prev, { role: 'user', text: clean }, { role: 'maya', ...reply }]);
     setInput('');

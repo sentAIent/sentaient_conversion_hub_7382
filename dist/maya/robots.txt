@@ -3,4 +3,16 @@ Allow: /
 Disallow: /api/
 Disallow: /admin/
 
-Sitemap: https://sentaient.com/sitemap.xml
+User-Agent: GPTBot
+Allow: /
+
+User-Agent: ClaudeBot
+Allow: /
+
+User-Agent: PerplexityBot
+Allow: /
+
+User-Agent: Google-Extended
+Allow: /
+
+Sitemap: https://sentaient.ai/maya/sitemap.xml

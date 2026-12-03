@@ -1,0 +1,6 @@
+Interstellar — Galactic Strategy Game (2026 Review Notes)
+1. AI Disclosure (Guideline 5.1.2(i)): Explicit prior user consent modal shown before any AI advisor/storyteller calls.
+2. Content Moderation (Guideline 1.2): In-HUD Report button logs and filters AI-generated transmissions.
+3. Account Deletion (Guideline 5.1.1(v)): Available in-app via Settings -> Delete Account and at /interstellar-game/delete-account.html.
+4. Sign in with Apple (Guideline 4.8): Provided alongside Google/Email authentication.
+5. Test Account: Guest/Demo flight mode is available directly on launch without requiring payment.

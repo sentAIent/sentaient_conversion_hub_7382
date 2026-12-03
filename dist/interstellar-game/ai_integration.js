@@ -55,9 +55,23 @@ window.app.generateAIMusic = async function() {
         if (paramsDisplay) paramsDisplay.style.display = 'block';
         if (paramsJson) paramsJson.textContent = JSON.stringify(data.parameters, null, 2);
         
-        // TODO: Plug these parameters into Tone.js or Web Audio API
-        // For now, we display them as requested.
-        console.log("AI Music Params:", data.parameters);
+        if (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext) && data.parameters) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            const ctx = window.__interstellarAudioCtx || (window.__interstellarAudioCtx = new Ctx());
+            if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+            const baseFreq = Number(data.parameters.baseFrequency || data.parameters.frequency || 110);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = data.parameters.waveform || 'sine';
+            osc.frequency.setValueAtTime(Math.max(40, Math.min(880, baseFreq)), ctx.currentTime);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.4);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.4);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 2.5);
+        }
         
     } catch (e) {
         console.error("AI Music Error:", e);

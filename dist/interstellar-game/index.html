@@ -5,8 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Interstellar Map | Pre-Placement Cartographer</title>
+    <meta name="description" content="Interstellar by SentAIent: an interactive 3D/2D space exploration, cartography, and tactical fleet combat experience." />
+    <meta property="og:title" content="Interstellar — Space Exploration & Fleet Combat | SentAIent" />
+    <meta property="og:description" content="Chart star systems, customize your ship, and command AI wingmen in Interstellar." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./icon-192.png">
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Interstellar","applicationCategory":"GameApplication","operatingSystem":"Web, iOS, Android","url":"https://sentaient.com/interstellar"}
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Exo+2:wght@300;600&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="./styles.css?v=ray_fix_v11">
@@ -28,7 +38,7 @@
     <!-- === TOP BAR === -->
     <div class="top-bar">
         <div style="display: flex; align-items: center; gap: 10px;">
-            <img src="./logo.png" alt="Logo" style="height: 32px; width: 32px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(100, 220, 255, 0.6));">
+            <img src="./logo.png" alt="Interstellar Logo" width="32" height="32" fetchpriority="high" style="height: 32px; width: 32px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(100, 220, 255, 0.6));">
             <h1>Interstellar</h1>
         </div>
 
@@ -1561,7 +1571,19 @@
         });
     </script>
 
+    <script src="./js/systems/proceduralGalaxy.js"></script>
+    <script src="./js/systems/tacticalCombat.js"></script>
+    <script src="./js/systems/empireDiplomacy.js"></script>
+    <script src="./js/systems/saveStateManager.js"></script>
+    <script src="./js/systems/aiCopilotRouter.js"></script>
+    <script type="module" src="./js/engine/index.js"></script>
     <script>
+      window.addEventListener('error', function (evt) {
+        console.error('[Interstellar ErrorBoundary]', evt.message);
+      });
+      window.addEventListener('unhandledrejection', function (evt) {
+        console.error('[Interstellar PromiseBoundary]', evt.reason);
+      });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').then(registration => {

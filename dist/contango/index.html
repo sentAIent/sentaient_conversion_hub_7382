@@ -20,17 +20,60 @@
     <meta name="twitter:image" content="/og_share.jpg" />
     
     <link rel="icon" type="image/png" href="/contango/contango_quant_logo.png" />
+    <link rel="manifest" href="/contango/manifest.webmanifest" />
+    <meta name="theme-color" content="#020617" />
+    <link rel="preload" as="image" href="/contango/contango_quant_logo.png" fetchpriority="high" />
     <!-- Modern Typography: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/contango/assets/index-BAGegTKG.js"></script>
-    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-DcSsZMRY.js">
-    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-charts-DXWTuImU.js">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Contango Quant",
+            "url": "https://contangoquant.com"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Contango Quant",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web, iOS, Android",
+            "description": "Institutional algorithmic trading, options volatility surface, microstructure VPIN, and AI research terminal.",
+            "url": "https://contangoquant.com"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Contango Quant include natural-language-to-AST compilation and Monte Carlo VaR?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, Contango Quant compiles plain-English strategies into executable AST symphonies and computes Parametric and Monte Carlo VaR with kill-switch circuit breakers."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script type="module" crossorigin src="/contango/assets/index-bHuiBGHZ.js"></script>
+    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-fWuINMij.js">
+    <link rel="modulepreload" crossorigin href="/contango/assets/vendor-charts-Da2EzLHH.js">
     <link rel="stylesheet" crossorigin href="/contango/assets/vendor-Cv4EUynd.css">
-    <link rel="stylesheet" crossorigin href="/contango/assets/index-CClvRARO.css">
+    <link rel="stylesheet" crossorigin href="/contango/assets/index-BrjKT9TA.css">
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>

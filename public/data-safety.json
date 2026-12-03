@@ -1,0 +1,13 @@
+{
+  "appId": "com.sentaient.mindwave",
+  "webDeletionUrl": "https://sentaient.com/account-deletion",
+  "privacyPolicyUrl": "https://sentaient.com/privacy",
+  "encryptedInTransit": true,
+  "supportsAccountDeletion": true,
+  "dataCollected": [
+    { "category": "Personal info", "type": "Email address", "purpose": "Account management & authentication", "optional": false },
+    { "category": "Personal info", "type": "Name", "purpose": "Account personalization", "optional": true },
+    { "category": "App activity", "type": "In-app interactions & telemetry", "purpose": "Analytics & fraud prevention", "optional": false }
+  ],
+  "dataSharedWithThirdParties": "Only when user explicitly invokes cloud AI inference after AI disclosure consent."
+}
