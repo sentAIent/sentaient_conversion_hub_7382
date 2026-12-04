@@ -183,6 +183,72 @@ export const GLOBAL_TOXIN_CATALOG: Record<string, ToxinProfile> = {
   }
 };
 
+export interface CoContaminant {
+  toxinId: string;
+  name: string;
+  casNumber?: string;
+  historicalBaselineSoil?: string;
+  historicalBaselineWater?: string;
+  superfundOperableUnit?: string;
+  mobilizationMechanism?: string;
+  estimatedMobilizedKg?: number;
+  plumeSpreadRadiusKm?: number;
+  severity?: string;
+  primaryTargetOrgans?: string;
+  epaActionThreshold?: string;
+}
+
+export interface SiteHazardProfile {
+  facilityName: string;
+  superfundNplStatus: string;
+  epaId?: string;
+  historicalOperationsPeriod?: string;
+  totalAcreage?: number;
+  primaryMission?: string;
+  knownContaminatedOperableUnits?: string[];
+  coContaminants: CoContaminant[];
+}
+
+export interface MonitoringStation {
+  id: string;
+  code: string;
+  name: string;
+  locationDescription: string;
+  coordinates: [number, number];
+  stationType: string;
+}
+
+export interface TimeSeriesReading {
+  id?: string;
+  epoch?: string;
+  epochLabel?: string;
+  epochYear?: number;
+  timestamp: string;
+  stationId: string;
+  stationCode?: string;
+  stationName?: string;
+  sampleMedium?: string;
+  sampleMediumLabel?: string;
+  toxinId: string;
+  toxinName: string;
+  measuredValue?: number;
+  measuredConcentration?: number;
+  unit: string;
+  baselineValue?: number;
+  regulatoryLimit?: number;
+  epaRegulatoryLimit?: number;
+  exceedanceRatio?: number;
+  exceedanceFactor?: number;
+  status?: string;
+  analyticalMethod?: string;
+  laboratoryAssayMethod?: string;
+  labAgency?: string;
+  samplingAgency?: string;
+  qaValidated?: boolean;
+  qaValidationStatus?: string;
+  healthRiskCategory?: string;
+}
+
 export interface DetonationEvent {
   id: string;
   title: string;
@@ -198,6 +264,10 @@ export interface DetonationEvent {
   sourceContext: string;
   verifiedAgency: string;
   isRealEvent: boolean;
+  scenarioCategory?: string;
+  siteHazardProfile?: SiteHazardProfile;
+  monitoringStations?: MonitoringStation[];
+  ongoingTestingData?: TimeSeriesReading[];
 }
 
 export const MONITORED_DETONATION_EVENTS: DetonationEvent[] = [

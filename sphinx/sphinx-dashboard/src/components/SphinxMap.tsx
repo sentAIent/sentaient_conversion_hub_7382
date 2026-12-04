@@ -143,6 +143,7 @@ const AlpinePhysiologyModal = dynamic(() => import('./AlpinePhysiologyModal'), {
 const OutageSentinelModal = dynamic(() => import('./OutageSentinelModal'), { ssr: false });
 const ToxicDetonationModal = dynamic(() => import('./ToxicDetonationModal'), { ssr: false });
 const GlobalHazardSentinelModal = dynamic(() => import('./GlobalHazardSentinelModal'), { ssr: false });
+const AtmosphericRadarModal = dynamic(() => import('./AtmosphericRadarModal'), { ssr: false });
 const EntityLinkGraphModal = dynamic(() => import('./EntityLinkGraphModal').then(m => m.EntityLinkGraphModal), { ssr: false });
 const KillChainTriageModal = dynamic(() => import('./KillChainTriageModal').then(m => m.KillChainTriageModal), { ssr: false });
 const AttackSurfaceModal = dynamic(() => import('./AttackSurfaceModal').then(m => m.AttackSurfaceModal), { ssr: false });
@@ -831,6 +832,7 @@ export default function SphinxMap() {
   const [activeDetonationEvent, setActiveDetonationEvent] = useState<DetonationEvent>(MONITORED_DETONATION_EVENTS[0]);
   const [isGlobalHazardOpen, setIsGlobalHazardOpen] = useState(false);
   const [activeGlobalHazardEvent, setActiveGlobalHazardEvent] = useState<GlobalHazardEvent>(CURATED_GLOBAL_HAZARD_EVENTS[0]);
+  const [isAtmosphericRadarOpen, setIsAtmosphericRadarOpen] = useState(false);
   const [isEntityGraphOpen, setIsEntityGraphOpen] = useState(false);
   const [isKillChainTriageOpen, setIsKillChainTriageOpen] = useState(false);
   const [isAttackSurfaceOpen, setIsAttackSurfaceOpen] = useState(false);
@@ -5861,7 +5863,7 @@ export default function SphinxMap() {
               handleLabel="DRAG POPUP"
               hasCloseButton={true}
             >
-              <div className="text-slate-100 text-sm font-sans w-full max-w-[min(460px,calc(100vw-32px))] max-h-[min(560px,calc(100vh-130px))] overflow-y-auto pr-1 custom-scrollbar">
+              <div className="text-slate-100 text-sm font-sans w-full max-w-[min(460px,calc(100vw-32px))] max-h-[min(560px,calc(100vh-130px))] overflow-y-auto p-3 custom-scrollbar bg-slate-950/80 backdrop-blur-md border border-cyan-800/60 rounded-lg shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
               <h3 className="font-bold text-base border-b border-cyan-500/30 text-white mb-1.5 pb-1 uppercase tracking-wide">
                 {selectedFeature.properties.type === 'custom_pin' ? 'Custom Pin' :
                  selectedFeature.properties.type === 'cell_tower' ? (selectedFeature.properties.is_physical ? 'Physical Mast' : 'Coverage Centroid') : 
@@ -9438,6 +9440,22 @@ export default function SphinxMap() {
             {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Global Hazards</span>}
           </button>
 
+          {/* Atmospheric, NEXRAD Radar & Satellite Sentinel Button */}
+          <button
+            type="button"
+            data-testid="hud-btn-atmospheric-radar"
+            onClick={() => setIsAtmosphericRadarOpen(true)}
+            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
+              isAtmosphericRadarOpen
+                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(14,165,233,0.7)] animate-pulse'
+                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(14,165,233,0.4)]'
+            }`}
+            title="Atmospheric, NEXRAD Doppler Radar & Satellite Sentinel: NOAA WSR-88D stations, GOES water vapor jet stream tracking, and RF towers"
+          >
+            <span>🌪️</span>
+            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Radar & Sat</span>}
+          </button>
+
           {/* 4. Traffic Routing */}
           <button 
             type="button"
@@ -9755,6 +9773,16 @@ export default function SphinxMap() {
                 >
                   <span className="flex items-center gap-2"><span>🌐</span> Global Hazard Sentinel</span>
                   <span className="text-[10px] text-cyan-400 font-bold">HAZARDS</span>
+                </button>
+                <button 
+                  type="button" 
+                  data-testid="hud-btn-tools-atmospheric-radar"
+                  title="Atmospheric, NEXRAD Doppler Radar & Satellite Sentinel: NOAA WSR-88D stations, GOES water vapor jet stream tracking, and RF towers"
+                  onClick={() => { setIsAtmosphericRadarOpen(true); setShowToolsMenu(false); }}
+                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAtmosphericRadarOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
+                >
+                  <span className="flex items-center gap-2"><span>🌪️</span> Radar & Satellite Sentinel</span>
+                  <span className="text-[10px] text-sky-400 font-bold">NEXRAD</span>
                 </button>
                 <button 
                   type="button" 
@@ -11018,13 +11046,13 @@ export default function SphinxMap() {
               ? 'bg-amber-950/90 border border-amber-400 text-amber-300 font-bold shadow-[0_0_10px_rgba(251,191,36,0.4)]' 
               : 'text-gray-400 hover:text-white border border-transparent'
           }`}
-          title={isAutoSolarEngaged ? "Solar Auto Day/Night active (tracks astronomical sun position) — click to lock perpetual daylight" : "Lock map to constant daylight — click to engage Solar Auto Day/Night tracking"}
+          title={isAutoSolarEngaged ? "Day/Night Simulation active (tracks astronomical sun position) — click to lock daylight" : "Lock map to daylight — click to engage Day/Night Simulation"}
         >
           <Lightbulb className={`w-3.5 h-3.5 transition-colors ${isAutoSolarEngaged ? 'fill-amber-300 text-amber-300' : 'text-gray-400 group-hover:text-amber-200'}`} />
-          <span className="hidden xl:inline">{isAutoSolarEngaged ? (isLocalNight ? 'AUTO (NIGHT)' : 'AUTO (DAY)') : 'DAYLIGHT'}</span>
-          <span className="hidden sm:inline xl:hidden">{isAutoSolarEngaged ? (isLocalNight ? 'NIGHT' : 'DAY') : 'DAY'}</span>
+          <span className="hidden xl:inline">{isAutoSolarEngaged ? (isLocalNight ? 'SIM (NIGHT)' : 'SIM (DAY)') : 'DAYLIGHT'}</span>
+          <span className="hidden sm:inline xl:hidden">{isAutoSolarEngaged ? (isLocalNight ? 'SIM (NIGHT)' : 'SIM (DAY)') : 'DAY'}</span>
           <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            {isAutoSolarEngaged ? 'SOLAR AUTO DAY/NIGHT ACTIVE (CLICK FOR PERPETUAL DAYLIGHT)' : 'ENGAGE SOLAR AUTO DAY/NIGHT TRACKING'}
+            {isAutoSolarEngaged ? 'DAY/NIGHT SIMULATION ACTIVE (CLICK FOR DAYLIGHT)' : 'ENGAGE DAY/NIGHT SIMULATION'}
           </span>
         </button>
         <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
@@ -11816,6 +11844,15 @@ export default function SphinxMap() {
         }}
         onSelectEventForMap={(event: GlobalHazardEvent) => {
           setActiveGlobalHazardEvent(event);
+        }}
+      />
+      <AtmosphericRadarModal
+        isOpen={isAtmosphericRadarOpen}
+        onClose={() => setIsAtmosphericRadarOpen(false)}
+        onFlyToCoordinates={(coords: [number, number], zoom?: number) => {
+          if (mapRef.current) {
+            mapRef.current.flyTo({ center: coords, zoom: zoom || 10, duration: 2000 });
+          }
         }}
       />
       <EntityLinkGraphModal

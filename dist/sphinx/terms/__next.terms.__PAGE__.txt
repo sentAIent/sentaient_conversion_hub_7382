@@ -1,0 +1,29 @@
+1:"$Sreact.fragment"
+2:I[98500,["422","static/chunks/422-c5a7926f1904983b.js","7066","static/chunks/app/terms/page-ac824ca60bac46c5.js"],""]
+3:I[90209,["422","static/chunks/422-c5a7926f1904983b.js","7066","static/chunks/app/terms/page-ac824ca60bac46c5.js"],"default"]
+4:I[90484,[],"OutletBoundary"]
+5:"$Sreact.suspense"
+9:I[90484,[],"ViewportBoundary"]
+a:I[90484,[],"MetadataBoundary"]
+8:X
+14:X
+14:C
+0:{"buildId":"yQ-gfzF9GTigd8OW_HSqG","data":[{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"min-h-screen bg-[#050811] text-zinc-300 font-mono p-6 sm:p-12","children":["$","div",null,{"className":"max-w-3xl mx-auto bg-[#080d1a] border border-cyan-900/60 rounded-xl p-8 space-y-6","children":[["$","$L2",null,{"href":"/","className":"inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300","children":[["$","$L3",null,{"icon":{"name":"arrow-left","size":24,"node":[["path",{"d":"m12 19-7-7 7-7","key":"1l729n"}],["path",{"d":"M19 12H5","key":"x3x0zl"}]]},"className":"w-4 h-4"}]," Return to SPHINX Terminal"]}],["$","div",null,{"className":"flex items-center gap-3 text-cyan-400 border-b border-cyan-900/40 pb-4","children":[["$","$L3",null,{"icon":{"name":"file-text","size":24,"node":[["path",{"d":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z","key":"1oefj6"}],["path",{"d":"M14 2v5a1 1 0 0 0 1 1h5","key":"wfsgrz"}],["path",{"d":"M10 9H8","key":"b1mrlr"}],["path",{"d":"M16 13H8","key":"t4e002"}],["path",{"d":"M16 17H8","key":"z1uh3a"}]]},"className":"w-8 h-8 shrink-0"}],["$","div",null,{"children":[["$","h1",null,{"className":"text-xl font-bold tracking-wider text-white","children":"TERMS OF SERVICE & EULA"}],["$","p",null,{"className":"text-xs text-zinc-500","children":"Apple App Store Guideline 1.2 Compliant End User License Agreement"}]]}]]}],["$","section",null,{"className":"space-y-3 text-xs leading-relaxed","children":[["$","h2",null,{"className":"text-sm font-bold text-cyan-300 uppercase","children":"1. Zero Tolerance for Objectionable Content & Abuse"}],["$","p",null,{"children":"There is zero tolerance for objectionable content or abusive users. Users who submit abusive or harassing content or use tactical tools for unlawful surveillance will be permanently banned."}]]}],["$","section",null,{"className":"space-y-3 text-xs leading-relaxed","children":[["$","h2",null,{"className":"text-sm font-bold text-cyan-300 uppercase","children":"2. Tactical Navigation Disclaimer"}],["$","p",null,{"children":"SPHINX Tactical OS is a field decision-support tool. Operators must maintain secondary certified navigational tools (paper topographical maps and magnetic compass) during all critical missions."}]]}]]}]}],null,["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":"$@7","staleTime":"$8","varyParams":null},{"rsc":["$","$1","h",{"children":[null,["$","$L9",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#000000"}]]}],["$","div",null,{"hidden":true,"children":["$","$La",null,{"children":["$","$5",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Sphinx Tactical OSINT Hub"}],["$","meta","1",{"name":"description","content":"Global defense, geospatial intelligence, radar, celestial, and SIGINT situational awareness platform."}],["$","link","2",{"rel":"manifest","href":"/manifest.json"}],["$","meta","3",{"name":"format-detection","content":"telephone=no"}],["$","meta","4",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","5",{"name":"apple-mobile-web-app-title","content":"Sphinx OSINT"}],["$","meta","6",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","meta","7",{"property":"og:title","content":"SPHINX Tactical OS — Sovereign Geospatial Intelligence"}],["$","meta","8",{"property":"og:description","content":"Real-time 2D/3D defense cartography, live ADS-B flight hazards, FIRMS wildfires, and grid-down offline navigation."}],["$","meta","9",{"property":"og:url","content":"https://sentaient.com/sphinx/"}],["$","meta","10",{"property":"og:site_name","content":"SPHINX Tactical OS"}],["$","meta","11",{"property":"og:locale","content":"en_US"}],["$","meta","12",{"property":"og:image","content":"https://sentaient.com/sphinx/og-preview.png"}],["$","meta","13",{"property":"og:image:width","content":"1200"}],["$","meta","14",{"property":"og:image:height","content":"630"}],["$","meta","15",{"property":"og:type","content":"website"}],"$Lb","$Lc","$Ld","$Le","$Lf","$L10"]}]}]}],null]}],"isPartial":"$@11","staleTime":"$8","varyParams":null},{"rsc":"$L12","isPartial":"$@13","staleTime":"$8","varyParams":"$14"}],"isUpgradeableISRFallback":false,"a":"$@15","rootVaryParams":null,"needsRuntimeRequest":"$@16"}
+17:I[86869,[],"IconMark"]
+18:I[57121,[],""]
+19:I[74581,[],""]
+6:null
+b:["$","meta","16",{"name":"twitter:card","content":"summary_large_image"}]
+c:["$","meta","17",{"name":"twitter:title","content":"SPHINX Tactical OS"}]
+d:["$","meta","18",{"name":"twitter:description","content":"Sovereign situational awareness, tactical radar, and civil preparedness system."}]
+e:["$","meta","19",{"name":"twitter:image","content":"https://sentaient.com/sphinx/og-preview.png"}]
+f:["$","link","20",{"rel":"icon","href":"/sphinx/favicon.ico?603d046c9a6fdfbb","type":"image/x-icon","sizes":"16x16"}]
+10:["$","$L17","21",{}]
+12:["$","$1","c",{"children":[null,["$","$L18",null,{"parallelRouterKey":"children","template":["$","$L19",null,{}]}]]}]
+16:true
+8:300
+8:C
+15:0
+11:"$undefined"
+13:"$undefined"
+7:"$undefined"

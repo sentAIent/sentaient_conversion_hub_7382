@@ -1,0 +1,36 @@
+1:"$Sreact.fragment"
+2:I[98500,["422","static/chunks/422-c5a7926f1904983b.js","9877","static/chunks/app/privacy/page-ac824ca60bac46c5.js"],""]
+3:I[90209,["422","static/chunks/422-c5a7926f1904983b.js","9877","static/chunks/app/privacy/page-ac824ca60bac46c5.js"],"default"]
+4:I[90484,[],"OutletBoundary"]
+5:"$Sreact.suspense"
+9:I[90484,[],"ViewportBoundary"]
+a:I[90484,[],"MetadataBoundary"]
+8:X
+1b:X
+1b:C
+0:{"buildId":"yQ-gfzF9GTigd8OW_HSqG","data":[{"rsc":["$","$1","c",{"children":[["$","div",null,{"className":"min-h-screen bg-[#050811] text-zinc-300 font-mono p-6 sm:p-12","children":["$","div",null,{"className":"max-w-3xl mx-auto bg-[#080d1a] border border-cyan-900/60 rounded-xl p-8 space-y-6","children":[["$","$L2",null,{"href":"/","className":"inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300","children":[["$","$L3",null,{"icon":{"name":"arrow-left","size":24,"node":[["path",{"d":"m12 19-7-7 7-7","key":"1l729n"}],["path",{"d":"M19 12H5","key":"x3x0zl"}]]},"className":"w-4 h-4"}]," Return to SPHINX Terminal"]}],["$","div",null,{"className":"flex items-center gap-3 text-cyan-400 border-b border-cyan-900/40 pb-4","children":[["$","$L3",null,{"icon":{"name":"shield-check","size":24,"node":[["path",{"d":"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z","key":"oel41y"}],["path",{"d":"m9 12 2 2 4-4","key":"dzmm74"}]]},"className":"w-8 h-8 shrink-0"}],["$","div",null,{"children":[["$","h1",null,{"className":"text-xl font-bold tracking-wider text-white","children":"SPHINX PRIVACY POLICY"}],["$","p",null,{"className":"text-xs text-zinc-500","children":"Effective Date: November 2026 • GDPR & CCPA Verified"}]]}]]}],["$","section",null,{"className":"space-y-3 text-xs leading-relaxed","children":[["$","h2",null,{"className":"text-sm font-bold text-cyan-300 uppercase","children":"1. Zero-Knowledge Architecture"}],["$","p",null,{"children":"SPHINX Tactical OS operates on a local-first philosophy. Your tactical markers, GPS tracklogs, and SAR search patterns are encrypted directly on your local device."}]]}],["$","section",null,{"className":"space-y-3 text-xs leading-relaxed","children":[["$","h2",null,{"className":"text-sm font-bold text-cyan-300 uppercase","children":"2. Third-Party AI Data Consent (Apple Guideline 5.1.2)"}],["$","p",null,{"children":"No prompt or geospatial query is transmitted to third-party AI inference providers (Google Gemini, Anthropic Claude) without explicit prior consent granted via the in-app consent dialog."}]]}],["$","section",null,{"className":"space-y-3 text-xs leading-relaxed","children":[["$","h2",null,{"className":"text-sm font-bold text-cyan-300 uppercase","children":"3. Data Portability & Deletion Rights"}],["$","p",null,{"children":["You may export your complete data records at any time directly in Settings via GDPR Article 20 export, or permanently expunge your account via our"," ",["$","$L2",null,{"href":"/delete-account","className":"text-red-400 hover:underline","children":"Account Deletion Portal"}],"."]}]]}]]}]}],null,["$","$L4",null,{"children":["$","$5",null,{"name":"Next.MetadataOutlet","children":"$@6"}]}]]}],"isPartial":"$@7","staleTime":"$8","varyParams":null},{"rsc":["$","$1","h",{"children":[null,["$","$L9",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#000000"}]]}],["$","div",null,{"hidden":true,"children":["$","$La",null,{"children":["$","$5",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Sphinx Tactical OSINT Hub"}],["$","meta","1",{"name":"description","content":"Global defense, geospatial intelligence, radar, celestial, and SIGINT situational awareness platform."}],["$","link","2",{"rel":"manifest","href":"/manifest.json"}],["$","meta","3",{"name":"format-detection","content":"telephone=no"}],["$","meta","4",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","5",{"name":"apple-mobile-web-app-title","content":"Sphinx OSINT"}],["$","meta","6",{"name":"apple-mobile-web-app-status-bar-style","content":"black-translucent"}],["$","meta","7",{"property":"og:title","content":"SPHINX Tactical OS — Sovereign Geospatial Intelligence"}],["$","meta","8",{"property":"og:description","content":"Real-time 2D/3D defense cartography, live ADS-B flight hazards, FIRMS wildfires, and grid-down offline navigation."}],"$Lb","$Lc","$Ld","$Le","$Lf","$L10","$L11","$L12","$L13","$L14","$L15","$L16","$L17"]}]}]}],null]}],"isPartial":"$@18","staleTime":"$8","varyParams":null},{"rsc":"$L19","isPartial":"$@1a","staleTime":"$8","varyParams":"$1b"}],"isUpgradeableISRFallback":false,"a":"$@1c","rootVaryParams":null,"needsRuntimeRequest":"$@1d"}
+1e:I[86869,[],"IconMark"]
+1f:I[57121,[],""]
+20:I[74581,[],""]
+6:null
+b:["$","meta","9",{"property":"og:url","content":"https://sentaient.com/sphinx/"}]
+c:["$","meta","10",{"property":"og:site_name","content":"SPHINX Tactical OS"}]
+d:["$","meta","11",{"property":"og:locale","content":"en_US"}]
+e:["$","meta","12",{"property":"og:image","content":"https://sentaient.com/sphinx/og-preview.png"}]
+f:["$","meta","13",{"property":"og:image:width","content":"1200"}]
+10:["$","meta","14",{"property":"og:image:height","content":"630"}]
+11:["$","meta","15",{"property":"og:type","content":"website"}]
+12:["$","meta","16",{"name":"twitter:card","content":"summary_large_image"}]
+13:["$","meta","17",{"name":"twitter:title","content":"SPHINX Tactical OS"}]
+14:["$","meta","18",{"name":"twitter:description","content":"Sovereign situational awareness, tactical radar, and civil preparedness system."}]
+15:["$","meta","19",{"name":"twitter:image","content":"https://sentaient.com/sphinx/og-preview.png"}]
+16:["$","link","20",{"rel":"icon","href":"/sphinx/favicon.ico?603d046c9a6fdfbb","type":"image/x-icon","sizes":"16x16"}]
+17:["$","$L1e","21",{}]
+19:["$","$1","c",{"children":[null,["$","$L1f",null,{"parallelRouterKey":"children","template":["$","$L20",null,{}]}]]}]
+1d:true
+8:300
+8:C
+1c:0
+18:"$undefined"
+1a:"$undefined"
+7:"$undefined"
