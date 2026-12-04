@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   const players: PlayerReconciliation[] = [
     { id: '1', name: 'Josh Allen', position: 'QB', team: 'BUF', projectedPoints: 24.8, actualPoints: 26.2, projectedTDProb: 0.82, actualTDScored: 1, delta: 1.4, absDelta: 1.4, sqDelta: 1.96 },
     { id: '2', name: 'Patrick Mahomes', position: 'QB', team: 'KC', projectedPoints: 23.4, actualPoints: 21.8, projectedTDProb: 0.76, actualTDScored: 1, delta: -1.6, absDelta: 1.6, sqDelta: 2.56 },
-    { id: '3', name: 'Sam Darnold', position: 'SEA', team: 'SEA', projectedPoints: 17.6, actualPoints: 19.4, projectedTDProb: 0.54, actualTDScored: 1, delta: 1.8, absDelta: 1.8, sqDelta: 3.24 },
+    { id: '3', name: 'Sam Darnold', position: 'QB', team: 'SEA', projectedPoints: 17.6, actualPoints: 19.4, projectedTDProb: 0.54, actualTDScored: 1, delta: 1.8, absDelta: 1.8, sqDelta: 3.24 },
     { id: '4', name: 'Bijan Robinson', position: 'RB', team: 'ATL', projectedPoints: 19.5, actualPoints: 22.1, projectedTDProb: 0.72, actualTDScored: 1, delta: 2.6, absDelta: 2.6, sqDelta: 6.76 },
     { id: '5', name: 'Breece Hall', position: 'RB', team: 'NYJ', projectedPoints: 18.9, actualPoints: 17.5, projectedTDProb: 0.68, actualTDScored: 0, delta: -1.4, absDelta: 1.4, sqDelta: 1.96 },
     { id: '6', name: 'Jahmyr Gibbs', position: 'RB', team: 'DET', projectedPoints: 18.2, actualPoints: 20.4, projectedTDProb: 0.65, actualTDScored: 1, delta: 2.2, absDelta: 2.2, sqDelta: 4.84 },

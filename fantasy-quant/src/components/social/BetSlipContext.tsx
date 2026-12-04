@@ -3,9 +3,9 @@
 import { createContext, useContext, useState, ReactNode } from 'react'
 
 export type BetTarget = {
-  targetId: string;
+  targetId?: string;
   targetName: string; // e.g. "Patrick Mahomes" or "KC Chiefs"
-  betType: 'player_prop' | 'game_spread' | 'game_moneyline' | 'game_total';
+  betType?: 'player_prop' | 'game_spread' | 'game_moneyline' | 'game_total';
   market: string; // e.g. "passing_yds", "spread"
   line: number | null; 
   selection: string; // e.g. "OVER", "UNDER", "HOME", "AWAY"

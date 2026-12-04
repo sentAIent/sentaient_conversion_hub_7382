@@ -28,9 +28,9 @@ export async function GET(req: Request) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Require Pro or Elite tier for Prop Betting Correlation
+  // Require Pro, Elite, Max, or Admin tier for Prop Betting Correlation
   const { data: user } = await supabase.from("users").select("subscription_tier").eq("id", session.user.id).single();
-  if (!["pro", "elite", "admin"].includes(user?.subscription_tier || "")) {
+  if (!["pro", "elite", "max", "admin"].includes(user?.subscription_tier || "")) {
     return NextResponse.json({ error: "Pro tier required for Prop Bet Correlator" }, { status: 403 });
   }
 

@@ -329,3 +329,99 @@ test('E2E Flow 9: Analytics Persistence, Monte Carlo Math, Zero Browser Alerts, 
     'Monte Carlo engine must export runPlayByPlayMonteCarlo and distributionBins'
   );
 });
+
+test('E2E Flow 10: Admin Auth, Zero sk_test_123 Fallbacks, Live Pickem Props, Strict TS & Rate Limiter', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  function walk(dir, out = []) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, out);
+      else out.push(full);
+    }
+    return out;
+  }
+
+  // 1. Admin auth helper exists with timingSafeEqual and requireAdminSession
+  const adminAuthPath = path.join(rootDir, 'src/lib/security/adminAuth.ts');
+  assert.ok(fs.existsSync(adminAuthPath), 'adminAuth.ts helper must exist');
+  const adminAuthTxt = fs.readFileSync(adminAuthPath, 'utf8');
+  assert.ok(
+    adminAuthTxt.includes('requireAdminSession') && adminAuthTxt.includes('timingSafeEqual'),
+    'adminAuth.ts must export requireAdminSession using timingSafeEqual'
+  );
+
+  // 2. All 5 protected admin/mock routes enforce requireAdminSession, and mock routes block production
+  const protectedRoutes = [
+    'src/app/api/admin/users/route.ts',
+    'src/app/api/admin/methodologies/route.ts',
+    'src/app/api/admin/gameday-simulator/route.ts',
+    'src/app/api/webhooks/mock/route.ts',
+    'src/app/api/ingest/mock/route.ts',
+  ];
+  for (const relPath of protectedRoutes) {
+    const content = fs.readFileSync(path.join(rootDir, relPath), 'utf8');
+    assert.ok(content.includes('requireAdminSession'), `${relPath} must call requireAdminSession`);
+  }
+  for (const mockRel of ['src/app/api/webhooks/mock/route.ts', 'src/app/api/ingest/mock/route.ts']) {
+    const content = fs.readFileSync(path.join(rootDir, mockRel), 'utf8');
+    assert.ok(
+      content.includes("process.env.NODE_ENV === 'production'"),
+      `${mockRel} must disable execution in production`
+    );
+  }
+
+  // 3. /api/props supports max tier alongside pro, elite, admin
+  const propsRouteTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/props/route.ts'), 'utf8');
+  assert.ok(propsRouteTxt.includes('"max"'), '/api/props must include "max" subscription tier');
+
+  // 4. Lazy Stripe helper exists and no file under src/ instantiates new Stripe(..., 'sk_test_123')
+  const stripeHelperPath = path.join(rootDir, 'src/lib/billing/stripeClient.ts');
+  assert.ok(fs.existsSync(stripeHelperPath), 'stripeClient.ts helper must exist');
+  const stripeHelperTxt = fs.readFileSync(stripeHelperPath, 'utf8');
+  assert.ok(stripeHelperTxt.includes('getStripeClient'), 'stripeClient.ts must export getStripeClient');
+
+  const srcFiles = walk(path.join(rootDir, 'src')).filter((f) => /\.(ts|tsx|js|jsx)$/.test(f));
+  for (const file of srcFiles) {
+    const rel = path.relative(rootDir, file);
+    const content = fs.readFileSync(file, 'utf8');
+    if (rel !== 'src/lib/billing/stripeClient.ts') {
+      assert.ok(
+        !content.includes('sk_test_123'),
+        `Zero hardcoded sk_test_123 allowed outside stripeClient.ts guard (found in ${rel})`
+      );
+    }
+    assert.ok(
+      !content.includes('mockPickemProps'),
+      `Zero mockPickemProps references allowed under src/ (found in ${rel})`
+    );
+  }
+
+  // 5. Pickem UI fetches live props from /api/pickem-optimizer
+  const pickemPageTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/paper-trading/pickem/page.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    pickemPageTxt.includes('/api/pickem-optimizer'),
+    'Pickem page must fetch live props from /api/pickem-optimizer'
+  );
+
+  // 6. Proxy has in-memory rate-limiter fallback returning 429 + X-RateLimit-Limit
+  const proxyTxt = fs.readFileSync(path.join(rootDir, 'src/proxy.ts'), 'utf8');
+  assert.ok(
+    proxyTxt.includes('checkInMemoryRateLimit') &&
+      proxyTxt.includes('429') &&
+      proxyTxt.includes('X-RateLimit-Limit'),
+    'src/proxy.ts must enforce in-memory fallback rate limiting for /api/ routes'
+  );
+
+  // 7. Strict TypeScript builds enabled in next.config.ts
+  const nextConfigTxt = fs.readFileSync(path.join(rootDir, 'next.config.ts'), 'utf8');
+  assert.ok(
+    !nextConfigTxt.includes('ignoreBuildErrors'),
+    'next.config.ts must not suppress TypeScript build errors'
+  );
+});

@@ -195,7 +195,7 @@ export const ScenarioEngine: React.FC = () => {
           // Execute against AlaSQL
           // Because LLM might generate query with lowercase/uppercase mismatches or markdown
           const res = alasql(sql);
-          setResults(res || []);
+          setResults(Array.isArray(res) ? res : []);
       }
       
       setStatus('Complete');

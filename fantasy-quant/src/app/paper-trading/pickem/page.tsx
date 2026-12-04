@@ -5,13 +5,14 @@ import {
   ShieldAlert, ShieldCheck, MapPin, Landmark, UserCheck, Play, 
   TrendingUp, CreditCard, RefreshCw, Send, CheckCircle2, Ticket, ChevronRight
 } from '@/components/icons';
-import { PickemProp, PickemLeg, PickemEntry, RealMoneyAccount, mockPickemProps, ILLEGAL_STATES } from '@/types/models';
+import { PickemProp, PickemLeg, PickemEntry, RealMoneyAccount, ILLEGAL_STATES } from '@/types/models';
 import { useToast } from '@/components/common/ToastProvider';
 
 export default function PickemPage() {
   const { showToast } = useToast();
   const [account, setAccount] = useState<RealMoneyAccount | null>(null);
   const [entries, setEntries] = useState<PickemEntry[]>([]);
+  const [propsBoard, setPropsBoard] = useState<PickemProp[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Selections slip state
@@ -44,6 +45,34 @@ export default function PickemPage() {
       const entriesJson = await entriesRes.json();
       if (entriesJson.success && entriesJson.data) {
         setEntries(entriesJson.data);
+      }
+
+      const propsRes = await fetch('/api/pickem-optimizer?platform=underdog&legs=3');
+      const propsJson = await propsRes.json();
+      const rawLegs = propsJson?.slip?.legs ?? propsJson?.availableLegs ?? [];
+      if (Array.isArray(rawLegs)) {
+        const statLabels: Record<string, string> = {
+          pass_yds: 'Passing Yards',
+          rush_yds: 'Rushing Yards',
+          rec_yds: 'Receiving Yards',
+          pass_tds: 'Passing TDs',
+          rec_receptions: 'Receptions',
+        };
+        setPropsBoard(
+          rawLegs.map((leg: any) => ({
+            id: leg.id,
+            playerName: leg.player,
+            position:
+              leg.statCategory === 'pass_yds' || leg.statCategory === 'pass_tds'
+                ? 'QB'
+                : leg.statCategory === 'rush_yds'
+                  ? 'RB'
+                  : 'WR',
+            team: leg.team,
+            propType: statLabels[leg.statCategory] || leg.statCategory,
+            line: leg.targetLine,
+          }))
+        );
       }
     } catch (err) {
       console.error(err);
@@ -396,38 +425,43 @@ export default function PickemPage() {
               </h3>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {mockPickemProps.map((prop) => {
-                  const legSelected = slipLegs.find(l => l.playerId === prop.id);
-                  const isOver = legSelected?.selection === 'OVER';
-                  const isUnder = legSelected?.selection === 'UNDER';
+                {propsBoard.length === 0 ? (
+                  <div className="col-span-full bg-gray-900 border border-gray-850 p-6 rounded-2xl text-center text-sm text-gray-400">
+                    No active prop lines available right now. Refresh closer to kickoff.
+                  </div>
+                ) : (
+                  propsBoard.map((prop) => {
+                    const legSelected = slipLegs.find(l => l.playerId === prop.id);
+                    const isOver = legSelected?.selection === 'OVER';
+                    const isUnder = legSelected?.selection === 'UNDER';
 
-                  return (
-                    <div key={prop.id} className="bg-gray-900 border border-gray-850 p-4 rounded-2xl flex items-center justify-between">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-sm">{prop.playerName}</span>
-                          <span className="text-[9px] text-gray-500 uppercase">{prop.position} • {prop.team}</span>
+                    return (
+                      <div key={prop.id} className="bg-gray-900 border border-gray-850 p-4 rounded-2xl flex items-center justify-between">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-white text-sm">{prop.playerName}</span>
+                            <span className="text-[9px] text-gray-500 uppercase">{prop.position} • {prop.team}</span>
+                          </div>
+                          <div className="text-xs text-gray-400">
+                            {prop.propType}: <strong className="text-white font-mono">{prop.line}</strong>
+                          </div>
                         </div>
-                        <div className="text-xs text-gray-400">
-                          {prop.propType}: <strong className="text-white font-mono">{prop.line}</strong>
-                        </div>
-                      </div>
 
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => selectProp(prop, 'OVER')}
-                          disabled={isGeoBlocked}
-                          className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
-                            isOver 
-                              ? 'bg-green-600 text-white shadow-[0_0_10px_rgba(34,197,94,0.2)]' 
-                              : 'bg-gray-950 border border-gray-800 text-green-400 hover:bg-green-950/20'
-                          }`}
-                        >
-                          OVER
-                        </button>
-                        <button
-                          onClick={() => selectProp(prop, 'UNDER')}
-                          disabled={isGeoBlocked}
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => selectProp(prop, 'OVER')}
+                            disabled={isGeoBlocked}
+                            className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
+                              isOver 
+                                ? 'bg-green-600 text-white shadow-[0_0_10px_rgba(34,197,94,0.2)]' 
+                                : 'bg-gray-950 border border-gray-800 text-green-400 hover:bg-green-950/20'
+                            }`}
+                          >
+                            OVER
+                          </button>
+                          <button
+                            onClick={() => selectProp(prop, 'UNDER')}
+                            disabled={isGeoBlocked}
                           className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
                             isUnder 
                               ? 'bg-red-600 text-white shadow-[0_0_10px_rgba(239,68,68,0.2)]' 
@@ -439,7 +473,7 @@ export default function PickemPage() {
                       </div>
                     </div>
                   );
-                })}
+                }))}
               </div>
             </div>
 
@@ -546,7 +580,7 @@ export default function PickemPage() {
                     </div>
 
                     <div className="space-y-1">
-                      {entry.legs.map((leg) => (
+                      {entry.legs.map((leg: any) => (
                         <div key={leg.playerId} className="flex justify-between items-center text-[10px]">
                           <span className="text-gray-400">{leg.playerName} ({leg.propType})</span>
                           <span className="font-mono text-white font-bold">{leg.selection} {leg.line}</span>

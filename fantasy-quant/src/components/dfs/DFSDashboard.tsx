@@ -38,6 +38,7 @@ export type DFSPlayer = {
   player_vegas_props?: { prop_type: string; line: number; over_odds: number; under_odds: number }[];
   injury_status?: string;
   play_probability?: number;
+  ceiling_pts?: number;
   player_signals?: { signal_type: 'POSITIVE' | 'NEGATIVE', description: string }[];
   projections_breakdown?: Record<string, number>;
 };
@@ -654,7 +655,7 @@ function DFSDashboardContent() {
              (p.players?.position === slots[i] || (slots[i] === 'FLEX' && ['RB','WR','TE'].includes(p.players?.position || ''))) &&
              p.salary <= budgetLeft - (newLineup.filter((_, idx) => !lockedSlots.includes(idx) && idx !== i).reduce((sum, p) => sum + (p ? p.salary : 0), 0)) &&
              // High variance check: ceiling is at least 30% higher than median
-             (p.ceiling_pts / p.projected_pts >= 1.3) &&
+             ((p.ceiling_pts ?? p.projected_pts * 1.25) / p.projected_pts >= 1.3) &&
              parseFloat((p.projected_ownership * 100).toFixed(1)) < 10 // extremely contrarian
           );
         } else {

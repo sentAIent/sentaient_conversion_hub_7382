@@ -12,7 +12,8 @@ interface DraftPlayer {
   player_adp: { adp: number; format: string }[];
 }
 
-export default function DraftBoard() {
+export default function DraftBoard({ livePicks }: { livePicks?: any } = {}) {
+  void livePicks;
   return (
     <ErrorBoundary fallbackMessage="Failed to load Draft Board module.">
       <DraftBoardContent />

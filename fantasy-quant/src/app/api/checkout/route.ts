@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server'
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-
-// Initialize Stripe (use empty string if key not set, to avoid crashing at build time)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_123', {
-  apiVersion: '2023-10-16' as any,
-})
+import { getStripeClient } from '@/lib/billing/stripeClient'
 
 export async function POST(request: Request) {
   try {
@@ -35,8 +31,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Price ID is required' }, { status: 400 })
     }
 
-    if (!process.env.STRIPE_SECRET_KEY) {
-       return NextResponse.json({ error: 'Stripe is not configured. Missing STRIPE_SECRET_KEY in environment.' }, { status: 500 })
+    const stripe = getStripeClient()
+    if (!stripe) {
+      return NextResponse.json({ error: 'Stripe is not configured. Missing STRIPE_SECRET_KEY in environment.' }, { status: 503 })
     }
 
     // Get base URL for success/cancel redirects

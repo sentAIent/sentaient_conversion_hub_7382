@@ -1,3 +1,4 @@
+/api/analytics /.netlify/functions/analytics-ingest 200
 /icebreaker https://sentaient-icebreaker-857.netlify.app/ 200!
 /icebreaker/* https://sentaient-icebreaker-857.netlify.app/:splat 200!
 /icebusiness https://sentaient-icebusiness-hub.netlify.app/ 200!

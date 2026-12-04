@@ -10,15 +10,21 @@ import analytics from '../../services/ComprehensiveAnalytics';
 
 export default function AdminAnalyticsDashboard() {
   const [data, setData] = useState(() => analytics.getAllAnalyticsData());
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'worlds' | 'apps' | 'errors' | 'feedback' | 'email'
+  const [dataSource, setDataSource] = useState('local');
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'audience' | 'worlds' | 'apps' | 'errors' | 'feedback' | 'email'
   const [recipientEmail, setRecipientEmail] = useState('bleonard@sentaient.com');
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [sendResult, setSendResult] = useState(null);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
 
-  const refreshData = () => {
+  const refreshData = async () => {
     setData(analytics.getAllAnalyticsData());
     setLastRefreshed(new Date());
+    const remote = await analytics.fetchRemoteAnalyticsData();
+    if (remote) {
+      setData(remote);
+      setDataSource(remote.dataSource || 'local');
+    }
   };
 
   useEffect(() => {
@@ -91,10 +97,14 @@ export default function AdminAnalyticsDashboard() {
             <Activity className="w-4 h-4 animate-pulse" />
             <span>sentAIent Telemetry OS // Admin Analytics</span>
           </div>
-          <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
+          <h1 className="text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
             <span>Executive Performance Dashboard</span>
-            <span className="text-xs font-mono font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-              LIVE TELEMETRY
+            <span className={`text-xs font-mono font-medium px-2.5 py-0.5 rounded-full border ${
+              dataSource === 'supabase'
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+            }`}>
+              {dataSource === 'supabase' ? 'LIVE MULTI-VISITOR (SUPABASE)' : 'LOCAL BROWSER PREVIEW'}
             </span>
           </h1>
         </div>

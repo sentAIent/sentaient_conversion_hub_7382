@@ -1,12 +1,23 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-// This uses service role because webhooks don't have user sessions attached to the request
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+import { getServiceSupabase } from '@/lib/supabase/serviceClient';
+import { requireAdminSession } from '@/lib/security/adminAuth';
 
 export async function POST(request: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { error: 'Mock webhook endpoint is disabled in production' },
+      { status: 403 }
+    );
+  }
+
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
+  const supabaseAdmin = getServiceSupabase();
+  if (!supabaseAdmin) {
+    return NextResponse.json({ error: 'Database client unavailable' }, { status: 503 });
+  }
+
   try {
     const body = await request.json();
     const { user_id, tier } = body;

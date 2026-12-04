@@ -33,6 +33,15 @@ const AnalyticsTracker = () => {
         // Update document title for SEO
         const title = SEO_MAP[location.pathname] || 'sentAIent | Autonomous AI Solutions';
         document.title = title;
+
+        // Explicit GA4 SPA route event
+        if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+            window.gtag('event', 'page_view', {
+                page_path: location.pathname + location.search,
+                page_title: title,
+                page_location: window.location.href
+            });
+        }
         
         return () => {
             analytics.endAppDwell();

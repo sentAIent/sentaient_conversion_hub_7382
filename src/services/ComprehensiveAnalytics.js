@@ -43,7 +43,8 @@ class ComprehensiveAnalytics {
     
     // Rage click tracking (detects user frustration)
     this.clickHistory = [];
-    
+    this._lastServerSync = 0;
+
     this._initSessionRecord();
     this._setupGlobalListeners();
     this._startHeartbeat();
@@ -115,6 +116,9 @@ class ComprehensiveAnalytics {
       engagementScore: 50 // baseline
     };
     this._updateSessionInStore(session);
+    if (typeof window !== 'undefined') {
+      setTimeout(() => this._syncSessionToServer(true), 1500);
+    }
   }
 
   _collectAudienceSignals() {
@@ -284,6 +288,7 @@ class ComprehensiveAnalytics {
         session.lastSeen = now;
         session.engagementScore = this._computeEngagementScore(session);
         this._updateSessionInStore(session);
+        this._syncSessionToServer(false);
       }
     }
   }
@@ -323,7 +328,8 @@ class ComprehensiveAnalytics {
     
     this._recordWorldDuration(worldName, durationSec);
     this._addBreadcrumb('exit_world', { world: worldName, durationSec });
-    
+    this._syncSessionToServer(false);
+
     this.currentWorld = null;
     this.worldStartTime = null;
   }
@@ -373,7 +379,8 @@ class ComprehensiveAnalytics {
     
     this._recordAppDuration(appName, durationSec);
     this._addBreadcrumb('exit_app', { app: appName, durationSec });
-    
+    this._syncSessionToServer(false);
+
     this.currentApp = null;
     this.appStartTime = null;
   }
@@ -471,7 +478,7 @@ class ComprehensiveAnalytics {
       localStorage.setItem(STORAGE_KEYS.ERRORS, JSON.stringify(errors));
 
       // Attempt to send to Netlify ingest endpoint asynchronously
-      this._postToEndpoint('/api/analytics', { type: 'error_incident', payload: errorEntry });
+      this._postToEndpoint('/.netlify/functions/analytics-ingest', { type: 'error_incident', payload: errorEntry });
     } catch (e) {
       console.warn('[Analytics] Failed to track error incident', e);
     }
@@ -499,7 +506,7 @@ class ComprehensiveAnalytics {
       localStorage.setItem(STORAGE_KEYS.FEEDBACK, JSON.stringify(allFeedback));
 
       this._addBreadcrumb('submitted_feedback', { rating, liked, suggestions });
-      this._postToEndpoint('/api/analytics', { type: 'user_feedback', payload: feedbackEntry });
+      this._postToEndpoint('/.netlify/functions/analytics-ingest', { type: 'user_feedback', payload: feedbackEntry });
       
       return { success: true, entry: feedbackEntry };
     } catch (e) {
@@ -545,6 +552,7 @@ class ComprehensiveAnalytics {
       this._recordAppDuration(this.currentApp, dur);
       this.appStartTime = Date.now();
     }
+    this._syncSessionToServer(true, true);
   }
 
   // --- Storage & Sync Utilities ---
@@ -573,17 +581,36 @@ class ComprehensiveAnalytics {
     }
   }
 
-  _postToEndpoint(url, data) {
+  _isLocalDev() {
+    return (
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    );
+  }
+
+  _syncSessionToServer(force = false, useBeacon = false) {
+    if (this._isLocalDev()) return;
+    const now = Date.now();
+    if (!force && now - (this._lastServerSync || 0) < 25000) return;
+    const session = this.getCurrentSession();
+    if (!session) return;
+    this._lastServerSync = now;
+    this._postToEndpoint('/.netlify/functions/analytics-ingest', { type: 'session_sync', payload: session }, useBeacon);
+  }
+
+  _postToEndpoint(url, data, useBeacon = false) {
     if (typeof fetch === 'undefined') return;
-    // In local dev, skip network POST to avoid noisy 404s when Netlify functions aren't running locally
-    if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      return;
-    }
+    if (this._isLocalDev()) return;
     try {
+      const bodyStr = JSON.stringify(data);
+      if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([bodyStr], { type: 'application/json' });
+        if (navigator.sendBeacon(url, blob)) return;
+      }
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: bodyStr,
         keepalive: true
       }).catch(() => {
         // Silently catch endpoint unavailability
@@ -638,6 +665,7 @@ class ComprehensiveAnalytics {
     });
     this._recomputeIntent(session);
     this._updateSessionInStore(session);
+    this._syncSessionToServer(true);
   }
 
   trackIntent(eventName, metadata = {}) {
@@ -650,6 +678,42 @@ class ComprehensiveAnalytics {
     this._recomputeIntent(session);
     this._updateSessionInStore(session);
     this._addBreadcrumb('intent', { eventName, ...metadata });
+    this._syncSessionToServer(true);
+    this._postToEndpoint('/.netlify/functions/analytics-ingest', {
+      type: 'intent_event',
+      payload: {
+        sessionId: this.sessionId,
+        visitorId: this.visitorId,
+        appName: metadata?.appId || this.currentApp || this.currentWorld || 'Global',
+        path,
+        eventName,
+        metadata,
+        intentScore: session.behavioral.intentScore,
+        intentTier: session.behavioral.intentTier,
+        inferredPersona: session.behavioral.inferredPersona,
+      },
+    });
+  }
+
+  async fetchRemoteAnalyticsData() {
+    const localData = this.getAllAnalyticsData();
+    if (typeof fetch === 'undefined' || this._isLocalDev()) {
+      return { ...localData, dataSource: 'local' };
+    }
+    try {
+      const res = await fetch('/.netlify/functions/analytics-ingest', { method: 'GET' });
+      if (!res.ok) return { ...localData, dataSource: 'local' };
+      const remote = await res.json();
+      if (remote && remote.source === 'supabase' && Array.isArray(remote.sessions) && remote.sessions.length > 0) {
+        return {
+          ...localData,
+          ...remote,
+          settings: localData.settings,
+          dataSource: 'supabase',
+        };
+      }
+    } catch {}
+    return { ...localData, dataSource: 'local' };
   }
 
   // --- Data Getter for Admin Dashboard ---
