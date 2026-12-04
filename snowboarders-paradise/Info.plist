@@ -36,6 +36,8 @@
 	<string>Used to select custom deck art and profile avatar graphics.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Used for realistic board tilt and carving dynamics using native device gyroscope and accelerometer sensors.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Elevate does not track you across third-party apps or websites without explicit opt-in consent.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>SplashScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

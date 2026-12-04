@@ -194,32 +194,32 @@ window.resetGalaxySettings = function() {
 
         // Resilient audio button proxies ensuring immediate reactivity
         window.applyPreset = window.applyPreset || function(presetKey, btn) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (m.applyPreset) m.applyPreset(presetKey, btn);
             }).catch(e => console.error('[Proxy] applyPreset error:', e));
         };
         window.applyComboPreset = window.applyComboPreset || function(comboId, btn) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (m.applyComboPreset) m.applyComboPreset(comboId, btn);
             }).catch(e => console.error('[Proxy] applyComboPreset error:', e));
         };
         window.handlePlayClick = window.handlePlayClick || function(btn) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (m.handlePlayClick) m.handlePlayClick(btn);
             }).catch(e => console.error('[Proxy] handlePlayClick error:', e));
         };
         window.handleHyperGammaClick = window.handleHyperGammaClick || function(btn) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (m.handleHyperGammaClick) m.handleHyperGammaClick(btn);
             }).catch(e => console.error('[Proxy] handleHyperGammaClick error:', e));
         };
         window.startSweepPreset = window.startSweepPreset || function(key) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (m.startSweepPreset) m.startSweepPreset(key);
             }).catch(e => console.error('[Proxy] startSweepPreset error:', e));
         };
         window.stopSweep = window.stopSweep || function() {
-            import('/assets/engine-CsCGj4Jz.js').then(m => {
+            import('/assets/engine-Mtt40YnO.js').then(m => {
                 if (m.stopSweep) m.stopSweep();
             }).catch(e => console.error('[Proxy] stopSweep error:', e));
         };
@@ -236,41 +236,110 @@ window.resetGalaxySettings = function() {
             }).catch(e => console.error('[Proxy] triggerDjSound error:', e));
         };
         window.showInfoModal = window.showInfoModal || function(key) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.showInfoModal) window.showInfoModal(key);
             }).catch(e => console.error('[Proxy] showInfoModal error:', e));
         };
         window.saveCurrentScenePrompt = window.saveCurrentScenePrompt || function() {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.saveCurrentScenePrompt) window.saveCurrentScenePrompt();
             }).catch(e => console.error('[Proxy] saveCurrentScenePrompt error:', e));
         };
         window.favoriteActiveBeat = window.favoriteActiveBeat || function() {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.favoriteActiveBeat) window.favoriteActiveBeat();
             }).catch(e => console.error('[Proxy] favoriteActiveBeat error:', e));
         };
         window.favoriteCurrentCymatics = window.favoriteCurrentCymatics || function(classId) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.favoriteCurrentCymatics) window.favoriteCurrentCymatics(classId);
             }).catch(e => console.error('[Proxy] favoriteCurrentCymatics error:', e));
         };
         window.filterFavorites = window.filterFavorites || function(cat) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.filterFavorites) window.filterFavorites(cat);
             }).catch(e => console.error('[Proxy] filterFavorites error:', e));
         };
         window.saveActiveColorFavorite = window.saveActiveColorFavorite || function(color) {
-            import('/assets/controls_v3-BhYQcrum.js').then(m => {
+            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
                 if (window.saveActiveColorFavorite) window.saveActiveColorFavorite(color);
             }).catch(e => console.error('[Proxy] saveActiveColorFavorite error:', e));
         };
 
     </script>
-<title>MindWave - Binaural Beats Studio</title>
+<title>MindWave - Clinical Neuro-Acoustic Binaural Beats Studio</title>
+<meta name="description" content="MindWave is an advanced, clinically-informed neural entrainment and psychoacoustic sound therapy workstation featuring real-time EEG synchronization, isochronic tones, and ambient synthesis." />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="MindWave" />
+<meta property="og:title" content="MindWave — Clinical Neuro-Acoustic Binaural Beats Studio" />
+<meta property="og:description" content="Precision audio-neurological entrainment, EEG biometric feedback, and peer-reviewed acoustic protocols." />
+<meta property="og:url" content="https://mindwave.sentaient.com" />
+<meta property="og:image" content="https://mindwave.sentaient.com/binaural-assets/icons/icon-512x512.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="MindWave — Neuro-Acoustic Studio" />
+<meta name="twitter:description" content="Clinical psychoacoustics, real-time EEG brainwave entrainment, and isochronic audio architecture." />
+<meta name="twitter:image" content="https://mindwave.sentaient.com/binaural-assets/icons/icon-512x512.png" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "MindWave",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "iOS, Android, Web",
+      "offers": {
+        "@type": "Offer",
+        "price": "0.00",
+        "priceCurrency": "USD"
+      },
+      "description": "Evidence-informed neuro-acoustic workstation and psychoacoustic sound therapy application.",
+      "featureList": "Binaural entrainment, Isochronic pulses, EEG biometric feedback, Offline IndexedDB storage"
+    },
+    {
+      "@type": "MedicalWebPage",
+      "name": "MindWave Neuro-Acoustic Protocols",
+      "aspect": "Overview",
+      "medicalAudience": "Patient, Clinician",
+      "citation": [
+        "https://doi.org/10.1038/scientificamerican1073-94",
+        "https://doi.org/10.3389/fnhum.2015.00528"
+      ],
+      "disclaimer": "MindWave is an evidence-informed wellness application and does not provide medical diagnosis, treatment, or clinical intervention. Consult a qualified physician for health concerns."
+    },
+    {
+      "@type": "Organization",
+      "name": "MindWave Neuro-Acoustics",
+      "url": "https://mindwave.sentaient.com",
+      "logo": "https://mindwave.sentaient.com/binaural-assets/icons/icon-512x512.png"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How does binaural entrainment work?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Binaural beats present slightly different frequencies to each ear through stereo headphones. The superior olivary complex in the brainstem calculates the phase difference, generating an internal perceived beat frequency that synchronizes cortical brainwave rhythms."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What frequency is best for ADHD and deep focus?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "40Hz Gamma frequency entrainment has been shown in clinical literature (Lane et al. 1998) to enhance target detection speed, sensory binding, and sustained executive attention."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <!-- Compiled Tailwind utilities instead of CDN (300KB+ → ~20KB) -->
 <!-- Preload critical resources -->
-<link href="/assets/main_vFINAL-C6XlPuqf.js" rel="modulepreload"/>
+<link href="/assets/main_vFINAL-BCCHq1Mu.js" rel="modulepreload"/>
 <!-- Visualizer modulepreload removed to unblock critical path -->
 <!-- AUDIO VISUALIZER SCRIPTS -->
 <!-- ========================================== -->
@@ -439,10 +508,10 @@ window.resetGalaxySettings = function() {
         }
     </script>
 <!-- Firebase SDKs removed to prevent blocking. Logic is in js/services/firebase.js -->
-  <script type="module" crossorigin src="/assets/mindwave-Dw6TEbAv.js"></script>
+  <script type="module" crossorigin src="/assets/mindwave-BdMTGdff.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-CS1eXPs2.js">
-  <link rel="modulepreload" crossorigin href="/assets/bootloader-BnVrjc3r.js">
-  <link rel="modulepreload" crossorigin href="/assets/main_vFINAL-THGfgjvU.js">
+  <link rel="modulepreload" crossorigin href="/assets/bootloader-DtCTHSRF.js">
+  <link rel="modulepreload" crossorigin href="/assets/main_vFINAL-WuvkjC1L.js">
   <link rel="stylesheet" crossorigin href="/assets/bootloader-D8gydro4.css">
   <link rel="stylesheet" crossorigin href="/assets/main_vFINAL-BKp4VZKv.css">
 <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
@@ -464,8 +533,8 @@ window.resetGalaxySettings = function() {
 <canvas class="fixed inset-0 w-full h-full pointer-events-none z-0 hidden mix-blend-screen opacity-70" id="matrixCanvas"></canvas>
 <!-- IMMERSIVE OVERLAY CONTAINER -->
 <!-- FIX: relative positioning allows natural scrolling -->
-<div class="relative w-full min-h-screen z-10 flex flex-col pointer-events-none" id="appOverlay">
-<header class="fixed top-0 left-0 right-0 z-[100] p-2 pointer-events-none flex justify-center">
+<main class="relative w-full min-h-screen z-10 flex flex-col pointer-events-none" id="appOverlay" role="main" aria-label="MindWave Neuro-Acoustic Workstation">
+<header class="fixed top-0 left-0 right-0 z-[100] p-2 pointer-events-none flex justify-center" role="banner">
 <a href="/" class="absolute left-4 top-4 pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 hover:border-[var(--accent)] text-white/70 hover:text-white transition-all text-xs font-mono tracking-wider shadow-lg backdrop-blur-md no-underline" title="Return to SentAIent Hub">
   <span class="text-sm leading-none">←</span>
   <span class="font-bold text-[11px]">HUB</span>
@@ -509,7 +578,7 @@ window.resetGalaxySettings = function() {
 <line x1="8" y1="23" x2="16" y2="23"></line>
 </svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group hidden sm:block" id="bioBtn" style="color: var(--accent);" title="Connect Wearable">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="bioBtn" style="color: var(--accent);" title="Wearable Biometrics & Heart Rate HUD">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
 </button>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="aiCoachBtn" style="color: var(--accent);" title="AI Insights Coach">
@@ -533,6 +602,18 @@ window.resetGalaxySettings = function() {
 <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
 </svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="assessmentBtn" style="color: var(--accent);" title="Clinical Efficacy & Assessments">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="enterpriseBtn" style="color: var(--accent);" title="Enterprise Team Focus & Sync Rooms">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="socialShareBtn" onclick="if(window.openSocialShareModal) window.openSocialShareModal();" style="color: var(--accent);" title="Share Session / Icebreaker Card">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="emailMarketingBtn" onclick="if(window.openEmailPreviewModal) window.openEmailPreviewModal();" style="color: var(--accent);" title="Marketing & Community Campaigns">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
 </button>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="tutorialBtn" onclick="window.startOnboarding(true)" style="color: var(--accent);" title="Tutorial">
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
@@ -921,6 +1002,25 @@ window.resetGalaxySettings = function() {
     </div>
     <button id="spatialOrbitToggleBtn" class="shrink-0 ml-2 px-3 py-1.5 text-[10px] font-bold rounded-lg border border-[var(--glass-border)] text-[var(--text-muted)] bg-white/5 hover:bg-white/10 hover:border-white/30 hover:text-white transition-all duration-300">
         ORBIT OFF
+    </button>
+</div>
+<!-- Gyro Head-Tracking Spatial Audio -->
+<div class="flex justify-between items-center mb-4 border border-indigo-500/30 bg-indigo-500/5 p-3 rounded-xl">
+    <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+            <svg fill="none" height="14" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="14" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 3v18"></path>
+                <path d="M3 12h18"></path>
+            </svg>
+        </div>
+        <div>
+            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Gyro Head Tracking</h3>
+            <p class="text-[9px] text-[var(--text-muted)]">3D spatial soundfield moves with your head</p>
+        </div>
+    </div>
+    <button id="spatialGyroToggleBtn" class="shrink-0 ml-2 px-3 py-1.5 text-[10px] font-bold rounded-lg border border-[var(--glass-border)] text-[var(--text-muted)] bg-white/5 hover:bg-white/10 hover:border-white/30 hover:text-white transition-all duration-300">
+        GYRO OFF
     </button>
 </div>
 </div>
@@ -4795,7 +4895,7 @@ window.resetGalaxySettings = function() {
     <button class="w-full py-4 px-6 rounded-xl bg-white/5 border border-white/10 text-white font-bold text-sm uppercase tracking-wide hover:bg-white/10 transition-all flex items-center justify-center gap-2 shadow-sm" id="downloadDataBtn">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Download My Data
     </button>
-    <button class="delete-account-trigger w-full py-4 px-6 mt-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-sm uppercase tracking-wide hover:bg-red-500/20 transition-all flex items-center justify-center gap-2 shadow-sm" onclick="document.getElementById('deleteAccountBtn')?.click()">
+    <button class="delete-account-trigger w-full py-4 px-6 mt-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-sm uppercase tracking-wide hover:bg-red-500/20 transition-all flex items-center justify-center gap-2 shadow-sm" onclick="if(window.openAccountDeletionModal){window.openAccountDeletionModal();}else{document.getElementById('deleteAccountBtn')?.click();}">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Delete Account & Data
     </button>
 </div>
@@ -5407,6 +5507,11 @@ window.resetGalaxySettings = function() {
 <span style="font-size: 12px; color: rgba(255, 255, 255, 0.4); text-transform: uppercase; letter-spacing: 1px;">Or</span>
 <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.1);"></div>
 </div>
+<!-- Sign in with Apple (Guideline 4.8) -->
+<button id="appleSignInBtn" type="button" style="width: 100%; padding: 14px 16px; margin-bottom: 12px; background: #000000; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; color: #FFFFFF; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.2s;">
+    <svg width="18" height="18" viewBox="0 0 170 170" fill="currentColor"><path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.04-7.67-7.81-11.96-14.34-5.88-8.91-10.45-18.78-13.72-29.61-3.27-10.83-4.91-21.2-4.91-31.11 0-14.56 3.73-26.63 11.19-36.21 7.46-9.58 16.92-14.46 28.38-14.64 4.8 0 10.36 1.34 16.68 4.02 6.32 2.68 10.23 4.08 11.73 4.2 1.63-.12 5.66-1.57 12.09-4.36 6.43-2.79 11.83-4.04 16.2-3.76 12.3.99 21.99 5.88 29.07 14.68-10.84 6.54-16.14 15.65-15.89 27.33.25 9.42 3.86 17.27 10.83 23.55 6.97 6.28 15.17 9.87 24.6 10.77-2.12 6.54-4.82 13.1-8.1 19.68zM119.22 33.04c0-7.39 2.63-14.18 7.89-20.37 5.26-6.19 11.75-9.87 19.47-11.04.47 1.37.7 2.76.7 4.16 0 7.39-2.75 14.36-8.25 20.91-5.5 6.55-12.09 10.27-19.78 11.16-.03-1.61-.03-3.21-.03-4.82z"/></svg>
+    Sign in with Apple
+</button>
 <!-- Toggle & Forgot Password -->
 <div style="display: flex; flex-direction: column; gap: 12px; text-align: center;">
 <button id="toggleAuthModeBtn" onmouseout="this.style.background='rgba(255,255,255,0.03)'; this.style.borderColor='rgba(255,255,255,0.1)'" onmouseover="this.style.background='rgba(255,255,255,0.06)'; this.style.borderColor='rgba(255,255,255,0.15)'" style="padding: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; color: rgba(255, 255, 255, 0.7); font-size: 14px; cursor: pointer; transition: all 0.2s;" type="button">

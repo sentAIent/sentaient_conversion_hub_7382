@@ -10,7 +10,11 @@
     "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs",
     "optimize:3d": "node scripts/optimize-3d-assets.mjs",
     "policy:radar": "node scripts/policy-radar.mjs",
-    "audit:adversarial": "node scripts/adversarial-review.mjs"
+    "audit:adversarial": "node scripts/adversarial-review.mjs",
+    "validate:env": "node scripts/validate-prod-env.mjs",
+    "seed:reviewer": "node scripts/seed-demo-reviewer.mjs",
+    "configure:signing": "node scripts/configure-signing-links.mjs",
+    "package:extension": "node scripts/package-chrome-extension.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.0",

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Title, Text, TabGroup, TabList, Tab } from '@tremor/react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 type HeatmapRecord = {
   season: number;
@@ -20,18 +21,32 @@ export default function SOSHeatmapDashboard() {
   
   const [data, setData] = useState<HeatmapRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   
   const positions = ['qb', 'rb', 'wr', 'te'];
   const rawPos = (params.position as string)?.toLowerCase();
   const selectedPos = positions.includes(rawPos) ? rawPos.toUpperCase() : 'QB';
 
-  useEffect(() => {
+  const loadSos = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/sos-heatmap')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`SOS heatmap error (${res.status})`);
+        return res.json();
+      })
       .then(json => {
         if (json.success) setData(json.data);
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load strength of schedule matrix.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadSos();
   }, []);
 
   // Process data for the grid
@@ -121,8 +136,9 @@ export default function SOSHeatmapDashboard() {
             })}
         </div>
 
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadSos} />}
         {loading ? (
-          <Text className="animate-pulse py-10">Loading SOS data...</Text>
+          <QuantLoadingSkeleton rows={3} />
         ) : (
           <div className="overflow-x-auto bg-white border border-gray-300 rounded shadow-sm">
             <table className="w-full text-xs text-center border-collapse">

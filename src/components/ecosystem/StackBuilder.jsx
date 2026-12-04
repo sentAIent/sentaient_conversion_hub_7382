@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Check, Sparkles, ArrowRight } from 'lucide-react';
 import { ROLE_STACKS, findEcosystemApp } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
+import analytics from '../../services/ComprehensiveAnalytics';
 import { fetchLiveCatalog } from '../../services/checkoutClient';
 
 export default function StackBuilder({ onCheckoutStack }) {
@@ -24,8 +25,15 @@ export default function StackBuilder({ onCheckoutStack }) {
 
   const handleProvision = () => {
     activateStack(stack.id, stack.name);
+    analytics.enrichFirmographics({
+      roleInterest: selectedRole,
+      teamScale: teamSize,
+      selectedStack: stack.id,
+    });
+    analytics.trackIntent('stack_selected', { stackId: stack.id, teamSize, priority, estMonthly });
     setProvisioned(true);
     if (onCheckoutStack) {
+      analytics.trackIntent('checkout_initiated', { stackId: stack.id, estMonthly });
       onCheckoutStack(stack, estMonthly);
     }
   };

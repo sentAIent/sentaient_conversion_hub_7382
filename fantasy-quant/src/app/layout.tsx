@@ -41,6 +41,8 @@ import { MobileBottomNav } from "@/components/mobile/MobileBottomNav";
 import GlobalErrorBoundary from "@/components/common/GlobalErrorBoundary";
 import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import AnalyticsRouteTracker from "@/components/analytics/AnalyticsRouteTracker";
+import { ToastProvider } from "@/components/common/ToastProvider";
+import GlobalFooter from "@/components/navigation/GlobalFooter";
 
 const JarvisChat = dynamic(() => import("@/components/chat/JarvisChat"));
 const AppStoreRejectionShield = dynamic(
@@ -120,20 +122,23 @@ export default function RootLayout({
         </a>
         <GlobalErrorBoundary>
           <LocaleProvider>
-            <SubscriptionProvider>
-              <BetSlipProvider>
-                <AnalyticsRouteTracker />
-                <UniversalMobileBridge />
-              <div id="main-content" role="main" className="flex-1 flex flex-col">
-                {children}
-              </div>
-              <BetSlip />
-              <JarvisChat />
-              <AppStoreRejectionShield />
-              <MobileBottomNav />
-              <ProductTourModal />
-              </BetSlipProvider>
-            </SubscriptionProvider>
+            <ToastProvider>
+              <SubscriptionProvider>
+                <BetSlipProvider>
+                  <AnalyticsRouteTracker />
+                  <UniversalMobileBridge />
+                  <div id="main-content" role="main" className="flex-1 flex flex-col">
+                    {children}
+                  </div>
+                  <GlobalFooter />
+                  <BetSlip />
+                  <JarvisChat />
+                  <AppStoreRejectionShield />
+                  <MobileBottomNav />
+                  <ProductTourModal />
+                </BetSlipProvider>
+              </SubscriptionProvider>
+            </ToastProvider>
           </LocaleProvider>
         </GlobalErrorBoundary>
       </body>

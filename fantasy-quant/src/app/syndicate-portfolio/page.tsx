@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
 import GlobalNavbar from '@/components/GlobalNavbar';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface PlayerExposure {
   name: string;
@@ -43,15 +44,29 @@ interface PortfolioData {
 export default function SyndicatePortfolioPage() {
   const [data, setData] = useState<PortfolioData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [rebalanced, setRebalanced] = useState<boolean>(false);
 
-  useEffect(() => {
+  const loadPortfolio = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/syndicate-portfolio')
-      .then(res => res.json())
-      .then(json => {
+      .then((res) => {
+        if (!res.ok) throw new Error(`Portfolio exposure error (${res.status})`);
+        return res.json();
+      })
+      .then((json) => {
         setData(json);
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load syndicate portfolio exposure.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadPortfolio();
   }, []);
 
   const handleRebalance = () => {
@@ -124,6 +139,8 @@ export default function SyndicatePortfolioPage() {
         </div>
 
         {/* Portfolio Health KPIs */}
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadPortfolio} />}
         {data && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             

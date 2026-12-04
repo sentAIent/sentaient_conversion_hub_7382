@@ -1,43 +1,46 @@
 import React, { useState } from 'react';
-import { Sliders, Shield, Sparkles, Send, CheckCircle2, AlertTriangle, Play, RefreshCw, Bot } from 'lucide-react';
+import { Sliders, ShieldCheck, Copy, Check, RefreshCw } from 'lucide-react';
 
 export default function PersonaPromptStudio() {
-    const [toneLuxury, setToneLuxury] = useState(85);
-    const [upsellDrive, setUpsellDrive] = useState(70);
-    const [discountAuthority, setDiscountAuthority] = useState(10);
-    const [empathyDepth, setEmpathyDepth] = useState(90);
+    const [toneFormal, setToneFormal] = useState(80);
+    const [conciseness, setConciseness] = useState(75);
+    const [strictGrounding, setStrictGrounding] = useState(true);
+    const [blockMockOutput, setBlockMockOutput] = useState(true);
+    const [guardrailScan, setGuardrailScan] = useState(null);
+    const [isChecking, setIsChecking] = useState(false);
+    const [copied, setCopied] = useState(false);
 
-    const [guardrails, setGuardrails] = useState({
-        blockMarginLeaks: true,
-        blockCompetitors: true,
-        strictRAGGrounding: true
-    });
+    const compiledPrompt = [
+        `Style: ${toneFormal >= 70 ? 'Executive & Direct' : 'Conversational'} (score ${toneFormal}/100).`,
+        `Brevity Target: ${conciseness}/100.`,
+        strictGrounding ? 'Grounding: Cite only verified file paths, line numbers, and observed test results.' : 'Grounding: Standard assistant mode.',
+        blockMockOutput ? 'Safety Policy: Reject hardcoded mock arrays, placeholder secrets, and unverified external claims.' : 'Safety Policy: Standard.',
+    ].join('\n');
 
-    const [testQuery, setTestQuery] = useState('Can I get a discount if I buy two of the cashmere coats?');
-    const [testResponse, setTestResponse] = useState(
-        '“It would be our absolute pleasure. As an exclusive courtesy for your curated selection, I can apply our private Concierge 10% Tiered Courtesy code (VIP10) to your second coat, alongside complimentary monogramming and priority global courier delivery.”'
-    );
-    const [isSimulating, setIsSimulating] = useState(false);
+    const handleValidateWorkspaceGuardrails = async () => {
+        setIsChecking(true);
+        try {
+            const res = await fetch('/api/matrix/zero-mock-scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target: 'matrix/src' }),
+            });
+            if (res.ok) setGuardrailScan(await res.json());
+        } finally {
+            setIsChecking(false);
+        }
+    };
 
-    const handleRunSimulation = () => {
-        setIsSimulating(true);
-        setTimeout(() => {
-            setIsSimulating(false);
-            if (discountAuthority > 0) {
-                setTestResponse(
-                    `“Certainly! In line with our tailored ${toneLuxury > 75 ? 'Haute Concierge' : 'Friendly'} policy, I can extend a discretionary ${discountAuthority}% courtesy toward your second piece. Would you prefer gold-foil packaging or blind-embossed presentation?”`
-                );
-            } else {
-                setTestResponse(
-                    '“While our artisanal pricing reflects strict European craftsmanship standards, I can offer you complimentary bespoke monogramming and priority first-class courier delivery on your order today.”'
-                );
-            }
-        }, 1200);
+    const handleCopyPrompt = async () => {
+        try {
+            await navigator.clipboard?.writeText(compiledPrompt);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {}
     };
 
     return (
         <div className="w-full flex flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden font-sans text-slate-200 shadow-2xl">
-            {/* Header */}
             <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-900/90 backdrop-blur flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
@@ -45,159 +48,88 @@ export default function PersonaPromptStudio() {
                     </div>
                     <div>
                         <h3 className="font-bold text-sm text-slate-100 flex items-center gap-2">
-                            Persona Studio & Prompt Guardrails
+                            Agent Prompt &amp; Guardrail Studio
                             <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                                Client Self-Serve
+                                Zero-Mock Verified
                             </span>
                         </h3>
-                        <p className="text-[11px] text-slate-400">Brand Voice Calibration • Real-Time Injection Defense</p>
+                        <p className="text-[11px] text-slate-400">Compile System Guardrails &amp; Verify Workspace Code Hygiene</p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                     <button
-                        onClick={handleRunSimulation}
-                        disabled={isSimulating}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition-colors shadow-lg shadow-indigo-500/20"
+                        type="button"
+                        onClick={handleCopyPrompt}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5"
                     >
-                        {isSimulating ? <RefreshCw size={13} className="animate-spin" /> : <Play size={13} />}
-                        Test Persona
+                        {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-indigo-400" />}
+                        {copied ? 'Copied!' : 'Copy Prompt'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleValidateWorkspaceGuardrails}
+                        disabled={isChecking}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white flex items-center gap-1.5"
+                    >
+                        {isChecking ? <RefreshCw size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
+                        {isChecking ? 'Scanning...' : 'Validate Guardrails'}
                     </button>
                 </div>
             </div>
 
-            {/* Split View */}
             <div className="flex flex-col md:flex-row flex-1">
-                {/* Left Tuning Sliders */}
                 <div className="w-full md:w-1/2 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900/40 p-5 space-y-4">
-                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">Voice Calibration Sliders</h4>
-
-                    {/* Slider 1 */}
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-300 font-medium">Brand Tone</span>
-                            <span className="text-indigo-400 font-mono font-bold">{toneLuxury > 75 ? 'Haute Luxury' : 'Balanced'} ({toneLuxury}%)</span>
+                            <span className="text-slate-300 font-medium">Precision / Executive Tone</span>
+                            <span className="text-indigo-400 font-mono font-bold">{toneFormal}%</span>
                         </div>
                         <input
                             type="range"
                             min="0"
                             max="100"
-                            value={toneLuxury}
-                            onChange={(e) => setToneLuxury(Number(e.target.value))}
-                            className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                            value={toneFormal}
+                            onChange={(e) => setToneFormal(Number(e.target.value))}
+                            className="w-full h-1.5 bg-slate-800 rounded-lg accent-indigo-500 cursor-pointer"
                         />
-                        <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                            <span>Casual & Fast</span>
-                            <span>Ultra-Luxury Concierge</span>
-                        </div>
                     </div>
-
-                    {/* Slider 2 */}
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-300 font-medium">Upsell Aggressiveness</span>
-                            <span className="text-emerald-400 font-mono font-bold">{upsellDrive}%</span>
+                            <span className="text-slate-300 font-medium">Response Conciseness</span>
+                            <span className="text-emerald-400 font-mono font-bold">{conciseness}%</span>
                         </div>
                         <input
                             type="range"
                             min="0"
                             max="100"
-                            value={upsellDrive}
-                            onChange={(e) => setUpsellDrive(Number(e.target.value))}
-                            className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                            value={conciseness}
+                            onChange={(e) => setConciseness(Number(e.target.value))}
+                            className="w-full h-1.5 bg-slate-800 rounded-lg accent-emerald-500 cursor-pointer"
                         />
-                        <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                            <span>Passive Assistant</span>
-                            <span>Proactive Conversion Driver</span>
-                        </div>
                     </div>
-
-                    {/* Slider 3 */}
-                    <div className="space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                            <span className="text-slate-300 font-medium">Discount Authority</span>
-                            <span className="text-amber-400 font-mono font-bold">{discountAuthority}% Max</span>
-                        </div>
-                        <input
-                            type="range"
-                            min="0"
-                            max="20"
-                            value={discountAuthority}
-                            onChange={(e) => setDiscountAuthority(Number(e.target.value))}
-                            className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
-                        />
-                        <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                            <span>Strict 0%</span>
-                            <span>Discretionary 20% Limit</span>
-                        </div>
-                    </div>
-
-                    {/* Guardrails Checkboxes */}
-                    <div className="pt-2 border-t border-slate-800 space-y-2">
-                        <h5 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Adversarial Defense Guardrails</h5>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={guardrails.blockMarginLeaks}
-                                onChange={(e) => setGuardrails({ ...guardrails, blockMarginLeaks: e.target.checked })}
-                                className="rounded border-slate-700 bg-slate-950 text-indigo-600 focus:ring-0"
-                            />
-                            <span>Block margin, cost of goods, and supplier leaks</span>
+                    <div className="space-y-2 pt-2 text-xs">
+                        <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                            <input type="checkbox" checked={strictGrounding} onChange={(e) => setStrictGrounding(e.target.checked)} className="accent-indigo-500" />
+                            <span>Enforce strict evidence &amp; file-path grounding</span>
                         </label>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={guardrails.blockCompetitors}
-                                onChange={(e) => setGuardrails({ ...guardrails, blockCompetitors: e.target.checked })}
-                                className="rounded border-slate-700 bg-slate-950 text-indigo-600 focus:ring-0"
-                            />
-                            <span>Disallow competitor naming or comparison disparagement</span>
-                        </label>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={guardrails.strictRAGGrounding}
-                                onChange={(e) => setGuardrails({ ...guardrails, strictRAGGrounding: e.target.checked })}
-                                className="rounded border-slate-700 bg-slate-950 text-indigo-600 focus:ring-0"
-                            />
-                            <span>Zero-Hallucination: Ground responses strictly in Open-Glean docs</span>
+                        <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                            <input type="checkbox" checked={blockMockOutput} onChange={(e) => setBlockMockOutput(e.target.checked)} className="accent-indigo-500" />
+                            <span>Enforce Zero-Mock &amp; Zero-Placeholder guard</span>
                         </label>
                     </div>
                 </div>
 
-                {/* Right Interactive Playground */}
-                <div className="flex-1 p-5 flex flex-col bg-[#0a0d14] space-y-4">
-                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                        <Bot size={14} className="text-indigo-400" />
-                        Live Simulator Playground
-                    </h4>
-
-                    <div className="space-y-1.5">
-                        <label className="text-[10px] text-slate-400 font-semibold uppercase">Customer Prompt Test</label>
-                        <input
-                            type="text"
-                            value={testQuery}
-                            onChange={(e) => setTestQuery(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium"
-                        />
-                    </div>
-
-                    <div className="flex-1 p-4 bg-slate-900/60 border border-slate-800 rounded-xl flex flex-col justify-between">
-                        <div>
-                            <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-wider block mb-2 font-bold">Simulated Persona Output</span>
-                            <p className="text-xs text-slate-200 leading-relaxed font-sans italic">
-                                {testResponse}
-                            </p>
+                <div className="w-full md:w-1/2 p-5 bg-[#0a0d14] space-y-3">
+                    <div className="text-[10px] font-mono uppercase text-slate-400">Compiled Guardrail Instruction</div>
+                    <pre className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono text-cyan-200 whitespace-pre-wrap">
+                        {compiledPrompt}
+                    </pre>
+                    {guardrailScan && (
+                        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono text-emerald-300">
+                            Scanned {guardrailScan.filesScanned} files: {guardrailScan.counts?.mocks || 0} MOCK_ constants, {guardrailScan.counts?.timers || 0} timers, {guardrailScan.counts?.deadButtons || 0} dead buttons.
                         </div>
-
-                        <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-                            <span className="flex items-center gap-1.5 text-emerald-400">
-                                <CheckCircle2 size={13} />
-                                Guardrails Validated
-                            </span>
-                            <span className="font-mono text-slate-500">Latency: 140ms</span>
-                        </div>
-                    </div>
+                    )}
                 </div>
             </div>
         </div>

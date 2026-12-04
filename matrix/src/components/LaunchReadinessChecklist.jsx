@@ -18,7 +18,12 @@ import {
     HardDrive,
     Settings2,
     ArrowUpDown,
+    Copy,
+    Check,
+    Wrench,
+    Sparkles,
 } from 'lucide-react';
+import { useDynamicPaneHeight } from '../hooks/useDynamicPaneHeight';
 
 function StatusBar({ percentage }) {
     const color =
@@ -73,6 +78,7 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
     const [selectedAppId, setSelectedAppId] = useState('matrix');
     const [appSortBy, setAppSortBy] = useState('default');
     const rightChecklistPaneRef = useRef(null);
+    const splitPaneRef = useRef(null);
     const [checkedScanIds, setCheckedScanIds] = useState(() => INITIAL_SENTAIENT_TARGETS.map((t) => t.id));
     const [scanDropdownOpen, setScanDropdownOpen] = useState(false);
     const [showClientModal, setShowClientModal] = useState(false);
@@ -82,6 +88,18 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
     const [isLoading, setIsLoading] = useState(false);
     const [lastScanSummary, setLastScanSummary] = useState(null);
     const [error, setError] = useState(null);
+    const [copiedKey, setCopiedKey] = useState(null);
+    const [isAutoFixing, setIsAutoFixing] = useState(false);
+    const [autoFixReport, setAutoFixReport] = useState(null);
+    const [isBatchFixing, setIsBatchFixing] = useState(false);
+    const [batchFixReport, setBatchFixReport] = useState(null);
+    const [isCreatingPr, setIsCreatingPr] = useState(false);
+    const [prReport, setPrReport] = useState(null);
+    const splitPaneStyle = useDynamicPaneHeight(
+        splitPaneRef,
+        { breakpoint: 1280, minHeight: 380, bottomGap: 24 },
+        [portfolio?.apps?.length, showGithubModal, showClientModal, autoFixReport, batchFixReport, prReport, error]
+    );
 
     const dropdownRef = useRef(null);
 
@@ -246,6 +264,143 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
         }
     };
 
+    const handleAttestCheck = async (targetId, attestationKey, status) => {
+        let reason = '';
+        if (status === 'na') {
+            reason = window.prompt('One-line N/A reason (required by Store Compliance Playbook):', 'N/A. web-only or not applicable to this app');
+            if (!reason || !reason.trim()) return;
+        }
+        try {
+            const res = await fetch('/api/matrix/readiness/attest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    clientId,
+                    targetId,
+                    checks: { [attestationKey]: { status, reason } },
+                }),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            await runEvaluation({ overrideClientId: clientId, targetIds: [targetId] });
+        } catch (err) {
+            setError(`Attestation save failed: ${err.message}`);
+        }
+    };
+
+    const handleRunTierAAutoFix = async (targetId, dryRun = true) => {
+        if (!targetId) return;
+        setIsAutoFixing(true);
+        setError(null);
+        try {
+            const res = await fetch('/api/matrix/readiness/autofix', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId, targetId, dryRun }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+            setAutoFixReport(data);
+            if (!dryRun) {
+                await runEvaluation({ overrideClientId: clientId, targetIds: [targetId] });
+            }
+        } catch (err) {
+            setError(`Tier A auto-fix failed: ${err.message}`);
+        } finally {
+            setIsAutoFixing(false);
+        }
+    };
+
+    const handleBatchAutoFix = async (dryRun = true) => {
+        setIsBatchFixing(true);
+        setError(null);
+        try {
+            const res = await fetch('/api/matrix/readiness/autofix-batch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    clientId,
+                    targetIds: checkedScanIds.length > 0 ? checkedScanIds : undefined,
+                    dryRun,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+            setBatchFixReport(data);
+            if (!dryRun) {
+                await runEvaluation({
+                    overrideClientId: clientId,
+                    targetIds: checkedScanIds.length > 0 ? checkedScanIds : undefined,
+                });
+            }
+        } catch (err) {
+            setError(`Batch Tier A auto-fix failed: ${err.message}`);
+        } finally {
+            setIsBatchFixing(false);
+        }
+    };
+
+    const handleTierAGitHubPR = async (targetId, dryRun = true) => {
+        if (!targetId) return;
+        setIsCreatingPr(true);
+        setError(null);
+        try {
+            const res = await fetch('/api/matrix/readiness/autofix-pr', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId, targetId, dryRun }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+                throw new Error(data.error || `HTTP ${res.status}`);
+            }
+            setPrReport(data);
+        } catch (err) {
+            setError(`GitHub PR (Tier A) failed: ${err.message}`);
+        } finally {
+            setIsCreatingPr(false);
+        }
+    };
+
+    const buildAgentFixPrompt = (targetApp = activeApp) => {
+        if (!targetApp) return '';
+        const codeGaps = [];
+        const consoleGaps = [];
+        for (const sec of targetApp.sections || []) {
+            const missing = (sec.items || []).filter((i) => !i.done);
+            if (missing.length === 0) continue;
+            const codeItems = missing.filter((i) => !i.attestationKey);
+            const attestItems = missing.filter((i) => Boolean(i.attestationKey));
+            if (codeItems.length > 0) {
+                codeGaps.push(`### ${sec.title}\n${codeItems.map((i) => `- [ ] **${i.label}** — ${i.detail}${i.hint ? ` (Hint: ${i.hint})` : ''}`).join('\n')}`);
+            }
+            if (attestItems.length > 0) {
+                consoleGaps.push(...attestItems.map((i) => `- [ ] **${i.label}** — ${i.hint || i.detail}`));
+            }
+        }
+        return [
+            `Fix the remaining production & store readiness gaps for **${targetApp.name}** (\`${targetApp.id}\`).`,
+            `- Workspace Path: \`/${targetApp.dir === '.' ? '' : targetApp.dir}\``,
+            targetApp.githubRepo ? `- GitHub Repo: \`${targetApp.githubRepo}\` (${targetApp.githubSubdir || '.'})` : null,
+            `- Current Score: ${targetApp.overallPercentage}% (${targetApp.doneCount}/${targetApp.totalCount} passing)`,
+            '',
+            '## Tier B — Code & Architecture Gaps to Implement',
+            codeGaps.length > 0 ? codeGaps.join('\n\n') : '_All code/architecture checks are already passing!_',
+            '',
+            consoleGaps.length > 0 ? `## Tier C — Store Console Attestations (Requires Manual Console Action)\n${consoleGaps.join('\n')}` : null,
+            '',
+            '## Requirements',
+            '1. Implement real, production-grade code (zero mock/placeholder data or TODOs).',
+            '2. Keep changes surgical and preserve existing behavior.',
+            '3. Run the relevant unit tests and build/typecheck after edits and report exact results.',
+        ]
+            .filter((line) => line !== null)
+            .join('\n');
+    };
+
     const handleSaveTargetRepoMapping = async (e) => {
         e.preventDefault();
         if (!activeApp) return;
@@ -402,8 +557,17 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
         URL.revokeObjectURL(url);
     };
 
-    const handleExportSingleSection = (targetApp, sec, missingOnly = false) => {
-        if (!portfolio || !targetApp || !sec) return;
+    const copyTextWithFeedback = async (key, content) => {
+        if (!content) return;
+        try {
+            await navigator.clipboard?.writeText(content);
+            setCopiedKey(key);
+            setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
+        } catch {}
+    };
+
+    const buildSingleSectionMarkdown = (targetApp, sec, missingOnly = false) => {
+        if (!portfolio || !targetApp || !sec) return '';
         const items = missingOnly ? sec.items.filter((i) => !i.done) : sec.items;
         const lines = [
             `# ${clientName} — ${targetApp.name} — ${sec.title}${missingOnly ? ' (Missing Items Only)' : ''}`,
@@ -422,13 +586,18 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
         for (const item of items) {
             lines.push(`- [${item.done ? 'x' : ' '}] ${item.label} — ${item.detail}`);
         }
-
-        const suffix = missingOnly ? '-missing' : '';
-        downloadMarkdownFile(`${targetApp.id}-${sec.id}${suffix}.md`, lines.join('\n'));
+        return lines.join('\n');
     };
 
-    const handleExportSingleApp = (targetApp = activeApp, missingOnly = false) => {
-        if (!portfolio || !targetApp) return;
+    const handleExportSingleSection = (targetApp, sec, missingOnly = false) => {
+        const md = buildSingleSectionMarkdown(targetApp, sec, missingOnly);
+        if (!md) return;
+        const suffix = missingOnly ? '-missing' : '';
+        downloadMarkdownFile(`${targetApp.id}-${sec.id}${suffix}.md`, md);
+    };
+
+    const buildSingleAppMarkdown = (targetApp = activeApp, missingOnly = false) => {
+        if (!portfolio || !targetApp) return '';
         const lines = [
             `# ${clientName} — ${targetApp.name} — Launch Readiness Report${missingOnly ? ' (Missing Items Only)' : ''}`,
             `Evaluated: ${portfolio.evaluatedAt}`,
@@ -456,13 +625,18 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
             }
             lines.push('');
         }
-
-        const suffix = missingOnly ? '-missing-checks' : '-launch-readiness';
-        downloadMarkdownFile(`${targetApp.id}${suffix}.md`, lines.join('\n'));
+        return lines.join('\n');
     };
 
-    const handleExportMarkdown = () => {
-        if (!portfolio) return;
+    const handleExportSingleApp = (targetApp = activeApp, missingOnly = false) => {
+        const md = buildSingleAppMarkdown(targetApp, missingOnly);
+        if (!md) return;
+        const suffix = missingOnly ? '-missing-checks' : '-launch-readiness';
+        downloadMarkdownFile(`${targetApp.id}${suffix}.md`, md);
+    };
+
+    const buildAllAppsMarkdown = () => {
+        if (!portfolio) return '';
         const lines = [
             `# ${clientName} Apps & ${clientDomain} Launch Readiness Report`,
             `Client Workspace: ${clientName} (${clientDomain})`,
@@ -489,8 +663,13 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                 lines.push('');
             }
         }
+        return lines.join('\n');
+    };
 
-        downloadMarkdownFile(`${clientId}-apps-launch-readiness-report.md`, lines.join('\n'));
+    const handleExportMarkdown = () => {
+        const md = buildAllAppsMarkdown();
+        if (!md) return;
+        downloadMarkdownFile(`${clientId}-apps-launch-readiness-report.md`, md);
     };
 
     return (
@@ -594,7 +773,7 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                         {showMissingOnly ? 'Showing: Missing Only' : `Filter: All ${activeApp?.totalCount || 81} Checks`}
                     </button>
 
-                    {/* Export ALL for Active Client */}
+                    {/* Export + Copy ALL for Active Client */}
                     <button
                         onClick={handleExportMarkdown}
                         disabled={!portfolio}
@@ -603,6 +782,27 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                     >
                         <Layers size={13} className="text-emerald-400" />
                         <span>Export ALL {clientName} Apps (.md)</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => copyTextWithFeedback('all_apps', buildAllAppsMarkdown())}
+                        disabled={!portfolio}
+                        title={`Copy full readiness report across all ${clientName} Apps`}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5 disabled:opacity-40"
+                    >
+                        {copiedKey === 'all_apps' ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-cyan-400" />}
+                        <span>{copiedKey === 'all_apps' ? 'Copied!' : 'Copy ALL'}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => handleBatchAutoFix(true)}
+                        disabled={isBatchFixing || isLoading}
+                        title="Preview & apply Tier A config auto-fixes across all checked local apps"
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/40 text-emerald-200 flex items-center gap-1.5 disabled:opacity-40"
+                    >
+                        <Wrench size={13} className={isBatchFixing ? 'animate-spin text-emerald-400' : 'text-emerald-400'} />
+                        <span>{isBatchFixing ? 'Scanning Batch...' : 'Batch Auto-Fix Local Apps'}</span>
                     </button>
 
                     {onOpenGitForensics && (
@@ -945,9 +1145,62 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                 </div>
             )}
 
-            <div className="flex flex-col xl:flex-row xl:h-[calc(100vh-11.5rem)] xl:min-h-[620px] xl:overflow-hidden bg-[#0a0d14] rounded-b-2xl">
+            {batchFixReport && (
+                <div className="m-4 p-3.5 bg-emerald-950/35 border border-emerald-500/40 rounded-xl text-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-semibold text-emerald-200 flex items-center gap-1.5">
+                            <Wrench size={14} className="text-emerald-400" />
+                            <span>
+                                {batchFixReport.dryRun
+                                    ? `Batch Tier A Dry-Run Preview (${batchFixReport.summary?.targetsProcessed || 0} apps): ${batchFixReport.summary?.totalFixed || 0} configs will be created/updated`
+                                    : `Batch Tier A Complete (${batchFixReport.summary?.targetsProcessed || 0} apps): ${batchFixReport.summary?.totalFixed || 0} fixed, ${batchFixReport.summary?.totalAlreadyOk || 0} already OK`}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {batchFixReport.dryRun && (batchFixReport.summary?.totalFixed || 0) > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleBatchAutoFix(false)}
+                                    disabled={isBatchFixing}
+                                    className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] disabled:opacity-40"
+                                >
+                                    {isBatchFixing ? 'Applying...' : `Apply ${batchFixReport.summary.totalFixed} Batch Fixes`}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setBatchFixReport(null)}
+                                className="text-slate-400 hover:text-white text-[11px] px-2 py-0.5 rounded bg-slate-900/70 border border-slate-700"
+                            >
+                                {batchFixReport.dryRun ? 'Cancel' : 'Dismiss'}
+                            </button>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-1">
+                        {(batchFixReport.results || []).map((r) => (
+                            <div key={r.targetId} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-950/75 border border-slate-800">
+                                <span className="text-slate-200 font-semibold truncate" title={r.error || r.name}>{r.shortName || r.name}</span>
+                                {r.ok ? (
+                                    <span className="text-[10px] font-mono text-emerald-300 shrink-0">
+                                        {r.summary?.fixed || 0} {batchFixReport.dryRun ? 'pending' : 'fixed'} • {r.summary?.alreadyOk || 0} ok
+                                    </span>
+                                ) : (
+                                    <span className="text-[10px] font-mono text-amber-300 shrink-0">missing dir</span>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <div
+                ref={splitPaneRef}
+                data-testid="readiness-split-pane"
+                style={splitPaneStyle}
+                className="flex flex-col xl:flex-row xl:overflow-hidden bg-[#0a0d14] rounded-b-2xl"
+            >
                 {/* App Selector Panel (Independent Left Scrollbar) */}
-                <div className="w-full xl:w-80 xl:shrink-0 xl:h-full xl:min-h-0 flex flex-col overflow-hidden border-b xl:border-b-0 xl:border-r border-slate-800 p-4 bg-slate-950/60 xl:rounded-bl-2xl">
+                <div className="w-full xl:w-[clamp(250px,22vw,340px)] xl:shrink-0 xl:h-full xl:min-h-0 flex flex-col overflow-hidden border-b xl:border-b-0 xl:border-r border-slate-800 p-4 bg-slate-950/60 xl:rounded-bl-2xl">
                     <div className="shrink-0 space-y-2.5 pb-2.5 mb-2.5 border-b border-slate-800/80">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -996,7 +1249,7 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                         </div>
                     </div>
 
-                    <div className="flex-1 min-h-0 max-h-[360px] xl:max-h-none overflow-y-auto overscroll-contain pr-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1 gap-2 [scrollbar-width:thin] [scrollbar-color:#334155_#0f172a] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-900/70 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60">
+                    <div className="flex-1 min-h-0 max-h-[min(42dvh,360px)] xl:max-h-none overflow-y-auto overscroll-contain pr-1.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1 gap-2 [scrollbar-width:thin] [scrollbar-color:#334155_#0f172a] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-900/70 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60">
                         {sortedApps.map((app) => (
                             <button
                                 key={app.id}
@@ -1031,7 +1284,7 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                 {/* Main Detailed Section Checklists (Independent Right Scrollbar) */}
                 <div
                     ref={rightChecklistPaneRef}
-                    className="flex-1 min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 [scrollbar-width:thin] [scrollbar-color:#334155_#0a0d14] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-slate-950 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60"
+                    className="flex-1 min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto p-4 sm:p-6 pb-16 space-y-5 [scrollbar-width:thin] [scrollbar-color:#334155_#0a0d14] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-slate-950 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60"
                 >
                     {activeApp ? (
                         <>
@@ -1090,6 +1343,37 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                                         <button
+                                            type="button"
+                                            onClick={() => handleRunTierAAutoFix(activeApp.id, true)}
+                                            disabled={isAutoFixing || isLoading}
+                                            title="Preview Tier A config fixes (dry-run) before applying cleanly to disk"
+                                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                                        >
+                                            <Wrench size={12} className={isAutoFixing ? 'animate-spin' : ''} />
+                                            <span>{isAutoFixing ? 'Previewing...' : 'Auto-Fix Configs (Tier A)'}</span>
+                                        </button>
+                                        {activeApp.githubRepo && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleTierAGitHubPR(activeApp.id, true)}
+                                                disabled={isCreatingPr || isLoading}
+                                                title="Preview & open a remote GitHub Pull Request with missing Tier A configs"
+                                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                                            >
+                                                <GitBranch size={12} className={isCreatingPr ? 'animate-spin' : ''} />
+                                                <span>{isCreatingPr ? 'Preparing PR...' : 'GitHub PR (Tier A)'}</span>
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => copyTextWithFeedback(`fixprompt_${activeApp.id}`, buildAgentFixPrompt(activeApp))}
+                                            title="Copy structured AI coding prompt for remaining Tier B code gaps"
+                                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-200 flex items-center gap-1.5 transition-colors"
+                                        >
+                                            {copiedKey === `fixprompt_${activeApp.id}` ? <Check size={12} className="text-emerald-400" /> : <Sparkles size={12} className="text-amber-300" />}
+                                            <span>{copiedKey === `fixprompt_${activeApp.id}` ? 'Prompt Copied!' : 'Copy Fix Prompt (Tier B)'}</span>
+                                        </button>
+                                        <button
                                             onClick={() => runEvaluation({ overrideClientId: clientId, targetIds: [activeApp.id] })}
                                             disabled={isLoading}
                                             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-200 flex items-center gap-1.5 transition-colors disabled:opacity-40"
@@ -1103,6 +1387,15 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                         >
                                             <Download size={12} /> Export {activeAppShortName} (.md)
                                         </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => copyTextWithFeedback(`app_${activeApp.id}`, buildSingleAppMarkdown(activeApp, showMissingOnly))}
+                                            title={`Copy ${activeAppShortName} readiness report`}
+                                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5 transition-colors"
+                                        >
+                                            {copiedKey === `app_${activeApp.id}` ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} className="text-cyan-400" />}
+                                            <span>{copiedKey === `app_${activeApp.id}` ? 'Copied!' : `Copy ${activeAppShortName}`}</span>
+                                        </button>
                                         <div className="text-left sm:text-right pl-1">
                                             <div className="text-2xl sm:text-3xl font-bold font-mono text-cyan-400">
                                                 {activeApp.overallPercentage}%
@@ -1112,6 +1405,110 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                     </div>
                                 </div>
                                 <StatusBar percentage={activeApp.overallPercentage} />
+
+                                {prReport && prReport.targetId === activeApp.id && (
+                                    <div className="p-3 rounded-xl bg-indigo-950/35 border border-indigo-500/40 text-xs space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="font-semibold text-indigo-200 flex items-center gap-1.5">
+                                                <GitBranch size={13} className="text-indigo-400" />
+                                                <span>
+                                                    {prReport.dryRun
+                                                        ? `GitHub PR Preview (${prReport.repo} -> ${prReport.branch}): ${(prReport.files || []).length} Tier A files ready`
+                                                        : prReport.prUrl
+                                                        ? `Opened PR #${prReport.prNumber} on ${prReport.repo} (${(prReport.filesCommitted || []).length} committed)`
+                                                        : prReport.detail || `Branch ${prReport.branch} checked`}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {prReport.dryRun ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleTierAGitHubPR(activeApp.id, false)}
+                                                        disabled={isCreatingPr}
+                                                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] disabled:opacity-40"
+                                                    >
+                                                        {isCreatingPr ? 'Opening PR...' : 'Open Pull Request Now'}
+                                                    </button>
+                                                ) : prReport.prUrl ? (
+                                                    <a
+                                                        href={prReport.prUrl}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]"
+                                                    >
+                                                        View PR #{prReport.prNumber}
+                                                    </a>
+                                                ) : null}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPrReport(null)}
+                                                    className="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-900/60 border border-slate-700"
+                                                >
+                                                    {prReport.dryRun ? 'Cancel' : 'Dismiss'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {prReport.dryRun && prReport.files && (
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {prReport.files.map((f) => (
+                                                    <span key={f.id} className="px-2 py-0.5 rounded bg-slate-950/75 border border-slate-800 text-[10px] font-mono text-indigo-300">
+                                                        {f.path}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {autoFixReport && autoFixReport.targetId === activeApp.id && (
+                                    <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="font-semibold text-emerald-200 flex items-center gap-1.5">
+                                                <Wrench size={13} className="text-emerald-400" />
+                                                <span>
+                                                    {autoFixReport.dryRun
+                                                        ? `Tier A Dry-Run Preview: ${autoFixReport.summary?.fixed || 0} will be created/updated, ${autoFixReport.summary?.alreadyOk || 0} already OK, ${autoFixReport.summary?.skipped || 0} skipped`
+                                                        : `Tier A Auto-Fix Complete: ${autoFixReport.summary?.fixed || 0} fixed, ${autoFixReport.summary?.alreadyOk || 0} already OK, ${autoFixReport.summary?.skipped || 0} skipped`}
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {autoFixReport.dryRun && (autoFixReport.summary?.fixed || 0) > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRunTierAAutoFix(activeApp.id, false)}
+                                                        disabled={isAutoFixing}
+                                                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] disabled:opacity-40"
+                                                    >
+                                                        {isAutoFixing ? 'Applying...' : `Apply ${autoFixReport.summary.fixed} Fixes Now`}
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setAutoFixReport(null)}
+                                                    className="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-900/60 border border-slate-700"
+                                                >
+                                                    {autoFixReport.dryRun ? 'Cancel' : 'Dismiss'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                                            {(autoFixReport.results || []).map((r) => (
+                                                <div key={r.id} className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-950/70 border border-slate-800/80">
+                                                    <span className="text-slate-200 truncate" title={r.detail}>{r.label}</span>
+                                                    <span className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                                        r.status === 'fixed'
+                                                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                                            : r.status === 'already_ok'
+                                                            ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25'
+                                                            : 'bg-slate-800 text-slate-400 border border-slate-700'
+                                                    }`}>
+                                                        {r.status === 'fixed' && autoFixReport.dryRun ? 'will fix' : r.status === 'already_ok' ? 'ok' : r.status}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
 
                                 {editingTargetRepo && (
                                     <form onSubmit={handleSaveTargetRepoMapping} className="pt-2 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 items-end">
@@ -1193,6 +1590,15 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                                             <Download size={11} />
                                                             <span>Export</span>
                                                         </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => copyTextWithFeedback(`sec_${activeApp.id}_${sec.id}`, buildSingleSectionMarkdown(activeApp, sec, showMissingOnly))}
+                                                            title={`Copy ${activeAppShortName} — ${sec.title}`}
+                                                            className="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1 transition-colors"
+                                                        >
+                                                            {copiedKey === `sec_${activeApp.id}_${sec.id}` ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} className="text-cyan-400" />}
+                                                            <span>{copiedKey === `sec_${activeApp.id}_${sec.id}` ? 'Copied' : 'Copy'}</span>
+                                                        </button>
                                                     </div>
                                                 </div>
                                                 {isBenchmark && (
@@ -1240,9 +1646,44 @@ export default function LaunchReadinessChecklist({ activeClient, onClientChange,
                                                             <div className={`${item.done ? 'text-slate-200 font-medium' : 'text-amber-200/90 font-medium'} leading-snug break-words`}>
                                                                 {item.label}
                                                             </div>
-                                                            <div className="text-[11px] font-mono text-slate-400 mt-0.5 break-all leading-relaxed">
+                                                            <div className="text-[11px] font-mono text-slate-400 mt-0.5 break-words leading-relaxed">
                                                                 {item.detail}
                                                             </div>
+                                                            {item.attestationKey && (
+                                                                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleAttestCheck(activeApp.id, item.attestationKey, 'passed')}
+                                                                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                                                                            item.attestationStatus === 'passed'
+                                                                                ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200'
+                                                                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-emerald-500/50'
+                                                                        }`}
+                                                                    >
+                                                                        ✓ Attest Pass
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleAttestCheck(activeApp.id, item.attestationKey, 'na')}
+                                                                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                                                                            item.attestationStatus === 'na'
+                                                                                ? 'bg-amber-600/30 border-amber-400 text-amber-200'
+                                                                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/50'
+                                                                        }`}
+                                                                    >
+                                                                        N/A (w/ Reason)
+                                                                    </button>
+                                                                    {item.attestationStatus !== 'pending' && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleAttestCheck(activeApp.id, item.attestationKey, 'pending')}
+                                                                            className="px-2 py-0.5 rounded text-[10px] font-mono border bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                                                                        >
+                                                                            Reset
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 ))}

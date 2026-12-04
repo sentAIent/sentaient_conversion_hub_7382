@@ -53,7 +53,7 @@ export default function AdminAnalyticsDashboard() {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   };
 
-  const { kpis, worlds, apps, features, errors, feedback, sessions } = data;
+  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions } = data;
 
   // Transform world data for charts
   const worldChartData = Object.entries(worlds)
@@ -188,6 +188,7 @@ export default function AdminAnalyticsDashboard() {
         <div className="flex items-center gap-2 border-b border-slate-800 overflow-x-auto pb-1">
           {[
             { id: 'overview', label: 'Overview & Visuals', icon: Activity },
+            { id: 'audience', label: 'Audience & Intent', icon: UserCheck },
             { id: 'worlds', label: '3D World Dwell Times', icon: Globe },
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
@@ -544,6 +545,61 @@ export default function AdminAnalyticsDashboard() {
                   className="w-full h-[600px] border-none"
                 />
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Audience, Firmographics, Technographics & Intent Tab */}
+        {activeTab === 'audience' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                <div className="text-xs font-mono uppercase text-slate-400">Avg Buyer Intent Score</div>
+                <div className="text-2xl font-black text-emerald-400 mt-1">{kpis.avgIntentScore ?? 20}/100</div>
+                <div className="text-[11px] text-slate-500 mt-1">Scroll depth, worlds visited & high-intent actions</div>
+              </div>
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                <div className="text-xs font-mono uppercase text-slate-400">Hot / Sales-Ready Sessions</div>
+                <div className="text-2xl font-black text-amber-400 mt-1">{kpis.highIntentSessions ?? 0}</div>
+                <div className="text-[11px] text-slate-500 mt-1">Intent score 70+ across sessions</div>
+              </div>
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                <div className="text-xs font-mono uppercase text-slate-400">Corporate Email Accounts</div>
+                <div className="text-2xl font-black text-cyan-400 mt-1">{kpis.corporateAccounts ?? 0}</div>
+                <div className="text-[11px] text-slate-500 mt-1">Non-free domain firmographic captures</div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[
+                { title: 'Acquisition Channels (Demographics / GEO)', items: audience.byChannel || [] },
+                { title: 'Timezones & Regions', items: audience.byTimezone || [] },
+                { title: 'Inferred Buyer Personas', items: audience.byPersona || [] },
+                { title: 'Intent Tiers (Cold / Warm / Hot)', items: audience.byIntentTier || [] },
+                { title: 'Firmographics — Industries & Stacks', items: [...(audience.byIndustry || []), ...(audience.byStack || [])] },
+                { title: 'Technographics — OS & Browsers', items: [...(audience.byOS || []), ...(audience.byBrowser || [])] },
+              ].map((panel) => (
+                <div key={panel.title} className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-white">{panel.title}</h3>
+                  {panel.items.length === 0 ? (
+                    <div className="text-xs text-slate-500 font-mono">Waiting for session signals...</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {panel.items.map((item, idx) => (
+                        <div key={`${item.name}-${idx}`} className="flex items-center justify-between text-xs bg-slate-950/60 px-3 py-2 rounded-lg border border-slate-800/80">
+                          <span className="text-slate-200 truncate">{item.name}</span>
+                          <span className="font-mono font-bold text-cyan-400 ml-2">{item.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 flex flex-wrap gap-6 text-xs font-mono text-slate-300">
+              <span>WebGL2 Capable Sessions: <strong className="text-emerald-400">{audience.webgl2Count ?? 0}</strong></span>
+              <span>WebGPU Capable Sessions: <strong className="text-sky-400">{audience.webgpuCount ?? 0}</strong></span>
             </div>
           </div>
         )}

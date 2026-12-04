@@ -189,6 +189,7 @@ test('E2E Flow 6: Zero Broken Internal Navigation Links', async () => {
     '../src/components/mobile/MobileBottomNav.tsx',
     '../src/components/navigation/CategorizedMegaNavbar.tsx',
     '../src/components/navigation/CommandPalette.tsx',
+    '../src/components/navigation/GlobalFooter.tsx',
     '../src/components/onboarding/ProductTourModal.tsx',
     '../src/app/integrations/page.tsx',
     '../src/app/admin/gameday-simulator/page.tsx',
@@ -214,4 +215,117 @@ test('E2E Flow 7: Launch Readiness Artifacts, Zero-Mock & Competitive Benchmarks
   const scriptPath = new URL('../scripts/adversarial-review.mjs', import.meta.url).pathname;
   const out = execFileSync(process.execPath, [scriptPath], { encoding: 'utf8' });
   assert.ok(out.includes('Adversarial Review Rig Passed'), 'Adversarial review rig must pass 100%');
+});
+
+// 8. PRODUCTION CRON, STORE BILLING & MV3 EXTENSION INVARIANTS
+test('E2E Flow 8: Production Crons, RevenueCat Max Mapping & MV3 Extension Bundle', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
+  assert.equal(vercelJson.crons.length, 5, 'All 5 production crons must be scheduled in vercel.json');
+  for (const cron of vercelJson.crons) {
+    const cleanPath = cron.path.split('?')[0];
+    const routeFile = path.join(rootDir, 'src', 'app', cleanPath, 'route.ts');
+    assert.ok(fs.existsSync(routeFile), `Cron route ${cleanPath} must exist`);
+    const src = fs.readFileSync(routeFile, 'utf8');
+    assert.ok(/export\s+async\s+function\s+GET/.test(src), `Cron route ${cleanPath} must export GET handler`);
+  }
+
+  const rcWebhook = fs.readFileSync(path.join(rootDir, 'src/app/api/webhooks/revenuecat/route.ts'), 'utf8');
+  assert.ok(rcWebhook.includes("return 'max'"), 'RevenueCat webhook must map Syndicate Max to max tier');
+  assert.ok(rcWebhook.includes('timingSafeEqual'), 'RevenueCat webhook must verify Bearer token safely');
+
+  const capConfig = fs.readFileSync(path.join(rootDir, 'capacitor.config.ts'), 'utf8');
+  assert.ok(!capConfig.includes('mock_key'), 'Capacitor config must not contain hardcoded mock API keys');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'chrome-extension/manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.ok(manifest.host_permissions.some((h) => h.includes('underdogfantasy.com')));
+  assert.ok(manifest.host_permissions.some((h) => h.includes('prizepicks.com')));
+  assert.ok(manifest.host_permissions.some((h) => h.includes('sleeper.com')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'public/downloads/fantasyquant-chrome-extension.zip')));
+});
+
+// 9. ANALYTICS PERSISTENCE, MONTE CARLO MATH, ZERO BROWSER ALERTS, MOBILE GUARD & CHARTS
+test('E2E Flow 9: Analytics Persistence, Monte Carlo Math, Zero Browser Alerts, Mobile Guard & Charts', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  function walk(dir, out = []) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, out);
+      else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  }
+
+  // 1. Zero browser alert()/confirm()/prompt() across src/app and src/components
+  const uiFiles = [
+    ...walk(path.join(rootDir, 'src/app')),
+    ...walk(path.join(rootDir, 'src/components')),
+  ];
+  let alertViolations = [];
+  for (const f of uiFiles) {
+    const content = fs.readFileSync(f, 'utf8');
+    if (/\b(alert|confirm|prompt)\s*\(/.test(content)) {
+      alertViolations.push(path.relative(rootDir, f));
+    }
+  }
+  assert.deepEqual(alertViolations, [], `Forbidden browser dialogs found in: ${alertViolations.join(', ')}`);
+
+  // 2. Supabase migration exists with all 4 tables & RLS enabled
+  const migrationPath = path.join(
+    rootDir,
+    'supabase/migrations/20261202000001_telemetry_moderation_mlops.sql'
+  );
+  assert.ok(fs.existsSync(migrationPath), 'Telemetry & moderation Supabase migration must exist');
+  const sql = fs.readFileSync(migrationPath, 'utf8');
+  for (const tbl of ['analytics_events', 'crash_reports', 'ai_moderation_reports', 'mlops_retrain_runs']) {
+    assert.ok(sql.includes(tbl), `Migration must define table ${tbl}`);
+  }
+  assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'), 'Migration must enable RLS');
+
+  // 3. Persistence hooks integrated in telemetry/moderation/mlops routes
+  for (const routeRel of [
+    'src/app/api/analytics/event/route.ts',
+    'src/app/api/telemetry/crash/route.ts',
+    'src/app/api/ai/report/route.ts',
+    'src/app/api/mlops/auto-retrain/route.ts',
+  ]) {
+    const routeTxt = fs.readFileSync(path.join(rootDir, routeRel), 'utf8');
+    assert.ok(routeTxt.includes('getServiceSupabase'), `${routeRel} must persist to Supabase via getServiceSupabase`);
+  }
+
+  // 4. Live Gemini streaming integrated in /api/ai/stream
+  const streamTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/ai/stream/route.ts'), 'utf8');
+  assert.ok(
+    streamTxt.includes('GoogleGenerativeAI') && streamTxt.includes('generateContentStream'),
+    '/api/ai/stream must integrate live GoogleGenerativeAI streaming'
+  );
+
+  // 5. JarvisChat mobile clearance above MobileBottomNav & responsive drawer width
+  const jarvisTxt = fs.readFileSync(path.join(rootDir, 'src/components/chat/JarvisChat.tsx'), 'utf8');
+  assert.ok(jarvisTxt.includes('bottom-20'), 'JarvisChat FAB must clear MobileBottomNav with bottom-20');
+  assert.ok(jarvisTxt.includes('max-w-sm'), 'JarvisChat drawer must constrain width with max-w-sm');
+
+  // 6. At least 10 pages under src/app import recharts
+  const pageFiles = walk(path.join(rootDir, 'src/app')).filter((f) => path.basename(f) === 'page.tsx');
+  const rechartsPages = pageFiles.filter((f) => fs.readFileSync(f, 'utf8').includes('recharts'));
+  assert.ok(
+    rechartsPages.length >= 10,
+    `Expected >= 10 pages using recharts, found ${rechartsPages.length}`
+  );
+
+  // 7. Monte Carlo Engine exists and satisfies percentile/win-prob mathematical invariants
+  const mcEnginePath = path.join(rootDir, 'src/lib/quant/monteCarloEngine.ts');
+  assert.ok(fs.existsSync(mcEnginePath), 'Real Monte Carlo resampling engine must exist');
+  const mcTxt = fs.readFileSync(mcEnginePath, 'utf8');
+  assert.ok(
+    mcTxt.includes('runPlayByPlayMonteCarlo') && mcTxt.includes('distributionBins'),
+    'Monte Carlo engine must export runPlayByPlayMonteCarlo and distributionBins'
+  );
 });

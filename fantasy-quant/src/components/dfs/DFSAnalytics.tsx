@@ -10,6 +10,7 @@ import {
 } from '@/components/icons';
 import { DFSPlayer } from './DFSDashboard';
 import { ScenarioEngine } from '../analytics/ScenarioEngine';
+import { useToast } from '@/components/common/ToastProvider';
 
 type DFSAnalyticsProps = {
   playerPool: DFSPlayer[];
@@ -26,6 +27,7 @@ export default function DFSAnalytics({
   projectionMode,
   setProjectionMode
 }: DFSAnalyticsProps) {
+  const { showToast } = useToast();
   const [activeSubTab, setActiveSubTab] = useState<'scatter' | 'exposures' | 'correlations' | 'scenario'>('scatter');
   const [selectedQB, setSelectedQB] = useState<string>('all');
   const [csvError, setCsvError] = useState<string | null>(null);
@@ -170,7 +172,7 @@ export default function DFSAnalytics({
           setCsvError(null);
           onUploadProjections(customProjs);
           setProjectionMode('custom');
-          alert(`Successfully uploaded custom projections for ${Object.keys(customProjs).length} players!`);
+          showToast(`Successfully uploaded custom projections for ${Object.keys(customProjs).length} players!`, 'success');
         }
       } catch (err: any) {
         setCsvError("Error parsing CSV file: " + err.message);

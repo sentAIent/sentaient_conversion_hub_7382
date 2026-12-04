@@ -3,18 +3,33 @@
 import { useState, useEffect } from 'react';
 import { Title, Text, Card } from '@tremor/react';
 import { Shield } from '@/components/icons';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 export default function DefensiveRankings() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadDefenses = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/defensive-ranks')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`Defensive ranks error (${res.status})`);
+        return res.json();
+      })
       .then(json => {
         if (json.success) setData(json.data);
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Failed to load defensive rankings.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadDefenses();
   }, []);
 
   // In our DB, sos_rank 32 = Hardest Matchup (Best Defense), sos_rank 1 = Easiest Matchup (Worst Defense)
@@ -44,8 +59,9 @@ export default function DefensiveRankings() {
           </Text>
         </header>
 
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadDefenses} />}
         {loading ? (
-          <Text className="animate-pulse">Loading defensive metrics...</Text>
+          <QuantLoadingSkeleton rows={3} />
         ) : (
           <Card className="bg-black border-2 border-white p-0 rounded-none overflow-hidden">
             <div className="overflow-x-auto">

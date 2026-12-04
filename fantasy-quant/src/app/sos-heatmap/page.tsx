@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Title, Text, TabGroup, TabList, Tab } from '@tremor/react';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 type HeatmapRecord = {
   season: number;
@@ -15,17 +16,31 @@ type HeatmapRecord = {
 export default function SOSHeatmapDashboard() {
   const [data, setData] = useState<HeatmapRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedPos, setSelectedPos] = useState('QB');
   
   const positions = ['QB', 'RB', 'WR', 'TE'];
 
-  useEffect(() => {
+  const loadHeatmap = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/sos-heatmap')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`SOS heatmap error (${res.status})`);
+        return res.json();
+      })
       .then(json => {
         if (json.success) setData(json.data);
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load SOS heatmap.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadHeatmap();
   }, []);
 
   // Process data for the grid
@@ -104,8 +119,9 @@ export default function SOSHeatmapDashboard() {
           </TabList>
         </TabGroup>
 
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadHeatmap} />}
         {loading ? (
-          <Text className="animate-pulse">Building matrix...</Text>
+          <QuantLoadingSkeleton rows={3} />
         ) : (
           <div className="overflow-x-auto bg-[#0a0a0a] border-2 border-white">
             <table className="w-full text-xs md:text-sm text-center border-collapse">

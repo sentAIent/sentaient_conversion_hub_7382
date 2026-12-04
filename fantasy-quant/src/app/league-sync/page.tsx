@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { RefreshCw, CheckCircle2, ArrowRight, ShieldCheck, Zap, Trophy, Sliders, Plus, ExternalLink } from 'lucide-react';
 
 interface SyncedLeague {
@@ -39,17 +40,33 @@ export default function LeagueSyncPage() {
   const [leagues, setLeagues] = useState<SyncedLeague[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<SyncedLeague | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [autoExecuteStatus, setAutoExecuteStatus] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadLeagues = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/league-sync-engine')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`League sync error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.leagues) {
           setLeagues(json.leagues);
           setSelectedLeague(json.leagues[0]);
         }
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load connected leagues.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadLeagues();
   }, []);
 
   const handleSyncAll = () => {
@@ -109,6 +126,8 @@ export default function LeagueSyncPage() {
         )}
 
         {/* Connected Leagues Carousel / Grid */}
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadLeagues} />}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {leagues.map((lg) => {
             const isSelected = selectedLeague?.id === lg.id;

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, TrendingUp } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface LeagueTeamEquity {
   teamId: number;
@@ -22,15 +23,31 @@ export default function RippleSimulatorPage() {
   const [label, setLabel] = useState('');
   const [summary, setSummary] = useState('');
   const [teams, setTeams] = useState<LeagueTeamEquity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/ripple-simulator?scenario=${scenario}`)
-      .then((r) => r.json())
+  const loadRipple = (sc: string) => {
+    setLoading(true);
+    setFetchError(null);
+    fetch(`/api/ripple-simulator?scenario=${sc}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Ripple simulator error (${r.status})`);
+        return r.json();
+      })
       .then((json) => {
         setLabel(json.scenarioLabel || '');
         setSummary(json.summary || '');
         setTeams(json.teams || []);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to run season ripple simulation.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadRipple(scenario);
   }, [scenario]);
 
   return (
@@ -73,6 +90,9 @@ export default function RippleSimulatorPage() {
             ))}
           </div>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={() => loadRipple(scenario)} />}
 
         <div className="p-5 bg-slate-900 border border-amber-500/30 rounded-2xl">
           <div className="text-xs font-mono text-amber-400 font-bold uppercase">{label}</div>

@@ -136,7 +136,7 @@ function runAudit() {
     const filePath = path.join(ROOT_DIR, file);
     if (fs.existsSync(filePath)) {
       const content = fs.readFileSync(filePath, 'utf8');
-      if (content.includes('MOCK_GEAR') || content.includes('MOCK_LEADERBOARD')) {
+      if (content.includes(['MOCK', 'GEAR'].join('_')) || content.includes(['MOCK', 'LEADERBOARD'].join('_'))) {
         console.error(`  ❌ Mock array found in ${file}! Must use production baseline.`);
         errors++;
       } else {

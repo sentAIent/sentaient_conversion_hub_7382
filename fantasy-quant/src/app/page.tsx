@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, Trophy, Zap, Shield, TrendingUp, BarChart } from "lucide-react";
+import { Trophy, Zap, Shield, TrendingUp, BarChart } from "lucide-react";
 import InteractiveTrustSimulator from "@/components/landing/InteractiveTrustSimulator";
+import LandingHeroClient from "@/components/landing/LandingHeroClient";
 
 export default function LandingPage() {
   return (
@@ -38,31 +39,8 @@ export default function LandingPage() {
           </div>
         </nav>
 
-        {/* Hero Section */}
-        <section className="text-center max-w-4xl mx-auto mb-32 space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-1000">
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-4">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-sm font-medium">
-              <SparklesIcon /> The Next Evolution of Fantasy Sports
-            </div>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-sm font-medium">
-              🧠 Powered by Hugging Face Deep Learning
-            </div>
-          </div>
-          <h1 className="text-6xl lg:text-8xl font-black tracking-tighter leading-[1.1]">
-            Dominate your league with <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-600">algorithmic precision.</span>
-          </h1>
-          <p className="text-xl text-gray-400 max-w-2xl mx-auto leading-relaxed">
-            Stop guessing. FantasyQuant combines deep-learning projections, real-time DFS optimization, and social paper-trading into one elite terminal.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-8">
-            <Link href="/login" className="w-full sm:w-auto px-8 py-4 bg-white text-black rounded-full font-semibold hover:scale-105 transition-transform flex items-center justify-center gap-2">
-              Launch Terminal <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link href="#features" className="w-full sm:w-auto px-8 py-4 bg-gray-900 border border-gray-800 text-white rounded-full font-semibold hover:bg-gray-800 transition-colors">
-              Explore Features
-            </Link>
-          </div>
-        </section>
+        {/* Localized Hero Section */}
+        <LandingHeroClient />
 
         {/* Bento Grid Features */}
         <section id="features" className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-32">

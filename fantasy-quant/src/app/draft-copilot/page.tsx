@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Cpu, RefreshCw, Flame, DollarSign, TrendingUp, CheckCircle2 } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface DraftPlayer {
   id: string;
@@ -33,16 +34,25 @@ export default function DraftCopilotPage() {
   const [players, setPlayers] = useState<DraftPlayer[]>([]);
   const [runs, setRuns] = useState<PositionalRun[]>([]);
   const [inflationMult, setInflationMult] = useState(1.0);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const loadBoard = async (drafted: string[], picks: number, budget: number) => {
-    const res = await fetch(
-      `/api/draft-copilot?drafted=${drafted.join(',')}&picksUntilTurn=${picks}&remainingBudget=${budget}`
-    );
-    if (res.ok) {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const res = await fetch(
+        `/api/draft-copilot?drafted=${drafted.join(',')}&picksUntilTurn=${picks}&remainingBudget=${budget}`
+      );
+      if (!res.ok) throw new Error(`Draft copilot error (${res.status})`);
       const json = await res.json();
       setPlayers(json.availablePlayers || []);
       setRuns(json.positionalRunForecast || []);
       setInflationMult(json.inflationMultiplier || 1.0);
+    } catch (err: any) {
+      setFetchError(err.message || 'Unable to load draft copilot board.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -104,6 +114,10 @@ export default function DraftCopilotPage() {
         </div>
 
         {/* Controls + Markov Run Forecast */}
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && (
+          <QuantErrorBanner message={fetchError} onRetry={() => loadBoard(draftedIds, picksUntilTurn, remainingBudget)} />
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
             <h2 className="text-sm font-bold text-white uppercase tracking-wider">Draft Room State</h2>

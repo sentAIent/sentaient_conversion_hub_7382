@@ -1,0 +1,15 @@
+# Maya / Sentaient
+
+> Interactive 3D AI Companion, Bidirectional Language Tutor (24 tracks across 13 languages), and Productivity Studio.
+
+## Core Capabilities
+- Real-time 3D VRM / WebGL avatar with lip-sync, facial expressions, and full-duplex voice/vision.
+- Bidirectional language immersion (English <-> Spanish, French, Japanese, Korean, Mandarin, German, Italian, Portuguese, Arabic, Hindi, Vietnamese, Russian) with CEFR placement, IELTS prep, and contrastive L1->L2 diagnostics.
+- Multiplayer 3D language exchange rooms with live translated subtitles.
+- Local-first privacy with optional Supabase sync, GDPR JSON data export, and instant account deletion.
+
+## Key Routes
+- App: /maya/
+- Privacy Policy: /maya/privacy
+- Terms of Service: /maya/terms
+- Account Deletion: /maya/delete-account

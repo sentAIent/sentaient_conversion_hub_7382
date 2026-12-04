@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <title>FantasyQuant Companion</title>
   <style>
     body {
-      width: 320px;
+      width: 330px;
       margin: 0;
       padding: 16px;
       background-color: #020617;
@@ -21,7 +22,7 @@
     }
     .logo {
       font-weight: 900;
-      font-size: 16px;
+      font-size: 15px;
       color: #38bdf8;
     }
     .status-badge {
@@ -31,12 +32,22 @@
       border: 1px solid rgba(16, 185, 129, 0.3);
       padding: 2px 6px;
       border-radius: 4px;
-      font-weight: bold;
+      font-weight: 700;
+    }
+    .platform-pill {
+      font-size: 11px;
+      color: #e2e8f0;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
     }
     .info {
       font-size: 12px;
       color: #94a3b8;
-      line-height: 1.4;
+      line-height: 1.45;
       margin-bottom: 14px;
     }
     .btn {
@@ -45,26 +56,44 @@
       color: #020617;
       border: none;
       padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
+      font-size: 12px;
+      font-weight: 800;
       border-radius: 8px;
       cursor: pointer;
-      transition: background 0.2s;
+      margin-bottom: 8px;
     }
     .btn:hover {
       background: #34d399;
+    }
+    .btn-secondary {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      width: 100%;
+      box-sizing: border-box;
+      background: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #1e293b;
+      padding: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 8px;
     }
   </style>
 </head>
 <body>
   <div class="header">
-    <div class="logo">FQ DFS Injector</div>
-    <div class="status-badge">CONNECTED</div>
+    <div class="logo">FQ Quant Companion</div>
+    <div id="status-badge" class="status-badge">MV3 READY</div>
   </div>
+  <div id="detected-host" class="platform-pill">Active Tab: Detecting...</div>
   <div class="info">
-    Direct 1-Click DFS contest lobby injector active. Automatically bridges FantasyQuant lineups to DraftKings & FanDuel.
+    1-Click MME CSV Auto-Injector for DraftKings &amp; FanDuel + Copula +EV Slip Overlay for Underdog, PrizePicks &amp; Sleeper.
   </div>
-  <button id="inject-btn" class="btn">Auto-Inject Active Lineup</button>
+  <button id="inject-btn" class="btn" type="button">Inject Staged Lineups / Activate Overlay</button>
+  <a href="https://fantasyquant.com/integrations" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+    Open FantasyQuant Integrations Hub
+  </a>
   <script src="popup.js"></script>
 </body>
 </html>

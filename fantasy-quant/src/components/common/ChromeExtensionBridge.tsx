@@ -58,8 +58,15 @@ export function ChromeExtensionBridge({ platform, lineupCount }: ChromeExtension
 
   if (!hasExtension) {
     return (
-      <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono bg-slate-950/40 px-3 py-1.5 rounded-lg border border-slate-800">
-        <span>Chrome Extension: Optional 1-Click Lobby Injector Available</span>
+      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 font-mono bg-slate-950/60 px-3 py-1.5 rounded-lg border border-slate-800">
+        <span>MV3 Companion (DK / FD / Underdog / PrizePicks / Sleeper)</span>
+        <a
+          href="/downloads/fantasyquant-chrome-extension.zip"
+          download
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-bold transition-colors shrink-0"
+        >
+          <Download className="w-3 h-3" /> Get .zip
+        </a>
       </div>
     );
   }

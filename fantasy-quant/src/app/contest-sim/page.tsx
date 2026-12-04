@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { Trophy, Award, TrendingUp, Layers, Download, Check, Sparkles, AlertCircle, ArrowUpRight } from 'lucide-react';
 
 interface SimulatedContestLineup {
@@ -23,16 +24,30 @@ export default function ContestSimPage() {
   const [lineups, setLineups] = useState<SimulatedContestLineup[]>([]);
   const [exported, setExported] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadSim = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/contest-sim')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Contest sim error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.simulatedLineups) {
           setLineups(json.simulatedLineups);
         }
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load GPP contest simulations.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadSim();
   }, []);
 
   const handleExportCSV = () => {
@@ -89,6 +104,9 @@ export default function ContestSimPage() {
             </button>
           </div>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadSim} />}
 
         {/* Portfolio ROI Highlights Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 font-mono">

@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Layers, CheckCircle2 } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 
 interface PropNode {
   id: string;
@@ -17,15 +19,31 @@ export default function SgpCovariancePricerPage() {
   const [matrix, setMatrix] = useState<Record<string, Record<string, number>>>({});
   const [selected, setSelected] = useState<string[]>(['dak_pass', 'pickens_rec', 'opp_wr']);
   const [pricing, setPricing] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/sgp-covariance?legs=${selected.join(',')}`)
-      .then((r) => r.json())
+  const loadCovariance = (legs: string[]) => {
+    setLoading(true);
+    setFetchError(null);
+    fetch(`/api/sgp-covariance?legs=${legs.join(',')}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`SGP covariance error (${r.status})`);
+        return r.json();
+      })
       .then((json) => {
         setPropsList(json.props || []);
         setMatrix(json.covarianceMatrix || {});
         setPricing(json.pricing || null);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to price SGP covariance matrix.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadCovariance(selected);
   }, [selected]);
 
   const toggleLeg = (id: string) => {
@@ -53,6 +71,9 @@ export default function SgpCovariancePricerPage() {
             Select 2–5 same-game prop legs to price true <QuantTooltip term="Copula" /> joint fair odds against sportsbook SGP offers.
           </p>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={() => loadCovariance(selected)} />}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Leg Selector */}
@@ -111,7 +132,7 @@ export default function SgpCovariancePricerPage() {
               <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-3">
                 5 × 5 Player Prop Correlation / Covariance Matrix (ρ)
               </h3>
-              <table className="w-full text-xs font-mono text-center">
+              <table className="w-full text-xs font-mono text-center mb-6">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400">
                     <th className="py-2 px-2 text-left">Leg</th>
@@ -145,6 +166,27 @@ export default function SgpCovariancePricerPage() {
                   ))}
                 </tbody>
               </table>
+
+              {pricing && (
+                <div className="h-48 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                  <div className="text-[11px] font-mono text-slate-400 mb-2">Independent vs. Copula-Adjusted Hit Probability (%)</div>
+                  <ResponsiveContainer width="100%" height="84%">
+                    <BarChart
+                      data={[
+                        { label: 'Independent Prob', value: pricing.independentProbPct },
+                        { label: 'True Copula Prob', value: pricing.trueJointProbPct },
+                        { label: 'Book Implied Prob', value: +(100 / pricing.sportsbookOfferDecimal).toFixed(2) },
+                      ]}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="label" stroke="#64748b" fontSize={11} />
+                      <YAxis stroke="#64748b" fontSize={11} unit="%" />
+                      <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }} />
+                      <Bar dataKey="value" name="Probability %" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { BarChart3, Upload, CheckCircle2, Flame } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface AutopsyLineup {
   lineupId: string;
@@ -29,24 +30,46 @@ interface AutopsyData {
 
 export default function DfsAutopsyPage() {
   const [data, setData] = useState<AutopsyData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [csvInput, setCsvInput] = useState(
     'LineupID,ActualScore,ProjectedScore,AvgOwnershipPct,StackType\nDK-101,184.2,158.4,9.4,QB + 2 WR + Bring-Back\nDK-102,132.6,154.1,7.8,QB + WR + Bring-Back\nDK-103,128.4,141.0,24.6,Unstacked Chalk'
   );
 
-  useEffect(() => {
+  const loadAutopsy = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/dfs-autopsy')
-      .then((r) => r.json())
-      .then(setData);
+      .then((r) => {
+        if (!r.ok) throw new Error(`DFS autopsy error (${r.status})`);
+        return r.json();
+      })
+      .then((json) => {
+        setData(json);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load DFS autopsy.');
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    loadAutopsy();
   }, []);
 
   const handleAnalyzeCsv = async () => {
-    const res = await fetch('/api/dfs-autopsy', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csvText: csvInput }),
-    });
-    if (res.ok) {
+    setFetchError(null);
+    try {
+      const res = await fetch('/api/dfs-autopsy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csvText: csvInput }),
+      });
+      if (!res.ok) throw new Error(`CSV grading error (${res.status})`);
       setData(await res.json());
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to grade CSV lineups.');
     }
   };
 
@@ -70,6 +93,9 @@ export default function DfsAutopsyPage() {
             </p>
           </div>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadAutopsy} />}
 
         {/* CSV Input */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">

@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+
+# AI Search & GEO Citability Crawlers
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+Sitemap: https://sentaient.com/sitemap.xml

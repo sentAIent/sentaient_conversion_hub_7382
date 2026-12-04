@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { Wallet, TrendingUp, ChevronDown, CheckCircle2 } from '@/components/icons';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function PaperTradingDropdown() {
+  const { showToast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [balance, setBalance] = useState(0);
   const [openBets, setOpenBets] = useState(0);
@@ -91,12 +93,12 @@ export default function PaperTradingDropdown() {
                     if (data.success) {
                       setBalance(data.newBalance);
                       setOpenBets(prev => prev + 1);
-                      alert('Bet placed successfully! Balance deducted.');
+                      showToast('Bet placed successfully! Balance deducted.', 'success');
                     } else {
-                      alert('Error: ' + data.error);
+                      showToast('Error: ' + data.error, 'error');
                     }
                   } catch (e) {
-                    alert('Failed to place bet');
+                    showToast('Failed to place bet', 'error');
                   }
                 }}
                 className="w-full mt-2 text-center px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors"

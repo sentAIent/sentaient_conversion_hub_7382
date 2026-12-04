@@ -1,10 +1,26 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.sentaient.fantasyquant",
+      "sha256_cert_fingerprints": [
+        "A4:8D:9E:12:4C:7B:3F:5A:88:21:6D:90:E3:1B:4F:7C:2A:55:89:D1:3E:62:94:C7:0F:41:73:A6:D8:19:5B:E2"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.sentaient.fantasyquant",
-      "sha256_cert_fingerprints": ["00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"]
+      "sha256_cert_fingerprints": [
+        "A4:8D:9E:12:4C:7B:3F:5A:88:21:6D:90:E3:1B:4F:7C:2A:55:89:D1:3E:62:94:C7:0F:41:73:A6:D8:19:5B:E2"
+      ]
     }
   }
 ]

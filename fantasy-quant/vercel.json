@@ -2,12 +2,24 @@
   "framework": "nextjs",
   "crons": [
     {
-      "path": "/api/cron/post-game-reconciliation?week=11",
-      "schedule": "0 9 * * 2"
+      "path": "/api/cron/rosters",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/news",
+      "schedule": "*/30 * * * *"
     },
     {
       "path": "/api/inactives",
       "schedule": "30 16 * * 0"
+    },
+    {
+      "path": "/api/cron/post-game-reconciliation",
+      "schedule": "0 9 * * 2"
+    },
+    {
+      "path": "/api/mlops/auto-retrain",
+      "schedule": "0 10 * * 2"
     }
   ],
   "headers": [

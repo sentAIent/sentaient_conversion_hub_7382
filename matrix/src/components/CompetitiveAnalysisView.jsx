@@ -17,7 +17,9 @@ import {
   Users,
   Check,
   Sliders,
+  Copy,
 } from 'lucide-react';
+import { useDynamicPaneHeight } from '../hooks/useDynamicPaneHeight';
 
 function computeMonthlyTco(formula, seats, includeOverages) {
   if (!formula) return 0;
@@ -78,7 +80,9 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
   const [selectedAppId, setSelectedAppId] = useState(initialAppId || 'matrix');
   const [globalMode, setGlobalMode] = useState('vertical'); // 'vertical' | 'portfolio_grid'
   const [detailTab, setDetailTab] = useState('all'); // 'all' | 'pricing' | 'features' | 'battlecards'
+  const [copiedKey, setCopiedKey] = useState(null);
   const rightPaneRef = useRef(null);
+  const splitPaneRef = useRef(null);
   const [featureFilter, setFeatureFilter] = useState('all'); // 'all' | 'Category SOTA Capability' | 'Platform & Monetization Moat'
   const [seatCount, setSeatCount] = useState(5);
   const [includeOverages, setIncludeOverages] = useState(true);
@@ -106,6 +110,11 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
     winWedge: '',
   });
   const [banner, setBanner] = useState(null);
+  const splitPaneStyle = useDynamicPaneHeight(
+    splitPaneRef,
+    { breakpoint: 1280, minHeight: 380, bottomGap: 24 },
+    [globalMode, selectedAppId, banner, showAddModal]
+  );
 
   const fetchReport = async (live = false) => {
     if (live) setSyncingLiveCode(true);
@@ -250,8 +259,17 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
     }
   };
 
-  const exportVerticalBattlecardMd = () => {
-    if (!activeVertical) return;
+  const copyWithFeedback = async (key, text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
+    } catch {}
+  };
+
+  const buildBattlecardMarkdown = () => {
+    if (!activeVertical) return '';
     const lines = [
       `# ${activeVertical.appName} — Competitive Pricing & Feature Intelligence`,
       `**Market Space**: ${activeVertical.spaceTitle}`,
@@ -296,8 +314,13 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
       ];
       lines.push(`| ${cells.join(' | ')} |`);
     }
+    return lines.join('\n');
+  };
 
-    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+  const exportVerticalBattlecardMd = () => {
+    const md = buildBattlecardMarkdown();
+    if (!md || !activeVertical) return;
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -306,8 +329,8 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
     URL.revokeObjectURL(url);
   };
 
-  const exportAllPricingCsv = () => {
-    if (!report?.verticals) return;
+  const buildAllPricingCsv = () => {
+    if (!report?.verticals) return '';
     const rows = [
       ['Vertical ID', 'Our App', 'Our Pro Price ($/mo)', 'Competitor', 'Website', 'Billing Model', 'Tier Name', 'Tier Price', 'Cadence', 'Included Quota', 'Gotchas / Notes'],
     ];
@@ -330,7 +353,12 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
         }
       }
     }
-    const csv = rows.map((r) => r.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    return rows.map((r) => r.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  };
+
+  const exportAllPricingCsv = () => {
+    const csv = buildAllPricingCsv();
+    if (!csv) return;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -432,6 +460,14 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
             <Download size={13} />
             Battlecard (.md)
           </button>
+          <button
+            type="button"
+            onClick={() => copyWithFeedback('battlecard', buildBattlecardMarkdown())}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+          >
+            {copiedKey === 'battlecard' ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-cyan-400" />}
+            {copiedKey === 'battlecard' ? 'Copied!' : 'Copy Battlecard'}
+          </button>
 
           <button
             type="button"
@@ -440,6 +476,14 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
           >
             <Download size={13} />
             All Pricing (.csv)
+          </button>
+          <button
+            type="button"
+            onClick={() => copyWithFeedback('csv', buildAllPricingCsv())}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+          >
+            {copiedKey === 'csv' ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-cyan-400" />}
+            {copiedKey === 'csv' ? 'Copied!' : 'Copy CSV'}
           </button>
         </div>
       </div>
@@ -640,7 +684,11 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
         </div>
       ) : (
         /* MODE B: SPLIT-PANE INDEPENDENT SCROLLING (LEFT APPS RAIL + RIGHT SPACE DEEP-DIVE) */
-        <div className="grid grid-cols-1 xl:grid-cols-12 xl:h-[calc(100vh-11.5rem)] xl:min-h-[620px] xl:overflow-hidden">
+        <div
+          ref={splitPaneRef}
+          style={splitPaneStyle}
+          className="grid grid-cols-1 xl:grid-cols-12 xl:overflow-hidden"
+        >
           {/* Independent Left Apps / Spaces Rail */}
           <aside className="xl:col-span-3 border-b xl:border-b-0 xl:border-r border-slate-800 bg-slate-950/80 xl:h-full xl:min-h-0 flex flex-col overflow-hidden">
             <div className="p-3.5 border-b border-slate-800 space-y-2.5 shrink-0">
@@ -673,7 +721,7 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
             </div>
 
             <div
-              className="flex-1 overflow-y-auto overscroll-contain p-2.5 space-y-1.5 max-h-[360px] xl:max-h-none"
+              className="flex-1 overflow-y-auto overscroll-contain p-2.5 space-y-1.5 max-h-[min(42dvh,360px)] xl:max-h-none"
               style={{ scrollbarWidth: 'thin', scrollbarColor: '#334155 #020617' }}
             >
               {sortedVerticals.map((v) => {
@@ -718,7 +766,7 @@ export default function CompetitiveAnalysisView({ initialAppId = 'matrix', onOpe
           {activeVertical && (
             <div
               ref={rightPaneRef}
-              className="xl:col-span-9 xl:h-full xl:min-h-0 xl:overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-6 min-w-0 [scrollbar-width:thin] [scrollbar-color:#334155_#020617] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-slate-950 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60"
+              className="xl:col-span-9 xl:h-full xl:min-h-0 xl:overflow-y-auto p-4 sm:p-6 pb-16 space-y-6 min-w-0 [scrollbar-width:thin] [scrollbar-color:#334155_#020617] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-slate-950 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-cyan-500/60"
             >
               {/* Space Executive Summary Card */}
               <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">

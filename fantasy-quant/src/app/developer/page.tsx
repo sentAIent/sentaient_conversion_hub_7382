@@ -9,8 +9,10 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
 } from 'recharts';
 import { ApiKey, UsageHour } from '@/types/models';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function DeveloperPage() {
+  const { showToast, confirmAction } = useToast();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [usage, setUsage] = useState<UsageHour[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +73,7 @@ export default function DeveloperPage() {
       });
       const json = await res.json();
       if (json.success) {
-        alert("Developer API Key generated successfully!");
+        showToast("Developer API Key generated successfully!", 'success');
         setNewKeyName('');
         loadData();
       }
@@ -83,14 +85,20 @@ export default function DeveloperPage() {
   };
 
   const handleRevokeKey = async (keyId: string) => {
-    if (!confirm("Are you sure you want to revoke this API key? This cannot be undone and any applications using it will lose access.")) return;
+    const confirmed = await confirmAction({
+      title: 'Revoke Developer API Key?',
+      description: 'This cannot be undone and any applications using this key will lose access.',
+      confirmLabel: 'Revoke Key',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/developer/keys?id=${keyId}`, {
         method: 'DELETE'
       });
       const json = await res.json();
       if (json.success) {
-        alert("API Key revoked successfully.");
+        showToast("API Key revoked successfully.", 'info');
         loadData();
       }
     } catch (err) {

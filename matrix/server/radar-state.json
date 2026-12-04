@@ -1,0 +1,544 @@
+{
+  "lastSweepAt": "2026-12-02T00:13:03.891Z",
+  "scheduleHours": 6,
+  "deadlines": [
+    {
+      "id": "eu_ai_act_art50",
+      "date": "2026-08-02",
+      "scope": "EU AI Act Art. 50",
+      "title": "Mandatory in-app AI interaction notice & machine-readable AI output marking",
+      "affectedApps": [
+        "All 15 Apps"
+      ],
+      "daysRemaining": -122,
+      "status": "enforced"
+    },
+    {
+      "id": "play_sdk36_billing8",
+      "date": "2026-08-31",
+      "scope": "Google Play",
+      "title": "Target SDK >= 36 & Play Billing Library >= 8.0 mandatory (extension to Nov 1, 2026)",
+      "affectedApps": [
+        "Mobile Suites",
+        "Matrix",
+        "MindWave",
+        "Elevate"
+      ],
+      "daysRemaining": -93,
+      "status": "enforced"
+    },
+    {
+      "id": "play_dev_verify_sea_br",
+      "date": "2026-09-30",
+      "scope": "Google Play",
+      "title": "Developer Identity Verification (BR/ID/SG/TH) & Org D-U-N-S for FinTech/Health",
+      "affectedApps": [
+        "Liquid",
+        "Contango",
+        "FantasyQuant",
+        "MindWave"
+      ],
+      "daysRemaining": -63,
+      "status": "enforced"
+    },
+    {
+      "id": "apple_att14_dma",
+      "date": "2026-10-01",
+      "scope": "Apple EU DMA",
+      "title": "Attachment 14 alternative payment disclosure sheet & monthly reporting",
+      "affectedApps": [
+        "All iOS Apps w/ EU External Links"
+      ],
+      "daysRemaining": -62,
+      "status": "enforced"
+    },
+    {
+      "id": "apple_2_3_14_2_5_19",
+      "date": "2026-10-16",
+      "scope": "Apple App Store",
+      "title": "Guideline 2.3.14 promo art (no prices/claims) & 2.5.19 no remote bait-and-switch flags",
+      "affectedApps": [
+        "All iOS Apps"
+      ],
+      "daysRemaining": -47,
+      "status": "enforced"
+    },
+    {
+      "id": "apple_iphone_duo",
+      "date": "2026-10-23",
+      "scope": "Apple Hardware",
+      "title": "iPhone Duo foldable form factor live (Duo screenshots required Apr 2027)",
+      "affectedApps": [
+        "Elevate",
+        "Icebreaker",
+        "MindWave",
+        "Interstellar"
+      ],
+      "daysRemaining": -40,
+      "status": "enforced"
+    },
+    {
+      "id": "play_global_verify",
+      "date": "2027-01-01",
+      "scope": "Google Play",
+      "title": "Global Android Developer Identity Verification rollout across Play + OEM stores",
+      "affectedApps": [
+        "All Android Apps"
+      ],
+      "daysRemaining": 30,
+      "status": "imminent"
+    },
+    {
+      "id": "apple_china_ai_filing",
+      "date": "2027-01-31",
+      "scope": "Apple China",
+      "title": "China Mainland App Compliance AI-Generated Content & Security Assessment filing",
+      "affectedApps": [
+        "All iOS Apps (unless geoblocked)"
+      ],
+      "daysRemaining": 60,
+      "status": "imminent"
+    },
+    {
+      "id": "apple_ios27_duo_floor",
+      "date": "2027-04-01",
+      "scope": "Apple SDK 27",
+      "title": "iOS 27 SDK floor, ImageCreator removed & iPhone Duo screenshots mandatory",
+      "affectedApps": [
+        "All iOS Apps"
+      ],
+      "daysRemaining": 120,
+      "status": "upcoming"
+    },
+    {
+      "id": "play_foldable_tier3",
+      "date": "2027-04-01",
+      "scope": "Google Play",
+      "title": "Adaptive Tier 3 foldable layout & 3 foldable screenshots (1:1, 4:3, 10:16) required",
+      "affectedApps": [
+        "All Android Apps"
+      ],
+      "daysRemaining": 120,
+      "status": "upcoming"
+    }
+  ],
+  "storePolicyFeeds": [
+    {
+      "source": "Apple Developer News",
+      "title": "App Store Award finalists announced",
+      "url": "https://developer.apple.com/news/?id=vb753j92",
+      "publishedAt": "Wed, 18 Nov 2026 06:00:18 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "Tax and price updates for apps, In-App Purchases, and subscriptions",
+      "url": "https://developer.apple.com/news/?id=4o5ie73a",
+      "publishedAt": "Tue, 17 Nov 2026 16:00:25 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "Updates to Device Control and Data Access, and Full Disk Access in macOS",
+      "url": "https://developer.apple.com/news/?id=oqng0zjk",
+      "publishedAt": "Mon, 16 Nov 2026 08:00:11 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "Announcing the Swift Student Challenge 2027",
+      "url": "https://developer.apple.com/news/?id=jkykd58d",
+      "publishedAt": "Tue, 10 Nov 2026 09:00:12 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "Hello Developer: November 2026",
+      "url": "https://developer.apple.com/news/?id=ow0j45ny",
+      "publishedAt": "Tue, 10 Nov 2026 08:00:59 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "Now available: Retention messages for subscriptions",
+      "url": "https://developer.apple.com/news/?id=fk9ps3gv",
+      "publishedAt": "Wed, 04 Nov 2026 08:00:56 PST"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Expanding Android developer verification in 2027",
+      "url": "https://developer.android.com/blog/posts/android-developer-verification-2027",
+      "publishedAt": "2026-11-19T17:34:17.165Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Elevating apps: New adaptive quality standards on Google Play",
+      "url": "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards",
+      "publishedAt": "2026-11-23T16:13:18.293Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Elevating games: New large screens and foldables quality standards on Google Play",
+      "url": "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play",
+      "publishedAt": "2026-11-18T18:41:31.859Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "What's new in the Jetpack Compose November '26 release",
+      "url": "https://developer.android.com/blog/posts/jetpack-compose-november-2026-release",
+      "publishedAt": "2026-11-18T18:39:19.672Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Ship smarter keep rules: How library providers can unblock app-level DEX code optimization",
+      "url": "https://developer.android.com/blog/posts/ship-smarter-keep-rules-unblock-dex-optimization",
+      "publishedAt": "2026-11-17T19:25:02.091Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Beyond the app: Expanding buyer reach across new surfaces with Google Play",
+      "url": "https://developer.android.com/blog/posts/beyond-the-app-google-play-buyer-reach",
+      "publishedAt": "2026-11-17T18:15:15.371Z"
+    }
+  ],
+  "mirzaComplianceCommits": [
+    {
+      "sha": "d48a5e1",
+      "message": "fix(docs-check): report a missing bash instead of crashing (#2480)",
+      "date": "2026-12-01T23:18:24Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/d48a5e16b556d0f8b6cc41bca851fb9d1579c978"
+    },
+    {
+      "sha": "ca52159",
+      "message": "fix(guard): match account triggers as whole camelCase pieces (#2478)",
+      "date": "2026-12-01T15:05:01Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/ca52159f61b74b4c74d7937f53308e71648d3c17"
+    },
+    {
+      "sha": "2a147a4",
+      "message": "chore: release 2.5.6 (#2474)",
+      "date": "2026-12-01T12:38:10Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/2a147a4fd26fff5436b87a0f8cddfab9fd07f50b"
+    },
+    {
+      "sha": "22632c0",
+      "message": "fix(plugin): name the maker in the directory build listing (#2472)",
+      "date": "2026-12-01T11:22:12Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/22632c0cdfd160be763ad2e801213896df2fef55"
+    },
+    {
+      "sha": "dd78773",
+      "message": "fix(citations): ignore the echoed link on soft-404 pages (#2473)",
+      "date": "2026-12-01T11:21:29Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/dd78773caed346d71820f49c3981f0889e667128"
+    },
+    {
+      "sha": "7732af9",
+      "message": "docs(plugin): add a privacy policy and support links for the directory listing (#2470)",
+      "date": "2026-11-30T22:11:41Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/7732af989fe388f4537e707384bf3b2b62906570"
+    },
+    {
+      "sha": "d688eec",
+      "message": "feat(plugin): add a skills only build for the plugin directory (#2469)",
+      "date": "2026-11-30T20:05:56Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/d688eec7ec0a3c2e8fb98b90b0f1838507dc0f80"
+    },
+    {
+      "sha": "ea03f4b",
+      "message": "fix(guard): bare native split, here-string tests, review pins (#2465)",
+      "date": "2026-11-30T18:15:49Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/ea03f4bf8e21e78c9a2e554e7630a1ab3302fbfd"
+    }
+  ],
+  "sotaTechSignals": [
+    {
+      "source": "Hacker News AI/Dev",
+      "title": "Show HN: Artifex - Graph Based GPU Harness for AI Agents",
+      "url": "https://gatewai.studio/artifex",
+      "publishedAt": "2026-08-14T12:15:13Z",
+      "points": 7
+    },
+    {
+      "source": "Hacker News AI/Dev",
+      "title": "Show HN: ManimGX – Manim's API on a Rust/wgpu engine, for 3D videos in Python",
+      "url": "https://github.com/academa-labs/manimgx",
+      "publishedAt": "2026-10-10T22:33:30Z",
+      "points": 10
+    },
+    {
+      "source": "Hacker News AI/Dev",
+      "title": "Show HN: Baduz – Action Adventure Game Maker",
+      "url": "https://baduz.com/",
+      "publishedAt": "2026-07-31T21:16:25Z",
+      "points": 1
+    }
+  ],
+  "npmPackageWatch": [
+    {
+      "package": "@mlc-ai/web-llm",
+      "installed": "^0.2.78",
+      "latest": "0.2.89",
+      "upToDate": true
+    },
+    {
+      "package": "vite",
+      "installed": "^5.1.0",
+      "latest": "8.4.0",
+      "upToDate": false
+    },
+    {
+      "package": "stripe",
+      "installed": "^16.0.0",
+      "latest": "23.2.0",
+      "upToDate": false
+    },
+    {
+      "package": "three",
+      "installed": "^0.160.0",
+      "latest": "0.187.0",
+      "upToDate": true
+    },
+    {
+      "package": "@orama/orama",
+      "installed": "^2.0.0",
+      "latest": "3.1.18",
+      "upToDate": false
+    },
+    {
+      "package": "@capacitor/core",
+      "installed": "^8.4.1",
+      "latest": "9.0.0",
+      "upToDate": false
+    },
+    {
+      "package": "@xyflow/react",
+      "installed": "^12.0.0",
+      "latest": "13.0.3",
+      "upToDate": false
+    }
+  ],
+  "competitorWatch": [
+    {
+      "id": "oddsjam",
+      "name": "OddsJam",
+      "appId": "fantasy-quant",
+      "url": "https://oddsjam.com/pricing",
+      "baselineSummary": "Fantasy $39-$59 | Gold $199 | Platinum $399-$999/mo",
+      "httpStatus": 403,
+      "detectedPrices": [],
+      "detectedKeywords": [],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.541Z"
+    },
+    {
+      "id": "devin",
+      "name": "Devin",
+      "appId": "matrix",
+      "url": "https://devin.ai/pricing",
+      "baselineSummary": "Core $20+$2.25/ACU | Team $500/mo (250 ACU)",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$80",
+        "$0",
+        "$20",
+        "$200"
+      ],
+      "detectedKeywords": [
+        "Max",
+        "Enterprise",
+        "Teams",
+        "Pro",
+        "Credits",
+        "Free"
+      ],
+      "priceDiffDetected": true,
+      "checkedAt": "2026-12-02T00:13:03.547Z"
+    },
+    {
+      "id": "harvey",
+      "name": "Harvey AI",
+      "appId": "legaleagle",
+      "url": "https://www.harvey.ai",
+      "baselineSummary": "Enterprise ~$100-$150/seat/mo (~$100k/yr floor)",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$550",
+        "$15",
+        "$36",
+        "$37",
+        "$38",
+        "$39",
+        "$3",
+        "$2",
+        "$53",
+        "$54",
+        "$55",
+        "$6"
+      ],
+      "detectedKeywords": [
+        "Enterprise",
+        "Teams",
+        "Agent",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.597Z"
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "appId": "matrix",
+      "url": "https://lovable.dev/pricing",
+      "baselineSummary": "Free $0 | Pro $25/mo | Teams $30/user",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$0",
+        "$25",
+        "$50"
+      ],
+      "detectedKeywords": [
+        "Enterprise",
+        "Teams",
+        "Pro",
+        "Credits",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.649Z"
+    },
+    {
+      "id": "brainfm",
+      "name": "Brain.fm",
+      "appId": "mindwave",
+      "url": "https://www.brain.fm/pricing",
+      "baselineSummary": "Unlimited $9.99/mo ($69.99/yr)",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$14.99",
+        "$99.99"
+      ],
+      "detectedKeywords": [
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.656Z"
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf",
+      "appId": "matrix",
+      "url": "https://windsurf.com/pricing",
+      "baselineSummary": "Free $0 | Pro $15 | Teams $30/user | Enterprise $60/user",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$0",
+        "$20",
+        "$200",
+        "$80",
+        "$3",
+        "$8",
+        "$17",
+        "$1",
+        "$16",
+        "$6",
+        "$2",
+        "$24"
+      ],
+      "detectedKeywords": [
+        "Max",
+        "Enterprise",
+        "Teams",
+        "Pro",
+        "Credits",
+        "Agent",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.851Z"
+    },
+    {
+      "id": "endel",
+      "name": "Endel",
+      "appId": "mindwave",
+      "url": "https://endel.io",
+      "baselineSummary": "Monthly $14.99/mo | Annual $69.99-$89.99/yr",
+      "httpStatus": 200,
+      "detectedPrices": [],
+      "detectedKeywords": [
+        "Teams",
+        "Pro",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.861Z"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "appId": "matrix",
+      "url": "https://cursor.com/pricing",
+      "baselineSummary": "Hobby $0 | Pro $20 | Ultra $200 | Teams $40/user",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$0",
+        "$8",
+        "$30",
+        "$100",
+        "$200"
+      ],
+      "detectedKeywords": [
+        "Ultra",
+        "Enterprise",
+        "Teams",
+        "Agent",
+        "Voice",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-02T00:13:03.891Z"
+    }
+  ],
+  "competitorAlerts": [
+    {
+      "id": "alert_devin_1796170383547",
+      "competitor": "Devin",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-02T00:13:03.547Z",
+      "summary": "Devin live pricing tokens changed from [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24] to [$80,$0,$20,$200]",
+      "url": "https://devin.ai/pricing"
+    },
+    {
+      "id": "alert_windsurf_1796148778200",
+      "competitor": "Windsurf",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-01T18:12:58.208Z",
+      "summary": "Windsurf live pricing tokens changed from [$80,$0,$20,$200] to [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24]",
+      "url": "https://windsurf.com/pricing"
+    },
+    {
+      "id": "alert_windsurf_1796104580430",
+      "competitor": "Windsurf",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-01T05:56:20.430Z",
+      "summary": "Windsurf live pricing tokens changed from [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24] to [$80,$0,$20,$200]",
+      "url": "https://windsurf.com/pricing"
+    },
+    {
+      "id": "alert_devin_1796104580198",
+      "competitor": "Devin",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-01T05:56:20.202Z",
+      "summary": "Devin live pricing tokens changed from [$80,$0,$20,$200] to [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24]",
+      "url": "https://devin.ai/pricing"
+    },
+    {
+      "id": "alert_devin_1796079694232",
+      "competitor": "Devin",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-11-30T23:01:34.232Z",
+      "summary": "Devin live pricing tokens changed from [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24] to [$80,$0,$20,$200]",
+      "url": "https://devin.ai/pricing"
+    }
+  ]
+}

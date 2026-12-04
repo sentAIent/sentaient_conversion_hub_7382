@@ -1,83 +1,41 @@
-import React, { useState } from 'react';
-import { DollarSign, ShieldAlert, PhoneCall, MessageSquare, ArrowUpRight, CheckCircle2, AlertTriangle, RefreshCw, Sparkles, Zap, TrendingUp, CreditCard } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { DollarSign, RefreshCw, CheckCircle2, CreditCard } from 'lucide-react';
 
 export default function RevenueRecoveryEngine() {
-    const [isSimulating, setIsSimulating] = useState(false);
-    const [simulationLog, setSimulationLog] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [catalog, setCatalog] = useState([]);
+    const [stripeStatus, setStripeStatus] = useState(null);
+    const [intel, setIntel] = useState(null);
 
-    const [recoveryMetrics, setRecoveryMetrics] = useState({
-        recoveredMRR: '$38,420',
-        recoveryRate: '31.8%',
-        atRiskPipeline: '$118,500',
-        activeDunningCases: 42
-    });
-
-    const [activeCases, setActiveCases] = useState([
-        {
-            id: 'dun_9021',
-            customer: 'Alexander Wright (Luxe Corp)',
-            amount: '$2,450.00 / mo',
-            trigger: 'Stripe: invoice.payment_failed (Card Expired)',
-            channel: 'Voice AI VIP Call + SMS',
-            status: 'recovering',
-            urgency: 'high'
-        },
-        {
-            id: 'dun_9022',
-            customer: 'Elena Rostova (Atelier Mode)',
-            amount: '$890.00',
-            trigger: 'Shopify: Cart Abandoned ($1,240 cart value)',
-            channel: 'WhatsApp 1-Click Apple Pay Link',
-            status: 'recovered',
-            urgency: 'medium'
-        },
-        {
-            id: 'dun_9023',
-            customer: 'Marcus Vance (Quantum Ventures)',
-            amount: '$4,800.00 / mo',
-            trigger: 'RevenueCat: subscription_canceled (Exit Intent)',
-            channel: 'Dynamic Retention Offer (20% off 3 mos)',
-            status: 'recovered',
-            urgency: 'high'
+    const loadRevenueData = useCallback(async () => {
+        setLoading(true);
+        try {
+            const [catRes, statusRes, compRes] = await Promise.all([
+                fetch('/api/matrix/stripe/catalog'),
+                fetch('/api/matrix/stripe/status'),
+                fetch('/api/matrix/competitive-analysis'),
+            ]);
+            if (catRes.ok) {
+                const catJson = await catRes.json();
+                setCatalog(catJson.items || catJson.catalog || []);
+            }
+            if (statusRes.ok) setStripeStatus(await statusRes.json());
+            if (compRes.ok) setIntel(await compRes.json());
+        } finally {
+            setLoading(false);
         }
-    ]);
+    }, []);
 
-    const simulateFailedCheckout = () => {
-        setIsSimulating(true);
-        setSimulationLog('Detecting Stripe webhook: invoice.payment_failed for Customer #9921 ($3,200/mo)...');
+    useEffect(() => {
+        loadRevenueData();
+    }, [loadRevenueData]);
 
-        setTimeout(() => {
-            setSimulationLog('Dispatching Asynq background dunning task via Redis queue...');
-        }, 1200);
-
-        setTimeout(() => {
-            setSimulationLog('LiveKit Voice Copilot placing autonomous VIP concierge phone call...');
-        }, 2400);
-
-        setTimeout(() => {
-            setIsSimulating(false);
-            setSimulationLog(null);
-            const newCase = {
-                id: `dun_${Math.floor(1000 + Math.random() * 9000)}`,
-                customer: 'Seraphina Lin (Apex Holdings)',
-                amount: '$3,200.00 / mo',
-                trigger: 'Stripe: invoice.payment_failed',
-                channel: 'Voice AI Call + SMS Payment Link',
-                status: 'recovered',
-                urgency: 'high'
-            };
-            setActiveCases(prev => [newCase, ...prev]);
-            setRecoveryMetrics(prev => ({
-                ...prev,
-                recoveredMRR: '$41,620',
-                recoveryRate: '33.4%'
-            }));
-        }, 4000);
-    };
+    const proSkus = catalog.filter((i) => i.tier === 'pro');
+    const entSkus = catalog.filter((i) => i.tier === 'enterprise');
+    const bundleSkus = catalog.filter((i) => String(i.tier || '').startsWith('bundle'));
 
     return (
         <div className="w-full flex flex-col bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden font-sans text-slate-200 shadow-2xl">
-            {/* Header */}
             <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-900/90 backdrop-blur flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                     <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
@@ -85,106 +43,66 @@ export default function RevenueRecoveryEngine() {
                     </div>
                     <div>
                         <h3 className="font-bold text-sm text-slate-100 flex items-center gap-2">
-                            Revenue Recovery & Smart Dunning Engine
+                            Stripe SKU &amp; Monetization Telemetry
                             <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                Stripe & RevenueCat Sync
+                                Live Stripe Catalog
                             </span>
                         </h3>
-                        <p className="text-[11px] text-slate-400">Autonomous Churn Mitigation • LiveKit Voice & SMS Recovery</p>
+                        <p className="text-[11px] text-slate-400">Real-Time Tier Inventory, Multi-App Bundles &amp; Stripe Gateway Status</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={simulateFailedCheckout}
-                        disabled={isSimulating}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                            isSimulating
-                                ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-500/20'
-                        }`}
-                    >
-                        {isSimulating ? <RefreshCw size={13} className="animate-spin" /> : <Zap size={13} />}
-                        Simulate Payment Failure
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={loadRevenueData}
+                    disabled={loading}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white flex items-center gap-1.5"
+                >
+                    <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+                    Refresh Catalog
+                </button>
             </div>
 
-            {/* Content Area */}
             <div className="flex-1 p-5 overflow-y-auto bg-[#0a0d14] space-y-4">
-                {/* Metric Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="bg-slate-900/70 border border-slate-800 p-3 rounded-xl">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Recovered MRR (30d)</p>
-                        <p className="text-xl font-bold text-emerald-400 mt-1">{recoveryMetrics.recoveredMRR}</p>
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Total Live SKUs</p>
+                        <p className="text-xl font-bold text-emerald-400 mt-1">{catalog.length}</p>
                     </div>
                     <div className="bg-slate-900/70 border border-slate-800 p-3 rounded-xl">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Dunning Recovery Rate</p>
-                        <p className="text-xl font-bold text-slate-100 mt-1">{recoveryMetrics.recoveryRate} <span className="text-xs text-emerald-400 font-normal">(+8.2% vs avg)</span></p>
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Verticals Priced</p>
+                        <p className="text-xl font-bold text-slate-100 mt-1">{intel?.totalVerticals ?? proSkus.length}</p>
                     </div>
                     <div className="bg-slate-900/70 border border-slate-800 p-3 rounded-xl">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">At-Risk Invoices</p>
-                        <p className="text-xl font-bold text-amber-400 mt-1">{recoveryMetrics.atRiskPipeline}</p>
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Enterprise / Bundle</p>
+                        <p className="text-xl font-bold text-cyan-400 mt-1">{entSkus.length} / {bundleSkus.length}</p>
                     </div>
                     <div className="bg-slate-900/70 border border-slate-800 p-3 rounded-xl">
-                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Active Agents</p>
-                        <p className="text-xl font-bold text-slate-200 mt-1">4 Channels <span className="text-[10px] text-slate-500">(Auto)</span></p>
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Stripe API</p>
+                        <p className="text-xl font-bold text-indigo-300 mt-1">{stripeStatus?.configured ? 'Connected' : 'Local Mode'}</p>
                     </div>
                 </div>
 
-                {/* Simulation Stream */}
-                {isSimulating && simulationLog && (
-                    <div className="p-3.5 bg-slate-900/80 border border-emerald-500/30 rounded-xl flex items-center gap-3 text-xs font-mono text-emerald-400 animate-in fade-in">
-                        <RefreshCw size={14} className="animate-spin" />
-                        <span>{simulationLog}</span>
-                    </div>
-                )}
-
-                {/* Active Recovery Stream */}
-                <div className="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden">
-                    <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-200">
-                        <span>Live Dunning & Churn Interventions</span>
-                        <span className="font-mono text-[10px] text-slate-500">Autonomous Webhook Listener: /api/webhooks/dunning</span>
-                    </div>
-                    <div className="divide-y divide-slate-800/70">
-                        {activeCases.map((c) => (
-                            <div key={c.id} className="p-3.5 flex items-center justify-between hover:bg-slate-800/30 transition-colors">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <h4 className="text-xs font-bold text-slate-200">{c.customer}</h4>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${
-                                            c.status === 'recovered' 
-                                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse'
-                                        }`}>
-                                            {c.status.toUpperCase()}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-400 font-mono">{c.trigger} • <strong className="text-slate-200">{c.amount}</strong></p>
-                                    <div className="flex items-center gap-1.5 text-[11px] text-indigo-400">
-                                        <PhoneCall size={11} />
-                                        <span>Agent Action: {c.channel}</span>
-                                    </div>
-                                </div>
-
-                                <div className="text-right">
-                                    <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
-                                        {c.status === 'recovered' ? <CheckCircle2 size={14} /> : <RefreshCw size={14} className="animate-spin text-amber-400" />}
-                                        {c.status === 'recovered' ? 'Recovered' : 'Engaging...'}
-                                    </span>
-                                </div>
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl divide-y divide-slate-800 max-h-60 overflow-y-auto">
+                    {catalog.slice(0, 10).map((item) => (
+                        <div key={item.key} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                                <span className="font-semibold text-slate-200 truncate block">{item.name}</span>
+                                <span className="text-[10px] font-mono text-slate-400">{item.key} · {item.tier}</span>
                             </div>
-                        ))}
-                    </div>
+                            <span className="font-mono font-bold text-emerald-300 shrink-0 flex items-center gap-1">
+                                <CheckCircle2 size={12} /> ${item.amountDollars}/mo
+                            </span>
+                        </div>
+                    ))}
                 </div>
 
-                {/* Policy Footer */}
                 <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span className="flex items-center gap-2">
-                        <Sparkles size={14} className="text-emerald-400" />
-                        Smart Policy: <strong>High-value accounts (&gt;$1,000/mo) receive LiveKit Voice concierge calls within 90 seconds of payment failure.</strong>
+                        <CreditCard size={14} className="text-emerald-400" />
+                        Backed by live `stripeCatalog.mjs` &amp; `/api/matrix/stripe/*`.
                     </span>
-                    <span className="font-mono text-emerald-400 font-semibold">Active & Armed</span>
+                    <span className="font-mono text-emerald-400 font-semibold">{stripeStatus?.mode || 'Local Catalog'}</span>
                 </div>
             </div>
         </div>

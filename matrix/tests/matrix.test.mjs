@@ -240,3 +240,203 @@ test('Competitive Intelligence covers all 15 verticals with full pricing tiers, 
     }
   }
 });
+
+test('Deep Store Compliance (Mirza 18 checks + .app-review-readiness.json) and Intelligence Radar load cleanly', async () => {
+  const { evaluatePortfolio } = await import('../server/index.mjs');
+  const { ATTESTATION_DEFS } = await import('../server/storeComplianceDeepChecks.mjs');
+  const { loadRadarState } = await import('../server/intelligenceRadar.mjs');
+
+  assert.equal(ATTESTATION_DEFS.length, 9);
+  const subset = await evaluatePortfolio({
+    clientId: 'sentaient',
+    targetIds: ['matrix'],
+    scanSource: 'local',
+  });
+  const sec11 = subset.apps[0].sections.find((s) => s.id === 'mirza_deep_compliance');
+  assert.ok(sec11, 'Expected Section 11 mirza_deep_compliance in evaluated app sections');
+  assert.equal(sec11.items.length, 18, 'Section 11 should contain 9 code-scannable + 9 console attestation checks');
+  assert.equal(subset.apps[0].totalCount, 99, 'Total checks per app should now be 99 (81 + 18)');
+  assert.ok(subset.apps[0].doneCount >= 90, `Expected Matrix to pass >=90/99 checks, got ${subset.apps[0].doneCount}`);
+
+  const radar = loadRadarState();
+  assert.ok(Array.isArray(radar.deadlines) && radar.deadlines.length >= 10, 'Radar should track 2026-2027 regulatory deadlines');
+});
+
+test('Tier A Auto-Fix deterministically creates missing configs and upgrades Android SDK cleanly', async () => {
+  const os = await import('node:os');
+  const { runTierAAutoFix } = await import('../server/readinessAutoFixer.mjs');
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-autofix-'));
+  try {
+    const appDir = path.join(tmpRoot, 'demo-app');
+    fs.mkdirSync(path.join(appDir, 'android'), { recursive: true });
+    fs.mkdirSync(path.join(appDir, 'ios/App/App'), { recursive: true });
+    fs.writeFileSync(path.join(appDir, 'package.json'), '{"name":"demo-app"}\n', 'utf8');
+    fs.writeFileSync(
+      path.join(appDir, 'android/variables.gradle'),
+      'ext {\n  compileSdkVersion = 34\n  targetSdkVersion = 34\n}\n',
+      'utf8'
+    );
+
+    const target = { id: 'demo-app', name: 'Demo App', dir: 'demo-app', url: 'https://demo.sentaient.com' };
+    const first = runTierAAutoFix(target, tmpRoot);
+    assert.equal(first.ok, true);
+    assert.equal(first.summary.fixed, 9);
+    assert.equal(fs.existsSync(path.join(appDir, 'public/robots.txt')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'public/sitemap.xml')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'public/llms.txt')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'public/_headers')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'public/.well-known/apple-app-site-association')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'ios/App/App/PrivacyInfo.xcprivacy')), true);
+    assert.equal(fs.existsSync(path.join(appDir, 'APP_STORE_REVIEW_NOTES.md')), true);
+    assert.equal(fs.existsSync(path.join(appDir, '.app-review-readiness.json')), true);
+
+    const gradleAfter = fs.readFileSync(path.join(appDir, 'android/variables.gradle'), 'utf8');
+    assert.match(gradleAfter, /targetSdkVersion = 36/);
+    assert.match(gradleAfter, /compileSdkVersion = 36/);
+
+    const second = runTierAAutoFix(target, tmpRoot);
+    assert.equal(second.ok, true);
+    assert.equal(second.summary.fixed, 0, 'Second run should be idempotent');
+    assert.equal(second.summary.alreadyOk, 9);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('Live HTTP API endpoints serve health, radar, competitive intelligence, and Tier A autofix dry-runs', async () => {
+  const { PassThrough } = await import('node:stream');
+  const { server } = await import('../server/index.mjs');
+
+  async function invokeServer(method, urlPath, bodyObj = null) {
+    const req = new PassThrough();
+    req.method = method;
+    req.url = urlPath;
+    req.headers = { 'content-type': 'application/json', host: 'localhost:5176' };
+    if (bodyObj !== null) {
+      req.end(JSON.stringify(bodyObj));
+    } else {
+      req.end();
+    }
+
+    return new Promise((resolve) => {
+      const chunks = [];
+      const res = {
+        statusCode: 200,
+        headers: {},
+        writeHead(code, hdrs = {}) {
+          this.statusCode = code;
+          Object.assign(this.headers, hdrs);
+        },
+        setHeader(k, v) {
+          this.headers[k] = v;
+        },
+        end(data) {
+          if (data) chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data)));
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({ status: this.statusCode, json: () => JSON.parse(text), text });
+        },
+      };
+      server.emit('request', req, res);
+    });
+  }
+
+  const healthRes = await invokeServer('GET', '/api/matrix/health');
+  assert.equal(healthRes.status, 200);
+  assert.equal(healthRes.json().ok, true);
+
+  const radarRes = await invokeServer('GET', '/api/matrix/radar');
+  assert.equal(radarRes.status, 200);
+  const radarJson = radarRes.json();
+  assert.ok(Array.isArray(radarJson.deadlines) && radarJson.deadlines.length >= 10);
+
+  const compRes = await invokeServer('GET', '/api/matrix/competitive-analysis');
+  assert.equal(compRes.status, 200);
+  assert.equal(compRes.json().totalVerticals, 15);
+
+  const autofixRes = await invokeServer('POST', '/api/matrix/readiness/autofix', {
+    clientId: 'sentaient',
+    targetId: 'matrix',
+    dryRun: true,
+  });
+  assert.equal(autofixRes.status, 200);
+  const autofixJson = autofixRes.json();
+  assert.equal(autofixJson.ok, true);
+  assert.equal(autofixJson.dryRun, true);
+
+  const batchRes = await invokeServer('POST', '/api/matrix/readiness/autofix-batch', {
+    clientId: 'sentaient',
+    targetIds: ['matrix'],
+    dryRun: true,
+  });
+  assert.equal(batchRes.status, 200);
+  const batchJson = batchRes.json();
+  assert.equal(batchJson.ok, true);
+  assert.equal(batchJson.dryRun, true);
+  assert.equal(batchJson.summary.targetsProcessed, 1);
+
+  const searchRes = await invokeServer('POST', '/api/matrix/workspace-search', {
+    query: 'runTierAAutoFix',
+    maxResults: 5,
+  });
+  assert.equal(searchRes.status, 200);
+  const searchJson = searchRes.json();
+  assert.equal(searchJson.ok, true);
+  assert.ok(searchJson.totalMatches >= 1);
+
+  const prPreviewRes = await invokeServer('POST', '/api/matrix/readiness/autofix-pr', {
+    clientId: 'sentaient',
+    targetId: 'matrix',
+    dryRun: true,
+  });
+  assert.equal(prPreviewRes.status, 200);
+  const prPreviewJson = prPreviewRes.json();
+  assert.equal(prPreviewJson.ok, true);
+  assert.equal(prPreviewJson.dryRun, true);
+  assert.ok(Array.isArray(prPreviewJson.files) && prPreviewJson.files.length >= 6);
+});
+
+test('Remote GitHub PR Tier A mode supports dry-run planning and PR creation', async () => {
+  const { createTierAGitHubPR } = await import('../server/readinessAutoFixer.mjs');
+  const target = {
+    id: 'demo-remote',
+    name: 'Demo Remote',
+    shortName: 'Demo',
+    githubRepo: 'sentAIent/demo-remote',
+    githubSubdir: '.',
+    url: 'https://demo.sentaient.com',
+  };
+
+  const dry = await createTierAGitHubPR(target, { dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.repo, 'sentAIent/demo-remote');
+  assert.ok(dry.files.length >= 6);
+
+  const calls = [];
+  const mockFetch = async (url, opts = {}) => {
+    calls.push({ url, method: opts.method || 'GET' });
+    if (url.endsWith('/repos/sentAIent/demo-remote')) {
+      return new Response(JSON.stringify({ default_branch: 'main' }), { status: 200 });
+    }
+    if (url.includes('/git/ref/heads/main')) {
+      return new Response(JSON.stringify({ object: { sha: 'abc123' } }), { status: 200 });
+    }
+    if (url.endsWith('/git/refs') && opts.method === 'POST') {
+      return new Response(JSON.stringify({ ref: 'refs/heads/matrix/tier-a' }), { status: 201 });
+    }
+    if (opts.method === 'PUT' && url.includes('/contents/')) {
+      return new Response(JSON.stringify({ content: { sha: 'file123' } }), { status: 201 });
+    }
+    if (url.endsWith('/pulls') && opts.method === 'POST') {
+      return new Response(JSON.stringify({ number: 42, html_url: 'https://github.com/sentAIent/demo-remote/pull/42' }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const created = await createTierAGitHubPR(target, { token: 'ghp_testtoken123', dryRun: false, fetchImpl: mockFetch });
+  assert.equal(created.ok, true);
+  assert.equal(created.prNumber, 42);
+  assert.equal(created.prUrl, 'https://github.com/sentAIent/demo-remote/pull/42');
+  assert.ok(created.filesCommitted.length >= 6);
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.endsWith('/pulls')));
+});

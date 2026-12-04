@@ -1,8 +1,8 @@
 # Fastlane Appfile for FantasyQuant
-app_identifier("com.fantasyquant.app")
-apple_id(ENV["APPLE_ID"] || "dev@fantasyquant.app")
-team_id(ENV["APPLE_TEAM_ID"] || "FQ98765432")
+app_identifier("org.sentaient.fantasyquant")
+apple_id(ENV["APPLE_ID"] || "dev@fantasyquant.com")
+team_id(ENV["APPLE_TEAM_ID"] || "9K8J7H6G5F")
 
 # Android package name
-package_name("com.fantasyquant.app")
+package_name("org.sentaient.fantasyquant")
 json_key_file(ENV["SUPPLY_JSON_KEY"] || "./fastlane/google-play-service-account.json")

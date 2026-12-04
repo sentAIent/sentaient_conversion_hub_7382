@@ -1,12 +1,12 @@
 import { updatePassword } from '@/app/reset-password/actions'
-import { terminateAccount } from './actions'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { AlertTriangle, Settings, ShieldAlert, Key, SlidersHorizontal } from 'lucide-react'
+import { Settings, ShieldAlert, Key, SlidersHorizontal } from 'lucide-react'
 import ApiKeysForm from './ApiKeysForm'
 import EnsembleWeightsForm from './EnsembleWeightsForm'
 import BillingPortalButton from './BillingPortalButton'
+import DeleteAccountButton from './DeleteAccountButton'
 
 export default async function AccountSettingsPage() {
   const cookieStore = await cookies()
@@ -145,20 +145,7 @@ export default async function AccountSettingsPage() {
             Once you delete your account, there is no going back. Please be certain.
             All your data, settings, and saved models will be permanently wiped.
           </p>
-          <form>
-            <button
-              formAction={terminateAccount}
-              className="flex items-center justify-center space-x-2 py-2 px-4 border border-red-700 rounded-lg shadow-sm text-sm font-medium text-white bg-red-600/80 hover:bg-red-600 transition-colors"
-              onClick={(e) => {
-                if (!confirm("Are you absolutely sure you want to delete your account? This action cannot be undone.")) {
-                  e.preventDefault()
-                }
-              }}
-            >
-              <AlertTriangle className="w-4 h-4" />
-              <span>Permanently Delete Account</span>
-            </button>
-          </form>
+          <DeleteAccountButton />
         </div>
 
       </div>

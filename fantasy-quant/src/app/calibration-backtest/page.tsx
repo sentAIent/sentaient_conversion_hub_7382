@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import ComplianceDisclaimer from '@/components/ComplianceDisclaimer';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 import { Award, CheckCircle2, TrendingUp, BarChart2, ShieldCheck, Target, ArrowUpRight, Scale } from 'lucide-react';
+import { ResponsiveContainer, ComposedChart, BarChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 
 interface CalibrationBucket {
   predictedProbabilityRange: string;
@@ -28,10 +30,16 @@ export default function CalibrationBacktestPage() {
   const [buckets, setBuckets] = useState<CalibrationBucket[]>([]);
   const [metrics, setMetrics] = useState<MetricBacktest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadBacktest = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/calibration-backtest')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Calibration backtest error (${res.status})`);
+        return res.json();
+      })
       .then((json) => {
         if (json.calibrationBuckets && json.metricBacktests) {
           setBuckets(json.calibrationBuckets);
@@ -39,7 +47,14 @@ export default function CalibrationBacktestPage() {
         }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((err: any) => {
+        setFetchError(err.message || 'Failed to load calibration data.');
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    loadBacktest();
   }, []);
 
   return (
@@ -71,6 +86,8 @@ export default function CalibrationBacktestPage() {
         </div>
 
         {/* Backtest Benchmark Scorecards */}
+        {loading && <QuantLoadingSkeleton rows={4} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadBacktest} />}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
           {metrics.map((m, idx) => (
             <div key={idx} className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800">
@@ -114,6 +131,40 @@ export default function CalibrationBacktestPage() {
               Perfect calibration = Observed frequency aligns 1:1 with prediction midpoint.
             </div>
           </div>
+
+          {buckets.length > 0 && metrics.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+              <div className="h-64 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+                <div className="text-xs font-mono text-slate-400 mb-2">Reliability Curve (Predicted Midpoint vs Observed %)</div>
+                <ResponsiveContainer width="100%" height="88%">
+                  <ComposedChart data={buckets}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                    <XAxis dataKey="predictedProbabilityRange" stroke="#64748b" fontSize={10} />
+                    <YAxis stroke="#64748b" fontSize={11} unit="%" />
+                    <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="actualObservedFrequencyPct" name="Observed Hit %" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Line type="monotone" dataKey="expectedMidpointPct" name="Ideal 1:1" stroke="#38bdf8" strokeWidth={2} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="h-64 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+                <div className="text-xs font-mono text-slate-400 mb-2">Projection Error (MAE: FantasyQuant vs Vegas vs ESPN)</div>
+                <ResponsiveContainer width="100%" height="88%">
+                  <BarChart data={metrics}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                    <XAxis dataKey="category" stroke="#64748b" fontSize={10} />
+                    <YAxis stroke="#64748b" fontSize={11} />
+                    <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', fontSize: 12 }} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="fantasyQuantMAE" name="FantasyQuant MAE" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="vegasConsensusMAE" name="Vegas MAE" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="espnProjectionMAE" name="ESPN MAE" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left font-mono text-xs">

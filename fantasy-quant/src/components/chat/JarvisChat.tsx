@@ -134,10 +134,10 @@ export default function JarvisChat() {
 
   return (
     <>
-      {/* Floating Chat Button */}
+      {/* Floating Chat Button (shifted above MobileBottomNav on small screens) */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-50 p-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-full shadow-[0_0_20px_rgba(99,102,241,0.4)] transition-all flex items-center justify-center border border-indigo-400/20 group hover:scale-105"
+        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 p-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-full shadow-[0_0_20px_rgba(99,102,241,0.4)] transition-all flex items-center justify-center border border-indigo-400/20 group hover:scale-105"
         title="Toggle J.A.R.V.I.S. AI Chat"
       >
         <Bot size={22} className="group-hover:rotate-6 transition-transform" />
@@ -147,7 +147,7 @@ export default function JarvisChat() {
       </button>
 
       {/* Slide-out Drawer */}
-      <div className={`fixed top-0 right-0 h-screen w-96 bg-gray-950/95 backdrop-blur-md border-l border-gray-850 z-50 flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.8)] transition-transform duration-300 ${
+      <div className={`fixed top-0 right-0 h-screen w-full max-w-sm sm:w-96 bg-gray-950/95 backdrop-blur-md border-l border-gray-850 z-50 flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.8)] transition-transform duration-300 ${
         isOpen ? 'translate-x-0' : 'translate-x-full'
       }`}>
         

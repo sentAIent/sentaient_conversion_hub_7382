@@ -3,18 +3,33 @@
 import { useState, useEffect } from 'react';
 import { Title, Card, Text, Flex, Grid, Badge } from '@tremor/react';
 import { ScatterChart, Scatter, XAxis, YAxis, ZAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from 'recharts';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 export default function CoachingDashboard() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadCoaching = () => {
+    setLoading(true);
+    setFetchError(null);
     fetch('/api/coaching-tendencies?season=2026')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`Coaching tendencies error (${res.status})`);
+        return res.json();
+      })
       .then(json => {
         if (json.success) setData(json.data);
         setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load coaching tendencies.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadCoaching();
   }, []);
 
   const chartData = data.map(d => ({
@@ -67,8 +82,9 @@ export default function CoachingDashboard() {
           </p>
         </header>
 
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={loadCoaching} />}
         {loading ? (
-          <Text className="animate-pulse text-amber-500">Aggregating play-by-play data...</Text>
+          <QuantLoadingSkeleton rows={3} />
         ) : (
           <Grid numItems={1} className="gap-6">
             <Card className="bg-[#111] border border-white/10 rounded-2xl p-6 relative">

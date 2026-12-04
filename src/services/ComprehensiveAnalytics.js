@@ -77,6 +77,7 @@ class ComprehensiveAnalytics {
   }
 
   _initSessionRecord() {
+    const signals = this._collectAudienceSignals();
     const session = {
       sessionId: this.sessionId,
       visitorId: this.visitorId,
@@ -88,6 +89,25 @@ class ComprehensiveAnalytics {
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       deviceType: this._getDeviceType(),
       screenResolution: typeof window !== 'undefined' ? `${window.screen.width}x${window.screen.height}` : 'unknown',
+      demographics: signals.demographics,
+      technographics: signals.technographics,
+      firmographics: {
+        emailDomain: null,
+        accountType: 'Unknown',
+        companySize: null,
+        industry: null,
+        roleInterest: null,
+        teamScale: null,
+        selectedStack: null,
+      },
+      behavioral: {
+        maxScrollDepthPct: 0,
+        pagesVisited: [typeof window !== 'undefined' ? window.location.pathname : '/'],
+        intentEvents: [],
+        intentScore: 20,
+        intentTier: 'Cold',
+        inferredPersona: 'Explorer',
+      },
       worldsVisited: {},
       appsVisited: {},
       featuresUsed: {},
@@ -95,6 +115,70 @@ class ComprehensiveAnalytics {
       engagementScore: 50 // baseline
     };
     this._updateSessionInStore(session);
+  }
+
+  _collectAudienceSignals() {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+      return { demographics: {}, technographics: {} };
+    }
+    const tz = (() => {
+      try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+    })();
+    const params = new URLSearchParams(window.location.search || '');
+    const utm = {
+      source: params.get('utm_source') || null,
+      medium: params.get('utm_medium') || null,
+      campaign: params.get('utm_campaign') || null,
+      term: params.get('utm_term') || null,
+      content: params.get('utm_content') || null,
+    };
+    const ref = (document.referrer || '').toLowerCase();
+    let acquisitionChannel = 'Direct';
+    if (utm.source || utm.campaign) acquisitionChannel = 'Paid / Campaign';
+    else if (/perplexity|chatgpt|openai|claude|anthropic|copilot|you\.com/.test(ref)) acquisitionChannel = 'AI Search (GEO)';
+    else if (/google|bing|duckduckgo|yahoo/.test(ref)) acquisitionChannel = 'Organic Search';
+    else if (/linkedin|twitter|x\.com|reddit|youtube|instagram|facebook|tiktok/.test(ref)) acquisitionChannel = 'Social';
+    else if (ref) acquisitionChannel = 'Referral';
+
+    const ua = navigator.userAgent || '';
+    const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) && !/Chrome\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : 'Other';
+    const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Other';
+
+    let webgl2 = false;
+    let gpuRenderer = null;
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (gl) {
+        webgl2 = Boolean(c.getContext('webgl2'));
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) gpuRenderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+      }
+    } catch {}
+
+    return {
+      demographics: {
+        locale: navigator.language || 'en-US',
+        languages: (navigator.languages || [navigator.language || 'en-US']).slice(0, 4),
+        timezone: tz,
+        regionHint: tz.split('/')[0] || 'Unknown',
+        utm,
+        acquisitionChannel,
+      },
+      technographics: {
+        browser,
+        os,
+        cores: navigator.hardwareConcurrency || null,
+        memoryGb: navigator.deviceMemory || null,
+        connectionType: navigator.connection?.effectiveType || 'unknown',
+        dpr: window.devicePixelRatio || 1,
+        touchPoints: navigator.maxTouchPoints || 0,
+        webgl2,
+        webgpu: Boolean(navigator.gpu),
+        gpuRenderer,
+        pwaStandalone: Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches),
+      },
+    };
   }
 
   _getDeviceType() {
@@ -146,6 +230,19 @@ class ComprehensiveAnalytics {
         }
       }
     });
+
+    // Track max scroll depth for behavioral intent
+    window.addEventListener('scroll', () => {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.round((window.scrollY / maxScroll) * 100));
+      const session = this.getCurrentSession();
+      if (session?.behavioral && pct > (session.behavioral.maxScrollDepthPct || 0)) {
+        session.behavioral.maxScrollDepthPct = pct;
+        this._recomputeIntent(session);
+        this._updateSessionInStore(session);
+      }
+    }, { passive: true });
 
     // Error & Crash Listener: unhandled exceptions
     window.addEventListener('error', (event) => {
@@ -494,6 +591,67 @@ class ComprehensiveAnalytics {
     } catch {}
   }
 
+  // --- Firmographic & High-Intent Tracking ---
+  _recomputeIntent(session) {
+    if (!session) return;
+    const b = session.behavioral || (session.behavioral = { maxScrollDepthPct: 0, pagesVisited: [], intentEvents: [], intentScore: 20, intentTier: 'Cold', inferredPersona: 'Explorer' });
+    const f = session.firmographics || {};
+    const intentWeights = {
+      maya_query: 10,
+      sandbox_opened: 15,
+      enter_experience_clicked: 15,
+      passport_activated: 20,
+      assessment_completed: 25,
+      stack_selected: 25,
+      checkout_initiated: 35,
+    };
+    let score = 20 + Math.min(15, Math.round((b.maxScrollDepthPct || 0) * 0.15));
+    score += Math.min(15, Object.keys(session.worldsVisited || {}).length * 3);
+    if (f.accountType === 'Corporate') score += 10;
+    for (const ev of (b.intentEvents || [])) {
+      score += intentWeights[ev.name] || 5;
+    }
+    score = Math.min(100, score);
+    b.intentScore = score;
+    b.intentTier = score >= 70 ? 'Hot' : score >= 35 ? 'Warm' : 'Cold';
+
+    const role = String(f.roleInterest || f.selectedStack || '').toLowerCase();
+    const worldsStr = Object.keys(session.worldsVisited || {}).join(' ').toLowerCase();
+    if (role.includes('real-estate') || worldsStr.includes('sphinx')) b.inferredPersona = 'Real Estate & Geospatial Buyer';
+    else if (role.includes('quant') || worldsStr.includes('contango') || worldsStr.includes('liquid')) b.inferredPersona = 'Quant & Finance Trader';
+    else if (role.includes('enterprise-infra') || worldsStr.includes('lightspeed') || worldsStr.includes('matrix')) b.inferredPersona = 'AI CTO & Infrastructure';
+    else if (role.includes('autonomous-founder') || worldsStr.includes('pyramid') || worldsStr.includes('autopilot')) b.inferredPersona = 'Autonomous Founder';
+  }
+
+  enrichFirmographics(fields = {}) {
+    const session = this.getCurrentSession();
+    if (!session) return;
+    const f = session.firmographics || (session.firmographics = {});
+    if (fields.email && String(fields.email).includes('@')) {
+      const domain = String(fields.email).split('@')[1].toLowerCase();
+      f.emailDomain = domain;
+      const freeDomains = new Set(['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'proton.me', 'protonmail.com', 'aol.com']);
+      f.accountType = freeDomains.has(domain) ? 'Personal' : 'Corporate';
+    }
+    ['companySize', 'industry', 'roleInterest', 'teamScale', 'selectedStack'].forEach((k) => {
+      if (fields[k]) f[k] = fields[k];
+    });
+    this._recomputeIntent(session);
+    this._updateSessionInStore(session);
+  }
+
+  trackIntent(eventName, metadata = {}) {
+    const session = this.getCurrentSession();
+    if (!session) return;
+    const b = session.behavioral || (session.behavioral = { maxScrollDepthPct: 0, pagesVisited: [], intentEvents: [], intentScore: 20, intentTier: 'Cold', inferredPersona: 'Explorer' });
+    const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+    if (!b.pagesVisited.includes(path)) b.pagesVisited.push(path);
+    b.intentEvents = [{ name: eventName, metadata, ts: Date.now() }, ...(b.intentEvents || [])].slice(0, 30);
+    this._recomputeIntent(session);
+    this._updateSessionInStore(session);
+    this._addBreadcrumb('intent', { eventName, ...metadata });
+  }
+
   // --- Data Getter for Admin Dashboard ---
   getAllAnalyticsData() {
     try {
@@ -518,6 +676,19 @@ class ComprehensiveAnalytics {
         ? (feedback.reduce((acc, f) => acc + f.rating, 0) / feedback.length).toFixed(1) 
         : '5.0';
 
+      const countBy = (arr, fn) => {
+        const map = {};
+        for (const item of arr) {
+          const key = fn(item) || 'Unknown';
+          map[key] = (map[key] || 0) + 1;
+        }
+        return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+      };
+
+      const avgIntentScore = Math.round(sessions.reduce((acc, s) => acc + (s.behavioral?.intentScore || 20), 0) / totalVisitors);
+      const highIntentSessions = sessions.filter((s) => (s.behavioral?.intentScore || 0) >= 70).length;
+      const corporateAccounts = sessions.filter((s) => s.firmographics?.accountType === 'Corporate').length;
+
       return {
         kpis: {
           totalSessions: totalVisitors,
@@ -526,7 +697,23 @@ class ComprehensiveAnalytics {
           avgEngagementScore: avgEngagement,
           csatScore: avgCsat,
           totalErrors: errors.length,
-          totalFeedback: feedback.length
+          totalFeedback: feedback.length,
+          avgIntentScore,
+          highIntentSessions,
+          corporateAccounts,
+        },
+        audience: {
+          byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
+          byTimezone: countBy(sessions, (s) => s.demographics?.timezone || 'Unknown').slice(0, 8),
+          byLocale: countBy(sessions, (s) => s.demographics?.locale || 'en-US'),
+          byPersona: countBy(sessions, (s) => s.behavioral?.inferredPersona || 'Explorer'),
+          byIntentTier: countBy(sessions, (s) => s.behavioral?.intentTier || 'Cold'),
+          byIndustry: countBy(sessions.filter((s) => s.firmographics?.industry), (s) => s.firmographics.industry),
+          byStack: countBy(sessions.filter((s) => s.firmographics?.selectedStack), (s) => s.firmographics.selectedStack),
+          byBrowser: countBy(sessions, (s) => s.technographics?.browser || 'Other'),
+          byOS: countBy(sessions, (s) => s.technographics?.os || 'Other'),
+          webgpuCount: sessions.filter((s) => s.technographics?.webgpu).length,
+          webgl2Count: sessions.filter((s) => s.technographics?.webgl2).length,
         },
         sessions,
         worlds,

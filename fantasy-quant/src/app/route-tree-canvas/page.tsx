@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Compass, ShieldCheck } from 'lucide-react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { QuantLoadingSkeleton, QuantErrorBanner } from '@/components/common/QuantFetchState';
 
 interface FieldZoneMetric {
   zoneId: string;
@@ -28,14 +29,30 @@ export default function RouteTreeCanvasPage() {
   const [selectedPlayer, setSelectedPlayer] = useState('pickens');
   const [profile, setProfile] = useState<ReceiverProfile | null>(null);
   const [players, setPlayers] = useState<{ id: string; name: string; team: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/route-tree-canvas?player=${selectedPlayer}`)
-      .then((r) => r.json())
+  const loadRouteTree = (player: string) => {
+    setLoading(true);
+    setFetchError(null);
+    fetch(`/api/route-tree-canvas?player=${player}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Route tree error (${r.status})`);
+        return r.json();
+      })
       .then((json) => {
         setPlayers(json.availablePlayers || []);
         setProfile(json.profile || null);
+        setLoading(false);
+      })
+      .catch((err: any) => {
+        setFetchError(err.message || 'Unable to load route tree profile.');
+        setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadRouteTree(selectedPlayer);
   }, [selectedPlayer]);
 
   return (
@@ -74,6 +91,9 @@ export default function RouteTreeCanvasPage() {
             ))}
           </div>
         </div>
+
+        {loading && <QuantLoadingSkeleton rows={3} />}
+        {fetchError && <QuantErrorBanner message={fetchError} onRetry={() => loadRouteTree(selectedPlayer)} />}
 
         {profile && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

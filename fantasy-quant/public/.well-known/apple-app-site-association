@@ -4,11 +4,15 @@
     "details": [
       {
         "appID": "9K8J7H6G5F.org.sentaient.fantasyquant",
-        "paths": ["*"]
+        "paths": [
+          "*"
+        ]
       },
       {
         "appID": "9K8J7H6G5F.com.sentaient.fantasyquant",
-        "paths": ["*"]
+        "paths": [
+          "*"
+        ]
       }
     ]
   },

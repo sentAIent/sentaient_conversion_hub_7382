@@ -6,8 +6,10 @@ import {
   TrendingUp, CreditCard, RefreshCw, Send, CheckCircle2, Ticket, ChevronRight
 } from '@/components/icons';
 import { PickemProp, PickemLeg, PickemEntry, RealMoneyAccount, mockPickemProps, ILLEGAL_STATES } from '@/types/models';
+import { useToast } from '@/components/common/ToastProvider';
 
 export default function PickemPage() {
+  const { showToast } = useToast();
   const [account, setAccount] = useState<RealMoneyAccount | null>(null);
   const [entries, setEntries] = useState<PickemEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,13 +56,13 @@ export default function PickemPage() {
     loadData();
     const params = new URLSearchParams(window.location.search);
     if (params.get('deposit') === 'success') {
-      alert("Deposit successfully completed via Stripe!");
+      showToast("Deposit successfully completed via Stripe!", 'success');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (params.get('deposit') === 'cancel') {
-      alert("Stripe deposit canceled.");
+      showToast("Stripe deposit canceled.", 'info');
       window.history.replaceState({}, '', window.location.pathname);
     }
-  }, []);
+  }, [showToast]);
 
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,9 +84,9 @@ export default function PickemPage() {
       if (json.success) {
         setAccount(json.data);
         setShowKycForm(false);
-        alert("KYC Onboarding Verification Approved!");
+        showToast("KYC Onboarding Verification Approved!", 'success');
       } else {
-        alert(json.error || "KYC verification failed.");
+        showToast(json.error || "KYC verification failed.", 'error');
       }
     } catch (err) {
       console.error(err);
@@ -108,7 +110,7 @@ export default function PickemPage() {
       if (json.success && json.sessionUrl) {
         window.location.href = json.sessionUrl;
       } else {
-        alert(json.error || "Failed to initiate Stripe Checkout session.");
+        showToast(json.error || "Failed to initiate Stripe Checkout session.", 'error');
       }
     } catch (err) {
       console.error(err);
@@ -139,7 +141,7 @@ export default function PickemPage() {
       setSlipLegs(slipLegs.map(l => l.playerId === prop.id ? newLeg : l));
     } else {
       if (slipLegs.length >= 5) {
-        alert("Maximum 5 selections allowed per Pick'em slip.");
+        showToast("Maximum 5 selections allowed per Pick'em slip.", 'info');
         return;
       }
       setSlipLegs([...slipLegs, newLeg]);
@@ -148,13 +150,13 @@ export default function PickemPage() {
 
   const submitSlip = async () => {
     if (slipLegs.length < 2) {
-      alert("Please select at least 2 player props to place a slip.");
+      showToast("Please select at least 2 player props to place a slip.", 'info');
       return;
     }
     if (!account) return;
 
     if (account.kyc_status !== 'verified') {
-      alert("Please complete KYC verification before placing wagers.");
+      showToast("Please complete KYC verification before placing wagers.", 'info');
       setShowKycForm(true);
       return;
     }
@@ -177,7 +179,7 @@ export default function PickemPage() {
         loadData();
         setTimeout(() => setSuccessSlip(false), 3000);
       } else {
-        alert(json.error || "Failed to place Pick'em entry.");
+        showToast(json.error || "Failed to place Pick'em entry.", 'error');
       }
     } catch (err) {
       console.error(err);

@@ -27,7 +27,7 @@ const config: CapacitorConfig = {
       presentationOptions: ['badge', 'sound', 'alert'],
     },
     Purchases: {
-      apiKey: 'goog_rc_mock_key_2026',
+      apiKey: process.env.NEXT_PUBLIC_REVENUECAT_API_KEY || '',
     },
   },
 };
