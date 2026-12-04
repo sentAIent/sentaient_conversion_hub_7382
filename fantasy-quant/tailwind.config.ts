@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-const config: Config = {
+const config: Config & { safelist?: unknown[] } = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -8,10 +8,10 @@ const config: Config = {
     "./node_modules/@tremor/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    transparent: 'transparent',
-    current: 'currentColor',
     extend: {
       colors: {
+        transparent: 'transparent',
+        current: 'currentColor',
         tremor: {
           brand: {
             faint: '#eff6ff',

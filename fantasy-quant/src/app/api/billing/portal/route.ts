@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import Stripe from 'stripe';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_123', {
-  apiVersion: '2023-10-16' as any,
-});
+import { getStripeClient } from '@/lib/billing/stripeClient';
 
 export async function POST(request: Request) {
   try {
@@ -39,6 +35,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: 'No Stripe customer ID found. Please subscribe first.' },
         { status: 400 }
+      );
+    }
+
+    const stripe = getStripeClient();
+    if (!stripe) {
+      return NextResponse.json(
+        { error: 'Stripe billing portal is not configured.' },
+        { status: 503 }
       );
     }
 

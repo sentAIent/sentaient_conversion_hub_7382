@@ -68,19 +68,16 @@ export async function GET() {
   mappedPlayers.sort((a, b) => b._avgPts - a._avgPts);
 
   // Assign a rank (1 to N) to serve as ADP for the draft board
-  mappedPlayers.forEach((p, index) => {
-    // If they have no projections, put them at the very end
+  const finalPlayers = mappedPlayers.map((p, index) => {
     const rank = p._avgPts > 0 ? index + 1 : 999;
-    
-    // Inject the player_adp shape that DraftBoard.tsx expects
-    p.player_adp = [
-      { format: 'ppr', adp: rank }
-    ];
-    delete p._avgPts; // Cleanup temporary field
-    delete p.player_projections; 
+    const { _avgPts, player_projections, ...rest } = p;
+    return {
+      ...rest,
+      player_adp: [{ format: 'ppr', adp: rank }],
+    };
   });
 
-  await setCache(cacheKey, mappedPlayers, 3600); // 1 hour cache
+  await setCache(cacheKey, finalPlayers, 3600); // 1 hour cache
 
-  return NextResponse.json({ data: mappedPlayers });
+  return NextResponse.json({ data: finalPlayers });
 }

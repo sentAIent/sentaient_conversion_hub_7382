@@ -200,7 +200,7 @@ export default function SyndicatesPage() {
 
   const filteredSyndicates = syndicates.filter(s => {
     if (activeFilter === 'my') {
-      return s.contributors.some(c => c.user_id === 'current_user_id');
+      return s.contributors.some((c: any) => c.user_id === 'current_user_id');
     }
     if (activeFilter === 'entered') {
       return s.status === 'entered' || s.status === 'completed';
@@ -210,13 +210,13 @@ export default function SyndicatesPage() {
 
   // Calculate totals
   const totalInvestment = syndicates.reduce((acc, s) => {
-    const userContrib = s.contributors.find(c => c.user_id === 'current_user_id');
+    const userContrib = s.contributors.find((c: any) => c.user_id === 'current_user_id');
     return acc + (userContrib ? userContrib.amount : 0);
   }, 0);
 
   const totalWinnings = syndicates.reduce((acc, s) => {
-    const userPercent = s.contributors.find(c => c.user_id === 'current_user_id')?.shares_percentage || 0;
-    const winnings = s.lineups.reduce((w, l) => w + l.winnings, 0);
+    const userPercent = s.contributors.find((c: any) => c.user_id === 'current_user_id')?.shares_percentage || 0;
+    const winnings = s.lineups.reduce((w: number, l: any) => w + l.winnings, 0);
     return acc + (winnings * (userPercent / 100));
   }, 0);
 
@@ -293,7 +293,7 @@ export default function SyndicatesPage() {
           {filteredSyndicates.map(syn => {
             const progress = (syn.current_pool_balance / syn.total_target_pool) * 100;
             const isFunded = syn.status !== 'funding';
-            const userPercent = syn.contributors.find(c => c.user_id === 'current_user_id')?.shares_percentage || 0;
+            const userPercent = syn.contributors.find((c: any) => c.user_id === 'current_user_id')?.shares_percentage || 0;
 
             return (
               <div key={syn.id} className="bg-gray-900/60 border border-gray-850 hover:border-purple-900/30 rounded-2xl p-5 flex flex-col justify-between transition-colors relative overflow-hidden space-y-4">
@@ -336,7 +336,7 @@ export default function SyndicatesPage() {
                 <div className="bg-gray-950 p-3 rounded-xl border border-gray-850 text-[10px] space-y-1.5">
                   <div className="text-gray-500 font-bold uppercase tracking-wider">Contributors ({syn.contributors.length})</div>
                   <div className="flex flex-wrap gap-2">
-                    {syn.contributors.map((c, i) => (
+                    {syn.contributors.map((c: any, i: number) => (
                       <span key={i} className={`px-2 py-0.5 rounded font-mono ${
                         c.user_id === 'current_user_id' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-gray-900 text-gray-400 border border-gray-850'
                       }`}>
@@ -614,7 +614,7 @@ export default function SyndicatesPage() {
                   </button>
                 </div>
               ) : (
-                showLineupsModal.lineups.map((lineup, lIdx) => (
+                showLineupsModal.lineups.map((lineup: any, lIdx: number) => (
                   <div key={lineup.id} className="bg-gray-950 border border-gray-850 rounded-2xl p-4 space-y-3 relative">
                     <div className="flex justify-between items-center border-b border-gray-800 pb-2">
                       <span className="text-xs font-bold text-white">Entry #{lIdx + 1}</span>
@@ -622,7 +622,7 @@ export default function SyndicatesPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      {lineup.players.map((p, pIdx) => (
+                      {lineup.players.map((p: any, pIdx: number) => (
                         <div key={pIdx} className="flex justify-between items-center bg-white/[0.01] p-1.5 rounded border border-white/[0.02]">
                           <span>
                             <span className="text-gray-500 font-bold mr-1">{p.position}</span>

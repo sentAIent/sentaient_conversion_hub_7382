@@ -1,4 +1,9 @@
 import { NextResponse } from 'next/server';
+import {
+  getWeeklySimulation,
+  initialDraftPicks,
+  roundAlternatives,
+} from '@/lib/runtime/fallbackStore';
 
 export const dynamic = 'force-dynamic';
 

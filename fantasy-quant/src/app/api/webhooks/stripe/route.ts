@@ -1,22 +1,18 @@
 import { NextResponse } from 'next/server'
-import Stripe from 'stripe'
-import { createClient } from '@supabase/supabase-js'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_123', {
-  apiVersion: '2023-10-16' as any,
-})
-
-const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || ''
-
-// We need a service role client to bypass RLS in the webhook
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+import type Stripe from 'stripe'
+import { getStripeClient } from '@/lib/billing/stripeClient'
+import { getServiceSupabase } from '@/lib/supabase/serviceClient'
 
 export async function POST(req: Request) {
-  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
-    return NextResponse.json({ error: 'Stripe webhook not configured' }, { status: 500 })
+  const stripe = getStripeClient()
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
+  if (!stripe || !webhookSecret) {
+    return NextResponse.json({ error: 'Stripe webhook not configured' }, { status: 503 })
+  }
+
+  const supabase = getServiceSupabase()
+  if (!supabase) {
+    return NextResponse.json({ error: 'Database client unavailable' }, { status: 503 })
   }
 
   const payload = await req.text()

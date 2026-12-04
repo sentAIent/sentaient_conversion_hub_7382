@@ -35,7 +35,7 @@ export interface DriveExpectancyMatchup {
   };
   boostedOffensivePlayers: {
     player: string;
-    position: 'RB' | 'WR' | 'TE';
+    position: 'QB' | 'RB' | 'WR' | 'TE';
     team: string;
     tdEquityBoostPct: number;
     reason: string;

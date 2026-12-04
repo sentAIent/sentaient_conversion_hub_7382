@@ -36,9 +36,6 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'a.espncdn.com' }
     ],
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   async redirects() {
     return [
       {

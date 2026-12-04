@@ -1,11 +1,22 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getServiceSupabase } from '@/lib/supabase/serviceClient';
+import { requireAdminSession } from '@/lib/security/adminAuth';
 
-export async function GET() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+export async function GET(request: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { error: 'Mock ingest endpoint is disabled in production' },
+      { status: 403 }
+    );
+  }
+
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
+  const supabase = getServiceSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Database client unavailable' }, { status: 503 });
+  }
 
   // 1. Insert Mock Players
   const { data: players, error: playerErr } = await supabase

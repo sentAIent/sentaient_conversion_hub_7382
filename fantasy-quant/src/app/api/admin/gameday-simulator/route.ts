@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getGameDayStore } from '@/lib/gameday/liveEventStore';
+import { requireAdminSession } from '@/lib/security/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   const store = getGameDayStore();
   return NextResponse.json({ logs: store.eventLogs });
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { eventType } = body;

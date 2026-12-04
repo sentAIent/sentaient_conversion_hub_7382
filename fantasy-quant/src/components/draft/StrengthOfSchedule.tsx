@@ -123,7 +123,7 @@ export default function StrengthOfSchedule() {
                       <td className="p-4 text-center font-bold text-blue-400">#{row.upcoming_sos_rank} <span className="text-[10px] text-blue-500/70">(1=Easiest)</span></td>
                       <td className="p-4">
                         <div className="flex items-center justify-center gap-0.5">
-                          {row.weekly_matchups?.map((matchup) => {
+                          {row.weekly_matchups?.map((matchup: any) => {
                             const bg = matchup.difficulty === 'hard' ? 'bg-red-500' :
                                        matchup.difficulty === 'neutral' ? 'bg-yellow-500' :
                                        'bg-green-500';

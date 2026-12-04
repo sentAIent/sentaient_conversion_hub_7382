@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import {
+  getCurrentUserCreatorProfile,
+  updateCurrentUserCreatorProfile,
+} from '@/lib/runtime/fallbackStore';
 
 export const dynamic = 'force-dynamic';
 

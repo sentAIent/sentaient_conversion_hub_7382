@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import Stripe from 'stripe';
+import { getStripeClient } from '@/lib/billing/stripeClient';
+import {
+  getRealMoneyAccount,
+  updateKyc,
+  depositFunds,
+  changeStateResidency,
+} from '@/lib/runtime/fallbackStore';
 
 export const dynamic = 'force-dynamic';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_123', {
-  apiVersion: '2023-10-16' as any,
-});
 
 async function getGeofencedState(request: Request): Promise<string> {
   let userState = 'NY';
@@ -146,8 +148,9 @@ export async function POST(request: Request) {
       }
 
       if (action === 'deposit') {
-        if (!process.env.STRIPE_SECRET_KEY) {
-          return NextResponse.json({ success: false, error: 'Stripe payments are not configured on the server.' }, { status: 400 });
+        const stripe = getStripeClient();
+        if (!stripe) {
+          return NextResponse.json({ success: false, error: 'Stripe payments are not configured on the server.' }, { status: 503 });
         }
 
         // Create Stripe Checkout session redirect

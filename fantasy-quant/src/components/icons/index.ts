@@ -33,6 +33,7 @@ export { DollarSign } from "./dollar-sign";
 export { Download } from "./download";
 export { ExternalLink } from "./external-link";
 export { FileSpreadsheet } from "./file-spreadsheet";
+export { Grid2x2 as Grid } from "./grid-2x2";
 export { Grid2x2 } from "./grid-2x2";
 export { Heart } from "./heart";
 export { HelpCircle } from "./help-circle";

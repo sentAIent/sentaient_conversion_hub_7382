@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const supabase = createClient(supabaseUrl, supabaseKey);
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+import { getServiceSupabase } from '@/lib/supabase/serviceClient';
+import { requireAdminSession } from '@/lib/security/adminAuth';
 
 export async function POST(req: Request) {
+  const auth = await requireAdminSession(req);
+  if (!auth.ok) return auth.response;
+
+  const supabase = getServiceSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: 'Database client unavailable' }, { status: 503 });
+  }
+
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!geminiKey) {
+    return NextResponse.json({ error: 'GEMINI_API_KEY is not configured' }, { status: 503 });
+  }
+  const genAI = new GoogleGenerativeAI(geminiKey);
+
   try {
     const { title, content } = await req.json();
 

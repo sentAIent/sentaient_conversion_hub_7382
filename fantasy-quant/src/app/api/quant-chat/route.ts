@@ -123,7 +123,7 @@ CRITICAL RULE: When offering advice or answering open-ended questions, probe the
       finalResponse: null
     };
 
-    const workflow = new StateGraph({ channels: graphState })
+    const workflow = new StateGraph<any>({ channels: graphState as any })
       .addNode("supervisor", supervisorNode)
       .addNode("quant", quantNode)
       .addNode("synthesizer", synthesizerNode)
@@ -134,7 +134,7 @@ CRITICAL RULE: When offering advice or answering open-ended questions, probe the
     workflow.setEntryPoint("supervisor");
     const app = workflow.compile();
 
-    const finalState = await app.invoke({ message }, { callbacks: [langfuseHandler] });
+    const finalState: any = await app.invoke({ message }, { callbacks: [langfuseHandler] });
     trace.update({ output: finalState.finalResponse });
     await langfuse.shutdownAsync();
 
