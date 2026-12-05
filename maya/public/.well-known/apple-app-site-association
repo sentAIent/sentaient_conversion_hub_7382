@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.aiavatar.app",
+        "paths": [
+          "/maya/*",
+          "/login",
+          "/signup",
+          "/delete-account",
+          "/itinerary",
+          "*"
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.aiavatar.app"]
+  }
+}

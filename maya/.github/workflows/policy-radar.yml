@@ -1,0 +1,16 @@
+name: Maya Policy Radar & Adversarial Review
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+jobs:
+  policy-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Policy Radar
+        run: node scripts/policy-radar.mjs
+      - name: Run Adversarial Zero-Mock Rig
+        run: node scripts/adversarial-review-rig.mjs
