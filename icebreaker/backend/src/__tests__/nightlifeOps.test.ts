@@ -199,6 +199,10 @@ const mockPrisma: any = {
       obsidianPerkText: 'Zero-Cover Entry',
       swarmDiscountThreshold: 10,
       swarmRewardText: '20% Off Bar Tab',
+      gameWinRewardPts: 75,
+      gameWinPerkText: '$3 Off Next Drink',
+      rouletteMatchPerkText: '2-for-1 First Round',
+      bingoRowPerkText: 'Free Shot or Mocktail',
     }),
   },
   venueLinePulse: {
@@ -216,6 +220,32 @@ const mockPrisma: any = {
     create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'pr-1', createdAt: new Date(), ...data })),
     findUnique: jest.fn().mockResolvedValue({ id: 'pr-1', venueId: 'venue-1', upvotes: 5 }),
     update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'pr-1', venueId: 'venue-1', authorName: 'Alex', category: 'PERKS', title: 'Free Coat Check', details: 'Winter', upvotes: 5, createdAt: new Date(), ...data })),
+  },
+  userTasteProfile: {
+    upsert: jest.fn().mockImplementation(({ create }: any) => Promise.resolve({ id: 'utp-1', ...create })),
+    findUnique: jest.fn().mockResolvedValue({ userId: 'u1', musicGenres: ['House'], tvMovies: ['A24'], hobbies: ['Trivia'], foodDrink: ['Tacos'], tonightsMode: 'OPEN_TO_GAMES' }),
+    findMany: jest.fn().mockResolvedValue([{ userId: 'u2', musicGenres: ['House'], tvMovies: ['Sci-Fi'], hobbies: ['Trivia'], foodDrink: [], tonightsMode: 'OPEN_TO_GAMES' }]),
+  },
+  venueMicroTable: {
+    create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'mt-1', createdAt: new Date(), ...data })),
+    findUnique: jest.fn().mockResolvedValue({ id: 'mt-1', venueId: 'venue-1', hostName: 'Alex', topic: 'A24 Sci-Fi', category: 'MOVIES', locationHint: 'Patio', maxSeats: 5, members: ['u1'], expiresAt: new Date(Date.now() + 600000) }),
+    update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'mt-1', venueId: 'venue-1', hostName: 'Alex', topic: 'A24 Sci-Fi', category: 'MOVIES', locationHint: 'Patio', maxSeats: 5, expiresAt: new Date(Date.now() + 600000), ...data })),
+    findMany: jest.fn().mockResolvedValue([]),
+  },
+  socialGameMatch: {
+    create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'gm-1', createdAt: new Date(), ...data })),
+    findMany: jest.fn().mockResolvedValue([]),
+  },
+  venuePoll: {
+    findMany: jest.fn().mockResolvedValue([]),
+    findUnique: jest.fn().mockResolvedValue({ id: 'poll-1', venueId: 'venue-1', question: 'Next DJ?', optionA: 'House', optionB: 'Hip-Hop', votesA: 10, votesB: 8, voterMap: {} }),
+    update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'poll-1', venueId: 'venue-1', question: 'Next DJ?', optionA: 'House', optionB: 'Hip-Hop', ...data })),
+  },
+  doubleOptInCheers: {
+    create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'ch-1', createdAt: new Date(), ...data })),
+    findUnique: jest.fn().mockResolvedValue({ id: 'ch-1', venueId: 'venue-1', senderId: 'u1', senderName: 'Alex', receiverId: 'u2', sharedHook: 'A24 Movies', accepted: false, expiresAt: new Date(Date.now() + 3600000) }),
+    update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'ch-1', venueId: 'venue-1', senderId: 'u1', senderName: 'Alex', receiverId: 'u2', sharedHook: 'A24 Movies', expiresAt: new Date(Date.now() + 3600000), ...data })),
+    findMany: jest.fn().mockResolvedValue([]),
   },
 };
 
@@ -479,6 +509,106 @@ describe('Nightlife Venue Operations GraphQL API', () => {
       expect(iapOk.body.singleResult.errors).toBeUndefined();
       expect((iapOk.body.singleResult.data as any).verifyIAPReceipt).toBe(true);
       expect(mockPrisma.user.update).toHaveBeenCalled();
+    }
+  });
+
+  it('supports Taste DNA profile, Micro-Tables, Arcade Matches, Category Roulette, and Double-Opt-In Cheers', async () => {
+    const tasteRes = await server.executeOperation(
+      {
+        query: `mutation {
+          upsertTasteProfile(
+            musicGenres: ["House", "Indie Rock"],
+            tvMovies: ["A24", "Sci-Fi"],
+            hobbies: ["Trivia", "Chess"],
+            foodDrink: ["Espresso Martini"],
+            tonightsMode: "OPEN_TO_GAMES",
+            twoTruthsLie: "Ran a marathon|Met Daft Punk|Never had coffee"
+          ) { userId tonightsMode musicGenres }
+        }`,
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(tasteRes.body.kind).toBe('single');
+    if (tasteRes.body.kind === 'single') {
+      expect(tasteRes.body.singleResult.errors).toBeUndefined();
+      expect((tasteRes.body.singleResult.data as any).upsertTasteProfile.tonightsMode).toBe('OPEN_TO_GAMES');
+    }
+
+    const tableRes = await server.executeOperation(
+      {
+        query: `mutation {
+          createVenueMicroTable(venueId: "venue-1", topic: "A24 Sci-Fi Chat", category: "MOVIES", locationHint: "Patio Table 2", maxSeats: 5) {
+            id topic membersCount
+          }
+        }`,
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(tableRes.body.kind).toBe('single');
+    if (tableRes.body.kind === 'single') {
+      expect(tableRes.body.singleResult.errors).toBeUndefined();
+      expect((tableRes.body.singleResult.data as any).createVenueMicroTable.membersCount).toBe(1);
+    }
+
+    const joinRes = await server.executeOperation(
+      { query: `mutation { joinVenueMicroTable(tableId: "mt-1") { id membersCount } }` },
+      { contextValue: { user: { uid: 'u2' } } }
+    );
+    expect(joinRes.body.kind).toBe('single');
+    if (joinRes.body.kind === 'single') {
+      expect(joinRes.body.singleResult.errors).toBeUndefined();
+      expect((joinRes.body.singleResult.data as any).joinVenueMicroTable.membersCount).toBe(2);
+    }
+
+    const gameRes = await server.executeOperation(
+      {
+        query: `mutation {
+          recordGameMatchResult(
+            venueId: "venue-1",
+            gameType: "POKER",
+            category: "DATING",
+            opponentName: "Rival Maya",
+            won: true,
+            wagerPoints: 50,
+            scoreSummary: "Full House > Two Pair",
+            tauntEmoji: "🔥"
+          ) { id won rewardGranted }
+        }`,
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(gameRes.body.kind).toBe('single');
+    if (gameRes.body.kind === 'single') {
+      expect(gameRes.body.singleResult.errors).toBeUndefined();
+      expect((gameRes.body.singleResult.data as any).recordGameMatchResult).toMatchObject({ won: true, rewardGranted: 75 });
+    }
+
+    const rouletteRes = await server.executeOperation(
+      { query: `query { spinCategoryRoulette(venueId: "venue-1", category: "NETWORKING") { category colorHex venuePerkText } }` },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(rouletteRes.body.kind).toBe('single');
+    if (rouletteRes.body.kind === 'single') {
+      expect(rouletteRes.body.singleResult.errors).toBeUndefined();
+      expect((rouletteRes.body.singleResult.data as any).spinCategoryRoulette.colorHex).toBe('#00E676');
+    }
+
+    const cheersSend = await server.executeOperation(
+      { query: `mutation { sendCheers(venueId: "venue-1", receiverId: "u2", sharedHook: "A24 Movies") { id accepted } }` },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(cheersSend.body.kind).toBe('single');
+    if (cheersSend.body.kind === 'single') {
+      expect((cheersSend.body.singleResult.data as any).sendCheers.accepted).toBe(false);
+    }
+
+    const cheersAccept = await server.executeOperation(
+      { query: `mutation { acceptCheers(cheersId: "ch-1") { id accepted } }` },
+      { contextValue: { user: { uid: 'u2' } } }
+    );
+    expect(cheersAccept.body.kind).toBe('single');
+    if (cheersAccept.body.kind === 'single') {
+      expect((cheersAccept.body.singleResult.data as any).acceptCheers.accepted).toBe(true);
     }
   });
 });

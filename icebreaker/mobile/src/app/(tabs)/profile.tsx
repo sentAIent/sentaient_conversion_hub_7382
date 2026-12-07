@@ -17,6 +17,7 @@ import { HangoverConciergeModal } from '../../components/HangoverConciergeModal'
 import { DigitalCoatCheckModal } from '../../components/DigitalCoatCheckModal';
 import { PromoterHubModal } from '../../components/PromoterHubModal';
 import { NightOutLedgerModal } from '../../components/NightOutLedgerModal';
+import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
 import { auth, storage } from '../../utils/firebase';
 import { signOut } from 'firebase/auth';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -126,6 +127,7 @@ export default function ProfileScreen() {
   const [showDigitalCoatCheck, setShowDigitalCoatCheck] = useState(false);
   const [showPromoterHub, setShowPromoterHub] = useState(false);
   const [showNightOutLedger, setShowNightOutLedger] = useState(false);
+  const [showSocialHub, setShowSocialHub] = useState(false);
   const [editName, setEditName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -522,7 +524,20 @@ export default function ProfileScreen() {
             }}
           >
             <Ionicons name="receipt" size={16} color="#00ffcc" />
-            <Text style={[styles.safetyActionText, { color: '#00ffcc' }]}>Expense Ledger & NFC</Text>
+            <Text style={[styles.safetyActionText, { color: '#00ffcc' }]}>Expense Ledger &amp; NFC</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity
+            style={[styles.recapActionBtn, { borderColor: 'rgba(0, 210, 255, 0.5)', backgroundColor: 'rgba(0, 210, 255, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowSocialHub(true);
+            }}
+          >
+            <Ionicons name="musical-notes" size={16} color="#00D2FF" />
+            <Text style={[styles.recapActionText, { color: '#00D2FF' }]}>Taste DNA &amp; Vibe Survey</Text>
           </TouchableOpacity>
         </View>
 
@@ -812,6 +827,11 @@ export default function ProfileScreen() {
       <DigitalCoatCheckModal
         visible={showDigitalCoatCheck}
         onClose={() => setShowDigitalCoatCheck(false)}
+      />
+
+      <SocialConnectionHubModal
+        visible={showSocialHub}
+        onClose={() => setShowSocialHub(false)}
       />
     </SafeAreaView>
   );

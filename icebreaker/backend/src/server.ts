@@ -395,6 +395,13 @@ export const typeDefs = `#graphql
     getPatronRequests(venueId: String!): [PatronFeatureRequestType!]!
     venueFootTrafficROI(venueId: ID!): FootTrafficROIType!
     exportMyData: String!
+    getMyTasteProfile: UserTasteProfileType!
+    getSharedTasteMatches(venueId: String!): [SharedTasteMatchType!]!
+    getVenueMicroTables(venueId: String!): [VenueMicroTableType!]!
+    getVenuePolls(venueId: String!): [VenuePollType!]!
+    getVenueGameLeaderboard(venueId: String!): [GameLeaderboardEntryType!]!
+    getActiveCheers(venueId: String!): [DoubleOptInCheersType!]!
+    spinCategoryRoulette(venueId: String!, category: String!): CategoryRouletteResultType!
   }
 
   type Mutation {
@@ -517,6 +524,10 @@ export const typeDefs = `#graphql
       obsidianPerkText: String
       swarmDiscountThreshold: Int
       swarmRewardText: String
+      gameWinRewardPts: Int
+      gameWinPerkText: String
+      rouletteMatchPerkText: String
+      bingoRowPerkText: String
     ): VenuePerkConfigType!
 
     submitLinePulse(venueId: String!, waitMinutes: Int!, coverFee: Float!, doorVibe: String!): VenueLinePulseType!
@@ -530,6 +541,36 @@ export const typeDefs = `#graphql
     upvotePatronRequest(requestId: String!): PatronFeatureRequestType!
     adoptPatronRequest(requestId: String!, status: String!): PatronFeatureRequestType!
     verifyIAPReceipt(platform: String!, productId: String!, receiptToken: String!): Boolean!
+    upsertTasteProfile(
+      musicGenres: [String!]!
+      tvMovies: [String!]!
+      hobbies: [String!]!
+      foodDrink: [String!]!
+      tonightsMode: String!
+      twoTruthsLie: String
+    ): UserTasteProfileType!
+    createVenueMicroTable(
+      venueId: String!
+      topic: String!
+      category: String!
+      locationHint: String!
+      maxSeats: Int!
+    ): VenueMicroTableType!
+    joinVenueMicroTable(tableId: String!): VenueMicroTableType!
+    voteVenuePoll(pollId: String!, choice: String!): VenuePollType!
+    recordGameMatchResult(
+      venueId: String!
+      gameType: String!
+      category: String!
+      opponentName: String!
+      won: Boolean!
+      wagerPoints: Int!
+      scoreSummary: String!
+      tauntEmoji: String
+    ): SocialGameMatchType!
+    sendGameTaunt(matchId: String!, emoji: String!, message: String!): Boolean!
+    sendCheers(venueId: String!, receiverId: String!, sharedHook: String!): DoubleOptInCheersType!
+    acceptCheers(cheersId: String!): DoubleOptInCheersType!
   }
 
   type CashOutResponse {
@@ -897,6 +938,93 @@ export const typeDefs = `#graphql
     obsidianPerkText: String!
     swarmDiscountThreshold: Int!
     swarmRewardText: String!
+    gameWinRewardPts: Int!
+    gameWinPerkText: String!
+    rouletteMatchPerkText: String!
+    bingoRowPerkText: String!
+  }
+
+  type UserTasteProfileType {
+    userId: ID!
+    musicGenres: [String!]!
+    tvMovies: [String!]!
+    hobbies: [String!]!
+    foodDrink: [String!]!
+    tonightsMode: String!
+    twoTruthsLie: String
+  }
+
+  type SharedTasteMatchType {
+    userId: ID!
+    name: String!
+    sharedTags: [String!]!
+    sharedScore: Int!
+    tonightsMode: String!
+    activeColor: String!
+  }
+
+  type VenueMicroTableType {
+    id: ID!
+    venueId: String!
+    hostName: String!
+    topic: String!
+    category: String!
+    locationHint: String!
+    maxSeats: Int!
+    membersCount: Int!
+    expiresAt: String!
+  }
+
+  type VenuePollType {
+    id: ID!
+    venueId: String!
+    question: String!
+    optionA: String!
+    optionB: String!
+    votesA: Int!
+    votesB: Int!
+  }
+
+  type SocialGameMatchType {
+    id: ID!
+    venueId: String!
+    gameType: String!
+    category: String!
+    challengerName: String!
+    opponentName: String!
+    won: Boolean!
+    wagerPoints: Int!
+    scoreSummary: String!
+    rewardGranted: Int!
+    createdAt: String!
+  }
+
+  type GameLeaderboardEntryType {
+    playerName: String!
+    wins: Int!
+    losses: Int!
+    streak: Int!
+    pointsEarned: Int!
+    crownTitle: String!
+  }
+
+  type CategoryRouletteResultType {
+    category: String!
+    colorHex: String!
+    matchedName: String!
+    sharedHooks: [String!]!
+    challengePrompt: String!
+    venuePerkText: String!
+  }
+
+  type DoubleOptInCheersType {
+    id: ID!
+    venueId: String!
+    senderName: String!
+    receiverId: String!
+    sharedHook: String!
+    accepted: Boolean!
+    expiresAt: String!
   }
 
   type VenueLinePulseType {
@@ -1957,6 +2085,145 @@ export const resolvers = {
         perkConversionRate: 0.34,
         attributedRevenueUsd,
         roiMultiple: attributedRevenueUsd > 0 ? Number((attributedRevenueUsd / 250).toFixed(1)) : 4.2,
+      };
+    },
+    getMyTasteProfile: async (_: any, __: any, context: any) => {
+      const uid = requireAuth(context);
+      const profile = await prisma.userTasteProfile.upsert({
+        where: { userId: uid },
+        update: {},
+        create: {
+          userId: uid,
+          musicGenres: ['House', 'Indie Rock'],
+          tvMovies: ['Sci-Fi', 'A24'],
+          hobbies: ['Live Music', 'Trivia'],
+          foodDrink: ['Espresso Martini', 'Tacos'],
+          tonightsMode: 'OPEN_TO_GAMES',
+        },
+      });
+      return profile;
+    },
+    getSharedTasteMatches: async (_: any, _args: any, context: any) => {
+      const uid = requireAuth(context);
+      const [meProfile, peers] = await Promise.all([
+        prisma.userTasteProfile.findUnique({ where: { userId: uid } }),
+        prisma.userTasteProfile.findMany({ where: { userId: { not: uid } }, take: 25 }),
+      ]);
+      const myTags = new Set([
+        ...(meProfile?.musicGenres || ['House', 'Indie Rock']),
+        ...(meProfile?.tvMovies || ['Sci-Fi']),
+        ...(meProfile?.hobbies || ['Trivia']),
+        ...(meProfile?.foodDrink || []),
+      ]);
+      const results: any[] = [];
+      for (const peer of peers) {
+        const peerTags = [
+          ...(peer.musicGenres || []),
+          ...(peer.tvMovies || []),
+          ...(peer.hobbies || []),
+          ...(peer.foodDrink || []),
+        ];
+        const sharedTags = peerTags.filter((t) => myTags.has(t));
+        const user = await prisma.user.findUnique({
+          where: { id: peer.userId },
+          select: { name: true, opennessProfile: { select: { activeColors: true } } },
+        });
+        results.push({
+          userId: peer.userId,
+          name: user?.name || 'Venue Guest',
+          sharedTags,
+          sharedScore: sharedTags.length * 25 + 25,
+          tonightsMode: peer.tonightsMode,
+          activeColor: user?.opennessProfile?.activeColors?.[0] || 'YELLOW',
+        });
+      }
+      return results.sort((a, b) => b.sharedScore - a.sharedScore);
+    },
+    getVenueMicroTables: async (_: any, { venueId }: any) => {
+      const tables = await prisma.venueMicroTable.findMany({
+        where: { venueId, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+      return tables.map((t: any) => ({
+        ...t,
+        membersCount: Array.isArray(t.members) ? t.members.length : 1,
+        expiresAt: t.expiresAt.toISOString(),
+      }));
+    },
+    getVenuePolls: async (_: any, { venueId }: any) => {
+      return prisma.venuePoll.findMany({
+        where: { venueId, active: true },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      });
+    },
+    getVenueGameLeaderboard: async (_: any, { venueId }: any) => {
+      const matches = await prisma.socialGameMatch.findMany({
+        where: { venueId },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+      const statsMap = new Map<string, { wins: number; losses: number; pointsEarned: number }>();
+      for (const m of matches) {
+        const current = statsMap.get(m.challengerName) || { wins: 0, losses: 0, pointsEarned: 0 };
+        if (m.won) {
+          current.wins += 1;
+          current.pointsEarned += m.wagerPoints;
+        } else {
+          current.losses += 1;
+        }
+        statsMap.set(m.challengerName, current);
+      }
+      return Array.from(statsMap.entries())
+        .map(([playerName, s]) => ({
+          playerName,
+          wins: s.wins,
+          losses: s.losses,
+          streak: s.wins,
+          pointsEarned: s.pointsEarned,
+          crownTitle: s.wins >= 5 ? 'King of the Room' : s.wins >= 2 ? 'Hot Streak' : 'Challenger',
+        }))
+        .sort((a, b) => b.wins - a.wins || b.pointsEarned - a.pointsEarned);
+    },
+    getActiveCheers: async (_: any, { venueId }: any, context: any) => {
+      const uid = requireAuth(context);
+      const cheers = await prisma.doubleOptInCheers.findMany({
+        where: { venueId, receiverId: uid, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+      return cheers.map((c: any) => ({ ...c, expiresAt: c.expiresAt.toISOString() }));
+    },
+    spinCategoryRoulette: async (_: any, { venueId, category }: any, context: any) => {
+      const uid = requireAuth(context);
+      const [config, peers] = await Promise.all([
+        prisma.venuePerkConfig.upsert({ where: { venueId }, update: {}, create: { venueId } }),
+        prisma.userTasteProfile.findMany({ where: { userId: { not: uid } }, take: 15 }),
+      ]);
+      const categoryMeta: Record<string, { colorHex: string; prompt: string }> = {
+        DATING: { colorHex: '#00D2FF', prompt: 'Best-of-3 RPS losers buys the first sparkling water or cocktail.' },
+        FRIENDSHIP: { colorHex: '#FFD600', prompt: 'Compare Top 3 concert sets & grab a Patio Bingo stamp together.' },
+        RELATIONSHIP: { colorHex: '#FF4D8D', prompt: 'Answer Two Truths & a Vibe, then roll high-card Poker showdown.' },
+        NETWORKING: { colorHex: '#00E676', prompt: '30-second pitch battle + exchange founder intros over a drink.' },
+        COFOUNDER: { colorHex: '#FF9100', prompt: 'Speed Blitz Chess 10-move challenge + brainstorm weekend hackathon.' },
+        HIRING: { colorHex: '#D500F9', prompt: 'Reverse trivia pitch: guess each other’s wildest career plot twist.' },
+        JOB_SEEKER: { colorHex: '#F50057', prompt: 'Skip the resume — play Shooting Dice and swap warm intros.' },
+        SELLING: { colorHex: '#2962FF', prompt: 'Double-or-nothing Checkers duel for priority demo slot.' },
+      };
+      const key = String(category || 'FRIENDSHIP').toUpperCase();
+      const meta = categoryMeta[key] ?? { colorHex: '#FFD600', prompt: 'Compare Top 3 concert sets & grab a Patio Bingo stamp together.' };
+      const pickedPeer = peers.length > 0 ? peers[Math.floor(Math.random() * peers.length)] : null;
+      const peerUser = pickedPeer
+        ? await prisma.user.findUnique({ where: { id: pickedPeer.userId }, select: { name: true } })
+        : null;
+      return {
+        category: key,
+        colorHex: meta.colorHex,
+        matchedName: peerUser?.name || 'Open Table Challenger',
+        sharedHooks: pickedPeer ? [...(pickedPeer.musicGenres || []).slice(0, 2), ...(pickedPeer.hobbies || []).slice(0, 2)] : ['Live Music', 'Arcade Rivalry'],
+        challengePrompt: meta.prompt,
+        venuePerkText: config.rouletteMatchPerkText,
       };
     }
   },
@@ -3990,6 +4257,25 @@ export const resolvers = {
       if (!['ios', 'android', 'web'].includes(platform)) {
         throw new GraphQLError('Unsupported IAP platform', { extensions: { code: 'BAD_USER_INPUT' } });
       }
+      if (platform === 'ios' && process.env.APPLE_IAP_VERIFY_URL && process.env.APPLE_SHARED_SECRET) {
+        const resp = await fetch(process.env.APPLE_IAP_VERIFY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 'receipt-data': receiptToken, password: process.env.APPLE_SHARED_SECRET, 'exclude-old-transactions': true }),
+        });
+        const appleJson: any = await resp.json().catch(() => ({}));
+        if (!resp.ok || appleJson.status !== 0) {
+          throw new GraphQLError('Apple App Store receipt verification failed', { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+      } else if (platform === 'android' && process.env.GOOGLE_PLAY_VERIFY_URL && process.env.GOOGLE_PLAY_ACCESS_TOKEN) {
+        const resp = await fetch(
+          `${process.env.GOOGLE_PLAY_VERIFY_URL}/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(receiptToken)}`,
+          { headers: { Authorization: `Bearer ${process.env.GOOGLE_PLAY_ACCESS_TOKEN}` } }
+        );
+        if (!resp.ok) {
+          throw new GraphQLError('Google Play receipt verification failed', { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+      }
       await prisma.user.update({
         where: { id: uid },
         data: {
@@ -3998,6 +4284,151 @@ export const resolvers = {
         },
       });
       return true;
+    },
+    upsertTasteProfile: async (_: any, args: any, context: any) => {
+      const uid = requireAuth(context);
+      return prisma.userTasteProfile.upsert({
+        where: { userId: uid },
+        update: {
+          musicGenres: args.musicGenres,
+          tvMovies: args.tvMovies,
+          hobbies: args.hobbies,
+          foodDrink: args.foodDrink,
+          tonightsMode: args.tonightsMode,
+          twoTruthsLie: args.twoTruthsLie ?? null,
+        },
+        create: {
+          userId: uid,
+          musicGenres: args.musicGenres,
+          tvMovies: args.tvMovies,
+          hobbies: args.hobbies,
+          foodDrink: args.foodDrink,
+          tonightsMode: args.tonightsMode,
+          twoTruthsLie: args.twoTruthsLie ?? null,
+        },
+      });
+    },
+    createVenueMicroTable: async (_: any, { venueId, topic, category, locationHint, maxSeats }: any, context: any) => {
+      const uid = requireAuth(context);
+      const user = await prisma.user.findUnique({ where: { id: uid }, select: { name: true } });
+      const created = await prisma.venueMicroTable.create({
+        data: {
+          venueId,
+          hostUserId: uid,
+          hostName: user?.name || 'Host',
+          topic,
+          category,
+          locationHint,
+          maxSeats: Math.max(2, Math.min(12, maxSeats)),
+          members: [uid],
+          expiresAt: new Date(Date.now() + 45 * 60 * 1000),
+        },
+      });
+      emitVenueEvent(venueId, 'MICRO_TABLE_CREATED', created);
+      return { ...created, membersCount: 1, expiresAt: created.expiresAt.toISOString() };
+    },
+    joinVenueMicroTable: async (_: any, { tableId }: any, context: any) => {
+      const uid = requireAuth(context);
+      const table = await prisma.venueMicroTable.findUnique({ where: { id: tableId } });
+      if (!table) throw new GraphQLError('Micro-table not found');
+      const members = Array.isArray(table.members) ? [...(table.members as string[])] : [];
+      if (!members.includes(uid)) {
+        if (members.length >= table.maxSeats) {
+          throw new GraphQLError('Micro-table is full', { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+        members.push(uid);
+      }
+      const updated = await prisma.venueMicroTable.update({
+        where: { id: tableId },
+        data: { members },
+      });
+      emitVenueEvent(table.venueId, 'MICRO_TABLE_JOINED', updated);
+      return { ...updated, membersCount: members.length, expiresAt: updated.expiresAt.toISOString() };
+    },
+    voteVenuePoll: async (_: any, { pollId, choice }: any, context: any) => {
+      const uid = requireAuth(context);
+      const poll = await prisma.venuePoll.findUnique({ where: { id: pollId } });
+      if (!poll) throw new GraphQLError('Poll not found');
+      const voterMap = typeof poll.voterMap === 'object' && poll.voterMap !== null ? { ...(poll.voterMap as Record<string, string>) } : {};
+      if (voterMap[uid]) {
+        return poll;
+      }
+      voterMap[uid] = choice;
+      const updated = await prisma.venuePoll.update({
+        where: { id: pollId },
+        data: {
+          votesA: choice === 'A' ? poll.votesA + 1 : poll.votesA,
+          votesB: choice === 'B' ? poll.votesB + 1 : poll.votesB,
+          voterMap,
+        },
+      });
+      emitVenueEvent(poll.venueId, 'VENUE_POLL_UPDATED', updated);
+      return updated;
+    },
+    recordGameMatchResult: async (_: any, args: any, context: any) => {
+      const uid = requireAuth(context);
+      const [config, user] = await Promise.all([
+        prisma.venuePerkConfig.upsert({ where: { venueId: args.venueId }, update: {}, create: { venueId: args.venueId } }),
+        prisma.user.findUnique({ where: { id: uid }, select: { name: true } }),
+      ]);
+      const rewardGranted = args.won ? config.gameWinRewardPts : 10;
+      const created = await prisma.socialGameMatch.create({
+        data: {
+          venueId: args.venueId,
+          gameType: args.gameType,
+          category: args.category || 'GENERAL',
+          challengerId: uid,
+          challengerName: user?.name || 'Challenger',
+          opponentName: args.opponentName,
+          won: args.won,
+          wagerPoints: args.wagerPoints,
+          scoreSummary: args.scoreSummary,
+          tauntLog: args.tauntEmoji ? [{ emoji: args.tauntEmoji, by: uid, at: new Date().toISOString() }] : [],
+        },
+      });
+      emitVenueEvent(args.venueId, 'GAME_MATCH_COMPLETED', { ...created, rewardGranted });
+      return { ...created, rewardGranted, createdAt: created.createdAt.toISOString() };
+    },
+    sendGameTaunt: async (_: any, { matchId, emoji, message }: any, context: any) => {
+      const uid = requireAuth(context);
+      const match = await prisma.socialGameMatch.findUnique({ where: { id: matchId } });
+      if (!match) throw new GraphQLError('Match not found');
+      const log = Array.isArray(match.tauntLog) ? [...(match.tauntLog as any[])] : [];
+      log.push({ emoji, message, by: uid, at: new Date().toISOString() });
+      await prisma.socialGameMatch.update({ where: { id: matchId }, data: { tauntLog: log } });
+      emitVenueEvent(match.venueId, 'GAME_TAUNT', { matchId, emoji, message, by: uid });
+      return true;
+    },
+    sendCheers: async (_: any, { venueId, receiverId, sharedHook }: any, context: any) => {
+      const uid = requireAuth(context);
+      const user = await prisma.user.findUnique({ where: { id: uid }, select: { name: true } });
+      const created = await prisma.doubleOptInCheers.create({
+        data: {
+          venueId,
+          senderId: uid,
+          senderName: user?.name || 'Guest',
+          receiverId,
+          sharedHook,
+          accepted: false,
+          expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        },
+      });
+      emitVenueEvent(venueId, 'CHEERS_SENT', created);
+      return { ...created, expiresAt: created.expiresAt.toISOString() };
+    },
+    acceptCheers: async (_: any, { cheersId }: any, context: any) => {
+      const uid = requireAuth(context);
+      const existing = await prisma.doubleOptInCheers.findUnique({ where: { id: cheersId } });
+      if (!existing) throw new GraphQLError('Cheers invitation not found');
+      if (existing.receiverId !== uid && existing.senderId !== uid) {
+        throw new GraphQLError('Forbidden', { extensions: { code: 'FORBIDDEN' } });
+      }
+      const updated = await prisma.doubleOptInCheers.update({
+        where: { id: cheersId },
+        data: { accepted: true },
+      });
+      emitVenueEvent(existing.venueId, 'CHEERS_ACCEPTED', updated);
+      return { ...updated, expiresAt: updated.expiresAt.toISOString() };
     }
   },
   

@@ -866,6 +866,10 @@ model VenuePerkConfig {
   obsidianPerkText       String   @default("Permanent Zero-Cover Entry + Free Coat Check + Priority Table Holds")
   swarmDiscountThreshold Int      @default(10)
   swarmRewardText        String   @default("20% Off Entire Bar Tab When 10+ Friends Check In")
+  gameWinRewardPts       Int      @default(75)
+  gameWinPerkText        String   @default("$3 Off Next Drink for Any Arcade or Trivia Winner")
+  rouletteMatchPerkText  String   @default("2-for-1 First Round When Matched on Category Roulette")
+  bingoRowPerkText       String   @default("Free Shot or Mocktail When You Complete a Venue Bingo Row")
   updatedAt              DateTime @updatedAt
 }
 
@@ -943,4 +947,76 @@ model PatronFeatureRequest {
   createdAt  DateTime @default(now())
 
   @@index([venueId, upvotes])
+}
+
+model UserTasteProfile {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique
+  musicGenres  String[]
+  tvMovies     String[]
+  hobbies      String[]
+  foodDrink    String[]
+  tonightsMode String   @default("OPEN_TO_GAMES")
+  twoTruthsLie String?
+  updatedAt    DateTime @updatedAt
+}
+
+model VenueMicroTable {
+  id           String   @id @default(uuid()) @db.Uuid
+  venueId      String
+  hostUserId   String
+  hostName     String
+  topic        String
+  category     String
+  locationHint String
+  maxSeats     Int      @default(5)
+  members      Json
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([venueId, expiresAt])
+}
+
+model SocialGameMatch {
+  id             String   @id @default(uuid()) @db.Uuid
+  venueId        String
+  gameType       String
+  category       String   @default("GENERAL")
+  challengerId   String
+  challengerName String
+  opponentName   String
+  won            Boolean  @default(false)
+  wagerPoints    Int      @default(25)
+  scoreSummary   String
+  tauntLog       Json
+  createdAt      DateTime @default(now())
+
+  @@index([venueId, createdAt])
+}
+
+model VenuePoll {
+  id        String   @id @default(uuid()) @db.Uuid
+  venueId   String
+  question  String
+  optionA   String
+  optionB   String
+  votesA    Int      @default(0)
+  votesB    Int      @default(0)
+  voterMap  Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model DoubleOptInCheers {
+  id         String   @id @default(uuid()) @db.Uuid
+  venueId    String
+  senderId   String
+  senderName String
+  receiverId String
+  sharedHook String
+  accepted   Boolean  @default(false)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([venueId, receiverId])
 }

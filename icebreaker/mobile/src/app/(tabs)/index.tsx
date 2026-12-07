@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Dimensions, Platform, ScrollView } from 'react-native';
 import MapView, { Marker, Callout } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -9,7 +9,6 @@ import { triggerHaptic } from '../../utils/haptics';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { AnimatedButton } from '../../components/AnimatedButton';
 import { PermissionExplanation } from '../../components/PermissionExplanation';
-import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { VibeCheckModal } from '../../components/VibeCheckModal';
@@ -39,6 +38,8 @@ import { FlashSignModal } from '../../components/FlashSignModal';
 import { BirthdayAndDDModal } from '../../components/BirthdayAndDDModal';
 import { FestivalMeshModal } from '../../components/FestivalMeshModal';
 import { ObsidianAndRequestsModal } from '../../components/ObsidianAndRequestsModal';
+import { CompetitiveArcadeModal } from '../../components/CompetitiveArcadeModal';
+import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
 
 const GET_NETWORK_DATA = gql`
   query GetNetworkData($lat: Float!, $lng: Float!, $radius: Float!) {
@@ -90,6 +91,25 @@ const CREATE_CHECK_IN = gql`
 
 const PRIVACY_TIERS = ['exact', 'neighborhood', 'city', 'ghost'];
 
+const DARK_MAP_STYLE = [
+  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
+  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
+  { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#746855' }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#1f2835' }] },
+  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#f3d19c' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#515c6d' }] },
+  { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] },
+];
+
 export default function MapScreen() {
   const [location, setLocation] = useState<any | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -120,6 +140,8 @@ export default function MapScreen() {
   const [showBirthdayDD, setShowBirthdayDD] = useState(false);
   const [showFestivalMesh, setShowFestivalMesh] = useState(false);
   const [showObsidianRequests, setShowObsidianRequests] = useState(false);
+  const [showArcade, setShowArcade] = useState(false);
+  const [showSocialHub, setShowSocialHub] = useState(false);
   const [selectedUserForWingman, setSelectedUserForWingman] = useState<any | null>(null);
   
   const { data: networkData } = useQuery(GET_NETWORK_DATA, { 
@@ -157,28 +179,18 @@ export default function MapScreen() {
     setLocation(loc);
   };
 
-  const pulseScale = useSharedValue(1);
-  const pulseOpacity = useSharedValue(0.6);
-
-  useEffect(() => {
-    pulseScale.value = withRepeat(
-      withTiming(4, { duration: 2500, easing: Easing.out(Easing.ease) }),
-      -1,
-      false
-    );
-    pulseOpacity.value = withRepeat(
-      withTiming(0, { duration: 2500, easing: Easing.out(Easing.ease) }),
-      -1,
-      false
-    );
-  }, []);
-
-  const pulseStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: pulseScale.value }],
-      opacity: pulseOpacity.value,
-    };
-  });
+  const initialRegion = useMemo(
+    () =>
+      location
+        ? {
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            latitudeDelta: 0.0922,
+            longitudeDelta: 0.0421,
+          }
+        : undefined,
+    [location?.coords?.latitude, location?.coords?.longitude]
+  );
 
   const applyFuzzing = (lat: number, lng: number, tier: string) => {
     if (tier === 'exact') return { lat, lng };
@@ -229,25 +241,6 @@ export default function MapScreen() {
       }
     }
   };
-
-  const darkMapStyle = [
-    { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
-    { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
-    { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-    { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-    { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-    { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
-    { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
-    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
-    { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
-    { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
-    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#746855' }] },
-    { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#1f2835' }] },
-    { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#f3d19c' }] },
-    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
-    { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#515c6d' }] },
-    { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] }
-  ];
 
   if (errorMsg) {
     return (
@@ -566,7 +559,23 @@ export default function MapScreen() {
             onPress={() => { triggerHaptic('light'); setShowObsidianRequests(true); }}
             activeOpacity={0.8}
           >
-            <Text style={styles.floatingVibeText}>🖤 Perks & Voice</Text>
+            <Text style={styles.floatingVibeText}>🖤 Perks &amp; Voice</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.floatingVibeChip, { borderColor: 'rgba(251, 191, 36, 0.55)' }]} 
+            onPress={() => { triggerHaptic('light'); setShowArcade(true); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.floatingVibeText}>🎲 Arcade &amp; Roulette</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.floatingVibeChip, { borderColor: 'rgba(0, 255, 204, 0.55)' }]} 
+            onPress={() => { triggerHaptic('light'); setShowSocialHub(true); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.floatingVibeText}>🎯 Taste &amp; Bingo</Text>
           </TouchableOpacity>
         </ScrollView>
 
@@ -583,21 +592,17 @@ export default function MapScreen() {
       </View>
       <MapView 
         style={styles.map}
-        customMapStyle={darkMapStyle}
-        initialRegion={{
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-          latitudeDelta: 0.0922,
-          longitudeDelta: 0.0421,
-        }}
+        customMapStyle={DARK_MAP_STYLE}
+        initialRegion={initialRegion}
       >
         <Marker
           coordinate={{ latitude: location.coords.latitude, longitude: location.coords.longitude }}
           title="You"
           zIndex={100}
+          tracksViewChanges={false}
         >
           <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-            <Animated.View style={[styles.radarPulse, pulseStyle]} />
+            <View style={styles.radarPulse} />
             <View style={styles.userDot} />
           </View>
         </Marker>
@@ -609,6 +614,7 @@ export default function MapScreen() {
             <Marker
               key={match.checkIn.id}
               coordinate={{ latitude: match.checkIn.fuzzyLatitude, longitude: match.checkIn.fuzzyLongitude }}
+              tracksViewChanges={false}
               onCalloutPress={() => {
                 triggerHaptic('light');
                 if (!match.isShowcase) {
@@ -639,6 +645,7 @@ export default function MapScreen() {
           <Marker
             key={`bounty-${bounty.id}`}
             coordinate={{ latitude: bounty.latitude, longitude: bounty.longitude }}
+            tracksViewChanges={false}
             onCalloutPress={() => {
               triggerHaptic('light');
               if (bounty.isShowcase) {
@@ -665,13 +672,14 @@ export default function MapScreen() {
           <Marker
             key={`swarm-${swarm.id}`}
             coordinate={{ latitude: swarm.latitude, longitude: swarm.longitude }}
+            tracksViewChanges={false}
             onPress={() => {
               triggerHaptic('light');
               setSelectedSwarm(swarm);
             }}
           >
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <Animated.View style={[styles.radarPulse, { backgroundColor: 'rgba(255, 145, 0, 0.4)' }, pulseStyle]} />
+              <View style={[styles.radarPulse, { backgroundColor: 'rgba(255, 145, 0, 0.35)' }]} />
               <View style={styles.swarmMarker}>
                 <Text style={styles.swarmMarkerEmoji}>🐝</Text>
               </View>
@@ -890,6 +898,21 @@ export default function MapScreen() {
         onClose={() => setShowObsidianRequests(false)}
         venueId={selectedSwarm?.id || 'venue-1'}
         venueName={selectedSwarm?.title || 'Neon Underground'}
+      />
+
+      <CompetitiveArcadeModal
+        visible={showArcade}
+        onClose={() => setShowArcade(false)}
+        venueId={selectedSwarm?.id || 'venue-1'}
+        venueName={selectedSwarm?.title || 'Neon Underground'}
+      />
+
+      <SocialConnectionHubModal
+        visible={showSocialHub}
+        onClose={() => setShowSocialHub(false)}
+        venueId={selectedSwarm?.id || 'venue-1'}
+        venueName={selectedSwarm?.title || 'Neon Underground'}
+        onOpenArcade={() => setShowArcade(true)}
       />
     </View>
   );

@@ -44,3 +44,30 @@ CREATE POLICY venue_staff_tenant_policy ON "VenueStaffMember"
 CREATE POLICY venue_perk_config_policy ON "VenuePerkConfig"
   USING (true)
   WITH CHECK ("venueId" = current_setting('app.current_venue_id', true));
+
+-- Taste DNA, Micro-Tables, Arcade Matches, Polls & Double-Opt-In Cheers RLS
+ALTER TABLE "UserTasteProfile" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "VenueMicroTable" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SocialGameMatch" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "VenuePoll" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DoubleOptInCheers" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY user_taste_profile_policy ON "UserTasteProfile"
+  USING (true)
+  WITH CHECK ("userId" = current_setting('app.current_user_id', true));
+
+CREATE POLICY venue_micro_table_policy ON "VenueMicroTable"
+  USING (true)
+  WITH CHECK ("hostUserId" = current_setting('app.current_user_id', true));
+
+CREATE POLICY social_game_match_policy ON "SocialGameMatch"
+  USING (true)
+  WITH CHECK ("challengerId" = current_setting('app.current_user_id', true));
+
+CREATE POLICY venue_poll_policy ON "VenuePoll"
+  USING (active = true)
+  WITH CHECK ("venueId" = current_setting('app.current_venue_id', true));
+
+CREATE POLICY double_opt_in_cheers_policy ON "DoubleOptInCheers"
+  USING ("senderId" = current_setting('app.current_user_id', true) OR "receiverId" = current_setting('app.current_user_id', true))
+  WITH CHECK ("senderId" = current_setting('app.current_user_id', true));

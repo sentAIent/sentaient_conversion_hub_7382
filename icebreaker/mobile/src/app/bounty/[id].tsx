@@ -91,7 +91,7 @@ export default function BountyScreen() {
             
             <TextInput
               style={styles.input}
-              placeholder="Simulated Media URL / Text"
+              placeholder="Paste Media URL or Caption"
               placeholderTextColor="#666"
               value={proofUrl}
               onChangeText={setProofUrl}

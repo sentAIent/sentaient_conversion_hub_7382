@@ -22,6 +22,10 @@ const GET_PERKS_AND_REQUESTS = gql`
       obsidianPerkText
       swarmDiscountThreshold
       swarmRewardText
+      gameWinRewardPts
+      gameWinPerkText
+      rouletteMatchPerkText
+      bingoRowPerkText
     }
     getBrandActivations(venueId: $venueId) {
       id
@@ -61,6 +65,10 @@ const UPDATE_VENUE_PERK_CONFIG = gql`
     $obsidianPerkText: String
     $swarmDiscountThreshold: Int
     $swarmRewardText: String
+    $gameWinRewardPts: Int
+    $gameWinPerkText: String
+    $rouletteMatchPerkText: String
+    $bingoRowPerkText: String
   ) {
     updateVenuePerkConfig(
       venueId: $venueId
@@ -78,6 +86,10 @@ const UPDATE_VENUE_PERK_CONFIG = gql`
       obsidianPerkText: $obsidianPerkText
       swarmDiscountThreshold: $swarmDiscountThreshold
       swarmRewardText: $swarmRewardText
+      gameWinRewardPts: $gameWinRewardPts
+      gameWinPerkText: $gameWinPerkText
+      rouletteMatchPerkText: $rouletteMatchPerkText
+      bingoRowPerkText: $bingoRowPerkText
     ) {
       id
     }
@@ -134,6 +146,10 @@ export default function PerksAndRequestsPage() {
     obsidianPerkText: 'Permanent Zero-Cover Entry + Free Coat Check + Priority Table Holds',
     swarmDiscountThreshold: 10,
     swarmRewardText: '20% Off Entire Bar Tab When 10+ Friends Check In',
+    gameWinRewardPts: 75,
+    gameWinPerkText: '$3 Off Next Drink for Any Arcade or Trivia Winner',
+    rouletteMatchPerkText: '2-for-1 First Round When Matched on Category Roulette',
+    bingoRowPerkText: 'Free Shot or Mocktail When You Complete a Venue Bingo Row',
   });
   const [savedBanner, setSavedBanner] = useState(false);
 
@@ -193,6 +209,10 @@ export default function PerksAndRequestsPage() {
         obsidianPerkText: c.obsidianPerkText,
         swarmDiscountThreshold: c.swarmDiscountThreshold,
         swarmRewardText: c.swarmRewardText,
+        gameWinRewardPts: c.gameWinRewardPts ?? 75,
+        gameWinPerkText: c.gameWinPerkText ?? '$3 Off Next Drink for Any Arcade or Trivia Winner',
+        rouletteMatchPerkText: c.rouletteMatchPerkText ?? '2-for-1 First Round When Matched on Category Roulette',
+        bingoRowPerkText: c.bingoRowPerkText ?? 'Free Shot or Mocktail When You Complete a Venue Bingo Row',
       });
     }
     if (data?.getBrandActivations?.length) setActivations(data.getBrandActivations);
@@ -397,6 +417,51 @@ export default function PerksAndRequestsPage() {
               />
             </div>
           ))}
+        </div>
+
+        {/* Competitive Arcade, Category Roulette & Bingo Perks */}
+        <div className="p-4 rounded-xl bg-black/40 border border-white/10 space-y-3">
+          <div className="text-xs font-bold text-cyan-400 uppercase">
+            🎲 Competitive Arcade, Category Roulette &amp; Social Bingo Perks
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label className="text-[11px] text-gray-400">
+              Arcade / Trivia Win Reward Points
+              <input
+                type="number"
+                value={config.gameWinRewardPts}
+                onChange={(e) => setConfig({ ...config, gameWinRewardPts: Number(e.target.value) })}
+                className="mt-1 w-full bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              />
+            </label>
+            <label className="text-[11px] text-gray-400">
+              Arcade / Trivia Winner Drink Perk
+              <input
+                type="text"
+                value={config.gameWinPerkText}
+                onChange={(e) => setConfig({ ...config, gameWinPerkText: e.target.value })}
+                className="mt-1 w-full bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              />
+            </label>
+            <label className="text-[11px] text-gray-400">
+              Category Roulette Match Perk
+              <input
+                type="text"
+                value={config.rouletteMatchPerkText}
+                onChange={(e) => setConfig({ ...config, rouletteMatchPerkText: e.target.value })}
+                className="mt-1 w-full bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              />
+            </label>
+            <label className="text-[11px] text-gray-400">
+              Venue Social Bingo Row Perk
+              <input
+                type="text"
+                value={config.bingoRowPerkText}
+                onChange={(e) => setConfig({ ...config, bingoRowPerkText: e.target.value })}
+                className="mt-1 w-full bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
+              />
+            </label>
+          </div>
         </div>
 
         <button type="submit" className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase">

@@ -20,6 +20,8 @@ import { SharedBarTabModal } from '../../components/SharedBarTabModal';
 import { VIPTableUpsellModal } from '../../components/VIPTableUpsellModal';
 import { LinePulseModal } from '../../components/LinePulseModal';
 import { ObsidianAndRequestsModal } from '../../components/ObsidianAndRequestsModal';
+import { CompetitiveArcadeModal } from '../../components/CompetitiveArcadeModal';
+import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
 
 import { gql, useQuery } from '@apollo/client';
 import { Ionicons } from '@expo/vector-icons';
@@ -64,6 +66,8 @@ export default function StorefrontScreen() {
   const [showVIPUpsell, setShowVIPUpsell] = useState(false);
   const [showLinePulse, setShowLinePulse] = useState(false);
   const [showObsidianRequests, setShowObsidianRequests] = useState(false);
+  const [showArcade, setShowArcade] = useState(false);
+  const [showSocialHub, setShowSocialHub] = useState(false);
 
   if (loading) {
     return (
@@ -291,7 +295,25 @@ export default function StorefrontScreen() {
               onPress={() => { triggerHaptic('light'); setShowObsidianRequests(true); }}
             >
               <Ionicons name="diamond" size={15} color="#00ffcc" />
-              <Text style={[styles.sendDrinkActionText, { color: '#00ffcc' }]}>Perks & Requests</Text>
+              <Text style={[styles.sendDrinkActionText, { color: '#00ffcc' }]}>Perks &amp; Requests</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+            <TouchableOpacity 
+              style={[styles.sendDrinkActionBtn, { flex: 1, justifyContent: 'center', borderColor: 'rgba(251, 191, 36, 0.55)', backgroundColor: 'rgba(251, 191, 36, 0.1)' }]}
+              onPress={() => { triggerHaptic('light'); setShowArcade(true); }}
+            >
+              <Ionicons name="game-controller" size={15} color="#fbbf24" />
+              <Text style={[styles.sendDrinkActionText, { color: '#fbbf24' }]}>Arcade &amp; Roulette</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.sendDrinkActionBtn, { flex: 1, justifyContent: 'center', borderColor: 'rgba(0, 255, 204, 0.55)', backgroundColor: 'rgba(0, 255, 204, 0.1)' }]}
+              onPress={() => { triggerHaptic('light'); setShowSocialHub(true); }}
+            >
+              <Ionicons name="color-palette" size={15} color="#00ffcc" />
+              <Text style={[styles.sendDrinkActionText, { color: '#00ffcc' }]}>Taste, Trivia &amp; Bingo</Text>
             </TouchableOpacity>
           </View>
 
@@ -466,6 +488,21 @@ export default function StorefrontScreen() {
         onClose={() => setShowObsidianRequests(false)}
         venueId={String(id || 'venue-1')}
         venueName={storefront?.name || 'Partner Venue'}
+      />
+
+      <CompetitiveArcadeModal
+        visible={showArcade}
+        onClose={() => setShowArcade(false)}
+        venueId={String(id || 'venue-1')}
+        venueName={storefront?.name || 'Partner Venue'}
+      />
+
+      <SocialConnectionHubModal
+        visible={showSocialHub}
+        onClose={() => setShowSocialHub(false)}
+        venueId={String(id || 'venue-1')}
+        venueName={storefront?.name || 'Partner Venue'}
+        onOpenArcade={() => setShowArcade(true)}
       />
     </SafeAreaView>
   );
