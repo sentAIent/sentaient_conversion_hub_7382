@@ -1020,3 +1020,17 @@ model DoubleOptInCheers {
 
   @@index([venueId, receiverId])
 }
+
+model UserPersonalityProfile {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @unique
+  answers             Json
+  completedCategories String[]
+  answeredCount       Int      @default(0)
+  totalQuestions      Int      @default(30)
+  completionPct       Int      @default(0)
+  archetype           String   @default("Uncharted Explorer")
+  archetypeTagline    String   @default("Complete a 45-second burst to unlock your match blueprint")
+  traitScores         Json
+  updatedAt           DateTime @updatedAt
+}

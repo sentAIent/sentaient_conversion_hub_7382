@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { gql, useQuery } from '@apollo/client';
 import { CompetitiveArcadeModal } from '../../components/CompetitiveArcadeModal';
 import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
+import { PersonalityQuizModal } from '../../components/PersonalityQuizModal';
 
 const GET_WEB_SWARMS = gql`
   query GetWebSwarms($lat: Float!, $lng: Float!, $radius: Float!) {
@@ -42,6 +43,7 @@ export default function HomeScreenWeb() {
   const [selectedTier, setSelectedTier] = useState<(typeof PRIVACY_TIERS)[number]>('exact');
   const [showArcade, setShowArcade] = useState(false);
   const [showSocialHub, setShowSocialHub] = useState(false);
+  const [showPersonalityQuiz, setShowPersonalityQuiz] = useState(false);
   const [activeVenue, setActiveVenue] = useState(SHOWCASE_VENUES[0]);
 
   const { data } = useQuery(GET_WEB_SWARMS, {
@@ -72,6 +74,13 @@ export default function HomeScreenWeb() {
             >
               <Ionicons name="sparkles" size={16} color="#000" />
               <Text style={styles.actionBtnText}>Taste &amp; Bingo</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: '#38bdf8' }]}
+              onPress={() => setShowPersonalityQuiz(true)}
+            >
+              <Ionicons name="analytics" size={16} color="#000" />
+              <Text style={styles.actionBtnText}>🧠 Personality Quiz</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -137,6 +146,14 @@ export default function HomeScreenWeb() {
         venueId={activeVenue.id}
         venueName={activeVenue.title}
         onOpenArcade={() => setShowArcade(true)}
+        onOpenPersonalityQuiz={() => setShowPersonalityQuiz(true)}
+      />
+
+      <PersonalityQuizModal
+        visible={showPersonalityQuiz}
+        onClose={() => setShowPersonalityQuiz(false)}
+        venueId={activeVenue.id}
+        venueName={activeVenue.title}
       />
     </SafeAreaView>
   );

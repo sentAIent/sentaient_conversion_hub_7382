@@ -24,6 +24,7 @@ const { Meilisearch } = require('meilisearch');
 
 import { checkToxicity, checkNSFWImage } from './services/aiModeration';
 import { routeAICompletion, routeAICompletionStream } from './services/aiRouter';
+import { evaluatePersonalityAnswers, computeMultiRelationshipCompatibility, TraitScores } from './services/personalityEngine';
 import { HfInference } from '@huggingface/inference';
 import * as Sentry from '@sentry/node';
 import { nodeProfilingIntegration } from '@sentry/profiling-node';
@@ -402,6 +403,8 @@ export const typeDefs = `#graphql
     getVenueGameLeaderboard(venueId: String!): [GameLeaderboardEntryType!]!
     getActiveCheers(venueId: String!): [DoubleOptInCheersType!]!
     spinCategoryRoulette(venueId: String!, category: String!): CategoryRouletteResultType!
+    getMyPersonalityProfile: PersonalityProfileType!
+    getPersonalityMatches(venueId: String!, relationshipType: String!): [PersonalityMatchType!]!
   }
 
   type Mutation {
@@ -571,6 +574,7 @@ export const typeDefs = `#graphql
     sendGameTaunt(matchId: String!, emoji: String!, message: String!): Boolean!
     sendCheers(venueId: String!, receiverId: String!, sharedHook: String!): DoubleOptInCheersType!
     acceptCheers(cheersId: String!): DoubleOptInCheersType!
+    submitPersonalityQuizBurst(categoryId: String!, answersJson: String!): PersonalityProfileType!
   }
 
   type CashOutResponse {
@@ -1025,6 +1029,33 @@ export const typeDefs = `#graphql
     sharedHook: String!
     accepted: Boolean!
     expiresAt: String!
+  }
+
+  type PersonalityProfileType {
+    userId: ID!
+    answersJson: String!
+    completedCategories: [String!]!
+    answeredCount: Int!
+    totalQuestions: Int!
+    completionPct: Int!
+    confidenceTier: String!
+    archetype: String!
+    archetypeTagline: String!
+    traitScoresJson: String!
+  }
+
+  type PersonalityMatchType {
+    userId: ID!
+    name: String!
+    archetype: String!
+    completionPct: Int!
+    datingScore: Int!
+    friendshipScore: Int!
+    businessScore: Int!
+    relationshipScore: Int!
+    activeCategoryScore: Int!
+    bestFitCategory: String!
+    synergyHighlights: [String!]!
   }
 
   type VenueLinePulseType {
@@ -2225,6 +2256,113 @@ export const resolvers = {
         challengePrompt: meta.prompt,
         venuePerkText: config.rouletteMatchPerkText,
       };
+    },
+    getMyPersonalityProfile: async (_: any, __: any, context: any) => {
+      const uid = requireAuth(context);
+      const existing = await prisma.userPersonalityProfile.findUnique({ where: { userId: uid } });
+      const rawAnswers: Record<string, number> =
+        existing && typeof existing.answers === 'object' && existing.answers !== null
+          ? (existing.answers as Record<string, number>)
+          : {};
+      const evalRes = evaluatePersonalityAnswers(rawAnswers);
+      const record = existing
+        ? existing
+        : await prisma.userPersonalityProfile.upsert({
+            where: { userId: uid },
+            update: {},
+            create: {
+              userId: uid,
+              answers: rawAnswers,
+              completedCategories: evalRes.completedCategories,
+              answeredCount: evalRes.answeredCount,
+              totalQuestions: evalRes.totalQuestions,
+              completionPct: evalRes.completionPct,
+              archetype: evalRes.archetype,
+              archetypeTagline: evalRes.archetypeTagline,
+              traitScores: evalRes.traitScores,
+            },
+          });
+      return {
+        userId: record.userId,
+        answersJson: JSON.stringify(record.answers ?? {}),
+        completedCategories: record.completedCategories ?? evalRes.completedCategories,
+        answeredCount: record.answeredCount ?? evalRes.answeredCount,
+        totalQuestions: record.totalQuestions ?? evalRes.totalQuestions,
+        completionPct: record.completionPct ?? evalRes.completionPct,
+        confidenceTier: evalRes.confidenceTier,
+        archetype: record.archetype ?? evalRes.archetype,
+        archetypeTagline: record.archetypeTagline ?? evalRes.archetypeTagline,
+        traitScoresJson: JSON.stringify(record.traitScores ?? evalRes.traitScores),
+      };
+    },
+    getPersonalityMatches: async (_: any, { relationshipType }: any, context: any) => {
+      const uid = requireAuth(context);
+      const [mePers, peers, meTaste, peerTastes] = await Promise.all([
+        prisma.userPersonalityProfile.findUnique({ where: { userId: uid } }),
+        prisma.userPersonalityProfile.findMany({ where: { userId: { not: uid } }, take: 30 }),
+        prisma.userTasteProfile.findUnique({ where: { userId: uid } }),
+        prisma.userTasteProfile.findMany({ where: { userId: { not: uid } }, take: 30 }),
+      ]);
+
+      const myEval = evaluatePersonalityAnswers(
+        mePers && typeof mePers.answers === 'object' && mePers.answers !== null
+          ? (mePers.answers as Record<string, number>)
+          : {}
+      );
+      const myTags = new Set([
+        ...(meTaste?.musicGenres || []),
+        ...(meTaste?.tvMovies || []),
+        ...(meTaste?.hobbies || []),
+        ...(meTaste?.foodDrink || []),
+      ]);
+      const peerTasteByUser = new Map<string, string[]>();
+      for (const pt of peerTastes) {
+        peerTasteByUser.set(pt.userId, [
+          ...(pt.musicGenres || []),
+          ...(pt.tvMovies || []),
+          ...(pt.hobbies || []),
+          ...(pt.foodDrink || []),
+        ]);
+      }
+
+      const relKey = String(relationshipType || 'FRIENDSHIP').toUpperCase();
+      const matches: any[] = [];
+      for (const p of peers) {
+        const peerEval = evaluatePersonalityAnswers(
+          typeof p.answers === 'object' && p.answers !== null ? (p.answers as Record<string, number>) : {}
+        );
+        const peerScores =
+          typeof p.traitScores === 'object' && p.traitScores !== null
+            ? ({ ...peerEval.traitScores, ...(p.traitScores as Partial<TraitScores>) } as TraitScores)
+            : peerEval.traitScores;
+        const sharedCount = (peerTasteByUser.get(p.userId) || []).filter((t) => myTags.has(t)).length;
+        const compat = computeMultiRelationshipCompatibility(myEval.traitScores, peerScores, sharedCount);
+        const peerUser = await prisma.user.findUnique({ where: { id: p.userId }, select: { name: true } });
+
+        let activeCategoryScore = compat.friendshipScore;
+        if (relKey === 'BUSINESS' || relKey === 'COFOUNDER' || relKey === 'NETWORKING') {
+          activeCategoryScore = compat.businessScore;
+        } else if (relKey === 'DATING') {
+          activeCategoryScore = compat.datingScore;
+        } else if (relKey === 'RELATIONSHIP') {
+          activeCategoryScore = compat.relationshipScore;
+        }
+
+        matches.push({
+          userId: p.userId,
+          name: peerUser?.name || 'Verified Member',
+          archetype: p.archetype || peerEval.archetype,
+          completionPct: p.completionPct ?? peerEval.completionPct,
+          datingScore: compat.datingScore,
+          friendshipScore: compat.friendshipScore,
+          businessScore: compat.businessScore,
+          relationshipScore: compat.relationshipScore,
+          activeCategoryScore,
+          bestFitCategory: compat.bestFitCategory,
+          synergyHighlights: compat.synergyHighlights,
+        });
+      }
+      return matches.sort((a, b) => b.activeCategoryScore - a.activeCategoryScore);
     }
   },
   Mutation: {
@@ -4429,6 +4567,64 @@ export const resolvers = {
       });
       emitVenueEvent(existing.venueId, 'CHEERS_ACCEPTED', updated);
       return { ...updated, expiresAt: updated.expiresAt.toISOString() };
+    },
+    submitPersonalityQuizBurst: async (_: any, { answersJson }: any, context: any) => {
+      const uid = requireAuth(context);
+      let incoming: Record<string, unknown> = {};
+      try {
+        incoming = JSON.parse(answersJson || '{}');
+      } catch {
+        throw new GraphQLError('Invalid answersJson payload', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      const existing = await prisma.userPersonalityProfile.findUnique({ where: { userId: uid } });
+      const merged: Record<string, number> =
+        existing && typeof existing.answers === 'object' && existing.answers !== null
+          ? { ...(existing.answers as Record<string, number>) }
+          : {};
+      for (const [k, v] of Object.entries(incoming)) {
+        const num = Number(v);
+        if (!Number.isInteger(num) || num < 1 || num > 5) {
+          throw new GraphQLError(`Answer for ${k} must be an integer between 1 and 5`, { extensions: { code: 'BAD_USER_INPUT' } });
+        }
+        merged[k] = num;
+      }
+      const evalRes = evaluatePersonalityAnswers(merged);
+      const saved = await prisma.userPersonalityProfile.upsert({
+        where: { userId: uid },
+        update: {
+          answers: merged,
+          completedCategories: evalRes.completedCategories,
+          answeredCount: evalRes.answeredCount,
+          totalQuestions: evalRes.totalQuestions,
+          completionPct: evalRes.completionPct,
+          archetype: evalRes.archetype,
+          archetypeTagline: evalRes.archetypeTagline,
+          traitScores: evalRes.traitScores,
+        },
+        create: {
+          userId: uid,
+          answers: merged,
+          completedCategories: evalRes.completedCategories,
+          answeredCount: evalRes.answeredCount,
+          totalQuestions: evalRes.totalQuestions,
+          completionPct: evalRes.completionPct,
+          archetype: evalRes.archetype,
+          archetypeTagline: evalRes.archetypeTagline,
+          traitScores: evalRes.traitScores,
+        },
+      });
+      return {
+        userId: saved.userId,
+        answersJson: JSON.stringify(saved.answers ?? merged),
+        completedCategories: saved.completedCategories,
+        answeredCount: saved.answeredCount,
+        totalQuestions: saved.totalQuestions,
+        completionPct: saved.completionPct,
+        confidenceTier: evalRes.confidenceTier,
+        archetype: saved.archetype,
+        archetypeTagline: saved.archetypeTagline,
+        traitScoresJson: JSON.stringify(saved.traitScores ?? evalRes.traitScores),
+      };
     }
   },
   

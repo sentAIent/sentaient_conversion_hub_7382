@@ -22,6 +22,7 @@ interface SocialConnectionHubModalProps {
   venueId?: string;
   venueName?: string;
   onOpenArcade?: () => void;
+  onOpenPersonalityQuiz?: () => void;
 }
 
 const GET_SOCIAL_HUB_DATA = gql`
@@ -185,6 +186,7 @@ export function SocialConnectionHubModal({
   venueId = 'venue-1',
   venueName = 'Venue Hub',
   onOpenArcade,
+  onOpenPersonalityQuiz,
 }: SocialConnectionHubModalProps) {
   const [tab, setTab] = useState<SocialHubTab>('taste_dna');
   const [music, setMusic] = useState<string[]>(['House', 'Indie Rock']);
@@ -292,6 +294,18 @@ export function SocialConnectionHubModal({
               <Text style={styles.eyebrow}>{venueName.toUpperCase()} • ZERO-PRESSURE SOCIAL</Text>
               <Text style={styles.title}>Shared Taste, Bingo &amp; Tables</Text>
             </View>
+            {onOpenPersonalityQuiz && (
+              <TouchableOpacity
+                style={[styles.arcadeShortcut, { backgroundColor: '#38bdf8' }]}
+                onPress={() => {
+                  onClose();
+                  onOpenPersonalityQuiz();
+                }}
+              >
+                <Ionicons name="analytics" size={14} color="#000" />
+                <Text style={styles.arcadeShortcutText}>Quizzes</Text>
+              </TouchableOpacity>
+            )}
             {onOpenArcade && (
               <TouchableOpacity
                 style={styles.arcadeShortcut}

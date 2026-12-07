@@ -40,6 +40,7 @@ import { FestivalMeshModal } from '../../components/FestivalMeshModal';
 import { ObsidianAndRequestsModal } from '../../components/ObsidianAndRequestsModal';
 import { CompetitiveArcadeModal } from '../../components/CompetitiveArcadeModal';
 import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
+import { PersonalityQuizModal } from '../../components/PersonalityQuizModal';
 
 const GET_NETWORK_DATA = gql`
   query GetNetworkData($lat: Float!, $lng: Float!, $radius: Float!) {
@@ -142,6 +143,7 @@ export default function MapScreen() {
   const [showObsidianRequests, setShowObsidianRequests] = useState(false);
   const [showArcade, setShowArcade] = useState(false);
   const [showSocialHub, setShowSocialHub] = useState(false);
+  const [showPersonalityQuiz, setShowPersonalityQuiz] = useState(false);
   const [selectedUserForWingman, setSelectedUserForWingman] = useState<any | null>(null);
   
   const { data: networkData } = useQuery(GET_NETWORK_DATA, { 
@@ -577,6 +579,14 @@ export default function MapScreen() {
           >
             <Text style={styles.floatingVibeText}>🎯 Taste &amp; Bingo</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.floatingVibeChip, { borderColor: 'rgba(56, 189, 248, 0.65)' }]} 
+            onPress={() => { triggerHaptic('light'); setShowPersonalityQuiz(true); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.floatingVibeText}>🧠 Personality Quiz</Text>
+          </TouchableOpacity>
         </ScrollView>
 
         <TouchableOpacity 
@@ -913,6 +923,14 @@ export default function MapScreen() {
         venueId={selectedSwarm?.id || 'venue-1'}
         venueName={selectedSwarm?.title || 'Neon Underground'}
         onOpenArcade={() => setShowArcade(true)}
+        onOpenPersonalityQuiz={() => setShowPersonalityQuiz(true)}
+      />
+
+      <PersonalityQuizModal
+        visible={showPersonalityQuiz}
+        onClose={() => setShowPersonalityQuiz(false)}
+        venueId={selectedSwarm?.id || 'venue-1'}
+        venueName={selectedSwarm?.title || 'Neon Underground'}
       />
     </View>
   );

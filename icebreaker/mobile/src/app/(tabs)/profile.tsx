@@ -18,6 +18,7 @@ import { DigitalCoatCheckModal } from '../../components/DigitalCoatCheckModal';
 import { PromoterHubModal } from '../../components/PromoterHubModal';
 import { NightOutLedgerModal } from '../../components/NightOutLedgerModal';
 import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
+import { PersonalityQuizModal } from '../../components/PersonalityQuizModal';
 import { auth, storage } from '../../utils/firebase';
 import { signOut } from 'firebase/auth';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -128,6 +129,7 @@ export default function ProfileScreen() {
   const [showPromoterHub, setShowPromoterHub] = useState(false);
   const [showNightOutLedger, setShowNightOutLedger] = useState(false);
   const [showSocialHub, setShowSocialHub] = useState(false);
+  const [showPersonalityQuiz, setShowPersonalityQuiz] = useState(false);
   const [editName, setEditName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -539,6 +541,17 @@ export default function ProfileScreen() {
             <Ionicons name="musical-notes" size={16} color="#00D2FF" />
             <Text style={[styles.recapActionText, { color: '#00D2FF' }]}>Taste DNA &amp; Vibe Survey</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.safetyActionBtn, { borderColor: 'rgba(56, 189, 248, 0.5)', backgroundColor: 'rgba(56, 189, 248, 0.08)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowPersonalityQuiz(true);
+            }}
+          >
+            <Ionicons name="analytics" size={16} color="#38bdf8" />
+            <Text style={[styles.safetyActionText, { color: '#38bdf8' }]}>Personality Blueprint</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Tier & Gamification */}
@@ -832,6 +845,12 @@ export default function ProfileScreen() {
       <SocialConnectionHubModal
         visible={showSocialHub}
         onClose={() => setShowSocialHub(false)}
+        onOpenPersonalityQuiz={() => setShowPersonalityQuiz(true)}
+      />
+
+      <PersonalityQuizModal
+        visible={showPersonalityQuiz}
+        onClose={() => setShowPersonalityQuiz(false)}
       />
     </SafeAreaView>
   );

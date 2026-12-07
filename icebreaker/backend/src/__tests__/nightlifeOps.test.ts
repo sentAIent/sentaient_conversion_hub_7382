@@ -247,6 +247,29 @@ const mockPrisma: any = {
     update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'ch-1', venueId: 'venue-1', senderId: 'u1', senderName: 'Alex', receiverId: 'u2', sharedHook: 'A24 Movies', expiresAt: new Date(Date.now() + 3600000), ...data })),
     findMany: jest.fn().mockResolvedValue([]),
   },
+  userPersonalityProfile: (() => {
+    let u1Saved: any = null;
+    return {
+      findUnique: jest.fn().mockImplementation(({ where }: any) => (where.userId === 'u1' ? Promise.resolve(u1Saved) : Promise.resolve(null))),
+      upsert: jest.fn().mockImplementation(({ create, update }: any) => {
+        u1Saved = u1Saved ? { ...u1Saved, ...update } : { id: 'up-1', ...create };
+        return Promise.resolve(u1Saved);
+      }),
+      findMany: jest.fn().mockResolvedValue([
+        {
+          userId: 'u2',
+          answers: { se_1: 4, de_1: 5, de_2: 5, cs_1: 5, vr_1: 5 },
+          completionPct: 60,
+          archetype: 'The Venture Architect',
+          traitScores: {
+            extraversion: 78, spontaneity: 65, openness: 85, abstractThinking: 80,
+            agreeableness: 72, emotionalStability: 82, conscientiousness: 90, riskTolerance: 88,
+            directness: 84, playfulness: 75, attachmentSecurity: 88, sharedValuesWeight: 85,
+          },
+        },
+      ]),
+    };
+  })(),
 };
 
 mockPrisma.$transaction = jest.fn(async (cb: any) => (Array.isArray(cb) ? Promise.all(cb) : cb(mockPrisma)));
@@ -609,6 +632,71 @@ describe('Nightlife Venue Operations GraphQL API', () => {
     expect(cheersAccept.body.kind).toBe('single');
     if (cheersAccept.body.kind === 'single') {
       expect((cheersAccept.body.singleResult.data as any).acceptCheers.accepted).toBe(true);
+    }
+  });
+
+  it('builds incremental multi-burst personality profile and computes relationship-specific matches', async () => {
+    const burst1 = await server.executeOperation(
+      {
+        query: `mutation($ans: String!) {
+          submitPersonalityQuizBurst(categoryId: "social_energy", answersJson: $ans) {
+            answeredCount completionPct completedCategories confidenceTier archetype
+          }
+        }`,
+        variables: { ans: JSON.stringify({ se_1: 5, se_2: 1, se_3: 4, se_4: 2, se_5: 5 }) },
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(burst1.body.kind).toBe('single');
+    if (burst1.body.kind === 'single') {
+      expect(burst1.body.singleResult.errors).toBeUndefined();
+      expect((burst1.body.singleResult.data as any).submitPersonalityQuizBurst).toMatchObject({
+        answeredCount: 5,
+        completionPct: 17,
+        completedCategories: ['social_energy'],
+        confidenceTier: 'Starter',
+      });
+    }
+
+    const burst2 = await server.executeOperation(
+      {
+        query: `mutation($ans: String!) {
+          submitPersonalityQuizBurst(categoryId: "drive_execution", answersJson: $ans) {
+            answeredCount completionPct completedCategories confidenceTier
+          }
+        }`,
+        variables: { ans: JSON.stringify({ de_1: 5, de_2: 5, de_3: 1, de_4: 5, de_5: 5 }) },
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(burst2.body.kind).toBe('single');
+    if (burst2.body.kind === 'single') {
+      expect(burst2.body.singleResult.errors).toBeUndefined();
+      expect((burst2.body.singleResult.data as any).submitPersonalityQuizBurst).toMatchObject({
+        answeredCount: 10,
+        completionPct: 33,
+        completedCategories: ['social_energy', 'drive_execution'],
+        confidenceTier: 'Calibrated',
+      });
+    }
+
+    const matchesRes = await server.executeOperation(
+      {
+        query: `query {
+          getPersonalityMatches(venueId: "venue-1", relationshipType: "BUSINESS") {
+            userId archetype datingScore friendshipScore businessScore relationshipScore activeCategoryScore bestFitCategory synergyHighlights
+          }
+        }`,
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(matchesRes.body.kind).toBe('single');
+    if (matchesRes.body.kind === 'single') {
+      expect(matchesRes.body.singleResult.errors).toBeUndefined();
+      const rows = (matchesRes.body.singleResult.data as any).getPersonalityMatches;
+      expect(rows.length).toBe(1);
+      expect(rows[0].activeCategoryScore).toBe(rows[0].businessScore);
+      expect(rows[0].synergyHighlights.length).toBeGreaterThan(0);
     }
   });
 });
