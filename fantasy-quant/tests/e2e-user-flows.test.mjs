@@ -425,3 +425,42 @@ test('E2E Flow 10: Admin Auth, Zero sk_test_123 Fallbacks, Live Pickem Props, St
     'next.config.ts must not suppress TypeScript build errors'
   );
 });
+
+test('E2E Flow 11: Advanced Football Performance Analytics (YAC, YACo, O-Line YBC, QB WR/TE/RB Splits)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const enginePath = path.join(rootDir, 'src/lib/quant/footballAnalyticsEngine.ts');
+  const apiPath = path.join(rootDir, 'src/app/api/football-analytics/route.ts');
+  const pagePath = path.join(rootDir, 'src/app/football-analytics/page.tsx');
+  const dictPath = path.join(rootDir, 'src/data/quantDictionary.ts');
+
+  assert.ok(fs.existsSync(enginePath), 'footballAnalyticsEngine.ts must exist');
+  assert.ok(fs.existsSync(apiPath), 'api/football-analytics/route.ts must exist');
+  assert.ok(fs.existsSync(pagePath), 'app/football-analytics/page.tsx must exist');
+
+  const pageTxt = fs.readFileSync(pagePath, 'utf8');
+  assert.ok(
+    pageTxt.includes('/api/football-analytics') &&
+      pageTxt.includes('recharts') &&
+      pageTxt.includes('yacoPerAtt') &&
+      pageTxt.includes('avgYardsBeforeContact') &&
+      pageTxt.includes('byTargetGroup'),
+    'Football analytics page must integrate /api/football-analytics, Recharts, YACo/Att, O-Line YBC, and QB target-group splits'
+  );
+
+  const dictTxt = fs.readFileSync(dictPath, 'utf8');
+  for (const key of ['yaco_att', 'ybc_att', 'ryoe', 'pbwr', 'rbwr', 'aly', 'yprr', 'on_target_pct', 'target_group_cpoe']) {
+    assert.ok(dictTxt.includes(`id: '${key}'`), `quantDictionary.ts must define '${key}'`);
+  }
+
+  const navTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CategorizedMegaNavbar.tsx'), 'utf8');
+  assert.ok(navTxt.includes('/football-analytics'), 'CategorizedMegaNavbar must link to /football-analytics');
+
+  const cmdTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CommandPalette.tsx'), 'utf8');
+  assert.ok(cmdTxt.includes('/football-analytics'), 'CommandPalette must index /football-analytics');
+
+  const sitemapTxt = fs.readFileSync(path.join(rootDir, 'src/app/sitemap.ts'), 'utf8');
+  assert.ok(sitemapTxt.includes("'/football-analytics'"), 'sitemap.ts must include /football-analytics');
+});

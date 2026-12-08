@@ -49,6 +49,7 @@ export default function CategorizedMegaNavbar() {
       label: t.navScouting,
       icon: Compass,
       items: [
+        { name: 'Advanced Football Analytics', href: '/football-analytics', badge: 'Quant', description: 'YAC, YACo, O-Line YBC & QB WR/TE/RB accuracy splits' },
         { name: '10Hz RFID Telemetry', href: '/ngs-telemetry', badge: '10Hz', description: 'Kinematic acceleration & vector paths' },
         { name: 'Route Tree Field Canvas', href: '/route-tree-canvas', badge: 'Zones', description: '9-zone target density vs coverage shells' },
         { name: 'Route Separation', href: '/route-separation', description: 'Catch-point cushion vs press-man' },

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs",
+    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs tests/football-analytics.test.mjs",
     "optimize:3d": "node scripts/optimize-3d-assets.mjs",
     "policy:radar": "node scripts/policy-radar.mjs",
     "audit:adversarial": "node scripts/adversarial-review.mjs",

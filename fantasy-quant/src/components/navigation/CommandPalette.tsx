@@ -16,6 +16,7 @@ interface NavItem {
 
 const ALL_NAV_ITEMS: NavItem[] = [
   // Scouting & Matchups
+  { title: 'Advanced Football Performance Analytics', href: '/football-analytics', category: 'Scouting & Matchups', description: 'YAC/YACOE, RB Yards After Contact, O-Line YBC & QB WR/TE/RB accuracy splits' },
   { title: 'Route Tree Field Canvas', href: '/route-tree-canvas', category: 'Scouting & Matchups', description: '9-zone target density vs defensive coverage shells' },
   { title: 'Air Yards & tRACR', href: '/air-yards-regression', category: 'Scouting & Matchups', description: 'Unrealized air yards and DPI phantom value' },
   { title: 'Route Separation & Geometry', href: '/route-separation', category: 'Scouting & Matchups', description: 'NextGen cushion and catch-point separation' },

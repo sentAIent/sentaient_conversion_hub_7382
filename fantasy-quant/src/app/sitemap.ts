@@ -24,6 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/cornerback-shadow',
     '/trench-warfare',
     '/funnel-defense',
+    '/football-analytics',
     '/admin/reconciliation',
     '/admin/gameday-simulator',
     '/admin/store-assets',

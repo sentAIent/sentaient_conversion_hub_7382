@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { Activity, ArrowUpRight, BarChart2, Crosshair, TrendingDown, TrendingUp } from '@/components/icons';
 
 interface AdvancedMetricsTabProps {
@@ -58,9 +59,17 @@ export function AdvancedMetricsTab({ stats, advanced, playerName }: AdvancedMetr
 
       {/* Deep Quant Grid */}
       <div className="bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <BarChart2 className="text-blue-500" size={18} />
-          <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-widest">Efficiency & Volume Grid</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <BarChart2 className="text-blue-500" size={18} />
+            <h3 className="text-sm font-semibold text-gray-300 uppercase tracking-widest">Efficiency & Volume Grid</h3>
+          </div>
+          <Link
+            href="/football-analytics"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-mono transition-colors"
+          >
+            Open Full YAC / YACo / O-Line / QB Splits Hub <ArrowUpRight size={14} />
+          </Link>
         </div>
         
         <div className="overflow-x-auto">

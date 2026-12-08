@@ -329,5 +329,95 @@ export const QUANT_DICTIONARY: Record<string, TerminologyEntry> = {
     advancedFormula: '\\text{CPOE} = \\text{Actual Comp \\%} - \\mathbb{E}[\\text{Comp \\%} \\mid \\text{Throw Geometry}]',
     fantasyUsefulness: 'Separates genuinely accurate quarterbacks from QBs padded by easy screen passes.',
     bettingUsefulness: 'Strong predictor of QB Passing Yards Over and Passing Touchdowns props.'
+  },
+  yaco_att: {
+    id: 'yaco_att',
+    term: 'Yards After Contact Per Attempt',
+    acronym: 'YACo/Att',
+    category: 'Kinematics',
+    beginnerExplanation: 'The average rushing yards a running back gains after the first defender initiates physical contact.',
+    advancedFormula: '\\text{YACo/Att} = \\frac{\\sum \\text{Yards Gained After First Contact}}{\\text{Total Rushing Attempts}}',
+    fantasyUsefulness: 'Isolates individual running back tackle-breaking talent independent of offensive line blocking quality.',
+    bettingUsefulness: 'Identifies backs who beat rushing yardage Over lines even in neutral or tough trench matchups.'
+  },
+  ybc_att: {
+    id: 'ybc_att',
+    term: 'Yards Before Contact Per Attempt',
+    acronym: 'YBC/Att',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'The average rushing space the offensive line and scheme create before a defender ever touches the ball carrier.',
+    advancedFormula: '\\text{YBC/Att} = \\frac{\\sum \\text{Yards Gained Prior to First Contact}}{\\text{Total Rushing Attempts}}',
+    fantasyUsefulness: 'Directly measures how clean rushing lanes are; backs behind top YBC/Att lines enjoy massive rushing floors.',
+    bettingUsefulness: 'Strongest team-level leading indicator for team rushing props and anytime RB touchdowns.'
+  },
+  ryoe: {
+    id: 'ryoe',
+    term: 'Rushing Yards Over Expected',
+    acronym: 'RYOE',
+    category: 'Efficiency & Metric',
+    beginnerExplanation: 'How many more rushing yards a back gained compared to what an average runner would gain given the exact box count and blocking alignment.',
+    advancedFormula: '\\text{RYOE} = \\text{Actual Rush Yards} - \\mathbb{E}[\\text{Rush Yards} \\mid \\text{Defender & Blocker Geometry}]',
+    fantasyUsefulness: 'Separates explosive, scheme-transcending runners from volume compilers plodding through open holes.',
+    bettingUsefulness: 'Guides long-term buy-low/sell-high targets on rushing yardage Over/Under markets.'
+  },
+  pbwr: {
+    id: 'pbwr',
+    term: 'Pass Block Win Rate',
+    acronym: 'PBWR',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'Percentage of pass snaps where an offensive line sustains its blocks for 2.5 seconds or longer.',
+    advancedFormula: '\\text{PBWR} = \\frac{\\text{Pass Blocks Held} \\ge 2.5\\text{s}}{\\text{Total Pass Blocking Snaps}} \\times 100',
+    fantasyUsefulness: 'Protects downfield passing trees; deep WR1s struggle when their OL falls below 58% PBWR.',
+    bettingUsefulness: 'Critical filter for QB passing attempts, sack Over/Unders, and deep receiver props.'
+  },
+  rbwr: {
+    id: 'rbwr',
+    term: 'Run Block Win Rate',
+    acronym: 'RBWR',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'Percentage of designed run plays where blockers win their initial leverage assignment at the point of attack.',
+    advancedFormula: '\\text{RBWR} = \\frac{\\text{Won Run Assignment Snaps}}{\\text{Total Run Blocking Snaps}} \\times 100',
+    fantasyUsefulness: 'Foresees short-yardage TD conversion efficiency and positive game scripts for starting RBs.',
+    bettingUsefulness: 'Combined with PBWR, identifies asymmetric trench mismatches for spread and RB Overs.'
+  },
+  aly: {
+    id: 'aly',
+    term: 'Adjusted Line Yards',
+    acronym: 'ALY',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'A weighted per-carry measure attributing run yardage directly to the offensive line while capping breakaway open-field runs.',
+    advancedFormula: '\\text{ALY} = \\frac{1.2\\cdot L_{<0} + 1.0\\cdot Y_{1-4} + 0.5\\cdot Y_{5-10}}{\\text{Rushing Attempts}}',
+    fantasyUsefulness: 'Reveals true offensive line displacement power without distortion from a few 70-yard RB sprints.',
+    bettingUsefulness: 'Reliable gauge for fourth-and-short conversion probabilities and team rushing stability.'
+  },
+  yprr: {
+    id: 'yprr',
+    term: 'Yards Per Route Run',
+    acronym: 'YPRR',
+    category: 'Efficiency & Metric',
+    beginnerExplanation: 'Total receiving yards divided by the number of pass routes a receiver or tight end actually ran.',
+    advancedFormula: '\\text{YPRR} = \\frac{\\text{Receiving Yards}}{\\text{Routes Run}}',
+    fantasyUsefulness: 'The gold-standard efficiency metric for WRs and TEs (> 2.30 signals alpha per-snap dominance).',
+    bettingUsefulness: 'Pinpoints high-efficiency route runners poised to spike whenever route participation climbs.'
+  },
+  on_target_pct: {
+    id: 'on_target_pct',
+    term: 'On-Target Throw Percentage',
+    acronym: 'On-Tgt %',
+    category: 'Efficiency & Metric',
+    beginnerExplanation: 'Share of non-spiked, non-throwaway passes delivered into the receiver catch radius where a catch can reasonably be made in stride.',
+    advancedFormula: '\\text{On-Tgt \\%} = \\frac{\\text{On-Target Throws}}{\\text{Catchable Aimed Attempts}} \\times 100',
+    fantasyUsefulness: 'Measures pure quarterback ball-placement precision uncorrupted by receiver drops.',
+    bettingUsefulness: 'Separates true QB accuracy slumps from bad-luck drop variance.'
+  },
+  target_group_cpoe: {
+    id: 'target_group_cpoe',
+    term: 'Relative Target-Group Accuracy (WR / TE / RB)',
+    acronym: 'WR/TE/RB Δ',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Measures how a quarterback completes passes and outperforms expectation specifically when targeting WRs versus TEs versus RBs relative to his overall accuracy.',
+    advancedFormula: '\\Delta \\text{Acc}_g = \\text{Comp \\%}_g - \\text{Comp \\%}_{\\text{overall}}, \\quad \\Delta \\text{CPOE}_g = \\text{CPOE}_g - \\text{CPOE}_{\\text{overall}}',
+    fantasyUsefulness: 'Reveals whether a QB peppering RBs inflates headline Comp% while struggling on WR perimeter throws.',
+    bettingUsefulness: 'Pinpoints hidden prop edges on positional receiving yards (e.g., QB +3.8% CPOE edge to TEs vs league).'
   }
 };
