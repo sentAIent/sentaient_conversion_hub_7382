@@ -37,7 +37,7 @@ jest.mock('@huggingface/inference', () => ({
 }));
 
 const mockPrisma: any = {
-  user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', name: 'Alex', proStatus: true, isFirePremium: false, pushToken: null, streakCount: 5 }), update: jest.fn() },
+  user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', name: 'Alex', referralCode: 'ICE-ALEX', proStatus: true, isFirePremium: false, pushToken: null, streakCount: 5 }), update: jest.fn(), count: jest.fn().mockResolvedValue(42) },
   checkIn: { findMany: jest.fn().mockResolvedValue([]) },
   order: { findMany: jest.fn().mockResolvedValue([]) },
   message: { findMany: jest.fn().mockResolvedValue([]) },
@@ -268,6 +268,24 @@ const mockPrisma: any = {
           },
         },
       ]),
+    };
+  })(),
+  viralInviteLink: (() => {
+    const store = new Map<string, any>();
+    return {
+      create: jest.fn().mockImplementation(({ data }: any) => {
+        const rec = { id: 'vil-1', createdAt: new Date(), ...data };
+        store.set(rec.code, rec);
+        return Promise.resolve(rec);
+      }),
+      findUnique: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(store.get(where.code) || null)),
+      findMany: jest.fn().mockImplementation(() => Promise.resolve(Array.from(store.values()))),
+      update: jest.fn().mockImplementation(({ where, data }: any) => {
+        const prev = store.get(where.code);
+        const next = { ...prev, ...data };
+        store.set(where.code, next);
+        return Promise.resolve(next);
+      }),
     };
   })(),
 };
@@ -697,6 +715,66 @@ describe('Nightlife Venue Operations GraphQL API', () => {
       expect(rows.length).toBe(1);
       expect(rows[0].activeCategoryScore).toBe(rows[0].businessScore);
       expect(rows[0].synergyHighlights.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('creates, previews, claims viral invite links and advances Founding Member ladder', async () => {
+    const createdRes = await server.executeOperation(
+      {
+        query: `mutation {
+          createViralInviteLink(
+            linkType: "ARCADE_DUEL",
+            title: "Beat my RPS Streak at Neon Underground",
+            venueId: "venue-1",
+            venueName: "Neon Underground",
+            maxUses: 3,
+            metadataJson: "{\\"gameType\\":\\"RPS\\"}"
+          ) { code linkType shareUrl maxUses usesCount }
+        }`,
+      },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(createdRes.body.kind).toBe('single');
+    let code = '';
+    if (createdRes.body.kind === 'single') {
+      expect(createdRes.body.singleResult.errors).toBeUndefined();
+      const data = (createdRes.body.singleResult.data as any).createViralInviteLink;
+      code = data.code;
+      expect(code).toMatch(/^DUEL-/);
+      expect(data.shareUrl).toContain(code);
+    }
+
+    const previewRes = await server.executeOperation(
+      { query: `query($code: String!) { getViralInviteByCode(code: $code) { code creatorName linkType venueName title } }`, variables: { code } },
+      { contextValue: { user: null } }
+    );
+    expect(previewRes.body.kind).toBe('single');
+    if (previewRes.body.kind === 'single') {
+      expect((previewRes.body.singleResult.data as any).getViralInviteByCode.linkType).toBe('ARCADE_DUEL');
+    }
+
+    const claimRes = await server.executeOperation(
+      { query: `mutation($code: String!) { claimViralInviteLink(code: $code, guestName: "Maya") { success usesCount rewardSummary } }`, variables: { code } },
+      { contextValue: { user: null } }
+    );
+    expect(claimRes.body.kind).toBe('single');
+    if (claimRes.body.kind === 'single') {
+      expect(claimRes.body.singleResult.errors).toBeUndefined();
+      expect((claimRes.body.singleResult.data as any).claimViralInviteLink).toMatchObject({ success: true, usesCount: 1 });
+    }
+
+    const statusRes = await server.executeOperation(
+      { query: `query { getMyViralGrowthStatus { isFoundingMember successfulInvites nextMilestoneTarget unlockedRewards activeLinks { code } } }` },
+      { contextValue: { user: { uid: 'u1' } } }
+    );
+    expect(statusRes.body.kind).toBe('single');
+    if (statusRes.body.kind === 'single') {
+      expect(statusRes.body.singleResult.errors).toBeUndefined();
+      expect((statusRes.body.singleResult.data as any).getMyViralGrowthStatus).toMatchObject({
+        isFoundingMember: true,
+        successfulInvites: 1,
+        nextMilestoneTarget: 3,
+      });
     }
   });
 });

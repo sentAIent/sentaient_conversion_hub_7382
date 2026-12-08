@@ -83,6 +83,7 @@ export default function Sidebar() {
     { name: 'Shared Bar Tabs', href: '/dashboard/shared-tabs', icon: '🤝' },
     { name: 'Yield & Security', href: '/dashboard/yield-engine', icon: '📈' },
     { name: 'Perks & Requests', href: '/dashboard/perks-and-requests', icon: '🎁' },
+    { name: 'QR Launch Kit', href: '/dashboard/qr-kit', icon: '🖨️' },
     { name: 'Lost & Found', href: '/dashboard/lost-and-found', icon: '🔍' },
     { name: 'Wallet', href: '/dashboard/wallet', icon: '💳' },
   ];

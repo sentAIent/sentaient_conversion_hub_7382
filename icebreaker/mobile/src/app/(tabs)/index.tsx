@@ -41,6 +41,7 @@ import { ObsidianAndRequestsModal } from '../../components/ObsidianAndRequestsMo
 import { CompetitiveArcadeModal } from '../../components/CompetitiveArcadeModal';
 import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
 import { PersonalityQuizModal } from '../../components/PersonalityQuizModal';
+import { ViralGrowthHubModal } from '../../components/ViralGrowthHubModal';
 
 const GET_NETWORK_DATA = gql`
   query GetNetworkData($lat: Float!, $lng: Float!, $radius: Float!) {
@@ -144,6 +145,7 @@ export default function MapScreen() {
   const [showArcade, setShowArcade] = useState(false);
   const [showSocialHub, setShowSocialHub] = useState(false);
   const [showPersonalityQuiz, setShowPersonalityQuiz] = useState(false);
+  const [showViralGrowth, setShowViralGrowth] = useState(false);
   const [selectedUserForWingman, setSelectedUserForWingman] = useState<any | null>(null);
   
   const { data: networkData } = useQuery(GET_NETWORK_DATA, { 
@@ -587,6 +589,14 @@ export default function MapScreen() {
           >
             <Text style={styles.floatingVibeText}>🧠 Personality Quiz</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.floatingVibeChip, { borderColor: 'rgba(251, 191, 36, 0.7)' }]} 
+            onPress={() => { triggerHaptic('light'); setShowViralGrowth(true); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.floatingVibeText}>🚀 VIP Pass</Text>
+          </TouchableOpacity>
         </ScrollView>
 
         <TouchableOpacity 
@@ -929,6 +939,13 @@ export default function MapScreen() {
       <PersonalityQuizModal
         visible={showPersonalityQuiz}
         onClose={() => setShowPersonalityQuiz(false)}
+        venueId={selectedSwarm?.id || 'venue-1'}
+        venueName={selectedSwarm?.title || 'Neon Underground'}
+      />
+
+      <ViralGrowthHubModal
+        visible={showViralGrowth}
+        onClose={() => setShowViralGrowth(false)}
         venueId={selectedSwarm?.id || 'venue-1'}
         venueName={selectedSwarm?.title || 'Neon Underground'}
       />

@@ -1034,3 +1034,22 @@ model UserPersonalityProfile {
   traitScores         Json
   updatedAt           DateTime @updatedAt
 }
+
+model ViralInviteLink {
+  id           String   @id @default(uuid()) @db.Uuid
+  code         String   @unique
+  creatorId    String
+  creatorName  String
+  linkType     String   // COMPATIBILITY_CHECK, ARCADE_DUEL, VIP_GUEST_PASS, NIGHT_ROUTE_RSVP, FILM_DROP_UNLOCK
+  venueId      String?
+  venueName    String?
+  title        String
+  metadataJson Json
+  maxUses      Int      @default(5)
+  usesCount    Int      @default(0)
+  claimedBy    Json
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([creatorId, createdAt])
+}

@@ -19,6 +19,7 @@ import { PromoterHubModal } from '../../components/PromoterHubModal';
 import { NightOutLedgerModal } from '../../components/NightOutLedgerModal';
 import { SocialConnectionHubModal } from '../../components/SocialConnectionHubModal';
 import { PersonalityQuizModal } from '../../components/PersonalityQuizModal';
+import { ViralGrowthHubModal } from '../../components/ViralGrowthHubModal';
 import { auth, storage } from '../../utils/firebase';
 import { signOut } from 'firebase/auth';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -130,6 +131,7 @@ export default function ProfileScreen() {
   const [showNightOutLedger, setShowNightOutLedger] = useState(false);
   const [showSocialHub, setShowSocialHub] = useState(false);
   const [showPersonalityQuiz, setShowPersonalityQuiz] = useState(false);
+  const [showViralGrowth, setShowViralGrowth] = useState(false);
   const [editName, setEditName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -554,6 +556,19 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
+        <View style={[styles.eliteActionsRow, { marginTop: -10 }]}>
+          <TouchableOpacity
+            style={[styles.recapActionBtn, { borderColor: 'rgba(251, 191, 36, 0.6)', backgroundColor: 'rgba(251, 191, 36, 0.1)' }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowViralGrowth(true);
+            }}
+          >
+            <Ionicons name="rocket" size={16} color="#fbbf24" />
+            <Text style={[styles.recapActionText, { color: '#fbbf24' }]}>Founding VIP Passes &amp; Referrals</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Tier & Gamification */}
         {me && (
           <BlurView intensity={20} tint="dark" style={styles.gamificationSection}>
@@ -851,6 +866,11 @@ export default function ProfileScreen() {
       <PersonalityQuizModal
         visible={showPersonalityQuiz}
         onClose={() => setShowPersonalityQuiz(false)}
+      />
+
+      <ViralGrowthHubModal
+        visible={showViralGrowth}
+        onClose={() => setShowViralGrowth(false)}
       />
     </SafeAreaView>
   );

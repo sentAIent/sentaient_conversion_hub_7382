@@ -7,7 +7,9 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  Share,
 } from 'react-native';
+import { CREATE_VIRAL_INVITE_LINK } from './ViralGrowthHubModal';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { gql, useMutation, useQuery } from '@apollo/client';
@@ -196,6 +198,34 @@ export function PersonalityQuizModal({
   });
   const [submitBurst] = useMutation(SUBMIT_PERSONALITY_BURST);
   const [sendCheers] = useMutation(SEND_CHEERS);
+  const [createViralLink] = useMutation(CREATE_VIRAL_INVITE_LINK);
+
+  const handleShareCompatibility = async () => {
+    let url = `https://sentaient.com/join?type=COMPATIBILITY_CHECK&venue=${encodeURIComponent(venueName)}`;
+    try {
+      const res = await createViralLink({
+        variables: {
+          linkType: 'COMPATIBILITY_CHECK',
+          title: `Compare your 45s Compatibility with ${evaluation.archetype}`,
+          venueId,
+          venueName,
+          maxUses: 10,
+          metadataJson: JSON.stringify({ archetype: evaluation.archetype }),
+        },
+      });
+      if (res?.data?.createViralInviteLink?.shareUrl) url = res.data.createViralInviteLink.shareUrl;
+    } catch {
+      // offline fallback
+    }
+    try {
+      await Share.share({
+        title: 'Icebreaker Compatibility Check',
+        message: `My Icebreaker archetype is "${evaluation.archetype}" (${evaluation.completionPct}% calibrated). Take this 45s burst to see our Business, Friendship & Dating fit: ${url}`,
+      });
+    } catch {
+      Alert.alert('Compatibility Link Ready', url);
+    }
+  };
 
   useEffect(() => {
     setTab(initialTab);
@@ -301,6 +331,22 @@ export function PersonalityQuizModal({
                 {evaluation.completedCategories.length} / {PERSONALITY_CATEGORIES.length} Categories Complete
               </Text>
             </View>
+            <TouchableOpacity
+              style={{
+                marginTop: 8,
+                backgroundColor: 'rgba(0, 255, 204, 0.14)',
+                borderWidth: 1,
+                borderColor: 'rgba(0, 255, 204, 0.4)',
+                borderRadius: 10,
+                paddingVertical: 7,
+                alignItems: 'center',
+              }}
+              onPress={handleShareCompatibility}
+            >
+              <Text style={{ color: '#00ffcc', fontSize: 11, fontWeight: '900' }}>
+                📤 Share Compatibility Link (45s Synergy Test)
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Sub-navigation Tabs */}

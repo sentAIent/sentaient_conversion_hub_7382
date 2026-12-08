@@ -9,7 +9,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Share,
 } from 'react-native';
+import { CREATE_VIRAL_INVITE_LINK } from './ViralGrowthHubModal';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { gql, useMutation } from '@apollo/client';
@@ -84,6 +86,33 @@ export function AIConciergeModal({ visible, onClose, onBookingConfirmed }: AICon
 
   const [showAIConsent, setShowAIConsent] = useState(false);
   const [reportAIOutput] = useMutation(REPORT_AI_OUTPUT);
+  const [createRouteInvite] = useMutation(CREATE_VIRAL_INVITE_LINK);
+
+  const handleShareRoute = async () => {
+    let url = `https://sentaient.com/join?type=NIGHT_ROUTE_RSVP&venue=${encodeURIComponent(itinerary[0]?.venueName || 'Neon Underground')}`;
+    try {
+      const res = await createRouteInvite({
+        variables: {
+          linkType: 'NIGHT_ROUTE_RSVP',
+          title: `Join my 3-stop ${selectedVibe} itinerary (${partySize} guests)`,
+          venueId: 'venue-1',
+          venueName: itinerary[0]?.venueName || 'Neon Underground',
+          maxUses: 10,
+        },
+      });
+      if (res?.data?.createViralInviteLink?.shareUrl) url = res.data.createViralInviteLink.shareUrl;
+    } catch {
+      // fallback
+    }
+    try {
+      await Share.share({
+        title: "Tonight's Icebreaker Route",
+        message: `Starting at ${itinerary[0]?.venueName || 'Neon Underground'} (${selectedVibe}). Tap to RSVP & lock VIP line-skips with us: ${url}`,
+      });
+    } catch {
+      Alert.alert('Route Link Ready', url);
+    }
+  };
 
   const runGenerate = () => {
     triggerHaptic('light');
@@ -265,6 +294,23 @@ export function AIConciergeModal({ visible, onClose, onBookingConfirmed }: AICon
                       <Text style={styles.bookAllBtnText}>Book Entire Evening (${totalBookingCost}.00)</Text>
                     </>
                   )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{
+                    marginTop: 10,
+                    backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(56, 189, 248, 0.45)',
+                    borderRadius: 12,
+                    paddingVertical: 11,
+                    alignItems: 'center',
+                  }}
+                  onPress={handleShareRoute}
+                >
+                  <Text style={{ color: '#e0f2fe', fontSize: 13, fontWeight: '800' }}>
+                    📲 Share Tonight&apos;s Route Link (Group RSVP)
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity

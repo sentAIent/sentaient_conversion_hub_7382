@@ -8,7 +8,9 @@ import {
   StyleSheet,
   Animated,
   Alert,
+  Share,
 } from 'react-native';
+import { CREATE_VIRAL_INVITE_LINK } from './ViralGrowthHubModal';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { gql, useLazyQuery, useMutation, useQuery } from '@apollo/client';
@@ -171,6 +173,34 @@ export function CompetitiveArcadeModal({
   const [recordMatch] = useMutation(RECORD_GAME_MATCH);
   const [sendTauntMutation] = useMutation(SEND_GAME_TAUNT);
   const [sendCheersMutation] = useMutation(SEND_CHEERS);
+  const [createViralLink] = useMutation(CREATE_VIRAL_INVITE_LINK);
+
+  const handleChallengeFriend = async () => {
+    let url = `https://sentaient.com/join?type=ARCADE_DUEL&venue=${encodeURIComponent(venueName)}`;
+    try {
+      const res = await createViralLink({
+        variables: {
+          linkType: 'ARCADE_DUEL',
+          title: `Beat me in ${activeTab.replace('_', ' ').toUpperCase()} for ${perks.gameWinPerkText}!`,
+          venueId,
+          venueName,
+          maxUses: 5,
+          metadataJson: JSON.stringify({ gameType: activeTab, streak }),
+        },
+      });
+      if (res?.data?.createViralInviteLink?.shareUrl) url = res.data.createViralInviteLink.shareUrl;
+    } catch {
+      // offline fallback
+    }
+    try {
+      await Share.share({
+        title: 'Icebreaker Arcade Duel',
+        message: `I’m on a ${streak}-win streak at ${venueName}. Beat my ${activeTab.replace('_', ' ')} challenge in your browser for ${perks.gameWinPerkText}: ${url}`,
+      });
+    } catch {
+      Alert.alert('Challenge Link Ready', url);
+    }
+  };
 
   const perks = ctxData?.getVenuePerkConfig || {
     gameWinRewardPts: 75,
@@ -525,6 +555,20 @@ export function CompetitiveArcadeModal({
             <Text style={styles.perkText} numberOfLines={2}>
               🏆 Venue Reward ({perks.gameWinRewardPts} pts): {perks.gameWinPerkText}
             </Text>
+            <TouchableOpacity
+              style={{
+                marginTop: 7,
+                backgroundColor: '#fbbf24',
+                borderRadius: 8,
+                paddingVertical: 6,
+                alignItems: 'center',
+              }}
+              onPress={handleChallengeFriend}
+            >
+              <Text style={{ color: '#000', fontSize: 11, fontWeight: '900' }}>
+                ⚔️ Challenge a Friend via Text (Browser Play + Drink Reward)
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Dramatic Live Banter Ticker */}

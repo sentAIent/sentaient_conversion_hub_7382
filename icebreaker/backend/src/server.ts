@@ -405,6 +405,8 @@ export const typeDefs = `#graphql
     spinCategoryRoulette(venueId: String!, category: String!): CategoryRouletteResultType!
     getMyPersonalityProfile: PersonalityProfileType!
     getPersonalityMatches(venueId: String!, relationshipType: String!): [PersonalityMatchType!]!
+    getViralInviteByCode(code: String!): ViralInviteLinkType
+    getMyViralGrowthStatus: ViralGrowthStatusType!
   }
 
   type Mutation {
@@ -575,6 +577,19 @@ export const typeDefs = `#graphql
     sendCheers(venueId: String!, receiverId: String!, sharedHook: String!): DoubleOptInCheersType!
     acceptCheers(cheersId: String!): DoubleOptInCheersType!
     submitPersonalityQuizBurst(categoryId: String!, answersJson: String!): PersonalityProfileType!
+    createViralInviteLink(
+      linkType: String!
+      title: String!
+      venueId: String
+      venueName: String
+      maxUses: Int
+      metadataJson: String
+    ): ViralInviteLinkType!
+    claimViralInviteLink(
+      code: String!
+      guestName: String
+      responseJson: String
+    ): ViralInviteClaimResultType!
   }
 
   type CashOutResponse {
@@ -1056,6 +1071,42 @@ export const typeDefs = `#graphql
     activeCategoryScore: Int!
     bestFitCategory: String!
     synergyHighlights: [String!]!
+  }
+
+  type ViralInviteLinkType {
+    id: ID!
+    code: String!
+    creatorName: String!
+    linkType: String!
+    venueId: String
+    venueName: String
+    title: String!
+    metadataJson: String!
+    maxUses: Int!
+    usesCount: Int!
+    shareUrl: String!
+    expiresAt: String!
+  }
+
+  type ViralGrowthStatusType {
+    referralCode: String!
+    isFoundingMember: Boolean!
+    foundingRank: Int!
+    successfulInvites: Int!
+    guestPassesRemaining: Int!
+    nextMilestoneLabel: String!
+    nextMilestoneTarget: Int!
+    unlockedRewards: [String!]!
+    activeLinks: [ViralInviteLinkType!]!
+  }
+
+  type ViralInviteClaimResultType {
+    success: Boolean!
+    code: String!
+    linkType: String!
+    rewardSummary: String!
+    usesCount: Int!
+    maxUses: Int!
   }
 
   type VenueLinePulseType {
@@ -2363,6 +2414,65 @@ export const resolvers = {
         });
       }
       return matches.sort((a, b) => b.activeCategoryScore - a.activeCategoryScore);
+    },
+    getViralInviteByCode: async (_: any, { code }: any) => {
+      const link = await prisma.viralInviteLink.findUnique({ where: { code: code.trim().toUpperCase() } });
+      if (!link) return null;
+      return {
+        ...link,
+        metadataJson: JSON.stringify(link.metadataJson ?? {}),
+        shareUrl: `https://sentaient.com/join?code=${encodeURIComponent(link.code)}&type=${encodeURIComponent(link.linkType)}`,
+        expiresAt: link.expiresAt.toISOString(),
+      };
+    },
+    getMyViralGrowthStatus: async (_: any, __: any, context: any) => {
+      const uid = requireAuth(context);
+      const [user, links, totalUsers] = await Promise.all([
+        prisma.user.findUnique({ where: { id: uid }, select: { referralCode: true } }),
+        prisma.viralInviteLink.findMany({ where: { creatorId: uid }, orderBy: { createdAt: 'desc' }, take: 20 }),
+        prisma.user.count(),
+      ]);
+      const successfulInvites = links.reduce((sum: number, l: any) => sum + (l.usesCount || 0), 0);
+      const vipUses = links
+        .filter((l: any) => l.linkType === 'VIP_GUEST_PASS')
+        .reduce((sum: number, l: any) => sum + (l.usesCount || 0), 0);
+      const guestPassesRemaining = Math.max(0, 3 - vipUses);
+
+      const unlockedRewards: string[] = ['Founding 1,000 Early Access Badge'];
+      let nextMilestoneLabel = 'Instant +150 Venue Pts';
+      let nextMilestoneTarget = 1;
+      if (successfulInvites >= 1) {
+        unlockedRewards.push('+150 Venue Loyalty Points');
+        nextMilestoneLabel = 'Silver Tier + Free Line-Skip';
+        nextMilestoneTarget = 3;
+      }
+      if (successfulInvites >= 3) {
+        unlockedRewards.push('Silver Tier + Free Line-Skip Pass');
+        nextMilestoneLabel = 'Founding Crown + Gold/Obsidian Fast-Track';
+        nextMilestoneTarget = 5;
+      }
+      if (successfulInvites >= 5) {
+        unlockedRewards.push('Founding Crown + Gold/Obsidian Fast-Track');
+        nextMilestoneLabel = 'Founding Legend Unlocked!';
+        nextMilestoneTarget = 5;
+      }
+
+      return {
+        referralCode: user?.referralCode || `ICE-${uid.slice(0, 4).toUpperCase()}`,
+        isFoundingMember: totalUsers <= 1000 || successfulInvites >= 1,
+        foundingRank: Math.max(1, Math.min(1000, totalUsers)),
+        successfulInvites,
+        guestPassesRemaining,
+        nextMilestoneLabel,
+        nextMilestoneTarget,
+        unlockedRewards,
+        activeLinks: links.map((l: any) => ({
+          ...l,
+          metadataJson: JSON.stringify(l.metadataJson ?? {}),
+          shareUrl: `https://sentaient.com/join?code=${encodeURIComponent(l.code)}&type=${encodeURIComponent(l.linkType)}`,
+          expiresAt: l.expiresAt.toISOString(),
+        })),
+      };
     }
   },
   Mutation: {
@@ -4624,6 +4734,85 @@ export const resolvers = {
         archetype: saved.archetype,
         archetypeTagline: saved.archetypeTagline,
         traitScoresJson: JSON.stringify(saved.traitScores ?? evalRes.traitScores),
+      };
+    },
+    createViralInviteLink: async (_: any, { linkType, title, venueId, venueName, maxUses, metadataJson }: any, context: any) => {
+      const uid = requireAuth(context);
+      const user = await prisma.user.findUnique({ where: { id: uid }, select: { name: true } });
+      const prefixes: Record<string, string> = {
+        COMPATIBILITY_CHECK: 'MATCH',
+        ARCADE_DUEL: 'DUEL',
+        VIP_GUEST_PASS: 'VIP',
+        NIGHT_ROUTE_RSVP: 'ROUTE',
+        FILM_DROP_UNLOCK: 'FILM',
+      };
+      const cleanType = String(linkType || 'VIP_GUEST_PASS').toUpperCase();
+      const prefix = prefixes[cleanType] ?? 'ICE';
+      const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const code = `${prefix}-${suffix}`;
+      let parsedMeta: any = {};
+      try {
+        parsedMeta = metadataJson ? JSON.parse(metadataJson) : {};
+      } catch {
+        parsedMeta = {};
+      }
+      const created = await prisma.viralInviteLink.create({
+        data: {
+          code,
+          creatorId: uid,
+          creatorName: user?.name || 'Icebreaker Host',
+          linkType: cleanType,
+          venueId: venueId ?? 'venue-1',
+          venueName: venueName ?? 'Neon Underground',
+          title,
+          metadataJson: parsedMeta,
+          maxUses: Math.max(1, Math.min(50, maxUses ?? 5)),
+          usesCount: 0,
+          claimedBy: [],
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+      return {
+        ...created,
+        metadataJson: JSON.stringify(created.metadataJson ?? {}),
+        shareUrl: `https://sentaient.com/join?code=${encodeURIComponent(created.code)}&type=${encodeURIComponent(created.linkType)}`,
+        expiresAt: created.expiresAt.toISOString(),
+      };
+    },
+    claimViralInviteLink: async (_: any, { code, guestName, responseJson }: any, context: any) => {
+      const normalized = String(code || '').trim().toUpperCase();
+      const existing = await prisma.viralInviteLink.findUnique({ where: { code: normalized } });
+      if (!existing) {
+        throw new GraphQLError('Invite link not found', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      if (existing.expiresAt.getTime() < Date.now() || existing.usesCount >= existing.maxUses) {
+        throw new GraphQLError('This invite link has expired or reached its claim limit', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      const claimer = {
+        userId: context?.user?.uid || null,
+        guestName: guestName || 'New Guest',
+        responseJson: responseJson || null,
+        claimedAt: new Date().toISOString(),
+      };
+      const nextClaimed = Array.isArray(existing.claimedBy) ? [...(existing.claimedBy as any[]), claimer] : [claimer];
+      const updated = await prisma.viralInviteLink.update({
+        where: { code: normalized },
+        data: { usesCount: existing.usesCount + 1, claimedBy: nextClaimed },
+      });
+      const rewards: Record<string, string> = {
+        COMPATIBILITY_CHECK: 'Compatibility Card Unlocked + 7-Day Pro Trial Ready!',
+        ARCADE_DUEL: 'Duel Result Locked! Claim $3 Off Next Drink & 75 Loyalty Pts in App.',
+        VIP_GUEST_PASS: 'Plus-One VIP Guest Pass Activated (Priority Line-Skip + Instant Silver Boost)!',
+        NIGHT_ROUTE_RSVP: 'Spot Locked on Tonight’s VIP Evening Route!',
+        FILM_DROP_UNLOCK: 'Morning-After Disposable Film Roll Unlocked!',
+      };
+      return {
+        success: true,
+        code: updated.code,
+        linkType: updated.linkType,
+        rewardSummary: rewards[updated.linkType] ?? 'Icebreaker VIP Bonus Unlocked!',
+        usesCount: updated.usesCount,
+        maxUses: updated.maxUses,
       };
     }
   },
