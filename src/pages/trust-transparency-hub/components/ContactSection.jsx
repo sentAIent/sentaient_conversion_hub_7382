@@ -3,6 +3,7 @@ import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
+import { notify } from '../../../utils/notify';
 
 const ContactSection = () => {
   const [formData, setFormData] = useState({
@@ -85,12 +86,24 @@ const ContactSection = () => {
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
+    if (!formData?.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(formData?.email || '').trim())) {
+      notify({
+        title: 'Check Required Fields',
+        message: 'Please enter your full name and a valid email address.',
+        tone: 'warning',
+      });
+      return;
+    }
     setIsSubmitting(true);
 
     // Simulate form submission
     await new Promise(resolve => setTimeout(resolve, 2000));
 
-    alert('Thank you for your inquiry. Our team will respond within the specified timeframe based on your inquiry type.');
+    notify({
+      title: 'Inquiry Received',
+      message: 'Thank you for your inquiry. Our team will respond within the specified timeframe based on your inquiry type.',
+      tone: 'success',
+    });
 
     // Reset form
     setFormData({
@@ -229,7 +242,7 @@ const ContactSection = () => {
                 </ul>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form noValidate onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input
                     label="Full Name"

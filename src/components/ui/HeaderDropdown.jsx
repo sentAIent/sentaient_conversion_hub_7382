@@ -1,12 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePassport } from '../../context/PassportContext';
 import Icon from '../AppIcon';
 import ViralShareModal from '../social/ViralShareModal';
+import EcosystemSettingsModal from './EcosystemSettingsModal';
+import ContactModal from './ContactModal';
+import EcosystemDirectoryModal from '../ecosystem/EcosystemDirectoryModal';
+import MiniSandboxDrawer from '../ecosystem/MiniSandboxDrawer';
+import { PassportModal } from '../ecosystem/AskMayaConcierge';
 
 const HeaderDropdown = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isFallbackDirectoryOpen, setIsFallbackDirectoryOpen] = useState(false);
+  const [isFallbackPassportOpen, setIsFallbackPassportOpen] = useState(false);
+  const [fallbackSandboxApp, setFallbackSandboxApp] = useState(null);
+  const { passport } = usePassport();
   const menuRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -55,25 +68,29 @@ const HeaderDropdown = () => {
 
   const handlePlatformsClick = () => {
     setIsOpen(false);
-    const platformsEl = document.getElementById('platforms');
-    if (platformsEl) {
-      platformsEl.scrollIntoView({ behavior: 'smooth' });
+    if (typeof window !== 'undefined' && typeof window._openEcosystemDirectory === 'function') {
+      window._openEcosystemDirectory();
     } else {
-      navigate('/portfolio');
+      setIsFallbackDirectoryOpen(true);
     }
   };
 
   const handleContactClick = () => {
     setIsOpen(false);
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    setIsContactOpen(true);
   };
 
-  const handleNukeData = () => {
+  const handleSettingsClick = () => {
     setIsOpen(false);
-    if (window.confirm("Are you sure you want to nuke all your local data? This is irreversible.")) {
-      localStorage.clear();
-      sessionStorage.clear();
-      window.location.reload();
+    setIsSettingsOpen(true);
+  };
+
+  const handlePassportClick = () => {
+    setIsOpen(false);
+    if (typeof window !== 'undefined' && typeof window._openPassportModal === 'function') {
+      window._openPassportModal();
+    } else {
+      setIsFallbackPassportOpen(true);
     }
   };
 
@@ -159,13 +176,16 @@ const HeaderDropdown = () => {
           </button>
 
           <button
-            onClick={handleContactClick}
+            onClick={handlePassportClick}
             className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 group-hover/item:scale-105 transition-transform">
-              <Icon name="Mail" size={15} />
+            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 group-hover/item:scale-105 transition-transform">
+              <Icon name="KeyRound" size={15} />
             </div>
-            <span>Contact Us</span>
+            <div className="flex flex-col">
+              <span>Passport</span>
+              <span className="text-[10px] text-emerald-300/90 font-mono">{passport?.credits ?? 500} CR · Shared Access</span>
+            </div>
           </button>
 
           <button
@@ -184,29 +204,41 @@ const HeaderDropdown = () => {
             </div>
           </button>
 
+          <button
+            onClick={handleContactClick}
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+          >
+            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 group-hover/item:scale-105 transition-transform">
+              <Icon name="Mail" size={15} />
+            </div>
+            <span>Contact Us</span>
+          </button>
+
+          <button
+            onClick={handleSettingsClick}
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+          >
+            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[#60A9FF]/15 border border-[#60A9FF]/35 text-[#60A9FF] group-hover/item:scale-105 transition-transform">
+              <Icon name="Settings" size={15} />
+            </div>
+            <div className="flex flex-col">
+              <span>Settings</span>
+              <span className="text-[10px] text-slate-400">Preferences &amp; Privacy</span>
+            </div>
+          </button>
+
           <div className="border-t border-white/[0.12] my-1.5 shadow-[0_1px_0_rgba(255,255,255,0.06)]" />
 
           {currentUser ? (
-            <>
-              <button
-                onClick={handleNukeData}
-                className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-orange-300 hover:text-orange-200 hover:bg-orange-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all duration-150 text-left cursor-pointer"
-              >
-                <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-orange-500/15 border border-orange-400/30 text-orange-400 group-hover/item:scale-105 transition-transform">
-                  <Icon name="Trash2" size={15} />
-                </div>
-                <span>Nuke My Data</span>
-              </button>
-              <button
-                onClick={handleLogout}
-                className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-red-300 hover:text-red-200 hover:bg-red-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all duration-150 text-left cursor-pointer"
-              >
-                <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-red-500/15 border border-red-400/30 text-red-400 group-hover/item:scale-105 transition-transform">
-                  <Icon name="LogOut" size={15} />
-                </div>
-                <span>Log Out</span>
-              </button>
-            </>
+            <button
+              onClick={handleLogout}
+              className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-red-300 hover:text-red-200 hover:bg-red-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all duration-150 text-left cursor-pointer"
+            >
+              <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-red-500/15 border border-red-400/30 text-red-400 group-hover/item:scale-105 transition-transform">
+                <Icon name="LogOut" size={15} />
+              </div>
+              <span>Log Out</span>
+            </button>
           ) : (
             <Link
               to="/login"
@@ -222,6 +254,33 @@ const HeaderDropdown = () => {
 
       {/* Viral Referral & Share Modal */}
       <ViralShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
+
+      {/* Settings & Privacy Modal */}
+      <EcosystemSettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+
+      {/* Contact Concierge Modal */}
+      <ContactModal isOpen={isContactOpen} onClose={() => setIsContactOpen(false)} />
+
+      {/* Explore Apps Directory, Passport & Sandbox Fallback (when header is outside Demo3DHome) */}
+      {typeof document !== 'undefined' && (isFallbackDirectoryOpen || isFallbackPassportOpen || Boolean(fallbackSandboxApp)) && createPortal(
+        <>
+          <EcosystemDirectoryModal
+            isOpen={isFallbackDirectoryOpen}
+            onClose={() => setIsFallbackDirectoryOpen(false)}
+            onOpenSandbox={(appId) => setFallbackSandboxApp(appId)}
+          />
+          <PassportModal
+            isOpen={isFallbackPassportOpen}
+            onClose={() => setIsFallbackPassportOpen(false)}
+          />
+          <MiniSandboxDrawer
+            appNameOrId={fallbackSandboxApp}
+            isOpen={Boolean(fallbackSandboxApp)}
+            onClose={() => setFallbackSandboxApp(null)}
+          />
+        </>,
+        document.body
+      )}
     </div>
   );
 };

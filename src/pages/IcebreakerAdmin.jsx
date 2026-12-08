@@ -496,8 +496,16 @@ const IcebreakerAdmin = () => {
 
             {/* Email Compose Modal */}
             {emailModalOpen && (
-                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-[#111] border border-white/10 rounded-2xl p-6 w-full max-w-2xl shadow-2xl relative">
+                <div
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !emailSending) setEmailModalOpen(false);
+                    }}
+                    className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-[#111] border border-white/10 rounded-2xl p-6 w-full max-w-2xl shadow-2xl relative"
+                    >
                         <button 
                             onClick={() => !emailSending && setEmailModalOpen(false)}
                             className="absolute top-4 right-4 p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors"

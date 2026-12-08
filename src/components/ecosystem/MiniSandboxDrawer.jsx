@@ -4,6 +4,15 @@ import { findEcosystemApp, fetchEcosystemTelemetry, navigateToWorldByApp, runEco
 import { usePassport } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
 
+const isLightHexColor = (hex) => {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+};
+
 // Lightweight Web Audio binaural tone engine for MindWave / Elevate focus preview
 function useMindWaveAudio() {
   const ctxRef = useRef(null);
@@ -79,14 +88,19 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
   const [campaignRuns, setCampaignRuns] = useState(0);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     analytics.trackIntent('sandbox_opened', { appId: app.id, category: app.category });
     fetchEcosystemTelemetry().then(setTelemetry);
     setAuditResult(null);
     setParcelReport(null);
     setSyncedToLiquid(false);
     setArchPlan(null);
-  }, [isOpen, app.id]);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, app.id, onClose]);
 
   if (!isOpen) return null;
 
@@ -137,13 +151,21 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:justify-end bg-black/70 backdrop-blur-sm p-2 sm:p-5">
-      <div className="w-full sm:w-[440px] max-h-[86dvh] overflow-y-auto rounded-2xl bg-[#070d1b] border border-white/15 shadow-2xl text-white p-4 sm:p-5 flex flex-col gap-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:justify-end bg-black/70 backdrop-blur-sm p-2 sm:p-5"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:w-[440px] max-h-[86dvh] overflow-y-auto rounded-2xl bg-[#070d1b] border border-white/15 shadow-2xl text-white p-4 sm:p-5 flex flex-col gap-4"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: app.color }} />
-              <span className="text-[10px] font-mono uppercase tracking-widest text-sky-400">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: app.color, boxShadow: `0 0 8px ${app.color}` }} />
+              <span className="text-[10px] font-mono uppercase tracking-widest" style={{ color: app.color }}>
                 {app.category} · LIVE SANDBOX
               </span>
             </div>
@@ -169,8 +191,8 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
 
         {/* Sandbox Body by App Type */}
         {app.sandboxType === 'mindwave-audio' && (
-          <div className="rounded-xl bg-sky-500/10 border border-sky-400/25 p-3.5 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-300">
+          <div className="rounded-xl bg-white/10 border border-white/30 p-3.5 flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-white">
               <Volume2 className="w-4 h-4" />
               <span>Neuro-Acoustic Focus Synthesizer (Web Audio)</span>
             </div>
@@ -185,7 +207,7 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
                   onClick={() => (audio.isPlaying ? audio.start(preset.hz) : audio.setBeatHz(preset.hz))}
                   className={`p-2 rounded-lg border text-left cursor-pointer transition ${
                     audio.beatHz === preset.hz
-                      ? 'bg-sky-500/25 border-sky-400 text-white'
+                      ? 'bg-white/25 border-white text-white'
                       : 'bg-black/30 border-white/10 text-slate-300'
                   }`}
                 >
@@ -196,7 +218,7 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
             </div>
             <button
               onClick={() => (audio.isPlaying ? audio.stop() : audio.start(audio.beatHz))}
-              className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-200 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               {audio.isPlaying ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{audio.isPlaying ? `STOP ${audio.beatHz}Hz BINAURAL AUDIO` : `PLAY ${audio.beatHz}Hz FOCUS AUDIO`}</span>
@@ -242,8 +264,11 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
         )}
 
         {app.sandboxType === 'contango-liquid' && (
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-3.5 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+          <div
+            className="rounded-xl p-3.5 flex flex-col gap-3 border"
+            style={{ backgroundColor: `${app.color}18`, borderColor: `${app.color}48` }}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: app.color }}>
               <TrendingUp className="w-4 h-4" />
               <span>Contango ↔ Liquid Auto-Ledger Bridge</span>
             </div>
@@ -259,7 +284,8 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
             </div>
             <button
               onClick={() => setSyncedToLiquid(true)}
-              className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
+              style={{ backgroundColor: app.color, color: '#050a18' }}
             >
               {syncedToLiquid ? '✓ SYNCED TO LIQUID GAAP & TAX LEDGER' : 'SYNC FILLS TO LIQUID GAAP LEDGER'}
             </button>
@@ -267,8 +293,8 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
         )}
 
         {app.sandboxType === 'legal-audit' && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+          <div className="rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/45 p-3.5 flex flex-col gap-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#C4B5FD]">
               <Scale className="w-4 h-4" />
               <span>Instant Clause Red-Flag Scanner</span>
             </div>
@@ -280,14 +306,14 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
             />
             <button
               onClick={runLegalAudit}
-              className="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs cursor-pointer"
             >
               SCAN CLAUSE (-5 CR)
             </button>
             {auditResult && (
               <ul className="space-y-1.5 text-xs bg-black/50 p-2.5 rounded-lg border border-white/10">
                 {auditResult.map((item, i) => (
-                  <li key={i} className="text-amber-200">• {item}</li>
+                  <li key={i} className="text-[#DDD6FE]">• {item}</li>
                 ))}
               </ul>
             )}
@@ -295,8 +321,11 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
         )}
 
         {app.sandboxType === 'matrix-lightspeed' && (
-          <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
+          <div
+            className="rounded-xl p-3.5 flex flex-col gap-2.5 border"
+            style={{ backgroundColor: `${app.color}18`, borderColor: `${app.color}48` }}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: app.color }}>
               <Cpu className="w-4 h-4" />
               <span>Matrix Architecture + LightSpeed Zero-Trust</span>
             </div>
@@ -307,7 +336,11 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
             />
             <button
               onClick={runMatrixPlan}
-              className="w-full py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
+              style={{
+                backgroundColor: app.color,
+                color: isLightHexColor(app.color) ? '#050a18' : '#ffffff',
+              }}
             >
               GENERATE BLUEPRINT (-5 CR)
             </button>
@@ -324,26 +357,33 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
         )}
 
         {(app.sandboxType === 'revenue-loop' || app.sandboxType === 'maya-concierge' || app.sandboxType === 'fantasy-quant' || app.sandboxType === 'social-game') && (
-          <div className="rounded-xl bg-indigo-500/10 border border-indigo-400/25 p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-indigo-300">
+          <div
+            className="rounded-xl p-3.5 flex flex-col gap-2.5 border"
+            style={{ backgroundColor: `${app.color}18`, borderColor: `${app.color}48` }}
+          >
+            <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: app.color }}>
               <Sparkles className="w-4 h-4" />
               <span>Live Ecosystem Telemetry & Loop Preview</span>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
                 <div className="text-slate-400 text-[10px]">PYRAMID PROFIT</div>
-                <div className="font-bold text-cyan-300">
+                <div className="font-bold text-[#A855F7]">
                   ${((telemetry?.pyramidProfit || 40058.19) + campaignRuns * 412.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
                 <div className="text-slate-400 text-[10px]">LIGHTSPEED SLA</div>
-                <div className="font-bold text-emerald-400">{telemetry?.edgeDefense?.slaUptime || '99.999%'}</div>
+                <div className="font-bold text-[#0080FF]">{telemetry?.edgeDefense?.slaUptime || '99.999%'}</div>
               </div>
             </div>
             <button
               onClick={() => setCampaignRuns((c) => c + 1)}
-              className="w-full py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
+              style={{
+                backgroundColor: app.color,
+                color: isLightHexColor(app.color) ? '#050a18' : '#ffffff',
+              }}
             >
               SIMULATE AUTONOMOUS CYCLE (+1)
             </button>

@@ -10,6 +10,15 @@ import { WORLDS_DATA } from './MiniWorldsHub';
 import analytics from '../../../services/ComprehensiveAnalytics';
 import { useAutoTour } from '../navigation/useAutoTour';
 
+const isLightHexColor = (hex) => {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+};
+
 const WORLD_ROUTES = {
   'MindWave': '/mindwave.html',
   'Icebreaker': '/icebreaker',
@@ -418,6 +427,7 @@ const HTMLStations = () => {
                     enterAppBtnRef.current.style.display = 'inline-flex';
                     enterAppBtnRef.current.style.padding = btnPad;
                     enterAppBtnRef.current.style.background = `linear-gradient(135deg, ${world.color || '#38bdf8'}ee, ${world.color || '#38bdf8'}99)`;
+                    enterAppBtnRef.current.style.color = isLightHexColor(world.color) ? '#050a18' : '#ffffff';
                     enterAppBtnRef.current.style.boxShadow = `0 4px 16px ${world.color || '#38bdf8'}44`;
                     if (comingSoonRef.current) comingSoonRef.current.style.display = 'none';
                   } else {
@@ -529,8 +539,8 @@ const HTMLStations = () => {
                 whiteSpace: 'normal',
                 minWidth: 0
               }}>
-                <span ref={statusDotRef} style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981', flexShrink: 0 }}></span>
-                <span ref={categoryRef} style={{ color: '#38bdf8' }}>Category</span>
+                <span ref={statusDotRef} style={{ width: '5px', height: '5px', borderRadius: '50%', background: '#60A9FF', boxShadow: '0 0 8px #60A9FF', flexShrink: 0 }}></span>
+                <span ref={categoryRef} style={{ color: '#60A9FF' }}>Category</span>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>

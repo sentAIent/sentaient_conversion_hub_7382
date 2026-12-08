@@ -1,5 +1,6 @@
-import React, { useRef, useMemo, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect, useState } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
+import { Html, Text } from '@react-three/drei';
 import * as THREE from 'three';
 
 // ============================================================================
@@ -29,40 +30,115 @@ export default function ToroidalSentaientCore({
   const spiralsGroupRef = useRef();
   const counterSpiralsGroupRef = useRef();
   const cycloneRef = useRef();
-  const photonsRef = useRef();
-  const particlesRef = useRef();
+  const circlePhotonsRef = useRef();
+  const diamondPhotonsRef = useRef();
+  const circleParticlesRef = useRef();
+  const diamondParticlesRef = useRef();
   const emblemRef = useRef();
+  const taglineRef = useRef();
+  const lotusRef = useRef();
+  const lotusScaleRef = useRef(1);
+  const [lotusHovered, setLotusHovered] = useState(false);
 
-  // Load official high-res sentAIent emblem with crisp mobile filtering
-  const { gl } = useThree();
-  const logoTex = useLoader(THREE.TextureLoader, '/sentaient_logo_final.png');
-  logoTex.colorSpace = THREE.SRGBColorSpace;
   useEffect(() => {
-    if (!logoTex) return;
-    logoTex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    logoTex.minFilter = THREE.LinearFilter;
-    logoTex.magFilter = THREE.LinearFilter;
-    logoTex.generateMipmaps = false;
-    logoTex.needsUpdate = true;
-  }, [logoTex, gl]);
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.cursor = 'auto';
+      }
+    };
+  }, []);
 
-  // Soft holographic backing glow texture for central emblem
-  const glowTex = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  // Load official high-res sentAIent emblem and Maya lotus with crisp mobile filtering
+  const { gl, size, camera } = useThree();
+  const logoTex = useLoader(THREE.TextureLoader, '/sentaient_logo_final.png');
+  const lotusTex = useLoader(THREE.TextureLoader, '/maya_logo_final.png');
+  logoTex.colorSpace = THREE.SRGBColorSpace;
+  lotusTex.colorSpace = THREE.SRGBColorSpace;
+  useEffect(() => {
+    const maxAniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    for (const tex of [logoTex, lotusTex]) {
+      if (!tex) continue;
+      tex.anisotropy = maxAniso;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      tex.needsUpdate = true;
+    }
+  }, [logoTex, lotusTex, gl]);
+
+  // Soft holographic backing glow texture + crisp circle & diamond particle sprites
+  const { glowTex, circleSpriteTex, diamondSpriteTex } = useMemo(() => {
+    if (typeof document === 'undefined') {
+      return { glowTex: null, circleSpriteTex: null, diamondSpriteTex: null };
+    }
+
+    const gCanvas = document.createElement('canvas');
+    gCanvas.width = 128;
+    gCanvas.height = 128;
+    const gCtx = gCanvas.getContext('2d');
+    const grad = gCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
     grad.addColorStop(0.25, 'rgba(255, 255, 255, 0.95)');
     grad.addColorStop(0.50, 'rgba(255, 255, 255, 0.60)');
     grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.22)');
     grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(canvas);
+    gCtx.fillStyle = grad;
+    gCtx.fillRect(0, 0, 128, 128);
+
+    // Luminous circle sprite
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = 128;
+    cCanvas.height = 128;
+    const cCtx = cCanvas.getContext('2d');
+    const cBloom = cCtx.createRadialGradient(64, 64, 0, 64, 64, 58);
+    cBloom.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    cBloom.addColorStop(0.45, 'rgba(255, 255, 255, 0.96)');
+    cBloom.addColorStop(0.70, 'rgba(255, 255, 255, 0.45)');
+    cBloom.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    cCtx.fillStyle = cBloom;
+    cCtx.beginPath();
+    cCtx.arc(64, 64, 58, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // Crisp faceted diamond sprite with soft radial aura
+    const dCanvas = document.createElement('canvas');
+    dCanvas.width = 128;
+    dCanvas.height = 128;
+    const dCtx = dCanvas.getContext('2d');
+    const dAura = dCtx.createRadialGradient(64, 64, 0, 64, 64, 60);
+    dAura.addColorStop(0.0, 'rgba(255, 255, 255, 0.9)');
+    dAura.addColorStop(0.55, 'rgba(255, 255, 255, 0.25)');
+    dAura.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    dCtx.fillStyle = dAura;
+    dCtx.fillRect(0, 0, 128, 128);
+
+    dCtx.beginPath();
+    dCtx.moveTo(64, 10);
+    dCtx.lineTo(118, 64);
+    dCtx.lineTo(64, 118);
+    dCtx.lineTo(10, 64);
+    dCtx.closePath();
+    const dFill = dCtx.createRadialGradient(64, 64, 0, 64, 64, 54);
+    dFill.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    dFill.addColorStop(0.65, 'rgba(255, 255, 255, 0.92)');
+    dFill.addColorStop(1.0, 'rgba(255, 255, 255, 0.55)');
+    dCtx.fillStyle = dFill;
+    dCtx.fill();
+
+    return {
+      glowTex: new THREE.CanvasTexture(gCanvas),
+      circleSpriteTex: new THREE.CanvasTexture(cCanvas),
+      diamondSpriteTex: new THREE.CanvasTexture(dCanvas),
+    };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      glowTex?.dispose?.();
+      circleSpriteTex?.dispose?.();
+      diamondSpriteTex?.dispose?.();
+    };
+  }, [glowTex, circleSpriteTex, diamondSpriteTex]);
 
   // --------------------------------------------------------------------------
   // 1. HORN / DIPOLE TORUS PARAMETRIC SCALING
@@ -74,6 +150,9 @@ export default function ToroidalSentaientCore({
   const r0 = (maxOuterR - neckR) / 2; // minor circle radius
   const H0 = maxOuterR * 0.38;        // oblate height
   const emblemBaseY = maxOuterR * 0.70 + 15;
+  const taglineBaseY = -(maxOuterR * 0.70 + 14);
+  const lotusBaseY = 0;
+  const lotusZ = maxOuterR + 12;
 
   // Parametric evaluation function: returns [x, y, z] for any poloidal (u) and azimuthal (v)
   const evalFieldPoint = (u, v) => {
@@ -270,46 +349,46 @@ export default function ToroidalSentaientCore({
   }, [R0, r0, H0]);
 
   // --------------------------------------------------------------------------
-  // 6. CIRCULATING PLASMA FLUX PARTICLES (Living Fluid Motion Through Funnel)
+  // 6. CIRCULATING PLASMA FLUX PARTICLES (140 Circles + 140 Diamonds)
   // --------------------------------------------------------------------------
-  const { particleCount, particleData, particleInitPositions, particleColors } = useMemo(() => {
-    const count = 280;
-    const pData = [];
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
+  const { circleParticles, diamondParticles } = useMemo(() => {
+    const buildShapeGroup = (count) => {
+      const pData = [];
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
 
-    const cCyan = new THREE.Color('#00ffff');
-    const cWhite = new THREE.Color('#ffffff');
-    const cGold = new THREE.Color('#ffbb33');
-    const cBlue = new THREE.Color('#0088ff');
+      const cCyan = new THREE.Color('#00ffff');
+      const cWhite = new THREE.Color('#ffffff');
+      const cGold = new THREE.Color('#ffbb33');
+      const cBlue = new THREE.Color('#0088ff');
 
-    for (let i = 0; i < count; i++) {
-      // Random initial poloidal phase u and azimuthal angle v
-      const u = (Math.random() * 2 - 1) * Math.PI;
-      const v = Math.random() * Math.PI * 2;
-      const speed = 0.55 + Math.random() * 0.65;
-      const spiralOffset = (Math.random() - 0.5) * 1.5;
+      for (let i = 0; i < count; i++) {
+        const u = (Math.random() * 2 - 1) * Math.PI;
+        const v = Math.random() * Math.PI * 2;
+        const speed = 0.55 + Math.random() * 0.65;
+        const spiralOffset = (Math.random() - 0.5) * 1.5;
 
-      pData.push({ u, v, speed, spiralOffset });
+        pData.push({ u, v, speed, spiralOffset });
 
-      const r = R0 + r0 * Math.cos(u);
-      const z = H0 * Math.sin(u);
-      positions[i * 3] = r * Math.cos(v);
-      positions[i * 3 + 1] = r * Math.sin(v);
-      positions[i * 3 + 2] = z;
+        const r = R0 + r0 * Math.cos(u);
+        const z = H0 * Math.sin(u);
+        positions[i * 3] = r * Math.cos(v);
+        positions[i * 3 + 1] = r * Math.sin(v);
+        positions[i * 3 + 2] = z;
 
-      const pick = Math.random();
-      const col = pick < 0.50 ? cCyan : (pick < 0.75 ? cBlue : (pick < 0.90 ? cGold : cWhite));
-      colors[i * 3] = col.r;
-      colors[i * 3 + 1] = col.g;
-      colors[i * 3 + 2] = col.b;
-    }
+        const pick = Math.random();
+        const col = pick < 0.50 ? cCyan : (pick < 0.75 ? cBlue : (pick < 0.90 ? cGold : cWhite));
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+
+      return { count, data: pData, initPositions: positions, colors };
+    };
 
     return {
-      particleCount: count,
-      particleData: pData,
-      particleInitPositions: positions,
-      particleColors: colors
+      circleParticles: buildShapeGroup(140),
+      diamondParticles: buildShapeGroup(140),
     };
   }, [R0, r0, H0]);
 
@@ -417,25 +496,38 @@ export default function ToroidalSentaientCore({
   }, [H0, neckR]);
 
   // --------------------------------------------------------------------------
-  // 7C. ORBITAL ACCELERATOR PHOTONS (14 High-Speed Luminous Energy Nodes)
+  // 7C. ORBITAL ACCELERATOR PHOTONS (7 Diamonds + 7 Circles)
   // --------------------------------------------------------------------------
-  const numPhotons = 14;
-  const { photonInitPositions, photonColors } = useMemo(() => {
-    const pos = new Float32Array(numPhotons * 3);
-    const col = new Float32Array(numPhotons * 3);
+  const { diamondPhotons, circlePhotons } = useMemo(() => {
+    const total = 14;
     const cGold = new THREE.Color('#ffee44');
     const cCyan = new THREE.Color('#00ffff');
-    for (let i = 0; i < numPhotons; i++) {
-      const a = (i / numPhotons) * Math.PI * 2;
-      pos[i * 3] = maxOuterR * Math.cos(a);
-      pos[i * 3 + 1] = maxOuterR * Math.sin(a);
-      pos[i * 3 + 2] = 0;
-      const c = (i % 2 === 0) ? cGold : cCyan;
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-    return { photonInitPositions: pos, photonColors: col };
+
+    const buildPhotonGroup = (parity) => {
+      const angles = [];
+      for (let i = 0; i < total; i++) {
+        if (i % 2 === parity) angles.push((i / total) * Math.PI * 2);
+      }
+      const count = angles.length;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const baseColor = parity === 0 ? cGold : cCyan;
+      for (let idx = 0; idx < count; idx++) {
+        const a = angles[idx];
+        pos[idx * 3] = maxOuterR * Math.cos(a);
+        pos[idx * 3 + 1] = maxOuterR * Math.sin(a);
+        pos[idx * 3 + 2] = 0;
+        col[idx * 3] = baseColor.r;
+        col[idx * 3 + 1] = baseColor.g;
+        col[idx * 3 + 2] = baseColor.b;
+      }
+      return { count, angles, initPositions: pos, colors: col };
+    };
+
+    return {
+      diamondPhotons: buildPhotonGroup(0),
+      circlePhotons: buildPhotonGroup(1),
+    };
   }, [maxOuterR]);
 
   // --------------------------------------------------------------------------
@@ -469,36 +561,50 @@ export default function ToroidalSentaientCore({
       counterSpiralsGroupRef.current.rotation.z = -t * 0.55;
     }
 
-    // High-speed orbital photons racing around the equatorial ring
-    if (photonsRef.current) {
-      const pArr = photonsRef.current.geometry.attributes.position.array;
-      for (let i = 0; i < numPhotons; i++) {
-        const a = (i / numPhotons) * Math.PI * 2 + t * 0.95;
+    // High-speed orbital photons (circles + diamonds) racing around the equatorial ring
+    const updatePhotons = (pointsObj, angles, count) => {
+      if (!pointsObj) return;
+      const pArr = pointsObj.geometry.attributes.position.array;
+      for (let i = 0; i < count; i++) {
+        const a = angles[i] + t * 0.95;
         pArr[i * 3] = maxOuterR * Math.cos(a);
         pArr[i * 3 + 1] = maxOuterR * Math.sin(a);
         pArr[i * 3 + 2] = 0;
       }
-      photonsRef.current.geometry.attributes.position.needsUpdate = true;
-    }
+      pointsObj.geometry.attributes.position.needsUpdate = true;
+    };
+    updatePhotons(diamondPhotonsRef.current, diamondPhotons.angles, diamondPhotons.count);
+    updatePhotons(circlePhotonsRef.current, circlePhotons.angles, circlePhotons.count);
 
     // Upright emblem floating above the toroidal field
     if (emblemRef.current) {
       emblemRef.current.position.y = emblemBaseY + Math.sin(t * 1.6) * 3;
     }
 
-    // Fluid circulation of plasma flux particles through the vortex funnel
-    if (particlesRef.current) {
-      const posAttr = particlesRef.current.geometry.attributes.position;
+    // Tagline floating gracefully below the toroidal field
+    if (taglineRef.current) {
+      taglineRef.current.position.y = taglineBaseY + Math.sin(t * 1.6 + Math.PI) * 2.0;
+    }
+
+    // Maya lotus emblem breathing gently at the center of the toroidal field
+    if (lotusRef.current) {
+      lotusRef.current.position.y = lotusBaseY + Math.sin(t * 1.6 + Math.PI) * 1.5;
+      const targetScale = lotusHovered ? 1.14 : 1.0;
+      lotusScaleRef.current += (targetScale - lotusScaleRef.current) * Math.min(1, delta * 12);
+      lotusRef.current.scale.setScalar(lotusScaleRef.current);
+    }
+
+    // Fluid circulation of plasma flux particles (circles + diamonds) through the vortex funnel
+    const updatePlasmaFlux = (pointsObj, group) => {
+      if (!pointsObj) return;
+      const posAttr = pointsObj.geometry.attributes.position;
       const arr = posAttr.array;
 
-      for (let i = 0; i < particleCount; i++) {
-        const p = particleData[i];
-
-        // Accelerate through center vortex funnel (|u| near PI), cruise at outer rim (u near 0)
+      for (let i = 0; i < group.count; i++) {
+        const p = group.data[i];
         const accelFactor = 1.0 + 1.8 * Math.pow((1.0 - Math.cos(p.u)) * 0.5, 2);
         p.u += delta * p.speed * 0.9 * accelFactor;
 
-        // Wrap around smoothly
         if (p.u > Math.PI) p.u -= Math.PI * 2;
 
         const currentV = p.v + p.spiralOffset * p.u + t * 0.15;
@@ -510,12 +616,24 @@ export default function ToroidalSentaientCore({
         arr[i * 3 + 2] = z;
       }
       posAttr.needsUpdate = true;
-    }
+    };
+    updatePlasmaFlux(circleParticlesRef.current, circleParticles);
+    updatePlasmaFlux(diamondParticlesRef.current, diamondParticles);
   });
 
   // Native aspect ratio of /sentaient_logo_final.png (840 x 156 = 5.385 : 1)
   const emblemW = 140 * itemScale * 1.3;
   const emblemH = emblemW / (840 / 156);
+
+  // Match visual size of MayaLauncherButton lotus (w-9 h-9 / sm:w-10 sm:h-10 => 36px / 40px)
+  const targetLotusPx = (size?.width || 1280) >= 640 ? 40 : 36;
+  const fovDeg = camera?.fov || 55;
+  const lotusDist = Math.max(200, 10 - (-500 + 30 + lotusZ * itemScale));
+  const visibleHAtLotus = 2 * Math.tan((fovDeg * Math.PI) / 360) * lotusDist;
+  const lotusH =
+    ((targetLotusPx / Math.max(320, size?.height || 900)) * visibleHAtLotus) /
+    Math.max(0.25, itemScale);
+  const lotusW = lotusH * (599 / 490);
 
   return (
     <group position={[0, -18, 30]} scale={itemScale}>
@@ -573,6 +691,210 @@ export default function ToroidalSentaientCore({
             toneMapped={false}
           />
         </mesh>
+      </group>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* A2. MAYA LOTUS (Centered inside the heart of the Toroidal Field)   */}
+      {/* ------------------------------------------------------------------ */}
+      <group
+        ref={lotusRef}
+        position={[0, lotusBaseY, lotusZ]}
+      >
+        {glowTex && (
+          <>
+            <mesh
+              position={[0, 0, -1.5]}
+              renderOrder={10}
+              scale={[
+                lotusW * (lotusHovered ? 2.55 : 2.15),
+                lotusH * (lotusHovered ? 2.55 : 2.15),
+                1,
+              ]}
+            >
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial
+                map={glowTex}
+                color="#9333EA"
+                transparent
+                opacity={lotusHovered ? 0.34 : 0.22}
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+                toneMapped={false}
+              />
+            </mesh>
+            <mesh
+              position={[0, 0, -1]}
+              renderOrder={11}
+              scale={[
+                lotusW * (lotusHovered ? 1.85 : 1.55),
+                lotusH * (lotusHovered ? 1.85 : 1.55),
+                1,
+              ]}
+            >
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial
+                map={glowTex}
+                color="#C084FC"
+                transparent
+                opacity={lotusHovered ? 0.44 : 0.28}
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+                toneMapped={false}
+              />
+            </mesh>
+          </>
+        )}
+        <mesh
+          position={[0, 0, 0]}
+          renderOrder={12}
+          scale={[lotusW, lotusH, 1]}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (typeof window !== 'undefined' && typeof window._openMayaConcierge === 'function') {
+              window._openMayaConcierge();
+            }
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            setLotusHovered(true);
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            setLotusHovered(false);
+            document.body.style.cursor = 'auto';
+          }}
+        >
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial
+            map={lotusTex}
+            transparent
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
+
+        {lotusHovered && (
+          <Html
+            center
+            position={[0, -(lotusH * 0.85 + 6), 4]}
+            style={{ pointerEvents: 'none', zIndex: 99999 }}
+          >
+            <div style={{ position: 'relative', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none' }}>
+              <div
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  transform: 'rotate(45deg)',
+                  marginBottom: '-4px',
+                  background: 'linear-gradient(135deg, rgba(14, 24, 52, 0.96), rgba(9, 15, 34, 0.96))',
+                  borderTop: '1px solid rgba(216, 180, 254, 0.72)',
+                  borderLeft: '1px solid rgba(216, 180, 254, 0.72)',
+                  zIndex: 1,
+                }}
+              />
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '6px 12px',
+                  borderRadius: '9999px',
+                  background: 'linear-gradient(135deg, rgba(13, 23, 50, 0.92), rgba(6, 11, 26, 0.96))',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  border: '1px solid rgba(216, 180, 254, 0.65)',
+                  boxShadow:
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(216, 180, 254, 0.35)',
+                  whiteSpace: 'nowrap',
+                  fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+                }}
+              >
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '9999px',
+                    backgroundColor: '#D8B4FE',
+                    boxShadow: '0 0 8px rgba(216, 180, 254, 0.95)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    letterSpacing: '0.02em',
+                    color: '#ffffff',
+                  }}
+                >
+                  Ask Maya
+                </span>
+                <span
+                  style={{
+                    width: '1px',
+                    height: '10px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                    flexShrink: 0,
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: '9.5px',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontWeight: 600,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    color: '#D8B4FE',
+                  }}
+                >
+                  AI Guide
+                </span>
+              </div>
+            </div>
+          </Html>
+        )}
+      </group>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* A3. SENTAIENT TAGLINE (Floating gracefully BELOW Toroidal Field)   */}
+      {/* ------------------------------------------------------------------ */}
+      <group
+        ref={taglineRef}
+        position={[0, taglineBaseY, 20]}
+      >
+        {glowTex && (
+          <mesh
+            position={[0, 0, -2]}
+            scale={[emblemW * 1.35, emblemH * 1.15, 1]}
+          >
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial
+              map={glowTex}
+              color="#60A9FF"
+              transparent
+              opacity={0.14}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
+        <Text
+          font="/fonts/Roboto.woff"
+          fallbackFonts={[]}
+          position={[0, 0, 0]}
+          fontSize={emblemW * 0.082}
+          letterSpacing={0.08}
+          color="#E2F1FF"
+          outlineWidth={0.9}
+          outlineColor="#030816"
+          anchorX="center"
+          anchorY="middle"
+          toneMapped={false}
+        >
+          Autonomous AI Ecosystem
+        </Text>
       </group>
 
       {/* ------------------------------------------------------------------ */}
@@ -697,27 +1019,55 @@ export default function ToroidalSentaientCore({
             />
           </mesh>
 
-          {/* High-Velocity Orbital Photons Racing Around The Equatorial Ring */}
-          <points ref={photonsRef}>
+          {/* High-Velocity Orbital Photons: Alternating Diamonds & Circles */}
+          <points ref={diamondPhotonsRef}>
             <bufferGeometry>
               <bufferAttribute
                 attach="attributes-position"
-                count={numPhotons}
-                array={photonInitPositions}
+                count={diamondPhotons.count}
+                array={diamondPhotons.initPositions}
                 itemSize={3}
               />
               <bufferAttribute
                 attach="attributes-color"
-                count={numPhotons}
-                array={photonColors}
+                count={diamondPhotons.count}
+                array={diamondPhotons.colors}
                 itemSize={3}
               />
             </bufferGeometry>
             <pointsMaterial
-              size={9.36}
+              map={diamondSpriteTex}
+              size={11.5}
               vertexColors
               transparent
-              opacity={0.96}
+              alphaTest={0.02}
+              opacity={0.98}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </points>
+          <points ref={circlePhotonsRef}>
+            <bufferGeometry>
+              <bufferAttribute
+                attach="attributes-position"
+                count={circlePhotons.count}
+                array={circlePhotons.initPositions}
+                itemSize={3}
+              />
+              <bufferAttribute
+                attach="attributes-color"
+                count={circlePhotons.count}
+                array={circlePhotons.colors}
+                itemSize={3}
+              />
+            </bufferGeometry>
+            <pointsMaterial
+              map={circleSpriteTex}
+              size={10.5}
+              vertexColors
+              transparent
+              alphaTest={0.02}
+              opacity={0.98}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />
@@ -748,27 +1098,56 @@ export default function ToroidalSentaientCore({
           </lineSegments>
         </group>
 
-        {/* 4. Circulating Plasma Flux Particles (Living Accelerating Energy Sparks) */}
-        <points ref={particlesRef}>
+        {/* 4. Circulating Plasma Flux Particles (Circles + Diamonds) */}
+        <points ref={circleParticlesRef}>
           <bufferGeometry>
             <bufferAttribute
               attach="attributes-position"
-              count={particleCount}
-              array={particleInitPositions}
+              count={circleParticles.count}
+              array={circleParticles.initPositions}
               itemSize={3}
             />
             <bufferAttribute
               attach="attributes-color"
-              count={particleCount}
-              array={particleColors}
+              count={circleParticles.count}
+              array={circleParticles.colors}
               itemSize={3}
             />
           </bufferGeometry>
           <pointsMaterial
-            size={7.28}
+            map={circleSpriteTex}
+            size={9.2}
             vertexColors
             transparent
-            opacity={0.92}
+            alphaTest={0.02}
+            opacity={0.94}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </points>
+        <points ref={diamondParticlesRef}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              count={diamondParticles.count}
+              array={diamondParticles.initPositions}
+              itemSize={3}
+            />
+            <bufferAttribute
+              attach="attributes-color"
+              count={diamondParticles.count}
+              array={diamondParticles.colors}
+              itemSize={3}
+            />
+          </bufferGeometry>
+          <pointsMaterial
+            map={diamondSpriteTex}
+            size={9.8}
+            vertexColors
+            transparent
+            alphaTest={0.02}
+            opacity={0.94}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             sizeAttenuation

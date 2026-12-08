@@ -2,21 +2,33 @@ import React, { useState } from 'react';
 import { Helmet } from 'react-helmet';
 import Header from '../components/ui/Header';
 import { usePassport } from '../context/PassportContext';
+import { notify } from '../utils/notify';
 
 export default function AccountDeletion() {
   const { passport, signOutPassport } = usePassport();
   const [email, setEmail] = useState(passport.user?.email || '');
   const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   const handleDeleteRequest = (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setError('Please enter the valid registered email address.');
+      return;
+    }
+    setError('');
     signOutPassport();
     try {
       window.localStorage.removeItem('sentaient_passport_v1');
     } catch (_) {}
     setSubmitted(true);
+    notify({
+      title: 'Deletion Request Submitted',
+      message: `Local session cleared for ${cleanEmail}; cloud records purged within 72 hours.`,
+      tone: 'info',
+    });
   };
 
   return (
@@ -43,14 +55,21 @@ export default function AccountDeletion() {
               Deletion request submitted for <strong>{email}</strong>. Local session and Passport data have been cleared; cloud records are purged within 72 hours.
             </div>
           ) : (
-            <form onSubmit={handleDeleteRequest} className="space-y-4">
+            <form noValidate onSubmit={handleDeleteRequest} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs">
+                  {error}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-mono uppercase text-slate-400 mb-1">Registered Email</label>
                 <input
                   type="email"
-                  required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError('');
+                  }}
                   placeholder="you@company.com"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-sm text-white"
                 />

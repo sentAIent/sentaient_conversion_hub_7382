@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Check, Sparkles, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight } from 'lucide-react';
 import { ROLE_STACKS, findEcosystemApp } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
@@ -161,7 +161,10 @@ export default function StackBuilder({ onCheckoutStack }) {
                 const app = findEcosystemApp(appId);
                 return (
                   <div key={appId} className="flex items-center gap-2 text-xs text-slate-200">
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: app.color, boxShadow: `0 0 6px ${app.color}` }}
+                    />
                     <strong className="text-white">{app.name}</strong>
                     <span className="text-slate-400 truncate">— {app.tagline}</span>
                   </div>

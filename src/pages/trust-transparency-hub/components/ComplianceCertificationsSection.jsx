@@ -208,8 +208,16 @@ const ComplianceCertificationsSection = () => {
 
         {/* Certification Details Modal */}
         {selectedCertification && (
-          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-card border border-border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedCertification(null);
+            }}
+            className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-card border border-border rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            >
               <div className="p-6">
                 <div className="flex items-start justify-between mb-6">
                   <div className="flex items-center space-x-4">

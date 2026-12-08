@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet';
+import { LayoutGrid, KeyRound } from 'lucide-react';
 import Header from '../../components/ui/Header';
 import HeroSection from './components/HeroSection';
 import PortfolioSection from './components/PortfolioSection';
 import CoreValuesSection from './components/CoreValuesSection';
 import StackBuilder from '../../components/ecosystem/StackBuilder';
-import AskMayaConcierge, { PassportModal } from '../../components/ecosystem/AskMayaConcierge';
+import AskMayaConcierge, { MayaLauncherButton, PassportModal } from '../../components/ecosystem/AskMayaConcierge';
 import EcosystemDirectoryModal from '../../components/ecosystem/EcosystemDirectoryModal';
 import MiniSandboxDrawer from '../../components/ecosystem/MiniSandboxDrawer';
 import { usePassport } from '../../context/PassportContext';
@@ -62,27 +63,32 @@ const PortfolioHome = () => {
       </main>
 
       {/* Ecosystem Quick-Access Dock */}
-      <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2">
-        <button
-          onClick={() => setMayaOpen(true)}
-          className="px-3 py-1.5 rounded-full bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/50 text-indigo-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
-        >
-          ✦ MAYA
-        </button>
+      <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2">
         <button
           onClick={() => setDirectoryOpen(true)}
-          className="px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-sky-400/50 text-sky-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-sky-500/25 via-slate-900/90 to-slate-950/90 hover:from-sky-500/35 hover:to-slate-900/95 border border-sky-400/55 hover:border-sky-300/85 text-sky-100 text-xs font-semibold tracking-tight shadow-[0_4px_18px_rgba(14,165,233,0.22)] hover:-translate-y-0.5 backdrop-blur-md transition-all cursor-pointer"
+          title="Explore all 14+ sentAIent apps (⌘K)"
         >
-          APPS ⌘K
+          <LayoutGrid className="w-3.5 h-3.5 text-sky-300 group-hover:scale-110 transition-transform" />
+          <span>Explore Apps</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-sky-400/20 text-sky-200 text-[10px] font-mono font-bold">
+            14+
+          </span>
         </button>
         <button
           onClick={() => setPassportOpen(true)}
-          className="px-3 py-1.5 rounded-full bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/50 text-emerald-200 text-xs font-mono font-bold shadow-xl backdrop-blur-md cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-500/25 via-emerald-950/90 to-slate-950/90 hover:from-emerald-500/35 hover:to-emerald-900/95 border border-emerald-400/55 hover:border-emerald-300/85 text-emerald-100 text-xs font-semibold tracking-tight shadow-[0_4px_18px_rgba(16,185,129,0.24)] hover:-translate-y-0.5 backdrop-blur-md transition-all cursor-pointer"
+          title="sentAIent Universal Passport & Shared Credits"
         >
-          {passport.credits} CR
+          <KeyRound className="w-3.5 h-3.5 text-emerald-300 group-hover:scale-110 transition-transform" />
+          <span className="hidden sm:inline">Passport</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-emerald-400/20 text-emerald-200 text-[10px] font-mono font-bold">
+            {passport.credits} CR
+          </span>
         </button>
       </div>
 
+      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
       <AskMayaConcierge isOpen={mayaOpen} onClose={() => setMayaOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
       <EcosystemDirectoryModal isOpen={directoryOpen} onClose={() => setDirectoryOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
       <MiniSandboxDrawer appNameOrId={sandboxApp} isOpen={Boolean(sandboxApp)} onClose={() => setSandboxApp(null)} />

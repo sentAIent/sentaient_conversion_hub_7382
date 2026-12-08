@@ -4,22 +4,22 @@ import { useEffect } from 'react';
 import { WORLD_PAUSE_STATIONS, startWorldPause, clearActiveWorldPause } from './WorldPauseManager';
 
 export const STATIONS = [
-  { id: 'hub', name: 'Home Hub', p: 0.000, entryP: 0.000, duration: 3200, color: '#00E5FF' },
-  { id: 'mindwave', name: 'MindWave', p: 0.038, entryP: 0.016, duration: 3600, color: '#38BDF8' },
-  { id: 'icebreaker', name: 'Icebreaker', p: 0.135, entryP: 0.113, duration: 4000, color: '#FF6600' },
+  { id: 'hub', name: 'Home Hub', p: 0.000, entryP: 0.000, duration: 3200, color: '#60A9FF' },
+  { id: 'mindwave', name: 'MindWave', p: 0.038, entryP: 0.016, duration: 3600, color: '#FFFFFF' },
+  { id: 'icebreaker', name: 'Icebreaker', p: 0.135, entryP: 0.113, duration: 4000, color: '#A5F3FC' },
   { id: 'interstellar', name: 'Interstellar', p: 0.200, entryP: 0.178, duration: 3600, color: '#00D2FF' },
-  { id: 'legal', name: 'Legal Eagle', p: 0.248, entryP: 0.226, duration: 3600, color: '#D4AF37' },
+  { id: 'legal', name: 'Legal Eagle', p: 0.248, entryP: 0.226, duration: 3600, color: '#7C3AED' },
   { id: 'autopilot', name: 'Autopilot', p: 0.293, entryP: 0.271, duration: 3600, color: '#10B981' },
   { id: 'fantasy', name: 'FantasyQuant', p: 0.413, entryP: 0.391, duration: 4400, color: '#00FF88' },
-  { id: 'contango', name: 'Contango', p: 0.463, entryP: 0.432, duration: 3600, color: '#FFD700' },
-  { id: 'elevate', name: 'Elevate', p: 0.518, entryP: 0.496, duration: 3600, color: '#00FFFF' },
+  { id: 'contango', name: 'Contango', p: 0.463, entryP: 0.432, duration: 3600, color: '#CBD5E1' },
+  { id: 'elevate', name: 'Elevate', p: 0.518, entryP: 0.496, duration: 3600, color: '#FFFFFF' },
   { id: 'sphinx', name: 'Sphinx', p: 0.582, entryP: 0.560, duration: 3600, color: '#F59E0B' },
   { id: 'liquid', name: 'Liquid', p: 0.648, entryP: 0.626, duration: 3600, color: '#00FF88' },
-  { id: 'maya', name: 'Maya', p: 0.712, entryP: 0.690, duration: 3600, color: '#EAB308' },
-  { id: 'pyramid', name: 'Pyramid', p: 0.778, entryP: 0.756, duration: 3600, color: '#00E5FF' },
+  { id: 'maya', name: 'Maya', p: 0.712, entryP: 0.690, duration: 3600, color: '#D8B4FE' },
+  { id: 'pyramid', name: 'Pyramid', p: 0.778, entryP: 0.756, duration: 3600, color: '#A855F7' },
   { id: 'matrix', name: 'Matrix', p: 0.842, entryP: 0.820, duration: 3600, color: '#00FF44' },
-  { id: 'lightspeed', name: 'LightSpeed', p: 0.893, entryP: 0.871, duration: 3600, color: '#00FFFF' },
-  { id: 'clove', name: 'CloveH2O', p: 0.939, entryP: 0.917, duration: 3600, color: '#FF00FF' },
+  { id: 'lightspeed', name: 'LightSpeed', p: 0.893, entryP: 0.871, duration: 3600, color: '#0080FF' },
+  { id: 'clove', name: 'CloveH2O', p: 0.939, entryP: 0.917, duration: 3600, color: '#00D2FF' },
   { id: 'sentaient', name: 'Sentaient', p: 0.979, entryP: 0.957, duration: 4000, color: '#60A9FF' }
 ];
 

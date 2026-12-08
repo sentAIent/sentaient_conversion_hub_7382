@@ -99,8 +99,16 @@ export default function AtmosphereMixer({ audioParams, onAudioParamsChange, cust
 
       {/* Sonic Vault Modal */}
       {isVaultOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-neutral-900 border border-white/10 rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col shadow-2xl">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsVaultOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-neutral-900 border border-white/10 rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col shadow-2xl"
+          >
             <div className="p-6 border-b border-white/10 flex justify-between items-center bg-neutral-800">
               <h2 className="text-xl font-medium text-white">Your Sonic Vault</h2>
               <button onClick={() => setIsVaultOpen(false)} className="text-white/50 hover:text-white text-xl">✕</button>

@@ -12,6 +12,7 @@ const Register = () => {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [username, setUsername] = useState('');
+    const [agreedToTerms, setAgreedToTerms] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const { signup, signInWithApple } = useAuth();
@@ -21,15 +22,28 @@ const Register = () => {
     async function handleSubmit(e) {
         e.preventDefault();
 
+        if (!username.trim()) {
+            return setError('Please enter your commander name.');
+        }
+        const cleanEmail = email.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+            return setError('Please enter a valid email address.');
+        }
+        if (!password || password.length < 6) {
+            return setError('Password must be at least 6 characters.');
+        }
         if (password !== confirmPassword) {
             return setError('Passwords do not match');
+        }
+        if (!agreedToTerms) {
+            return setError('Please agree to the Terms of Service and Privacy Policy.');
         }
 
         try {
             setError('');
             setLoading(true);
-            await signup(email, password, username);
-            signInPassport({ email, name: username });
+            await signup(cleanEmail, password, username.trim());
+            signInPassport({ email: cleanEmail, name: username.trim() });
             navigate('/interstellar');
         } catch (err) {
             setError('Failed to create an account. ' + (err.message || ''));
@@ -72,7 +86,7 @@ const Register = () => {
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        <form noValidate onSubmit={handleSubmit} className="space-y-4">
                             <div className="space-y-1">
                                 <label className="text-xs font-semibold text-white/80 ml-1 uppercase tracking-wider">Commander Name</label>
                                 <input
@@ -133,7 +147,8 @@ const Register = () => {
                                 <input 
                                     type="checkbox" 
                                     id="terms" 
-                                    required
+                                    checked={agreedToTerms}
+                                    onChange={(e) => setAgreedToTerms(e.target.checked)}
                                     className="mt-1 bg-black/40 border-white/10 rounded text-primary focus:ring-primary/50" 
                                 />
                                 <label htmlFor="terms" className="text-xs text-white/60">

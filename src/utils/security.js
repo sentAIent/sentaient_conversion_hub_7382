@@ -1,4 +1,5 @@
 import { trackError, trackEvent } from './analytics';
+import { notify } from './notify';
 
 export const initSecurityChecks = async () => {
     try {
@@ -13,7 +14,11 @@ export const initSecurityChecks = async () => {
 
         if (isCompromised) {
             trackEvent('security_violation', { reason: 'Device is rooted or jailbroken.' });
-            alert("Security Error: This app cannot run on compromised devices.");
+            notify({
+                title: 'Security Error',
+                message: 'This app cannot run on compromised devices.',
+                tone: 'error',
+            });
             // Halt application execution
             document.body.innerHTML = "<h1 style='color: white; text-align: center; margin-top: 20%'>Security Violation: Rooted Device Detected. Application locked.</h1>";
         }

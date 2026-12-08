@@ -1,18 +1,96 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 import fs from 'fs';
+import { createRequire } from 'module';
 import react from '@vitejs/plugin-react-swc';
 import { VitePWA } from 'vite-plugin-pwa';
 import { sri } from 'vite-plugin-sri3';
 
+const require = createRequire(import.meta.url);
+
+function loadLocalEnvKeys() {
+  for (const envFile of ['.env', '.env.local', 'maya/.env.local']) {
+    const abs = path.resolve(__dirname, envFile);
+    if (!fs.existsSync(abs)) continue;
+    const raw = fs.readFileSync(abs, 'utf8');
+    for (const line of raw.split('\n')) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (!m) continue;
+      const key = m[1];
+      let val = m[2].replace(/^['"]|['"]$/g, '');
+      if (val && !process.env[key]) {
+        process.env[key] = val;
+      }
+    }
+  }
+}
+
 export default defineConfig({
   plugins: [
+    {
+      name: 'serve-local-maya-functions',
+      configureServer(server) {
+        loadLocalEnvKeys();
+        if (!process.env.GEMINI_API_KEY && process.env.VITE_GEMINI_API_KEY) {
+          process.env.GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY;
+        }
+        const fnMap = {
+          '/api/maya-agent': path.resolve(__dirname, 'netlify/functions/maya-agent.js'),
+          '/api/maya-speech': path.resolve(__dirname, 'netlify/functions/maya-speech.js'),
+          '/api/maya-transcribe': path.resolve(__dirname, 'netlify/functions/maya-transcribe.js'),
+          '/api/feedback-reward': path.resolve(__dirname, 'netlify/functions/feedback-reward.js'),
+          '/api/contact-inquiry': path.resolve(__dirname, 'netlify/functions/contact-inquiry.js'),
+        };
+        server.middlewares.use((req, res, next) => {
+          const urlPath = (req.url || '').split('?')[0];
+          if (urlPath === '/api/telemetry') {
+            const telemPath = path.resolve(__dirname, 'public/pyramid_telemetry.json');
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            if (fs.existsSync(telemPath)) {
+              return fs.createReadStream(telemPath).pipe(res);
+            }
+            return res.end(JSON.stringify({ total_treasury_balance_dollars: 14890.5, pillars: [] }));
+          }
+          const fnPath = fnMap[urlPath];
+          if (!fnPath || !fs.existsSync(fnPath)) return next();
+
+          const chunks = [];
+          req.on('data', (c) => chunks.push(c));
+          req.on('end', async () => {
+            try {
+              delete require.cache[fnPath];
+              const mod = require(fnPath);
+              const result = await mod.handler({
+                httpMethod: req.method,
+                headers: req.headers,
+                body: Buffer.concat(chunks).toString('utf8'),
+              });
+              res.statusCode = result.statusCode || 200;
+              if (result.headers) {
+                for (const [k, v] of Object.entries(result.headers)) {
+                  res.setHeader(k, v);
+                }
+              }
+              res.end(result.body || '');
+            } catch (err) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: err?.message || 'Local function error' }));
+            }
+          });
+        });
+      },
+    },
     {
       name: 'serve-static-subapps',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const rawUrl = req.url || '';
           const urlPath = rawUrl.split('?')[0];
+          if (urlPath.startsWith('/avatars/') || urlPath.startsWith('/maya/')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
           const subapps = ['maya', 'sphinx', 'legaleagle', 'contango', 'lightspeed', 'icebreaker', 'icebusiness', 'iceadmin'];
           for (const app of subapps) {
             if (urlPath === `/${app}` || urlPath === `/${app}/`) {
@@ -50,6 +128,9 @@ export default defineConfig({
         ]
       },
       workbox: {
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['assets/**/*.{js,css}', 'index.html', '*.{png,ico,json}'],
         globIgnores: ['maya/**', 'sphinx/**', 'legaleagle/**', 'contango/**', 'lightspeed/**', 'icebreaker/**', 'icebusiness/**', 'iceadmin/**', 'binaural-assets/**'],
         maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
@@ -111,11 +192,15 @@ export default defineConfig({
     postcss: './postcss.config.js'
   },
   resolve: {
+    dedupe: ['three', 'react', 'react-dom'],
     alias: {
       components: path.resolve(__dirname, 'src/components'),
       '/binaural-assets': path.resolve(__dirname, 'binaural-assets'),
       'binaural-assets': path.resolve(__dirname, 'binaural-assets'),
     },
+  },
+  optimizeDeps: {
+    include: ['three', '@pixiv/three-vrm'],
   },
   esbuild: {
     drop: ['console', 'debugger'],
@@ -125,7 +210,7 @@ export default defineConfig({
     emptyOutDir: false,
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
-      external: ['@mlc-ai/web-llm', '@langchain/langgraph', 'livekit-client', 'langfuse'],
+      external: ['@mlc-ai/web-llm', '@langchain/langgraph', 'livekit-client', 'langfuse', /^rxdb(\/.*)?$/],
       input: {
         main: path.resolve(__dirname, 'index.html'),
         mindwave: path.resolve(__dirname, 'mindwave.html'),

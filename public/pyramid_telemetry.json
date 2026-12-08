@@ -1,12 +1,12 @@
 {
-  "timestamp": 1795883487.857615,
-  "total_treasury_balance_dollars": 847.26,
-  "gross_revenue_dollars": 850.0,
-  "total_spend_dollars": 2.74,
-  "net_profit_dollars": 847.26,
+  "timestamp": 1796244111.154727,
+  "total_treasury_balance_dollars": 976.95,
+  "gross_revenue_dollars": 980.0,
+  "total_spend_dollars": 3.05,
+  "net_profit_dollars": 976.95,
   "aggregate_margin_pct": 99.7,
   "solvency_health_score": 99,
-  "synaptic_pulse_intensity": 0.2,
+  "synaptic_pulse_intensity": 0.6,
   "active_ventures": [
     "Marketing Agency (#1)",
     "Academic Synthesis Studio (#2)",
@@ -20,19 +20,19 @@
     "Clinical & Biomedical Synthesizer (#11)"
   ],
   "vault": {
-    "tax_escrow_dollars": 211.79,
+    "tax_escrow_dollars": 244.21,
     "dividend_pool_available_dollars": 0.0,
-    "growth_buffer_dollars": 211.87,
-    "cumulative_dividends_paid_dollars": 423.6,
+    "growth_buffer_dollars": 244.29,
+    "cumulative_dividends_paid_dollars": 488.45,
     "milestones_reached": [
       250.0,
       500.0
     ],
     "disbursements_count": 1,
     "latest_disbursement": {
-      "disbursement_id": "div_1795883487_250",
-      "timestamp": 1795883487.836062,
-      "amount_dollars": 423.6,
+      "disbursement_id": "div_1796244111_250",
+      "timestamp": 1796244111.141248,
+      "amount_dollars": 488.45,
       "destination": "Primary_Owner_ACH_Stripe",
       "milestone_trigger_dollars": 250.0,
       "status": "completed"
@@ -74,8 +74,8 @@
           "clause_risk_scoring",
           "gdpr_dpa_synthesis"
         ],
-        "total_jobs_dispatched": 0,
-        "last_dispatched_at": null,
+        "total_jobs_dispatched": 1,
+        "last_dispatched_at": 1796244110.976201,
         "engine_type": "native_integration"
       },
       "autopilot": {
@@ -225,9 +225,9 @@
     },
     "east": {
       "name": "Academic Synthesis Studio (#2)",
-      "jobs": 3,
-      "revenue_dollars": 240.0,
-      "profit_dollars": 239.26000000000002
+      "jobs": 2,
+      "revenue_dollars": 190.0,
+      "profit_dollars": 189.49
     },
     "south": {
       "name": "Media Localization Studio (#3)",
@@ -244,54 +244,54 @@
   },
   "recent_events": [
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "MARGIN_DECLINE",
       "message": "Declined 'Dub 60-minute documentary for $5'. Auto-generated counter-offer of $42.29"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix' (Venture: marketing_agency, Reward: $120.00)"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_DELIVERED",
       "message": "Delivered SEO topic cluster for 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix'. Profit: +$119.66"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief' (Venture: academic_studio, Reward: $140.00)"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_DELIVERED",
       "message": "Delivered study package for 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief'. Profit: +$139.77"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls' (Venture: bug_bounty, Reward: $150.00)"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_DELIVERED",
       "message": "Merged PR fix for 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls'. Bounty collected: +$149.85"
     },
     {
-      "time": "08:31:26",
+      "time": "12:41:51",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Contango Quant: Localize Alpha Strategy Video into Japanese & German' (Venture: media_localization, Reward: $110.00)"
     },
     {
-      "time": "08:31:27",
+      "time": "12:41:51",
       "type": "JOB_DELIVERED",
       "message": "Delivered localized package for 'Contango Quant: Localize Alpha Strategy Video into Japanese & German'. Profit: +$109.50"
     },
     {
-      "time": "08:31:27",
+      "time": "12:41:51",
       "type": "DIVIDEND_DISBURSED",
-      "message": "Milestone $250 hit! Auto-disbursed $423.60 dividend to Primary_Owner_ACH_Stripe."
+      "message": "Milestone $250 hit! Auto-disbursed $488.45 dividend to Primary_Owner_ACH_Stripe."
     }
   ]
 }

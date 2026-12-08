@@ -485,7 +485,7 @@ class ComprehensiveAnalytics {
   }
 
   // --- Explicit User Feedback Collection ---
-  submitFeedback({ rating, liked, suggestions, appName, worldName, email }) {
+  submitFeedback({ rating, liked, suggestions, appName, worldName, email, preferredReward, rewardCode }) {
     try {
       const feedbackEntry = {
         id: 'fb_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
@@ -496,6 +496,8 @@ class ComprehensiveAnalytics {
         app: appName || this.currentApp || 'General',
         world: worldName || this.currentWorld || 'General',
         userEmail: email || null,
+        preferredReward: preferredReward || null,
+        rewardCode: rewardCode || null,
         sessionId: this.sessionId,
         timeOnSiteSeconds: Math.round((Date.now() - this.sessionStartTime) / 1000)
       };

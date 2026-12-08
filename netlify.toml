@@ -175,6 +175,18 @@
   force = true
 
 [[redirects]]
+  from = "/api/feedback-reward"
+  to = "/.netlify/functions/feedback-reward"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/contact-inquiry"
+  to = "/.netlify/functions/contact-inquiry"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

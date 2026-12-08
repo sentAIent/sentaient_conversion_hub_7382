@@ -20,11 +20,19 @@ const Login = () => {
     async function handleSubmit(e) {
         e.preventDefault();
 
+        const cleanEmail = email.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+            return setError('Please enter a valid email address.');
+        }
+        if (!password) {
+            return setError('Please enter your password.');
+        }
+
         try {
             setError('');
             setLoading(true);
-            await login(email, password);
-            signInPassport({ email });
+            await login(cleanEmail, password);
+            signInPassport({ email: cleanEmail });
             navigate('/interstellar');
         } catch (err) {
             setError('Failed to log in. Please check your credentials.');
@@ -67,7 +75,7 @@ const Login = () => {
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} className="space-y-6">
+                        <form noValidate onSubmit={handleSubmit} className="space-y-6">
                             <div className="space-y-2">
                                 <label className="text-sm font-medium text-white/80 ml-1">Email Address</label>
                                 <input

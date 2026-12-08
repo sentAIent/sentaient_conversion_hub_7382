@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
+import { LayoutGrid, KeyRound } from 'lucide-react';
 import Header from '../../components/ui/Header';
 import Scene3D from './components/Scene3D';
 import { goToStation } from './navigation/WaypointNavigator';
 import { useAutoTour } from './navigation/useAutoTour';
 import FeedbackModal from '../../components/analytics/FeedbackModal';
-import AskMayaConcierge, { PassportModal } from '../../components/ecosystem/AskMayaConcierge';
+import AskMayaConcierge, { MayaLauncherButton, PassportModal } from '../../components/ecosystem/AskMayaConcierge';
 import EcosystemDirectoryModal from '../../components/ecosystem/EcosystemDirectoryModal';
 import MiniSandboxDrawer from '../../components/ecosystem/MiniSandboxDrawer';
 import { usePassport } from '../../context/PassportContext';
+import { MAYA_EXPLAIN_APP_EVENT } from '../../services/mayaEngine';
+import { navigateToWorldByApp, controlUniverseTour } from '../../services/ecosystemBridge';
 
 const ReturnToHubButton = () => {
   const [visible, setVisible] = useState(false);
@@ -101,6 +104,7 @@ const ReturnToHubButton = () => {
 const Demo3DHome = () => {
   const { passport } = usePassport();
   const [mayaOpen, setMayaOpen] = useState(false);
+  const [pendingAppBriefing, setPendingAppBriefing] = useState(null);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [sandboxApp, setSandboxApp] = useState(null);
@@ -117,6 +121,8 @@ const Demo3DHome = () => {
       }
     };
     window._openEcosystemDirectory = () => setDirectoryOpen(true);
+    window._openMayaConcierge = () => setMayaOpen(true);
+    window._openPassportModal = () => setPassportOpen(true);
 
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -124,12 +130,64 @@ const Demo3DHome = () => {
         setDirectoryOpen((prev) => !prev);
       }
     };
+    const onExplainApp = (ev) => {
+      const appId = ev?.detail?.appId;
+      if (!appId) return;
+      setPendingAppBriefing(appId);
+      if (ev?.detail?.openModal !== false) {
+        setMayaOpen(true);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener(MAYA_EXPLAIN_APP_EVENT, onExplainApp);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener(MAYA_EXPLAIN_APP_EVENT, onExplainApp);
       delete window._openEcosystemSandbox;
       delete window._openEcosystemDirectory;
+      delete window._openMayaConcierge;
+      delete window._openPassportModal;
     };
+  }, []);
+
+  useEffect(() => {
+    let pendingWorld = null;
+    let pendingTour = null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      pendingWorld = params.get('world') || window.sessionStorage?.getItem('sentaient_pending_world');
+      pendingTour = params.get('tour') || window.sessionStorage?.getItem('sentaient_pending_tour');
+      window.sessionStorage?.removeItem('sentaient_pending_world');
+      window.sessionStorage?.removeItem('sentaient_pending_tour');
+      if (params.has('world') || params.has('tour')) {
+        params.delete('world');
+        params.delete('tour');
+        const nextQs = params.toString();
+        const nextUrl = window.location.pathname + (nextQs ? `?${nextQs}` : '') + window.location.hash;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore storage / history restrictions
+    }
+
+    if (!pendingWorld && !pendingTour) return undefined;
+
+    let attempts = 0;
+    const poll = window.setInterval(() => {
+      attempts += 1;
+      if (typeof window.directTeleportTo === 'function') {
+        window.clearInterval(poll);
+        if (pendingWorld) {
+          navigateToWorldByApp(pendingWorld);
+        } else if (pendingTour) {
+          controlUniverseTour('start', pendingTour !== 'start' ? pendingTour : null);
+        }
+      } else if (attempts >= 25) {
+        window.clearInterval(poll);
+      }
+    }, 150);
+
+    return () => window.clearInterval(poll);
   }, []);
 
   return (
@@ -156,43 +214,53 @@ const Demo3DHome = () => {
         <Scene3D />
       </div>
 
-      {/* Ecosystem Command Dock: Ask Maya, App Directory (Cmd+K), Universal Passport */}
-      <div className="fixed top-[52px] left-2.5 sm:top-[66px] sm:left-4 lg:top-3.5 lg:left-48 z-[75] flex items-center gap-1.5">
-        <button
-          onClick={() => setMayaOpen(true)}
-          className="px-2.5 py-1 rounded-full bg-indigo-950/85 hover:bg-indigo-900/90 border border-indigo-400/50 text-indigo-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
-          title="Ask Maya AI Concierge"
-        >
-          ✦ MAYA
-        </button>
+      {/* Ecosystem Command Dock: App Directory (Cmd+K), Universal Passport, Feedback */}
+      <div className="fixed top-[52px] left-2.5 sm:top-[66px] sm:left-4 lg:top-3.5 lg:left-56 z-[75] flex items-center gap-1.5 sm:gap-2 flex-wrap max-w-[calc(100vw-20px)]">
         <button
           onClick={() => setDirectoryOpen(true)}
-          className="px-2.5 py-1 rounded-full bg-slate-900/85 hover:bg-slate-800/95 border border-sky-400/45 text-sky-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
-          title="Browse all active platforms (Cmd+K)"
+          className="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-sky-500/25 via-slate-900/90 to-slate-950/90 hover:from-sky-500/35 hover:to-slate-900/95 border border-sky-400/55 hover:border-sky-300/85 text-sky-100 text-[11px] font-semibold tracking-tight backdrop-blur-md shadow-[0_4px_18px_rgba(14,165,233,0.22)] hover:-translate-y-0.5 transition-all cursor-pointer"
+          title="Explore all 14+ sentAIent apps (⌘K)"
         >
-          APPS ⌘K
+          <LayoutGrid className="w-3.5 h-3.5 text-sky-300 group-hover:scale-110 transition-transform" />
+          <span>Explore Apps</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-sky-400/20 text-sky-200 text-[9px] font-mono font-bold">
+            14+
+          </span>
         </button>
+
         <button
           onClick={() => setPassportOpen(true)}
-          className="px-2.5 py-1 rounded-full bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/45 text-emerald-200 text-[10px] sm:text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-lg cursor-pointer"
+          className="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-emerald-500/25 via-emerald-950/90 to-slate-950/90 hover:from-emerald-500/35 hover:to-emerald-900/95 border border-emerald-400/55 hover:border-emerald-300/85 text-emerald-100 text-[11px] font-semibold tracking-tight backdrop-blur-md shadow-[0_4px_18px_rgba(16,185,129,0.24)] hover:-translate-y-0.5 transition-all cursor-pointer"
           title="sentAIent Universal Passport & Shared Credits"
         >
-          {passport.credits} CR
+          <KeyRound className="w-3.5 h-3.5 text-emerald-300 group-hover:scale-110 transition-transform" />
+          <span className="hidden sm:inline">Passport</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-emerald-400/20 text-emerald-200 text-[9px] font-mono font-bold">
+            {passport.credits} CR
+          </span>
         </button>
+
+        <FeedbackModal
+          currentApp="sentAIent's App Ecosystem"
+          enableAutoPrompt={false}
+          compact
+          triggerClassName="relative inline-flex items-center"
+          buttonClassName="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-cyan-500/25 via-slate-900/90 to-slate-950/90 hover:from-cyan-500/35 hover:to-slate-900/95 border border-cyan-400/55 hover:border-cyan-300/85 text-cyan-100 text-[11px] font-semibold tracking-tight backdrop-blur-md shadow-[0_4px_18px_rgba(34,211,238,0.22)] hover:-translate-y-0.5 transition-all cursor-pointer active:scale-95"
+        />
       </div>
 
-      {/* Interactive User Feedback Widget */}
-      <FeedbackModal
-        currentApp="3D Space Experience"
-        enableAutoPrompt={false}
-        triggerClassName="fixed top-[92px] right-2.5 sm:top-[104px] sm:right-4 lg:top-[76px] lg:right-5 z-[80] flex items-center gap-2"
-      />
+      {/* Bottom-Right Maya Concierge Launcher */}
+      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
 
       {/* Ecosystem Overlays */}
       <AskMayaConcierge
         isOpen={mayaOpen}
         onClose={() => setMayaOpen(false)}
         onOpenSandbox={(appId) => setSandboxApp(appId)}
+        onOpenDirectory={() => setDirectoryOpen(true)}
+        onOpenPassport={() => setPassportOpen(true)}
+        pendingAppBriefing={pendingAppBriefing}
+        onConsumedAppBriefing={() => setPendingAppBriefing(null)}
       />
       <EcosystemDirectoryModal
         isOpen={directoryOpen}

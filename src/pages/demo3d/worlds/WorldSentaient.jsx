@@ -374,7 +374,7 @@ export default function WorldSentaient({ position, rotation, visible }) {
 
         {/* Multi-Industry Subtitle */}
         <Text 
-          position={[0, -64, 0]} 
+          position={[0, -48, 0]} 
           fontSize={44} 
           lineHeight={1.2}
           maxWidth={1100}
@@ -388,7 +388,7 @@ export default function WorldSentaient({ position, rotation, visible }) {
           font="/fonts/Roboto.woff" 
           fallbackFonts={[]}
         >
-          {'AUTONOMOUS AI PLATFORMS\nACROSS GLOBAL INDUSTRIES'}
+          {'AUTONOMOUS AI ECOSYSTEM'}
         </Text>
       </group>
     </group>

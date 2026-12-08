@@ -69,6 +69,23 @@ export function PassportProvider({ children }) {
     }));
   }, []);
 
+  const setPassportTier = useCallback((nextTier) => {
+    const allowed = new Set(['Explorer', 'Passport Member', 'Pro Stack', 'Institutional', 'Admin']);
+    const cleanTier = allowed.has(nextTier) ? nextTier : 'Explorer';
+    setPassport((prev) => ({
+      ...prev,
+      tier: cleanTier,
+      recentActivity: [
+        { label: `Switched tier to ${cleanTier}`, ts: Date.now() },
+        ...prev.recentActivity.slice(0, 9),
+      ],
+    }));
+  }, []);
+
+  const isInstitutionalOrAdmin = ['institutional', 'admin', 'enterprise'].includes(
+    String(passport?.tier || '').toLowerCase()
+  );
+
   const spendCredits = useCallback((amount, reason) => {
     let success = false;
     setPassport((prev) => {
@@ -120,6 +137,8 @@ export function PassportProvider({ children }) {
         passport,
         signInPassport,
         signOutPassport,
+        setPassportTier,
+        isInstitutionalOrAdmin,
         spendCredits,
         activateStack,
         getAppLaunchUrl,
@@ -137,6 +156,8 @@ export function usePassport() {
       passport: DEFAULT_PASSPORT,
       signInPassport: () => {},
       signOutPassport: () => {},
+      setPassportTier: () => {},
+      isInstitutionalOrAdmin: false,
       spendCredits: () => true,
       activateStack: () => {},
       getAppLaunchUrl: (url) => url,

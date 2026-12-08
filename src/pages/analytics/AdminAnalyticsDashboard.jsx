@@ -4,9 +4,73 @@ import {
 } from 'recharts';
 import { 
   Activity, Clock, Globe, Compass, AlertTriangle, MessageSquare, Mail, 
-  Send, RefreshCw, CheckCircle2, ChevronRight, UserCheck, ShieldAlert, Cpu
+  Send, RefreshCw, CheckCircle2, ChevronRight, UserCheck, ShieldAlert, Cpu,
+  Layers, Sparkles, Play, ExternalLink, Trash2, Loader2, SlidersHorizontal, Copy, Check, RotateCcw, Calendar, Landmark, Plug, Download
 } from 'lucide-react';
 import analytics from '../../services/ComprehensiveAnalytics';
+import { MAYA_AVATAR_PRESETS } from '../../services/mayaEngine';
+import {
+  ADMIN_INTEGRATION_CONNECTORS,
+  getAdminConnector,
+  getConnectorsForMode,
+  loadAdminWorkspaceMode,
+  saveAdminWorkspaceMode,
+  loadConnectorConfigs,
+  saveConnectorConfig,
+  disconnectConnector,
+  fetchServerIntegrationStatus,
+  executeAdminIntegration,
+} from '../../services/mayaAdminIntegrations';
+import {
+  MAYA_FEATURE_DEFINITIONS,
+  SPECIALIZED_CLIENT_ROLES,
+  EXTERNAL_CLIENT_DEFAULT_CONFIG,
+  getSpecializedRoleTemplate,
+  loadSentaientSiteConfig,
+  saveSentaientSiteConfig,
+  resetSentaientSiteConfig,
+  buildEmbedPreviewUrl,
+  generateClientEmbedSnippet,
+} from '../../services/mayaWidgetConfig';
+import {
+  ECOSYSTEM_APPS,
+  orchestrateMultiAppGoal,
+  loadWebsiteOrchestrationHistory,
+  clearWebsiteOrchestrationHistory,
+} from '../../services/ecosystemBridge';
+
+const ADMIN_PLAYBOOKS = [
+  {
+    id: 'site-health-digest',
+    label: 'Full Website & Ops Health Digest',
+    appIds: ['lightspeed', 'matrix', 'autopilot', 'legal'],
+    goal: 'Audit live sentAIent website telemetry, active crash logs, edge latency SLA, and growth funnel conversion opportunities.',
+  },
+  {
+    id: 'legal-sphinx-liquid',
+    label: 'Legal + Real Estate Deal Audit',
+    appIds: ['sphinx', 'legal', 'liquid'],
+    goal: 'Evaluate a commercial multifamily real estate acquisition across Sphinx zoning/cap-rate models, Legal Eagle contract redlines, and Liquid GAAP/Cap-Ex.',
+  },
+  {
+    id: 'contango-liquid-hedge',
+    label: 'Quant Market + Tax-Loss Hedge',
+    appIds: ['contango', 'liquid'],
+    goal: 'Analyze VIX term structure & equity portfolio drawdown limits in Contango Quant and reconcile tax-loss harvesting lots in Liquid.',
+  },
+  {
+    id: 'fantasy-kelly-bankroll',
+    label: 'FantasyQuant + Kelly Bankroll',
+    appIds: ['fantasy', 'contango', 'liquid'],
+    goal: 'Compute weekly PPR fantasy football lineup EV in FantasyQuant, size exposure using Contango fractional-Kelly risk bands, and update Liquid ledger caps.',
+  },
+  {
+    id: 'compliant-marketing-launch',
+    label: 'Compliant Marketing Launch',
+    appIds: ['autopilot', 'legal', 'maya'],
+    goal: 'Build an omnichannel SEO + ad campaign in Autopilot, validate FTC/SEC disclosures in Legal Eagle, and configure Maya onboarding outreach.',
+  },
+];
 
 export default function AdminAnalyticsDashboard() {
   const [data, setData] = useState(() => analytics.getAllAnalyticsData());
@@ -16,6 +80,31 @@ export default function AdminAnalyticsDashboard() {
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [sendResult, setSendResult] = useState(null);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
+  const [adminGoal, setAdminGoal] = useState('');
+  const [selectedAdminApps, setSelectedAdminApps] = useState([]);
+  const [isOrchestrating, setIsOrchestrating] = useState(false);
+  const [latestOrchestration, setLatestOrchestration] = useState(() => {
+    const existing = loadWebsiteOrchestrationHistory();
+    return existing[0] || null;
+  });
+  const [orchestrationHistory, setOrchestrationHistory] = useState(() =>
+    loadWebsiteOrchestrationHistory()
+  );
+  const [siteMayaConfig, setSiteMayaConfig] = useState(() => loadSentaientSiteConfig());
+  const [clientEmbedDraft, setClientEmbedDraft] = useState(() => EXTERNAL_CLIENT_DEFAULT_CONFIG);
+  const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [adminScopeMode, setAdminScopeMode] = useState(() => loadAdminWorkspaceMode());
+  const [connectorCreds, setConnectorCreds] = useState(() => loadConnectorConfigs());
+  const [serverIntegrationStatus, setServerIntegrationStatus] = useState({});
+  const [selectedIntConnector, setSelectedIntConnector] = useState('liquid_banking');
+  const [selectedIntOp, setSelectedIntOp] = useState('create_plaid_link_token');
+  const [intParams, setIntParams] = useState({ to: '', title: '', body: '', startIso: '', amount: '' });
+  const [intResult, setIntResult] = useState(null);
+  const [intBusy, setIntBusy] = useState(false);
+
+  useEffect(() => {
+    fetchServerIntegrationStatus().then(setServerIntegrationStatus).catch(() => {});
+  }, []);
 
   const refreshData = async () => {
     setData(analytics.getAllAnalyticsData());
@@ -203,7 +292,8 @@ export default function AdminAnalyticsDashboard() {
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
             { id: 'feedback', label: `User Feedback & Voice (${feedback.length})`, icon: MessageSquare },
-            { id: 'email', label: 'Daily Analytics Email', icon: Mail }
+            { id: 'email', label: 'Daily Analytics Email', icon: Mail },
+            { id: 'digital_admin', label: 'Maya Digital Admin', icon: Sparkles }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -613,6 +703,739 @@ export default function AdminAnalyticsDashboard() {
             </div>
           </div>
         )}
+
+        {/* Maya Digital Admin Multi-App Orchestrator Tab */}
+        {activeTab === 'digital_admin' && (() => {
+          const activeApps = ECOSYSTEM_APPS.filter((a) => a.id !== 'sentaient');
+          const liveContextSummary = `Sessions: ${kpis.totalSessions ?? 0}, Total Events: ${kpis.totalEvents ?? 0}, Crashes/Errors: ${errors.length}, User Feedback Items: ${feedback.length}, Avg Intent: ${kpis.avgIntentScore ?? 20}/100`;
+
+          const executeAdminGoal = async (goalText, overrideApps) => {
+            const cleanGoal = String(goalText || '').trim();
+            if (!cleanGoal) return;
+            setIsOrchestrating(true);
+            try {
+              const explicit =
+                overrideApps && overrideApps.length > 0
+                  ? overrideApps
+                  : selectedAdminApps.length > 0
+                  ? selectedAdminApps
+                  : undefined;
+              const result = await orchestrateMultiAppGoal({
+                goal: cleanGoal,
+                appIds: explicit,
+                userTier: 'Admin',
+                isAdmin: true,
+                context: liveContextSummary,
+              });
+              setLatestOrchestration(result);
+              setOrchestrationHistory(loadWebsiteOrchestrationHistory());
+            } finally {
+              setIsOrchestrating(false);
+            }
+          };
+
+          const toggleAppSelection = (id) => {
+            setSelectedAdminApps((prev) =>
+              prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+            );
+          };
+
+          return (
+            <div className="space-y-6">
+              {/* Top Portal Links & Live Telemetry Context */}
+              <div className="bg-slate-900/85 border border-cyan-500/30 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-base font-bold text-white">
+                    <Layers className="w-5 h-5 text-cyan-400" />
+                    <span>Maya Digital Admin &amp; Institutional 14-App Orchestrator</span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Dispatch cohesive multi-app goals directly from the sentAIent website admin portal. Live Telemetry Injected:{' '}
+                    <span className="font-mono text-cyan-300">{liveContextSummary}</span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href="/maya/admin"
+                    className="px-3 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    Open Maya Studio Admin <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href="/maya/index.html"
+                    className="px-3 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    Launch 3D Maya <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Directive Composer + One-Click Playbooks */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-cyan-400" /> Multi-App Digital Admin Directive
+                    </h3>
+                    {selectedAdminApps.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAdminApps([])}
+                        className="text-xs text-slate-400 hover:text-cyan-300 underline cursor-pointer"
+                      >
+                        Clear App Pins ({selectedAdminApps.length})
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={adminGoal}
+                    onChange={(e) => setAdminGoal(e.target.value)}
+                    placeholder="Enter an executive or operational directive (e.g. Audit advertiser compliance in Legal Eagle, generate launch hooks in Autopilot, and track budget attribution in Liquid)..."
+                    className="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none p-3 text-sm text-white placeholder:text-slate-500"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs text-slate-400 font-mono">
+                      {selectedAdminApps.length > 0
+                        ? `Pinned pipeline: ${selectedAdminApps.join(' -> ')}`
+                        : 'Auto-routing enabled across all 14 connected sentAIent apps'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isOrchestrating || !adminGoal.trim()}
+                      onClick={() => executeAdminGoal(adminGoal)}
+                      className="px-4 py-2 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 disabled:opacity-40 text-slate-950 text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      {isOrchestrating ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" /> Executing Across Apps...
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 fill-current" /> Execute Digital Admin Plan
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Playbooks */}
+                  <div className="pt-2 border-t border-slate-800 space-y-2">
+                    <div className="text-[11px] font-mono uppercase text-slate-400">
+                      One-Click Compound Playbooks
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {ADMIN_PLAYBOOKS.map((pb) => (
+                        <button
+                          key={pb.id}
+                          type="button"
+                          disabled={isOrchestrating}
+                          onClick={() => {
+                            setAdminGoal(pb.goal);
+                            setSelectedAdminApps(pb.appIds);
+                            executeAdminGoal(pb.goal, pb.appIds);
+                          }}
+                          className="text-left p-2.5 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-400/50 transition cursor-pointer"
+                        >
+                          <div className="text-xs font-bold text-cyan-300">{pb.label}</div>
+                          <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                            {pb.appIds.join(' -> ')}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Execution Output */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3 flex flex-col">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                      Execution Result
+                    </h3>
+                    {latestOrchestration && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                        {latestOrchestration.source}
+                      </span>
+                    )}
+                  </div>
+                  {latestOrchestration ? (
+                    <div className="space-y-3 flex-1 overflow-y-auto max-h-96 pr-1">
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {latestOrchestration.cohesiveBriefing}
+                      </p>
+                      <div className="space-y-2">
+                        {(latestOrchestration.steps || []).map((step) => (
+                          <div
+                            key={`${step.stepNumber}-${step.appId}`}
+                            className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-emerald-300">
+                                {step.stepNumber}. {step.appName}
+                              </span>
+                              <a
+                                href={step.appUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] text-cyan-400 hover:underline inline-flex items-center gap-0.5"
+                              >
+                                Open <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </div>
+                            <div className="text-[11px] font-semibold text-slate-200">{step.action}</div>
+                            <div className="text-[11px] text-slate-400">{step.summary}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex-1 flex items-center justify-center text-xs text-slate-500 font-mono text-center py-8">
+                      Select a playbook or enter a goal directive to orchestrate connected apps.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 14-App Interactive Selector Grid */}
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                <div className="text-xs font-mono uppercase text-slate-400 font-bold">
+                  14 Connected sentAIent Apps (Click Card to Pin / Use Open Icon to Launch App)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                  {activeApps.map((app) => {
+                    const isPinned = selectedAdminApps.includes(app.id);
+                    return (
+                      <div
+                        key={app.id}
+                        onClick={() => toggleAppSelection(app.id)}
+                        className={`p-2.5 rounded-lg border transition cursor-pointer flex flex-col justify-between gap-1 ${
+                          isPinned
+                            ? 'bg-cyan-500/15 border-cyan-400 text-white'
+                            : 'bg-slate-950/70 border-slate-800 hover:border-slate-600 text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold truncate">{app.name}</span>
+                          <a
+                            href={app.appUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-slate-400 hover:text-cyan-300"
+                            title={`Open ${app.name}`}
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                        <span className="text-[10px] text-slate-500 truncate">{app.category}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Website & External Client Maya Feature Controls */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Card 1: sentAIent Website Live Feature Controls */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
+                        sentAIent Website Maya Features (Live)
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Controls which capabilities appear in Maya on sentAIent. Translation is ON and Language Learning is OFF by default.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSiteMayaConfig(resetSentaientSiteConfig())}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset Defaults
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono">
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      Translation: {siteMayaConfig.features.translation ? 'ON' : 'OFF'}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded border ${
+                        siteMayaConfig.features.languageLearning
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Language Learning: {siteMayaConfig.features.languageLearning ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-72 overflow-y-auto pr-1">
+                    {MAYA_FEATURE_DEFINITIONS.map((def) => {
+                      const enabled = Boolean(siteMayaConfig.features[def.key]);
+                      return (
+                        <label
+                          key={def.key}
+                          title={def.description}
+                          className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition select-none ${
+                            enabled
+                              ? 'bg-cyan-500/10 border-cyan-400/40 text-white'
+                              : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={() =>
+                              setSiteMayaConfig(
+                                saveSentaientSiteConfig({
+                                  features: {
+                                    ...siteMayaConfig.features,
+                                    [def.key]: !enabled,
+                                  },
+                                })
+                              )
+                            }
+                            className="mt-0.5 accent-cyan-400 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[11px] truncate">{def.label}</div>
+                            <div className="text-[10px] text-slate-400 line-clamp-1">{def.description}</div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Card 2: External Client Website Embed Generator */}
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Globe className="w-4 h-4 text-emerald-400" />
+                        Client Website Maya Embed Builder
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        All avatars receive pose &amp; engine updates automatically while keeping each website&apos;s specialized role and feature set.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <a
+                        href={buildEmbedPreviewUrl(clientEmbedDraft)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[11px] font-semibold inline-flex items-center gap-1"
+                      >
+                        Preview <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText?.(generateClientEmbedSnippet(clientEmbedDraft));
+                          setCopiedEmbed(true);
+                          setTimeout(() => setCopiedEmbed(false), 1800);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedEmbed ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedEmbed ? 'Copied' : 'Copy Embed'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <input
+                      type="text"
+                      value={clientEmbedDraft.siteName}
+                      onChange={(e) => setClientEmbedDraft((prev) => ({ ...prev, siteName: e.target.value }))}
+                      placeholder="Client Website Name"
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                    />
+                    <select
+                      value={clientEmbedDraft.specializedRole}
+                      onChange={(e) => {
+                        const tpl = getSpecializedRoleTemplate(e.target.value);
+                        setClientEmbedDraft((prev) => ({
+                          ...prev,
+                          specializedRole: tpl.id,
+                          roleTitle: tpl.roleTitle,
+                          roleInstructions: tpl.instructions,
+                          avatarUrl: tpl.defaultAvatarUrl,
+                          welcomeGreeting: tpl.defaultGreeting,
+                          features: {
+                            ...prev.features,
+                            languageLearning: tpl.enableLanguageLearning,
+                          },
+                        }));
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                    >
+                      {SPECIALIZED_CLIENT_ROLES.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={clientEmbedDraft.avatarUrl}
+                      onChange={(e) => setClientEmbedDraft((prev) => ({ ...prev, avatarUrl: e.target.value }))}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                    >
+                      {MAYA_AVATAR_PRESETS.map((av) => (
+                        <option key={av.id} value={av.id}>
+                          {av.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="color"
+                        value={clientEmbedDraft.brandPrimaryColor}
+                        onChange={(e) =>
+                          setClientEmbedDraft((prev) => ({ ...prev, brandPrimaryColor: e.target.value }))
+                        }
+                        className="w-8 h-8 rounded bg-transparent border-0 cursor-pointer shrink-0"
+                      />
+                      <input
+                        type="text"
+                        value={clientEmbedDraft.calendlyUrl}
+                        onChange={(e) => setClientEmbedDraft((prev) => ({ ...prev, calendlyUrl: e.target.value }))}
+                        placeholder="Optional Calendly URL"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={clientEmbedDraft.roleInstructions}
+                    onChange={(e) => setClientEmbedDraft((prev) => ({ ...prev, roleInstructions: e.target.value }))}
+                    placeholder="Specialized instructions for this client website..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                  />
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-28 overflow-y-auto pr-1">
+                    {MAYA_FEATURE_DEFINITIONS.map((def) => {
+                      const enabled = Boolean(clientEmbedDraft.features[def.key]);
+                      return (
+                        <label
+                          key={def.key}
+                          className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[10px] cursor-pointer select-none ${
+                            enabled
+                              ? 'bg-emerald-500/15 border-emerald-400/40 text-white'
+                              : 'bg-slate-950 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={() =>
+                              setClientEmbedDraft((prev) => ({
+                                ...prev,
+                                features: {
+                                  ...prev.features,
+                                  [def.key]: !enabled,
+                                },
+                              }))
+                            }
+                            className="accent-emerald-400 cursor-pointer shrink-0"
+                          />
+                          <span className="truncate">{def.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <pre className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-300 overflow-x-auto max-h-24 whitespace-pre-wrap">
+                    {generateClientEmbedSnippet(clientEmbedDraft)}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Connected Calendar, Email, Liquid Banking & Software Admin Hub */}
+              {(() => {
+                const scopedConnectors = getConnectorsForMode(adminScopeMode);
+                const activeSpec = getAdminConnector(selectedIntConnector) || scopedConnectors[0];
+                const runWebsiteIntegration = async (approved = false) => {
+                  setIntBusy(true);
+                  try {
+                    const res = await executeAdminIntegration({
+                      connectorId: selectedIntConnector,
+                      operation: selectedIntOp,
+                      workspaceMode: adminScopeMode,
+                      approved,
+                      params: {
+                        to: intParams.to || undefined,
+                        title: intParams.title || undefined,
+                        subject: intParams.title || undefined,
+                        body: intParams.body || undefined,
+                        startIso: intParams.startIso || undefined,
+                        amount: intParams.amount || undefined,
+                      },
+                    });
+                    setIntResult(res);
+                  } finally {
+                    setIntBusy(false);
+                  }
+                };
+                return (
+                  <div className="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <Plug className="w-4 h-4 text-emerald-400" />
+                          Connected Calendar, Email, Liquid Banking &amp; Software Hub
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Connect Google/Outlook/Apple calendars, Gmail/Outlook/Resend email, Plaid bank &amp; treasury accounts via Liquid, Slack, CRM, Notion, Linear, and Webhooks.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {['personal', 'business'].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setAdminScopeMode(saveAdminWorkspaceMode(m))}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize border cursor-pointer ${
+                              adminScopeMode === m
+                                ? 'bg-emerald-500 text-slate-950 border-emerald-300'
+                                : 'bg-slate-950 text-slate-300 border-slate-700'
+                            }`}
+                          >
+                            {m} Admin
+                          </button>
+                        ))}
+                        <a
+                          href="/liquid/banking"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Landmark className="w-3 h-3" /> Liquid Banking <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {scopedConnectors.map((conn) => {
+                        const saved = connectorCreds[conn.id] || {};
+                        const hasByok = Boolean(saved.accessToken || saved.apiKey || saved.webhookUrl || saved.plaidAccessToken || saved.accountLabel);
+                        const srvLive =
+                          (conn.id === 'google_calendar' && serverIntegrationStatus.google_calendar) ||
+                          (conn.id === 'gmail' && serverIntegrationStatus.gmail) ||
+                          ((conn.id === 'microsoft_calendar' || conn.id === 'outlook_mail') && serverIntegrationStatus.microsoft_graph) ||
+                          (conn.id === 'transactional_email' && (serverIntegrationStatus.resend || serverIntegrationStatus.sendgrid)) ||
+                          (conn.id === 'liquid_banking' && serverIntegrationStatus.plaid) ||
+                          (conn.id === 'stripe_billing' && serverIntegrationStatus.stripe) ||
+                          Boolean(serverIntegrationStatus[conn.id]);
+                        return (
+                          <div key={conn.id} className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-2 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-bold text-white">{conn.name}</span>
+                              <span
+                                className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                                  srvLive || hasByok
+                                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                                    : 'bg-slate-800 border-slate-700 text-slate-400'
+                                }`}
+                              >
+                                {srvLive ? 'SERVER LIVE' : hasByok ? 'BYOK SAVED' : 'READY'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 line-clamp-2">{conn.description}</p>
+                            {conn.credentialFields.slice(0, 2).map((f) => (
+                              <input
+                                key={f.key}
+                                type={f.secret ? 'password' : 'text'}
+                                value={String(saved[f.key] || '')}
+                                onChange={(e) => setConnectorCreds(saveConnectorConfig(conn.id, { [f.key]: e.target.value }))}
+                                placeholder={f.placeholder}
+                                className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-white"
+                              />
+                            ))}
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedIntConnector(conn.id);
+                                  if (conn.operations[0]) setSelectedIntOp(conn.operations[0].id);
+                                }}
+                                className="text-[10px] text-cyan-300 hover:underline font-semibold cursor-pointer"
+                              >
+                                Select in Console
+                              </button>
+                              {hasByok && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConnectorCreds(disconnectConnector(conn.id))}
+                                  className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {activeSpec && (
+                      <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                          <select
+                            value={selectedIntConnector}
+                            onChange={(e) => {
+                              setSelectedIntConnector(e.target.value);
+                              const nextSpec = getAdminConnector(e.target.value);
+                              if (nextSpec?.operations[0]) setSelectedIntOp(nextSpec.operations[0].id);
+                            }}
+                            className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white"
+                          >
+                            {scopedConnectors.map((c) => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                          <select
+                            value={selectedIntOp}
+                            onChange={(e) => setSelectedIntOp(e.target.value)}
+                            className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white"
+                          >
+                            {activeSpec.operations.map((op) => (
+                              <option key={op.id} value={op.id}>{op.label} ({op.riskLevel})</option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={intParams.to}
+                            onChange={(e) => setIntParams((p) => ({ ...p, to: e.target.value }))}
+                            placeholder="Recipient / Account Email"
+                            className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white"
+                          />
+                          <input
+                            type="text"
+                            value={intParams.title}
+                            onChange={(e) => setIntParams((p) => ({ ...p, title: e.target.value }))}
+                            placeholder="Title / Subject / Amount"
+                            className="px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={intParams.body}
+                            onChange={(e) => setIntParams((p) => ({ ...p, body: e.target.value }))}
+                            placeholder="Briefing message, meeting agenda, or transaction memo..."
+                            className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={intBusy}
+                            onClick={() => runWebsiteIntegration(false)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+                          >
+                            {intBusy ? 'Running...' : 'Execute / Preview'}
+                          </button>
+                        </div>
+                        {intResult && (
+                          <div className="p-2.5 rounded bg-slate-900 border border-slate-700 space-y-2">
+                            <div className="text-[11px] text-slate-200">{intResult.summary}</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {intResult.status === 'approval_required' && (
+                                <button
+                                  type="button"
+                                  onClick={() => runWebsiteIntegration(true)}
+                                  className="px-2.5 py-1 rounded bg-emerald-500 text-slate-950 font-bold text-[11px] cursor-pointer"
+                                >
+                                  Approve &amp; Execute Now
+                                </button>
+                              )}
+                              {intResult.artifacts?.icsContent && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const blob = new Blob([intResult.artifacts.icsContent], { type: 'text/calendar;charset=utf-8' });
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = 'maya-invite.ics';
+                                    a.click();
+                                    URL.revokeObjectURL(url);
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Download className="w-3 h-3" /> Download .ICS
+                                </button>
+                              )}
+                              {intResult.artifacts?.liquidUrl && (
+                                <a
+                                  href={intResult.artifacts.liquidUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1 rounded bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[11px] inline-flex items-center gap-1"
+                                >
+                                  Open in Liquid <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Persistent Website Audit Log */}
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-white">
+                    Digital Admin Orchestration Audit Log ({orchestrationHistory.length})
+                  </h3>
+                  {orchestrationHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearWebsiteOrchestrationHistory();
+                        setOrchestrationHistory([]);
+                        setLatestOrchestration(null);
+                      }}
+                      className="text-xs text-rose-400 hover:text-rose-300 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Clear Log
+                    </button>
+                  )}
+                </div>
+                {orchestrationHistory.length === 0 ? (
+                  <div className="text-xs text-slate-500 font-mono">
+                    No website orchestrations recorded yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                    {orchestrationHistory.slice(0, 12).map((item) => (
+                      <button
+                        key={item.orchestrationId}
+                        type="button"
+                        onClick={() => setLatestOrchestration(item)}
+                        className="text-left p-3 rounded-lg bg-slate-950/70 hover:bg-slate-800/80 border border-slate-800 text-xs space-y-1 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white truncate">{item.goal}</span>
+                          <span className="text-[10px] font-mono text-cyan-400 shrink-0">
+                            {(item.appsUsed || []).join(' -> ')}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {item.cohesiveBriefing}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

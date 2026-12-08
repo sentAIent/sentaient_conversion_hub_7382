@@ -7,6 +7,7 @@ import QuestionCard from './components/QuestionCard';
 import AssessmentResults from './components/AssessmentResults';
 import StackBuilder from '../../components/ecosystem/StackBuilder';
 import { secureStorage } from '../../utils/secureStorage';
+import { notify } from '../../utils/notify';
 
 const FreeAIAssessmentPortal = () => {
   const [currentStep, setCurrentStep] = useState('intro'); // 'intro', 'assessment', 'results'
@@ -385,8 +386,11 @@ const FreeAIAssessmentPortal = () => {
   };
 
   const handleBookConsultation = () => {
-    // In a real app, this would open a booking modal or redirect
-    alert('Consultation booking feature would be implemented here');
+    notify({
+      title: 'Strategy Consultation',
+      message: 'Open Contact Us in the top-right Menu or Ask Maya to schedule a live strategy session.',
+      tone: 'info',
+    });
   };
 
   // Calculate progress

@@ -1,10 +1,12 @@
-import React from 'react';
-import { BrowserRouter, Routes as RouterRoutes, Route, Navigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { BrowserRouter, Routes as RouterRoutes, Route, Navigate, useLocation } from 'react-router-dom';
 import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import NotFound from './pages/NotFound';
 import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import AskMayaConcierge, { MayaLauncherButton } from './components/ecosystem/AskMayaConcierge';
+import MiniSandboxDrawer from './components/ecosystem/MiniSandboxDrawer';
 
 const Home = React.lazy(() => import('./pages/home'));
 const DemoHome = React.lazy(() => import('./pages/demo'));
@@ -35,6 +37,7 @@ const SportsAnalytics = React.lazy(() => import('./pages/SportsAnalytics'));
 const MatrixChatDemo = React.lazy(() => import('./pages/MatrixChatDemo'));
 const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal'));
 const Interstellar = React.lazy(() => import('./pages/Interstellar'));
+const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -50,12 +53,58 @@ const MayaRedirect = () => {
   return <PageLoader />;
 };
 
+const GlobalMayaConciergeHost = () => {
+  const location = useLocation();
+  const [mayaOpen, setMayaOpen] = useState(false);
+  const [sandboxApp, setSandboxApp] = useState(null);
+  const path = (location?.pathname || '/').toLowerCase();
+
+  const excludedPrefixes = [
+    '/landing',
+    '/demo3d',
+    '/landing3d',
+    '/maya',
+    '/embed',
+    '/admin',
+    '/analytics',
+    '/matrix',
+    '/agent-studio',
+    '/interstellar',
+    '/account-deletion',
+    '/privacy',
+    '/tos',
+    '/autopilot/privacy',
+    '/autopilot/terms',
+  ];
+
+  if (path === '/' || excludedPrefixes.some((prefix) => path.startsWith(prefix))) {
+    return null;
+  }
+
+  return (
+    <>
+      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
+      <AskMayaConcierge
+        isOpen={mayaOpen}
+        onClose={() => setMayaOpen(false)}
+        onOpenSandbox={(id) => setSandboxApp(id)}
+      />
+      <MiniSandboxDrawer
+        appNameOrId={sandboxApp}
+        isOpen={Boolean(sandboxApp)}
+        onClose={() => setSandboxApp(null)}
+      />
+    </>
+  );
+};
+
 const ProjectRoutes = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
           <ErrorBoundary>
             <ScrollToTop />
+            <GlobalMayaConciergeHost />
             <React.Suspense fallback={<PageLoader />}>
             <RouterRoutes>
               <Route path="/" element={<Demo3DHome />} />
@@ -99,6 +148,7 @@ const ProjectRoutes = () => {
               <Route path="/sentaient" element={<Navigate to="/matrix" replace />} />
               <Route path="/maya" element={<MayaRedirect />} />
               <Route path="/maya/*" element={<MayaRedirect />} />
+              <Route path="/embed/maya" element={<MayaEmbedPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
               <Route path="/pyramid" element={<AdminAnalyticsDashboard />} />
               <Route path="/pyramid/order" element={<PyramidOrderPortal />} />

@@ -3,6 +3,7 @@ import { useChat } from 'ai/react';
 import { QuantDataGrid } from '../components/QuantDataGrid';
 import { ConversionHeatmap } from '../components/ConversionHeatmap';
 import { CompetitorIntelPanel } from '../components/CompetitorIntelPanel';
+import { notify } from '../utils/notify';
 
 /**
  * GenerativeAgent
@@ -17,7 +18,11 @@ export const GenerativeAgent = () => {
 
   const handleReportContent = (messageId) => {
     setReportedIds(prev => new Set([...prev, messageId]));
-    alert("Content reported. Thank you for keeping our community safe. Our moderation team has been notified.");
+    notify({
+      title: 'Content Reported',
+      message: 'Thank you for keeping our community safe. Our moderation team has been notified.',
+      tone: 'success',
+    });
   };
 
   // Render specific UI components based on tool invocations from the LLM

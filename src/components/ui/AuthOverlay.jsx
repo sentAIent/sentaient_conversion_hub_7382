@@ -25,6 +25,20 @@ export default function AuthOverlay({ isOpen, onClose }) {
             return;
         }
 
+        const cleanEmail = email.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+            setError('Please enter a valid email address.');
+            return;
+        }
+        if (mode !== 'reset' && !password) {
+            setError('Please enter your password.');
+            return;
+        }
+        if (mode === 'signup' && !username.trim()) {
+            setError('Please enter a username.');
+            return;
+        }
+
         setError('');
         setSuccessMessage('');
         setLoading(true);
@@ -105,7 +119,7 @@ export default function AuthOverlay({ isOpen, onClose }) {
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form noValidate onSubmit={handleSubmit} className="space-y-4">
                         {mode === 'signup' && (
                             <div>
                                 <label className="block text-xs font-semibold text-slate-400 mb-1">Username</label>

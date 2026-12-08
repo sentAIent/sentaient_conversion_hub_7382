@@ -1600,8 +1600,16 @@ export default function PyramidOrderPortal() {
 
       {/* Custom Vertical Creation Modal */}
       {showCustomModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#0e1422] border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCustomModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0e1422] border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative"
+          >
             <button
               onClick={() => setShowCustomModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-white"

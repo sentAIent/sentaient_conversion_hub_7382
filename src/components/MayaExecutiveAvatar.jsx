@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Icon from './AppIcon';
+import MayaAvatarStage from './ecosystem/MayaAvatarStage';
+import { loadPronunciations, sharedMayaVoicePlayer } from '../services/mayaEngine';
 
 export default function MayaExecutiveAvatar({
   treasuryBalance = 14890.50,
@@ -9,50 +11,84 @@ export default function MayaExecutiveAvatar({
   onActionTrigger
 }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [voicePaused, setVoicePaused] = useState(false);
+  const [audioPlaybackPaused, setAudioPlaybackPaused] = useState(false);
+  const [textPaused, setTextPaused] = useState(false);
+  const [audioAnalyser, setAudioAnalyser] = useState(null);
+  const [voiceSourceLabel, setVoiceSourceLabel] = useState('Gemini Neural Voice');
   const [lastMessage, setLastMessage] = useState(
-    "Apex Executive Concierge online. All 9 portfolio apps interconnected and ready to execute."
+    'Apex Executive Concierge online. All portfolio apps interconnected and ready to execute.'
   );
-  const [activeTab, setActiveTab] = useState('briefing'); // 'briefing' | 'commands' | 'bundles'
+  const [activeTab, setActiveTab] = useState('briefing'); // 'briefing' | 'commands'
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      setSpeechSupported(true);
+  const speakBriefing = async (text, forceSpeak = false) => {
+    if (!textPaused) {
+      setLastMessage(text);
     }
-  }, []);
-
-  const speakBriefing = (text) => {
-    if (!speechSupported) return;
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.05;
-    utterance.pitch = 1.1;
-
-    // Pick a natural voice if available
-    const voices = window.speechSynthesis.getVoices();
-    const naturalVoice = voices.find(
-      (v) => v.lang.includes('en') && (v.name.includes('Samantha') || v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Siri'))
-    ) || voices[0];
-    if (naturalVoice) utterance.voice = naturalVoice;
-
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
-    window.speechSynthesis.speak(utterance);
-    setLastMessage(text);
+    if (voicePaused && !forceSpeak) {
+      setVoiceSourceLabel('Audio Paused • Text Only (0 TTS Credits)');
+      return;
+    }
+    const res = await sharedMayaVoicePlayer.speak(text, {
+      voiceName: 'Aoede',
+      pronunciations: loadPronunciations(),
+      onAnalyser: (an) => setAudioAnalyser(an),
+      onStart: ({ voiceSource, analyser }) => {
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(true);
+        if (analyser) setAudioAnalyser(analyser);
+        setVoiceSourceLabel(
+          voiceSource === 'gemini' ? 'Gemini 2.5 Neural Voice (Aoede)' : 'Browser Fallback Voice'
+        );
+      },
+      onError: () => {
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(false);
+        setVoiceSourceLabel('Gemini Voice Busy');
+      },
+      onEnd: () => {
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(false);
+      },
+    });
+    if (res?.voiceSource === 'browser') {
+      setVoiceSourceLabel('Browser Fallback Voice');
+    }
   };
 
   const handleVocalBriefing = () => {
-    const briefingText = `Executive update: SentAient Pyramid operating at ${marginPct}% margin. Fleet treasury holds ${Math.round(treasuryBalance).toLocaleString()} dollars. All ${activeAppsCount} portfolio applications are connected with zero dispute flags. Ready for your directive.`;
+    const briefingText = `Executive update: SentAient Pyramid operating at ${marginPct}% margin. Fleet treasury holds ${Math.round(
+      treasuryBalance
+    ).toLocaleString()} dollars. All ${activeAppsCount} portfolio applications are connected with zero dispute flags. Ready for your directive.`;
     speakBriefing(briefingText);
   };
 
   const handleStopSpeaking = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
+    sharedMayaVoicePlayer.stop();
+    setAudioPlaybackPaused(false);
+    setIsSpeaking(false);
+  };
+
+  const handleToggleVoicePaused = () => {
+    const next = !voicePaused;
+    setVoicePaused(next);
+    if (next) {
+      handleStopSpeaking();
+      setVoiceSourceLabel('Audio Paused • Text Only (0 TTS Credits)');
+    } else {
+      setVoiceSourceLabel('Gemini Neural Voice');
+    }
+  };
+
+  const handleTogglePlaybackPause = async () => {
+    if (audioPlaybackPaused) {
+      await sharedMayaVoicePlayer.resumePlayback();
+      setAudioPlaybackPaused(false);
+      setVoiceSourceLabel('Gemini 2.5 Neural Voice (Aoede)');
+    } else {
+      await sharedMayaVoicePlayer.pausePlayback();
+      setAudioPlaybackPaused(true);
+      setVoiceSourceLabel('Audio Playback Paused');
     }
   };
 
@@ -60,27 +96,42 @@ export default function MayaExecutiveAvatar({
     { id: 'autopilot', label: 'Launch Remotion Video Campaign', app: 'Autopilot', desc: 'Generate 3 SEO videos & topic cluster' },
     { id: 'legaleagle', label: 'Commercial Contract Redline', app: 'LegalEagle', desc: '10-point clause rubric & liability check' },
     { id: 'lim_clone', label: 'Harvest Tax Loss & Roll Yield', app: 'Lim Quant', desc: 'VIX contango roll yield capture' },
-    { id: 'sphinx', label: 'OWASP Zero-Day Security Scan', app: 'Sphinx Core', desc: 'Full repository penetration audit' }
+    { id: 'sphinx', label: 'Parcel Recon & Cap-Rate Audit', app: 'Sphinx Real Estate', desc: 'Geospatial zoning, NOI & deal telemetry' }
   ];
 
   return (
     <div className="w-full bg-[#0a0f1d]/90 backdrop-blur-xl border border-cyan-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl shadow-cyan-950/40 text-slate-100 font-sans relative overflow-hidden">
       {/* Background Pulse Ambience */}
-      <div className={`absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none transition-opacity duration-700 ${isSpeaking ? 'opacity-100 animate-pulse' : 'opacity-40'}`} />
+      <div
+        className={`absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none transition-opacity duration-700 ${
+          isSpeaking ? 'opacity-100 animate-pulse' : 'opacity-40'
+        }`}
+      />
 
       {/* Top Bar */}
-      <div className="flex items-center justify-between pb-3 mb-3 border-b border-cyan-500/20">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-cyan-500/20">
         <div className="flex items-center gap-3">
-          <div className="relative">
-            <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 via-purple-600 to-amber-500 p-0.5 shadow-lg shadow-cyan-500/20 ${isSpeaking ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-black animate-pulse' : ''}`}>
-              <div className="w-full h-full bg-[#0a101d] rounded-[10px] flex items-center justify-center overflow-hidden relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/20 via-transparent to-purple-500/20" />
-                <Icon name="Bot" size={24} className="text-cyan-400 relative z-10" />
-              </div>
-            </div>
-            <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isSpeaking ? 'bg-amber-400' : 'bg-emerald-400'} opacity-75`} />
-              <span className={`relative inline-flex rounded-full h-3.5 w-3.5 ${isSpeaking ? 'bg-amber-500' : 'bg-emerald-500'} border-2 border-slate-900`} />
+          <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-cyan-400/40 shadow-lg shadow-cyan-500/20 shrink-0">
+            <MayaAvatarStage
+              avatarUrl="/avatars/vrm1-sample.vrm"
+              framing="portrait"
+              isSpeaking={isSpeaking && !audioPlaybackPaused}
+              audioAnalyser={audioAnalyser}
+              emotion="happy"
+              gesture={isSpeaking && !audioPlaybackPaused ? 'nod' : 'idle'}
+              className="w-16 h-16"
+            />
+            <span className="absolute bottom-1 right-1 flex h-2.5 w-2.5">
+              <span
+                className={`animate-ping absolute inline-flex h-full w-full rounded-full ${
+                  isSpeaking && !audioPlaybackPaused ? 'bg-amber-400' : 'bg-emerald-400'
+                } opacity-75`}
+              />
+              <span
+                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                  isSpeaking && !audioPlaybackPaused ? 'bg-amber-500' : 'bg-emerald-500'
+                } border border-slate-900`}
+              />
             </span>
           </div>
 
@@ -94,52 +145,98 @@ export default function MayaExecutiveAvatar({
               </h3>
             </div>
             <p className="text-[11px] text-slate-400 font-mono">
-              Voice-Activated Executive Interface • Mesh Router V2
+              {voiceSourceLabel} • Mesh Router V2
             </p>
           </div>
         </div>
 
-        {/* Vocal Control Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Vocal & Text Modality Control Buttons */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleToggleVoicePaused}
+            title={voicePaused ? 'Unpause Audio (Enable Gemini Voice)' : 'Pause Audio (Text-Only, 0 Voice Credits)'}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+              voicePaused
+                ? 'bg-amber-500/20 border-amber-400/40 text-amber-200 hover:bg-amber-500/30'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-cyan-500/40'
+            }`}
+          >
+            <Icon name={voicePaused ? 'VolumeX' : 'Volume2'} size={13} />
+            <span>{voicePaused ? 'Text-Only' : 'Audio ON'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTextPaused((v) => !v)}
+            title={textPaused ? 'Show & Unpause Text' : 'Pause & Hide Text'}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+              textPaused
+                ? 'bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-emerald-500/40'
+            }`}
+          >
+            <Icon name={textPaused ? 'MessageSquareOff' : 'MessageSquare'} size={13} />
+            <span>{textPaused ? 'Text Paused' : 'Text ON'}</span>
+          </button>
+
           {isSpeaking ? (
-            <button
-              onClick={handleStopSpeaking}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500/30 transition-all"
-            >
-              <Icon name="VolumeX" size={14} />
-              <span>Mute</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleTogglePlaybackPause}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-semibold hover:bg-cyan-500/30 transition-all cursor-pointer"
+              >
+                <Icon name={audioPlaybackPaused ? 'Play' : 'Pause'} size={13} />
+                <span>{audioPlaybackPaused ? 'Resume' : 'Pause'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStopSpeaking}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold hover:bg-amber-500/30 transition-all cursor-pointer"
+              >
+                <Icon name="Square" size={12} />
+                <span>Stop</span>
+              </button>
+            </>
           ) : (
             <button
+              type="button"
               onClick={handleVocalBriefing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md shadow-cyan-900/30 transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md shadow-cyan-900/30 transition-all cursor-pointer"
             >
               <Icon name="Volume2" size={14} />
-              <span>Executive Briefing</span>
+              <span>{voicePaused ? 'Run Briefing (Text)' : 'Executive Briefing'}</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Maya Speech Bubble */}
-      <div className="p-3 rounded-xl bg-[#0d1629]/80 border border-cyan-500/20 mb-3 flex items-start gap-2.5">
-        <Icon name="Sparkles" size={16} className="text-cyan-400 shrink-0 mt-0.5" />
-        <p className="text-xs text-slate-200 leading-relaxed font-sans italic">
-          "{lastMessage}"
-        </p>
+      <div className="p-3 rounded-xl bg-[#0d1629]/80 border border-cyan-500/20 mb-3 flex items-start justify-between gap-2.5">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <Icon name="Sparkles" size={16} className="text-cyan-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-slate-200 leading-relaxed font-sans italic">
+            {textPaused ? 'Text paused — click "Text Paused" above to resume reading replies.' : `"${lastMessage}"`}
+          </p>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 mb-3 text-xs border-b border-slate-800 pb-2">
         <button
           onClick={() => setActiveTab('briefing')}
-          className={`px-3 py-1 rounded-md font-semibold transition-all ${activeTab === 'briefing' ? 'bg-cyan-500 text-black shadow' : 'text-slate-400 hover:text-white'}`}
+          className={`px-3 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+            activeTab === 'briefing' ? 'bg-cyan-500 text-black shadow' : 'text-slate-400 hover:text-white'
+          }`}
         >
           Fleet Telemetry
         </button>
         <button
           onClick={() => setActiveTab('commands')}
-          className={`px-3 py-1 rounded-md font-semibold transition-all ${activeTab === 'commands' ? 'bg-cyan-500 text-black shadow' : 'text-slate-400 hover:text-white'}`}
+          className={`px-3 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+            activeTab === 'commands' ? 'bg-cyan-500 text-black shadow' : 'text-slate-400 hover:text-white'
+          }`}
         >
           Vocal Directives
         </button>
@@ -199,7 +296,7 @@ export default function MayaExecutiveAvatar({
                   // Backend offline; local UI vertical selection still applied
                 }
               }}
-              className="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 hover:border-cyan-500/40 hover:bg-[#0c1527] transition-all text-left flex items-start justify-between group"
+              className="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 hover:border-cyan-500/40 hover:bg-[#0c1527] transition-all text-left flex items-start justify-between group cursor-pointer"
             >
               <div>
                 <span className="text-[10px] font-mono text-cyan-400 block">{action.app}</span>

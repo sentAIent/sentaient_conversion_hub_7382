@@ -546,9 +546,15 @@ export default function PyramidComplianceAndEnterpriseSuite({
           role="dialog"
           aria-modal="true"
           aria-labelledby="ai-consent-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowConsentModal(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
         >
-          <div className="bg-[#0e1422] border border-cyan-500/40 rounded-2xl max-w-md w-full p-6 space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0e1422] border border-cyan-500/40 rounded-2xl max-w-md w-full p-6 space-y-4"
+          >
             <h4 id="ai-consent-title" className="text-base font-bold text-white">
               Third-Party AI Data Processing Disclosure
             </h4>

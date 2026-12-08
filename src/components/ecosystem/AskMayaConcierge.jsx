@@ -1,96 +1,208 @@
-import React, { useState } from 'react';
-import { Sparkles, Send, Mic, X, Compass, ArrowRight, KeyRound } from 'lucide-react';
-import { ECOSYSTEM_APPS, ROLE_STACKS, navigateToWorldByApp } from '../../services/ecosystemBridge';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Sparkles,
+  Send,
+  Mic,
+  MicOff,
+  PhoneCall,
+  PhoneOff,
+  Camera,
+  CameraOff,
+  Paperclip,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  Brain,
+  BookOpen,
+  AudioLines,
+  Palette,
+  Play,
+  Square,
+  MessageSquareOff,
+  Copy,
+  Check,
+  Eye,
+  RotateCcw,
+  Upload,
+  Maximize2,
+  Minimize2,
+  X,
+  Compass,
+  ArrowRight,
+  KeyRound,
+  Trash2,
+  ExternalLink,
+  Layers,
+  Globe,
+  Calendar,
+  Activity,
+  AlertCircle,
+} from 'lucide-react';
+import { notify } from '../../utils/notify';
+import {
+  navigateToWorldByApp,
+  controlUniverseTour,
+  findEcosystemApp,
+  orchestrateMultiAppGoal,
+} from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
+import MayaAvatarStage from './MayaAvatarStage';
+import { MayaMediaControlsBar, MayaMediaControlsDrawer } from './MayaMediaControlsPanel';
+import MayaThemePickerPanel from './MayaThemePickerPanel';
+import MayaPersonalityPanel from './MayaPersonalityPanel';
+import {
+  PERSONALITY_CHANGE_EVENT,
+  analyzeConversationTurn,
+  buildAvatarProgressBriefing,
+  buildConversationalQuestionPrompt,
+  buildPersonalityContextForAvatar,
+  computePersonalityReport,
+  loadPersonalityEvaluation,
+  recordConversationObservation,
+  savePersonalityEvaluation,
+} from '../../services/mayaPersonalityEvaluation';
+import { useAdaptiveMayaLayout } from '../../hooks/useAdaptiveMayaLayout';
+import {
+  MAYA_AVATAR_PRESETS,
+  getMayaAvatarPreset,
+  MAYA_PERSONAS,
+  MAYA_WORKFLOWS,
+  MAYA_VOICES,
+  MAYA_COLOR_THEMES,
+  RESPONSE_STYLES,
+  CEFR_LEVELS,
+  SUPPORTED_LANGUAGES,
+  MAYA_THEME_EVENT,
+  MAYA_EXPLAIN_APP_EVENT,
+  FEATURED_EXPLORE_APP_IDS,
+  APP_FEATURE_BRIEFINGS,
+  getAppFeatureBriefing,
+  loadSelectedAvatar,
+  saveSelectedAvatar,
+  loadModalitySettings,
+  saveModalitySettings,
+  loadMayaTheme,
+  saveMayaTheme,
+  resetMayaTheme,
+  hexToRgba,
+  getContrastText,
+  loadMayaMemories,
+  saveMayaMemory,
+  deleteMayaMemory,
+  clearMayaMemories,
+  loadKnowledgeBase,
+  saveKnowledgeEntry,
+  toggleKnowledgeEntry,
+  deleteKnowledgeEntry,
+  resetKnowledgeBase,
+  loadPronunciations,
+  savePronunciationRule,
+  togglePronunciationRule,
+  deletePronunciationRule,
+  resetPronunciations,
+  reconcileMayaActions,
+  sendMayaTurn,
+  transcribeAudioBlob,
+  evaluateBargeIn,
+  captureVisionFrame,
+  sharedMayaVoicePlayer,
+} from '../../services/mayaEngine';
+import {
+  WEBSITE_LIVE_AVATAR_PROVIDERS,
+  loadWebsiteLiveAvatarConfig,
+  saveWebsiteLiveAvatarConfig,
+  requestWebsiteLiveAvatarSession,
+} from '../../services/photorealisticAvatar';
+import {
+  MAYA_SITE_CONFIG_EVENT,
+  loadSentaientSiteConfig,
+  resolveWidgetConfig,
+} from '../../services/mayaWidgetConfig';
+import {
+  executeAdminIntegration,
+  loadAdminWorkspaceMode,
+} from '../../services/mayaAdminIntegrations';
 
-function buildMayaReply(rawInput) {
-  const q = rawInput.trim().toLowerCase();
-
-  // Direct world / app lookup
-  const matchedApp = ECOSYSTEM_APPS.find(
-    (a) => q.includes(a.name.toLowerCase()) || q.includes(a.id)
-  );
-  if (matchedApp) {
-    return {
-      text: `${matchedApp.name} (${matchedApp.category}): ${matchedApp.tagline}. Connected bridges: ${matchedApp.bridges.join(', ')}.`,
-      actions: [
-        { label: `Fly to ${matchedApp.name}`, type: 'fly', appId: matchedApp.id },
-        { label: `Try ${matchedApp.name} Live`, type: 'sandbox', appId: matchedApp.id },
-      ],
-    };
-  }
-
-  if (q.includes('real estate') || q.includes('property') || q.includes('lease') || q.includes('deed')) {
-    const stack = ROLE_STACKS.find((s) => s.id === 'real-estate');
-    return {
-      text: `For Real Estate, use Sphinx (parcel & geospatial recon) bridged with Legal Eagle (deed & lease audits), Liquid (property GAAP), and Maya (24/7 buyer/tenant concierge).`,
-      actions: [
-        { label: 'Fly to Sphinx', type: 'fly', appId: 'sphinx' },
-        { label: 'Open Sphinx Sandbox', type: 'sandbox', appId: 'sphinx' },
-        { label: stack.name, type: 'link', href: '/pricing#stack-builder' },
-      ],
-    };
-  }
-
-  if (q.includes('trade') || q.includes('quant') || q.includes('finance') || q.includes('tax') || q.includes('accounting')) {
-    return {
-      text: `For Finance & Quant, Contango handles algorithmic trading and syncs fills directly into Liquid's GAAP & tax-harvest ledger, while FantasyQuant handles Kelly-criterion modeling.`,
-      actions: [
-        { label: 'Fly to Contango', type: 'fly', appId: 'contango' },
-        { label: 'Try Contango↔Liquid Sync', type: 'sandbox', appId: 'contango' },
-      ],
-    };
-  }
-
-  if (q.includes('stack') || q.includes('price') || q.includes('pricing') || q.includes('buy') || q.includes('recommend')) {
-    return {
-      text: `I can match you with a tailored bundle across Real Estate, Quant Finance, Autonomous Revenue, AI CTO/Security, or Peak Performance — or run a free AI assessment.`,
-      actions: [
-        { label: 'Open AI Stack Builder', type: 'link', href: '/pricing#stack-builder' },
-        { label: 'Free AI Assessment', type: 'link', href: '/free-ai-assessment-portal' },
-      ],
-    };
-  }
-
-  return {
-    text: `I can fly you to any of our 14+ live platforms (try "Take me to Sphinx", "Real estate AI", "Contango", "Legal Eagle", or "Recommend a stack").`,
-    actions: [
-      { label: 'Explore Real Estate (Sphinx)', type: 'fly', appId: 'sphinx' },
-      { label: 'AI Stack Builder', type: 'link', href: '/pricing#stack-builder' },
-    ],
-  };
-}
+const FRAMING_ORDER = ['face', 'portrait', 'full'];
 
 export function PassportModal({ isOpen, onClose }) {
-  const { passport, signInPassport, signOutPassport } = usePassport();
+  const { passport, signInPassport, signOutPassport, setPassportTier } = usePassport();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [formError, setFormError] = useState('');
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    setFormError('');
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    signInPassport({ email, name });
+    const cleanEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setFormError('Please enter a valid email address to activate your Passport.');
+      return;
+    }
+    setFormError('');
+    signInPassport({ email: cleanEmail, name });
+    notify({
+      title: 'Universal Passport Activated',
+      message: `Shared wallet & session linked to ${cleanEmail} (500 CR ready).`,
+      tone: 'success',
+    });
     setEmail('');
     setName('');
   };
 
-  return (
-    <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-      <div className="w-full max-w-md rounded-2xl bg-[#070d1b] border border-white/15 shadow-2xl text-white p-5 space-y-4">
+  return createPortal(
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-fadeIn"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="universal-passport-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background:
+            'linear-gradient(155deg, rgba(11, 21, 44, 0.97) 0%, rgba(7, 13, 29, 0.98) 55%, rgba(4, 7, 18, 0.99) 100%)',
+        }}
+        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-white/15 shadow-[0_32px_90px_-16px_rgba(0,0,0,0.88),0_0_50px_rgba(52,211,153,0.16),inset_0_1px_0_rgba(255,255,255,0.16)] text-white p-5 space-y-4"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-emerald-400/70 to-transparent"
+        />
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-base font-bold">sentAIent Universal Passport</h3>
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center">
+              <KeyRound className="w-4 h-4 text-emerald-400" />
+            </div>
+            <h3 id="universal-passport-title" className="text-base font-bold tracking-tight">sentAIent Universal Passport</h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg bg-white/5 hover:bg-white/15 cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Universal Passport"
+            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/25 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-between">
           <div>
             <div className="text-[10px] font-mono uppercase text-emerald-300">{passport.tier}</div>
             <div className="text-sm font-bold text-white">
@@ -103,29 +215,72 @@ export function PassportModal({ isOpen, onClose }) {
           </div>
         </div>
 
+        <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
+          <div className="text-[10px] font-mono uppercase text-cyan-300">
+            Access Mode (Institutional &amp; Admin unlock 14-App Orchestrator)
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {['Explorer', 'Institutional', 'Admin'].map((tierOption) => (
+              <button
+                key={tierOption}
+                type="button"
+                onClick={() => {
+                  setPassportTier?.(tierOption);
+                  notify({
+                    title: 'Access Mode Updated',
+                    message: `Active Passport tier switched to ${tierOption}.`,
+                    tone: 'info',
+                    duration: 2800,
+                  });
+                }}
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                  passport.tier === tierOption
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-[0_0_14px_rgba(34,211,238,0.35)]'
+                    : 'bg-white/5 text-slate-300 border-white/10 hover:border-cyan-400/40'
+                }`}
+              >
+                {tierOption}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {!passport.isAuthenticated ? (
-          <form onSubmit={handleSubmit} className="space-y-2.5">
-            <p className="text-xs text-slate-300">
-              Activate one Passport to carry credits & session tokens across Matrix, Legal Eagle, Sphinx, Contango, Liquid, and Maya (+250 bonus CR).
+          <form noValidate onSubmit={handleSubmit} className="space-y-2.5">
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Activate one Passport to carry credits &amp; session tokens across sentAIent&apos;s diverse ecosystem of software applications (+250 bonus CR).
             </p>
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs text-rose-200 backdrop-blur-md"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name (optional)"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-950/75 border border-white/15 text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400/70 transition-colors"
             />
             <input
               type="email"
-              required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (formError) setFormError('');
+              }}
               placeholder="you@company.com"
-              className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
+              className={`w-full px-3 py-2 rounded-xl bg-slate-950/75 border text-xs text-white placeholder-slate-500 outline-none transition-colors ${
+                formError ? 'border-rose-400/60 focus:border-rose-400' : 'border-white/15 focus:border-emerald-400/70'
+              }`}
             />
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 font-bold text-xs tracking-wide shadow-[0_8px_24px_rgba(52,211,153,0.28)] transition-all active:scale-[0.99] cursor-pointer"
             >
               ACTIVATE UNIVERSAL PASSPORT
             </button>
@@ -143,149 +298,2969 @@ export function PassportModal({ isOpen, onClose }) {
               </div>
             )}
             <button
-              onClick={signOutPassport}
-              className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
+              type="button"
+              onClick={() => {
+                signOutPassport();
+                notify({
+                  title: 'Passport Signed Out',
+                  message: 'Your local session has returned to Guest Explorer mode.',
+                  tone: 'info',
+                  duration: 3000,
+                });
+              }}
+              className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             >
               Sign Out Passport
             </button>
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
-export default function AskMayaConcierge({ isOpen, onClose, onOpenSandbox }) {
+export function MayaLauncherButton({ isOpen, onClick, className = '' }) {
+  const [theme, setTheme] = useState(() => loadMayaTheme());
+
+  useEffect(() => {
+    const syncTheme = (ev) => {
+      setTheme(ev?.detail || loadMayaTheme());
+    };
+    window.addEventListener(MAYA_THEME_EVENT, syncTheme);
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      window.removeEventListener(MAYA_THEME_EVENT, syncTheme);
+      window.removeEventListener('storage', syncTheme);
+    };
+  }, []);
+
+  if (isOpen) return null;
+
+  const isLight = Boolean(theme?.isLight);
+  const positionClass =
+    className || 'fixed bottom-3 right-3 sm:bottom-6 sm:right-6 max-w-[calc(100vw-24px)] z-[95]';
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Ask Maya sentAIent 4D AI Concierge"
+      style={{
+        background: isLight
+          ? `linear-gradient(135deg, ${theme.surface}, ${theme.stageTop || '#e2e8f0'})`
+          : `linear-gradient(135deg, ${theme.surface}, ${theme.stageTop || '#131d42'})`,
+        borderColor: hexToRgba(theme.accent, 0.7),
+        boxShadow: `0 8px 32px ${hexToRgba(theme.accent, 0.3)}, 0 4px 16px ${hexToRgba(theme.primary, 0.35)}`,
+        color: isLight ? '#0f172a' : '#ffffff',
+      }}
+      className={`${positionClass} group flex items-center gap-2.5 pl-2 pr-3.5 sm:pr-4 py-1.5 sm:py-2 rounded-full border backdrop-blur-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer`}
+    >
+      <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
+        <div
+          style={{ borderColor: hexToRgba(theme.accent, 0.75) }}
+          className="w-full h-full rounded-full overflow-hidden border bg-indigo-950/90 shadow-inner flex items-center justify-center p-[3.5px]"
+        >
+          <img
+            src="/maya_logo_final.png"
+            alt="Maya AI"
+            className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+          />
+        </div>
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D8B4FE] opacity-75" />
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D8B4FE] border border-[#0b132b] shadow-[0_0_8px_#D8B4FE]" />
+        </span>
+      </div>
+      <div className="text-left leading-tight">
+        <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-tight">
+          <span>Ask Maya</span>
+          <Sparkles className="w-3.5 h-3.5" style={{ color: theme.accent }} />
+        </div>
+        <div
+          style={{ color: isLight ? theme.primary : hexToRgba(theme.accent, 0.9) }}
+          className="hidden sm:block text-[10px] font-mono"
+        >
+          sentAIent 4D • Voice
+        </div>
+      </div>
+    </button>
+  );
+}
+
+export default function AskMayaConcierge({
+  isOpen,
+  onClose,
+  onOpenSandbox,
+  onOpenDirectory = null,
+  onOpenPassport = null,
+  pendingAppBriefing = null,
+  onConsumedAppBriefing = null,
+  embedded = false,
+  siteConfig = null,
+}) {
+  const { passport, setPassportTier, isInstitutionalOrAdmin } = usePassport();
+
+  // Resolved site & feature capability flags (sentAIent default vs. live admin override vs. external client embed)
+  const [storedSiteConfig, setStoredSiteConfig] = useState(() => loadSentaientSiteConfig());
+
+  useEffect(() => {
+    if (siteConfig || embedded) return undefined;
+    const syncSiteConfig = (ev) => {
+      setStoredSiteConfig(ev?.detail || loadSentaientSiteConfig());
+    };
+    window.addEventListener(MAYA_SITE_CONFIG_EVENT, syncSiteConfig);
+    window.addEventListener('storage', syncSiteConfig);
+    return () => {
+      window.removeEventListener(MAYA_SITE_CONFIG_EVENT, syncSiteConfig);
+      window.removeEventListener('storage', syncSiteConfig);
+    };
+  }, [siteConfig, embedded]);
+
+  const effectiveConfig = resolveWidgetConfig(siteConfig || storedSiteConfig, {
+    isExternalClient: siteConfig?.isExternalClient ?? embedded,
+  });
+  const features = effectiveConfig.features;
+  const isExternalClient = Boolean(effectiveConfig.isExternalClient);
+
+  // Core chat & multimodal state
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState([
+  const [showAllExploreApps, setShowAllExploreApps] = useState(false);
+  const [messages, setMessages] = useState(() => [
     {
       role: 'maya',
-      text: 'Hi, I am Maya. Ask me about any of our 14+ platforms, real estate intelligence (Sphinx), quant trading (Contango↔Liquid), or say "take me to..." to fly there.',
-      actions: [
-        { label: 'Real Estate AI (Sphinx)', type: 'fly', appId: 'sphinx' },
-        { label: 'Recommend a Stack', type: 'link', href: '/pricing#stack-builder' },
-      ],
+      text: effectiveConfig.welcomeGreeting,
+      actions: [],
     },
   ]);
+  const [isThinking, setIsThinking] = useState(false);
+  const [attachments, setAttachments] = useState([]);
+
+  // Agentic & Avatar controls
+  const [avatarUrl, setAvatarUrl] = useState(() =>
+    siteConfig?.avatarUrl ? effectiveConfig.avatarUrl : loadSelectedAvatar()
+  );
+  const [avatarRenderMode, setAvatarRenderMode] = useState('3d');
+  const [liveAvatarCfg, setLiveAvatarCfg] = useState(() => loadWebsiteLiveAvatarConfig());
+  const [liveSession, setLiveSession] = useState(null);
+  const [framing, setFraming] = useState('face'); // 'face' | 'portrait' | 'full'
+  const [personaId, setPersonaId] = useState(() =>
+    features.languageLearning || !siteConfig?.specializedRole ? 'maya' : 'maya'
+  );
+  const [workflowMode, setWorkflowMode] = useState(() =>
+    features.languageLearning && effectiveConfig.specializedRole === 'language_coach'
+      ? 'language_tutor'
+      : 'concierge'
+  );
+  const [responseStyle, setResponseStyle] = useState('balanced');
+  const [voiceName, setVoiceName] = useState(() => {
+    const p = siteConfig?.avatarUrl ? getMayaAvatarPreset(effectiveConfig.avatarUrl) : null;
+    return p?.defaultVoice || 'Aoede';
+  });
+  const [language, setLanguage] = useState(() => effectiveConfig.language || 'en-US');
+  const [cefrLevel, setCefrLevel] = useState('B1');
+  const [allowBrowserFallback, setAllowBrowserFallback] = useState(false);
+  const [modality, setModality] = useState(() => loadModalitySettings());
+  const { voicePaused, textPaused, textFeedHidden, textScrollPaused, autoPauseOnHidden } = modality;
+  const [theme, setTheme] = useState(() => {
+    const baseTheme = loadMayaTheme();
+    if (isExternalClient && siteConfig?.brandPrimaryColor) {
+      return { ...baseTheme, primary: effectiveConfig.brandPrimaryColor };
+    }
+    return baseTheme;
+  });
+  const [expanded, setExpanded] = useState(embedded);
+
+  // Guard runtime state if feature flags turn off language learning, voice, vision, or memory
+  useEffect(() => {
+    if (!features.languageLearning) {
+      if (workflowMode === 'language_tutor') setWorkflowMode('concierge');
+      if (personaId === 'language_tutor') setPersonaId('maya');
+    }
+  }, [features.languageLearning, workflowMode, personaId]);
+
+  useEffect(() => {
+    if (siteConfig?.avatarUrl) {
+      setAvatarUrl(effectiveConfig.avatarUrl);
+    }
+    if (siteConfig?.brandPrimaryColor) {
+      setTheme((prev) => ({ ...prev, primary: effectiveConfig.brandPrimaryColor }));
+    }
+  }, [siteConfig?.avatarUrl, siteConfig?.brandPrimaryColor, effectiveConfig.avatarUrl, effectiveConfig.brandPrimaryColor]);
+
+  // Audio & Text compute/playback pause runtime states
+  const [audioPlaybackPaused, setAudioPlaybackPaused] = useState(false);
+  const [isSynthesizingVoice, setIsSynthesizingVoice] = useState(false);
+  const [ttsCallsSaved, setTtsCallsSaved] = useState(0);
+  const [queuedMessages, setQueuedMessages] = useState([]);
+  const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
+
+  // Side/Top Management Drawer ('none' | 'media' | 'theme' | 'settings' | 'memories' | 'kb' | 'pronunciation')
+  const [activePanel, setActivePanel] = useState('none');
+  const layout = useAdaptiveMayaLayout({ expanded, hasActivePanel: activePanel !== 'none' });
+
+  // Memory State
+  const [memories, setMemories] = useState(() => loadMayaMemories());
+  const [newMemoryText, setNewMemoryText] = useState('');
+
+  // Personality Evaluation State
+  const [personalityState, setPersonalityState] = useState(() => loadPersonalityEvaluation());
+  useEffect(() => {
+    const syncPersonality = () => setPersonalityState(loadPersonalityEvaluation());
+    window.addEventListener(PERSONALITY_CHANGE_EVENT, syncPersonality);
+    window.addEventListener('storage', syncPersonality);
+    return () => {
+      window.removeEventListener(PERSONALITY_CHANGE_EVENT, syncPersonality);
+      window.removeEventListener('storage', syncPersonality);
+    };
+  }, []);
+  const personalityReport = computePersonalityReport(personalityState);
+
+  // Knowledge Base State
+  const [knowledgeBase, setKnowledgeBase] = useState(() => loadKnowledgeBase());
+  const [kbSearch, setKbSearch] = useState('');
+  const [kbTitle, setKbTitle] = useState('');
+  const [kbCategory, setKbCategory] = useState('Company');
+  const [kbContent, setKbContent] = useState('');
+
+  // Pronunciation Studio State
+  const [pronunciations, setPronunciations] = useState(() => loadPronunciations());
+  const [pronTerm, setPronTerm] = useState('');
+  const [pronSpoken, setPronSpoken] = useState('');
+  const [pronCategory, setPronCategory] = useState('Company');
+  const [pronTestSentence, setPronTestSentence] = useState('Welcome to sentAIent.com — ask Maya about Sphinx.');
+
+  // Avatar & Voice runtime state
+  const [emotion, setEmotion] = useState('happy');
+  const [gesture, setGesture] = useState('wave');
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [audioAnalyser, setAudioAnalyser] = useState(null);
+  const [engineBadge, setEngineBadge] = useState(() =>
+    loadModalitySettings().textPaused ? 'TEXT PAUSED • 0 AI COMPUTE' : 'GEMINI 3 FLASH'
+  );
+  const [voiceBadge, setVoiceBadge] = useState(() =>
+    loadModalitySettings().voicePaused ? 'AUDIO PAUSED • TEXT ONLY' : 'NEURAL VOICE'
+  );
+
+  // Recording / Full-duplex / Live Vision state
+  const [isListening, setIsListening] = useState(false);
+  const [duplexActive, setDuplexActive] = useState(false);
+  const [visionActive, setVisionActive] = useState(false);
+
+  const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const kbFileInputRef = useRef(null);
+  const visionVideoRef = useRef(null);
+  const visionStreamRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const duplexMicStreamRef = useRef(null);
+  const duplexAudioCtxRef = useRef(null);
+  const duplexAnalyserRef = useRef(null);
+  const activeTurnAbortRef = useRef(null);
+  const preserveVoiceOnCloseRef = useRef(false);
+  const executeActionRef = useRef(null);
+
+  const updateModality = (patch) => {
+    setModality((prev) => saveModalitySettings({ ...prev, ...patch }));
+  };
+
+  useEffect(() => {
+    if (textScrollPaused || textFeedHidden) return;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isThinking, textScrollPaused, textFeedHidden]);
+
+  useEffect(() => {
+    if (!autoPauseOnHidden || typeof document === 'undefined') return undefined;
+    const onVisibility = () => {
+      if (document.hidden && isSpeaking && !audioPlaybackPaused) {
+        sharedMayaVoicePlayer.pausePlayback();
+        setAudioPlaybackPaused(true);
+        setVoiceBadge('PLAYBACK PAUSED');
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [autoPauseOnHidden, isSpeaking, audioPlaybackPaused]);
+
+  const stopAllHardware = ({ keepVoice = false } = {}) => {
+    if (activeTurnAbortRef.current) {
+      try {
+        activeTurnAbortRef.current.abort('closed');
+      } catch {
+        // ignore
+      }
+      activeTurnAbortRef.current = null;
+    }
+    setIsThinking(false);
+    if (!keepVoice) {
+      sharedMayaVoicePlayer.stop();
+      setIsSpeaking(false);
+      setAudioPlaybackPaused(false);
+      setIsSynthesizingVoice(false);
+      setAudioAnalyser(null);
+    }
+
+    try {
+      recognitionRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
+    mediaRecorderRef.current = null;
+    setIsListening(false);
+
+    try {
+      duplexMicStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+    } catch {
+      // ignore
+    }
+    duplexMicStreamRef.current = null;
+    duplexAnalyserRef.current = null;
+
+    try {
+      duplexAudioCtxRef.current?.close?.();
+    } catch {
+      // ignore
+    }
+    duplexAudioCtxRef.current = null;
+    setDuplexActive(false);
+
+    try {
+      visionStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+    } catch {
+      // ignore
+    }
+    visionStreamRef.current = null;
+    setVisionActive(false);
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      const keepVoice = preserveVoiceOnCloseRef.current;
+      preserveVoiceOnCloseRef.current = false;
+      stopAllHardware({ keepVoice });
+    }
+    return () => {
+      if (!isOpen) return;
+      const keepVoice = preserveVoiceOnCloseRef.current;
+      preserveVoiceOnCloseRef.current = false;
+      stopAllHardware({ keepVoice });
+    };
+  }, [isOpen]);
+
+  // VAD Barge-in loop during Full-Duplex mode
+  useEffect(() => {
+    if (!duplexActive) return;
+    const id = window.setInterval(() => {
+      const { shouldInterrupt } = evaluateBargeIn({
+        analyser: duplexAnalyserRef.current,
+        isAvatarSpeaking: isSpeaking,
+        threshold: 0.085,
+      });
+      if (shouldInterrupt) {
+        sharedMayaVoicePlayer.stop();
+        setIsSpeaking(false);
+      }
+    }, 180);
+    return () => window.clearInterval(id);
+  }, [duplexActive, isSpeaking]);
+
+  const handleExplainAppRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !pendingAppBriefing) return;
+    handleExplainAppRef.current?.(pendingAppBriefing);
+    onConsumedAppBriefing?.();
+  }, [isOpen, pendingAppBriefing]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onExplain = (ev) => {
+      const id = ev?.detail?.appId;
+      if (id) handleExplainAppRef.current?.(id);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !embedded) onClose?.();
+    };
+    window.addEventListener(MAYA_EXPLAIN_APP_EVENT, onExplain);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener(MAYA_EXPLAIN_APP_EVENT, onExplain);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, embedded, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const sendMessage = (textToSend) => {
-    const clean = (textToSend ?? input).trim();
-    if (!clean) return;
-    analytics.trackIntent('maya_query', { query: clean });
-    const reply = buildMayaReply(clean);
-    setMessages((prev) => [...prev, { role: 'user', text: clean }, { role: 'maya', ...reply }]);
-    setInput('');
+  const togglePanel = (name) => {
+    setActivePanel((prev) => (prev === name ? 'none' : name));
   };
 
-  const startVoice = () => {
+  const handleAvatarChange = (id) => {
+    saveSelectedAvatar(id);
+    setAvatarUrl(id);
+    const preset = getMayaAvatarPreset(id);
+    if (preset?.defaultVoice) {
+      setVoiceName(preset.defaultVoice);
+    }
+  };
+
+  const handleToggleLiveRenderMode = async () => {
+    const nextMode = avatarRenderMode === 'photorealistic' ? '3d' : 'photorealistic';
+    setAvatarRenderMode(nextMode);
+    if (nextMode === 'photorealistic') {
+      const res = await requestWebsiteLiveAvatarSession({
+        provider: liveAvatarCfg.provider,
+        avatarId: avatarUrl,
+        faceId: liveAvatarCfg.faceId,
+        byokApiKey: liveAvatarCfg.byokApiKey,
+      });
+      setLiveSession(res);
+    }
+  };
+
+  const handleCustomDigitalTwinUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const blobUrl = URL.createObjectURL(file);
+      setAvatarUrl(blobUrl);
+      setAvatarRenderMode('3d');
+    } catch {
+      // Ignore object URL creation issues
+    }
+    e.target.value = '';
+  };
+
+  const handleSelectThemePreset = (preset) => {
+    setTheme(saveMayaTheme(preset));
+  };
+
+  const handleUpdateCustomColor = (key, hexValue) => {
+    const patch = { id: 'custom', name: 'Custom', [key]: hexValue };
+    if (key === 'surface') {
+      patch.stageTop = hexValue;
+    }
+    setTheme(saveMayaTheme(patch));
+  };
+
+  const handleResetTheme = () => {
+    setTheme(resetMayaTheme());
+  };
+
+  const handleStopAudioNow = () => {
+    sharedMayaVoicePlayer.stop();
+    setIsSpeaking(false);
+    setAudioPlaybackPaused(false);
+    setIsSynthesizingVoice(false);
+    setVoiceBadge(voicePaused ? 'AUDIO PAUSED • TEXT ONLY' : 'NEURAL VOICE');
+  };
+
+  const handlePausePlayback = async () => {
+    await sharedMayaVoicePlayer.pausePlayback();
+    setAudioPlaybackPaused(true);
+    setVoiceBadge('PLAYBACK PAUSED');
+  };
+
+  const handleResumePlayback = async () => {
+    await sharedMayaVoicePlayer.resumePlayback();
+    setAudioPlaybackPaused(false);
+    setVoiceBadge(`GEMINI TTS (${voiceName.toUpperCase()})`);
+  };
+
+  const handleToggleVoicePaused = () => {
+    const nextPaused = !voicePaused;
+    updateModality({ voicePaused: nextPaused });
+    if (nextPaused) {
+      sharedMayaVoicePlayer.stop();
+      setIsSpeaking(false);
+      setAudioPlaybackPaused(false);
+      setIsSynthesizingVoice(false);
+      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+      if (duplexActive) {
+        toggleDuplexCall();
+      }
+    } else {
+      setVoiceBadge('NEURAL VOICE');
+    }
+  };
+
+  const handleAbortActiveTurn = () => {
+    if (activeTurnAbortRef.current) {
+      try {
+        activeTurnAbortRef.current.abort('user_paused');
+      } catch {
+        // ignore
+      }
+      activeTurnAbortRef.current = null;
+    }
+    setIsThinking(false);
+    setEmotion('neutral');
+    setGesture('idle');
+  };
+
+  const handleToggleTextPaused = () => {
+    const nextPaused = !textPaused;
+    updateModality({ textPaused: nextPaused });
+    if (nextPaused) {
+      handleAbortActiveTurn();
+      setEngineBadge('TEXT PAUSED • 0 AI COMPUTE');
+    } else {
+      setEngineBadge('GEMINI 3 FLASH');
+    }
+  };
+
+  const handleApplyModePreset = (preset) => {
+    if (preset === 'full') {
+      updateModality({ voicePaused: false, textPaused: false, textFeedHidden: false });
+      setVoiceBadge('NEURAL VOICE');
+      setEngineBadge('GEMINI 3 FLASH');
+    } else if (preset === 'text_only') {
+      sharedMayaVoicePlayer.stop();
+      setIsSpeaking(false);
+      setAudioPlaybackPaused(false);
+      setIsSynthesizingVoice(false);
+      if (duplexActive) toggleDuplexCall();
+      updateModality({ voicePaused: true, textPaused: false, textFeedHidden: false });
+      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+      setEngineBadge('GEMINI 3 FLASH');
+    } else if (preset === 'voice_only') {
+      updateModality({ voicePaused: false, textPaused: false, textFeedHidden: true });
+      setVoiceBadge('NEURAL VOICE');
+      setEngineBadge('GEMINI 3 FLASH');
+    } else if (preset === 'standby') {
+      sharedMayaVoicePlayer.stop();
+      setIsSpeaking(false);
+      setAudioPlaybackPaused(false);
+      setIsSynthesizingVoice(false);
+      if (duplexActive) toggleDuplexCall();
+      handleAbortActiveTurn();
+      updateModality({ voicePaused: true, textPaused: true });
+      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+      setEngineBadge('TEXT PAUSED • 0 AI COMPUTE');
+    }
+  };
+
+  const speakText = async (textToSpeak, forceSpeak = false) => {
+    if (!textToSpeak || !features.voice) return;
+    if (voicePaused && !forceSpeak) {
+      setTtsCallsSaved((n) => n + 1);
+      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+      return;
+    }
+    const res = await sharedMayaVoicePlayer.speak(textToSpeak, {
+      voiceName,
+      pronunciations,
+      allowBrowserFallback,
+      forceStudio: forceSpeak,
+      onStatus: (st) => {
+        if (st === 'synthesizing') {
+          setIsSynthesizingVoice(true);
+          setVoiceBadge('GEMINI TTS • GENERATING…');
+        }
+      },
+      onAnalyser: (an) => setAudioAnalyser(an),
+      onStart: ({ voiceSource, analyser }) => {
+        setIsSynthesizingVoice(false);
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(true);
+        if (analyser) setAudioAnalyser(analyser);
+        setVoiceBadge(
+          voiceSource === 'gemini' ? `GEMINI TTS (${voiceName.toUpperCase()})` : 'BROWSER FALLBACK'
+        );
+      },
+      onError: () => {
+        setIsSynthesizingVoice(false);
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(false);
+        setVoiceBadge('VOICE BUSY • RETRY');
+      },
+      onEnd: () => {
+        setIsSynthesizingVoice(false);
+        setAudioPlaybackPaused(false);
+        setIsSpeaking(false);
+      },
+    });
+    if (res?.voiceSource === 'browser') {
+      setVoiceBadge('BROWSER FALLBACK');
+    } else if (res?.voiceSource === 'unavailable') {
+      setIsSynthesizingVoice(false);
+      setAudioPlaybackPaused(false);
+      setIsSpeaking(false);
+      setVoiceBadge('VOICE BUSY • RETRY');
+    }
+  };
+
+  const handleExplainApp = (appId) => {
+    const briefing = getAppFeatureBriefing(appId);
+    setActivePanel('none');
+    setEmotion('happy');
+    setGesture('nod');
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'maya',
+        text: briefing.text,
+        actions: briefing.actions,
+      },
+    ]);
+    speakText(briefing.spokenText);
+  };
+  handleExplainAppRef.current = handleExplainApp;
+
+  const handleAvatarSharePersonalityProgress = (focusCategoryId) => {
+    const latest = loadPersonalityEvaluation();
+    const briefing = buildAvatarProgressBriefing(latest, { focusCategoryId });
+    setActivePanel('none');
+    setEmotion('happy');
+    setGesture('nod');
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'maya',
+        text: briefing.text,
+        actions: briefing.actions,
+      },
+    ]);
+    speakText(briefing.spokenText);
+  };
+
+  const handleAvatarAskPersonalityQuestion = (categoryId) => {
+    const latest = loadPersonalityEvaluation();
+    const promptRes = buildConversationalQuestionPrompt(latest, categoryId);
+    const saved = savePersonalityEvaluation(promptRes.nextState);
+    setPersonalityState(saved);
+    setActivePanel('none');
+    setEmotion('happy');
+    setGesture('nod');
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'maya',
+        text: promptRes.text,
+        actions: [{ type: 'ui_panel', panel: 'personality', label: 'Open Category Quiz Cards' }],
+      },
+    ]);
+    speakText(promptRes.spokenText);
+  };
+
+  const executeAction = (act, { fromAuto = false } = {}) => {
+    if (!act) return;
+    if (act.type === 'explain_app') {
+      handleExplainApp(act.appId);
+    } else if (act.type === 'fly') {
+      preserveVoiceOnCloseRef.current = true;
+      navigateToWorldByApp(act.appId);
+      onClose();
+    } else if (act.type === 'hub') {
+      preserveVoiceOnCloseRef.current = true;
+      navigateToWorldByApp('hub');
+      onClose();
+    } else if (act.type === 'tour') {
+      const tourAction = act.tourAction || 'start';
+      if (tourAction !== 'stop') {
+        preserveVoiceOnCloseRef.current = true;
+      }
+      controlUniverseTour(tourAction, act.appId);
+      if (tourAction !== 'stop') {
+        onClose();
+      }
+    } else if (act.type === 'sandbox') {
+      preserveVoiceOnCloseRef.current = true;
+      onClose();
+      if (typeof onOpenSandbox === 'function') {
+        onOpenSandbox(act.appId);
+      } else if (typeof window !== 'undefined' && typeof window._openEcosystemSandbox === 'function') {
+        window._openEcosystemSandbox(act.appId);
+      }
+    } else if (act.type === 'open_app') {
+      const targetApp = findEcosystemApp(act.appId);
+      if (targetApp?.appUrl && typeof window !== 'undefined') {
+        const opened = window.open(targetApp.appUrl, '_blank', 'noopener,noreferrer');
+        if (!opened && !fromAuto) {
+          window.location.assign(targetApp.appUrl);
+        }
+      }
+    } else if (act.type === 'link') {
+      if (act.href && typeof window !== 'undefined') {
+        window.location.assign(act.href);
+      }
+    } else if (act.type === 'ui_panel') {
+      if (act.panel === 'directory') {
+        preserveVoiceOnCloseRef.current = true;
+        if (typeof onOpenDirectory === 'function') {
+          onOpenDirectory();
+        } else if (typeof window !== 'undefined' && typeof window._openEcosystemDirectory === 'function') {
+          window._openEcosystemDirectory();
+        }
+        onClose();
+      } else if (act.panel === 'passport') {
+        if (typeof onOpenPassport === 'function') {
+          preserveVoiceOnCloseRef.current = true;
+          onOpenPassport();
+          onClose();
+        }
+      } else if (['theme', 'media', 'settings', 'memories', 'kb', 'pronunciation', 'personality'].includes(act.panel)) {
+        setActivePanel(act.panel);
+      }
+    } else if (act.type === 'personality_brief') {
+      handleAvatarSharePersonalityProgress(act.categoryId);
+    } else if (act.type === 'personality_ask_question') {
+      handleAvatarAskPersonalityQuestion(act.categoryId);
+    } else if (act.type === 'orchestrate_apps' || act.type === 'digital_admin') {
+      const goalText = act.goal || act.directive || 'Execute cohesive multi-app task';
+      const explicitIds = act.appIds || act.targetApps;
+      (async () => {
+        const res = await orchestrateMultiAppGoal({
+          goal: goalText,
+          appIds: explicitIds,
+          userTier: passport?.tier || 'Explorer',
+          isAdmin: String(passport?.tier || '').toLowerCase() === 'admin',
+          context: typeof window !== 'undefined' ? `Route: ${window.location.pathname}` : undefined,
+        });
+        const receiptActions = Array.isArray(res.appsUsed)
+          ? res.appsUsed.map((id) => {
+              const app = findEcosystemApp(id);
+              return {
+                type: 'open_app',
+                appId: id,
+                label: `Open ${app?.name || id}`,
+              };
+            })
+          : [];
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'maya',
+            text: res.cohesiveBriefing,
+            orchestration: res,
+            actions: receiptActions,
+          },
+        ]);
+      })();
+    } else if (act.type === 'admin_integration') {
+      (async () => {
+        const res = await executeAdminIntegration({
+          connectorId: act.connectorId,
+          operation: act.operation,
+          workspaceMode: act.workspaceMode || loadAdminWorkspaceMode(),
+          approved: Boolean(act.approved) && !fromAuto,
+          params: act.params || {},
+        });
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'maya',
+            text: res.summary,
+            integrationReceipt: {
+              ...res,
+              originalParams: act.params || {},
+            },
+            actions: [],
+          },
+        ]);
+      })();
+    } else if (act.type === 'ui_setting' && act.settings) {
+      const s = act.settings;
+      if (s.avatarId) {
+        const presetAvatar = MAYA_AVATAR_PRESETS.find(
+          (a) => a.id === s.avatarId || a.name.toLowerCase().includes(String(s.avatarId).toLowerCase())
+        );
+        handleAvatarChange(presetAvatar ? presetAvatar.id : s.avatarId);
+      }
+      if (s.personaId && MAYA_PERSONAS.some((p) => p.id === s.personaId)) {
+        setPersonaId(s.personaId);
+      }
+      if (s.workflowMode && MAYA_WORKFLOWS.some((w) => w.id === s.workflowMode)) {
+        setWorkflowMode(s.workflowMode);
+      }
+      if (s.themeId) {
+        const presetTheme = MAYA_COLOR_THEMES.find(
+          (t) => t.id === s.themeId || t.name.toLowerCase().includes(String(s.themeId).toLowerCase())
+        );
+        if (presetTheme) handleSelectThemePreset(presetTheme);
+      }
+      if (s.language && SUPPORTED_LANGUAGES.some((l) => l.code === s.language)) {
+        setLanguage(s.language);
+      }
+      if (s.framing && FRAMING_ORDER.includes(s.framing)) {
+        setFraming(s.framing);
+      }
+    }
+  };
+  executeActionRef.current = executeAction;
+
+  const sendMessage = async (overrideText, { bypassPauseCheck = false } = {}) => {
+    const clean = (overrideText ?? input).trim();
+    const cameraFrame = visionActive ? captureVisionFrame(visionVideoRef.current, 640) : undefined;
+    if (!clean && !cameraFrame && attachments.length === 0) return;
+
+    const currentAttachments = [...attachments];
+    const userDisplayText = clean || (cameraFrame ? '[Shared Live Vision Frame]' : '[Attached Files]');
+
+    if (textPaused && !bypassPauseCheck) {
+      setQueuedMessages((prev) => [
+        ...prev,
+        { text: userDisplayText, rawText: clean, cameraFrame, attachments: currentAttachments },
+      ]);
+      setInput('');
+      setAttachments([]);
+      setEngineBadge('TEXT PAUSED • 0 AI COMPUTE');
+      return;
+    }
+
+    analytics.trackIntent('maya_query', {
+      query: userDisplayText,
+      personaId,
+      workflowMode,
+      vision: Boolean(cameraFrame),
+    });
+
+    if (activeTurnAbortRef.current) {
+      try {
+        activeTurnAbortRef.current.abort('superseded');
+      } catch {
+        // ignore
+      }
+    }
+    const turnController = new AbortController();
+    activeTurnAbortRef.current = turnController;
+
+    const nextHistory = [...messages, { role: 'user', text: userDisplayText }];
+    setMessages(nextHistory);
+    setInput('');
+    setAttachments([]);
+    setIsThinking(true);
+    setEmotion('thinking');
+    setGesture('thinking');
+
+    const activeKnowledge = isExternalClient
+      ? effectiveConfig.knowledgeBase
+      : knowledgeBase;
+    let nextPersState = loadPersonalityEvaluation();
+    if (features.personalityEvaluation && clean) {
+      const analyzed = analyzeConversationTurn(nextPersState, clean);
+      if (analyzed.nextState !== nextPersState) {
+        nextPersState = savePersonalityEvaluation(analyzed.nextState);
+        setPersonalityState(nextPersState);
+      }
+    }
+    const result = await sendMayaTurn(
+      {
+        message: clean || 'Analyze the visual context cleanly.',
+        history: messages.slice(-10).map((m) => ({ role: m.role, text: m.text })),
+        personaId,
+        workflowMode: !features.languageLearning && workflowMode === 'language_tutor' ? 'concierge' : workflowMode,
+        responseStyle,
+        language: features.translation ? language : 'en-US',
+        cefrLevel: features.languageLearning ? cefrLevel : 'B1',
+        memories: features.memory ? memories : [],
+        personalityContext: features.personalityEvaluation
+          ? buildPersonalityContextForAvatar(nextPersState)
+          : '',
+        knowledgeBase: activeKnowledge,
+        cameraImageUri: features.vision ? cameraFrame : undefined,
+        attachments: features.attachments ? currentAttachments : [],
+        currentPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+        passportCredits: passport?.credits || 250,
+        userTier: isExternalClient ? 'Explorer' : (passport?.tier || 'Explorer'),
+        isAdmin: !isExternalClient && String(passport?.tier || '').toLowerCase() === 'admin',
+        features,
+        siteConfig: isExternalClient
+          ? {
+              isExternalClient: true,
+              siteName: effectiveConfig.siteName,
+              specializedRole: effectiveConfig.specializedRole,
+              roleTitle: effectiveConfig.roleTitle,
+              roleInstructions: effectiveConfig.roleInstructions,
+              calendlyUrl: effectiveConfig.calendlyUrl,
+            }
+          : {
+              isExternalClient: false,
+              siteName: effectiveConfig.siteName,
+            },
+      },
+      { signal: turnController.signal }
+    );
+
+    if (activeTurnAbortRef.current === turnController) {
+      activeTurnAbortRef.current = null;
+    }
+    setIsThinking(false);
+
+    if (result?.cancelled || turnController.signal.aborted) {
+      setEmotion('neutral');
+      setGesture('idle');
+      return;
+    }
+
+    if (result?.mode === 'gemini') {
+      const ms = result.latencyMs ? ` • ${result.latencyMs}ms` : '';
+      setEngineBadge(`${String(result.modelUsed || 'gemini-3-flash').toUpperCase()}${ms}`);
+    } else {
+      setEngineBadge('OFFLINE ROUTER');
+    }
+
+    if (result?.emotion) setEmotion(result.emotion);
+    else setEmotion('happy');
+    if (result?.gesture) setGesture(result.gesture);
+    else setGesture('nod');
+
+    if (Array.isArray(result?.memoryUpdates) && result.memoryUpdates.length > 0) {
+      setMemories(loadMayaMemories());
+    }
+    if (Array.isArray(result?.personalityUpdates) && result.personalityUpdates.length > 0) {
+      let updatedPers = loadPersonalityEvaluation();
+      for (const obs of result.personalityUpdates) {
+        updatedPers = recordConversationObservation(updatedPers, obs);
+      }
+      setPersonalityState(savePersonalityEvaluation(updatedPers));
+    }
+
+    const actions = features.ecosystemOrchestrator
+      ? reconcileMayaActions({
+          reply: result.reply,
+          userMessage: clean,
+          history: messages.slice(-6),
+          actions: Array.isArray(result?.actions) ? result.actions : [],
+        })
+      : Array.isArray(result?.actions)
+      ? result.actions
+      : [];
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: 'maya',
+        text: result.reply,
+        actions,
+      },
+    ]);
+
+    speakText(result.spokenText || result.reply);
+
+    const autoAct = actions.find(
+      (a) =>
+        a.autoExecute &&
+        [
+          'fly',
+          'hub',
+          'tour',
+          'sandbox',
+          'link',
+          'open_app',
+          'ui_panel',
+          'ui_setting',
+          'orchestrate_apps',
+          'digital_admin',
+          'admin_integration',
+        ].includes(a.type)
+    );
+    if (autoAct) {
+      const delayMs = autoAct.type === 'ui_setting' || autoAct.type === 'ui_panel' ? 250 : 750;
+      window.setTimeout(() => {
+        executeActionRef.current?.(autoAct, { fromAuto: true });
+      }, delayMs);
+    }
+  };
+
+  const handleResumeAndFlushQueue = () => {
+    updateModality({ textPaused: false });
+    setEngineBadge('GEMINI 3 FLASH');
+    if (queuedMessages.length === 0) return;
+    const combined = queuedMessages.map((q) => q.text).join('\n\n');
+    setQueuedMessages([]);
+    sendMessage(combined, { bypassPauseCheck: true });
+  };
+
+  const handleCopyMessage = (idx, text) => {
+    try {
+      navigator.clipboard?.writeText?.(text);
+      setCopiedMsgIdx(idx);
+      window.setTimeout(() => {
+        setCopiedMsgIdx((cur) => (cur === idx ? null : cur));
+      }, 1400);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const toggleVision = async () => {
+    if (visionActive) {
+      visionStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+      visionStreamRef.current = null;
+      setVisionActive(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      visionStreamRef.current = stream;
+      setVisionActive(true);
+      window.setTimeout(() => {
+        if (visionVideoRef.current) {
+          visionVideoRef.current.srcObject = stream;
+          visionVideoRef.current.play().catch(() => {});
+        }
+      }, 60);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'maya', text: 'Camera access was declined or unavailable on this device.' },
+      ]);
+    }
+  };
+
+  const toggleSingleMic = async () => {
+    if (isListening) {
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        // ignore
+      }
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+      return;
+    }
+
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) return;
+    if (SpeechRec) {
+      const rec = new SpeechRec();
+      rec.lang = language || 'en-US';
+      rec.interimResults = false;
+      recognitionRef.current = rec;
+      setIsListening(true);
+      rec.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript;
+        setIsListening(false);
+        if (transcript) sendMessage(transcript);
+      };
+      rec.onerror = () => setIsListening(false);
+      rec.onend = () => setIsListening(false);
+      rec.start();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setIsListening(false);
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        try {
+          setIsThinking(true);
+          const transcript = await transcribeAudioBlob(blob, language);
+          setIsThinking(false);
+          if (transcript) sendMessage(transcript);
+        } catch {
+          setIsThinking(false);
+        }
+      };
+      setIsListening(true);
+      recorder.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const toggleDuplexCall = async () => {
+    if (duplexActive) {
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        // ignore
+      }
+      try {
+        duplexMicStreamRef.current?.getTracks?.().forEach((t) => t.stop());
+      } catch {
+        // ignore
+      }
+      try {
+        duplexAudioCtxRef.current?.close?.();
+      } catch {
+        // ignore
+      }
+      setDuplexActive(false);
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      duplexMicStreamRef.current = stream;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      duplexAudioCtxRef.current = ctx;
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      duplexAnalyserRef.current = analyser;
+    } catch {
+      // Continue with SpeechRecognition
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setDuplexActive(false);
+      toggleSingleMic();
+      return;
+    }
+
     const rec = new SpeechRec();
-    rec.lang = 'en-US';
-    rec.onresult = (e) => {
-      const transcript = e.results?.[0]?.[0]?.transcript;
-      if (transcript) sendMessage(transcript);
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.lang = language || 'en-US';
+    recognitionRef.current = rec;
+    setDuplexActive(true);
+    setIsListening(true);
+
+    rec.onresult = (ev) => {
+      const last = ev.results?.[ev.results.length - 1];
+      const transcript = last?.[0]?.transcript?.trim();
+      if (!transcript) return;
+      sharedMayaVoicePlayer.stop();
+      setIsSpeaking(false);
+      sendMessage(transcript);
+    };
+    rec.onend = () => {
+      if (recognitionRef.current === rec) {
+        try {
+          rec.start();
+        } catch {
+          setDuplexActive(false);
+          setIsListening(false);
+        }
+      }
     };
     rec.start();
   };
 
-  const hasSpeech = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const handleFileAttach = (e) => {
+    const files = Array.from(e.target.files || []).slice(0, 3);
+    files.forEach((file) => {
+      if (file.size > 4 * 1024 * 1024) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAttachments((prev) => [
+          ...prev.slice(-2),
+          { name: file.name, mimeType: file.type || 'application/octet-stream', dataUri: String(reader.result) },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const handleKnowledgeFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || file.size > 512 * 1024) {
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '').trim();
+      if (text) {
+        setKnowledgeBase(
+          saveKnowledgeEntry({
+            title: file.name.replace(/\.[^.]+$/, ''),
+            category: 'Document',
+            content: text.slice(0, 4000),
+            enabled: true,
+          })
+        );
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const cycleFraming = () => {
+    setFraming((prev) => FRAMING_ORDER[(FRAMING_ORDER.indexOf(prev) + 1) % FRAMING_ORDER.length]);
+  };
+
+  const visibleWorkflows = MAYA_WORKFLOWS.filter(
+    (wf) => features.languageLearning || wf.id !== 'language_tutor'
+  );
+  const visiblePersonas = MAYA_PERSONAS.filter(
+    (p) => features.languageLearning || p.id !== 'language_tutor'
+  );
+  const activePersona = visiblePersonas.find((p) => p.id === personaId) || visiblePersonas[0] || MAYA_PERSONAS[0];
+  const lastMayaReply = [...messages].reverse().find((m) => m.role === 'maya' && m.text)?.text || '';
+  const filteredKb = knowledgeBase.filter((k) => {
+    const q = kbSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      k.title.toLowerCase().includes(q) ||
+      k.category.toLowerCase().includes(q) ||
+      k.content.toLowerCase().includes(q)
+    );
+  });
+
+  const isLightTheme = Boolean(theme?.isLight);
+  const activeNavBtnStyle = { backgroundColor: theme.primary, color: getContrastText(theme.primary) };
+  const inactiveNavBtnCls = isLightTheme
+    ? 'bg-slate-900/5 text-slate-700 hover:bg-slate-900/10'
+    : 'bg-white/5 text-slate-300 hover:bg-white/15';
+
+  const handleCloseWidget = () => {
+    onClose?.();
+    if (embedded && typeof window !== 'undefined' && window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'maya:close' }, '*');
+    }
+  };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:justify-start bg-black/60 backdrop-blur-sm p-2 sm:p-5">
-      <div className="w-full sm:w-[390px] max-h-[82dvh] flex flex-col rounded-2xl bg-[#070d1b] border border-indigo-400/35 shadow-2xl text-white overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-indigo-500/10">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-400" />
-            <div>
-              <div className="text-sm font-bold leading-tight">Ask Maya Concierge</div>
-              <div className="text-[10px] text-indigo-300 font-mono">3D NAVIGATION & STACK GUIDE</div>
+    <div
+      onClick={
+        !embedded
+          ? (e) => {
+              if (e.target === e.currentTarget) handleCloseWidget();
+            }
+          : undefined
+      }
+      style={embedded ? { padding: 0 } : { padding: `${layout.outerPadding}px` }}
+      className={
+        embedded
+          ? 'fixed inset-0 z-[120] flex flex-col bg-transparent'
+          : 'fixed inset-0 z-[120] flex items-end justify-center sm:justify-end bg-black/65 backdrop-blur-sm'
+      }
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: embedded ? '100%' : `${layout.modalWidth}px`,
+          height: embedded ? '100%' : `${layout.modalHeight}px`,
+          maxWidth: '100%',
+          maxHeight: '100%',
+          backgroundColor: theme.surface,
+          borderColor: hexToRgba(theme.primary, 0.45),
+          color: isLightTheme ? '#0f172a' : '#ffffff',
+        }}
+        className={`flex flex-col ${embedded ? 'rounded-xl' : 'rounded-2xl'} border shadow-2xl overflow-hidden transition-[width,height] duration-150`}
+      >
+        {/* Top Bar */}
+        <div
+          style={{
+            backgroundColor: hexToRgba(theme.primary, isLightTheme ? 0.1 : 0.14),
+            borderColor: isLightTheme ? 'rgba(15, 23, 42, 0.1)' : 'rgba(255, 255, 255, 0.1)',
+          }}
+          className={`shrink-0 px-3 sm:px-3.5 py-2 border-b flex items-center justify-between gap-2 ${
+            layout.compactHeader ? 'flex-wrap' : ''
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 shrink-0" style={{ color: isLightTheme ? theme.primary : theme.accent }} />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold leading-tight truncate">
+                {isExternalClient ? effectiveConfig.siteName : `${activePersona.name} • sentAIent AI`}
+              </div>
+              <div
+                style={{ color: isLightTheme ? theme.primary : hexToRgba(theme.accent, 0.9) }}
+                className="text-[9px] font-mono truncate"
+              >
+                {isExternalClient
+                  ? `${effectiveConfig.roleTitle}${features.voice ? ` • ${voiceBadge}` : ''}`
+                  : `${engineBadge}${features.voice ? ` • ${voiceBadge}` : ''}`}
+              </div>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 cursor-pointer">
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {isExternalClient && features.leadCapture && effectiveConfig.calendlyUrl && (
+              <a
+                href={effectiveConfig.calendlyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ backgroundColor: theme.primary, color: getContrastText(theme.primary) }}
+                className="px-2 py-1 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 hover:brightness-110 shrink-0"
+              >
+                <Calendar className="w-3 h-3" /> Book Demo
+              </a>
+            )}
+            {!isExternalClient && features.passportTierSwitcher && (
+            <select
+              aria-label="Passport Access Tier"
+              title="Switch Tier (Institutional / Admin unlock Multi-App Execution)"
+              value={
+                ['Explorer', 'Institutional', 'Admin'].includes(passport?.tier)
+                  ? passport.tier
+                  : 'Explorer'
+              }
+              onChange={(e) => setPassportTier?.(e.target.value)}
+              className={`px-1.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer outline-none ${
+                isInstitutionalOrAdmin
+                  ? isLightTheme
+                    ? 'bg-amber-100 text-amber-950 border-amber-500/70 shadow-sm'
+                    : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                  : isLightTheme
+                  ? 'bg-slate-900/5 text-slate-800 border-slate-900/15'
+                  : 'bg-white/5 text-slate-300 border-white/15'
+              }`}
+            >
+              <option value="Explorer" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Explorer
+              </option>
+              <option value="Institutional" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Institutional
+              </option>
+              <option value="Admin" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Admin
+              </option>
+            </select>
+            )}
+            {features.voice && (
+            <button
+              type="button"
+              onClick={handleToggleVoicePaused}
+              title={
+                voicePaused
+                  ? 'Unpause Audio (Enable Gemini Voice)'
+                  : 'Pause Audio (Text-Only, 0 Voice Credits)'
+              }
+              className={`p-1.5 rounded-lg cursor-pointer transition ${
+                voicePaused
+                  ? isLightTheme
+                    ? 'bg-amber-100 text-amber-950 border border-amber-500/70 hover:bg-amber-200/80'
+                    : 'bg-amber-500/25 text-amber-400 border border-amber-400/40'
+                  : isLightTheme
+                  ? 'bg-sky-100 text-sky-900 border border-sky-400/60 hover:bg-sky-200/80'
+                  : 'bg-cyan-500/15 text-cyan-400 hover:bg-cyan-500/25'
+              }`}
+            >
+              {voicePaused ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            )}
+
+            {features.themePicker && (
+            <button
+              type="button"
+              onClick={() => togglePanel('theme')}
+              title="Color Theme & Custom Picker"
+              style={activePanel === 'theme' ? activeNavBtnStyle : undefined}
+              className={`relative p-1.5 rounded-lg cursor-pointer transition ${
+                activePanel === 'theme' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span
+                className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full border border-black/40"
+                style={{ backgroundColor: theme.accent }}
+              />
+            </button>
+            )}
+
+            {features.knowledgeBase && (
+            <button
+              type="button"
+              onClick={() => togglePanel('kb')}
+              title="Knowledge Base Management"
+              style={activePanel === 'kb' ? activeNavBtnStyle : undefined}
+              className={`p-1.5 rounded-lg cursor-pointer transition ${
+                activePanel === 'kb' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+            </button>
+            )}
+
+            {features.pronunciation && (
+            <button
+              type="button"
+              onClick={() => togglePanel('pronunciation')}
+              title="Pronunciation Lexicon (sentAIent, Names & Terms)"
+              style={activePanel === 'pronunciation' ? activeNavBtnStyle : undefined}
+              className={`p-1.5 rounded-lg cursor-pointer transition ${
+                activePanel === 'pronunciation' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <AudioLines className="w-3.5 h-3.5" />
+            </button>
+            )}
+
+            {features.memory && (
+            <button
+              type="button"
+              onClick={() => togglePanel('memories')}
+              title="Companion Memory"
+              style={activePanel === 'memories' ? activeNavBtnStyle : undefined}
+              className={`p-1.5 rounded-lg cursor-pointer transition ${
+                activePanel === 'memories' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <Brain className="w-3.5 h-3.5" />
+            </button>
+            )}
+
+            {features.personalityEvaluation && (
+            <button
+              type="button"
+              onClick={() => togglePanel('personality')}
+              title={`Personality Evaluation & Progress (${personalityReport.answeredQuestions}/${personalityReport.totalQuestions})`}
+              style={activePanel === 'personality' ? activeNavBtnStyle : undefined}
+              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                activePanel === 'personality' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              {personalityReport.overallPercent > 0 && (
+                <span className="text-[9px] font-mono font-bold leading-none">
+                  {personalityReport.overallPercent}%
+                </span>
+              )}
+            </button>
+            )}
+
+            {(features.avatarPicker || features.livePhotorealistic || features.personas || features.translation || features.languageLearning || features.voice) && (
+            <button
+              type="button"
+              onClick={() => togglePanel('settings')}
+              title="Avatar, Personas, Voice & Translation Settings"
+              style={activePanel === 'settings' ? activeNavBtnStyle : undefined}
+              className={`p-1.5 rounded-lg cursor-pointer transition ${
+                activePanel === 'settings' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            </button>
+            )}
+
+            {!embedded && (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              title={expanded ? 'Compact View' : 'Expand Maya Stage'}
+              className={`p-1.5 rounded-lg cursor-pointer ${inactiveNavBtnCls}`}
+            >
+              {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            )}
+
+            <button onClick={handleCloseWidget} aria-label="Close Maya Concierge" className={`p-1.5 rounded-lg cursor-pointer ${inactiveNavBtnCls}`}>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-          {messages.map((m, idx) => (
-            <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-              <div
-                className={`max-w-[88%] px-3 py-2 rounded-xl text-xs leading-relaxed ${
-                  m.role === 'user'
-                    ? 'bg-sky-500 text-slate-950 font-semibold'
-                    : 'bg-white/[0.06] border border-white/10 text-slate-200'
-                }`}
+        {/* Adaptive Body: Split 2-column on wide/landscape screens, Stacked on portrait/compact */}
+        <div className={`flex-1 min-h-0 flex ${layout.useSplitLayout ? 'flex-row' : 'flex-col'} overflow-hidden`}>
+          {/* Embedded 3D VRM Maya Avatar Stage */}
+          {layout.hideStageForTinyHeight ? (
+            <div
+              className={`shrink-0 px-3 py-1.5 border-b flex items-center justify-between gap-2 text-[10px] font-mono ${
+                isLightTheme
+                  ? 'border-slate-200 bg-slate-100 text-slate-800'
+                  : 'border-white/10 bg-black/30 text-cyan-200'
+              }`}
+            >
+              <span>3D Stage paused to fit drawer on compact height</span>
+              <button
+                type="button"
+                onClick={() => setActivePanel('none')}
+                className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 text-white cursor-pointer shrink-0"
               >
-                {m.text}
-              </div>
-              {m.actions && m.actions.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-1.5">
-                  {m.actions.map((act, aIdx) =>
-                    act.type === 'link' ? (
-                      <a
-                        key={aIdx}
-                        href={act.href}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 inline-flex items-center gap-1"
+                Show Chat & 3D
+              </button>
+            </div>
+          ) : (
+            <div
+              style={
+                layout.useSplitLayout
+                  ? { width: `${layout.stageWidth}px` }
+                  : { height: `${layout.stageHeight}px` }
+              }
+              className={`relative shrink-0 overflow-hidden ${
+                layout.useSplitLayout
+                  ? `h-full border-r ${isLightTheme ? 'border-slate-200' : 'border-white/10'}`
+                  : `w-full border-b ${isLightTheme ? 'border-slate-200' : 'border-white/10'}`
+              }`}
+            >
+              {avatarRenderMode === 'photorealistic' ? (() => {
+                const activePreset = getMayaAvatarPreset(avatarUrl);
+                if (liveSession?.mode === 'live_stream' && liveSession.sessionUrl) {
+                  return (
+                    <iframe
+                      src={liveSession.sessionUrl}
+                      title={activePreset?.name || 'Enterprise Live Video Avatar'}
+                      allow="camera; microphone; autoplay; encrypted-media"
+                      className="w-full h-full border-none"
+                    />
+                  );
+                }
+                return (
+                  <div className="w-full h-full bg-gradient-to-b from-slate-900 via-slate-950 to-black flex flex-col items-center justify-center p-4 text-center">
+                    <div
+                      className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full p-0.5 transition-transform duration-150 ${
+                        isSpeaking && !audioPlaybackPaused
+                          ? 'scale-105 bg-gradient-to-tr from-amber-400 to-cyan-400 shadow-[0_0_28px_rgba(251,191,36,0.4)]'
+                          : 'bg-gradient-to-tr from-amber-500/40 to-slate-600'
+                      }`}
+                    >
+                      <div className="w-full h-full rounded-full overflow-hidden bg-slate-950 flex items-center justify-center">
+                        {activePreset?.thumbnailUrl ? (
+                          <img
+                            src={activePreset.thumbnailUrl}
+                            alt={activePreset.name}
+                            className="w-full h-full object-cover object-top"
+                          />
+                        ) : (
+                          <Sparkles className="w-10 h-10 text-amber-300" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-2 text-xs font-bold text-white truncate max-w-[90%]">
+                      {activePreset?.name || 'Maya Executive'}
+                    </div>
+                    <div className="text-[10px] text-amber-300/90 truncate max-w-[90%]">
+                      {liveSession?.message || activePreset?.subtitle}
+                    </div>
+                  </div>
+                );
+              })() : (
+              <MayaAvatarStage
+                avatarUrl={avatarUrl}
+                framing={framing}
+                theme={theme}
+                isSpeaking={isSpeaking && !audioPlaybackPaused}
+                isListening={isListening}
+                isThinking={isThinking}
+                emotion={emotion}
+                onEmotionChange={setEmotion}
+                gesture={gesture}
+                audioAnalyser={audioAnalyser}
+                className="w-full h-full"
+              />
+              )}
+
+              {/* Overlay Controls inside Stage */}
+              <div className="absolute bottom-2 left-2 right-2 flex flex-col gap-1.5 pointer-events-none">
+                {features.avatarPicker && (() => {
+                  const selectedPreset = getMayaAvatarPreset(avatarUrl);
+                  const selectedLabel = selectedPreset?.name || 'Custom 3D Avatar';
+                  return (
+                    <div
+                      title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : selectedLabel}
+                      className="pointer-events-auto relative w-full rounded-lg bg-black/80 hover:bg-black/95 border border-white/25 backdrop-blur-md transition"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className="px-2.5 py-1 flex items-center justify-between gap-2 text-[11px] font-medium leading-snug text-slate-100"
                       >
-                        {act.label} <ArrowRight className="w-3 h-3" />
-                      </a>
-                    ) : (
-                      <button
-                        key={aIdx}
-                        onClick={() => {
-                          if (act.type === 'fly') {
-                            navigateToWorldByApp(act.appId);
-                            onClose();
-                          } else if (act.type === 'sandbox') {
-                            onClose();
-                            onOpenSandbox(act.appId);
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/30 text-[11px] font-semibold text-sky-200 inline-flex items-center gap-1 cursor-pointer"
+                        <span className="whitespace-normal break-words">{selectedLabel}</span>
+                        <span className="text-[10px] text-cyan-300 shrink-0">▾</span>
+                      </div>
+                      <select
+                        value={avatarUrl}
+                        aria-label="Select 3D Avatar Model"
+                        onChange={(e) => handleAvatarChange(e.target.value)}
+                        title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Select 3D Avatar Model'}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-slate-100 text-xs"
                       >
-                        <Compass className="w-3 h-3" /> {act.label}
-                      </button>
-                    )
+                        <optgroup label="Professional & Enterprise Suite" className="bg-[#070d1b] text-amber-300">
+                          {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
+                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                              {av.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
+                          {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional').map((av) => (
+                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                              {av.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center justify-between gap-1">
+                  <div className="pointer-events-auto flex items-center gap-1 flex-wrap">
+                    {features.livePhotorealistic && (
+                    <button
+                      type="button"
+                      onClick={handleToggleLiveRenderMode}
+                      title="Switch between Interactive 3D WebGL and Enterprise Live Portrait / Video"
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-mono backdrop-blur-md cursor-pointer ${
+                        avatarRenderMode === 'photorealistic'
+                          ? 'bg-amber-400 text-slate-950 border-amber-200 font-bold'
+                          : 'bg-black/65 hover:bg-black/85 border-white/15 text-amber-200'
+                      }`}
+                    >
+                      {avatarRenderMode === 'photorealistic' ? 'LIVE PORTRAIT' : '3D / LIVE'}
+                    </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={cycleFraming}
+                      title="Cycle Camera Framing (Face / Portrait / Full)"
+                      className="px-2 py-0.5 rounded-full bg-black/65 hover:bg-black/85 border border-white/15 text-[10px] font-mono text-cyan-200 backdrop-blur-md cursor-pointer"
+                    >
+                      {framing.toUpperCase()}
+                    </button>
+                    <span className="px-2 py-0.5 rounded-full bg-black/65 border border-white/10 text-[10px] font-mono text-emerald-300 backdrop-blur-md">
+                      {voicePaused && textPaused
+                        ? 'STANDBY • PAUSED'
+                        : audioPlaybackPaused
+                        ? 'PAUSED (MID-SPEECH)'
+                        : isThinking
+                        ? 'THINKING…'
+                        : isSpeaking
+                        ? 'SPEAKING'
+                        : voicePaused
+                        ? 'AUDIO PAUSED'
+                        : textPaused
+                        ? 'TEXT PAUSED'
+                        : duplexActive
+                        ? 'DUPLEX LIVE'
+                        : 'READY'}
+                    </span>
+                  </div>
+
+                  {features.studioLink && (
+                  <a
+                    href="/maya/index.html"
+                    className={`pointer-events-auto px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md shrink-0 transition ${
+                      isLightTheme
+                        ? 'bg-indigo-700 hover:bg-indigo-800 border-indigo-800 text-white shadow-md'
+                        : 'bg-indigo-600/80 hover:bg-indigo-500 border-indigo-400/50 text-white shadow-sm'
+                    }`}
+                    title="Open Full Maya 3D Studio"
+                  >
+                    STUDIO <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
                   )}
+                </div>
+              </div>
+
+              {/* Live Camera PIP */}
+              {features.vision && visionActive && (
+                <div className="absolute top-2 right-2 w-20 h-14 rounded-lg overflow-hidden border border-emerald-400/60 shadow-lg bg-black">
+                  <video ref={visionVideoRef} muted playsInline className="w-full h-full object-cover" />
                 </div>
               )}
             </div>
-          ))}
-        </div>
+          )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendMessage();
-          }}
-          className="p-3 border-t border-white/10 flex items-center gap-2 bg-black/30"
+          {/* Right / Bottom Interactive Column */}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            {/* Dedicated Audio & Text Pause / Compute Control Bar */}
+            {features.voice && (
+            <MayaMediaControlsBar
+              voicePaused={voicePaused}
+              textPaused={textPaused}
+              textFeedHidden={textFeedHidden}
+              audioPlaybackPaused={audioPlaybackPaused}
+              isSpeaking={isSpeaking}
+              isSynthesizingVoice={isSynthesizingVoice}
+              isPanelOpen={activePanel === 'media'}
+              isLightTheme={isLightTheme}
+              onToggleVoicePaused={handleToggleVoicePaused}
+              onPausePlayback={handlePausePlayback}
+              onResumePlayback={handleResumePlayback}
+              onStopAudioNow={handleStopAudioNow}
+              onToggleTextPaused={handleToggleTextPaused}
+              onToggleMediaPanel={() => togglePanel('media')}
+            />
+            )}
+
+        {/* Agentic Workflow Pills + Multilingual Translation Switcher */}
+        {(features.workflows || features.translation) && (
+        <div
+          className={`shrink-0 px-3 py-1.5 border-b flex items-center gap-1.5 overflow-x-auto no-scrollbar ${
+            isLightTheme ? 'border-slate-900/10 bg-slate-900/[0.04]' : 'border-white/10 bg-black/25'
+          }`}
         >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder='Try "Take me to Sphinx" or "Real Estate"...'
-            className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 outline-none"
+          {features.workflows && visibleWorkflows.map((wf) => (
+            <button
+              key={wf.id}
+              type="button"
+              onClick={() => setWorkflowMode(wf.id)}
+              title={wf.hint}
+              style={
+                workflowMode === wf.id
+                  ? { backgroundColor: theme.primary, color: getContrastText(theme.primary) }
+                  : undefined
+              }
+              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold whitespace-nowrap cursor-pointer transition ${
+                workflowMode === wf.id
+                  ? 'shadow'
+                  : isLightTheme
+                  ? 'bg-slate-900/5 text-slate-700 hover:bg-slate-900/10'
+                  : 'bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              {wf.label}
+            </button>
+          ))}
+          {features.translation && (
+            <div className={`${features.workflows ? 'ml-auto' : ''} inline-flex items-center gap-1 shrink-0`}>
+              <Globe className={`w-3 h-3 ${isLightTheme ? 'text-indigo-700' : 'text-cyan-300'}`} />
+              <select
+                value={language}
+                aria-label="Conversation & Translation Language"
+                title="Live Multilingual Translation & Voice Language"
+                onChange={(e) => setLanguage(e.target.value)}
+                className={`border rounded-full px-2 py-0.5 text-[10px] font-medium cursor-pointer outline-none ${
+                  isLightTheme
+                    ? 'bg-white border-slate-300 text-slate-900'
+                    : 'bg-black/50 border-white/15 text-cyan-100'
+                }`}
+              >
+                {SUPPORTED_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                    {l.nativeName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+        )}
+
+        {/* Inline 13-Language CEFR Tutor Controls ONLY when languageLearning is explicitly enabled */}
+        {features.languageLearning && workflowMode === 'language_tutor' && (
+          <div
+            className={`shrink-0 px-3 py-1.5 border-b flex items-center gap-2 text-[11px] ${
+              isLightTheme ? 'border-slate-200 bg-indigo-50/90' : 'border-white/10 bg-indigo-950/35'
+            }`}
+          >
+            <span
+              className={`text-[10px] font-mono uppercase shrink-0 font-semibold ${
+                isLightTheme ? 'text-indigo-800' : 'text-cyan-300'
+              }`}
+            >
+              Tutor:
+            </span>
+            <select
+              value={language}
+              aria-label="Tutor Target Language"
+              onChange={(e) => setLanguage(e.target.value)}
+              className={`flex-1 border rounded-md px-2 py-0.5 text-[11px] ${
+                isLightTheme
+                  ? 'bg-white border-slate-300 text-slate-900'
+                  : 'bg-black/50 border-white/15 text-white'
+              }`}
+            >
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={cefrLevel}
+              aria-label="Tutor CEFR Proficiency Level"
+              onChange={(e) => setCefrLevel(e.target.value)}
+              className={`border rounded-md px-2 py-0.5 text-[11px] font-mono ${
+                isLightTheme
+                  ? 'bg-white border-slate-300 text-indigo-800 font-semibold'
+                  : 'bg-black/50 border-white/15 text-cyan-200'
+              }`}
+            >
+              {CEFR_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  CEFR {lvl}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Main Flex Body: Active Management Studio OR Messages Feed */}
+        {activePanel === 'media' ? (
+          <MayaMediaControlsDrawer
+            voicePaused={voicePaused}
+            textPaused={textPaused}
+            textFeedHidden={textFeedHidden}
+            textScrollPaused={textScrollPaused}
+            autoPauseOnHidden={autoPauseOnHidden}
+            audioPlaybackPaused={audioPlaybackPaused}
+            isSpeaking={isSpeaking}
+            isSynthesizingVoice={isSynthesizingVoice}
+            ttsCallsSaved={ttsCallsSaved}
+            queuedCount={queuedMessages.length}
+            hasLastMayaReply={Boolean(lastMayaReply)}
+            singleColumn={layout.singleColDrawer}
+            onApplyModePreset={handleApplyModePreset}
+            onToggleVoicePaused={handleToggleVoicePaused}
+            onPausePlayback={handlePausePlayback}
+            onResumePlayback={handleResumePlayback}
+            onStopAudioNow={handleStopAudioNow}
+            onSpeakLastReply={() => {
+              if (lastMayaReply) speakText(lastMayaReply, true);
+            }}
+            onToggleTextPaused={handleToggleTextPaused}
+            onUpdateModality={updateModality}
+            onResumeAndFlushQueue={handleResumeAndFlushQueue}
+            onClearQueue={() => setQueuedMessages([])}
+            onClose={() => setActivePanel('none')}
           />
-          {hasSpeech && (
+        ) : activePanel === 'theme' ? (
+          <MayaThemePickerPanel
+            theme={theme}
+            singleColumn={layout.singleColDrawer}
+            onSelectPreset={handleSelectThemePreset}
+            onUpdateCustomColor={handleUpdateCustomColor}
+            onResetTheme={handleResetTheme}
+            onClose={() => setActivePanel('none')}
+          />
+        ) : activePanel === 'kb' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[10px] font-mono uppercase text-cyan-300">
+                Knowledge Base ({knowledgeBase.filter((k) => k.enabled).length}/{knowledgeBase.length} Active)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={kbFileInputRef}
+                  type="file"
+                  accept=".txt,.md,.json,.csv"
+                  onChange={handleKnowledgeFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => kbFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+                >
+                  <Upload className="w-3 h-3" /> Import File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setKnowledgeBase(resetKnowledgeBase())}
+                  title="Reset Defaults"
+                  className="text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePanel('none')}
+                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold cursor-pointer"
+                >
+                  <Check className="w-3 h-3" /> Done
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 bg-black/35 p-2 rounded-xl border border-white/10">
+              <div className="flex gap-1.5 flex-wrap sm:flex-nowrap">
+                <input
+                  value={kbTitle}
+                  onChange={(e) => setKbTitle(e.target.value)}
+                  placeholder="Entry title (e.g. Founder Bio, Pricing FAQ)"
+                  className="flex-1 min-w-[140px] bg-black/50 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
+                />
+                <select
+                  value={kbCategory}
+                  onChange={(e) => setKbCategory(e.target.value)}
+                  className="bg-black/50 border border-white/15 rounded-lg px-1.5 py-1 text-[11px] text-white"
+                >
+                  <option value="Company">Company</option>
+                  <option value="People">People</option>
+                  <option value="Product">Product</option>
+                  <option value="FAQ">FAQ</option>
+                </select>
+              </div>
+              <div className="flex gap-1.5">
+                <textarea
+                  rows={2}
+                  value={kbContent}
+                  onChange={(e) => setKbContent(e.target.value)}
+                  placeholder="Exact facts Maya should know & reference..."
+                  className="flex-1 bg-black/50 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white resize-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!kbTitle.trim() || !kbContent.trim()) return;
+                    setKnowledgeBase(
+                      saveKnowledgeEntry({ title: kbTitle, category: kbCategory, content: kbContent, enabled: true })
+                    );
+                    setKbTitle('');
+                    setKbContent('');
+                  }}
+                  className="px-2.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-[11px] font-semibold cursor-pointer self-stretch"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <input
+              value={kbSearch}
+              onChange={(e) => setKbSearch(e.target.value)}
+              placeholder="Filter knowledge entries..."
+              className="w-full bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white"
+            />
+
+            <div className="space-y-1.5">
+              {filteredKb.map((k) => (
+                <div
+                  key={k.id}
+                  className={`p-2 rounded-lg border text-[11px] space-y-1 ${
+                    k.enabled ? 'bg-white/[0.06] border-white/15' : 'bg-white/[0.02] border-white/5 opacity-55'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setKnowledgeBase(toggleKnowledgeEntry(k.id))}
+                      className="text-left font-semibold text-white hover:text-cyan-300 truncate cursor-pointer"
+                    >
+                      <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 mr-1.5">
+                        {k.category}
+                      </span>
+                      {k.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKnowledgeBase(deleteKnowledgeEntry(k.id))}
+                      className="text-slate-400 hover:text-rose-400 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-300 line-clamp-2">{k.content}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : activePanel === 'pronunciation' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[10px] font-mono uppercase text-emerald-300">
+                Pronunciation Lexicon ({pronunciations.filter((p) => p.enabled).length} Active)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPronunciations(resetPronunciations())}
+                  className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> Reset Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePanel('none')}
+                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold cursor-pointer"
+                >
+                  <Check className="w-3 h-3" /> Done
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 bg-black/35 p-2 rounded-xl border border-white/10">
+              <input
+                value={pronTerm}
+                onChange={(e) => setPronTerm(e.target.value)}
+                placeholder="Word / Name (e.g. sentAIent)"
+                className="sm:col-span-4 bg-black/50 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <input
+                value={pronSpoken}
+                onChange={(e) => setPronSpoken(e.target.value)}
+                placeholder="Speak as (e.g. sentient)"
+                className="sm:col-span-4 bg-black/50 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <select
+                value={pronCategory}
+                onChange={(e) => setPronCategory(e.target.value)}
+                className="sm:col-span-2 bg-black/50 border border-white/15 rounded-lg px-1 py-1 text-[10px] text-white"
+              >
+                <option value="Company">Co.</option>
+                <option value="Person">Name</option>
+                <option value="Product">App</option>
+                <option value="Acronym">Acronym</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!pronTerm.trim() || !pronSpoken.trim()) return;
+                  setPronunciations(
+                    savePronunciationRule({
+                      term: pronTerm,
+                      spoken: pronSpoken,
+                      category: pronCategory,
+                      enabled: true,
+                    })
+                  );
+                  setPronTerm('');
+                  setPronSpoken('');
+                }}
+                className="sm:col-span-2 py-1 sm:py-0 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+              >
+                Save
+              </button>
+            </div>
+
+            {/* Live Pronunciation Tester */}
+            <div className="flex gap-1.5 flex-wrap sm:flex-nowrap">
+              <input
+                value={pronTestSentence}
+                onChange={(e) => setPronTestSentence(e.target.value)}
+                placeholder="Test sentence with company or person names..."
+                className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white"
+              />
+              <button
+                type="button"
+                onClick={() => speakText(pronTestSentence, true)}
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/40 text-cyan-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Play className="w-3 h-3" /> Test Voice
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              {pronunciations.map((r) => (
+                <div
+                  key={r.id}
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                    r.enabled ? 'bg-white/5 border-white/10' : 'bg-white/[0.02] border-white/5 opacity-50'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPronunciations(togglePronunciationRule(r.id))}
+                    className="flex items-center gap-1.5 text-left truncate cursor-pointer"
+                  >
+                    <span className="text-[9px] font-mono uppercase px-1 rounded bg-white/10 text-slate-300">
+                      {r.category}
+                    </span>
+                    <span className="font-mono text-white font-semibold">{r.term}</span>
+                    <span className="text-slate-400">→</span>
+                    <span className="text-emerald-300 font-medium">{r.spoken}</span>
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => speakText(r.term, true)}
+                      title={`Test speaking ${r.term}`}
+                      className="p-1 text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                    >
+                      <Play className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPronunciations(deletePronunciationRule(r.id))}
+                      className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : activePanel === 'settings' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase text-cyan-300">
+                Avatar, Persona, Voice & Language Settings
+              </span>
+              <button
+                type="button"
+                onClick={() => setActivePanel('none')}
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold cursor-pointer"
+              >
+                <Check className="w-3 h-3" /> Done
+              </button>
+            </div>
+
+            {features.avatarPicker && (
+            <>
+            <div className="space-y-1 block">
+              <span className="text-[10px] font-mono uppercase text-slate-400">3D Avatar Model</span>
+              {(() => {
+                const selectedPreset = getMayaAvatarPreset(avatarUrl);
+                const fullText = selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Custom 3D Avatar';
+                return (
+                  <div className="relative w-full bg-black/50 hover:bg-black/65 border border-white/15 rounded-lg transition">
+                    <div
+                      aria-hidden="true"
+                      className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs text-white leading-snug"
+                    >
+                      <span className="whitespace-normal break-words">{fullText}</span>
+                      <span className="text-[10px] text-cyan-300 shrink-0">▾</span>
+                    </div>
+                    <select
+                      value={avatarUrl}
+                      aria-label="3D Avatar Model"
+                      onChange={(e) => handleAvatarChange(e.target.value)}
+                      title={fullText}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-xs text-white"
+                    >
+                      <optgroup label="Professional & Enterprise Suite" className="bg-[#070d1b] text-amber-300">
+                        {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
+                          <option key={av.id} value={av.id}>
+                            {av.name} — {av.subtitle}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
+                        {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional').map((av) => (
+                          <option key={av.id} value={av.id}>
+                            {av.name} — {av.subtitle}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Visual Executive Portrait Gallery + Custom Twin Upload */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase text-amber-300">
+                  Enterprise Executive Roster (MIT 3D Business Suits)
+                </span>
+                <label className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-cyan-200 font-semibold cursor-pointer inline-flex items-center gap-1">
+                  <Upload className="w-2.5 h-2.5" />
+                  <span>Load Custom .GLB/.VRM</span>
+                  <input
+                    type="file"
+                    accept=".glb,.vrm"
+                    onChange={handleCustomDigitalTwinUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+                {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => handleAvatarChange(av.id)}
+                    className={`p-2 rounded-lg border text-left transition cursor-pointer flex items-center gap-2 ${
+                      avatarUrl === av.id
+                        ? 'bg-amber-500/20 border-amber-400 text-white'
+                        : 'bg-white/[0.04] border-white/10 hover:border-amber-400/40 text-slate-300'
+                    }`}
+                  >
+                    {av.thumbnailUrl ? (
+                      <img
+                        src={av.thumbnailUrl}
+                        alt={av.name}
+                        className="w-9 h-9 rounded-full object-cover object-top border border-amber-400/50 shrink-0"
+                      />
+                    ) : (
+                      <Sparkles className="w-6 h-6 text-amber-300 shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-bold leading-snug break-words">{av.name}</div>
+                      <div className="text-[9px] text-amber-300/85 leading-snug break-words">{av.enterpriseDomain}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            </>
+            )}
+
+            {/* Enterprise Live Video Streaming Config (Simli / HeyGen / Tavus BYOK) */}
+            {features.livePhotorealistic && (
+            <div className="p-2 rounded-lg bg-white/[0.04] border border-white/10 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase text-amber-300">
+                  Live Photorealistic Video Layer
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleLiveRenderMode}
+                  className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                >
+                  {avatarRenderMode === 'photorealistic' ? 'Switch to 3D' : 'Open Live Stage'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <select
+                  value={liveAvatarCfg.provider}
+                  onChange={(e) => setLiveAvatarCfg(saveWebsiteLiveAvatarConfig({ provider: e.target.value }))}
+                  className="bg-black/50 border border-white/15 rounded px-2 py-1 text-[11px] text-white"
+                >
+                  {WEBSITE_LIVE_AVATAR_PROVIDERS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.latency})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={liveAvatarCfg.faceId}
+                  onChange={(e) => setLiveAvatarCfg(saveWebsiteLiveAvatarConfig({ faceId: e.target.value }))}
+                  placeholder="Face / Replica ID"
+                  className="bg-black/50 border border-white/15 rounded px-2 py-1 text-[11px] text-white"
+                />
+                <input
+                  type="password"
+                  value={liveAvatarCfg.byokApiKey}
+                  onChange={(e) => setLiveAvatarCfg(saveWebsiteLiveAvatarConfig({ byokApiKey: e.target.value }))}
+                  placeholder="Optional BYOK Key"
+                  className="bg-black/50 border border-white/15 rounded px-2 py-1 text-[11px] text-white"
+                />
+              </div>
+            </div>
+            )}
+
+            {(features.personas || features.voice) && (
+            <div className={`grid ${layout.singleColDrawer || !features.personas || !features.voice ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
+              {features.personas && (
+              <label className="space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-400">Persona</span>
+                <select
+                  value={personaId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setPersonaId(id);
+                    const p = visiblePersonas.find((x) => x.id === id);
+                    if (p?.defaultVoice) setVoiceName(p.defaultVoice);
+                  }}
+                  className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
+                >
+                  {visiblePersonas.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {p.role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              )}
+
+              {features.voice && (
+              <label className="space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-400">Gemini Neural Voice</span>
+                <select
+                  value={voiceName}
+                  onChange={(e) => setVoiceName(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
+                >
+                  {MAYA_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label} — {v.tone.split('(')[0].trim()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              )}
+            </div>
+            )}
+
+            <div className={`grid ${layout.singleColDrawer ? 'grid-cols-1' : features.languageLearning && features.translation ? 'grid-cols-3' : features.translation || features.languageLearning ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+              <label className="space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-400">Style</span>
+                <select
+                  value={responseStyle}
+                  onChange={(e) => setResponseStyle(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
+                >
+                  {RESPONSE_STYLES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {features.translation && (
+              <label className="space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-400">Language &amp; Translation (13)</span>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
+                >
+                  {SUPPORTED_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              )}
+
+              {features.languageLearning && (
+              <label className="space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-400">CEFR Level</span>
+                <select
+                  value={cefrLevel}
+                  onChange={(e) => setCefrLevel(e.target.value)}
+                  className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
+                >
+                  {CEFR_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              )}
+            </div>
+
+            {features.voice && (
+            <label className="flex items-center gap-2 pt-0.5 text-[11px] text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allowBrowserFallback}
+                onChange={(e) => setAllowBrowserFallback(e.target.checked)}
+                className="rounded border-white/25 bg-black/50 accent-indigo-500 cursor-pointer"
+              />
+              <span>Allow browser fallback voice if Gemini TTS is unreachable</span>
+            </label>
+            )}
+          </div>
+        ) : activePanel === 'memories' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase text-indigo-300">
+                Long-Term Memory ({memories.length})
+              </span>
+              <div className="flex items-center gap-2">
+                {memories.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setMemories(clearMayaMemories())}
+                    className="text-[10px] text-rose-300 hover:underline cursor-pointer"
+                  >
+                    Clear All
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActivePanel('none')}
+                  className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold cursor-pointer"
+                >
+                  <Check className="w-3 h-3" /> Done
+                </button>
+              </div>
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                value={newMemoryText}
+                onChange={(e) => setNewMemoryText(e.target.value)}
+                placeholder="Teach Maya a fact (e.g. I invest in multifamily real estate)"
+                className="flex-1 min-w-0 bg-black/50 border border-white/15 rounded-lg px-2.5 py-1 text-[11px] text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newMemoryText.trim()) return;
+                  setMemories(saveMayaMemory({ category: 'preference', content: newMemoryText }));
+                  setNewMemoryText('');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-indigo-500 text-white text-[11px] font-semibold cursor-pointer shrink-0"
+              >
+                Save
+              </button>
+            </div>
+            {memories.length === 0 ? (
+              <p className="text-[11px] text-slate-400">
+                Maya automatically saves important context you share here across sessions.
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {memories.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between gap-2 bg-white/5 px-2.5 py-1 rounded-lg text-[11px]"
+                  >
+                    <span className="text-slate-200 truncate">{m.content}</span>
+                    <button
+                      type="button"
+                      onClick={() => setMemories(deleteMayaMemory(m.id))}
+                      className="text-slate-400 hover:text-rose-400 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : activePanel === 'personality' ? (
+          <MayaPersonalityPanel
+            personalityState={personalityState}
+            onStateChange={setPersonalityState}
+            onAvatarShareProgress={handleAvatarSharePersonalityProgress}
+            onAvatarAskNextQuestion={handleAvatarAskPersonalityQuestion}
+            onClose={() => setActivePanel('none')}
+          />
+        ) : textFeedHidden ? (
+          <div
+            className={`flex-1 min-h-[120px] p-4 flex flex-col items-center justify-center text-center gap-2 ${
+              isLightTheme ? 'bg-slate-100' : 'bg-black/20'
+            }`}
+          >
+            <MessageSquareOff
+              className={`w-5 h-5 ${isLightTheme ? 'text-indigo-700' : 'text-indigo-300/70'}`}
+            />
+            <div className={`text-xs font-semibold ${isLightTheme ? 'text-slate-900' : 'text-slate-200'}`}>
+              Text transcript paused &amp; hidden
+            </div>
+            <p className={`text-[11px] max-w-xs ${isLightTheme ? 'text-slate-600' : 'text-slate-400'}`}>
+              Focusing on voice &amp; 3D avatar. {voicePaused ? 'Audio is also paused.' : 'Audio responses remain active.'}
+            </p>
             <button
               type="button"
-              onClick={startVoice}
-              title="Voice Command"
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-300 cursor-pointer"
+              onClick={() => updateModality({ textFeedHidden: false })}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold cursor-pointer ${
+                isLightTheme
+                  ? 'bg-indigo-100 hover:bg-indigo-200 border-indigo-400/60 text-indigo-900'
+                  : 'bg-indigo-500/25 hover:bg-indigo-500/40 border-indigo-400/35 text-indigo-100'
+              }`}
             >
-              <Mic className="w-4 h-4" />
+              <Eye className="w-3.5 h-3.5" /> Show Text Feed
             </button>
-          )}
-          <button
-            type="submit"
-            className="p-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white cursor-pointer"
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-[140px]">
+            {textPaused && (
+              <div
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-[11px] ${
+                  isLightTheme
+                    ? 'bg-rose-100 border-rose-300 text-rose-900'
+                    : 'bg-rose-500/15 border-rose-400/35'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className={`font-semibold ${isLightTheme ? 'text-rose-900' : 'text-rose-200'}`}>
+                    Text AI Paused — 0 AI credits used
+                  </div>
+                  <div className={`text-[10px] ${isLightTheme ? 'text-rose-800' : 'text-rose-200/80'}`}>
+                    {queuedMessages.length > 0
+                      ? `${queuedMessages.length} draft(s) queued locally`
+                      : 'New messages queue locally without LLM compute'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={queuedMessages.length > 0 ? handleResumeAndFlushQueue : handleToggleTextPaused}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px] shrink-0 cursor-pointer"
+                >
+                  {queuedMessages.length > 0 ? `Resume & Send (${queuedMessages.length})` : 'Unpause Text'}
+                </button>
+              </div>
+            )}
+
+            {messages.map((m, idx) => (
+              <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                <div
+                  style={
+                    m.role === 'user'
+                      ? { backgroundColor: theme.userBubble, color: getContrastText(theme.userBubble) }
+                      : isLightTheme
+                      ? { backgroundColor: 'rgba(15, 23, 42, 0.06)', borderColor: 'rgba(15, 23, 42, 0.12)', color: '#0f172a' }
+                      : undefined
+                  }
+                  className={`max-w-[90%] px-3 py-2 rounded-xl text-xs leading-relaxed whitespace-pre-line ${
+                    m.role === 'user'
+                      ? 'font-semibold shadow-sm'
+                      : isLightTheme
+                      ? 'border'
+                      : 'bg-white/[0.06] border border-white/10 text-slate-200'
+                  }`}
+                >
+                  {m.text}
+                </div>
+                {m.role !== 'user' && m.text && (
+                  <div className="flex items-center gap-2 mt-1 pl-1">
+                    {features.voice && (
+                    <button
+                      type="button"
+                      onClick={() => speakText(m.text, true)}
+                      title="Speak this reply now with Gemini Voice"
+                      style={{ color: isLightTheme ? theme.primary : theme.accent }}
+                      className="inline-flex items-center gap-1 text-[10px] hover:opacity-80 cursor-pointer"
+                    >
+                      <Play className="w-2.5 h-2.5" /> Speak
+                    </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(idx, m.text)}
+                      title="Copy text"
+                      className={`inline-flex items-center gap-1 text-[10px] cursor-pointer ${
+                        isLightTheme ? 'text-slate-500 hover:text-slate-900' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {copiedMsgIdx === idx ? <Check className="w-2.5 h-2.5 text-emerald-500" /> : <Copy className="w-2.5 h-2.5" />}
+                      {copiedMsgIdx === idx ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                )}
+                {idx === 0 && !isExternalClient && features.ecosystemOrchestrator && (
+                  <div
+                    className={`mt-2 p-2.5 rounded-xl border space-y-1.5 w-full ${
+                      isLightTheme
+                        ? 'bg-slate-900/[0.04] border-slate-900/12'
+                        : 'bg-white/[0.03] border-white/10'
+                    }`}
+                  >
+                    <div>
+                      <div
+                        style={{ color: isLightTheme ? theme.primary : theme.accent }}
+                        className="text-[10px] font-mono font-bold uppercase tracking-wider"
+                      >
+                        Explore sentAIent&apos;s technology
+                      </div>
+                      <div className={`text-[10px] ${isLightTheme ? 'text-slate-600' : 'text-slate-400'}`}>
+                        Tap any app for Maya&apos;s quick overview of features &amp; benefits:
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(showAllExploreApps
+                        ? Object.values(APP_FEATURE_BRIEFINGS)
+                        : FEATURED_EXPLORE_APP_IDS.map((id) => APP_FEATURE_BRIEFINGS[id]).filter(Boolean)
+                      ).map((appItem) => (
+                        <button
+                          key={appItem.id}
+                          type="button"
+                          onClick={() => handleExplainApp(appItem.id)}
+                          style={{
+                            backgroundColor: hexToRgba(theme.accent, isLightTheme ? 0.14 : 0.16),
+                            borderColor: hexToRgba(theme.accent, 0.38),
+                            color: isLightTheme ? '#0f172a' : theme.accent,
+                          }}
+                          className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
+                        >
+                          <Sparkles className="w-3 h-3" /> {appItem.shortLabel}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setShowAllExploreApps((v) => !v)}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono cursor-pointer transition ${
+                          isLightTheme
+                            ? 'bg-slate-900/5 border-slate-900/15 text-slate-700 hover:bg-slate-900/10'
+                            : 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {showAllExploreApps ? 'Show Fewer' : '+ All 14 Apps'}
+                      </button>
+                      <a
+                        href="/pricing#stack-builder"
+                        style={{
+                          backgroundColor: hexToRgba(theme.primary, isLightTheme ? 0.14 : 0.25),
+                          borderColor: hexToRgba(theme.primary, 0.4),
+                          color: isLightTheme ? theme.primary : '#e2e8f0',
+                        }}
+                        className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 hover:brightness-110"
+                      >
+                        Recommend a Stack <ArrowRight className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                )}
+                {m.orchestration && m.orchestration.authorized && Array.isArray(m.orchestration.steps) && (
+                  <div className="mt-1.5 p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 w-full space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-mono uppercase text-cyan-300 font-bold">
+                      <span className="inline-flex items-center gap-1">
+                        <Layers className="w-3 h-3" />
+                        Multi-App Execution Receipt ({m.orchestration.appsUsed?.join(' -> ')})
+                      </span>
+                      <span>{m.orchestration.source}</span>
+                    </div>
+                    <div className="space-y-1">
+                      {m.orchestration.steps.map((step) => (
+                        <div
+                          key={`${step.stepNumber}-${step.appId}`}
+                          className="text-[11px] bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 flex items-start justify-between gap-2"
+                        >
+                          <div>
+                            <div className="font-bold text-white">
+                              {step.stepNumber}. {step.appName} — {step.action}
+                            </div>
+                            <div className="text-slate-300 text-[10px]">{step.summary}</div>
+                          </div>
+                          {step.appUrl && (
+                            <a
+                              href={step.appUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] text-cyan-300 hover:underline shrink-0 inline-flex items-center gap-0.5"
+                            >
+                              Open <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {m.integrationReceipt && (
+                  <div className="mt-1.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/35 w-full space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
+                      <span className="font-bold text-emerald-300">
+                        {m.integrationReceipt.connectorId} • {m.integrationReceipt.operation}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">
+                        {m.integrationReceipt.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    {m.integrationReceipt.data && (
+                      <pre className="text-[10px] bg-black/35 border border-white/10 rounded-lg p-2 text-slate-200 overflow-x-auto max-h-28">
+                        {JSON.stringify(m.integrationReceipt.data, null, 2)}
+                      </pre>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {m.integrationReceipt.status === 'approval_required' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            executeAction({
+                              type: 'admin_integration',
+                              connectorId: m.integrationReceipt.connectorId,
+                              operation: m.integrationReceipt.operation,
+                              params: m.integrationReceipt.originalParams || m.integrationReceipt.preview || {},
+                              approved: true,
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer"
+                        >
+                          Approve &amp; Execute Now
+                        </button>
+                      )}
+                      {m.integrationReceipt.artifacts?.icsContent && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const blob = new Blob([m.integrationReceipt.artifacts.icsContent], { type: 'text/calendar;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'maya-invite.ics';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Download .ICS Invite
+                        </button>
+                      )}
+                      {m.integrationReceipt.artifacts?.googleCalendarUrl && (
+                        <a
+                          href={m.integrationReceipt.artifacts.googleCalendarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          Add to Google Calendar <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                      {m.integrationReceipt.artifacts?.mailtoUrl && (
+                        <a
+                          href={m.integrationReceipt.artifacts.mailtoUrl}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          Open in Mail App <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                      {m.integrationReceipt.artifacts?.liquidUrl && (
+                        <a
+                          href={m.integrationReceipt.artifacts.liquidUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          Open in Liquid <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {m.actions && m.actions.length > 0 && (
+                  <div className="mt-1.5 space-y-1">
+                    {m.actions.some((a) => ['fly', 'hub', 'tour', 'sandbox', 'open_app', 'explain_app'].includes(a.type)) && (
+                      <div
+                        className={`text-[10px] font-mono uppercase tracking-wider ${
+                          isLightTheme ? 'text-slate-600' : 'text-slate-400'
+                        }`}
+                      >
+                        Explore sentAIent&apos;s technology
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {m.actions.map((act, aIdx) =>
+                        act.type === 'link' ? (
+                          <a
+                            key={aIdx}
+                            href={act.href}
+                            style={{
+                              backgroundColor: hexToRgba(theme.primary, isLightTheme ? 0.14 : 0.25),
+                              borderColor: hexToRgba(theme.primary, 0.4),
+                              color: isLightTheme ? theme.primary : '#e2e8f0',
+                            }}
+                            className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 hover:brightness-110"
+                          >
+                            {act.label}
+                            {act.autoExecute && (
+                              <span
+                                className={`ml-1 px-1.5 py-0.2 rounded text-[9px] font-mono uppercase ${
+                                  isLightTheme
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-400/50'
+                                    : 'bg-emerald-400/20 text-emerald-300'
+                                }`}
+                              >
+                                Executing…
+                              </span>
+                            )}
+                            <ArrowRight className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <button
+                            key={aIdx}
+                            onClick={() => executeAction(act)}
+                            style={{
+                              backgroundColor: hexToRgba(theme.accent, isLightTheme ? 0.14 : 0.18),
+                              borderColor: hexToRgba(theme.accent, 0.4),
+                              color: isLightTheme ? '#0f172a' : theme.accent,
+                            }}
+                            className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:brightness-110"
+                          >
+                            <Compass className="w-3 h-3" /> {act.label}
+                            {act.autoExecute && (
+                              <span
+                                className={`ml-1 px-1.5 py-0.2 rounded text-[9px] font-mono uppercase ${
+                                  isLightTheme
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-400/50'
+                                    : 'bg-emerald-400/20 text-emerald-300'
+                                }`}
+                              >
+                                Executing…
+                              </span>
+                            )}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            {isThinking && (
+              <div className="flex items-start">
+                <div
+                  className={`px-3 py-2 rounded-xl border text-xs font-mono flex items-center gap-2 ${
+                    isLightTheme
+                      ? 'bg-slate-100 border-slate-300 text-indigo-800'
+                      : 'bg-white/[0.06] border-white/10 text-cyan-300'
+                  }`}
+                >
+                  <span className="animate-pulse">Maya is responding…</span>
+                  <button
+                    type="button"
+                    onClick={handleAbortActiveTurn}
+                    title="Stop Text Generation Now"
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] cursor-pointer ${
+                      isLightTheme
+                        ? 'bg-rose-100 hover:bg-rose-200 border-rose-400/60 text-rose-900'
+                        : 'bg-rose-500/25 hover:bg-rose-500/40 border-rose-400/40 text-rose-200'
+                    }`}
+                  >
+                    <Square className="w-2.5 h-2.5" /> Stop
+                  </button>
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+        )}
+
+        {/* Pending Attachments Preview */}
+        {attachments.length > 0 && (
+          <div
+            className={`px-3 py-1.5 border-t flex flex-wrap gap-1.5 ${
+              isLightTheme ? 'border-slate-200 bg-slate-100' : 'border-white/10 bg-black/40'
+            }`}
           >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
+            {attachments.map((att, i) => (
+              <span
+                key={i}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] ${
+                  isLightTheme
+                    ? 'bg-indigo-100 border-indigo-300 text-indigo-900'
+                    : 'bg-indigo-500/20 border-indigo-400/30 text-indigo-200'
+                }`}
+              >
+                {att.name}
+                <button
+                  type="button"
+                  onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}
+                  className={`cursor-pointer ${isLightTheme ? 'hover:text-slate-950' : 'hover:text-white'}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+            {/* Multimodal Composer Bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
+              }}
+              className={`shrink-0 border-t flex items-center ${
+                isLightTheme
+                  ? 'border-slate-200 bg-white/95 shadow-[0_-2px_10px_rgba(15,23,42,0.06)]'
+                  : 'border-white/10 bg-black/35'
+              } ${layout.compactComposer ? 'p-2 gap-1' : 'p-2.5 gap-1.5'}`}
+            >
+              {features.attachments && (
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept="image/*,application/pdf,text/*,.json,.md,.csv"
+                onChange={handleFileAttach}
+                className="hidden"
+              />
+              )}
+
+              {features.voice && (
+              <>
+              <button
+                type="button"
+                onClick={toggleDuplexCall}
+                title={duplexActive ? 'End Hands-Free Voice Call' : 'Start Interruptible Voice Call'}
+                className={`${layout.compactComposer ? 'p-1.5' : 'p-2'} rounded-xl cursor-pointer transition shrink-0 ${
+                  duplexActive
+                    ? isLightTheme
+                      ? 'bg-emerald-600 text-white animate-pulse'
+                      : 'bg-emerald-500 text-slate-950 animate-pulse'
+                    : isLightTheme
+                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300/80 text-emerald-700'
+                    : 'bg-white/10 hover:bg-white/20 text-emerald-300'
+                }`}
+              >
+                {duplexActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleSingleMic}
+                title={isListening ? 'Stop Listening' : 'Voice Command (Push-to-Talk)'}
+                className={`${layout.compactComposer ? 'p-1.5' : 'p-2'} rounded-xl cursor-pointer transition shrink-0 ${
+                  isListening && !duplexActive
+                    ? isLightTheme
+                      ? 'bg-rose-600 text-white animate-pulse'
+                      : 'bg-rose-500 text-white animate-pulse'
+                    : isLightTheme
+                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300/80 text-indigo-700'
+                    : 'bg-white/10 hover:bg-white/20 text-indigo-300'
+                }`}
+              >
+                {isListening && !duplexActive ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+              </>
+              )}
+
+              {features.vision && (
+              <button
+                type="button"
+                onClick={toggleVision}
+                title={visionActive ? 'Turn Off Camera Vision' : 'Share Live Camera with Gemini'}
+                className={`${layout.compactComposer ? 'p-1.5' : 'p-2'} rounded-xl cursor-pointer transition shrink-0 ${
+                  visionActive
+                    ? isLightTheme
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-cyan-500 text-slate-950'
+                    : isLightTheme
+                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300/80 text-sky-700'
+                    : 'bg-white/10 hover:bg-white/20 text-cyan-300'
+                }`}
+              >
+                {visionActive ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+              </button>
+              )}
+
+              {features.attachments && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Attach Image, PDF, or Text"
+                className={`${layout.compactComposer ? 'p-1.5' : 'p-2'} rounded-xl cursor-pointer shrink-0 ${
+                  isLightTheme
+                    ? 'bg-slate-100 hover:bg-slate-200 border border-slate-300/80 text-slate-700'
+                    : 'bg-white/10 hover:bg-white/20 text-slate-300'
+                }`}
+              >
+                <Paperclip className="w-4 h-4" />
+              </button>
+              )}
+
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={
+                  textPaused
+                    ? 'Text paused — type to queue draft (0 AI compute)…'
+                    : voicePaused
+                    ? 'Text-only mode (voice paused, 0 TTS credits)…'
+                    : duplexActive
+                    ? 'Hands-free call active…'
+                    : 'Ask Maya anything…'
+                }
+                className={`flex-1 min-w-0 border rounded-xl px-2.5 sm:px-3 py-2 text-xs outline-none ${
+                  isLightTheme
+                    ? 'bg-slate-100 border-slate-300 text-slate-900 placeholder-slate-500 focus:bg-white focus:border-indigo-500'
+                    : 'bg-white/5 border-white/10 text-white placeholder-slate-400'
+                }`}
+              />
+
+              <button
+                type="submit"
+                disabled={isThinking}
+                title={textPaused ? 'Queue draft while text AI is paused' : 'Send message to Maya'}
+                style={
+                  !textPaused
+                    ? { backgroundColor: theme.primary, color: getContrastText(theme.primary) }
+                    : undefined
+                }
+                className={`${layout.compactComposer ? 'p-1.5' : 'p-2'} rounded-xl disabled:opacity-50 cursor-pointer hover:brightness-110 shrink-0 ${
+                  textPaused ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : ''
+                }`}
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
+        </div>
       </div>
     </div>
   );

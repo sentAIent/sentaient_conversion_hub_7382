@@ -170,8 +170,16 @@ const CreditStore = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
-            <div className="relative w-full max-w-4xl mx-4 bg-background/95 border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose?.();
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-4xl mx-4 bg-background/95 border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+            >
                 {/* Header */}
                 <div className="bg-gradient-to-r from-primary to-accent p-6 text-white sticky top-0 z-10">
                     <div className="flex items-center justify-between">

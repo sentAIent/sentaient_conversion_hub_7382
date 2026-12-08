@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LiveKitRoom, RoomAudioRenderer, VoiceAssistantControlBar, useVoiceAssistant } from '@livekit/components-react';
 import '@livekit/components-styles';
 import { Bot, Mic, MicOff } from 'lucide-react';
+import { notify } from '../utils/notify';
 
 /**
  * VoiceAgent.jsx
@@ -26,7 +27,11 @@ export default function VoiceAgent({ roomToken, serverUrl }) {
                 </div>
                 <button 
                     className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg transition-colors"
-                    onClick={() => alert("In production, this requests a secure LiveKit token from the backend.")}
+                    onClick={() => notify({
+                        title: 'Voice Gateway',
+                        message: 'Voice session tokens are provisioned via secure backend authentication.',
+                        tone: 'info',
+                    })}
                 >
                     Connect Voice
                 </button>

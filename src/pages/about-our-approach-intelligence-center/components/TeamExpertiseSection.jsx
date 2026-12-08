@@ -209,8 +209,16 @@ const TeamExpertiseSection = () => {
 
         {/* Member Detail Modal */}
         {selectedMember && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-card border border-border rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedMember(null);
+            }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-card border border-border rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+            >
               <div className="p-6 lg:p-8">
                 <div className="flex items-start justify-between mb-6">
                   <div className="flex items-center space-x-6">

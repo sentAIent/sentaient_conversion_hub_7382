@@ -1,4 +1,7 @@
 /api/analytics /.netlify/functions/analytics-ingest 200
+/api/maya-agent /.netlify/functions/maya-agent 200
+/api/maya-speech /.netlify/functions/maya-speech 200
+/api/maya-transcribe /.netlify/functions/maya-transcribe 200
 /icebreaker https://sentaient-icebreaker-857.netlify.app/ 200!
 /icebreaker/* https://sentaient-icebreaker-857.netlify.app/:splat 200!
 /icebusiness https://sentaient-icebusiness-hub.netlify.app/ 200!

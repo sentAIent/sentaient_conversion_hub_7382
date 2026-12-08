@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { initRevenueCat, getOfferings, makePurchase } from '../services/revenuecat';
+import { notify } from '../utils/notify';
 
 const StoreModal = ({ isOpen, onClose }) => {
     const [packages, setPackages] = useState([]);
@@ -20,21 +22,29 @@ const StoreModal = ({ isOpen, onClose }) => {
         loadStore();
     }, [isOpen]);
 
-    if (!isOpen) return null;
+    if (!isOpen || typeof document === 'undefined') return null;
 
     const handlePurchase = async (pkg) => {
         setIsLoading(true);
         const result = await makePurchase(pkg);
         setIsLoading(false);
         if (result) {
-            alert('Purchase successful!');
+            notify({ title: 'Purchase Complete', message: 'Your Cosmic Store upgrade is now active.', tone: 'success' });
             onClose();
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4">
-            <div className="bg-[#10141e] border border-[#64dcff]/20 rounded-xl max-w-md w-full p-6 text-white shadow-2xl relative overflow-hidden">
+    return createPortal(
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose?.();
+            }}
+            className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-[#10141e] border border-[#64dcff]/20 rounded-xl max-w-md w-full p-6 text-white shadow-2xl relative overflow-hidden"
+            >
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-[#00f3ff]"></div>
                 
                 <h2 className="text-3xl font-cinzel text-center text-[#00f3ff] mb-6">Cosmic Store</h2>
@@ -74,7 +84,8 @@ const StoreModal = ({ isOpen, onClose }) => {
                     Close Store
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

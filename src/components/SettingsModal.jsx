@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import NukeDataButton from './NukeDataButton';
 import { Purchases } from '@revenuecat/purchases-capacitor';
+import { notify } from '../utils/notify';
 
 const SettingsModal = ({ isOpen, onClose }) => {
     const { currentUser, logout } = useAuth();
@@ -12,20 +14,20 @@ const SettingsModal = ({ isOpen, onClose }) => {
     const [isRestoring, setIsRestoring] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
 
-    if (!isOpen) return null;
+    if (!isOpen || typeof document === 'undefined') return null;
 
     const handleRestorePurchases = async () => {
         setIsRestoring(true);
         try {
             if (window.Capacitor && window.Capacitor.isNativePlatform()) {
                 await Purchases.restorePurchases();
-                alert('Purchases restored successfully.');
+                notify({ title: 'Purchases Restored', message: 'Your native purchases have been restored.', tone: 'success' });
             } else {
-                alert('Web entitlements are synced automatically with your account.');
+                notify({ title: 'Entitlements Synced', message: 'Web entitlements are synced automatically with your account.', tone: 'info' });
             }
         } catch (e) {
             console.error('Restore purchases error:', e);
-            alert('Unable to restore purchases right now. Please try again.');
+            notify({ title: 'Restore Unavailable', message: 'Unable to restore purchases right now. Please try again.', tone: 'error' });
         }
         setIsRestoring(false);
     };
@@ -43,19 +45,27 @@ const SettingsModal = ({ isOpen, onClose }) => {
                 if (error) console.error("Error deleting auth user:", error);
                 
                 await logout();
-                alert("Account deleted successfully.");
+                notify({ title: 'Account Deleted', message: 'Your account and associated profile have been removed.', tone: 'info' });
                 navigate('/');
             }
         } catch (e) {
             console.error("Failed to delete account:", e);
-            alert("Failed to delete account. Please contact support.");
+            notify({ title: 'Deletion Error', message: 'Failed to delete account. Please contact support.', tone: 'error' });
         }
         setIsDeleting(false);
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-80 p-4">
-            <div className="bg-[#10141e] border border-[#5c7a8a]/30 rounded-xl max-w-md w-full p-6 text-white relative overflow-hidden">
+    return createPortal(
+        <div
+            onClick={(e) => {
+                if (e.target === e.currentTarget) onClose?.();
+            }}
+            className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                className="bg-[#10141e] border border-[#5c7a8a]/30 rounded-xl max-w-md w-full p-6 text-white relative overflow-hidden"
+            >
                 <h2 className="text-3xl font-cinzel text-center text-[#00f3ff] mb-6">Settings</h2>
                 
                 <div className="space-y-6">
@@ -144,7 +154,8 @@ const SettingsModal = ({ isOpen, onClose }) => {
                     Close
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

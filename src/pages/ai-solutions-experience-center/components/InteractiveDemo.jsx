@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
+import { notify } from '../../../utils/notify';
 
 const InteractiveDemo = ({ type, isActive }) => {
   const [messages, setMessages] = useState([]);
@@ -111,7 +112,11 @@ const InteractiveDemo = ({ type, isActive }) => {
   const handleReportContent = (messageId) => {
     // In production, this would trigger a backend flag mechanism
     console.log(`Content reported for message ID: ${messageId}`);
-    alert("This response has been flagged for manual review. Thank you for keeping Sentaient safe.");
+    notify({
+      title: 'Response Flagged',
+      message: 'This response has been flagged for manual review. Thank you for keeping sentAIent safe.',
+      tone: 'info',
+    });
   };
 
   if (!isActive) {

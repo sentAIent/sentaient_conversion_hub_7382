@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Icon from '../AppIcon';
 import { supabase } from '../../config/supabase';
 import { getOfferings, makePurchase } from '../../services/revenuecat';
+import { notify } from '../../utils/notify';
 
 // Initialize Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || 'pk_test_placeholder');
@@ -25,7 +26,11 @@ export const SoftPaywall = ({ isVisible, onClose, featureName = "Advanced AI Com
             return;
           }
         }
-        alert("In-App Purchases are currently initializing. Please try again in a moment.");
+        notify({
+          title: 'Store Initializing',
+          message: 'In-App Purchases are initializing. Please try again in a moment.',
+          tone: 'info',
+        });
         return;
       }
 
