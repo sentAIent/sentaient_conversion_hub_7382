@@ -72,5 +72,7 @@
 	<string>SPHINX uses photo library access to attach ground reconnaissance photos to tactical SITREPs.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>SPHINX Tactical OS does not track users across third-party apps or websites.</string>
 </dict>
 </plist>

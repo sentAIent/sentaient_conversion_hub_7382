@@ -74,44 +74,7 @@ export const DEFAULT_GEOFENCES: TacticalGeofence[] = [
   }
 ];
 
-export const MOCK_PERIMETER_ALERTS: GeofenceAlert[] = [
-  {
-    id: 'alert-geo-101',
-    geofenceId: 'geo-main-ops',
-    domain: 'GRID_OUTAGE',
-    severity: 'CRITICAL',
-    headline: 'Substation Transformer Failure Inside Perimeter',
-    description: 'Pacific Intertie Substation 230kV trip detected 4.2 miles from Base Camp HQ. 42,000 meters unpowered.',
-    threatCoordinates: [-122.2850, 47.5800],
-    distanceMiles: 4.2,
-    timestamp: '2026-11-22T08:12:00Z',
-    acknowledged: false
-  },
-  {
-    id: 'alert-geo-102',
-    geofenceId: 'geo-main-ops',
-    domain: 'METEOROLOGICAL',
-    severity: 'WARNING',
-    headline: 'Severe Gale & Squall Ingress',
-    description: 'Atmospheric squall front moving ENE at 48 knots. Sustained crosswinds exceed 55 mph.',
-    threatCoordinates: [-122.4100, 47.6200],
-    distanceMiles: 6.8,
-    timestamp: '2026-11-22T08:05:00Z',
-    acknowledged: false
-  },
-  {
-    id: 'alert-geo-103',
-    geofenceId: 'geo-relay-ridge',
-    domain: 'WILDFIRE',
-    severity: 'WARNING',
-    headline: 'Thermal Anomaly Detected in Repeater Sector',
-    description: 'VIIRS satellite detection: rapid thermal bloom 3.8 miles SW of repeater tower. 12 knot downslope wind.',
-    threatCoordinates: [-105.3100, 39.9900],
-    distanceMiles: 3.8,
-    timestamp: '2026-11-22T07:58:00Z',
-    acknowledged: true
-  }
-];
+// Production alert ledger (populated via live satellite/grid feeds or armed geofence triggers)
 
 // Tactical Web Audio Chime Synthesizer
 export class TacticalAudioSentinel {
@@ -165,7 +128,7 @@ export class TacticalAudioSentinel {
 
 export class AutonomousGeofenceEngine {
   private static geofences: TacticalGeofence[] = [...DEFAULT_GEOFENCES];
-  private static alerts: GeofenceAlert[] = [...MOCK_PERIMETER_ALERTS];
+  private static alerts: GeofenceAlert[] = [];
 
   public static getGeofences(): TacticalGeofence[] {
     return [...this.geofences];

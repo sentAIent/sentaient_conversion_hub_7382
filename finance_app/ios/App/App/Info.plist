@@ -74,5 +74,7 @@
 	<string>Liquid uses biometric authentication to secure your financial vault and treasury transactions.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Liquid does not track users across third-party apps or websites without explicit opt-in consent.</string>
 </dict>
 </plist>

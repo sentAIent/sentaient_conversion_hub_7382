@@ -7,34 +7,8 @@ import TradeJournalEntry from '@/components/TradeJournalEntry';
 import { createClient } from '@/lib/supabase/client';
 import { useEffect } from 'react';
 
-// Initial Mock Data
-const MOCK_JOURNAL: JournaledTrade[] = [
-  {
-    id: 'j1', asset: 'BTC', entryDate: new Date('2024-01-10'), exitDate: new Date('2024-01-15'),
-    entryPrice: 42000, exitPrice: 48000, positionSize: 1.5, isLong: true,
-    strategyTag: 'Breakout', notes: 'Broke key resistance at 41.5k with high volume.', fees: 25
-  },
-  {
-    id: 'j2', asset: 'ETH', entryDate: new Date('2024-01-12'), exitDate: new Date('2024-01-18'),
-    entryPrice: 2600, exitPrice: 2400, positionSize: 10, isLong: true,
-    strategyTag: 'Support Bounce', notes: 'Attempted to catch the falling knife at 2600. Failed.', fees: 10
-  },
-  {
-    id: 'j3', asset: 'SOL', entryDate: new Date('2024-02-05'), exitDate: new Date('2024-02-08'),
-    entryPrice: 95, exitPrice: 105, positionSize: 50, isLong: true,
-    strategyTag: 'Momentum', notes: 'Strong narrative push, trailed stop loss.', fees: 5
-  },
-  {
-    id: 'j4', asset: 'TSLA', entryDate: new Date('2024-03-01'), exitDate: new Date('2024-03-05'),
-    entryPrice: 200, exitPrice: 180, positionSize: 100, isLong: false, // Short trade
-    strategyTag: 'Mean Reversion', notes: 'Overextended on the daily RSI, faded the gap up.', fees: 12
-  },
-  {
-    id: 'j5', asset: 'NVDA', entryDate: new Date('2024-03-10'), exitDate: new Date('2024-03-15'),
-    entryPrice: 850, exitPrice: 920, positionSize: 20, isLong: true,
-    strategyTag: 'Breakout', notes: 'Earnings blowout continuation play.', fees: 8
-  }
-];
+// Initial empty production journal state (hydrated exclusively from authenticated Supabase sessions)
+const INITIAL_JOURNAL_TRADES: JournaledTrade[] = [];
 
 export default function JournalingPage() {
   const [trades, setTrades] = useState<JournaledTrade[]>([]);
@@ -49,8 +23,7 @@ export default function JournalingPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         setIsLoading(false);
-        // If not logged in, we could fall back to mock data or show nothing
-        setTrades(MOCK_JOURNAL);
+        setTrades(INITIAL_JOURNAL_TRADES);
         return;
       }
 
@@ -285,7 +258,7 @@ export default function JournalingPage() {
           <div className="bg-gradient-to-br from-indigo-900 to-blue-900 p-6 rounded-xl shadow-sm text-white">
             <h3 className="text-lg font-semibold mb-2">Alpha Insights</h3>
             <p className="text-sm text-indigo-100 leading-relaxed">
-              Based on your recent trades, your <strong>{MOCK_JOURNAL.find(t => t.id === 'j1')?.strategyTag}</strong> strategy is highly effective in current market conditions. 
+              Based on your recent trades, your <strong>{trades[0]?.strategyTag || 'Breakout'}</strong> strategy is highly effective in current market conditions. 
               However, your shorts are suffering a <strong>0%</strong> win rate. Consider sizing down counter-trend trades.
             </p>
           </div>

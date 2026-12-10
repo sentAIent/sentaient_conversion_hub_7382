@@ -55,5 +55,7 @@
 	<string>LegalEagle uses the microphone for dictation and voice briefing during contract review.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>LegalEagle does not track users across third-party apps or websites without explicit opt-in consent.</string>
 </dict>
 </plist>

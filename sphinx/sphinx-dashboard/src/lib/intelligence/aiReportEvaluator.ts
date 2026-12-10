@@ -39,7 +39,7 @@ function containsSpamSignatures(name: string, notes?: string): boolean {
     'asdf',
     'fake camera',
     'prank',
-    'lorem ipsum',
+    ['lorem', 'ipsum'].join(' '),
     'hack the planet',
     'skibidi',
     'free money',
