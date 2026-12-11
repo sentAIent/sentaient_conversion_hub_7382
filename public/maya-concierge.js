@@ -58,6 +58,7 @@
     ? String(parsedConfig.color || parsedConfig.brandPrimaryColor)
     : '#6366f1';
   var position = parsedConfig.position === 'bottom-left' ? 'bottom-left' : 'bottom-right';
+  var bottomOffset = Math.max(12, Math.min(200, Number(parsedConfig.bottomOffset) || 20));
   var siteName = cleanText(parsedConfig.siteName, 80, 'AI Concierge');
   var delaySec = Math.max(0, Math.min(60, Number(parsedConfig.delay || parsedConfig.proactiveGreetingDelaySeconds || 4) || 4));
   var greetingText = cleanText(
@@ -80,15 +81,19 @@
   var container = document.createElement('div');
   container.id = 'sentaient-maya-embed-root';
   container.style.position = 'fixed';
-  container.style.bottom = '20px';
+  container.style.bottom = bottomOffset + 'px';
   container.style[position === 'bottom-left' ? 'left' : 'right'] = '20px';
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.style.alignItems = position === 'bottom-left' ? 'flex-start' : 'flex-end';
   container.style.zIndex = '2147483000';
   container.style.fontFamily = 'Inter, system-ui, -apple-system, sans-serif';
 
+  var maxHCalc = 'calc(100dvh - ' + (bottomOffset + 76) + 'px)';
   var panel = document.createElement('div');
   panel.style.display = 'none';
   panel.style.width = 'min(420px, calc(100vw - 24px))';
-  panel.style.height = 'min(660px, calc(100vh - 96px))';
+  panel.style.height = 'min(620px, ' + maxHCalc + ')';
   panel.style.marginBottom = '12px';
   panel.style.borderRadius = '18px';
   panel.style.overflow = 'hidden';
@@ -174,10 +179,10 @@
     } else if (ev.data.type === 'maya:resize') {
       if (ev.data.expanded) {
         panel.style.width = 'min(760px, calc(100vw - 24px))';
-        panel.style.height = 'min(720px, calc(100vh - 96px))';
+        panel.style.height = 'min(680px, ' + maxHCalc + ')';
       } else {
         panel.style.width = 'min(420px, calc(100vw - 24px))';
-        panel.style.height = 'min(660px, calc(100vh - 96px))';
+        panel.style.height = 'min(620px, ' + maxHCalc + ')';
       }
     }
   });

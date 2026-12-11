@@ -17,6 +17,7 @@ export function openAIConsentModal(onAccept) {
         modal = createAIConsentModalDOM(onAccept);
         document.body.appendChild(modal);
     }
+    modal._onAccept = onAccept;
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
 }
@@ -80,7 +81,7 @@ function createAIConsentModalDOM(onAccept) {
         localStorage.setItem('mindwave_ai_consent_accepted', 'true');
         closeAIConsentModal();
         showToast('AI Neural Coach enabled.', 'success');
-        if (typeof onAccept === 'function') onAccept();
+        if (typeof container._onAccept === 'function') container._onAccept();
     };
 
     return container;

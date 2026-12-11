@@ -23,6 +23,7 @@ export const MINDWAVE_MAYA_CONFIG = {
     brandPrimaryColor: '#2dd4bf',
     color: '#2dd4bf',
     position: 'bottom-right',
+    bottomOffset: 88,
     welcomeGreeting:
         "Hi, I'm Maya — your MindWave soundscape & wellness guide. Tell me how you're feeling or what state of mind you'd like to reach, and let's tune your session together.",
     greeting:
@@ -119,7 +120,26 @@ export function loadMayaConciergeScript(deps = {}) {
     const existingScript = doc.getElementById?.(MAYA_SCRIPT_ID);
     if (existingScript) {
         positionMayaWidget(doc);
-        return Promise.resolve(Boolean(win.MayaConcierge));
+        if (win.MayaConcierge) {
+            return Promise.resolve(true);
+        }
+        if (typeof existingScript.addEventListener === 'function' && existingScript.dataset?.loadFailed !== 'true') {
+            return new Promise((resolve) => {
+                existingScript.addEventListener('load', () => {
+                    positionMayaWidget(doc);
+                    resolve(Boolean(win.MayaConcierge));
+                }, { once: true });
+                existingScript.addEventListener('error', () => {
+                    loadPromise = null;
+                    resolve(false);
+                }, { once: true });
+            });
+        }
+        if (typeof existingScript.remove === 'function') {
+            existingScript.remove();
+        } else {
+            return Promise.resolve(false);
+        }
     }
 
     loadPromise = new Promise((resolve) => {
@@ -138,6 +158,7 @@ export function loadMayaConciergeScript(deps = {}) {
 
         script.onerror = (err) => {
             console.warn('[MayaAgent] Failed to load Maya concierge script:', err?.message || err);
+            if (script.dataset) script.dataset.loadFailed = 'true';
             loadPromise = null;
             resolve(false);
         };
