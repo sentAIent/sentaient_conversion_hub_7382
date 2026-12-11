@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { PY_API_BASE } from '../config/api';
+import { PY_API_BASE, GO_API_BASE } from '../config/api';
+import { useToast } from './ToastProvider';
+
+const COV_LABELS = ['US Equities', 'Eq Options', 'Rates/SOFR', 'Crypto Perps'];
 
 export default function PortfolioRiskAggregator() {
+  const { addToast } = useToast();
   const [navInput, setNavInput] = useState(2500000);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -163,6 +167,80 @@ export default function PortfolioRiskAggregator() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* 4x4 Cross-Asset Shrinkage Covariance Matrix & Kill-Switch Circuit Breaker */}
+      <div style={{ marginTop: '24px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#f8fafc', margin: 0 }}>
+              🧮 4×4 Cross-Asset Shrinkage Covariance Matrix (Σ) &amp; Kill-Switch Breaker
+            </h2>
+            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '3px' }}>
+              Daily/Annualized Ledoit-Wolf shrinkage covariance across books with live OMS circuit breaker
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={async () => {
+                try {
+                  const res = await fetch(`${GO_API_BASE}/api/autonomous/arm`, { method: 'POST', headers: { 'X-User-Role': 'TRADER' } });
+                  const j = await res.json();
+                  addToast(j.message || 'Kill-Switch Armed / Routing Active', 'success');
+                } catch (e) { addToast(`Arm failed: ${e.message}`, 'error'); }
+              }}
+              style={{ background: 'rgba(16,185,129,0.16)', color: '#34d399', border: '1px solid #10b981', padding: '7px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+            >
+              ⚡ Arm Routing
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  const res = await fetch(`${GO_API_BASE}/api/autonomous/kill-switch`, { method: 'POST' });
+                  const j = await res.json();
+                  addToast(j.message || 'Kill-Switch Tripped', 'error');
+                } catch (e) { addToast(`Kill-Switch failed: ${e.message}`, 'error'); }
+              }}
+              style={{ background: 'rgba(239,68,68,0.18)', color: '#f87171', border: '1px solid #ef4444', padding: '7px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+            >
+              🛑 Trip Kill-Switch
+            </button>
+          </div>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', fontFamily: 'monospace' }}>
+            <thead>
+              <tr style={{ background: '#1e293b', color: '#94a3b8' }}>
+                <th style={{ padding: '8px', textAlign: 'left' }}>Book \ Book</th>
+                {COV_LABELS.map((lbl) => (
+                  <th key={lbl} style={{ padding: '8px', textAlign: 'right' }}>{lbl}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.covariance_matrix || []).map((row, rIdx) => (
+                <tr key={rIdx} style={{ borderBottom: '1px solid #1e293b' }}>
+                  <td style={{ padding: '8px', fontWeight: '700', color: '#e2e8f0' }}>{COV_LABELS[rIdx] || `Book ${rIdx + 1}`}</td>
+                  {row.map((val, cIdx) => (
+                    <td
+                      key={cIdx}
+                      style={{
+                        padding: '8px',
+                        textAlign: 'right',
+                        fontWeight: rIdx === cIdx ? '800' : '600',
+                        color: val < 0 ? '#34d399' : rIdx === cIdx ? '#fbbf24' : '#38bdf8',
+                        background: rIdx === cIdx ? 'rgba(251,191,36,0.08)' : val < 0 ? 'rgba(16,185,129,0.06)' : 'transparent',
+                      }}
+                    >
+                      {Number(val).toFixed(4)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

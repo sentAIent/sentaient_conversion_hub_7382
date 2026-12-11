@@ -27,6 +27,7 @@ type ConvoExportModalProps = {
   onSynthesizeMissingAudio: (text: string) => Promise<string | null>;
   isExportingVideo: boolean;
   exportProgressText: string;
+  onOpenContentStudio?: () => void;
 };
 
 export function ConvoExportModal({
@@ -37,6 +38,7 @@ export function ConvoExportModal({
   onSynthesizeMissingAudio,
   isExportingVideo,
   exportProgressText,
+  onOpenContentStudio,
 }: ConvoExportModalProps) {
   const [selectedIndices, setSelectedIndices] = useState<number[]>(() =>
     conversation.map((_, idx) => idx)
@@ -213,6 +215,26 @@ export function ConvoExportModal({
               <div className="font-bold text-cyan-300">Rendering 3D Avatar Video & Synchronized Voice...</div>
               <div className="text-[11px] opacity-80 mt-0.5">{exportProgressText}</div>
             </div>
+          </div>
+        )}
+
+        {onOpenContentStudio && (
+          <div className="bg-gradient-to-r from-cyan-950/60 to-emerald-950/50 border border-cyan-400/35 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs text-cyan-100">
+              <strong className="font-mono text-cyan-300 block">Publish Directly to Social, Website, Blog, Email &amp; SMS</strong>
+              <span className="text-[11px] text-slate-300">Auto-format any conversation or flagged insight in Content Creation Studio.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenContentStudio();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono font-bold text-xs flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Open Content Studio
+            </button>
           </div>
         )}
 

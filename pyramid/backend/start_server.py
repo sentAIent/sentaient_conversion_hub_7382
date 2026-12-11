@@ -20,8 +20,9 @@ from solvent.pyramid.server import PyramidApiRouter, create_pyramid_http_handler
 
 
 def main():
+    default_port = int(os.getenv("PORT", "8085"))
     parser = argparse.ArgumentParser(description="Start Pyramid Autonomous Operations Server")
-    parser.add_argument("--port", type=int, default=8085, help="HTTP server port (default: 8085)")
+    parser.add_argument("--port", type=int, default=default_port, help="HTTP server port (default: 8085 or $PORT)")
     parser.add_argument("--host", type=str, default="0.0.0.0", help="HTTP server host (default: 0.0.0.0)")
     args = parser.parse_args()
 

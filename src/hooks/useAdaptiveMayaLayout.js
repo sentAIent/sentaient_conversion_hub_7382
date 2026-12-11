@@ -19,11 +19,13 @@ export function computeMayaLayoutMetrics({
   height,
   expanded = false,
   hasActivePanel = false,
+  customModalWidth = null,
+  customStageWidth = null,
 }) {
   const safeW = Math.max(280, Math.round(Number(width) || 1280));
   const safeH = Math.max(320, Math.round(Number(height) || 800));
 
-  const outerPadding = safeW < 520 || safeH < 520 ? 8 : safeW < 900 ? 14 : 20;
+  const outerPadding = safeW < 520 || safeH < 520 ? 6 : safeW < 900 ? 10 : 12;
   const availW = Math.max(260, safeW - outerPadding * 2);
   const availH = Math.max(300, safeH - outerPadding * 2);
 
@@ -31,21 +33,38 @@ export function computeMayaLayoutMetrics({
     (Boolean(expanded) && safeW >= 820 && safeH >= 420) ||
     (safeW >= 720 && safeH < 600);
 
-  let modalWidth;
+  let defaultModalWidth;
   if (useSplitLayout) {
     const preferred = expanded
       ? Math.round(Math.min(980, safeW * 0.78))
       : Math.round(Math.min(820, safeW * 0.84));
-    modalWidth = Math.min(availW, Math.max(preferred, Math.min(availW, 680)));
+    defaultModalWidth = Math.min(availW, Math.max(preferred, Math.min(availW, 680)));
   } else {
-    modalWidth = Math.min(availW, expanded ? 560 : 448);
+    defaultModalWidth = Math.min(availW, expanded ? 560 : 448);
   }
 
-  const modalHeight = useSplitLayout
-    ? Math.min(availH, Math.round(availH * (expanded ? 0.94 : 0.96)))
-    : Math.min(availH, safeW < 640 ? availH : Math.round(availH * (expanded ? 0.94 : 0.92)));
+  const minModalWidth = useSplitLayout ? Math.min(availW, 560) : Math.min(availW, 340);
+  const modalWidth = Number.isFinite(customModalWidth)
+    ? clamp(Math.round(customModalWidth), minModalWidth, availW)
+    : defaultModalWidth;
 
-  const stageWidth = useSplitLayout ? clamp(Math.round(modalWidth * 0.4), 230, 380) : modalWidth;
+  const modalHeight = availH;
+
+  let stageWidth;
+  if (useSplitLayout) {
+    const maxStageW = Math.max(240, modalWidth - 280);
+    const defaultStageW = clamp(Math.round(defaultModalWidth * 0.46), 260, 460);
+    if (Number.isFinite(customStageWidth)) {
+      stageWidth = clamp(Math.round(customStageWidth), 220, maxStageW);
+    } else if (Number.isFinite(customModalWidth)) {
+      stageWidth = clamp(defaultStageW + (modalWidth - defaultModalWidth), 220, maxStageW);
+    } else {
+      stageWidth = clamp(defaultStageW, 220, maxStageW);
+    }
+  } else {
+    stageWidth = modalWidth;
+  }
+
   const hideStageForTinyHeight = !useSplitLayout && Boolean(hasActivePanel) && modalHeight < 430;
 
   let stageHeight;
@@ -53,11 +72,16 @@ export function computeMayaLayoutMetrics({
     stageHeight = Math.max(220, modalHeight - 54);
   } else if (hideStageForTinyHeight) {
     stageHeight = 0;
+  } else if (hasActivePanel) {
+    stageHeight = clamp(Math.round(modalHeight * 0.28), 110, 260);
   } else {
-    const ratio = hasActivePanel ? 0.2 : expanded ? 0.34 : 0.27;
-    const minH = hasActivePanel ? 92 : 112;
-    const maxH = hasActivePanel ? 168 : expanded ? 280 : 216;
-    stageHeight = clamp(Math.round(modalHeight * ratio), minH, maxH);
+    const chatReserve = safeH < 700 ? 360 : 420;
+    const desiredStageH = Math.max(
+      Math.round(modalHeight * (expanded ? 0.48 : 0.44)),
+      modalHeight - chatReserve
+    );
+    const maxStageH = Math.max(240, modalHeight - (safeH < 700 ? 310 : 350));
+    stageHeight = clamp(desiredStageH, 160, maxStageH);
   }
 
   const contentWidth = useSplitLayout ? modalWidth - stageWidth : modalWidth;
@@ -66,6 +90,9 @@ export function computeMayaLayoutMetrics({
     viewportWidth: safeW,
     viewportHeight: safeH,
     outerPadding,
+    availW,
+    availH,
+    minModalWidth,
     useSplitLayout,
     modalWidth,
     modalHeight,
@@ -79,7 +106,12 @@ export function computeMayaLayoutMetrics({
   };
 }
 
-export function useAdaptiveMayaLayout({ expanded = false, hasActivePanel = false } = {}) {
+export function useAdaptiveMayaLayout({
+  expanded = false,
+  hasActivePanel = false,
+  customModalWidth = null,
+  customStageWidth = null,
+} = {}) {
   const [viewport, setViewport] = useState(readViewportDimensions);
 
   useEffect(() => {
@@ -121,7 +153,9 @@ export function useAdaptiveMayaLayout({ expanded = false, hasActivePanel = false
         height: viewport.height,
         expanded,
         hasActivePanel,
+        customModalWidth,
+        customStageWidth,
       }),
-    [viewport.width, viewport.height, expanded, hasActivePanel]
+    [viewport.width, viewport.height, expanded, hasActivePanel, customModalWidth, customStageWidth]
   );
 }

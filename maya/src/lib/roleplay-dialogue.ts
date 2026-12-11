@@ -150,7 +150,7 @@ export async function dubLocalizedMessage(params: {
   if (params.onSpeakPhrase) {
     await params.onSpeakPhrase(
       translation.translatedText,
-      targetMeta?.recommendedVoice || 'Algenib'
+      targetMeta?.recommendedVoice || 'Aoede'
     );
   }
   return translation;

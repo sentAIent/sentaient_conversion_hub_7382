@@ -1,5 +1,5 @@
 // Unified Ecosystem Bridge: Single source of truth for active apps, cross-app workflows,
-// role-based stacks, and live telemetry across the 3D Hub and 14+ standalone platforms.
+// role-based stacks, and live telemetry across the Ecosystem Hub and 14+ standalone platforms.
 // Note: Sphinx is Real Estate & Geospatial Intelligence; CloveH2O is excluded until launch-ready.
 
 export const ECOSYSTEM_CATEGORIES = [
@@ -101,10 +101,10 @@ export const ECOSYSTEM_APPS = [
     },
     category: 'Autonomous Ops & Growth',
     categories: ['Autonomous Ops & Growth', 'Wellness, Social, & Gaming'],
-    tagline: 'Empathetic 3D/Holographic AI Representative for Sales, Support, & Training',
+    tagline: 'Empathetic AI Representative for Sales, Support, & Training',
     categoryTaglines: {
-      'Wellness, Social, & Gaming': 'Empathetic 3D/Holographic AI Representative for Companionship, Learning, and Personal Assistance',
-      'Autonomous Ops & Growth': 'Empathetic 3D/Holographic AI Representative for Sales, Support, & Training',
+      'Wellness, Social, & Gaming': 'Empathetic AI Representative for Companionship, Learning, and Personal Assistance',
+      'Autonomous Ops & Growth': 'Empathetic AI Representative for Sales, Support, & Training',
     },
     color: '#D8B4FE',
     appUrl: '/maya/index.html',
@@ -194,9 +194,9 @@ export const ECOSYSTEM_APPS = [
     name: 'Interstellar',
     stationIndex: 3,
     audience: 'consumer',
-    shortDescriptor: '3D Space Strategy Game',
+    shortDescriptor: 'Space Strategy Game',
     category: 'Wellness, Social, & Gaming',
-    tagline: '3D Spatial Strategy & Autonomous Fleet Simulation',
+    tagline: 'Spatial Strategy & Autonomous Fleet Simulation',
     color: '#00D2FF',
     appUrl: '/interstellar-game/',
     sandboxType: 'social-game',
@@ -262,7 +262,7 @@ export const ROLE_STACKS = [
     id: 'peak-human',
     name: 'Peak Human, Social & Play Suite (4 Apps)',
     badge: '4 APPS • SAVE 28%',
-    description: 'Neuro-acoustic focus protocols, alpine telemetry coaching, real-world venue perks, and 3D galactic strategy.',
+    description: 'Neuro-acoustic focus protocols, alpine telemetry coaching, real-world venue perks, and galactic fleet strategy.',
     appIds: ['mindwave', 'elevate', 'icebreaker', 'interstellar'],
     monthlyPrice: 32.99,
     stripeProductKey: 'stack_peak_human',

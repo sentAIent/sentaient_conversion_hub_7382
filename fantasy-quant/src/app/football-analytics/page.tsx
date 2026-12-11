@@ -8,6 +8,7 @@ import {
   ArrowUpDown,
   Award,
   BarChart2,
+  Compass,
   Crosshair,
   Download,
   Filter,
@@ -33,6 +34,14 @@ import {
   ZAxis,
   Cell,
 } from 'recharts';
+import { HistoricalSparkline } from '@/components/football-analytics/HistoricalSparkline';
+import { RecommendedSignalsPanel } from '@/components/football-analytics/RecommendedSignalsPanel';
+import { HistoricalAnalyticsWorkbench } from '@/components/football-analytics/HistoricalAnalyticsWorkbench';
+import type {
+  EntityHistoricalProfile,
+  HistoricalAnalyticsBundle,
+  HistoricalCategory,
+} from '@/lib/quant/footballHistoricalEngine';
 import type {
   FootballAnalyticsPayload,
   OffensiveLineMetric,
@@ -91,11 +100,26 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
 }
 
 export default function FootballAnalyticsHubPage() {
-  const [payload, setPayload] = useState<(FootballAnalyticsPayload & { dataSource?: string }) | null>(null);
+  const [payload, setPayload] = useState<
+    (FootballAnalyticsPayload & { dataSource?: string; historical?: HistoricalAnalyticsBundle }) | null
+  >(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('receiving');
   const [selectedTeam, setSelectedTeam] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSignalsBlueprint, setShowSignalsBlueprint] = useState(true);
+  const [historyEntityByTab, setHistoryEntityByTab] = useState<Record<TabId, string>>({
+    receiving: 'rec-chase',
+    rushing: 'rush-barkley',
+    oline: 'ol-PHI',
+    qb: 'qb-burrow',
+  });
+  const [historyMetricByTab, setHistoryMetricByTab] = useState<Record<TabId, string>>({
+    receiving: 'yprr',
+    rushing: 'yacoPerAtt',
+    oline: 'avgYardsBeforeContact',
+    qb: 'cpoe',
+  });
 
   const [recSort, setRecSort] = useState<{ key: keyof ReceivingPerformanceMetric; dir: SortDir }>({
     key: 'yacOverExpected',
@@ -180,6 +204,37 @@ export default function FootballAnalyticsHubPage() {
       payload.qb[0]
     );
   }, [payload, filteredQb, selectedQbId]);
+
+  const handleInspectEntityHistory = (tab: TabId, entityId: string) => {
+    setActiveTab(tab);
+    setHistoryEntityByTab((prev) => ({ ...prev, [tab]: entityId }));
+    if (tab === 'qb') {
+      setSelectedQbId(entityId);
+    }
+    const el = document.getElementById('historical-workbench');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleInspectRecommendedSignal = (category: HistoricalCategory, metricKey: string) => {
+    setActiveTab(category);
+    setHistoryMetricByTab((prev) => ({ ...prev, [category]: metricKey }));
+    const el = document.getElementById('historical-workbench');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const activeCategoryProfiles = useMemo<EntityHistoricalProfile[]>(() => {
+    const profilesById = payload?.historical?.profilesById;
+    if (!profilesById) return [];
+    const ids =
+      activeTab === 'receiving'
+        ? filteredReceiving.map((r) => r.playerId)
+        : activeTab === 'rushing'
+          ? filteredRushing.map((r) => r.playerId)
+          : activeTab === 'oline'
+            ? filteredOline.map((o) => `ol-${o.team}`)
+            : filteredQb.map((q) => q.playerId);
+    return ids.map((id) => profilesById[id]).filter(Boolean);
+  }, [payload, activeTab, filteredReceiving, filteredRushing, filteredOline, filteredQb]);
 
   const handleToggleSort = <T,>(
     current: { key: keyof T; dir: SortDir },
@@ -293,14 +348,27 @@ export default function FootballAnalyticsHubPage() {
                 <strong className="text-slate-200">Relative Accuracy vs WR / TE / RB</strong>.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={!payload}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-xs font-mono font-bold shadow-lg shadow-cyan-950/50 transition-colors"
-            >
-              <Download size={14} /> Export Active CSV
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSignalsBlueprint((v) => !v)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-mono font-bold transition-colors ${
+                  showSignalsBlueprint
+                    ? 'bg-purple-600/25 border-purple-500/50 text-purple-200'
+                    : 'bg-slate-950/70 border-slate-700 text-slate-300 hover:border-purple-500/40'
+                }`}
+              >
+                <Compass size={14} /> {showSignalsBlueprint ? 'Hide' : 'Show'} Historical Signals (16)
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={!payload}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white text-xs font-mono font-bold shadow-lg shadow-cyan-950/50 transition-colors"
+              >
+                <Download size={14} /> Export Active CSV
+              </button>
+            </div>
           </div>
         </section>
 
@@ -517,11 +585,18 @@ export default function FootballAnalyticsHubPage() {
                         <SortHeader label="MTF" onClick={() => handleToggleSort(recSort, setRecSort, 'missedTacklesForced')} active={recSort.key === 'missedTacklesForced'} />
                         <SortHeader label="Sep" tooltipKey="separation_catch" onClick={() => handleToggleSort(recSort, setRecSort, 'avgSeparationYds')} active={recSort.key === 'avgSeparationYds'} />
                         <SortHeader label="EPA/Tgt" tooltipKey="epa" onClick={() => handleToggleSort(recSort, setRecSort, 'epaPerTarget')} active={recSort.key === 'epaPerTarget'} />
+                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YPRR</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredReceiving.map((r) => (
-                        <tr key={r.playerId} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                      {filteredReceiving.map((r) => {
+                        const hist = payload.historical?.profilesById?.[r.playerId];
+                        return (
+                        <tr
+                          key={r.playerId}
+                          onClick={() => handleInspectEntityHistory('receiving', r.playerId)}
+                          className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors"
+                        >
                           <td className="py-3 px-2 text-left">
                             <div className="font-sans font-bold text-white">{r.name}</div>
                             <div className="text-[10px] text-slate-400">{r.team} · {r.position} · Drop {r.dropRatePct}%</div>
@@ -539,8 +614,15 @@ export default function FootballAnalyticsHubPage() {
                           <td className="py-3 px-2.5 text-right text-slate-300">{r.missedTacklesForced}</td>
                           <td className="py-3 px-2.5 text-right text-slate-300">{r.avgSeparationYds.toFixed(2)}</td>
                           <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerTarget.toFixed(2)}</td>
+                          <td className="py-3 px-2.5 text-right">
+                            <HistoricalSparkline
+                              values={hist ? hist.weekly.map((w) => w.metrics.yprr) : []}
+                              slope={hist?.slopePrimary}
+                            />
+                          </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -623,11 +705,18 @@ export default function FootballAnalyticsHubPage() {
                         <SortHeader label="Stuff%" onClick={() => handleToggleSort(rushSort, setRushSort, 'stuffRatePct')} active={rushSort.key === 'stuffRatePct'} />
                         <SortHeader label="8+Box%" onClick={() => handleToggleSort(rushSort, setRushSort, 'loadedBoxRatePct')} active={rushSort.key === 'loadedBoxRatePct'} />
                         <SortHeader label="EPA/Rush" tooltipKey="epa" onClick={() => handleToggleSort(rushSort, setRushSort, 'epaPerRush')} active={rushSort.key === 'epaPerRush'} />
+                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YACo</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredRushing.map((r) => (
-                        <tr key={r.playerId} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                      {filteredRushing.map((r) => {
+                        const hist = payload.historical?.profilesById?.[r.playerId];
+                        return (
+                        <tr
+                          key={r.playerId}
+                          onClick={() => handleInspectEntityHistory('rushing', r.playerId)}
+                          className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors"
+                        >
                           <td className="py-3 px-2 text-left">
                             <div className="font-sans font-bold text-white">{r.name}</div>
                             <div className="text-[10px] text-slate-400">{r.team} · Elusive {r.elusiveRating} · {r.brokenTackles} MTF</div>
@@ -653,8 +742,15 @@ export default function FootballAnalyticsHubPage() {
                           <td className="py-3 px-2.5 text-right text-rose-300">{r.stuffRatePct}%</td>
                           <td className="py-3 px-2.5 text-right text-slate-400">{r.loadedBoxRatePct}%</td>
                           <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerRush.toFixed(2)}</td>
+                          <td className="py-3 px-2.5 text-right">
+                            <HistoricalSparkline
+                              values={hist ? hist.weekly.map((w) => w.metrics.yacoPerAtt) : []}
+                              slope={hist?.slopePrimary}
+                            />
+                          </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -736,11 +832,18 @@ export default function FootballAnalyticsHubPage() {
                         <SortHeader label="Stuff%" onClick={() => handleToggleSort(olSort, setOlSort, 'stuffedRunRatePct')} active={olSort.key === 'stuffedRunRatePct'} />
                         <SortHeader label="2ndLvl" onClick={() => handleToggleSort(olSort, setOlSort, 'secondLevelYardsPerAtt')} active={olSort.key === 'secondLevelYardsPerAtt'} />
                         <SortHeader label="OL Grade" onClick={() => handleToggleSort(olSort, setOlSort, 'overallOlGrade')} active={olSort.key === 'overallOlGrade'} />
+                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YBC</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredOline.map((o) => (
-                        <tr key={o.team} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                      {filteredOline.map((o) => {
+                        const hist = payload.historical?.profilesById?.[`ol-${o.team}`];
+                        return (
+                        <tr
+                          key={o.team}
+                          onClick={() => handleInspectEntityHistory('oline', `ol-${o.team}`)}
+                          className="border-b border-slate-800/50 hover:bg-slate-800/30 cursor-pointer transition-colors"
+                        >
                           <td className="py-3 px-2 text-left max-w-[260px]">
                             <div className="font-sans font-bold text-white flex items-center gap-2">
                               <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-cyan-300">{o.team}</span>
@@ -758,8 +861,15 @@ export default function FootballAnalyticsHubPage() {
                           <td className="py-3 px-2.5 text-right text-rose-300">{o.stuffedRunRatePct.toFixed(1)}%</td>
                           <td className="py-3 px-2.5 text-right text-slate-300">{o.secondLevelYardsPerAtt.toFixed(2)}</td>
                           <td className="py-3 px-2.5 text-right font-bold text-white">{o.overallOlGrade.toFixed(1)}</td>
+                          <td className="py-3 px-2.5 text-right">
+                            <HistoricalSparkline
+                              values={hist ? hist.weekly.map((w) => w.metrics.avgYardsBeforeContact) : []}
+                              slope={hist?.slopePrimary}
+                            />
+                          </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -940,13 +1050,19 @@ export default function FootballAnalyticsHubPage() {
                         <SortHeader label="Press%" onClick={() => handleToggleSort(qbSort, setQbSort, 'underPressureCompPct')} active={qbSort.key === 'underPressureCompPct'} />
                         <SortHeader label="Deep%" onClick={() => handleToggleSort(qbSort, setQbSort, 'deepBallCompPct')} active={qbSort.key === 'deepBallCompPct'} />
                         <SortHeader label="EPA/DB" tooltipKey="epa" onClick={() => handleToggleSort(qbSort, setQbSort, 'epaPerDropback')} active={qbSort.key === 'epaPerDropback'} />
+                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk CPOE</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredQb.map((q) => (
+                      {filteredQb.map((q) => {
+                        const hist = payload.historical?.profilesById?.[q.playerId];
+                        return (
                         <tr
                           key={q.playerId}
-                          onClick={() => setSelectedQbId(q.playerId)}
+                          onClick={() => {
+                            setSelectedQbId(q.playerId);
+                            setHistoryEntityByTab((prev) => ({ ...prev, qb: q.playerId }));
+                          }}
                           className={`border-b border-slate-800/50 cursor-pointer transition-colors ${
                             activeQb.playerId === q.playerId ? 'bg-purple-500/10' : 'hover:bg-slate-800/30'
                           }`}
@@ -975,12 +1091,46 @@ export default function FootballAnalyticsHubPage() {
                           <td className="py-3 px-2.5 text-right text-amber-300">{q.underPressureCompPct.toFixed(1)}%</td>
                           <td className="py-3 px-2.5 text-right text-cyan-300">{q.deepBallCompPct.toFixed(1)}%</td>
                           <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{q.epaPerDropback.toFixed(2)}</td>
+                          <td className="py-3 px-2.5 text-right">
+                            <HistoricalSparkline
+                              values={hist ? hist.weekly.map((w) => w.metrics.cpoe) : []}
+                              slope={hist?.slopePrimary}
+                            />
+                          </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               </div>
+            )}
+
+            {/* HISTORICAL MULTI-CHART & MULTI-SEASON WORKBENCH */}
+            {payload.historical && activeCategoryProfiles.length > 0 && (
+              <div id="historical-workbench" className="pt-2">
+                <HistoricalAnalyticsWorkbench
+                  category={activeTab}
+                  entities={activeCategoryProfiles}
+                  selectedEntityId={historyEntityByTab[activeTab]}
+                  onSelectEntity={(id) => {
+                    setHistoryEntityByTab((prev) => ({ ...prev, [activeTab]: id }));
+                    if (activeTab === 'qb') setSelectedQbId(id);
+                  }}
+                  selectedMetricKey={historyMetricByTab[activeTab]}
+                  onSelectMetric={(metricKey) =>
+                    setHistoryMetricByTab((prev) => ({ ...prev, [activeTab]: metricKey }))
+                  }
+                />
+              </div>
+            )}
+
+            {/* RECOMMENDED DATA POINTS TO TRACK HISTORICALLY */}
+            {showSignalsBlueprint && payload.historical && (
+              <RecommendedSignalsPanel
+                signals={payload.historical.recommendedSignals}
+                onInspectSignal={handleInspectRecommendedSignal}
+              />
             )}
           </>
         )}

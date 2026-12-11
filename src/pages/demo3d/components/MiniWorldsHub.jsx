@@ -1,8 +1,19 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useScroll, Html, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import ToroidalSentaientCore from './ToroidalSentaientCore';
+import { loadUserPreferences, USER_PREFS_EVENT } from '../../../services/userPreferences';
+
+export const RING_BASE_SPIN_SPEED = 0.65;
+
+export function computeLogoWavePhaseOffset(idx, total) {
+  if (!total || total <= 0) return 0;
+  // Logos sit at angle = (idx / total) * 2pi + pi/2, which steps CCW as idx increases.
+  // cwIndex counts clockwise from 12 o'clock (0 -> 12:00, 1 -> ~1:00, ..., total-1 -> ~11:00).
+  const cwIndex = ((total - idx) % total + total) % total;
+  return -cwIndex * ((Math.PI * 2) / total);
+}
 
 const isLightHexColor = (hex) => {
   const clean = String(hex || '').replace('#', '');
@@ -54,7 +65,7 @@ const getHolographicGlowTexture = () => {
   return _sharedGlowTex;
 };
 
-const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, scrollEl, logoUrl, logoScale = 1.578, summary, description, appUrl, hoveredWorld, onHoverStart, onHoverEnd, itemScale = 1.0, safeMaxCardX = 260, safeMaxCardY = 145, safeMinCardY = -185, glowMultiplier = 1.0, hoverGlowMultiplier, coreGlowColor, glowColor }) => {
+const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, scrollEl, logoUrl, logoScale = 1.578, summary, description, appUrl, hoveredWorld, onHoverStart, onHoverEnd, itemScale = 1.0, safeMaxCardX = 260, safeMaxCardY = 145, safeMinCardY = -185, glowMultiplier = 1.0, hoverGlowMultiplier, coreGlowColor, glowColor, spinPhaseRef, phaseOffset = 0 }) => {
   const meshRef = useRef();
   const glowGroupRef = useRef();
   const containerRef = useRef();
@@ -94,14 +105,22 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
     }
   }, [isHovered]);
 
-  useFrame((state) => {
-    const t = state.clock.getElapsedTime();
+  useLayoutEffect(() => {
     if (meshRef.current) {
-      meshRef.current.rotation.y += 0.01;
-      meshRef.current.position.y = Math.sin(t * 2 + position[0]) * 5;
-      
+      meshRef.current.rotation.y = (spinPhaseRef?.current ?? 0) + phaseOffset;
+    }
+  }, [spinPhaseRef, phaseOffset]);
+
+  useFrame((_, delta) => {
+    const sharedPhase = spinPhaseRef?.current ?? 0;
+    if (meshRef.current) {
+      meshRef.current.rotation.y = sharedPhase + phaseOffset;
+      meshRef.current.position.y = Math.sin(sharedPhase * 2 + phaseOffset) * 5;
+
       const targetScale = isHovered ? 1.5 : 1.0;
-      meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+      const nextScale =
+        meshRef.current.scale.x + (targetScale - meshRef.current.scale.x) * Math.min(1, delta * 8);
+      meshRef.current.scale.setScalar(nextScale);
 
       // Keep camera-facing holographic glow aura locked in vertical bobbing & hover scale
       if (glowGroupRef.current) {
@@ -451,6 +470,27 @@ export default function MiniWorldsHub({ visible = true }) {
   const groupRef = useRef();
   const [hoveredWorld, setHoveredWorld] = useState(null);
   const hoverTimeoutRef = useRef(null);
+  const initialPrefs = useMemo(() => loadUserPreferences(), []);
+  const ringDirRef = useRef(initialPrefs.ringRotationDirection || 'cw');
+  const reducedMotionRef = useRef(Boolean(initialPrefs.reducedMotion));
+  const spinPhaseRef = useRef(0);
+  const angularVelRef = useRef((ringDirRef.current === 'ccw' ? -1 : 1) * RING_BASE_SPIN_SPEED);
+
+  useEffect(() => {
+    const syncPrefs = (nextPrefs) => {
+      const prefs = nextPrefs || loadUserPreferences();
+      ringDirRef.current = prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw';
+      reducedMotionRef.current = Boolean(prefs.reducedMotion);
+    };
+    const onPrefsChanged = (ev) => syncPrefs(ev?.detail);
+    const onStorage = () => syncPrefs();
+    window.addEventListener(USER_PREFS_EVENT, onPrefsChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(USER_PREFS_EVENT, onPrefsChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   const handleHoverStart = (name) => {
     if (hoverTimeoutRef.current) { clearTimeout(hoverTimeoutRef.current); hoverTimeoutRef.current = null; }
@@ -500,9 +540,17 @@ export default function MiniWorldsHub({ visible = true }) {
   const safeMaxCardY = visibleH * (0.5 - safeTopPx / screenH);
   const safeMinCardY = visibleH * (safeBottomPx / screenH - 0.5);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const p = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : (scroll ? scroll.offset : 0);
     const shouldShow = visible && p < 0.025;
+    if (shouldShow) {
+      const dt = Math.min(delta, 0.05);
+      const dirSign = ringDirRef.current === 'ccw' ? -1 : 1;
+      const baseSpeed = reducedMotionRef.current ? RING_BASE_SPIN_SPEED * 0.35 : RING_BASE_SPIN_SPEED;
+      const targetVel = dirSign * baseSpeed;
+      angularVelRef.current += (targetVel - angularVelRef.current) * Math.min(1, dt * 5.0);
+      spinPhaseRef.current += angularVelRef.current * dt;
+    }
     if (groupRef.current) {
       groupRef.current.visible = shouldShow;
       groupRef.current.position.y = hubCenterY;
@@ -662,6 +710,8 @@ export default function MiniWorldsHub({ visible = true }) {
             safeMinCardY={safeMinCardY}
             glowMultiplier={w.glowMultiplier !== undefined ? w.glowMultiplier : 1.0}
             hoverGlowMultiplier={w.hoverGlowMultiplier}
+            spinPhaseRef={spinPhaseRef}
+            phaseOffset={computeLogoWavePhaseOffset(idx, numWorlds)}
             onHoverStart={() => handleHoverStart(w.name)}
             onHoverEnd={() => handleHoverEnd(w.name)}
           />

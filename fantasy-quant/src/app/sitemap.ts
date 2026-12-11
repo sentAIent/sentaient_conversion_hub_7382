@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/inactive-war-room',
     '/pickem-optimizer',
     '/live-odds-terminal',
+    '/quant-ledger',
     '/webgpu-sim',
     '/syndicate-portfolio',
     '/mlops',

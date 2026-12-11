@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { PY_API_BASE, GO_API_BASE } from '../config/api';
 import { useToast } from './ToastProvider';
+import { useTradeTicket } from './TradeTicketProvider';
 
 const StatArbScanner = () => {
   const { addToast } = useToast();
+  const { openTicket } = useTradeTicket();
   const [pairsData, setPairsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [deployNotice, setDeployNotice] = useState(null);
@@ -187,22 +189,48 @@ const StatArbScanner = () => {
                 ))}
               </div>
 
-              <button
-                onClick={() => deployPairTrade(p)}
-                disabled={!isDivergent}
-                className="btn-primary"
-                style={{
-                  padding: '10px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  background: isDivergent ? 'linear-gradient(90deg, #3b82f6, #10b981)' : 'rgba(255,255,255,0.05)',
-                  border: 'none',
-                  cursor: isDivergent ? 'pointer' : 'not-allowed',
-                  opacity: isDivergent ? 1 : 0.6
-                }}
-              >
-                {isDivergent ? `⚡ Execute Pair Trade: ${p.signal}` : 'Equilibrium (No Divergence Edge)'}
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => deployPairTrade(p)}
+                  disabled={!isDivergent}
+                  className="btn-primary"
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    background: isDivergent ? 'linear-gradient(90deg, #3b82f6, #10b981)' : 'rgba(255,255,255,0.05)',
+                    border: 'none',
+                    cursor: isDivergent ? 'pointer' : 'not-allowed',
+                    opacity: isDivergent ? 1 : 0.6
+                  }}
+                >
+                  {isDivergent ? `⚡ Execute Pair Trade: ${p.signal}` : 'Equilibrium (No Divergence Edge)'}
+                </button>
+                <button
+                  onClick={() =>
+                    openTicket({
+                      symbol: p.asset_a,
+                      side: p.signal === 'LONG_SPREAD' ? 'BUY' : 'SELL',
+                      orderType: 'LIMIT',
+                      quantity: 25,
+                      sourceEngine: 'STAT_ARB_SCANNER',
+                    })
+                  }
+                  style={{
+                    padding: '10px 12px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    borderRadius: '6px',
+                    background: 'rgba(16,185,129,0.16)',
+                    border: '1px solid rgba(16,185,129,0.4)',
+                    color: '#34d399',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🎫 Stage Ticket
+                </button>
+              </div>
             </div>
           );
         })}

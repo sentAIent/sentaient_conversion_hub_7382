@@ -1,167 +1,105 @@
 import { state } from '../state.js';
 
+/**
+ * Curated studio neural voices supported by /api/maya-speech (Gemini 2.5 Flash Preview TTS + OpenAI TTS fallback).
+ */
+export const NEURAL_VOICES = [
+    { name: 'Aoede', label: 'Aoede — Warm & Gentle (Default)', lang: 'en-US', tone: 'warm' },
+    { name: 'Leda', label: 'Leda — Serene & Airy', lang: 'en-US', tone: 'serene' },
+    { name: 'Zephyr', label: 'Zephyr — Clear & Grounded', lang: 'en-US', tone: 'clear' },
+    { name: 'Sulafat', label: 'Sulafat — Velvet & Deep', lang: 'en-US', tone: 'deep' },
+    { name: 'Enceladus', label: 'Enceladus — Calm Baritone', lang: 'en-US', tone: 'baritone' },
+    { name: 'Umbriel', label: 'Umbriel — Deep & Restorative', lang: 'en-US', tone: 'restorative' }
+];
+
+export const DEFAULT_VOICE_STYLE_PROMPT =
+    'Speak in a soft, warm, unhurried, deeply calming human mindfulness-guide voice with natural breath pauses and intimate studio presence. Never rushed or robotic.';
+
+const MAX_CACHE_ENTRIES = 30;
+const VOICE_PREF_KEY = 'mindwave_preferred_voice_name';
+
+/**
+ * Studio neural voice guide synthesizer powered by /api/maya-speech.
+ * Fails silently rather than falling back to robotic browser OS voices.
+ */
 export class VoiceSynth {
-    constructor() {
-        this.synth = typeof window !== 'undefined' ? (window.speechSynthesis || null) : null;
-        this.voices = [];
-        this.voice = null;
+    constructor(options = {}) {
+        this.endpoint = options.endpoint || '/api/maya-speech';
+        this.fetchFn = options.fetchFn || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+        this.AudioCtor = options.AudioCtor || (typeof Audio !== 'undefined' ? Audio : null);
+        this.voices = [...NEURAL_VOICES];
+        this.voice = this._resolveInitialVoice();
+        this.audioCache = new Map();
         this.isSpeaking = false;
-        
-        // Load voices safely
-        if (this.synth && typeof this.synth.onvoiceschanged !== 'undefined') {
-            this.synth.onvoiceschanged = () => this._loadVoices();
-        }
-        if (this.synth) {
-            this._loadVoices();
-            if (typeof window !== 'undefined') {
-                setTimeout(() => this._loadVoices(), 350);
-                setTimeout(() => this._loadVoices(), 1200);
+        this.currentAudio = null;
+        this._abortController = null;
+        this._speakGeneration = 0;
+        this._activeCleanup = null;
+    }
+
+    _resolveInitialVoice() {
+        try {
+            const savedPref = typeof localStorage !== 'undefined' ? localStorage.getItem(VOICE_PREF_KEY) : null;
+            if (savedPref) {
+                const match = this.voices.find((v) => v.name === savedPref);
+                if (match) return match;
             }
-        }
+        } catch (e) {}
+        return this.voices[0];
     }
 
     /**
-     * Evaluates and scores every voice to find genuine, natural, soothing human voices.
-     * Severely penalizes legacy, compact, robotic, or metallic speech synthesizers.
-     */
-    _scoreVoice(v) {
-        if (!v) return -999;
-        const name = (v.name || '').toLowerCase();
-        const lang = (v.lang || '').toLowerCase();
-        const uri = (v.voiceURI || '').toLowerCase();
-
-        // Check for user-saved voice preference in localStorage
-        const savedPref = (typeof localStorage !== 'undefined') ? localStorage.getItem('mindwave_preferred_voice_name') : null;
-        if (savedPref && (v.name === savedPref || v.voiceURI === savedPref)) {
-            return 10000;
-        }
-
-        let score = 0;
-
-        // Strongly prioritize English voices (match en-US, en-GB, en-AU, en-CA, en-IE)
-        if (lang.startsWith('en')) {
-            score += 35;
-        } else {
-            score -= 100;
-        }
-
-        // Heavy penalty for archaic, compact, and robotic synthesizers
-        if (name.includes('compact') || uri.includes('compact')) score -= 90;
-        if (name.includes('espeak')) score -= 180;
-        if (name.includes('david') && !name.includes('natural')) score -= 70;
-        if (name.includes('zira') && !name.includes('natural')) score -= 70;
-        if (name.includes('mark') && !name.includes('natural')) score -= 70;
-
-        // Samantha without Enhanced/Premium is the notorious legacy 2003 robotic voice
-        if (name.includes('samantha') && !name.includes('enhanced') && !name.includes('premium')) {
-            score -= 80;
-        }
-
-        // Disqualify system novelty / joke voices
-        const noveltyNames = [
-            'bad news', 'bahh', 'bells', 'boing', 'bubbles', 'cellos',
-            'deranged', 'good news', 'hysterical', 'junior', 'pipe organ',
-            'princess', 'ralph', 'trinoids', 'whisper', 'zarvox',
-            'albert', 'fred', 'victoria', 'kathy', 'agnes', 'bruce', 'vicki'
-        ];
-        if (noveltyNames.some(n => name.includes(n))) {
-            score -= 300;
-        }
-
-        // Tier 1: True Neural & Natural Online Voices (Edge, Chrome, Windows Natural, Apple Neural)
-        if (name.includes('natural') || uri.includes('natural')) score += 60;
-        if (name.includes('neural') || uri.includes('neural')) score += 60;
-        if (name.includes('premium')) score += 55;
-        if (name.includes('enhanced')) score += 50;
-        if (name.includes('studio') || name.includes('wavenet')) score += 45;
-
-        // High-praise calming human voices:
-        // 1. Google UK English Female (soothing, calm British mindfulness tone - acclaimed for meditation)
-        if (name.includes('google uk english female')) score += 65;
-        if (name.includes('google us english') && (name.includes('natural') || name.includes('neural'))) score += 50;
-
-        // 2. Microsoft Natural Voices (Jenny, Aria, Sonia, Libby, Guy)
-        if (name.includes('jenny')) score += 55;
-        if (name.includes('aria')) score += 50;
-        if (name.includes('sonia')) score += 50;
-        if (name.includes('libby')) score += 45;
-
-        // 3. Apple Neural Voices (Ava, Zoe, Allison, Serena, Siri, Susan, Kate, Moira)
-        if (name.includes('ava')) score += 52;
-        if (name.includes('zoe')) score += 50;
-        if (name.includes('allison')) score += 48;
-        if (name.includes('siri')) score += 46;
-        if (name.includes('serena')) score += 44;
-        if (name.includes('susan')) score += 40;
-        if (name.includes('kate')) score += 38;
-        if (name.includes('moira')) score += 38;
-        if (name.includes('daniel') && (name.includes('enhanced') || name.includes('natural') || name.includes('premium'))) score += 38;
-
-        // Gentle female voice bonus (clinically optimal for parasympathetic relaxation & vagal tone)
-        if (name.includes('female') || name.includes('woman')) score += 15;
-
-        return score;
-    }
-
-    _loadVoices() {
-        if (!this.synth || typeof this.synth.getVoices !== 'function') return;
-        const allVoices = this.synth.getVoices() || [];
-        if (!allVoices.length) return;
-
-        // Sort voices descending by score
-        this.voices = [...allVoices].sort((a, b) => this._scoreVoice(b) - this._scoreVoice(a));
-
-        // Choose the highest scoring voice
-        if (this.voices.length > 0) {
-            this.voice = this.voices[0];
-            console.log(`[VoiceSynth] Calming Human Voice selected: "${this.voice.name}" (${this.voice.lang}) - Score: ${this._scoreVoice(this.voice)}`);
-        }
-    }
-
-    /**
-     * Returns curated list of available calming voices suitable for mindfulness
+     * Returns curated list of calming neural voices suitable for mindfulness guidance.
      */
     getVoices() {
-        if (!this.voices || !this.voices.length) {
-            this._loadVoices();
-        }
-        return this.voices.filter(v => this._scoreVoice(v) > 0);
-    }
-
-    setVoice(voiceName) {
-        if (!this.voices || !this.voices.length) {
-            this._loadVoices();
-        }
-        const found = this.voices.find(v => v.name === voiceName || v.voiceURI === voiceName);
-        if (found) {
-            this.voice = found;
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem('mindwave_preferred_voice_name', found.name);
-            }
-            console.log(`[VoiceSynth] Preferred voice set to: ${found.name}`);
-            return true;
-        }
-        return false;
+        return [...this.voices];
     }
 
     /**
-     * Humanizes punctuation to create natural breath pauses and eliminate robotic rushes.
+     * Selects a studio neural voice by name and persists the preference.
+     * @param {string} voiceName
+     * @returns {boolean}
+     */
+    setVoice(voiceName) {
+        const found = this.voices.find((v) => v.name === voiceName || v.label === voiceName);
+        if (!found) return false;
+        this.voice = found;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(VOICE_PREF_KEY, found.name);
+            }
+        } catch (e) {}
+        return true;
+    }
+
+    /**
+     * Smooths punctuation to encourage natural breath pauses during synthesis.
+     * @param {string} text
+     * @returns {string}
      */
     _humanizeText(text) {
         if (!text) return '';
-        return text
-            // Turn trailing ellipses into a natural breath comma
+        return String(text)
             .replace(/\.{3,}/g, ', ')
-            // Add slight pauses after sentences for meditative breathing
             .replace(/([.!?])\s+/g, '$1  ')
-            // Smooth out hyphens into soft pauses
             .replace(/ - /g, ', ')
             .trim();
     }
 
+    _cacheAudio(cacheKey, audioDataUri) {
+        if (this.audioCache.has(cacheKey)) {
+            this.audioCache.delete(cacheKey);
+        } else if (this.audioCache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = this.audioCache.keys().next().value;
+            if (oldestKey !== undefined) {
+                this.audioCache.delete(oldestKey);
+            }
+        }
+        this.audioCache.set(cacheKey, audioDataUri);
+    }
+
     /**
-     * Plays a soft, warm harmonic resonance chime (432Hz Solfeggio) via Web Audio
-     * before speech begins to cushion the transition and soothe the listener.
+     * Plays a soft 432Hz Solfeggio harmonic chime before spoken guidance begins.
      */
     _playWarmChime() {
         if (!state.audioCtx || state.audioCtx.state !== 'running') return;
@@ -169,22 +107,18 @@ export class VoiceSynth {
             const ctx = state.audioCtx;
             const now = ctx.currentTime;
 
-            // Warm sine oscillator at 432 Hz (Grounding alpha harmonic)
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             const filter = ctx.createBiquadFilter();
 
             osc.type = 'sine';
             osc.frequency.setValueAtTime(432, now);
-            // Subtle pitch decay to 216 Hz (warm sub-octave)
             osc.frequency.exponentialRampToValueAtTime(216, now + 0.6);
 
-            // Gentle low-pass filter to remove any digital edge
             filter.type = 'lowpass';
             filter.frequency.setValueAtTime(1200, now);
             filter.Q.setValueAtTime(1.0, now);
 
-            // Smooth envelope (subtle whisper in the background)
             gain.gain.setValueAtTime(0.0001, now);
             gain.gain.linearRampToValueAtTime(0.05, now + 0.08);
             gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
@@ -196,89 +130,177 @@ export class VoiceSynth {
             osc.start(now);
             osc.stop(now + 0.8);
         } catch (e) {
-            // Non-critical, audio context may be suspended or awaiting user gesture
+            // Non-critical if audio context is suspended
+        }
+    }
+
+    _cancelCurrent(restoreDuck = false) {
+        if (this._abortController) {
+            try {
+                this._abortController.abort();
+            } catch (e) {}
+            this._abortController = null;
+        }
+        if (typeof this._activeCleanup === 'function') {
+            this._activeCleanup(restoreDuck);
+            return;
+        }
+        if (this.currentAudio) {
+            try {
+                this.currentAudio.pause();
+                this.currentAudio.currentTime = 0;
+            } catch (e) {}
+            this.currentAudio = null;
+        }
+        this.isSpeaking = false;
+        if (restoreDuck) {
+            this._duckAudio(false);
         }
     }
 
     /**
-     * Speaks a text string. Handles ducking the master audio volume.
-     * @param {string} text 
-     * @returns {Promise<void>} Resolves when speaking is finished
+     * Synthesizes and plays calming neural human speech via /api/maya-speech.
+     * Caches generated audio and resolves silently if neural synthesis is unavailable.
+     * @param {string} text
+     * @param {object} [options]
+     * @returns {Promise<void>}
      */
-    speak(text) {
-        return new Promise((resolve) => {
-            if (!this.synth || typeof SpeechSynthesisUtterance === 'undefined') {
-                resolve();
-                return;
-            }
+    async speak(text, options = {}) {
+        const generation = ++this._speakGeneration;
+        this._cancelCurrent(false);
 
-            // Always ensure voice list is loaded
-            if (!this.voice || !this.voices.length) {
-                this._loadVoices();
-            }
+        const humanizedText = this._humanizeText(text);
+        if (!humanizedText || !this.fetchFn || !this.AudioCtor) {
+            this.isSpeaking = false;
+            this._duckAudio(false);
+            return;
+        }
 
-            if (this.synth.speaking || this.synth.pending) {
-                this.synth.cancel(); // Cancel any ongoing speech cleanly
-            }
+        const voiceName =
+            options.voiceName && this.voices.some((v) => v.name === options.voiceName)
+                ? options.voiceName
+                : (this.voice?.name || 'Aoede');
+        const voiceStylePrompt = options.voiceStylePrompt || DEFAULT_VOICE_STYLE_PROMPT;
+        const cacheKey = `${voiceName}::${humanizedText}`;
 
-            if (!text || text.trim() === '') {
-                resolve();
-                return;
-            }
+        let audioDataUri = this.audioCache.get(cacheKey) || null;
 
-            const humanizedText = this._humanizeText(text);
-            const utterance = new SpeechSynthesisUtterance(humanizedText);
-
-            if (this.voice) {
-                utterance.voice = this.voice;
-            }
-
-            // Human, Calming prosody settings:
-            // - pitch = 1.0: Preserves authentic vocal tract formants (NEVER < 1.0 which causes robotic distortion)
-            // - rate = 0.94: Unhurried, serene, grounded human breathing rhythm
-            // - volume = 0.95: Gentle on headphones without harsh digital transients
-            utterance.pitch = 1.0;
-            utterance.rate = 0.94;
-            utterance.volume = 0.95;
-
-            // Play soothing warm acoustic cushion
-            this._playWarmChime();
-
-            utterance.onstart = () => {
-                this.isSpeaking = true;
-                this.currentUtterance = utterance;
-                this._duckAudio(true);
-            };
-
-            const cleanup = () => {
-                this.isSpeaking = false;
-                this.currentUtterance = null;
-                this._duckAudio(false);
-                resolve();
-            };
-
-            utterance.onend = cleanup;
-
-            utterance.onerror = (e) => {
-                // Ignore normal cancellation/interruption
-                if (e.error !== 'interrupted' && e.error !== 'canceled') {
-                    console.warn("[VoiceSynth] Speech event:", e.error);
-                }
-                cleanup();
-            };
+        if (!audioDataUri) {
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            this._abortController = controller;
 
             try {
-                this.synth.speak(utterance);
+                const res = await this.fetchFn(this.endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    ...(controller ? { signal: controller.signal } : {}),
+                    body: JSON.stringify({
+                        text: humanizedText,
+                        voiceName,
+                        voiceStylePrompt
+                    })
+                });
+
+                if (generation !== this._speakGeneration) return;
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data?.ok || !data?.audioDataUri) {
+                    console.warn('[VoiceSynth] Neural voice unavailable:', data?.error || `HTTP ${res.status}`);
+                    this.isSpeaking = false;
+                    this._duckAudio(false);
+                    return;
+                }
+
+                audioDataUri = data.audioDataUri;
+                this._cacheAudio(cacheKey, audioDataUri);
             } catch (err) {
-                console.error("[VoiceSynth] Speak failed:", err);
-                cleanup();
+                if (err?.name !== 'AbortError') {
+                    console.warn('[VoiceSynth] Neural voice request skipped:', err?.message || err);
+                }
+                if (generation === this._speakGeneration) {
+                    this.isSpeaking = false;
+                    this._duckAudio(false);
+                }
+                return;
+            } finally {
+                if (this._abortController === controller) {
+                    this._abortController = null;
+                }
+            }
+        }
+
+        if (generation !== this._speakGeneration || !audioDataUri) return;
+
+        await this._playAudioUri(audioDataUri, generation);
+    }
+
+    _playAudioUri(audioDataUri, generation) {
+        return new Promise((resolve) => {
+            if (generation !== this._speakGeneration) {
+                resolve();
+                return;
+            }
+
+            let audio;
+            try {
+                audio = new this.AudioCtor(audioDataUri);
+            } catch (err) {
+                console.warn('[VoiceSynth] Audio element init failed:', err?.message || err);
+                this.isSpeaking = false;
+                this._duckAudio(false);
+                resolve();
+                return;
+            }
+
+            let finished = false;
+            const cleanup = (restoreDuck = true) => {
+                if (finished) return;
+                finished = true;
+                this._activeCleanup = null;
+                if (this.currentAudio === audio) {
+                    this.currentAudio = null;
+                }
+                try {
+                    audio.onended = null;
+                    audio.onerror = null;
+                    audio.pause();
+                } catch (e) {}
+                this.isSpeaking = false;
+                if (restoreDuck) {
+                    this._duckAudio(false);
+                }
+                resolve();
+            };
+
+            this._activeCleanup = cleanup;
+            this.currentAudio = audio;
+            this.isSpeaking = true;
+            audio.volume = 0.95;
+
+            this._playWarmChime();
+            this._duckAudio(true);
+
+            audio.onended = () => cleanup(true);
+            audio.onerror = () => cleanup(true);
+
+            try {
+                const playResult = audio.play();
+                if (playResult && typeof playResult.catch === 'function') {
+                    playResult.catch((err) => {
+                        console.warn('[VoiceSynth] Playback deferred or blocked:', err?.message || err);
+                        cleanup(true);
+                    });
+                }
+            } catch (err) {
+                console.warn('[VoiceSynth] Playback failed:', err?.message || err);
+                cleanup(true);
             }
         });
     }
 
     /**
-     * Gently cushions master audio with a natural S-curve rather than an abrupt drop.
-     * @param {boolean} duck 
+     * Gently cushions master audio while voice guidance is active.
+     * @param {boolean} duck
      */
     _duckAudio(duck) {
         if (!state.audioCtx || !state.masterGain) return;
@@ -287,35 +309,30 @@ export class VoiceSynth {
             const currentVol = state.masterGain.gain.value;
             const parsedVol = parseFloat(document.getElementById('masterVolSlider')?.value);
             const masterSliderVol = isNaN(parsedVol) ? 1.0 : Math.max(0, Math.min(1, parsedVol));
-            
-            // Cancel any pending fades
+
             state.masterGain.gain.cancelScheduledValues(now);
             state.masterGain.gain.setValueAtTime(currentVol, now);
 
             if (duck) {
-                // Gentle cushion duck: 65% of volume so the ambient binaural soundscape remains enveloping
                 const duckVol = masterSliderVol * 0.65;
                 state.masterGain.gain.linearRampToValueAtTime(duckVol, now + 0.7);
-            } else {
-                // Restore to slider volume only if audio is still actively playing
-                if (!state.isPlaying) return;
-                // Soft, meditative 1.6s return to full volume
+            } else if (state.isPlaying) {
                 state.masterGain.gain.linearRampToValueAtTime(masterSliderVol, now + 1.6);
             }
         } catch (e) {}
     }
 
+    /**
+     * Immediately stops any pending synthesis request or active voice playback.
+     */
     stop() {
-        if (this.synth) {
-            try {
-                this.synth.cancel();
-            } catch (e) {}
-        }
-        this.isSpeaking = false;
-        this.currentUtterance = null;
-        this._duckAudio(false);
+        this._speakGeneration += 1;
+        this._cancelCurrent(true);
     }
 }
 
-// Export a singleton instance
 export const voiceSynth = new VoiceSynth();
+
+if (typeof window !== 'undefined') {
+    window.stopVoiceGuide = () => voiceSynth.stop();
+}

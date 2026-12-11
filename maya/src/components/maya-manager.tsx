@@ -9,7 +9,9 @@ import { Trash2, CheckCircle, Upload, Star, Sparkles, Link as LinkIcon, Palette 
 import { useToast } from "@/hooks/use-toast";
 import { PricingModal } from "./pricing-modal";
 
-export default function MayaManager({ userTier = 'free' }: { userTier?: 'free' | 'pro' | 'ultra' }) {
+import type { MayaUserTier } from "@/lib/types";
+
+export default function MayaManager({ userTier = 'free' }: { userTier?: MayaUserTier }) {
   const [avatars, setAvatars] = useState<VrmMetadata[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -118,8 +120,8 @@ export default function MayaManager({ userTier = 'free' }: { userTier?: 'free' |
                 <Palette className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-semibold text-sm">Avatar Builder</h4>
-                <p className="text-xs text-muted-foreground mt-1">Design a 3D avatar using our Web SDK builder.</p>
+                <h4 className="font-semibold text-sm">Enterprise Avatar Builder</h4>
+                <p className="text-xs text-muted-foreground mt-1">Connect MetaPerson, Avaturn, or custom executive builders.</p>
               </div>
               <Button size="sm" variant="outline" className="w-full mt-2" onClick={() => handleIntegrationClick("Streamoji Builder", "free")}>
                 Open Builder
@@ -171,8 +173,8 @@ export default function MayaManager({ userTier = 'free' }: { userTier?: 'free' |
 
       <Card>
         <CardHeader>
-          <CardTitle>Manage Avatars</CardTitle>
-          <CardDescription>Manage your locally saved VRM files.</CardDescription>
+          <CardTitle>Manage Custom Avatars &amp; Enterprise Digital Twins</CardTitle>
+          <CardDescription>Upload MetaPerson, Avaturn, Rocketbox, or custom studio .glb / .vrm characters.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -180,7 +182,7 @@ export default function MayaManager({ userTier = 'free' }: { userTier?: 'free' |
               <label className="flex items-center justify-center w-full p-4 border-2 border-dashed rounded-lg transition-colors cursor-pointer hover:bg-muted/50">
                 <div className="flex flex-col items-center space-y-2">
                   <Upload className="w-6 h-6" />
-                  <span className="text-sm font-medium">Upload .vrm or .glb 3D Avatar file</span>
+                  <span className="text-sm font-medium">Upload Enterprise Digital Twin (.glb or .vrm)</span>
                 </div>
                 <input 
                   type="file" 

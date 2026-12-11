@@ -11,9 +11,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response, JSONResponse
 from py_vollib.black_scholes.greeks.analytical import delta, gamma, rho, theta, vega
-from crawl4ai import AsyncWebCrawler
 import json
-from litellm import acompletion
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 from dotenv import load_dotenv
 import yfinance as yf
 from datetime import datetime
@@ -160,6 +159,7 @@ async def translate_nlp_to_params(nlp_query: str, markdown_context: str = "") ->
     """
     
     try:
+        from litellm import acompletion
         response = await acompletion(
             model="gemini/gemini-1.5-flash",
             messages=[{"role": "user", "content": prompt}]
@@ -192,6 +192,7 @@ async def ask_xmim(request: QueryRequest):
         logger.info(f"Fetching news from {url} for context...")
         
         try:
+            from crawl4ai import AsyncWebCrawler
             async with AsyncWebCrawler(verbose=True) as crawler:
                 result = await crawler.arun(url=url)
                 markdown_context = result.markdown[:2000] # limit context size
@@ -359,6 +360,7 @@ async def scrape_url(request: ScrapeRequest):
     """
     logger.info(f"Scraping URL: {request.url}")
     try:
+        from crawl4ai import AsyncWebCrawler
         async with AsyncWebCrawler(verbose=True) as crawler:
             result = await crawler.arun(url=request.url)
             return {
@@ -1199,4 +1201,5 @@ async def report_ai_content_route(payload: dict):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PY_PORT", os.getenv("PORT", "8000")))
+    uvicorn.run(app, host="0.0.0.0", port=port)

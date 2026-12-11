@@ -5,6 +5,38 @@ export default function AnalyticsQaMonitor() {
   const [qaData, setQaData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [autoPoll, setAutoPoll] = useState(true);
+  const [dsrInput, setDsrInput] = useState({ observed_sharpe: 2.15, num_trials: 12, n_obs: 252 });
+  const [dsrResult, setDsrResult] = useState(null);
+  const [tcaInput, setTcaInput] = useState({ side: 'BUY', arrival_px: 140.0, fill_px: 140.09, vwap_px: 140.05, shares: 500 });
+  const [tcaResult, setTcaResult] = useState(null);
+
+  const runDsrLab = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${PY_API_BASE}/api/analytics/dsr`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dsrInput),
+      });
+      setDsrResult(await res.json());
+    } catch (err) {
+      console.error('DSR calc error:', err);
+    }
+  };
+
+  const runTcaLab = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${PY_API_BASE}/api/analytics/tca`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(tcaInput),
+      });
+      setTcaResult(await res.json());
+    } catch (err) {
+      console.error('TCA calc error:', err);
+    }
+  };
 
   const runQaSuite = async () => {
     setLoading(true);
@@ -168,6 +200,68 @@ export default function AnalyticsQaMonitor() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Interactive DSR & TCA Calculators */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px', marginTop: '24px' }}>
+        <form onSubmit={runDsrLab} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '18px' }}>
+          <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#c084fc' }}>🧪 Interactive Deflated Sharpe Ratio (DSR) Lab</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '12px' }}>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Observed Sharpe
+              <input type="number" step="0.05" value={dsrInput.observed_sharpe} onChange={(e) => setDsrInput({ ...dsrInput, observed_sharpe: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Trials (N)
+              <input type="number" min="1" value={dsrInput.num_trials} onChange={(e) => setDsrInput({ ...dsrInput, num_trials: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Obs (Days)
+              <input type="number" min="20" value={dsrInput.n_obs} onChange={(e) => setDsrInput({ ...dsrInput, n_obs: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+          </div>
+          <button type="submit" style={{ background: '#7e22ce', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+            Compute DSR Probability
+          </button>
+          {dsrResult && (
+            <div style={{ marginTop: '10px', padding: '10px', background: '#020617', borderRadius: '6px', fontSize: '12px', color: '#e9d5ff' }}>
+              DSR Prob: <strong>{dsrResult.deflated_sharpe_prob_pct}%</strong> • Risk: <strong>{dsrResult.overfitting_risk}</strong>
+            </div>
+          )}
+        </form>
+
+        <form onSubmit={runTcaLab} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '18px' }}>
+          <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#10b981' }}>⚡ Interactive Post-Trade TCA Slippage Lab</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Side
+              <select value={tcaInput.side} onChange={(e) => setTcaInput({ ...tcaInput, side: e.target.value })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }}>
+                <option value="BUY">BUY</option>
+                <option value="SELL">SELL</option>
+              </select>
+            </label>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Arrival $
+              <input type="number" step="0.01" value={tcaInput.arrival_px} onChange={(e) => setTcaInput({ ...tcaInput, arrival_px: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Fill $
+              <input type="number" step="0.01" value={tcaInput.fill_px} onChange={(e) => setTcaInput({ ...tcaInput, fill_px: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+            <label style={{ fontSize: '11px', color: '#94a3b8' }}>
+              VWAP $
+              <input type="number" step="0.01" value={tcaInput.vwap_px} onChange={(e) => setTcaInput({ ...tcaInput, vwap_px: Number(e.target.value) })} style={{ width: '100%', padding: '6px', background: '#020617', border: '1px solid #334155', color: '#fff', borderRadius: '5px', marginTop: '4px' }} />
+            </label>
+          </div>
+          <button type="submit" style={{ background: '#059669', color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+            Evaluate Implementation Shortfall
+          </button>
+          {tcaResult && (
+            <div style={{ marginTop: '10px', padding: '10px', background: '#020617', borderRadius: '6px', fontSize: '12px', color: '#a7f3d0' }}>
+              Arrival Shortfall: <strong>{tcaResult.arrival_shortfall_bps} bps</strong> • Vs VWAP: <strong>{tcaResult.vwap_slippage_bps} bps</strong> • Grade: <strong>{tcaResult.execution_grade}</strong>
+            </div>
+          )}
+        </form>
       </div>
     </div>
   );

@@ -53,13 +53,21 @@ import {
 } from '@/lib/somatic-breathwork';
 
 describe('Feature 1: Embeddable Interactive 3D Web Concierge', () => {
-  it('validates configuration and produces clean 1-line script tags', () => {
+  it('validates configuration and produces clean 1-line script tags with role and feature flags', () => {
     const valid = validateConciergeConfig(DEFAULT_CONCIERGE_CONFIG);
     expect(valid.valid).toBe(true);
 
     const script = generateEmbedSnippet(DEFAULT_CONCIERGE_CONFIG);
-    expect(script).toContain('https://cdn.maya.ai/v1/concierge.js');
+    expect(script).toContain('/maya-concierge.js');
     expect(script).toContain('data-maya-config=');
+
+    const match = script.match(/data-maya-config="([^"]+)"/);
+    expect(match).toBeTruthy();
+    const decoded = JSON.parse(decodeURIComponent(match![1]));
+    expect(decoded.specializedRole).toBe(DEFAULT_CONCIERGE_CONFIG.specializedRole);
+    expect(decoded.avatarUrl).toBe('/avatars/enterprise/business-female-02.glb');
+    expect(decoded.features.translation).toBe(true);
+    expect(decoded.features.languageLearning).toBe(false);
   });
 
   it('matches visitor queries to answers and captures qualified leads', () => {

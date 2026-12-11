@@ -1,0 +1,25 @@
+{
+  "name": "Pyramid — SentAient Autonomous Profit Engine",
+  "short_name": "Pyramid",
+  "description": "Autonomous AI Executive Suite, C-Suite DAG Orchestrator, and Verified Double-Entry Treasury.",
+  "start_url": "/pyramid/order",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07090e",
+  "theme_color": "#06b6d4",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/pyramid_logo_final.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pyramid_logo_final.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

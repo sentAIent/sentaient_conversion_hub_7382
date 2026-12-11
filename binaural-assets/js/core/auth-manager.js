@@ -7,6 +7,30 @@ import { initPaywall } from '../utils/paywall.js';
 import { initAnalytics, trackSignup, trackLogin, trackBeginCheckout, trackPurchase, trackFeatureUse, trackSessionStart, trackSessionEnd, trackPaywallShown, trackUpgradeClick, setUserProperties } from '../utils/analytics.js';
 import { recordVisit, syncDailyUsage } from '../services/analytics.js';
 import { initSocialProof } from '../services/social-proof.js';
+import { flowManager } from '../utils/modal-manager.js';
+
+let postComplianceInitialized = false;
+
+function initPostComplianceServices() {
+    if (postComplianceInitialized || !flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+        return;
+    }
+    postComplianceInitialized = true;
+
+    try {
+        initPresencePulse();
+        initAnalytics();
+        recordVisit();
+        syncDailyUsage();
+
+        // Social Proof toasts (only for non-premium users)
+        if (localStorage.getItem('mindwave_premium') !== 'true') {
+            initSocialProof();
+        }
+    } catch (e) {
+        console.warn("[AuthManager] Post-compliance services init failed:", e);
+    }
+}
 
 export function initAuthAndServices() {
     console.log("[AuthManager] Initializing Firebase, Auth, & Payments...");
@@ -27,15 +51,12 @@ export function initAuthAndServices() {
         initFirebase();
         initRevenueCat();
         initAuthUI();
-        initPresencePulse();
         initPaywall();
-        initAnalytics();
-        recordVisit();
-        syncDailyUsage();
 
-        // Social Proof toasts (only for non-premium users)
-        if (localStorage.getItem('mindwave_premium') !== 'true') {
-            initSocialProof();
+        if (flowManager.isComplianceComplete()) {
+            initPostComplianceServices();
+        } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('mindwave:compliance-accepted', initPostComplianceServices, { once: true });
         }
     } catch (e) {
         console.warn("[AuthManager] Services Init Failed (Offline/Mock Mode):", e);

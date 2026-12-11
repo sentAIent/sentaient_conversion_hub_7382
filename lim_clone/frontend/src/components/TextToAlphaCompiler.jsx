@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PY_API_BASE } from '../config/api';
 import { useToast } from './ToastProvider';
 
-export default function TextToAlphaCompiler() {
+export default function TextToAlphaCompiler({ onOpenPineInChart }) {
   const { addToast } = useToast();
   const [prompt, setPrompt] = useState('Sell NVDA iron condors 5 days pre-earnings when implied move > 1.25x realized move, sized by Half-Kelly');
   const [result, setResult] = useState(null);
@@ -79,14 +79,39 @@ export default function TextToAlphaCompiler() {
           </div>
 
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '18px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0, fontSize: '14px', color: '#eab308' }}>🌲 Generated Pine Script v5</h3>
-              <button
-                onClick={() => addToast(`Bot "${result.archetype}" armed in Autonomous Hub`, 'success')}
-                style={{ background: '#059669', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
-              >
-                🚀 Deploy Bot
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => onOpenPineInChart?.(result.generated_pine_script, result.universe?.[0])}
+                  style={{ background: '#1e293b', color: '#38bdf8', border: '1px solid #334155', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                >
+                  📊 Load Pine in Chart Studio
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(`${PY_API_BASE}/api/triggers/rules`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          name: `AlphaBot: ${result.archetype}`,
+                          symbol: result.universe?.[0] || 'NVDA',
+                          armed: true,
+                          conditions: [{ metric: 'vpin', op: '<', threshold: 0.65 }],
+                        }),
+                      });
+                      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                      addToast(`Bot "${result.archetype}" armed in Trigger Mesh for ${result.universe?.[0] || 'NVDA'}`, 'success');
+                    } catch (err) {
+                      addToast(`Trigger Mesh arm failed: ${err.message}`, 'error');
+                    }
+                  }}
+                  style={{ background: '#059669', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                >
+                  🚀 Deploy Bot
+                </button>
+              </div>
             </div>
             <pre style={{ background: '#090d16', padding: '12px', borderRadius: '8px', fontSize: '11px', color: '#38bdf8', overflowX: 'auto', margin: 0 }}>
               {result.generated_pine_script}

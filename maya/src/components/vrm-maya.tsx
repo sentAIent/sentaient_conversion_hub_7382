@@ -4,13 +4,65 @@ import React, { useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import * as THREE from "three";
 import { Loader2, Info, Sparkles, RefreshCw } from "lucide-react";
 import { getCustomVrmFromDB } from "@/lib/vrm-storage";
 import { AVATAR_PRESET_OPTIONS, getAvatarPresetById } from "@/lib/avatar-presets";
 import { getAnimatedQuaternionBoneNames } from "@/lib/glb-animation-utils";
-import type { AvatarBodyPose } from "@/lib/types";
+import {
+  relaxGlbArmsToSides,
+  findNormalizedBone,
+  isRocketboxRig,
+  applyRocketboxNaturalPosture,
+  isValidAvatarRig,
+  applyValidNaturalPosture,
+  VRM_REST_UPPER_ARM_Z,
+  GLB_TARGET_ARM_DOWN_RAD,
+} from "@/lib/avatar-pose-utils";
+import type { AvatarBodyPose, MayaMood } from "@/lib/types";
+import {
+  applyFacialExpressionToGlbMesh,
+  applyFacialExpressionToVrm,
+} from "@/lib/avatar-expressions";
+import {
+  createAcousticLipSyncState,
+  evaluateLipSyncFrame,
+  sharedLipSyncController,
+  type VisemeWeights,
+} from "@/lib/avatar-lipsync";
+import {
+  HEAD_DISPLAY_LABEL,
+  LIMB_DISPLAY_LABELS,
+  applyAnatomicalArmPose,
+  applyAnatomicalHeadPose,
+  applyAnatomicalLegPose,
+  captureLimbRestPoses,
+  pickLimbFromNdc,
+  resolveAvatarHeadRig,
+  resolveAvatarLimbChains,
+  restoreHeadRestPose,
+  restoreLimbRestPoses,
+  solveHeadDragPose,
+  solveLimbDragTarget,
+  type AvatarDragTargetId,
+  type LimbChainId,
+  type LimbRestPoseMap,
+  type ResolvedHeadRig,
+  type ResolvedLimbChain,
+} from "@/lib/avatar-limb-drag";
+import {
+  applyAvatarAppearanceMaterials,
+  applyAvatarBodyAndFaceCustomization,
+  captureAvatarRigRestState,
+  mergeAvatarCustomization,
+  type AvatarCustomizationProfile,
+} from "@/lib/avatar-customization";
+import {
+  applyAvatarWardrobe3D,
+  disposeWardrobeAttachments,
+} from "@/lib/avatar-wardrobe-3d";
 import EmotionBadge from "./emotion-badge";
 import WebGLErrorBoundary from "./webgl-error-boundary";
 import { createXRStore, XR } from "@react-three/xr";
@@ -93,8 +145,8 @@ type VrmMayaProps = {
   audioAnalyser?: AnalyserNode | null;
   smileStrength?: number;
   blinkFrequency?: number;
-  emotion?: 'neutral' | 'happy' | 'thinking' | 'surprised' | 'empathetic';
-  backdropId?: 'hologram' | 'zen' | 'cyberpunk' | 'library';
+  emotion?: MayaMood;
+  backdropId?: 'boardroom' | 'hologram' | 'zen' | 'cyberpunk' | 'library';
   conversationTurnCount?: number;
   accessories?: string[];
   clothingColor?: string;
@@ -111,11 +163,15 @@ type VrmMayaProps = {
   peerSubtitle?: string;
   facialHairStyle?: string;
   facialHairColor?: string;
+  avatarCustomization?: Partial<AvatarCustomizationProfile>;
   lowPowerMode?: boolean;
-  userTier?: 'free' | 'pro' | 'ultra';
-  showWatermarkForTiers?: ('free' | 'pro' | 'ultra')[];
+  userTier?: import('@/lib/types').MayaUserTier;
+  showWatermarkForTiers?: import('@/lib/types').MayaUserTier[];
+  compact?: boolean;
   activeGesture?: AvatarGesture;
-  onSelectAvatar?: (mayaUrl: string, backdropId?: 'hologram' | 'zen' | 'cyberpunk' | 'library') => void;
+  resetPoseNonce?: number;
+  onDragStateChange?: (dragState: { activeLimbLabel: string | null; hasManualPose: boolean }) => void;
+  onSelectAvatar?: (mayaUrl: string, backdropId?: 'boardroom' | 'hologram' | 'zen' | 'cyberpunk' | 'library') => void;
   onOpenSettings?: () => void;
 };
 
@@ -142,8 +198,11 @@ const VRMScene = ({
   peerSubtitle,
   facialHairStyle,
   facialHairColor,
+  avatarCustomization,
   lowPowerMode,
   activeGesture = 'idle',
+  resetPoseNonce = 0,
+  onDragStateChange,
   onLoaded,
   onError,
   onFrameFaceTarget,
@@ -168,8 +227,26 @@ const VRMScene = ({
   const glbLastArmOffsetQuatsRef = useRef<Record<string, THREE.Quaternion>>({});
   const glbAnimatedQuatBonesRef = useRef<Set<string>>(new Set());
   const glbGestureAppliedRef = useRef(false);
+  const glbLegPoseAppliedRef = useRef(false);
   const glbMorphMeshesRef = useRef<THREE.Mesh[]>([]);
-  const audioDataArrayRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const limbChainsRef = useRef<Partial<Record<LimbChainId, ResolvedLimbChain>>>({});
+  const limbRestPosesRef = useRef<LimbRestPoseMap>({});
+  const manualLimbPosesRef = useRef<Map<LimbChainId, { upper: THREE.Quaternion; lower: THREE.Quaternion }>>(new Map());
+  const headRigRef = useRef<ResolvedHeadRig | null>(null);
+  const manualHeadPoseRef = useRef<{ yawRad: number; pitchRad: number; rollRad: number } | null>(null);
+  const activeDragRef = useRef<{
+    chainId: AvatarDragTargetId;
+    part: 'upper' | 'lower' | 'head';
+    pointerId: number;
+    plane: THREE.Plane;
+    startNdcX?: number;
+    startNdcY?: number;
+    startYawRad?: number;
+    startPitchRad?: number;
+  } | null>(null);
+  const raycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
+  const acousticStateRef = useRef(createAcousticLipSyncState());
+  const prevLipSyncRef = useRef<VisemeWeights | null>(null);
   const orbGroupRef = useRef<THREE.Group | null>(null);
   const orbInnerRef = useRef<THREE.Mesh | null>(null);
   const orbShellRef = useRef<THREE.Mesh | null>(null);
@@ -213,7 +290,165 @@ const VRMScene = ({
   const baseVrmUrl = rawUrl.includes("realistic-michelle.glb") ? "/avatars/vrm1-sample.vrm" : rawUrl;
   const isProceduralOrb = baseVrmUrl === "procedural://neural-orb";
   const isProceduralChronos = baseVrmUrl === "procedural://quantum-chronos";
-  const isProcedural = isProceduralOrb || isProceduralChronos;
+  const isProceduralSovereign = baseVrmUrl === "procedural://sovereign-monolith";
+  const isProcedural = isProceduralOrb || isProceduralChronos || isProceduralSovereign;
+
+  // Reset right-click dragged limbs & head back to natural resting pose when requested
+  useEffect(() => {
+    if (!resetPoseNonce) return;
+    restoreLimbRestPoses(limbChainsRef.current, limbRestPosesRef.current);
+    restoreHeadRestPose(headRigRef.current);
+    manualLimbPosesRef.current.clear();
+    manualHeadPoseRef.current = null;
+    onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
+  }, [resetPoseNonce, onDragStateChange]);
+
+  // Right-click & drag head, arms, and legs via pointer-captured physical IK
+  useEffect(() => {
+    const dom = gl?.domElement as HTMLCanvasElement | undefined;
+    if (!dom || isProcedural) return;
+
+    const getNdc = (clientX: number, clientY: number) => {
+      const rect = dom.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        y: -(((clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1),
+      };
+    };
+
+    const hasAnyManualPose = () =>
+      manualLimbPosesRef.current.size > 0 || manualHeadPoseRef.current !== null;
+
+    const getTargetLabel = (id: AvatarDragTargetId) =>
+      id === 'head' ? HEAD_DISPLAY_LABEL : LIMB_DISPLAY_LABELS[id];
+
+    const endDrag = () => {
+      const drag = activeDragRef.current;
+      if (!drag) return;
+      try {
+        if (dom.hasPointerCapture?.(drag.pointerId)) {
+          dom.releasePointerCapture(drag.pointerId);
+        }
+      } catch {}
+      activeDragRef.current = null;
+      if (controls) controls.enabled = true;
+      dom.style.cursor = '';
+      onDragStateChange?.({
+        activeLimbLabel: null,
+        hasManualPose: hasAnyManualPose(),
+      });
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 2) return;
+      const chains = limbChainsRef.current;
+      const headRig = headRigRef.current;
+      if (((!chains || Object.keys(chains).length === 0) && !headRig) || !camera) return;
+
+      const ndc = getNdc(e.clientX, e.clientY);
+      const hit = pickLimbFromNdc(chains || {}, camera, ndc.x, ndc.y, 0.24, headRig);
+      if (!hit) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, hit.anchorWorldPos);
+
+      const startHeadPose = manualHeadPoseRef.current ?? headRig?.currentPose ?? { yawRad: 0, pitchRad: 0, rollRad: 0 };
+      activeDragRef.current = {
+        chainId: hit.chainId,
+        part: hit.part,
+        pointerId: e.pointerId,
+        plane,
+        startNdcX: ndc.x,
+        startNdcY: ndc.y,
+        startYawRad: startHeadPose.yawRad,
+        startPitchRad: startHeadPose.pitchRad,
+      };
+      if (controls) controls.enabled = false;
+      try {
+        dom.setPointerCapture?.(e.pointerId);
+      } catch {}
+      dom.style.cursor = 'grabbing';
+      onDragStateChange?.({
+        activeLimbLabel: getTargetLabel(hit.chainId),
+        hasManualPose: hasAnyManualPose(),
+      });
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const drag = activeDragRef.current;
+      if (!drag || !camera) return;
+
+      const ndc = getNdc(e.clientX, e.clientY);
+      if (drag.chainId === 'head') {
+        const headRig = headRigRef.current;
+        if (!headRig) return;
+        const solvedHead = solveHeadDragPose(
+          headRig,
+          drag.startYawRad ?? 0,
+          drag.startPitchRad ?? 0,
+          ndc.x - (drag.startNdcX ?? ndc.x),
+          ndc.y - (drag.startNdcY ?? ndc.y)
+        );
+        if (solvedHead) {
+          manualHeadPoseRef.current = solvedHead;
+          onDragStateChange?.({
+            activeLimbLabel: HEAD_DISPLAY_LABEL,
+            hasManualPose: true,
+          });
+        }
+        return;
+      }
+
+      const chain = limbChainsRef.current[drag.chainId];
+      if (!chain) return;
+
+      raycasterRef.current.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
+      const targetWorld = new THREE.Vector3();
+      if (raycasterRef.current.ray.intersectPlane(drag.plane, targetWorld)) {
+        const collisionCtx = {
+          root: glbSceneRef.current || vrmRef.current?.scene || null,
+          chains: limbChainsRef.current,
+          headRig: headRigRef.current,
+          vrm: vrmRef.current,
+        };
+        if (solveLimbDragTarget(chain, targetWorld, drag.part === 'upper' ? 'upper' : 'lower', 5, collisionCtx)) {
+          manualLimbPosesRef.current.set(drag.chainId, {
+            upper: chain.upper.quaternion.clone(),
+            lower: chain.lower.quaternion.clone(),
+          });
+          onDragStateChange?.({
+            activeLimbLabel: LIMB_DISPLAY_LABELS[drag.chainId],
+            hasManualPose: true,
+          });
+        }
+      }
+    };
+
+    dom.addEventListener('contextmenu', onContextMenu);
+    dom.addEventListener('pointerdown', onPointerDown, true);
+    dom.addEventListener('pointermove', onPointerMove);
+    dom.addEventListener('pointerup', endDrag);
+    dom.addEventListener('pointercancel', endDrag);
+    window.addEventListener('blur', endDrag);
+
+    return () => {
+      endDrag();
+      dom.removeEventListener('contextmenu', onContextMenu);
+      dom.removeEventListener('pointerdown', onPointerDown, true);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', endDrag);
+      dom.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('blur', endDrag);
+    };
+  }, [gl, camera, controls, isProcedural, onDragStateChange]);
 
   useEffect(() => {
     let active = true;
@@ -323,7 +558,12 @@ const VRMScene = ({
           return [url];
         }
 
-        const clean = url.startsWith("/") ? url : `/${url}`;
+        const rawClean = url.startsWith("/") ? url : `/${url}`;
+        const clean =
+          !rawClean.includes("?") &&
+          (rawClean.endsWith("/business-female-01.glb") || rawClean.endsWith("/business-female-02.glb"))
+            ? `${rawClean}?v=valid2026`
+            : rawClean;
         const withMaya = clean.startsWith("/maya/") ? clean : `/maya${clean}`;
         const withoutMaya = clean.replace(/^\/maya\//, "/");
         const relative = withoutMaya.replace(/^\//, "");
@@ -358,6 +598,7 @@ const VRMScene = ({
       );
 
       const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
       loader.register((parser) => new VRMLoaderPlugin(parser));
 
       function tryNextUrl(urlIndex: number) {
@@ -411,10 +652,10 @@ const VRMScene = ({
                   }
                 }
                 const nodeName = (obj.name || "").toLowerCase().replace(/[:_\s]/g, "");
-                if (nodeName === "mixamorighead" || nodeName === "head") {
+                if (nodeName === "mixamorighead" || nodeName === "head" || nodeName === "bip01head") {
                   glbHeadBoneRef.current = obj;
                 }
-                if (nodeName === "mixamorigneck" || nodeName === "neck") {
+                if (nodeName === "mixamorigneck" || nodeName === "neck" || nodeName === "bip01neck") {
                   glbNeckBoneRef.current = obj;
                 }
               });
@@ -422,10 +663,10 @@ const VRMScene = ({
               // Style-specific framing, scale, and posture setup
               if (currentUrl.includes("realistic-michelle")) {
                 // Relax T-pose arms down naturally on Mixamo rig
-                const leftArm = root.getObjectByName("mixamorig:LeftArm");
-                const rightArm = root.getObjectByName("mixamorig:RightArm");
-                const leftForeArm = root.getObjectByName("mixamorig:LeftForeArm");
-                const rightForeArm = root.getObjectByName("mixamorig:RightForeArm");
+                const leftArm = findNormalizedBone(root, ["mixamorig:LeftArm", "mixamorigLeftArm", "LeftArm"]);
+                const rightArm = findNormalizedBone(root, ["mixamorig:RightArm", "mixamorigRightArm", "RightArm"]);
+                const leftForeArm = findNormalizedBone(root, ["mixamorig:LeftForeArm", "mixamorigLeftForeArm", "LeftForeArm"]);
+                const rightForeArm = findNormalizedBone(root, ["mixamorig:RightForeArm", "mixamorigRightForeArm", "RightForeArm"]);
                 if (leftArm) leftArm.rotateX(1.18);
                 if (rightArm) rightArm.rotateX(1.18);
                 if (leftForeArm) leftForeArm.rotateZ(0.18);
@@ -433,7 +674,7 @@ const VRMScene = ({
                 root.position.set(0, -1.29, 0);
               } else if (currentUrl.includes("realistic-soldier")) {
                 root.scale.setScalar(0.98);
-                const head = glbHeadBoneRef.current || root.getObjectByName("mixamorigHead") || root.getObjectByName("mixamorig:Head");
+                const head = glbHeadBoneRef.current || findNormalizedBone(root, ["mixamorigHead", "mixamorig:Head", "Head"]);
                 if (head) {
                   root.updateMatrixWorld(true);
                   const headPos = new THREE.Vector3();
@@ -576,6 +817,70 @@ const VRMScene = ({
               } else if (currentUrl.includes("sculpt-bust")) {
                 root.scale.setScalar(0.056);
                 root.position.set(0, 0.02, 0);
+              } else if (isRocketboxRig(root)) {
+                // Microsoft Rocketbox Enterprise Business Avatars (Bip01 skeleton, 175 blendshapes, meters)
+                root.userData.isRocketbox = true;
+                root.traverse((child: any) => {
+                  if (child.isMesh && child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach((m: any) => {
+                      if (!m) return;
+                      if (m.transparent) {
+                        m.alphaTest = Math.max(m.alphaTest || 0, 0.35);
+                      }
+                      m.needsUpdate = true;
+                    });
+                  }
+                });
+
+                root.updateMatrixWorld(true);
+                relaxGlbArmsToSides(root, GLB_TARGET_ARM_DOWN_RAD);
+                const { spine2, spine2BaseQuat } = applyRocketboxNaturalPosture(root);
+                if (spine2 && spine2BaseQuat) {
+                  root.userData.bip01Spine2 = spine2;
+                  root.userData.bip01Spine2BaseQuat = spine2BaseQuat;
+                }
+
+                const rbBox = new THREE.Box3().setFromObject(root);
+                const rbSize = new THREE.Vector3();
+                rbBox.getSize(rbSize);
+                if (!rbBox.isEmpty() && rbSize.y > 0.001) {
+                  const targetHeight = 1.66;
+                  const scaleFactor = targetHeight / rbSize.y;
+                  root.scale.multiplyScalar(scaleFactor);
+                }
+              } else if (isValidAvatarRig(root)) {
+                // VALID Executive Business Avatars (Maya/Mixamo bones, 96 h_expressions facial blendshapes, meters)
+                root.userData.isValidRig = true;
+                root.traverse((child: any) => {
+                  if (child.isMesh && child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach((m: any) => {
+                      if (!m) return;
+                      if (m.transparent) {
+                        m.alphaTest = Math.max(m.alphaTest || 0, 0.35);
+                      }
+                      m.needsUpdate = true;
+                    });
+                  }
+                });
+
+                root.updateMatrixWorld(true);
+                relaxGlbArmsToSides(root, GLB_TARGET_ARM_DOWN_RAD);
+                const { spine2, spine2BaseQuat } = applyValidNaturalPosture(root);
+                if (spine2 && spine2BaseQuat) {
+                  root.userData.validSpine2 = spine2;
+                  root.userData.validSpine2BaseQuat = spine2BaseQuat;
+                }
+
+                const vBox = new THREE.Box3().setFromObject(root);
+                const vSize = new THREE.Vector3();
+                vBox.getSize(vSize);
+                if (!vBox.isEmpty() && vSize.y > 0.001) {
+                  const targetHeight = 1.66;
+                  const scaleFactor = targetHeight / vSize.y;
+                  root.scale.multiplyScalar(scaleFactor);
+                }
               } else {
                 // Generic GLB auto-framing via bounding box
                 const box = new THREE.Box3().setFromObject(root);
@@ -594,17 +899,12 @@ const VRMScene = ({
                 glbHeadBaseQuatRef.current = glbHeadBoneRef.current.quaternion.clone();
                 glbHeadBaseEulerRef.current = glbHeadBoneRef.current.rotation.clone();
               }
-              const rArm = root.getObjectByName("mixamorigRightArm") || root.getObjectByName("mixamorig:RightArm") || root.getObjectByName("RightArm");
-              const rForeArm = root.getObjectByName("mixamorigRightForeArm") || root.getObjectByName("mixamorig:RightForeArm") || root.getObjectByName("RightForeArm");
-              const lArm = root.getObjectByName("mixamorigLeftArm") || root.getObjectByName("mixamorig:LeftArm") || root.getObjectByName("LeftArm");
-              const lForeArm = root.getObjectByName("mixamorigLeftForeArm") || root.getObjectByName("mixamorig:LeftForeArm") || root.getObjectByName("LeftForeArm");
-              const armBaseQuats: Record<string, THREE.Quaternion> = {};
-              if (rArm) armBaseQuats.rightArm = rArm.quaternion.clone();
-              if (rForeArm) armBaseQuats.rightForeArm = rForeArm.quaternion.clone();
-              if (lArm) armBaseQuats.leftArm = lArm.quaternion.clone();
-              if (lForeArm) armBaseQuats.leftForeArm = lForeArm.quaternion.clone();
-              glbArmBaseQuatsRef.current = armBaseQuats;
+              const rArm = findNormalizedBone(root, ["mixamorigRightArm", "mixamorig:RightArm", "RightArm", "Bip01 R UpperArm", "Bip01_R_UpperArm"]);
+              const rForeArm = findNormalizedBone(root, ["mixamorigRightForeArm", "mixamorig:RightForeArm", "RightForeArm", "Bip01 R Forearm", "Bip01_R_Forearm"]);
+              const lArm = findNormalizedBone(root, ["mixamorigLeftArm", "mixamorig:LeftArm", "LeftArm", "Bip01 L UpperArm", "Bip01_L_UpperArm"]);
+              const lForeArm = findNormalizedBone(root, ["mixamorigLeftForeArm", "mixamorig:LeftForeArm", "LeftForeArm", "Bip01 L Forearm", "Bip01_L_Forearm"]);
 
+              let idlePlaying = false;
               // Setup skeletal animations if present
               if (gltf.animations && gltf.animations.length > 0) {
                 const mixer = new THREE.AnimationMixer(root);
@@ -621,12 +921,39 @@ const VRMScene = ({
                 if (idleAction) {
                   idleAction.reset().fadeIn(0.2).play();
                   glbAnimatedQuatBonesRef.current = getAnimatedQuaternionBoneNames(idleAction.getClip());
+                  idlePlaying = glbAnimatedQuatBonesRef.current.size > 0;
                 } else {
                   glbAnimatedQuatBonesRef.current = new Set();
                 }
               }
 
+              if (
+                !idlePlaying &&
+                !root.userData.isRocketbox &&
+                !root.userData.isValidRig &&
+                !currentUrl.includes("sculpt-bust") &&
+                !currentUrl.includes("robot-expressive")
+              ) {
+                relaxGlbArmsToSides(root, GLB_TARGET_ARM_DOWN_RAD);
+              }
+
+              const armBaseQuats: Record<string, THREE.Quaternion> = {};
+              if (rArm) armBaseQuats.rightArm = rArm.quaternion.clone();
+              if (rForeArm) armBaseQuats.rightForeArm = rForeArm.quaternion.clone();
+              if (lArm) armBaseQuats.leftArm = lArm.quaternion.clone();
+              if (lForeArm) armBaseQuats.leftForeArm = lForeArm.quaternion.clone();
+              glbArmBaseQuatsRef.current = armBaseQuats;
+
               frameObjectInFullView(root, currentUrl.includes("sculpt-bust") ? 1.45 : 1.26);
+
+              const chains = resolveAvatarLimbChains(root);
+              limbChainsRef.current = chains;
+              limbRestPosesRef.current = captureLimbRestPoses(chains);
+              headRigRef.current = resolveAvatarHeadRig(root, null, chains);
+              manualLimbPosesRef.current.clear();
+              manualHeadPoseRef.current = null;
+              onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
+              captureAvatarRigRestState(root);
 
               setGlbScene(root);
               glbSceneRef.current = root;
@@ -649,7 +976,7 @@ const VRMScene = ({
 
             let sign = 1;
             if (leftUpperArm && leftHand) {
-              leftUpperArm.rotation.z = 1.18;
+              leftUpperArm.rotation.z = VRM_REST_UPPER_ARM_Z;
               vrmInstance.update(0);
               vrmInstance.scene.updateMatrixWorld(true);
               const shoulderPos = new THREE.Vector3();
@@ -662,16 +989,25 @@ const VRMScene = ({
             }
             armSignRef.current = sign;
 
-            if (leftUpperArm) leftUpperArm.rotation.set(0.08, 0, sign * 1.18);
-            if (rightUpperArm) rightUpperArm.rotation.set(0.08, 0, -sign * 1.18);
-            if (leftLowerArm) leftLowerArm.rotation.set(0, sign * 0.15, sign * 0.08);
-            if (rightLowerArm) rightLowerArm.rotation.set(0, -sign * 0.15, -sign * 0.08);
+            if (leftUpperArm) leftUpperArm.rotation.set(0.03, 0, sign * VRM_REST_UPPER_ARM_Z);
+            if (rightUpperArm) rightUpperArm.rotation.set(0.03, 0, -sign * VRM_REST_UPPER_ARM_Z);
+            if (leftLowerArm) leftLowerArm.rotation.set(0, sign * 0.06, sign * 0.04);
+            if (rightLowerArm) rightLowerArm.rotation.set(0, -sign * 0.06, -sign * 0.04);
             vrmInstance.update(0);
 
             // Auto-frame the full VRM avatar cleanly in the viewport
             vrmRef.current = vrmInstance;
             vrmInstance.scene.position.set(0, 0, 0);
             frameObjectInFullView(vrmInstance.scene, 1.24);
+
+            const vrmChains = resolveAvatarLimbChains(vrmInstance.scene, vrmInstance);
+            limbChainsRef.current = vrmChains;
+            limbRestPosesRef.current = captureLimbRestPoses(vrmChains);
+            headRigRef.current = resolveAvatarHeadRig(vrmInstance.scene, vrmInstance, vrmChains);
+            manualLimbPosesRef.current.clear();
+            manualHeadPoseRef.current = null;
+            onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
+            captureAvatarRigRestState(vrmInstance.scene, vrmInstance);
 
             setVrm(vrmInstance);
             onLoaded();
@@ -730,884 +1066,53 @@ const VRMScene = ({
     }
   }, [isSpeaking]);
 
-  // Handle 3D Accessories and Optional Custom Hair, Eye & Clothing Color across ALL Avatar Types (VRM and GLB)
+  // Unified Body/Face Morphing, Complexion/Material Tinting & Calibrated 3D Wardrobe Engine across ALL Rigs
   useEffect(() => {
-    // 1. Optional Custom Hair, Eye & Clothing Tint (for VRM & GLB) with original-color caching for Reset
-    const applyColorTinting = (rootScene: any) => {
-      if (!rootScene) return;
-      const effectiveHairColor = hairColor || getAvatarPresetById(mayaUrl)?.defaultHairColor;
-      rootScene.traverse((child: any) => {
-        if (!child.isMesh || !child.material) return;
-        const meshName = (child.name || '').toLowerCase();
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
-        mats.forEach((mat: any) => {
-          if (!mat) return;
-          const label = `${(mat.name || '').toLowerCase()} ${meshName}`;
-          if (!mat.userData) mat.userData = {};
-          if (mat.color && !mat.userData.__origColor) {
-            mat.userData.__origColor = mat.color.clone();
-          }
-          if (mat.uniforms?.litFactor?.value && !mat.userData.__origLit) {
-            mat.userData.__origLit = mat.uniforms.litFactor.value.clone();
-          }
-          const setTint = (hex: string) => {
-            if (mat.color && typeof mat.color.set === 'function') mat.color.set(hex);
-            if (mat.uniforms?.litFactor?.value && typeof mat.uniforms.litFactor.value.set === 'function') {
-              mat.uniforms.litFactor.value.set(hex);
-            }
-          };
-          const restoreOrig = () => {
-            if (mat.userData.__origColor && mat.color) mat.color.copy(mat.userData.__origColor);
-            if (mat.userData.__origLit && mat.uniforms?.litFactor?.value) {
-              mat.uniforms.litFactor.value.copy(mat.userData.__origLit);
-            }
-          };
+    const targetRoot = vrm?.scene || glbSceneRef.current;
+    if (!targetRoot) return;
+    const activePreset = getAvatarPresetById(mayaUrl);
+    const effectiveProfile = mergeAvatarCustomization(
+      activePreset?.defaultCustomization,
+      avatarCustomization,
+      {
+        ...(clothingColor !== undefined ? { clothingColor } : {}),
+        ...(hairColor !== undefined ? { hairColor } : {}),
+        ...(eyeColor !== undefined ? { eyeColor } : {}),
+        ...(facialHairStyle !== undefined ? { facialHairStyle: facialHairStyle as any } : {}),
+        ...(facialHairColor !== undefined ? { facialHairColor } : {}),
+        ...(accessories !== undefined ? { accessories } : {}),
+      }
+    );
 
-          const isSkinOrFace =
-            /\b(skin|face|mouth|lip|teeth|tongue|flesh|head)\b/.test(label) &&
-            !label.includes('hair') &&
-            !label.includes('outfit');
-          const isHair =
-            /(hair|kami|fur|bangs|ponytail|eyebrow|beard|mustache)/.test(label);
-          const isEye =
-            /(eye|iris|pupil)/.test(label) && !label.includes('brow') && !label.includes('lash');
-          const isClothing =
-            !isSkinOrFace &&
-            !isHair &&
-            !isEye &&
-            /(wear|huku|cloth|outfit|top|jacket|shirt|suit|coat|pants|dress|skirt|shoe|boot|hoodie|sleeve|torso|vest|uniform|armor|body)/.test(label);
+    const isPlatinumBust =
+      baseVrmUrl.includes("sculpt-bust") && Boolean(mayaUrl?.includes("#enterprise-platinum"));
 
-          if (isClothing) {
-            if (clothingColor) setTint(clothingColor);
-            else restoreOrig();
-          } else if (isHair) {
-            if (effectiveHairColor) setTint(effectiveHairColor);
-            else restoreOrig();
-          } else if (isEye) {
-            if (eyeColor) setTint(eyeColor);
-            else restoreOrig();
-          }
-        });
-      });
+    applyAvatarBodyAndFaceCustomization(targetRoot, effectiveProfile, vrm);
+    applyAvatarAppearanceMaterials(targetRoot, effectiveProfile, {
+      baseVrmUrl,
+      isPlatinumBust,
+    });
+    applyAvatarWardrobe3D(targetRoot, effectiveProfile, {
+      vrm,
+      baseUrl: baseVrmUrl,
+    });
+
+    return () => {
+      disposeWardrobeAttachments(targetRoot);
     };
-
-    if (vrm?.scene) applyColorTinting(vrm.scene);
-    if (glbSceneRef.current) applyColorTinting(glbSceneRef.current);
-
-    // 2. Head, Neck & Hand Bone Resolution (VRM humanoid or GLB skeletal armature)
-    const headBone =
-      vrm?.humanoid?.getNormalizedBoneNode("head") ||
-      glbHeadBoneRef.current ||
-      glbSceneRef.current?.getObjectByName("mixamorigHead") ||
-      glbSceneRef.current?.getObjectByName("mixamorig:Head") ||
-      glbSceneRef.current?.getObjectByName("Head");
-
-    const neckBone =
-      vrm?.humanoid?.getNormalizedBoneNode("neck") ||
-      vrm?.humanoid?.getNormalizedBoneNode("chest") ||
-      glbSceneRef.current?.getObjectByName("mixamorigNeck") ||
-      glbSceneRef.current?.getObjectByName("mixamorig:Neck") ||
-      glbSceneRef.current?.getObjectByName("Neck") ||
-      glbSceneRef.current?.getObjectByName("mixamorigSpine2") ||
-      headBone;
-
-    const leftRingBone =
-      vrm?.humanoid?.getNormalizedBoneNode("leftRingProximal") ||
-      vrm?.humanoid?.getNormalizedBoneNode("leftRingIntermediate") ||
-      vrm?.humanoid?.getNormalizedBoneNode("leftHand") ||
-      glbSceneRef.current?.getObjectByName("mixamorigLeftHandRing1") ||
-      glbSceneRef.current?.getObjectByName("mixamorig:LeftHandRing1") ||
-      glbSceneRef.current?.getObjectByName("mixamorigLeftHand") ||
-      glbSceneRef.current?.getObjectByName("LeftHandRing1") ||
-      glbSceneRef.current?.getObjectByName("LeftHand");
-
-    if (!headBone) return;
-
-    // Remove existing accessories cleanly from head, neck and ring finger
-    const existingHead = headBone.children.filter((c: any) => c.name && c.name.startsWith("acc_"));
-    existingHead.forEach((c: any) => headBone.remove(c));
-    if (neckBone && neckBone !== headBone) {
-      const existingNeck = neckBone.children.filter((c: any) => c.name && c.name.startsWith("acc_"));
-      existingNeck.forEach((c: any) => neckBone.remove(c));
-    }
-    if (leftRingBone) {
-      const existingRing = leftRingBone.children.filter((c: any) => c.name && c.name.startsWith("acc_"));
-      existingRing.forEach((c: any) => leftRingBone.remove(c));
-    }
-
-    const accList = accessories || [];
-    if (accList.length === 0) return;
-
-    // Coordinate scale multiplier depending on model skeleton units
-    const s = baseVrmUrl.includes("cyber-xbot")
-      ? 100
-      : baseVrmUrl.includes("robot-expressive")
-      ? 6.5
-      : 1.0;
-
-    // A. Cyberpunk Holographic HUD Visor
-    if (accList.includes("cyber_visor")) {
-      const visorGroup = new THREE.Group();
-      visorGroup.name = "acc_cyber_visor";
-      const glassMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#00ffff"),
-        emissive: new THREE.Color("#00e5ff"),
-        emissiveIntensity: 1.2,
-        transparent: true,
-        opacity: 0.78,
-        roughness: 0.08,
-        metalness: 0.85,
-      });
-      const visorShield = new THREE.Mesh(new THREE.BoxGeometry(0.18 * s, 0.045 * s, 0.015 * s), glassMat);
-      visorShield.position.set(0, 0.05 * s, 0.108 * s);
-      const frameMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), metalness: 0.9, roughness: 0.2 });
-      const templeL = new THREE.Mesh(new THREE.BoxGeometry(0.015 * s, 0.02 * s, 0.09 * s), frameMat);
-      templeL.position.set(0.09 * s, 0.05 * s, 0.06 * s);
-      const templeR = new THREE.Mesh(new THREE.BoxGeometry(0.015 * s, 0.02 * s, 0.09 * s), frameMat);
-      templeR.position.set(-0.09 * s, 0.05 * s, 0.06 * s);
-      visorGroup.add(visorShield, templeL, templeR);
-      headBone.add(visorGroup);
-    }
-
-    // B. Floating Celestial Angelic Halo
-    if (accList.includes("angelic_halo")) {
-      const haloGroup = new THREE.Group();
-      haloGroup.name = "acc_angelic_halo";
-      const haloMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#fbbf24"),
-        emissive: new THREE.Color("#f59e0b"),
-        emissiveIntensity: 2.2,
-        metalness: 0.92,
-        roughness: 0.12,
-      });
-      const haloMesh = new THREE.Mesh(new THREE.TorusGeometry(0.12 * s, 0.012 * s, 16, 64), haloMat);
-      haloMesh.rotation.x = Math.PI / 2 + 0.12;
-      haloMesh.position.set(0, 0.24 * s, -0.02 * s);
-      haloGroup.add(haloMesh);
-      headBone.add(haloGroup);
-    }
-
-    // C. Studio Monitor Headphones
-    if (accList.includes("studio_headphones")) {
-      const hpGroup = new THREE.Group();
-      hpGroup.name = "acc_studio_headphones";
-      const bandMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1e293b"), metalness: 0.85, roughness: 0.3 });
-      const cupMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#0ea5e9"),
-        emissive: new THREE.Color("#0284c7"),
-        emissiveIntensity: 0.6,
-        metalness: 0.75,
-        roughness: 0.2,
-      });
-      const cushionMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#090d16"), roughness: 0.9 });
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.108 * s, 0.014 * s, 12, 32, Math.PI), bandMat);
-      band.position.set(0, 0.065 * s, 0);
-      hpGroup.add(band);
-      [-1, 1].forEach((side) => {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * s, 0.038 * s, 0.025 * s, 32), cupMat);
-        cup.rotation.z = Math.PI / 2;
-        cup.position.set(side * 0.108 * s, 0.035 * s, 0);
-        const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.012 * s, 32), cushionMat);
-        cushion.rotation.z = Math.PI / 2;
-        cushion.position.set(side * 0.095 * s, 0.035 * s, 0);
-        hpGroup.add(cup, cushion);
-      });
-      headBone.add(hpGroup);
-    }
-
-    // D. Holographic Cyber Antennas / Cat Ears
-    if (accList.includes("cat_ears")) {
-      const earsGroup = new THREE.Group();
-      earsGroup.name = "acc_cat_ears";
-      const baseMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), metalness: 0.85, roughness: 0.2 });
-      const glowMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#ec4899"),
-        emissive: new THREE.Color("#f43f5e"),
-        emissiveIntensity: 2.2,
-      });
-      [-1, 1].forEach((side) => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.032 * s, 0.08 * s, 4), baseMat);
-        ear.position.set(side * 0.075 * s, 0.17 * s, -0.01 * s);
-        ear.rotation.z = -side * 0.25;
-        ear.rotation.y = Math.PI / 4;
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.018 * s, 0.035 * s, 4), glowMat);
-        tip.position.set(side * 0.086 * s, 0.20 * s, -0.01 * s);
-        tip.rotation.z = -side * 0.25;
-        tip.rotation.y = Math.PI / 4;
-        earsGroup.add(ear, tip);
-      });
-      headBone.add(earsGroup);
-    }
-
-    // E. Cyber Samurai Oni Mask
-    if (accList.includes("oni_mask")) {
-      const maskGroup = new THREE.Group();
-      maskGroup.name = "acc_oni_mask";
-      const armorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1e1e24"), metalness: 0.8, roughness: 0.25 });
-      const ledMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#ef4444"),
-        emissive: new THREE.Color("#dc2626"),
-        emissiveIntensity: 2.2,
-      });
-      const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.11 * s, 0.065 * s, 0.05 * s), armorMat);
-      chinGuard.position.set(0, -0.045 * s, 0.095 * s);
-      const ventL = new THREE.Mesh(new THREE.BoxGeometry(0.035 * s, 0.008 * s, 0.01 * s), ledMat);
-      ventL.position.set(0.03 * s, -0.045 * s, 0.122 * s);
-      const ventR = new THREE.Mesh(new THREE.BoxGeometry(0.035 * s, 0.008 * s, 0.01 * s), ledMat);
-      ventR.position.set(-0.03 * s, -0.045 * s, 0.122 * s);
-      maskGroup.add(chinGuard, ventL, ventR);
-      headBone.add(maskGroup);
-    }
-
-    // F. Steampunk Brass & Leather Goggles
-    if (accList.includes("steampunk_goggles")) {
-      const gogGroup = new THREE.Group();
-      gogGroup.name = "acc_steampunk_goggles";
-      const brassMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#d97706"), metalness: 0.88, roughness: 0.28 });
-      const lensMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#10b981"),
-        emissive: new THREE.Color("#059669"),
-        emissiveIntensity: 0.9,
-        transparent: true,
-        opacity: 0.85,
-      });
-      [-1, 1].forEach((side) => {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026 * s, 0.007 * s, 16, 32), brassMat);
-        rim.position.set(side * 0.042 * s, 0.115 * s, 0.082 * s);
-        rim.rotation.x = -0.25;
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.024 * s, 32), lensMat);
-        lens.position.set(side * 0.042 * s, 0.115 * s, 0.084 * s);
-        lens.rotation.x = -0.25;
-        gogGroup.add(rim, lens);
-      });
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.025 * s, 0.008 * s, 0.008 * s), brassMat);
-      bridge.position.set(0, 0.115 * s, 0.082 * s);
-      bridge.rotation.x = -0.25;
-      gogGroup.add(bridge);
-      headBone.add(gogGroup);
-    }
-
-    // G. Titanium Wireframe Spectacles
-    if (accList.includes("glasses")) {
-      const specGroup = new THREE.Group();
-      specGroup.name = "acc_glasses";
-      const frameMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#334155"), metalness: 0.9, roughness: 0.2 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#e2e8f0"), transparent: true, opacity: 0.35, roughness: 0.05 });
-      [-1, 1].forEach((side) => {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026 * s, 0.003 * s, 12, 32), frameMat);
-        rim.position.set(side * 0.042 * s, 0.048 * s, 0.098 * s);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.024 * s, 32), glassMat);
-        lens.position.set(side * 0.042 * s, 0.048 * s, 0.098 * s);
-        specGroup.add(rim, lens);
-      });
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.025 * s, 0.003 * s, 0.003 * s), frameMat);
-      bridge.position.set(0, 0.048 * s, 0.098 * s);
-      specGroup.add(bridge);
-      headBone.add(specGroup);
-    }
-
-    // H. Victorian Executive Top Hat
-    if (accList.includes("top_hat")) {
-      const hatGroup = new THREE.Group();
-      hatGroup.name = "acc_top_hat";
-      const hatMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), roughness: 0.4 });
-      const ribbonMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#dc2626"), roughness: 0.3 });
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.14 * s, 0.01 * s, 32), hatMat);
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.095 * s, 0.09 * s, 0.13 * s, 32), hatMat);
-      crown.position.y = 0.07 * s;
-      const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.096 * s, 0.096 * s, 0.025 * s, 32), ribbonMat);
-      ribbon.position.y = 0.018 * s;
-      hatGroup.add(brim, crown, ribbon);
-      hatGroup.position.set(0, 0.17 * s, -0.01 * s);
-      hatGroup.rotation.x = -0.12;
-      headBone.add(hatGroup);
-    }
-
-    // --- Hats & Headwear Styles ---
-    if (accList.includes("fedora_hat")) {
-      const fedoraGroup = new THREE.Group();
-      fedoraGroup.name = "acc_fedora_hat";
-      const feltMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#1e293b"), roughness: 0.7 });
-      const bandMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), roughness: 0.3 });
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.145 * s, 0.145 * s, 0.008 * s, 32), feltMat);
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.082 * s, 0.094 * s, 0.085 * s, 32), feltMat);
-      crown.position.y = 0.045 * s;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.095 * s, 0.095 * s, 0.02 * s, 32), bandMat);
-      band.position.y = 0.012 * s;
-      fedoraGroup.add(brim, crown, band);
-      fedoraGroup.position.set(0, 0.15 * s, 0.01 * s);
-      fedoraGroup.rotation.x = -0.08;
-      headBone.add(fedoraGroup);
-    }
-
-    if (accList.includes("beanie_hat")) {
-      const beanieGroup = new THREE.Group();
-      beanieGroup.name = "acc_beanie_hat";
-      const knitMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#334155"), roughness: 0.9 });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.106 * s, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.098 * s, 0.018 * s, 16, 32), knitMat);
-      cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = 0.02 * s;
-      beanieGroup.add(dome, cuff);
-      beanieGroup.position.set(0, 0.075 * s, -0.015 * s);
-      headBone.add(beanieGroup);
-    }
-
-    if (accList.includes("baseball_cap")) {
-      const capGroup = new THREE.Group();
-      capGroup.name = "acc_baseball_cap";
-      const capMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0284c7"), roughness: 0.6 });
-      const visorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), roughness: 0.4 });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.104 * s, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), capMat);
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.12 * s, 0.008 * s, 0.09 * s), visorMat);
-      visor.position.set(0, 0.025 * s, 0.125 * s);
-      visor.rotation.x = -0.15;
-      const button = new THREE.Mesh(new THREE.SphereGeometry(0.012 * s, 16, 16), visorMat);
-      button.position.y = 0.105 * s;
-      capGroup.add(dome, visor, button);
-      capGroup.position.set(0, 0.07 * s, -0.01 * s);
-      headBone.add(capGroup);
-    }
-
-    if (accList.includes("beret_hat")) {
-      const beretGroup = new THREE.Group();
-      beretGroup.name = "acc_beret_hat";
-      const woolMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#831843"), roughness: 0.85 });
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.125 * s, 0.095 * s, 0.032 * s, 32), woolMat);
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.015 * s, 8), woolMat);
-      tip.position.y = 0.022 * s;
-      beretGroup.add(disc, tip);
-      beretGroup.position.set(0.025 * s, 0.145 * s, -0.01 * s);
-      beretGroup.rotation.z = -0.28;
-      beretGroup.rotation.x = -0.1;
-      headBone.add(beretGroup);
-    }
-
-    if (accList.includes("cowboy_hat")) {
-      const cbGroup = new THREE.Group();
-      cbGroup.name = "acc_cowboy_hat";
-      const leatherMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#78350f"), roughness: 0.65 });
-      const bandMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#d97706"), metalness: 0.6, roughness: 0.3 });
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.165 * s, 0.165 * s, 0.008 * s, 32), leatherMat);
-      brim.scale.set(1.15, 1, 1.35);
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.075 * s, 0.09 * s, 0.1 * s, 32), leatherMat);
-      crown.position.y = 0.05 * s;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.092 * s, 0.092 * s, 0.018 * s, 32), bandMat);
-      band.position.y = 0.012 * s;
-      cbGroup.add(brim, crown, band);
-      cbGroup.position.set(0, 0.145 * s, 0);
-      cbGroup.rotation.x = -0.05;
-      headBone.add(cbGroup);
-    }
-
-    if (accList.includes("royal_crown")) {
-      const crownGroup = new THREE.Group();
-      crownGroup.name = "acc_royal_crown";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#eab308"), metalness: 0.95, roughness: 0.15 });
-      const rubyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#dc2626"), emissive: new THREE.Color("#b91c1c"), emissiveIntensity: 1.5, roughness: 0.1 });
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.098 * s, 0.098 * s, 0.025 * s, 32, 1, true), goldMat);
-      crownGroup.add(ring);
-      for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI * 2) / 6;
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.018 * s, 0.045 * s, 4), goldMat);
-        spike.position.set(Math.cos(angle) * 0.098 * s, 0.035 * s, Math.sin(angle) * 0.098 * s);
-        const gem = new THREE.Mesh(new THREE.SphereGeometry(0.008 * s, 16, 16), rubyMat);
-        gem.position.set(Math.cos(angle) * 0.099 * s, 0.012 * s, Math.sin(angle) * 0.099 * s);
-        crownGroup.add(spike, gem);
-      }
-      crownGroup.position.set(0, 0.155 * s, 0);
-      headBone.add(crownGroup);
-    }
-
-    if (accList.includes("tiara")) {
-      const tiaraGroup = new THREE.Group();
-      tiaraGroup.name = "acc_tiara";
-      const silverMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f1f5f9"), metalness: 0.95, roughness: 0.1 });
-      const gemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#38bdf8"), emissive: new THREE.Color("#0284c7"), emissiveIntensity: 2.0 });
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.095 * s, 0.005 * s, 8, 32, Math.PI * 0.65), silverMat);
-      arch.rotation.x = Math.PI / 2 + 0.35;
-      arch.rotation.z = -Math.PI * 0.325;
-      tiaraGroup.add(arch);
-      for (let i = -2; i <= 2; i++) {
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.008 * s, (0.035 - Math.abs(i) * 0.006) * s, 4), silverMat);
-        spire.position.set(i * 0.024 * s, (0.018 - Math.abs(i) * 0.003) * s, 0.096 * s);
-        const gem = new THREE.Mesh(new THREE.SphereGeometry(0.005 * s, 12, 12), gemMat);
-        gem.position.set(i * 0.024 * s, (0.032 - Math.abs(i) * 0.006) * s, 0.097 * s);
-        tiaraGroup.add(spire, gem);
-      }
-      tiaraGroup.position.set(0, 0.12 * s, 0);
-      headBone.add(tiaraGroup);
-    }
-
-    if (accList.includes("wizard_hat")) {
-      const wizGroup = new THREE.Group();
-      wizGroup.name = "acc_wizard_hat";
-      const feltMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#312e81"), roughness: 0.75 });
-      const runeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#fbbf24"), emissive: new THREE.Color("#f59e0b"), emissiveIntensity: 1.8 });
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.165 * s, 0.165 * s, 0.008 * s, 32), feltMat);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.095 * s, 0.28 * s, 32), feltMat);
-      cone.position.set(0, 0.14 * s, -0.02 * s);
-      cone.rotation.x = -0.15;
-      const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.03 * s, 0.006 * s, 12, 16), runeMat);
-      buckle.position.set(0, 0.02 * s, 0.096 * s);
-      wizGroup.add(brim, cone, buckle);
-      wizGroup.position.set(0, 0.155 * s, -0.01 * s);
-      headBone.add(wizGroup);
-    }
-
-    // --- Masks & Face Wraps Styles ---
-    if (accList.includes("stealth_mask")) {
-      const smGroup = new THREE.Group();
-      smGroup.name = "acc_stealth_mask";
-      const fabricMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#18181b"), roughness: 0.85 });
-      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.11 * s, 0.075 * s, 0.06 * s), fabricMat);
-      mask.position.set(0, -0.038 * s, 0.092 * s);
-      smGroup.add(mask);
-      headBone.add(smGroup);
-    }
-
-    if (accList.includes("gas_mask")) {
-      const gmGroup = new THREE.Group();
-      gmGroup.name = "acc_gas_mask";
-      const rubberMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#27272a"), roughness: 0.7 });
-      const filterMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#eab308"), metalness: 0.8, roughness: 0.3 });
-      const facepiece = new THREE.Mesh(new THREE.BoxGeometry(0.09 * s, 0.08 * s, 0.07 * s), rubberMat);
-      facepiece.position.set(0, -0.035 * s, 0.092 * s);
-      [-1, 1].forEach((side) => {
-        const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 0.025 * s, 24), filterMat);
-        canister.rotation.z = Math.PI / 2;
-        canister.position.set(side * 0.06 * s, -0.045 * s, 0.105 * s);
-        gmGroup.add(canister);
-      });
-      gmGroup.add(facepiece);
-      headBone.add(gmGroup);
-    }
-
-    if (accList.includes("masquerade_mask")) {
-      const mqGroup = new THREE.Group();
-      mqGroup.name = "acc_masquerade_mask";
-      const maskMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f8fafc"), metalness: 0.4, roughness: 0.2 });
-      const goldTrim = new THREE.MeshStandardMaterial({ color: new THREE.Color("#eab308"), metalness: 0.9, roughness: 0.2 });
-      const shield = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.05 * s, 0.015 * s), maskMat);
-      shield.position.set(0, 0.045 * s, 0.098 * s);
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.01 * s, 16, 16), goldTrim);
-      gem.position.set(0, 0.075 * s, 0.102 * s);
-      mqGroup.add(shield, gem);
-      headBone.add(mqGroup);
-    }
-
-    if (accList.includes("cyber_respirator")) {
-      const crGroup = new THREE.Group();
-      crGroup.name = "acc_cyber_respirator";
-      const techMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#09090b"), metalness: 0.85, roughness: 0.25 });
-      const glowMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#06b6d4"), emissive: new THREE.Color("#0891b2"), emissiveIntensity: 2.2 });
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.035 * s, 0.045 * s, 0.05 * s, 6), techMat);
-      core.rotation.x = Math.PI / 2;
-      core.position.set(0, -0.045 * s, 0.115 * s);
-      [-1, 1].forEach((side) => {
-        const conduit = new THREE.Mesh(new THREE.BoxGeometry(0.012 * s, 0.008 * s, 0.04 * s), glowMat);
-        conduit.position.set(side * 0.035 * s, -0.045 * s, 0.115 * s);
-        crGroup.add(conduit);
-      });
-      crGroup.add(core);
-      headBone.add(crGroup);
-    }
-
-    if (accList.includes("ninja_veil")) {
-      const nvGroup = new THREE.Group();
-      nvGroup.name = "acc_ninja_veil";
-      const veilMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#111827"), roughness: 0.9 });
-      const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.088 * s, 0.115 * s, 0.11 * s, 32, 1, true), veilMat);
-      drape.position.set(0, -0.06 * s, 0.035 * s);
-      nvGroup.add(drape);
-      headBone.add(nvGroup);
-    }
-
-    // --- Eyewear & Shades Styles ---
-    if (accList.includes("aviator_shades")) {
-      const avGroup = new THREE.Group();
-      avGroup.name = "acc_aviator_shades";
-      const goldFrameMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#eab308"), metalness: 0.95, roughness: 0.15 });
-      const darkLensMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#09090b"), metalness: 0.8, roughness: 0.1, transparent: true, opacity: 0.85 });
-      [-1, 1].forEach((side) => {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026 * s, 0.0025 * s, 12, 32), goldFrameMat);
-        rim.scale.set(1.1, 1.25, 1);
-        rim.position.set(side * 0.042 * s, 0.045 * s, 0.098 * s);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.025 * s, 32), darkLensMat);
-        lens.scale.set(1.1, 1.25, 1);
-        lens.position.set(side * 0.042 * s, 0.045 * s, 0.098 * s);
-        avGroup.add(rim, lens);
-      });
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.065 * s, 0.003 * s, 0.003 * s), goldFrameMat);
-      topBar.position.set(0, 0.065 * s, 0.099 * s);
-      avGroup.add(topBar);
-      headBone.add(avGroup);
-    }
-
-    if (accList.includes("matrix_sunglasses")) {
-      const matGroup = new THREE.Group();
-      matGroup.name = "acc_matrix_sunglasses";
-      const blackLens = new THREE.MeshStandardMaterial({ color: new THREE.Color("#020617"), roughness: 0.05, metalness: 0.9 });
-      [-1, 1].forEach((side) => {
-        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.038 * s, 0.016 * s, 0.005 * s), blackLens);
-        lens.position.set(side * 0.042 * s, 0.048 * s, 0.099 * s);
-        matGroup.add(lens);
-      });
-      headBone.add(matGroup);
-    }
-
-    if (accList.includes("retro_round_shades")) {
-      const rkGroup = new THREE.Group();
-      rkGroup.name = "acc_retro_round_shades";
-      const frameMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#d97706"), metalness: 0.7, roughness: 0.3 });
-      const amberLens = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f59e0b"), transparent: true, opacity: 0.8, roughness: 0.1 });
-      [-1, 1].forEach((side) => {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.024 * s, 0.003 * s, 12, 32), frameMat);
-        rim.position.set(side * 0.042 * s, 0.048 * s, 0.098 * s);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.023 * s, 32), amberLens);
-        lens.position.set(side * 0.042 * s, 0.048 * s, 0.098 * s);
-        rkGroup.add(rim, lens);
-      });
-      headBone.add(rkGroup);
-    }
-
-    if (accList.includes("vr_headset")) {
-      const vrGroup = new THREE.Group();
-      vrGroup.name = "acc_vr_headset";
-      const vrMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#0f172a"), metalness: 0.85, roughness: 0.2 });
-      const ledMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#10b981"), emissive: new THREE.Color("#059669"), emissiveIntensity: 2.0 });
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.165 * s, 0.075 * s, 0.065 * s), vrMat);
-      visor.position.set(0, 0.045 * s, 0.115 * s);
-      const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.09 * s, 0.006 * s, 0.005 * s), ledMat);
-      ledBar.position.set(0, 0.045 * s, 0.148 * s);
-      vrGroup.add(visor, ledBar);
-      headBone.add(vrGroup);
-    }
-
-    if (accList.includes("monocle")) {
-      const monoGroup = new THREE.Group();
-      monoGroup.name = "acc_monocle";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#eab308"), metalness: 0.95, roughness: 0.15 });
-      const lensMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#e0f2fe"), transparent: true, opacity: 0.45, roughness: 0.05 });
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.025 * s, 0.003 * s, 12, 32), goldMat);
-      rim.position.set(0.042 * s, 0.048 * s, 0.098 * s);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.024 * s, 32), lensMat);
-      lens.position.set(0.042 * s, 0.048 * s, 0.098 * s);
-      monoGroup.add(rim, lens);
-      headBone.add(monoGroup);
-    }
-
-    // --- 3D Facial Hair for Men Avatars ---
-    if (accList.includes("facial_full_beard") || facialHairStyle === "full_beard") {
-      const beardGroup = new THREE.Group();
-      beardGroup.name = "acc_facial_full_beard";
-      const bColor = facialHairColor || hairColor || "#d4af37";
-      const beardMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(bColor), roughness: 0.85 });
-      const jawBeard = new THREE.Mesh(new THREE.TorusGeometry(0.078 * s, 0.028 * s, 12, 32, Math.PI * 0.9), beardMat);
-      jawBeard.rotation.x = Math.PI / 2 + 0.35;
-      jawBeard.position.set(0, -0.045 * s, 0.045 * s);
-      const chinTuft = new THREE.Mesh(new THREE.SphereGeometry(0.038 * s, 16, 16), beardMat);
-      chinTuft.position.set(0, -0.068 * s, 0.088 * s);
-      const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.065 * s, 0.015 * s, 0.02 * s), beardMat);
-      mustache.position.set(0, -0.018 * s, 0.098 * s);
-      beardGroup.add(jawBeard, chinTuft, mustache);
-      headBone.add(beardGroup);
-    }
-
-    if (accList.includes("facial_stubble") || facialHairStyle === "stubble") {
-      const stubbleGroup = new THREE.Group();
-      stubbleGroup.name = "acc_facial_stubble";
-      const sColor = facialHairColor || hairColor || "#d4af37";
-      const stubbleMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sColor), roughness: 0.95 });
-      const jawBand = new THREE.Mesh(new THREE.TorusGeometry(0.076 * s, 0.012 * s, 8, 32, Math.PI * 0.85), stubbleMat);
-      jawBand.rotation.x = Math.PI / 2 + 0.35;
-      jawBand.position.set(0, -0.045 * s, 0.045 * s);
-      const stache = new THREE.Mesh(new THREE.BoxGeometry(0.055 * s, 0.008 * s, 0.012 * s), stubbleMat);
-      stache.position.set(0, -0.018 * s, 0.096 * s);
-      stubbleGroup.add(jawBand, stache);
-      headBone.add(stubbleGroup);
-    }
-
-    if (accList.includes("facial_goatee") || facialHairStyle === "goatee") {
-      const goateeGroup = new THREE.Group();
-      goateeGroup.name = "acc_facial_goatee";
-      const gColor = facialHairColor || hairColor || "#d4af37";
-      const goateeMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(gColor), roughness: 0.85 });
-      const chinTuft = new THREE.Mesh(new THREE.ConeGeometry(0.025 * s, 0.055 * s, 12), goateeMat);
-      chinTuft.rotation.x = -Math.PI;
-      chinTuft.position.set(0, -0.07 * s, 0.092 * s);
-      const stache = new THREE.Mesh(new THREE.BoxGeometry(0.05 * s, 0.012 * s, 0.018 * s), goateeMat);
-      stache.position.set(0, -0.018 * s, 0.098 * s);
-      goateeGroup.add(chinTuft, stache);
-      headBone.add(goateeGroup);
-    }
-
-    if (accList.includes("facial_mustache") || facialHairStyle === "mustache") {
-      const mustGroup = new THREE.Group();
-      mustGroup.name = "acc_facial_mustache";
-      const mColor = facialHairColor || hairColor || "#d4af37";
-      const mustMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(mColor), roughness: 0.85 });
-      [-1, 1].forEach((side) => {
-        const wing = new THREE.Mesh(new THREE.TorusGeometry(0.02 * s, 0.006 * s, 8, 16, Math.PI * 0.6), mustMat);
-        wing.position.set(side * 0.022 * s, -0.018 * s, 0.098 * s);
-        wing.rotation.z = side * 0.45;
-        mustGroup.add(wing);
-      });
-      headBone.add(mustGroup);
-    }
-
-    if (accList.includes("facial_chinstrap") || facialHairStyle === "chinstrap") {
-      const csGroup = new THREE.Group();
-      csGroup.name = "acc_facial_chinstrap";
-      const cColor = facialHairColor || hairColor || "#d4af37";
-      const csMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(cColor), roughness: 0.85 });
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.078 * s, 0.012 * s, 12, 32, Math.PI * 0.85), csMat);
-      strap.rotation.x = Math.PI / 2 + 0.35;
-      strap.position.set(0, -0.048 * s, 0.045 * s);
-      csGroup.add(strap);
-      headBone.add(csGroup);
-    }
-
-    // --- Earrings & Piercings Styles ---
-    if (accList.includes("silver_hoops")) {
-      const shGroup = new THREE.Group();
-      shGroup.name = "acc_silver_hoops";
-      const silverMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#e2e8f0"), metalness: 0.95, roughness: 0.1 });
-      [-1, 1].forEach((side) => {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.014 * s, 0.0025 * s, 12, 24), silverMat);
-        hoop.position.set(side * 0.098 * s, 0.018 * s, 0.008 * s);
-        shGroup.add(hoop);
-      });
-      headBone.add(shGroup);
-    }
-
-    if (accList.includes("gold_hoops")) {
-      const ghGroup = new THREE.Group();
-      ghGroup.name = "acc_gold_hoops";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f59e0b"), metalness: 0.95, roughness: 0.15 });
-      [-1, 1].forEach((side) => {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.013 * s, 0.0035 * s, 12, 24), goldMat);
-        hoop.position.set(side * 0.098 * s, 0.018 * s, 0.008 * s);
-        ghGroup.add(hoop);
-      });
-      headBone.add(ghGroup);
-    }
-
-    if (accList.includes("diamond_studs")) {
-      const dsGroup = new THREE.Group();
-      dsGroup.name = "acc_diamond_studs";
-      const diaMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#e0f2fe"),
-        emissive: new THREE.Color("#bae6fd"),
-        emissiveIntensity: 0.8,
-        roughness: 0.05,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.95,
-      });
-      const prongMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f1f5f9"), metalness: 0.95, roughness: 0.1 });
-      [-1, 1].forEach((side) => {
-        const stone = new THREE.Mesh(new THREE.OctahedronGeometry(0.0055 * s, 1), diaMat);
-        stone.position.set(side * 0.098 * s, 0.018 * s, 0.008 * s);
-        const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.003 * s, 6), prongMat);
-        prong.rotation.z = Math.PI / 2;
-        prong.position.set(side * 0.097 * s, 0.018 * s, 0.008 * s);
-        dsGroup.add(stone, prong);
-      });
-      headBone.add(dsGroup);
-    }
-
-    if (accList.includes("cyber_studs")) {
-      const studGroup = new THREE.Group();
-      studGroup.name = "acc_cyber_studs";
-      const ledMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#06b6d4"), emissive: new THREE.Color("#0891b2"), emissiveIntensity: 2.5 });
-      [-1, 1].forEach((side) => {
-        const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.006 * s, 0.006 * s, 0.004 * s, 6), ledMat);
-        stud.rotation.z = Math.PI / 2;
-        stud.position.set(side * 0.098 * s, 0.02 * s, 0.008 * s);
-        studGroup.add(stud);
-      });
-      headBone.add(studGroup);
-    }
-
-    if (accList.includes("crystal_dangle")) {
-      const cdGroup = new THREE.Group();
-      cdGroup.name = "acc_crystal_dangle";
-      const gemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#10b981"), emissive: new THREE.Color("#059669"), emissiveIntensity: 1.5 });
-      [-1, 1].forEach((side) => {
-        const drop = new THREE.Mesh(new THREE.ConeGeometry(0.006 * s, 0.025 * s, 6), gemMat);
-        drop.rotation.x = Math.PI;
-        drop.position.set(side * 0.098 * s, -0.008 * s, 0.008 * s);
-        cdGroup.add(drop);
-      });
-      headBone.add(cdGroup);
-    }
-
-    if (accList.includes("elf_ears")) {
-      const elfGroup = new THREE.Group();
-      elfGroup.name = "acc_elf_ears";
-      const skinMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#fed7aa"), roughness: 0.6 });
-      [-1, 1].forEach((side) => {
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.015 * s, 0.055 * s, 8), skinMat);
-        tip.position.set(side * 0.105 * s, 0.055 * s, -0.035 * s);
-        tip.rotation.z = -side * 0.65;
-        tip.rotation.x = -0.3;
-        elfGroup.add(tip);
-      });
-      headBone.add(elfGroup);
-    }
-
-    // --- Necklaces & Chains (Attached to neckBone) ---
-    if (accList.includes("christian_cross_necklace") && neckBone) {
-      const crossNeckGroup = new THREE.Group();
-      crossNeckGroup.name = "acc_christian_cross_necklace";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f59e0b"), metalness: 0.95, roughness: 0.15 });
-      const chain = new THREE.Mesh(new THREE.TorusGeometry(0.108 * s, 0.0035 * s, 12, 48, Math.PI * 1.3), goldMat);
-      chain.rotation.x = Math.PI / 2 + 0.35;
-      chain.position.set(0, neckBone === headBone ? -0.12 * s : 0.01 * s, 0.02 * s);
-      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.006 * s, 0.038 * s, 0.004 * s), goldMat);
-      crossV.position.set(0, neckBone === headBone ? -0.21 * s : -0.08 * s, 0.075 * s);
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.024 * s, 0.006 * s, 0.004 * s), goldMat);
-      crossH.position.set(0, neckBone === headBone ? -0.20 * s : -0.07 * s, 0.075 * s);
-      crossNeckGroup.add(chain, crossV, crossH);
-      neckBone.add(crossNeckGroup);
-    }
-
-    if (accList.includes("gold_cuban_chain") && neckBone) {
-      const chainGroup = new THREE.Group();
-      chainGroup.name = "acc_gold_cuban_chain";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f59e0b"), metalness: 0.95, roughness: 0.15 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105 * s, 0.01 * s, 12, 48, Math.PI * 1.3), goldMat);
-      ring.rotation.x = Math.PI / 2 + 0.35;
-      ring.position.set(0, neckBone === headBone ? -0.12 * s : 0.01 * s, 0.02 * s);
-      chainGroup.add(ring);
-      neckBone.add(chainGroup);
-    }
-
-    if (accList.includes("silver_rope_chain") && neckBone) {
-      const ropeGroup = new THREE.Group();
-      ropeGroup.name = "acc_silver_rope_chain";
-      const silverMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#e2e8f0"), metalness: 0.95, roughness: 0.15 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11 * s, 0.007 * s, 12, 48, Math.PI * 1.3), silverMat);
-      ring.rotation.x = Math.PI / 2 + 0.35;
-      ring.position.set(0, neckBone === headBone ? -0.12 * s : 0.01 * s, 0.02 * s);
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.014 * s, 0.025 * s, 0.003 * s), silverMat);
-      tag.position.set(0, neckBone === headBone ? -0.21 * s : -0.08 * s, 0.075 * s);
-      ropeGroup.add(ring, tag);
-      neckBone.add(ropeGroup);
-    }
-
-    if (accList.includes("pearl_necklace") && neckBone) {
-      const pearlGroup = new THREE.Group();
-      pearlGroup.name = "acc_pearl_necklace";
-      const pearlMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#ffffff"), metalness: 0.2, roughness: 0.15 });
-      for (let i = 0; i < 22; i++) {
-        const angle = -Math.PI * 0.15 + (i / 21) * Math.PI * 1.3;
-        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.007 * s, 16, 16), pearlMat);
-        pearl.position.set(Math.cos(angle) * 0.095 * s, (neckBone === headBone ? -0.11 * s : 0.02 * s) - Math.sin(angle) * 0.02 * s, Math.sin(angle) * 0.095 * s);
-        pearlGroup.add(pearl);
-      }
-      neckBone.add(pearlGroup);
-    }
-
-    if (accList.includes("cyber_choker") && neckBone) {
-      const chkGroup = new THREE.Group();
-      chkGroup.name = "acc_cyber_choker";
-      const darkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#09090b"), roughness: 0.4 });
-      const ledMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#06b6d4"), emissive: new THREE.Color("#0891b2"), emissiveIntensity: 2.5 });
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.082 * s, 0.085 * s, 0.02 * s, 32, 1, true), darkMat);
-      band.position.set(0, neckBone === headBone ? -0.09 * s : 0.025 * s, 0);
-      const node = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * s, 0.008 * s, 0.006 * s, 6), ledMat);
-      node.rotation.x = Math.PI / 2;
-      node.position.set(0, neckBone === headBone ? -0.09 * s : 0.025 * s, 0.085 * s);
-      chkGroup.add(band, node);
-      neckBone.add(chkGroup);
-    }
-
-    if (accList.includes("amulet_talisman") && neckBone) {
-      const amGroup = new THREE.Group();
-      amGroup.name = "acc_amulet_talisman";
-      const cordMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#451a03"), roughness: 0.9 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#d97706"), metalness: 0.9, roughness: 0.2 });
-      const gemMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#38bdf8"), emissive: new THREE.Color("#0284c7"), emissiveIntensity: 2.0 });
-      const cord = new THREE.Mesh(new THREE.TorusGeometry(0.108 * s, 0.004 * s, 8, 32, Math.PI * 1.3), cordMat);
-      cord.rotation.x = Math.PI / 2 + 0.35;
-      cord.position.set(0, neckBone === headBone ? -0.12 * s : 0.01 * s, 0.02 * s);
-      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * s, 0.018 * s, 0.004 * s, 24), goldMat);
-      coin.rotation.x = Math.PI / 2;
-      coin.position.set(0, neckBone === headBone ? -0.21 * s : -0.08 * s, 0.075 * s);
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.007 * s, 12, 12), gemMat);
-      gem.position.set(0, neckBone === headBone ? -0.21 * s : -0.08 * s, 0.078 * s);
-      amGroup.add(cord, coin, gem);
-      neckBone.add(amGroup);
-    }
-
-    // --- Rings & Jewelry (Attached to leftRingBone) ---
-    if (accList.includes("diamond_engagement_ring") && leftRingBone) {
-      const ringGroup = new THREE.Group();
-      ringGroup.name = "acc_diamond_engagement_ring";
-      const platMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f1f5f9"), metalness: 0.95, roughness: 0.1 });
-      const diaMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color("#e0f2fe"),
-        emissive: new THREE.Color("#bae6fd"),
-        emissiveIntensity: 0.9,
-        roughness: 0.05,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.95,
-      });
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.009 * s, 0.0018 * s, 16, 32), platMat);
-      const stone = new THREE.Mesh(new THREE.OctahedronGeometry(0.0045 * s, 1), diaMat);
-      stone.position.set(0, 0.0105 * s, 0);
-      ringGroup.add(band, stone);
-      const isHandRoot = !leftRingBone.name.toLowerCase().includes("ring");
-      ringGroup.position.set(isHandRoot ? 0.04 * s : 0, isHandRoot ? -0.075 * s : 0.008 * s, isHandRoot ? 0.005 * s : 0);
-      leftRingBone.add(ringGroup);
-    }
-
-    if (accList.includes("wedding_band_platinum") && leftRingBone) {
-      const wbGroup = new THREE.Group();
-      wbGroup.name = "acc_wedding_band_platinum";
-      const platMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f1f5f9"), metalness: 0.95, roughness: 0.1 });
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.009 * s, 0.0022 * s, 16, 32), platMat);
-      wbGroup.add(band);
-      const isHandRoot = !leftRingBone.name.toLowerCase().includes("ring");
-      wbGroup.position.set(isHandRoot ? 0.04 * s : 0, isHandRoot ? -0.075 * s : 0.008 * s, isHandRoot ? 0.005 * s : 0);
-      leftRingBone.add(wbGroup);
-    }
-
-    if (accList.includes("wedding_band_gold") && leftRingBone) {
-      const wbGoldGroup = new THREE.Group();
-      wbGoldGroup.name = "acc_wedding_band_gold";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#f59e0b"), metalness: 0.95, roughness: 0.15 });
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.009 * s, 0.0022 * s, 16, 32), goldMat);
-      wbGoldGroup.add(band);
-      const isHandRoot = !leftRingBone.name.toLowerCase().includes("ring");
-      wbGoldGroup.position.set(isHandRoot ? 0.04 * s : 0, isHandRoot ? -0.075 * s : 0.008 * s, isHandRoot ? 0.005 * s : 0);
-      leftRingBone.add(wbGoldGroup);
-    }
-
-    // --- Auras & Crown Styles ---
-    if (accList.includes("laurel_wreath")) {
-      const wreathGroup = new THREE.Group();
-      wreathGroup.name = "acc_laurel_wreath";
-      const goldMat = new THREE.MeshStandardMaterial({ color: new THREE.Color("#fbbf24"), metalness: 0.92, roughness: 0.2 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.098 * s, 0.0035 * s, 8, 32, Math.PI * 1.4), goldMat);
-      ring.rotation.x = Math.PI / 2 + 0.25;
-      ring.rotation.z = -Math.PI * 0.2;
-      wreathGroup.add(ring);
-      for (let i = 0; i < 10; i++) {
-        const side = i % 2 === 0 ? 1 : -1;
-        const angle = (Math.floor(i / 2) / 5) * Math.PI * 0.6;
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.006 * s, 0.022 * s, 4), goldMat);
-        leaf.position.set(side * Math.cos(angle) * 0.098 * s, 0.015 * s + Math.sin(angle) * 0.015 * s, Math.sin(angle) * 0.098 * s);
-        leaf.rotation.z = -side * 0.5;
-        wreathGroup.add(leaf);
-      }
-      wreathGroup.position.set(0, 0.11 * s, 0.02 * s);
-      headBone.add(wreathGroup);
-    }
-  }, [vrm, glbScene, mayaUrl, accessories, clothingColor, hairColor, eyeColor, facialHairStyle, facialHairColor]);
+  }, [
+    vrm,
+    glbScene,
+    mayaUrl,
+    baseVrmUrl,
+    avatarCustomization,
+    accessories,
+    clothingColor,
+    hairColor,
+    eyeColor,
+    facialHairStyle,
+    facialHairColor,
+  ]);
   const startTimeRef = useRef(0);
   
   useEffect(() => {
@@ -1628,34 +1133,22 @@ const VRMScene = ({
     );
     const gWeight = gestureWeightRef.current;
 
-    // Compute live speech volume (talkValue in [0, 1.2])
-    let talkValue = 0;
-    if (isSpeaking && audioAnalyser) {
-      const binCount = audioAnalyser.frequencyBinCount;
-      if (!audioDataArrayRef.current || audioDataArrayRef.current.length !== binCount) {
-        audioDataArrayRef.current = new Uint8Array(binCount);
-      }
-      const dataArray = audioDataArrayRef.current;
-      audioAnalyser.getByteFrequencyData(dataArray);
-      let sum = 0;
-      for (let i = 0; i < dataArray.length; i++) {
-        sum += dataArray[i];
-      }
-      const average = sum / dataArray.length;
-      if (average > 3.0) {
-        talkValue = Math.min(average / 55.0, 1.2);
-      }
-    }
+    // Compute dual-signal coarticulated phoneme + spectral formant lip-sync frame
+    const lipSync = evaluateLipSyncFrame({
+      isSpeaking,
+      analyser: audioAnalyser,
+      acousticState: acousticStateRef.current,
+      controller: sharedLipSyncController,
+      nowMs: performance.now(),
+      prevWeights: prevLipSyncRef.current,
+      dt: clampedDelta,
+    });
+    prevLipSyncRef.current = lipSync;
+    let talkValue = lipSync.energy;
 
     if (talkValue < 0.05 && webrtcRmsRef.current > 0.01) {
-      talkValue = Math.min(webrtcRmsRef.current * 5.0, 1.2);
+      talkValue = Math.min(webrtcRmsRef.current * 4.5, 1.0);
       webrtcRmsRef.current = THREE.MathUtils.lerp(webrtcRmsRef.current, 0, 0.15);
-    }
-
-    if (talkValue < 0.05 && isSpeaking) {
-      // Natural human speech syllabic rate (~4-6 syllables/sec) with harmonic modulation
-      const syllablePulse = Math.sin(time * 14.0) * 0.42 + Math.cos(time * 7.0) * 0.28 + 0.35;
-      talkValue = Math.max(0.12, Math.min(syllablePulse, 0.95));
     }
 
     // Natural blinking state calculation across all avatar styles
@@ -1677,35 +1170,40 @@ const VRMScene = ({
       }
     }
 
-    // 1. PROCEDURAL AI ORB & QUANTUM TESSERACT ANIMATION
-    if ((isProceduralOrb || isProceduralChronos) && orbGroupRef.current) {
-      const pulseMultiplier = isProceduralChronos ? 0.45 : 0.38;
+    // 1. PROCEDURAL AI ORB, QUANTUM TESSERACT & SOVEREIGN MONOLITH ANIMATION
+    if ((isProceduralOrb || isProceduralChronos || isProceduralSovereign) && orbGroupRef.current) {
+      const pulseMultiplier = isProceduralSovereign ? 0.24 : isProceduralChronos ? 0.45 : 0.38;
       const pulse = 1 + talkValue * pulseMultiplier + Math.sin(time * 2.4) * 0.04;
       if (orbInnerRef.current) {
         orbInnerRef.current.scale.setScalar(pulse);
-        orbInnerRef.current.rotation.y = time * (0.8 + talkValue * 2.0);
-        orbInnerRef.current.rotation.x = time * (isProceduralChronos ? 1.2 : 0.5);
-        if (isProceduralChronos) orbInnerRef.current.rotation.z = time * 0.7;
+        const speedFactor = isProceduralSovereign ? 0.35 : 0.8;
+        orbInnerRef.current.rotation.y = time * (speedFactor + talkValue * (isProceduralSovereign ? 0.9 : 2.0));
+        orbInnerRef.current.rotation.x = time * (isProceduralChronos ? 1.2 : isProceduralSovereign ? 0.22 : 0.5);
+        if (isProceduralChronos || isProceduralSovereign) {
+          orbInnerRef.current.rotation.z = time * (isProceduralSovereign ? 0.25 : 0.7);
+        }
       }
       if (orbShellRef.current) {
-        orbShellRef.current.scale.setScalar(1 + talkValue * 0.22);
-        orbShellRef.current.rotation.y = -time * 0.45 + state.pointer.x * 0.4;
-        orbShellRef.current.rotation.x = time * 0.3 - state.pointer.y * 0.4;
-        if (isProceduralChronos) orbShellRef.current.rotation.z = -time * 0.5;
+        orbShellRef.current.scale.setScalar(1 + talkValue * (isProceduralSovereign ? 0.14 : 0.22));
+        orbShellRef.current.rotation.y = -time * (isProceduralSovereign ? 0.25 : 0.45) + state.pointer.x * 0.4;
+        orbShellRef.current.rotation.x = time * (isProceduralSovereign ? 0.18 : 0.3) - state.pointer.y * 0.4;
+        if (isProceduralChronos || isProceduralSovereign) {
+          orbShellRef.current.rotation.z = -time * (isProceduralSovereign ? 0.2 : 0.5);
+        }
       }
       if (orbRing1Ref.current) {
-        orbRing1Ref.current.rotation.z = time * (1.1 + talkValue * 1.8);
-        orbRing1Ref.current.rotation.x = Math.PI / 3 + Math.sin(time) * 0.15;
+        orbRing1Ref.current.rotation.z = time * ((isProceduralSovereign ? 0.55 : 1.1) + talkValue * 1.4);
+        orbRing1Ref.current.rotation.x = Math.PI / 3 + Math.sin(time) * 0.12;
       }
       if (orbRing2Ref.current) {
-        orbRing2Ref.current.rotation.y = -time * (0.9 + talkValue * 1.5);
-        orbRing2Ref.current.rotation.z = Math.PI / 4 + Math.cos(time * 0.8) * 0.15;
+        orbRing2Ref.current.rotation.y = -time * ((isProceduralSovereign ? 0.45 : 0.9) + talkValue * 1.2);
+        orbRing2Ref.current.rotation.z = Math.PI / 4 + Math.cos(time * 0.8) * 0.12;
       }
       if (orbRing3Ref.current) {
-        orbRing3Ref.current.rotation.x = time * (0.7 + talkValue * 2.2);
-        orbRing3Ref.current.scale.setScalar(1 + talkValue * 0.15);
+        orbRing3Ref.current.rotation.x = time * ((isProceduralSovereign ? 0.35 : 0.7) + talkValue * 1.6);
+        orbRing3Ref.current.scale.setScalar(1 + talkValue * 0.12);
       }
-      orbGroupRef.current.position.y = 0.03 + Math.sin(time * 1.8) * 0.015;
+      orbGroupRef.current.position.y = 0.03 + Math.sin(time * 1.6) * 0.012;
       return;
     }
 
@@ -1721,10 +1219,10 @@ const VRMScene = ({
       const prevArmOffsets = glbLastArmOffsetQuatsRef.current;
       if (Object.keys(prevArmOffsets).length > 0) {
         const boneMap: Record<string, THREE.Object3D | undefined> = {
-          rightArm: root.getObjectByName("mixamorigRightArm") || root.getObjectByName("mixamorig:RightArm") || root.getObjectByName("RightArm"),
-          rightForeArm: root.getObjectByName("mixamorigRightForeArm") || root.getObjectByName("mixamorig:RightForeArm") || root.getObjectByName("RightForeArm"),
-          leftArm: root.getObjectByName("mixamorigLeftArm") || root.getObjectByName("mixamorig:LeftArm") || root.getObjectByName("LeftArm"),
-          leftForeArm: root.getObjectByName("mixamorigLeftForeArm") || root.getObjectByName("mixamorig:LeftForeArm") || root.getObjectByName("LeftForeArm"),
+          rightArm: findNormalizedBone(root, ["mixamorigRightArm", "mixamorig:RightArm", "RightArm", "Bip01 R UpperArm"]),
+          rightForeArm: findNormalizedBone(root, ["mixamorigRightForeArm", "mixamorig:RightForeArm", "RightForeArm", "Bip01 R Forearm"]),
+          leftArm: findNormalizedBone(root, ["mixamorigLeftArm", "mixamorig:LeftArm", "LeftArm", "Bip01 L UpperArm"]),
+          leftForeArm: findNormalizedBone(root, ["mixamorigLeftForeArm", "mixamorig:LeftForeArm", "LeftForeArm", "Bip01 L Forearm"]),
         };
         for (const [k, q] of Object.entries(prevArmOffsets)) {
           const b = boneMap[k];
@@ -1748,32 +1246,76 @@ const VRMScene = ({
 
       // If Realistic Michelle (no Idle clip in GLB, relaxed T-pose), add procedural breathing + speech gesture
       if (baseVrmUrl.includes("realistic-michelle")) {
-        const spine = root.getObjectByName("mixamorig:Spine1") || root.getObjectByName("mixamorig:Spine");
+        const spine = findNormalizedBone(root, ["mixamorig:Spine1", "mixamorigSpine1", "mixamorig:Spine", "mixamorigSpine"]);
         if (spine) {
           spine.rotation.x = Math.sin(time * 1.7) * 0.025 + (isSpeaking ? Math.sin(time * 6) * talkValue * 0.03 : 0);
           spine.rotation.z = Math.cos(time * 1.2) * 0.015;
         }
       }
 
-      // Head tracking + speech nod on GLB head bones
-      const headBone = glbHeadBoneRef.current;
-      if (headBone) {
-        // Natural human head look clamp (+/- 10 degrees)
-        const targetLookX = Math.max(-0.16, Math.min(0.16, state.pointer.x * 0.14));
-        const targetLookY = Math.max(-0.12, Math.min(0.12, state.pointer.y * 0.10));
-        smoothedPointerRef.current.x = THREE.MathUtils.lerp(smoothedPointerRef.current.x, targetLookX, 0.06);
-        smoothedPointerRef.current.y = THREE.MathUtils.lerp(smoothedPointerRef.current.y, targetLookY, 0.06);
-        const nodOffset = (isSpeaking ? Math.sin(time * 8.5) * talkValue * 0.025 : 0) + (activeGesture === 'nod' ? gWeight * (Math.sin(time * 6.5) * 0.16 + 0.05) : 0);
-        const tiltOffset = isSpeaking ? Math.cos(time * 4.2) * talkValue * 0.012 : 0;
+      // Breathing on Rocketbox / VALID spine BEFORE head rotation so cervical rig stays aligned
+      if (root.userData?.isRocketbox || root.userData?.isValidRig) {
+        const sp2 = (root.userData.bip01Spine2 || root.userData.validSpine2) as THREE.Object3D | undefined;
+        const sp2Base = (root.userData.bip01Spine2BaseQuat || root.userData.validSpine2BaseQuat) as THREE.Quaternion | undefined;
+        if (sp2 && sp2Base) {
+          const breathe = Math.sin(time * 1.45) * 0.012 + (isSpeaking ? talkValue * 0.008 : 0);
+          if (root.userData.isRocketbox) {
+            sp2.quaternion.copy(sp2Base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, breathe)));
+          } else if (sp2.parent) {
+            const spParentQ = new THREE.Quaternion();
+            sp2.parent.getWorldQuaternion(spParentQ);
+            const worldBreathe = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), breathe);
+            const localBreathe = spParentQ.clone().invert().multiply(worldBreathe).multiply(spParentQ);
+            sp2.quaternion.copy(sp2Base).premultiply(localBreathe);
+          }
+          sp2.updateMatrixWorld(true);
+        }
+      }
 
+      // Anatomically clamped head & neck rotation (supports manual right-click drag, sliders, pointer look & speech nod)
+      const headRig = headRigRef.current;
+      const headBone = glbHeadBoneRef.current;
+      const targetLookX = Math.max(-0.18, Math.min(0.18, state.pointer.x * 0.16));
+      const targetLookY = Math.max(-0.14, Math.min(0.14, state.pointer.y * 0.12));
+      smoothedPointerRef.current.x = THREE.MathUtils.lerp(smoothedPointerRef.current.x, targetLookX, 0.06);
+      smoothedPointerRef.current.y = THREE.MathUtils.lerp(smoothedPointerRef.current.y, targetLookY, 0.06);
+      const isDraggingHeadNow = activeDragRef.current?.chainId === 'head';
+      const nodOffset =
+        (isSpeaking ? Math.sin(time * 8.5) * talkValue * 0.025 : 0) +
+        (activeGesture === 'nod' ? gWeight * (Math.sin(time * 6.5) * 0.16 + 0.05) : 0) +
+        (activeGesture === 'namaste_bow' ? gWeight * 0.16 : 0);
+      const tiltOffset =
+        (isSpeaking ? Math.cos(time * 4.2) * talkValue * 0.012 : 0) +
+        (activeGesture === 'thinking' ? gWeight * -0.06 : 0);
+      const gestureYaw = activeGesture === 'thinking' ? gWeight * 0.16 : 0;
+
+      if (headRig) {
+        if (manualHeadPoseRef.current) {
+          applyAnatomicalHeadPose(headRig, {
+            yawRad: manualHeadPoseRef.current.yawRad + (bodyPose?.headYaw || 0),
+            pitchRad:
+              manualHeadPoseRef.current.pitchRad +
+              (bodyPose?.headPitch || 0) +
+              (isDraggingHeadNow ? 0 : nodOffset * 0.55),
+            rollRad:
+              (manualHeadPoseRef.current.rollRad || 0) +
+              (isDraggingHeadNow ? 0 : tiltOffset * 0.5),
+          });
+        } else {
+          applyAnatomicalHeadPose(headRig, {
+            yawRad: smoothedPointerRef.current.x + (bodyPose?.headYaw || 0) + gestureYaw,
+            pitchRad: -smoothedPointerRef.current.y + nodOffset + (bodyPose?.headPitch || 0),
+            rollRad: tiltOffset,
+          });
+        }
+      } else if (headBone) {
         const headEuler = new THREE.Euler(
           -smoothedPointerRef.current.y + nodOffset + (bodyPose?.headPitch || 0),
-          smoothedPointerRef.current.x + (bodyPose?.headYaw || 0),
+          smoothedPointerRef.current.x + (bodyPose?.headYaw || 0) + gestureYaw,
           tiltOffset,
           'YXZ'
         );
         const headOffsetQuat = new THREE.Quaternion().setFromEuler(headEuler);
-
         if (mixerRef.current && glbAnimatedQuatBonesRef.current.has(headBone.name)) {
           headBone.quaternion.multiply(headOffsetQuat);
           glbLastHeadOffsetQuatRef.current = headOffsetQuat.clone();
@@ -1783,11 +1325,19 @@ const VRMScene = ({
         }
       }
 
-      // Procedural gestures on GLB arm bones (Michelle, Marcus, etc.)
-      const rightArm = root.getObjectByName("mixamorigRightArm") || root.getObjectByName("mixamorig:RightArm") || root.getObjectByName("RightArm");
-      const rightForeArm = root.getObjectByName("mixamorigRightForeArm") || root.getObjectByName("mixamorig:RightForeArm") || root.getObjectByName("RightForeArm");
-      const leftArm = root.getObjectByName("mixamorigLeftArm") || root.getObjectByName("mixamorig:LeftArm") || root.getObjectByName("LeftArm");
-      const leftForeArm = root.getObjectByName("mixamorigLeftForeArm") || root.getObjectByName("mixamorig:LeftForeArm") || root.getObjectByName("LeftForeArm");
+      // Collision-safe anatomical gestures & bodyPose arm/leg controls on GLB rigs
+      const glbCollisionCtx = {
+        root,
+        chains: limbChainsRef.current,
+        headRig: headRigRef.current,
+        vrm: null,
+      };
+      const rightArm = findNormalizedBone(root, ["mixamorigRightArm", "mixamorig:RightArm", "RightArm", "Bip01 R UpperArm"]);
+      const rightForeArm = findNormalizedBone(root, ["mixamorigRightForeArm", "mixamorig:RightForeArm", "RightForeArm", "Bip01 R Forearm"]);
+      const leftArm = findNormalizedBone(root, ["mixamorigLeftArm", "mixamorig:LeftArm", "LeftArm", "Bip01 L UpperArm"]);
+      const leftForeArm = findNormalizedBone(root, ["mixamorigLeftForeArm", "mixamorig:LeftForeArm", "LeftForeArm", "Bip01 L Forearm"]);
+      const rArmChain = limbChainsRef.current.rightArm;
+      const lArmChain = limbChainsRef.current.leftArm;
 
       const applyArmOffset = (bone: THREE.Object3D | undefined, key: string, offset: THREE.Quaternion) => {
         if (!bone) return;
@@ -1802,91 +1352,190 @@ const VRMScene = ({
 
       if (gWeight > 0.01) {
         glbGestureAppliedRef.current = true;
-        if (activeGesture === 'wave' && rightArm && rightForeArm) {
+        if (rArmChain && lArmChain) {
+          if (activeGesture === 'wave') {
+            const waveOsc = Math.sin(time * 7.5) * 0.25;
+            if (!manualLimbPosesRef.current.has('rightArm')) {
+              applyAnatomicalArmPose(
+                rArmChain,
+                { flexionRad: 0.72 * gWeight, abductionRad: 1.32 * gWeight, axialTwistRad: (0.45 + waveOsc) * gWeight, elbowFlexionRad: 1.48 * gWeight },
+                glbCollisionCtx
+              );
+            }
+            if (!manualLimbPosesRef.current.has('leftArm')) {
+              applyAnatomicalArmPose(lArmChain, { flexionRad: 0.05 * gWeight, abductionRad: 0.05 * gWeight, elbowFlexionRad: 0.08 * gWeight }, glbCollisionCtx);
+            }
+          } else if (activeGesture === 'thinking') {
+            if (!manualLimbPosesRef.current.has('rightArm')) {
+              applyAnatomicalArmPose(
+                rArmChain,
+                { flexionRad: 0.92 * gWeight, abductionRad: -0.14 * gWeight, axialTwistRad: -0.35 * gWeight, elbowFlexionRad: 1.95 * gWeight },
+                glbCollisionCtx
+              );
+            }
+            if (!manualLimbPosesRef.current.has('leftArm')) {
+              applyAnatomicalArmPose(
+                lArmChain,
+                { flexionRad: 0.42 * gWeight, abductionRad: -0.12 * gWeight, axialTwistRad: 0.28 * gWeight, elbowFlexionRad: 1.15 * gWeight },
+                glbCollisionCtx
+              );
+            }
+          } else if (activeGesture === 'hands_on_hips') {
+            if (!manualLimbPosesRef.current.has('leftArm')) {
+              applyAnatomicalArmPose(
+                lArmChain,
+                { flexionRad: 0.12 * gWeight, abductionRad: 0.56 * gWeight, axialTwistRad: -0.35 * gWeight, elbowFlexionRad: 1.42 * gWeight },
+                glbCollisionCtx
+              );
+            }
+            if (!manualLimbPosesRef.current.has('rightArm')) {
+              applyAnatomicalArmPose(
+                rArmChain,
+                { flexionRad: 0.12 * gWeight, abductionRad: 0.56 * gWeight, axialTwistRad: 0.35 * gWeight, elbowFlexionRad: 1.42 * gWeight },
+                glbCollisionCtx
+              );
+            }
+          } else if (activeGesture === 'adjust_glasses') {
+            if (!manualLimbPosesRef.current.has('rightArm')) {
+              applyAnatomicalArmPose(
+                rArmChain,
+                { flexionRad: 1.05 * gWeight, abductionRad: 0.12 * gWeight, axialTwistRad: -0.24 * gWeight, elbowFlexionRad: (2.05 + Math.sin(time * 2.5) * 0.04) * gWeight },
+                glbCollisionCtx
+              );
+            }
+            if (!manualLimbPosesRef.current.has('leftArm')) {
+              applyAnatomicalArmPose(lArmChain, { flexionRad: 0.05 * gWeight, elbowFlexionRad: 0.08 * gWeight }, glbCollisionCtx);
+            }
+          } else if (activeGesture === 'namaste_bow') {
+            if (!manualLimbPosesRef.current.has('leftArm')) {
+              applyAnatomicalArmPose(
+                lArmChain,
+                { flexionRad: 0.65 * gWeight, abductionRad: -0.2 * gWeight, axialTwistRad: 0.3 * gWeight, elbowFlexionRad: 1.55 * gWeight },
+                glbCollisionCtx
+              );
+            }
+            if (!manualLimbPosesRef.current.has('rightArm')) {
+              applyAnatomicalArmPose(
+                rArmChain,
+                { flexionRad: 0.65 * gWeight, abductionRad: -0.2 * gWeight, axialTwistRad: -0.3 * gWeight, elbowFlexionRad: 1.55 * gWeight },
+                glbCollisionCtx
+              );
+            }
+          }
+        } else if (activeGesture === 'wave' && rightArm && rightForeArm) {
           const waveOsc = Math.sin(time * 7.5) * 0.32;
           const rArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.5 * gWeight, -0.3 * gWeight, 0.4 * gWeight));
           const rForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, waveOsc * gWeight, (-1.2 + waveOsc * 0.2) * gWeight));
           applyArmOffset(rightArm, 'rightArm', rArmQuat);
           applyArmOffset(rightForeArm, 'rightForeArm', rForeQuat);
-        } else if (activeGesture === 'thinking' && rightArm && rightForeArm) {
-          const rArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.95 * gWeight, 0.4 * gWeight, -0.45 * gWeight));
-          const rForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2 * gWeight, 0, -1.85 * gWeight));
-          applyArmOffset(rightArm, 'rightArm', rArmQuat);
-          applyArmOffset(rightForeArm, 'rightForeArm', rForeQuat);
-          if (leftArm && leftForeArm) {
-            const lArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45 * gWeight, 0, 0.3 * gWeight));
-            const lForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 1.25 * gWeight));
-            applyArmOffset(leftArm, 'leftArm', lArmQuat);
-            applyArmOffset(leftForeArm, 'leftForeArm', lForeQuat);
-          }
-        } else if (activeGesture === 'hands_on_hips') {
-          if (leftArm && leftForeArm) {
-            const lArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25 * gWeight, -0.3 * gWeight, 0.55 * gWeight));
-            const lForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 1.35 * gWeight));
-            applyArmOffset(leftArm, 'leftArm', lArmQuat);
-            applyArmOffset(leftForeArm, 'leftForeArm', lForeQuat);
-          }
-          if (rightArm && rightForeArm) {
-            const rArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.25 * gWeight, 0.3 * gWeight, -0.55 * gWeight));
-            const rForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.35 * gWeight));
-            applyArmOffset(rightArm, 'rightArm', rArmQuat);
-            applyArmOffset(rightForeArm, 'rightForeArm', rForeQuat);
-          }
-        } else if (activeGesture === 'adjust_glasses' && rightArm && rightForeArm) {
-          const rArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.25 * gWeight, 0.3 * gWeight, -0.35 * gWeight));
-          const rForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * gWeight, 0, -2.1 * gWeight));
-          applyArmOffset(rightArm, 'rightArm', rArmQuat);
-          applyArmOffset(rightForeArm, 'rightForeArm', rForeQuat);
-        } else if (activeGesture === 'namaste_bow') {
-          if (leftArm && leftForeArm) {
-            const lArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 * gWeight, 0.3 * gWeight, 0.35 * gWeight));
-            const lForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2 * gWeight, 0, 1.55 * gWeight));
-            applyArmOffset(leftArm, 'leftArm', lArmQuat);
-            applyArmOffset(leftForeArm, 'leftForeArm', lForeQuat);
-          }
-          if (rightArm && rightForeArm) {
-            const rArmQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.8 * gWeight, -0.3 * gWeight, -0.35 * gWeight));
-            const rForeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2 * gWeight, 0, -1.55 * gWeight));
-            applyArmOffset(rightArm, 'rightArm', rArmQuat);
-            applyArmOffset(rightForeArm, 'rightForeArm', rForeQuat);
-          }
         }
       } else if (glbGestureAppliedRef.current) {
         glbGestureAppliedRef.current = false;
+        const resetArmChains: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
+        if (rArmChain && !manualLimbPosesRef.current.has('rightArm')) resetArmChains.rightArm = rArmChain;
+        if (lArmChain && !manualLimbPosesRef.current.has('leftArm')) resetArmChains.leftArm = lArmChain;
+        if (Object.keys(resetArmChains).length > 0) {
+          restoreLimbRestPoses(resetArmChains, limbRestPosesRef.current);
+        }
         const restore = (bone: THREE.Object3D | undefined, key: string) => {
           const base = glbArmBaseQuatsRef.current[key];
           if (bone && base && !(mixerRef.current && glbAnimatedQuatBonesRef.current.has(bone.name))) {
             bone.quaternion.copy(base);
           }
         };
-        restore(rightArm, 'rightArm');
-        restore(rightForeArm, 'rightForeArm');
-        restore(leftArm, 'leftArm');
-        restore(leftForeArm, 'leftForeArm');
+        if (!manualLimbPosesRef.current.has('rightArm')) {
+          restore(rightArm, 'rightArm');
+          restore(rightForeArm, 'rightForeArm');
+        }
+        if (!manualLimbPosesRef.current.has('leftArm')) {
+          restore(leftArm, 'leftArm');
+          restore(leftForeArm, 'leftForeArm');
+        }
       }
 
       // Apply custom bodyPose offsets on GLB humanoid bones (arms, hands, legs, sit/stand)
       if (bodyPose) {
-        if (leftArm && typeof bodyPose.leftArmRaise === 'number' && bodyPose.leftArmRaise !== 0) {
+        if (lArmChain && !manualLimbPosesRef.current.has('leftArm') && typeof bodyPose.leftArmRaise === 'number' && Math.abs(bodyPose.leftArmRaise) > 1e-4) {
+          applyAnatomicalArmPose(
+            lArmChain,
+            {
+              flexionRad: Math.max(0, bodyPose.leftArmRaise) * 0.28,
+              abductionRad: bodyPose.leftArmRaise,
+              elbowFlexionRad: Math.max(0, bodyPose.leftArmRaise) * 0.22,
+            },
+            glbCollisionCtx
+          );
+        } else if (leftArm && !lArmChain && typeof bodyPose.leftArmRaise === 'number' && bodyPose.leftArmRaise !== 0) {
           applyArmOffset(leftArm, 'leftArm', new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -bodyPose.leftArmRaise)));
         }
-        if (rightArm && typeof bodyPose.rightArmRaise === 'number' && bodyPose.rightArmRaise !== 0) {
+        if (rArmChain && !manualLimbPosesRef.current.has('rightArm') && typeof bodyPose.rightArmRaise === 'number' && Math.abs(bodyPose.rightArmRaise) > 1e-4) {
+          applyAnatomicalArmPose(
+            rArmChain,
+            {
+              flexionRad: Math.max(0, bodyPose.rightArmRaise) * 0.28,
+              abductionRad: bodyPose.rightArmRaise,
+              elbowFlexionRad: Math.max(0, bodyPose.rightArmRaise) * 0.22,
+            },
+            glbCollisionCtx
+          );
+        } else if (rightArm && !rArmChain && typeof bodyPose.rightArmRaise === 'number' && bodyPose.rightArmRaise !== 0) {
           applyArmOffset(rightArm, 'rightArm', new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, bodyPose.rightArmRaise)));
         }
-        const leftHand = root.getObjectByName("mixamorigLeftHand") || root.getObjectByName("mixamorig:LeftHand") || root.getObjectByName("LeftHand");
-        const rightHand = root.getObjectByName("mixamorigRightHand") || root.getObjectByName("mixamorig:RightHand") || root.getObjectByName("RightHand");
-        if (leftHand && typeof bodyPose.leftHandCurl === 'number') leftHand.rotation.x = bodyPose.leftHandCurl;
-        if (rightHand && typeof bodyPose.rightHandCurl === 'number') rightHand.rotation.x = bodyPose.rightHandCurl;
-        const lUpLeg = root.getObjectByName("mixamorigLeftUpLeg") || root.getObjectByName("mixamorig:LeftUpLeg") || root.getObjectByName("LeftUpLeg");
-        const rUpLeg = root.getObjectByName("mixamorigRightUpLeg") || root.getObjectByName("mixamorig:RightUpLeg") || root.getObjectByName("RightUpLeg");
-        const lLeg = root.getObjectByName("mixamorigLeftLeg") || root.getObjectByName("mixamorig:LeftLeg") || root.getObjectByName("LeftLeg");
-        const rLeg = root.getObjectByName("mixamorigRightLeg") || root.getObjectByName("mixamorig:RightLeg") || root.getObjectByName("RightLeg");
+        const leftHand = findNormalizedBone(root, ["mixamorigLeftHand", "mixamorig:LeftHand", "LeftHand", "Bip01 L Hand"]);
+        const rightHand = findNormalizedBone(root, ["mixamorigRightHand", "mixamorig:RightHand", "RightHand", "Bip01 R Hand"]);
+        if (leftHand && typeof bodyPose.leftHandCurl === 'number') leftHand.rotation.x = THREE.MathUtils.clamp(bodyPose.leftHandCurl, -0.7, 0.7);
+        if (rightHand && typeof bodyPose.rightHandCurl === 'number') rightHand.rotation.x = THREE.MathUtils.clamp(bodyPose.rightHandCurl, -0.7, 0.7);
+        const lLegChain = limbChainsRef.current.leftLeg;
+        const rLegChain = limbChainsRef.current.rightLeg;
         const isSitting = bodyPose.stance === 'sit';
         const spread = bodyPose.legSpread || 0;
-        if (lUpLeg) { lUpLeg.rotation.x = isSitting ? -1.35 : 0; lUpLeg.rotation.z = spread; }
-        if (rUpLeg) { rUpLeg.rotation.x = isSitting ? -1.35 : 0; rUpLeg.rotation.z = -spread; }
-        if (lLeg) lLeg.rotation.x = isSitting ? 1.4 : 0;
-        if (rLeg) rLeg.rotation.x = isSitting ? 1.4 : 0;
+        if (isSitting || Math.abs(spread) > 1e-4) {
+          if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) {
+            applyAnatomicalLegPose(lLegChain, {
+              flexionRad: isSitting ? 1.38 : 0,
+              abductionRad: spread,
+              kneeFlexionRad: isSitting ? 1.42 : 0,
+            }, glbCollisionCtx);
+          }
+          if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) {
+            applyAnatomicalLegPose(rLegChain, {
+              flexionRad: isSitting ? 1.38 : 0,
+              abductionRad: spread,
+              kneeFlexionRad: isSitting ? 1.42 : 0,
+            }, glbCollisionCtx);
+          }
+          glbLegPoseAppliedRef.current = true;
+        } else if (glbLegPoseAppliedRef.current) {
+          const resetChains: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
+          if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) resetChains.leftLeg = lLegChain;
+          if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) resetChains.rightLeg = rLegChain;
+          if (Object.keys(resetChains).length > 0) {
+            restoreLimbRestPoses(resetChains, limbRestPosesRef.current);
+          }
+          glbLegPoseAppliedRef.current = false;
+        }
+      } else if (glbLegPoseAppliedRef.current) {
+        const resetChains: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
+        if (limbChainsRef.current.leftLeg && !manualLimbPosesRef.current.has('leftLeg')) {
+          resetChains.leftLeg = limbChainsRef.current.leftLeg;
+        }
+        if (limbChainsRef.current.rightLeg && !manualLimbPosesRef.current.has('rightLeg')) {
+          resetChains.rightLeg = limbChainsRef.current.rightLeg;
+        }
+        if (Object.keys(resetChains).length > 0) {
+          restoreLimbRestPoses(resetChains, limbRestPosesRef.current);
+        }
+        glbLegPoseAppliedRef.current = false;
+      }
+
+      // Preserve user right-click dragged arm/leg poses across mixer/gesture frames
+      if (manualLimbPosesRef.current.size > 0) {
+        manualLimbPosesRef.current.forEach((pose, chainId) => {
+          const chain = limbChainsRef.current[chainId];
+          if (!chain) return;
+          chain.upper.quaternion.copy(pose.upper);
+          chain.lower.quaternion.copy(pose.lower);
+        });
       }
 
       // Friendly, sophisticated robot facial expression for Nexus-X
@@ -1919,49 +1568,17 @@ const VRMScene = ({
         }
       }
 
-      // Morph targets on Expressive Robot or Facial GLBs (Realistic Marcus, Robot, etc.)
+      // Morph targets on Expressive Robot or Facial GLBs (Realistic Marcus, Rocketbox, VALID, Robot, etc.)
       if (glbMorphMeshesRef.current.length > 0) {
         glbMorphMeshesRef.current.forEach((mesh) => {
-          const dict = mesh.morphTargetDictionary;
-          const inf = mesh.morphTargetInfluences;
-          if (!dict || !inf) return;
-          // Ready Player Me & ARKit blendshapes (Marcus & 3D avatars)
-          if (dict["jawOpen"] !== undefined) {
-            const targetJaw = isSpeaking ? Math.min(talkValue * 0.85, 0.95) : 0;
-            inf[dict["jawOpen"]] = THREE.MathUtils.lerp(inf[dict["jawOpen"]] || 0, targetJaw, 0.4);
-          }
-          if (dict["mouthOpen"] !== undefined) {
-            const targetMouth = isSpeaking ? Math.min(talkValue * 0.95, 1.0) : 0;
-            inf[dict["mouthOpen"]] = THREE.MathUtils.lerp(inf[dict["mouthOpen"]] || 0, targetMouth, 0.35);
-          }
-          if (dict["viseme_aa"] !== undefined) {
-            const targetAa = isSpeaking ? Math.min(talkValue * 0.85, 0.9) : 0;
-            inf[dict["viseme_aa"]] = THREE.MathUtils.lerp(inf[dict["viseme_aa"]] || 0, targetAa, 0.35);
-          }
-          if (dict["viseme_O"] !== undefined) {
-            const targetO = isSpeaking ? Math.max(0, Math.sin(time * 9.0)) * talkValue * 0.45 : 0;
-            inf[dict["viseme_O"]] = THREE.MathUtils.lerp(inf[dict["viseme_O"]] || 0, targetO, 0.3);
-          }
-          if (dict["viseme_E"] !== undefined) {
-            const targetE = isSpeaking ? Math.max(0, Math.cos(time * 11.0)) * talkValue * 0.4 : 0;
-            inf[dict["viseme_E"]] = THREE.MathUtils.lerp(inf[dict["viseme_E"]] || 0, targetE, 0.3);
-          }
-          if (dict["mouthFunnel"] !== undefined) {
-            const targetFunnel = isSpeaking ? Math.max(0, Math.sin(time * 13.0)) * talkValue * 0.3 : 0;
-            inf[dict["mouthFunnel"]] = THREE.MathUtils.lerp(inf[dict["mouthFunnel"]] || 0, targetFunnel, 0.3);
-          }
-          if (dict["mouthSmile"] !== undefined) {
-            const targetSmile = emotion === "happy" ? 0.8 : safeSmileStrength * 0.6;
-            inf[dict["mouthSmile"]] = THREE.MathUtils.lerp(inf[dict["mouthSmile"]] || 0, targetSmile, 0.1);
-          }
-          if (dict["eyeBlinkLeft"] !== undefined && dict["eyeBlinkRight"] !== undefined) {
-            inf[dict["eyeBlinkLeft"]] = blinkVal;
-            inf[dict["eyeBlinkRight"]] = blinkVal;
-          }
-          if (dict["Surprised"] !== undefined) {
-            const targetVal = isSpeaking ? Math.min(talkValue * 0.75, 0.85) : emotion === "surprised" ? 0.8 : 0;
-            inf[dict["Surprised"]] = THREE.MathUtils.lerp(inf[dict["Surprised"]] || 0, targetVal, 0.2);
-          }
+          applyFacialExpressionToGlbMesh(mesh, emotion, {
+            isSpeaking,
+            talkValue,
+            lipSync,
+            blinkVal,
+            smileStrength: safeSmileStrength,
+            time,
+          });
         });
       }
       return;
@@ -1989,10 +1606,10 @@ const VRMScene = ({
       const mouseY = state.pointer.y * 0.2;
 
       // Base idle / breathing pose targets
-      const idleLUA = { x: 0.08 + talkGesture, y: 0, z: sign * (1.18 + Math.sin(time * 1.5) * 0.012) };
-      const idleRUA = { x: 0.08 - talkGesture, y: 0, z: -sign * (1.18 + Math.sin(time * 1.5) * 0.012) };
-      const idleLLA = { x: 0, y: sign * 0.15, z: sign * (0.08 + (isSpeaking ? Math.abs(Math.sin(time * 3.2)) * 0.06 : 0)) };
-      const idleRLA = { x: 0, y: -sign * 0.15, z: -sign * (0.08 + (isSpeaking ? Math.abs(Math.cos(time * 3.2)) * 0.06 : 0)) };
+      const idleLUA = { x: 0.03 + talkGesture, y: 0, z: sign * (VRM_REST_UPPER_ARM_Z + Math.sin(time * 1.5) * 0.01) };
+      const idleRUA = { x: 0.03 - talkGesture, y: 0, z: -sign * (VRM_REST_UPPER_ARM_Z + Math.sin(time * 1.5) * 0.01) };
+      const idleLLA = { x: 0, y: sign * 0.06, z: sign * (0.04 + (isSpeaking ? Math.abs(Math.sin(time * 3.2)) * 0.04 : 0)) };
+      const idleRLA = { x: 0, y: -sign * 0.06, z: -sign * (0.04 + (isSpeaking ? Math.abs(Math.cos(time * 3.2)) * 0.04 : 0)) };
       const idleLH = { x: 0, y: 0, z: 0 };
       const idleRH = { x: 0, y: 0, z: 0 };
       const idleChest = { x: Math.sin(time * 1.5) * 0.01, y: 0, z: Math.sin(time * 1.5) * 0.01 };
@@ -2134,23 +1751,28 @@ const VRMScene = ({
         targetHead = { x: 0.18, y: 0, z: 0 };
       }
 
-      // Smoothly blend each bone towards target based on gWeight
-      if (leftUpperArm) {
+      const isLeftArmDragged = manualLimbPosesRef.current.has('leftArm');
+      const isRightArmDragged = manualLimbPosesRef.current.has('rightArm');
+      const isLeftLegDragged = manualLimbPosesRef.current.has('leftLeg');
+      const isRightLegDragged = manualLimbPosesRef.current.has('rightLeg');
+
+      // Smoothly blend each bone towards target based on gWeight (preserving right-click dragged limbs)
+      if (leftUpperArm && !isLeftArmDragged) {
         leftUpperArm.rotation.x = THREE.MathUtils.lerp(idleLUA.x, targetLUA.x, gWeight);
         leftUpperArm.rotation.y = THREE.MathUtils.lerp(idleLUA.y, targetLUA.y, gWeight);
         leftUpperArm.rotation.z = THREE.MathUtils.lerp(idleLUA.z, targetLUA.z, gWeight);
       }
-      if (rightUpperArm) {
+      if (rightUpperArm && !isRightArmDragged) {
         rightUpperArm.rotation.x = THREE.MathUtils.lerp(idleRUA.x, targetRUA.x, gWeight);
         rightUpperArm.rotation.y = THREE.MathUtils.lerp(idleRUA.y, targetRUA.y, gWeight);
         rightUpperArm.rotation.z = THREE.MathUtils.lerp(idleRUA.z, targetRUA.z, gWeight);
       }
-      if (leftLowerArm) {
+      if (leftLowerArm && !isLeftArmDragged) {
         leftLowerArm.rotation.x = THREE.MathUtils.lerp(idleLLA.x, targetLLA.x, gWeight);
         leftLowerArm.rotation.y = THREE.MathUtils.lerp(idleLLA.y, targetLLA.y, gWeight);
         leftLowerArm.rotation.z = THREE.MathUtils.lerp(idleLLA.z, targetLLA.z, gWeight);
       }
-      if (rightLowerArm) {
+      if (rightLowerArm && !isRightArmDragged) {
         rightLowerArm.rotation.x = THREE.MathUtils.lerp(idleRLA.x, targetRLA.x, gWeight);
         rightLowerArm.rotation.y = THREE.MathUtils.lerp(idleRLA.y, targetRLA.y, gWeight);
         rightLowerArm.rotation.z = THREE.MathUtils.lerp(idleRLA.z, targetRLA.z, gWeight);
@@ -2172,27 +1794,74 @@ const VRMScene = ({
       if (spine) {
         spine.rotation.x = THREE.MathUtils.lerp(idleSpine.x, targetSpine.x, gWeight);
       }
-      if (head) {
+      const bp = bodyPose;
+      const vrmCollisionCtx = {
+        root: currentVrm.scene,
+        chains: limbChainsRef.current,
+        headRig: headRigRef.current,
+        vrm: currentVrm,
+      };
+      if (headRigRef.current) {
+        const isDraggingHeadNow = activeDragRef.current?.chainId === 'head';
+        if (manualHeadPoseRef.current) {
+          applyAnatomicalHeadPose(headRigRef.current, {
+            yawRad: manualHeadPoseRef.current.yawRad + (bp?.headYaw || 0),
+            pitchRad:
+              manualHeadPoseRef.current.pitchRad +
+              (bp?.headPitch || 0) +
+              (isDraggingHeadNow ? 0 : isSpeaking ? Math.sin(time * 5.0) * 0.018 : 0),
+            rollRad: manualHeadPoseRef.current.rollRad || 0,
+          });
+        } else {
+          const blendedX = THREE.MathUtils.lerp(idleHead.x, targetHead.x, gWeight) + (bp?.headPitch || 0);
+          const blendedY = THREE.MathUtils.lerp(idleHead.y, targetHead.y, gWeight) + (bp?.headYaw || 0);
+          const blendedZ = THREE.MathUtils.lerp(idleHead.z, targetHead.z, gWeight);
+          applyAnatomicalHeadPose(headRigRef.current, {
+            yawRad: blendedY,
+            pitchRad: blendedX,
+            rollRad: blendedZ,
+          });
+        }
+      } else if (head) {
         head.rotation.x = THREE.MathUtils.lerp(idleHead.x, targetHead.x, gWeight);
         head.rotation.y = THREE.MathUtils.lerp(idleHead.y, targetHead.y, gWeight);
         head.rotation.z = THREE.MathUtils.lerp(idleHead.z, targetHead.z, gWeight);
       }
-      // Apply custom individual bodyPose offsets on VRM humanoid bones (arms, hands, face, legs, sit/stand)
-      const bp = bodyPose;
+      // Apply custom individual bodyPose offsets on VRM humanoid bones (arms, hands, legs, sit/stand)
       if (bp) {
-        if (leftUpperArm && typeof bp.leftArmRaise === 'number') {
+        if (leftUpperArm && !isLeftArmDragged && typeof bp.leftArmRaise === 'number' && Math.abs(bp.leftArmRaise) > 1e-4 && limbChainsRef.current.leftArm) {
+          applyAnatomicalArmPose(
+            limbChainsRef.current.leftArm,
+            {
+              flexionRad: Math.max(0, bp.leftArmRaise) * 0.25,
+              abductionRad: bp.leftArmRaise,
+              elbowFlexionRad: Math.max(0, bp.leftArmRaise) * 0.18,
+            },
+            vrmCollisionCtx
+          );
+        } else if (leftUpperArm && !isLeftArmDragged && typeof bp.leftArmRaise === 'number') {
           leftUpperArm.rotation.z -= sign * bp.leftArmRaise;
         }
-        if (rightUpperArm && typeof bp.rightArmRaise === 'number') {
+        if (rightUpperArm && !isRightArmDragged && typeof bp.rightArmRaise === 'number' && Math.abs(bp.rightArmRaise) > 1e-4 && limbChainsRef.current.rightArm) {
+          applyAnatomicalArmPose(
+            limbChainsRef.current.rightArm,
+            {
+              flexionRad: Math.max(0, bp.rightArmRaise) * 0.25,
+              abductionRad: bp.rightArmRaise,
+              elbowFlexionRad: Math.max(0, bp.rightArmRaise) * 0.18,
+            },
+            vrmCollisionCtx
+          );
+        } else if (rightUpperArm && !isRightArmDragged && typeof bp.rightArmRaise === 'number') {
           rightUpperArm.rotation.z += sign * bp.rightArmRaise;
         }
         if (leftHand && typeof bp.leftHandCurl === 'number') {
-          leftHand.rotation.x += bp.leftHandCurl;
+          leftHand.rotation.x += THREE.MathUtils.clamp(bp.leftHandCurl, -0.7, 0.7);
         }
         if (rightHand && typeof bp.rightHandCurl === 'number') {
-          rightHand.rotation.x += bp.rightHandCurl;
+          rightHand.rotation.x += THREE.MathUtils.clamp(bp.rightHandCurl, -0.7, 0.7);
         }
-        if (head) {
+        if (!headRigRef.current && head) {
           if (typeof bp.headPitch === 'number') head.rotation.x += bp.headPitch;
           if (typeof bp.headYaw === 'number') head.rotation.y += bp.headYaw;
         }
@@ -2204,103 +1873,101 @@ const VRMScene = ({
         const isSitting = bp.stance === 'sit';
         const spread = bp.legSpread || 0;
         if (hips) hips.position.y = isSitting ? -0.34 : 0;
-        if (lUpLeg) {
-          lUpLeg.rotation.x = isSitting ? -1.35 : 0;
-          lUpLeg.rotation.z = sign * spread;
+        if ((isSitting || Math.abs(spread) > 1e-4) && limbChainsRef.current.leftLeg && limbChainsRef.current.rightLeg) {
+          if (!isLeftLegDragged) {
+            applyAnatomicalLegPose(
+              limbChainsRef.current.leftLeg,
+              { flexionRad: isSitting ? 1.38 : 0, abductionRad: spread, kneeFlexionRad: isSitting ? 1.42 : 0 },
+              vrmCollisionCtx
+            );
+          }
+          if (!isRightLegDragged) {
+            applyAnatomicalLegPose(
+              limbChainsRef.current.rightLeg,
+              { flexionRad: isSitting ? 1.38 : 0, abductionRad: spread, kneeFlexionRad: isSitting ? 1.42 : 0 },
+              vrmCollisionCtx
+            );
+          }
+        } else {
+          if (lUpLeg && !isLeftLegDragged) {
+            lUpLeg.rotation.x = isSitting ? -1.35 : 0;
+            lUpLeg.rotation.z = sign * spread;
+          }
+          if (rUpLeg && !isRightLegDragged) {
+            rUpLeg.rotation.x = isSitting ? -1.35 : 0;
+            rUpLeg.rotation.z = -sign * spread;
+          }
+          if (lLowLeg && !isLeftLegDragged) lLowLeg.rotation.x = isSitting ? 1.4 : 0;
+          if (rLowLeg && !isRightLegDragged) rLowLeg.rotation.x = isSitting ? 1.4 : 0;
         }
-        if (rUpLeg) {
-          rUpLeg.rotation.x = isSitting ? -1.35 : 0;
-          rUpLeg.rotation.z = -sign * spread;
-        }
-        if (lLowLeg) lLowLeg.rotation.x = isSitting ? 1.4 : 0;
-        if (rLowLeg) rLowLeg.rotation.x = isSitting ? 1.4 : 0;
+      }
+
+      if (manualLimbPosesRef.current.size > 0) {
+        manualLimbPosesRef.current.forEach((pose, chainId) => {
+          const chain = limbChainsRef.current[chainId];
+          if (!chain) return;
+          chain.upper.quaternion.copy(pose.upper);
+          chain.lower.quaternion.copy(pose.lower);
+        });
       }
     }
 
-    // Dynamic Emotion Blendshapes (Smooth Lerp)
-    let targetHappy = emotion === 'happy' ? 0.8 : (emotion === 'neutral' ? safeSmileStrength : 0.1);
-    let targetSurprised = emotion === 'surprised' ? 0.7 : 0;
-    let targetRelaxed = (emotion === 'thinking' || emotion === 'empathetic') ? 0.6 : 0;
-
-    if (gWeight > 0.05) {
-      if (activeGesture === 'wave' || activeGesture === 'nod' || activeGesture === 'hands_on_hips') {
-        targetHappy = THREE.MathUtils.lerp(targetHappy, 0.85, gWeight);
-      } else if (activeGesture === 'thinking' || activeGesture === 'adjust_glasses') {
-        targetRelaxed = THREE.MathUtils.lerp(targetRelaxed, 0.8, gWeight);
-      } else if (activeGesture === 'namaste_bow') {
-        targetRelaxed = THREE.MathUtils.lerp(targetRelaxed, 0.85, gWeight);
-        targetHappy = THREE.MathUtils.lerp(targetHappy, 0.4, gWeight);
-      }
-    }
-
-    const currentHappy = currentVrm.expressionManager?.getValue("happy") || 0;
-    const currentSurprised = currentVrm.expressionManager?.getValue("surprised") || 0;
-    const currentRelaxed = currentVrm.expressionManager?.getValue("relaxed") || 0;
-
-    currentVrm.expressionManager?.setValue("happy", THREE.MathUtils.lerp(currentHappy, targetHappy, 0.1));
-    currentVrm.expressionManager?.setValue("surprised", THREE.MathUtils.lerp(currentSurprised, targetSurprised, 0.1));
-    currentVrm.expressionManager?.setValue("relaxed", THREE.MathUtils.lerp(currentRelaxed, targetRelaxed, 0.1));
-
-    // VRM Blinking
-    currentVrm.expressionManager?.setValue("blink", blinkVal);
-
-    // VRM Lip-sync
-    if (talkValue > 0.01) {
-      currentVrm.expressionManager?.setValue("aa", Math.min(talkValue * 1.1, 1.0));
-      currentVrm.expressionManager?.setValue("ih", talkValue * 0.4 * Math.max(0, Math.cos(time * 10.0)));
-      currentVrm.expressionManager?.setValue("ou", talkValue * 0.35 * Math.max(0, Math.sin(time * 8.0)));
-      currentVrm.expressionManager?.setValue("oh", talkValue * 0.3 * Math.max(0, Math.sin(time * 12.0)));
-    } else {
-      const currentAa = currentVrm.expressionManager?.getValue("aa") || 0;
-      if (currentAa > 0) {
-        currentVrm.expressionManager?.setValue("aa", THREE.MathUtils.lerp(currentAa, 0, 0.2));
-      }
-      currentVrm.expressionManager?.setValue("ih", 0);
-      currentVrm.expressionManager?.setValue("ou", 0);
-      currentVrm.expressionManager?.setValue("oh", 0);
-    }
+    // Dynamic VRM Facial Expressions, Blinking & Lip-sync
+    applyFacialExpressionToVrm(currentVrm, emotion, {
+      isSpeaking,
+      talkValue,
+      lipSync,
+      blinkVal,
+      smileStrength: safeSmileStrength,
+      gestureWeight: gWeight,
+      activeGesture,
+      time,
+    });
 
     currentVrm.update(clampedDelta);
   });
 
-  if (isProceduralOrb || isProceduralChronos) {
+  if (isProceduralOrb || isProceduralChronos || isProceduralSovereign) {
     const isChronos = isProceduralChronos;
-    const coreHex = chronosCoreColor || (isChronos ? "#fbbf24" : "#00ffcc");
-    const lineHex = chronosLineColor || (isChronos ? "#d946ef" : "#38bdf8");
-    const ring1Hex = chronosLineColor || (isChronos ? "#fbbf24" : "#22d3ee");
-    const ring2Hex = chronosLineColor || (isChronos ? "#8b5cf6" : "#818cf8");
-    const ring3Hex = chronosLineColor || (isChronos ? "#ec4899" : "#34d399");
+    const isSovereign = isProceduralSovereign;
+    const coreHex = chronosCoreColor || (isSovereign ? "#0f172a" : isChronos ? "#fbbf24" : "#00ffcc");
+    const lineHex = chronosLineColor || (isSovereign ? "#d4af37" : isChronos ? "#d946ef" : "#38bdf8");
+    const ring1Hex = chronosLineColor || (isSovereign ? "#e2c06d" : isChronos ? "#fbbf24" : "#22d3ee");
+    const ring2Hex = chronosLineColor || (isSovereign ? "#cbd5e1" : isChronos ? "#8b5cf6" : "#818cf8");
+    const ring3Hex = chronosLineColor || (isSovereign ? "#94a3b8" : isChronos ? "#ec4899" : "#34d399");
     return (
       <group ref={orbGroupRef} position={[0, 0.03, 0]}>
         {/* Core Geometry */}
         <mesh ref={orbInnerRef}>
-          {isChronos ? (
+          {isSovereign ? (
+            <octahedronGeometry args={[0.092, 0]} />
+          ) : isChronos ? (
             <octahedronGeometry args={[0.082, 0]} />
           ) : (
             <icosahedronGeometry args={[0.095, 4]} />
           )}
           <meshStandardMaterial
             color={coreHex}
-            emissive={coreHex}
-            emissiveIntensity={isSpeaking ? 2.4 : 1.1}
-            roughness={0.15}
-            metalness={0.85}
+            emissive={isSovereign ? "#d4af37" : coreHex}
+            emissiveIntensity={isSovereign ? (isSpeaking ? 1.15 : 0.45) : isSpeaking ? 2.4 : 1.1}
+            roughness={isSovereign ? 0.14 : 0.15}
+            metalness={isSovereign ? 0.92 : 0.85}
           />
         </mesh>
         {/* Outer Matrix Shell */}
         <mesh ref={orbShellRef}>
-          {isChronos ? (
-            <dodecahedronGeometry args={[0.138, 0]} />
+          {isChronos || isSovereign ? (
+            <dodecahedronGeometry args={[isSovereign ? 0.142 : 0.138, 0]} />
           ) : (
             <icosahedronGeometry args={[0.14, 2]} />
           )}
           <meshStandardMaterial
             color={lineHex}
             emissive={lineHex}
-            emissiveIntensity={0.7}
+            emissiveIntensity={isSovereign ? 0.85 : 0.7}
             wireframe
             transparent
-            opacity={0.8}
+            opacity={0.85}
           />
         </mesh>
         {/* Precessing Relativistic Rings */}
@@ -2452,6 +2119,7 @@ function MultiplayerPeerScene({
   useEffect(() => {
     let active = true;
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     loader.register((parser) => new VRMLoaderPlugin(parser));
     const clean = url.split('?')[0].split('#')[0];
     const candidates = clean.startsWith('/maya/') ? [clean, clean.replace(/^\/maya/, '')] : [`/maya${clean}`, clean];
@@ -2468,10 +2136,28 @@ function MultiplayerPeerScene({
             VRMUtils.rotateVRM0(vrmInst);
             const lu = vrmInst.humanoid?.getNormalizedBoneNode('leftUpperArm');
             const ru = vrmInst.humanoid?.getNormalizedBoneNode('rightUpperArm');
-            if (lu) lu.rotation.z = 1.15;
-            if (ru) ru.rotation.z = -1.15;
+            const ll = vrmInst.humanoid?.getNormalizedBoneNode('leftLowerArm');
+            const rl = vrmInst.humanoid?.getNormalizedBoneNode('rightLowerArm');
+            const lh = vrmInst.humanoid?.getNormalizedBoneNode('leftHand');
+            let peerSign = 1;
+            if (lu && lh) {
+              lu.rotation.z = VRM_REST_UPPER_ARM_Z;
+              vrmInst.update(0);
+              vrmInst.scene.updateMatrixWorld(true);
+              const sp = new THREE.Vector3();
+              const hp = new THREE.Vector3();
+              lu.getWorldPosition(sp);
+              lh.getWorldPosition(hp);
+              if (hp.y > sp.y) peerSign = -1;
+            }
+            if (lu) lu.rotation.set(0.03, 0, peerSign * VRM_REST_UPPER_ARM_Z);
+            if (ru) ru.rotation.set(0.03, 0, -peerSign * VRM_REST_UPPER_ARM_Z);
+            if (ll) ll.rotation.set(0, peerSign * 0.06, peerSign * 0.04);
+            if (rl) rl.rotation.set(0, -peerSign * 0.06, -peerSign * 0.04);
             vrmInst.update(0);
             peerVrmRef.current = vrmInst;
+          } else {
+            relaxGlbArmsToSides(obj, GLB_TARGET_ARM_DOWN_RAD);
           }
           obj.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(obj);
@@ -2574,9 +2260,11 @@ const VrmMaya = ({
   peerSubtitle,
   facialHairStyle,
   facialHairColor,
+  avatarCustomization,
   lowPowerMode,
   userTier = 'free',
   showWatermarkForTiers = ['free'],
+  compact = false,
   activeGesture = 'idle',
   onSelectAvatar,
   onOpenSettings,
@@ -2586,12 +2274,21 @@ const VrmMaya = ({
   const [vrmKey, setVrmKey] = useState<number>(0);
   const [canvasKey, setCanvasKey] = useState<number>(0);
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number]>([0, 0.55, 0]);
+  const [resetPoseNonce, setResetPoseNonce] = useState<number>(0);
+  const [dragState, setDragState] = useState<{ activeLimbLabel: string | null; hasManualPose: boolean }>({
+    activeLimbLabel: null,
+    hasManualPose: false,
+  });
+  const isProceduralAvatar =
+    mayaUrl === "procedural://neural-orb" ||
+    mayaUrl === "procedural://quantum-chronos" ||
+    mayaUrl === "procedural://sovereign-monolith";
   const effectiveBackdropId = backdropId || getAvatarPresetById(mayaUrl)?.backdropId || 'hologram';
 
   useEffect(() => {
     setLoading(true);
     setErrorMsg(null);
-  }, [mayaUrl]);
+  }, [mayaUrl?.split('#')[0]]);
 
   useEffect(() => {
     const handleVrmChange = () => {
@@ -2604,6 +2301,17 @@ const VrmMaya = ({
   }, []);
 
   const theme = {
+    boardroom: {
+      bgGrad: 'from-slate-900 via-slate-950 to-slate-950',
+      radialGlow: 'border-amber-400/15 bg-slate-800/35 blur-[90px]',
+      lightColor: '#fff7ed',
+      secondLight: '#cbd5e1',
+      ambientIntensity: 1.65,
+      directionalIntensity: 2.2,
+      gridColor: 'transparent',
+      borderAccent: 'border-amber-400/25 shadow-slate-950/60',
+      textAccent: 'text-amber-300',
+    },
     hologram: {
       bgGrad: 'from-cyan-950/20 via-teal-900/10 to-transparent',
       radialGlow: 'border-cyan-500/10 bg-cyan-500/5 blur-[80px]',
@@ -2648,7 +2356,17 @@ const VrmMaya = ({
       borderAccent: 'border-amber-400/20 shadow-amber-500/10',
       textAccent: 'text-amber-400',
     },
-  }[effectiveBackdropId];
+  }[effectiveBackdropId] || {
+    bgGrad: 'from-cyan-950/20 via-teal-900/10 to-transparent',
+    radialGlow: 'border-cyan-500/10 bg-cyan-500/5 blur-[80px]',
+    lightColor: '#00ffcc',
+    secondLight: '#3b82f6',
+    ambientIntensity: 1.5,
+    directionalIntensity: 2.0,
+    gridColor: 'rgba(0,255,204,0.06)',
+    borderAccent: 'border-cyan-400/20 shadow-cyan-500/10',
+    textAccent: 'text-cyan-400',
+  };
 
   return (
     <div className={`w-full h-full flex-1 relative flex items-center justify-center bg-gradient-to-b ${theme.bgGrad} overflow-hidden`}>
@@ -2769,6 +2487,7 @@ const VrmMaya = ({
           </div>
         ) : (
           <>
+            {!compact && (
             <div className="absolute top-4 right-4 z-50">
               <button 
                 onClick={() => store.enterAR()}
@@ -2777,6 +2496,7 @@ const VrmMaya = ({
                 Enter AR
               </button>
             </div>
+            )}
             <WebGLErrorBoundary
               onRetry={() => {
                 globalContextLost = false;
@@ -2795,7 +2515,7 @@ const VrmMaya = ({
               style={{ width: '100%', height: '100%' }}
               dpr={[1, 2]}
               performance={{ min: 0.5 }}
-              gl={{ powerPreference: "high-performance", antialias: true, preserveDrawingBuffer: false }}
+              gl={{ powerPreference: "high-performance", antialias: true, preserveDrawingBuffer: true }}
               onCreated={({ gl }) => {
                 const dom = gl.domElement;
                 const onContextLost = (e: Event) => {
@@ -2818,7 +2538,9 @@ const VrmMaya = ({
                 <PerspectiveCamera makeDefault position={[0, 0.25, 2.5]} fov={36} />
                 <OrbitControls 
               makeDefault
+              enablePan={false}
               enableZoom={true} 
+              mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY }}
               maxDistance={6.0}
               minDistance={0.55}
               maxPolarAngle={Math.PI / 1.65} 
@@ -2832,7 +2554,7 @@ const VrmMaya = ({
             <directionalLight position={[-2, 1, 1]} intensity={1.2} color={theme.lightColor} />
             <directionalLight position={[0, -2, -1]} intensity={0.5} color={theme.secondLight} />
             <pointLight position={[0, 1.5, 0.5]} intensity={1.5} color={theme.lightColor} />
-            <HolographicHUD color={chronosLineColor || theme.lightColor} />
+            <HolographicHUD color={effectiveBackdropId === 'boardroom' ? '#d4af37' : (chronosLineColor || theme.lightColor)} />
             <RoomProps3D
               stance={bodyPose?.stance}
               mode={roomPropMode}
@@ -2842,7 +2564,7 @@ const VrmMaya = ({
 
             <group position={peerAvatarUrl ? [-0.44, 0, 0] : [0, 0, 0]}>
               <VRMScene
-                key={`${vrmKey}-${mayaUrl}`}
+                key={`${vrmKey}-${mayaUrl.split('#')[0]}`}
                 mayaUrl={mayaUrl}
                 isSpeaking={isSpeaking}
                 audioAnalyser={audioAnalyser}
@@ -2858,8 +2580,11 @@ const VrmMaya = ({
                 bodyPose={bodyPose}
                 facialHairStyle={facialHairStyle}
                 facialHairColor={facialHairColor}
+                avatarCustomization={avatarCustomization}
                 lowPowerMode={lowPowerMode}
                 activeGesture={activeGesture}
+                resetPoseNonce={resetPoseNonce}
+                onDragStateChange={setDragState}
                 onLoaded={() => setLoading(false)}
                 onFrameFaceTarget={(faceY) => setOrbitTarget([0, faceY, 0])}
                 onError={(msg) => {
@@ -2888,18 +2613,57 @@ const VrmMaya = ({
         {/* Floating Hologram Indicator badge */}
         {!errorMsg && !loading && (
           <>
-            <div className={`absolute top-4 left-4 bg-black/60 backdrop-blur-md rounded-xl px-4 py-2 flex items-center gap-2 border border-cyan-400/20 shadow-xl z-10`}>
-              <div className={`w-2.5 h-2.5 rounded-full ${isSpeaking ? "bg-emerald-400 animate-ping" : "bg-cyan-400"}`} />
-              <span className="text-white text-xs font-semibold uppercase tracking-wider">
-                {isSpeaking ? "Speaking" : "Active"}
-              </span>
-            </div>
-            <EmotionBadge 
-              emotion={emotion || 'neutral'} 
-              conversationTurnCount={conversationTurnCount || 0}
-            />
+            {!compact && (
+              <>
+                <div className={`absolute top-4 left-4 bg-black/60 backdrop-blur-md rounded-xl px-4 py-2 flex items-center gap-2 border border-cyan-400/20 shadow-xl z-10`}>
+                  <div className={`w-2.5 h-2.5 rounded-full ${isSpeaking ? "bg-emerald-400 animate-ping" : "bg-cyan-400"}`} />
+                  <span className="text-white text-xs font-semibold uppercase tracking-wider">
+                    {isSpeaking ? "Speaking" : "Active"}
+                  </span>
+                </div>
+                <EmotionBadge 
+                  emotion={emotion || 'neutral'} 
+                  conversationTurnCount={conversationTurnCount || 0}
+                />
+              </>
+            )}
+            {!isProceduralAvatar && !compact && (
+              <div className="absolute bottom-4 right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto">
+                <div
+                  className={`px-3 py-1 rounded-full backdrop-blur-md border text-[11px] font-mono shadow-lg transition-colors select-none ${
+                    dragState.activeLimbLabel
+                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-semibold'
+                      : 'bg-slate-950/75 border-cyan-400/25 text-slate-300'
+                  }`}
+                >
+                  {dragState.activeLimbLabel
+                    ? `Dragging ${dragState.activeLimbLabel}`
+                    : 'Right-click drag head/limbs'}
+                </div>
+                {dragState.hasManualPose && (
+                  <button
+                    type="button"
+                    onClick={() => setResetPoseNonce((n) => n + 1)}
+                    className="px-3 py-1.5 rounded-full bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[11px] font-mono font-bold shadow-lg backdrop-blur-md transition cursor-pointer"
+                    title="Reset dragged limbs back to natural posture"
+                  >
+                    ↺ Reset Pose
+                  </button>
+                )}
+              </div>
+            )}
+            {!isProceduralAvatar && compact && dragState.hasManualPose && (
+              <button
+                type="button"
+                onClick={() => setResetPoseNonce((n) => n + 1)}
+                className="absolute top-2 right-2 z-30 px-2 py-0.5 rounded-full bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-mono font-bold shadow backdrop-blur-md transition cursor-pointer"
+                title="Reset dragged limbs back to natural posture"
+              >
+                ↺ Reset
+              </button>
+            )}
             {peerAvatarUrl && peerSubtitle && (
-              <div className="absolute top-16 right-4 max-w-xs z-20 px-3 py-2 rounded-xl bg-slate-950/85 border border-cyan-400/40 backdrop-blur-md text-xs shadow-xl">
+              <div className="absolute top-28 right-4 max-w-xs z-20 px-3 py-2 rounded-xl bg-slate-950/85 border border-cyan-400/40 backdrop-blur-md text-xs shadow-xl">
                 <div className="text-[10px] font-mono font-bold text-cyan-300 uppercase">
                   {peerName || 'Partner'} (Live Translated)
                 </div>

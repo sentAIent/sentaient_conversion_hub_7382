@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.sentaient.pyramid",
+        "paths": ["/pyramid/*", "/pyramid/order", "/pyramid/account-deletion"]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.sentaient.pyramid"]
+  }
+}

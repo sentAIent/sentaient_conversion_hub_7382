@@ -34,6 +34,9 @@ export default defineConfig({
         if (!process.env.GEMINI_API_KEY && process.env.VITE_GEMINI_API_KEY) {
           process.env.GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY;
         }
+        if (!process.env.OPENAI_API_KEY && process.env.VITE_OPENAI_API_KEY) {
+          process.env.OPENAI_API_KEY = process.env.VITE_OPENAI_API_KEY;
+        }
         const fnMap = {
           '/api/maya-agent': path.resolve(__dirname, 'netlify/functions/maya-agent.js'),
           '/api/maya-speech': path.resolve(__dirname, 'netlify/functions/maya-speech.js'),

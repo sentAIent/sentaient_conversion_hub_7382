@@ -17,21 +17,21 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://sentaient.ai'),
-  title: "Maya | 3D AI Companion & Bidirectional Language Studio",
-  description: "Interactive 3D VRM AI companion, bidirectional language tutor across 13 global languages, and voice/vision productivity studio.",
+  title: "Maya | AI Companion & Bidirectional Language Studio",
+  description: "Interactive AI companion, bidirectional language tutor across 13 global languages, and voice/vision productivity studio.",
   manifest: "/manifest.json",
   openGraph: {
     type: 'website',
-    title: 'Maya | 3D AI Companion & Language Immersion Studio',
-    description: 'Real-time 3D avatar with full-duplex voice, 24 bidirectional language tracks, IELTS coaching, and local-first privacy.',
+    title: 'Maya | AI Companion & Language Immersion Studio',
+    description: 'Real-time interactive avatar with full-duplex voice, 24 bidirectional language tracks, IELTS coaching, and local-first privacy.',
     url: 'https://sentaient.ai/maya',
     siteName: 'Sentaient Maya',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Maya 3D AI Companion' }],
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Maya AI Companion' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Maya | 3D AI Companion & Language Studio',
-    description: 'Practice 13 languages bidirectionally with a real-time 3D AI tutor.',
+    title: 'Maya | AI Companion & Language Studio',
+    description: 'Practice 13 languages bidirectionally with a real-time interactive AI tutor.',
     images: ['/opengraph-image'],
   },
   appleWebApp: {
@@ -66,7 +66,7 @@ export default function RootLayout({
                 name: 'Maya / Sentaient',
                 applicationCategory: 'EducationalApplication',
                 operatingSystem: 'Web, iOS, Android',
-                description: '3D AI companion and bidirectional language immersion tutor.',
+                description: 'Interactive AI companion and bidirectional language immersion tutor.',
               },
               {
                 '@context': 'https://schema.org',

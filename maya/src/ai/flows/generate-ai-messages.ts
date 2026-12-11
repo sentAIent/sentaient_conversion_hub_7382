@@ -13,6 +13,7 @@ import {z} from 'genkit';
 import {COMPANION_SYSTEM_PROMPT} from '@/ai/system-prompt';
 import {getPersonaById} from '@/lib/personas';
 import {buildLanguageTutorSystemPrompt, type CEFRLevel} from '@/lib/language-immersion';
+import {buildInstitutionalOrchestratorPrompt} from '@/lib/ecosystem-orchestrator';
 import {gatherAndScoreSources, cleanKnowledgeText, type ResearchSourceCandidate} from '@/lib/deep-research';
 
 const GenerateAiResponseInputSchema = z.object({
@@ -40,7 +41,8 @@ const GenerateAiResponseInputSchema = z.object({
   language: z.string().optional().describe('Target output language (e.g. es-ES, ja-JP)'),
   cefrLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional().describe('Learner CEFR proficiency level'),
   languageScenario: z.string().optional().describe('Active foreign language roleplay scenario'),
-  workflowMode: z.enum(['standard', 'planner', 'socratic', 'brainstorm', 'zen_grounding', 'language_tutor']).optional().describe('Active agentic workflow mode'),
+  userTier: z.enum(['free', 'pro', 'ultra', 'institutional', 'admin']).optional().describe('Subscriber tier / admin privilege'),
+  workflowMode: z.enum(['standard', 'planner', 'socratic', 'brainstorm', 'zen_grounding', 'language_tutor', 'ecosystem_orchestrator']).optional().describe('Active agentic workflow mode'),
   responseStyle: z.enum(['professional', 'warm', 'concise', 'all']).optional().describe('Upfront selected communication & response style'),
 });
 export type GenerateAiResponseInput = z.infer<typeof GenerateAiResponseInputSchema>;
@@ -73,6 +75,13 @@ const generateAiResponseFlow = ai.defineFlow(
     }
 
     let systemPrompt = `${activePersonaPrompt}\n\n${COMPANION_SYSTEM_PROMPT}`;
+
+    const institutionalBlock = buildInstitutionalOrchestratorPrompt(input.userTier);
+    if (institutionalBlock) {
+      systemPrompt += `\n\n${institutionalBlock}`;
+    } else if (input.workflowMode === 'ecosystem_orchestrator') {
+      systemPrompt += `\n\n[ECOSYSTEM ORCHESTRATOR MODE]: Explain how Legal Eagle, Contango Quant, FantasyQuant, Autopilot, Liquid, Sphinx, Matrix, and LightSpeed work together for Institutional subscribers.`;
+    }
 
     if (input.workflowMode === 'planner') {
       systemPrompt += `\n\n[ACTIVE AGENTIC WORKFLOW: AUTONOMOUS GOAL PLANNER & EXECUTION AGENT]

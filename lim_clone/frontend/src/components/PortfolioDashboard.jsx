@@ -1,35 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { GO_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
 
-const mockPositions = [
-  { symbol: 'AAPL', qty: 150, avgPrice: 165.20, currentPrice: 172.50, pnl: 1095.00 },
-  { symbol: 'MSFT', qty: 100, avgPrice: 320.10, currentPrice: 335.20, pnl: 1510.00 },
-  { symbol: 'TSLA', qty: 50, avgPrice: 240.00, currentPrice: 225.50, pnl: -725.00 },
-  { symbol: 'SPY', qty: 200, avgPrice: 420.50, currentPrice: 440.10, pnl: 3920.00 }
-];
-
-const mockAllocation = mockPositions.map(p => ({
-  name: p.symbol,
-  value: p.qty * p.currentPrice
-}));
-
-const mockPerformance = [
-  { date: '2023-01', value: 100000 },
-  { date: '2023-02', value: 102500 },
-  { date: '2023-03', value: 101200 },
-  { date: '2023-04', value: 105600 },
-  { date: '2023-05', value: 108400 },
-  { date: '2023-06', value: 112000 },
-];
-
 const PortfolioDashboard = () => {
+  const { openTicket } = useTradeTicket();
   const [positions, setPositions] = useState([]);
   const [allocation, setAllocation] = useState([]);
   const [performance, setPerformance] = useState([]);
   const [totalEquity, setTotalEquity] = useState(0);
+  const [cashBalance, setCashBalance] = useState(0);
   const [timeframe, setTimeframe] = useState('1M');
   const [orderSymbol, setOrderSymbol] = useState('');
   const [orderQty, setOrderQty] = useState('');
@@ -71,12 +53,18 @@ const PortfolioDashboard = () => {
   useEffect(() => {
     const fetchPortfolio = async () => {
       try {
-        const posRes = await fetch(`${GO_API_BASE}/api/portfolio/positions`);
+        const [posRes, accRes] = await Promise.all([
+          fetch(`${GO_API_BASE}/api/portfolio/positions`),
+          fetch(`${GO_API_BASE}/api/account`),
+        ]);
         const posData = await posRes.json();
+        const accData = accRes.ok ? await accRes.json() : null;
         setPositions(posData || []);
 
-        const total = (posData || []).reduce((acc, pos) => acc + (pos.qty * pos.currentPrice), 0);
-        setTotalEquity(total + 25000); // add some mock cash
+        const liveCash = Number(accData?.buying_power ?? accData?.cash ?? 0);
+        setCashBalance(liveCash);
+        const posTotal = (posData || []).reduce((acc, pos) => acc + (pos.qty * pos.currentPrice), 0);
+        setTotalEquity(Number(accData?.equity ?? (posTotal + liveCash)));
 
         const alloc = (posData || []).map(p => ({
           name: p.symbol,
@@ -224,6 +212,20 @@ const PortfolioDashboard = () => {
                 SELL
               </button>
             </div>
+            <button
+              onClick={() =>
+                openTicket({
+                  symbol: (orderSymbol || 'AAPL').toUpperCase(),
+                  side: 'BUY',
+                  orderType: 'LIMIT',
+                  quantity: Number(orderQty || 10),
+                  sourceEngine: 'PORTFOLIO_DASHBOARD',
+                })
+              }
+              style={{ width: '100%', padding: '9px', borderRadius: '6px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(56,189,248,0.14)', color: '#38bdf8', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
+            >
+              🎫 Stage in Unified OMS Ticket
+            </button>
             {orderStatus && (
               <div style={{ marginTop: '8px', padding: '8px', borderRadius: '4px', fontSize: '0.85rem', background: orderStatus.type === 'error' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)', color: orderStatus.type === 'error' ? '#ef4444' : '#10b981' }}>
                 {orderStatus.msg}

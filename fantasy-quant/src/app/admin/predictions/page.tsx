@@ -1,0 +1,78 @@
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { ShieldAlert } from 'lucide-react';
+import { getServiceSupabase } from '@/lib/supabase/serviceClient';
+import { getQuantLedgerStore } from '@/lib/quant/quantLedgerStore';
+import { AdminPredictionsInspector } from '@/components/quant-ledger/AdminPredictionsInspector';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AdminPredictionsPage() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    redirect('/login');
+  }
+
+  const cookieStore = await cookies();
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
+  const adminEmails = (process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  let isAdmin = Boolean(user.email && adminEmails.includes(user.email.toLowerCase()));
+
+  if (!isAdmin) {
+    const serviceSupabase = getServiceSupabase();
+    if (serviceSupabase) {
+      const { data: profile } = await serviceSupabase
+        .from('users')
+        .select('is_admin, subscription_tier')
+        .eq('id', user.id)
+        .single();
+      if (profile && (profile.is_admin === true || profile.subscription_tier === 'admin')) {
+        isAdmin = true;
+      }
+    }
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0a0c0f] p-4">
+        <div className="max-w-md rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center text-red-400">
+          <ShieldAlert size={48} className="mx-auto mb-4" />
+          <h1 className="mb-2 text-2xl font-black">Access Denied</h1>
+          <p className="text-sm">
+            Admin privileges are required to view nth-degree glass-box model explanations.
+          </p>
+          <Link href="/quant-ledger" className="mt-6 inline-block text-indigo-400 hover:text-indigo-300">
+            Return to Quant Ledger
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const store = await getQuantLedgerStore();
+
+  return <AdminPredictionsInspector bets={store.bets} fantasy={store.fantasy} />;
+}

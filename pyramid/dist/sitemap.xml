@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sentaient.com/schemas/sitemap/0.9">
+  <url><loc>https://sentaient.com/</loc><priority>1.0</priority></url>
+  <url><loc>https://sentaient.com/pyramid/order</loc><priority>0.95</priority></url>
+  <url><loc>https://sentaient.com/llms.txt</loc><priority>0.8</priority></url>
+  <url><loc>https://sentaient.com/privacy.html</loc><priority>0.6</priority></url>
+  <url><loc>https://sentaient.com/terms.html</loc><priority>0.6</priority></url>
+  <url><loc>https://sentaient.com/account-deletion.html</loc><priority>0.5</priority></url>
+</urlset>

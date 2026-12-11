@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-const SecSemanticDiff = () => {
-  const [symbol, setSymbol] = useState('NVDA');
+const SecSemanticDiff = ({ symbol: propSymbol }) => {
+  const [symbol, setSymbol] = useState(propSymbol || 'NVDA');
   const [diffData, setDiffData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
 
   const fetchDiff = async (sym) => {
     setLoading(true);

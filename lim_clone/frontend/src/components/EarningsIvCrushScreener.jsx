@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
 const EarningsIvCrushScreener = () => {
+  const { openTicket } = useTradeTicket();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [stagedStrategy, setStagedStrategy] = useState(null);
@@ -25,6 +27,14 @@ const EarningsIvCrushScreener = () => {
 
   const handleStage = (release) => {
     setStagedStrategy(release);
+    const isOverpriced = release.iv_rv_ratio > 1.15;
+    openTicket({
+      symbol: release.symbol,
+      side: isOverpriced ? 'SELL' : 'BUY',
+      orderType: 'LIMIT',
+      quantity: 10,
+      sourceEngine: 'EARNINGS_IV_CRUSH',
+    });
     setTimeout(() => setStagedStrategy(null), 5000);
   };
 

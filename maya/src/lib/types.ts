@@ -1,9 +1,17 @@
+import type { AvatarExpressionId } from './avatar-expressions';
+import type { AvatarCustomizationProfile } from './avatar-customization';
+export type { AvatarExpressionId, AvatarCustomizationProfile };
+
+export type MayaUserTier = 'free' | 'pro' | 'ultra' | 'institutional' | 'admin';
+
 export type AgentWorkflowMode =
   | 'standard'
   | 'planner'
   | 'socratic'
   | 'brainstorm'
-  | 'zen_grounding';
+  | 'zen_grounding'
+  | 'language_tutor'
+  | 'ecosystem_orchestrator';
 
 export type ResponseStyleMode =
   | 'professional'
@@ -78,7 +86,7 @@ export type Message = {
   actionPlan?: ActionPlan;
 };
 
-export type MayaMood = "neutral" | "talking" | "thinking" | "happy" | "surprised" | "empathetic";
+export type MayaMood = "talking" | AvatarExpressionId;
 
 export type PresetMaya = {
   name: string;
@@ -110,9 +118,10 @@ export type MayaSettings = {
   blinkFrequency?: number; // 1 to 5 (seconds between blinks)
   personaId?: string; // 'kai' | 'elena' | 'socrates' | 'maya' | 'orion' | 'custom'
   customSystemPrompt?: string;
-  userTier?: 'free' | 'pro' | 'ultra'; // Mocked subscription tier
+  userTier?: MayaUserTier;
   language?: string; // 'en-US' | 'es-ES' | 'ja-JP' | 'fr-FR' | 'de-DE' | 'zh-CN'
-  backdropId?: 'hologram' | 'zen' | 'cyberpunk' | 'library';
+  backdropId?: 'boardroom' | 'hologram' | 'zen' | 'cyberpunk' | 'library';
+  avatarRenderMode?: '3d' | 'photorealistic';
   checkinTime?: string; // e.g. "09:00"
   enableNotifications?: boolean;
   accessories?: string[];
@@ -126,14 +135,16 @@ export type MayaSettings = {
   whiteboardText?: string;
   facialHairStyle?: string;
   facialHairColor?: string;
+  avatarCustomization?: AvatarCustomizationProfile;
   lowPowerMode?: boolean;
   focusModeActive?: boolean;
   voiceboxUrl?: string; // e.g. "http://localhost:1312"
   debateAvatars?: { id: string; url: string; personaId: string }[];
   favorites?: FavoriteProfile[];
   enableEmotionTracking?: boolean;
+  saveConversationHistory?: boolean;
   sophisticationLevel?: 'child' | 'beginner' | 'standard' | 'advanced' | 'expert';
-  showWatermarkForTiers?: ('free' | 'pro' | 'ultra')[];
+  showWatermarkForTiers?: MayaUserTier[];
   activeWorkflowMode?: AgentWorkflowMode;
   activeResponseStyle?: ResponseStyleMode;
   personaTraits?: {

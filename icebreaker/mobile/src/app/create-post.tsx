@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, SafeAreaView, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, SafeAreaView, ScrollView } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeBack } from '../hooks/useSafeBack';
 
 import { gql, useMutation } from '@apollo/client';
@@ -39,8 +39,48 @@ export default function CreatePostScreen() {
   const safeBack = useSafeBack();
 
   const router = useRouter();
+  const params = useLocalSearchParams<{ clip?: string; clipUrl?: string; title?: string }>();
   const [description, setDescription] = useState('');
   const [venueId, setVenueId] = useState('');
+  const [attachedClip, setAttachedClip] = useState<{ title: string; shareUrl: string; summary: string } | null>(null);
+
+  useEffect(() => {
+    let incoming: { title: string; shareUrl: string; summary: string; caption?: string } | null = null;
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const rawPending = window.localStorage.getItem('icebreaker_pending_avatar_clip_v1');
+        if (rawPending) {
+          const parsed = JSON.parse(rawPending);
+          const proj = parsed?.project;
+          if (proj) {
+            const actionCount = Array.isArray(proj.actions) ? proj.actions.length : 0;
+            incoming = {
+              title: proj.title || '3D Avatar Clip',
+              shareUrl: parsed.shareUrl || '',
+              summary: `${proj.avatarName || 'Maya'} • ${Math.max(1, Number(proj.durationSec || 6)).toFixed(1)}s • ${actionCount} choreographed actions`,
+              caption: parsed.caption || '',
+            };
+          }
+        }
+      } catch {
+        // ignore storage error
+      }
+    }
+    if (!incoming && (params.clipUrl || params.clip || params.title)) {
+      const shareUrl = String(params.clipUrl || (params.clip ? `/clip?c=${params.clip}` : ''));
+      const title = String(params.title || '3D Avatar Clip');
+      incoming = {
+        title,
+        shareUrl,
+        summary: 'Interactive 3D Talking Avatar Clip attached',
+        caption: `${title} — watch interactive 3D avatar clip: ${shareUrl}`,
+      };
+    }
+    if (incoming) {
+      setAttachedClip({ title: incoming.title, shareUrl: incoming.shareUrl, summary: incoming.summary });
+      setDescription((prev) => (prev.trim() ? prev : incoming?.caption || `${incoming?.title} ${incoming?.shareUrl}`));
+    }
+  }, [params.clip, params.clipUrl, params.title]);
   
   // We'll simulate finding a venue by asking the user to just paste a valid business User ID (venueId)
   // In a real app, this would be a map/location picker.
@@ -119,6 +159,16 @@ export default function CreatePostScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {attachedClip ? (
+          <View style={styles.clipBanner}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="videocam" size={18} color="#00D2FF" />
+              <Text style={styles.clipBannerTitle}>3D Avatar Clip Attached: {attachedClip.title}</Text>
+            </View>
+            <Text style={styles.clipBannerMeta}>{attachedClip.summary}</Text>
+          </View>
+        ) : null}
+
         <Text style={styles.explainer}>
           Type a description of what your video/image would show. Our AI will analyze this text and automatically tag products from the Venue's Storefront.
         </Text>
@@ -230,5 +280,8 @@ const styles = StyleSheet.create({
   doneBtn: { backgroundColor: '#fff', padding: 15, borderRadius: 12, alignItems: 'center', marginTop: 20 },
   doneBtnText: { color: '#000', fontSize: 16, fontWeight: 'bold' },
   enhanceBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 12, backgroundColor: 'rgba(0, 210, 255, 0.1)' },
-  enhanceBtnText: { color: '#00D2FF', fontSize: 14, fontWeight: 'bold' }
+  enhanceBtnText: { color: '#00D2FF', fontSize: 14, fontWeight: 'bold' },
+  clipBanner: { backgroundColor: 'rgba(0, 210, 255, 0.12)', borderColor: '#00D2FF', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 18 },
+  clipBannerTitle: { color: '#00D2FF', fontSize: 14, fontWeight: '700' },
+  clipBannerMeta: { color: '#cde8f6', fontSize: 12, marginTop: 4 },
 });

@@ -1,67 +1,77 @@
-exports.handler = async (event, context) => {
-  // 1. Edge Proxy: Keep OPENAI_API_KEY secure on the server
-  if (event.httpMethod !== "POST") {
-    return { statusCode: 405, body: "Method Not Allowed" };
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  redactSensitiveSecrets,
+  verifyBearerAuth,
+} = require('./_security');
+
+exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+  }
+
+  const rl = checkRateLimit(`openai:${getClientIp(event)}`, 30, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ error: 'Rate limit exceeded' }),
+    };
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return { statusCode: 500, body: JSON.stringify({ error: "Server misconfiguration: Missing API Key" }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Service temporarily unavailable' }) };
   }
 
-  // 2. Authentication Verification
-  // Ensure the user is logged in before allowing AI calls
-  const authHeader = event.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized access" }) };
+  const auth = await verifyBearerAuth(event);
+  if (!auth.authenticated) {
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized access' }) };
   }
 
-  // 3. Basic IP Rate Limiting & Spend Caps (Mocked logic for implementation)
-  const clientIp = event.headers["x-nf-client-connection-ip"] || "unknown";
-  
-  // To strictly enforce this, you would check a Redis/Supabase table for usage counts
-  // e.g., const usage = await checkUsage(clientIp);
-  // if (usage > 100) return { statusCode: 429, body: "Rate limit exceeded" };
-  // if (budgetExceeded) return { statusCode: 402, body: "Spend cap reached" };
+  const parsed = parseJsonBody(event, 128_000);
+  if (!parsed.ok) {
+    return { statusCode: parsed.statusCode, headers, body: JSON.stringify({ error: parsed.error }) };
+  }
+
+  const payload = parsed.data;
+  const requestedMax = Number(payload.max_tokens) || 500;
+  const safePayload = {
+    model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
+    messages: Array.isArray(payload.messages) ? payload.messages.slice(-20) : [],
+    max_tokens: Math.max(1, Math.min(1500, requestedMax)),
+    temperature: typeof payload.temperature === 'number' ? Math.max(0, Math.min(1.5, payload.temperature)) : 0.7,
+  };
 
   try {
-    const payload = JSON.parse(event.body);
-
-    // Ensure we are appending max_tokens to prevent massive runaway completions
-    if (!payload.max_tokens) {
-      payload.max_tokens = 500;
-    }
-
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(safePayload),
     });
 
     if (!response.ok) {
-      const errorData = await response.json();
-      return {
-        statusCode: response.status,
-        body: JSON.stringify({ error: "OpenAI API Error", details: errorData })
-      };
+      return { statusCode: 502, headers, body: JSON.stringify({ error: 'Upstream AI request failed' }) };
     }
 
     const data = await response.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content === 'string') {
+      data.choices[0].message.content = redactSensitiveSecrets(content);
+    }
 
-    return {
-      statusCode: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Access-Control-Allow-Origin": "*", // Configure strictly in production
-      },
-      body: JSON.stringify(data)
-    };
-
-  } catch (error) {
-    console.error("OpenAI Proxy Error:", error);
-    return { statusCode: 500, body: JSON.stringify({ error: "Internal Server Error" }) };
+    return { statusCode: 200, headers, body: JSON.stringify(data) };
+  } catch {
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Internal Server Error' }) };
   }
 };

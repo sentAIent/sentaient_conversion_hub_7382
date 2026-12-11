@@ -1,39 +1,300 @@
 /**
  * Email Capture Modal
- * Shows a newsletter signup for non-logged-in users
+ * Shows a 7-Day Zen Pass / newsletter signup for non-logged-in, age-verified new users.
  */
 
+import { flowManager, FLOW_PRIORITY } from '../utils/modal-manager.js';
+import { state } from '../state.js';
+import {
+    db,
+    auth,
+    getAuth,
+    doc,
+    getDoc,
+    setDoc,
+    collection,
+    query,
+    where,
+    limit,
+    getDocs,
+    serverTimestamp,
+    fetchSignInMethodsForEmail
+} from '../services/firebase.js';
+
 const EMAIL_CAPTURE_KEY = 'mindwave_email_captured';
+const REGISTERED_EMAILS_KEY = 'mindwave_registered_emails';
+const CLAIMED_PASS_EMAILS_KEY = 'mindwave_claimed_pass_emails';
 const DELAY_MS = 120000; // 2 minutes
 
 let emailModalShown = false;
+let emailTimerScheduled = false;
+let complianceListenerBound = false;
+let emailCloseCallback = null;
+let emailEscHandler = null;
+
+export function normalizeEmail(email) {
+    return String(email || '').trim().toLowerCase();
+}
+
+export function emailToDocId(email) {
+    return normalizeEmail(email).replace(/[^a-z0-9]/g, '_');
+}
+
+function readEmailList(storageKey) {
+    try {
+        if (typeof localStorage === 'undefined') return [];
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(normalizeEmail).filter(Boolean) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function appendEmailList(storageKey, email) {
+    const normalized = normalizeEmail(email);
+    if (!normalized || typeof localStorage === 'undefined') return;
+    const list = readEmailList(storageKey);
+    if (!list.includes(normalized)) {
+        list.push(normalized);
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(list));
+        } catch (e) {}
+    }
+}
+
+export async function recordRegisteredEmail(email, deps = {}) {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return;
+    appendEmailList(REGISTERED_EMAILS_KEY, normalized);
+
+    const activeDb = deps.db ?? db;
+    const activeDoc = deps.doc ?? doc;
+    const activeSetDoc = deps.setDoc ?? setDoc;
+    const activeTimestamp = deps.serverTimestamp ?? serverTimestamp;
+
+    if (activeDb && typeof activeSetDoc === 'function') {
+        try {
+            await activeSetDoc(activeDoc(activeDb, 'registered_emails', emailToDocId(normalized)), {
+                email: normalized,
+                registeredAt: activeTimestamp()
+            }, { merge: true });
+        } catch (e) {
+            console.warn('[Email Capture] Could not persist registered email index:', e?.message || e);
+        }
+    }
+}
+
+function recordClaimedPassEmail(email) {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return;
+    appendEmailList(CLAIMED_PASS_EMAILS_KEY, normalized);
+}
+
+export function hasUserRegisteredOrClaimedLocally(email) {
+    const normalized = normalizeEmail(email);
+    if (!normalized) return null;
+
+    if (readEmailList(REGISTERED_EMAILS_KEY).includes(normalized)) {
+        return 'already_registered';
+    }
+    if (readEmailList(CLAIMED_PASS_EMAILS_KEY).includes(normalized)) {
+        return 'pass_already_claimed';
+    }
+    try {
+        const captured = normalizeEmail(typeof localStorage !== 'undefined' ? localStorage.getItem(EMAIL_CAPTURE_KEY) : '');
+        if (captured && !captured.startsWith('failed_') && captured === normalized) {
+            return 'pass_already_claimed';
+        }
+    } catch (e) {}
+    return null;
+}
+
+export async function checkEmailPassEligibility(email, deps = {}) {
+    const normalized = normalizeEmail(email);
+    if (!normalized || !normalized.includes('@') || !normalized.includes('.')) {
+        return {
+            eligible: false,
+            reason: 'invalid_email',
+            message: 'Please enter a valid email address.'
+        };
+    }
+
+    const fm = deps.flowManager ?? flowManager;
+    if (!fm.isComplianceComplete() || (typeof fm.isUnderageBlocked === 'function' && fm.isUnderageBlocked())) {
+        return {
+            eligible: false,
+            reason: 'compliance_required',
+            message: 'Please complete Age Verification (16+) before claiming an offer.'
+        };
+    }
+
+    const appState = deps.state ?? state;
+    const getAuthFn = deps.getAuth ?? getAuth;
+    let currentAuth = null;
+    try {
+        currentAuth = typeof getAuthFn === 'function' ? getAuthFn() : auth;
+    } catch (e) {
+        currentAuth = auth;
+    }
+
+    if (appState?.currentUser || currentAuth?.currentUser) {
+        return {
+            eligible: false,
+            reason: 'already_signed_in',
+            message: 'You are already signed in. The Free 7-Day Zen Pass is only available for new users.'
+        };
+    }
+
+    const localStatus = hasUserRegisteredOrClaimedLocally(normalized);
+    if (localStatus === 'already_registered') {
+        return {
+            eligible: false,
+            reason: 'already_registered',
+            message: 'This email is already registered. You cannot claim another Free 7-Day Zen Pass — please sign in to your account.'
+        };
+    }
+    if (localStatus === 'pass_already_claimed') {
+        return {
+            eligible: false,
+            reason: 'pass_already_claimed',
+            message: 'This email has already claimed a Free 7-Day Zen Pass. Please sign in to your existing account.'
+        };
+    }
+
+    const fetchMethodsFn = deps.fetchSignInMethodsForEmail ?? fetchSignInMethodsForEmail;
+    if (currentAuth && typeof fetchMethodsFn === 'function') {
+        try {
+            const methods = await fetchMethodsFn(currentAuth, normalized);
+            if (Array.isArray(methods) && methods.length > 0) {
+                appendEmailList(REGISTERED_EMAILS_KEY, normalized);
+                return {
+                    eligible: false,
+                    reason: 'already_registered',
+                    message: 'This email is already registered. You cannot claim another Free 7-Day Zen Pass — please sign in to your account.'
+                };
+            }
+        } catch (err) {
+            console.warn('[Email Capture] Auth sign-in method check skipped:', err?.message || err);
+        }
+    }
+
+    const activeDb = deps.db ?? db;
+    const docFn = deps.doc ?? doc;
+    const getDocFn = deps.getDoc ?? getDoc;
+    const collectionFn = deps.collection ?? collection;
+    const queryFn = deps.query ?? query;
+    const whereFn = deps.where ?? where;
+    const limitFn = deps.limit ?? limit;
+    const getDocsFn = deps.getDocs ?? getDocs;
+
+    if (activeDb && typeof getDocFn === 'function') {
+        const docId = emailToDocId(normalized);
+        try {
+            const regSnap = await getDocFn(docFn(activeDb, 'registered_emails', docId));
+            if (regSnap && typeof regSnap.exists === 'function' && regSnap.exists()) {
+                appendEmailList(REGISTERED_EMAILS_KEY, normalized);
+                return {
+                    eligible: false,
+                    reason: 'already_registered',
+                    message: 'This email is already registered. You cannot claim another Free 7-Day Zen Pass — please sign in to your account.'
+                };
+            }
+        } catch (err) {
+            console.warn('[Email Capture] registered_emails check skipped:', err?.message || err);
+        }
+
+        try {
+            const subSnap = await getDocFn(docFn(activeDb, 'email_subscribers', docId));
+            if (subSnap && typeof subSnap.exists === 'function' && subSnap.exists()) {
+                recordClaimedPassEmail(normalized);
+                return {
+                    eligible: false,
+                    reason: 'pass_already_claimed',
+                    message: 'This email has already claimed a Free 7-Day Zen Pass. Please sign in to your existing account.'
+                };
+            }
+        } catch (err) {
+            console.warn('[Email Capture] email_subscribers check skipped:', err?.message || err);
+        }
+
+        if (typeof getDocsFn === 'function' && typeof queryFn === 'function') {
+            try {
+                const usersSnap = await getDocsFn(
+                    queryFn(collectionFn(activeDb, 'users'), whereFn('email', '==', normalized), limitFn(1))
+                );
+                if (usersSnap && usersSnap.empty === false) {
+                    appendEmailList(REGISTERED_EMAILS_KEY, normalized);
+                    return {
+                        eligible: false,
+                        reason: 'already_registered',
+                        message: 'This email is already registered. You cannot claim another Free 7-Day Zen Pass — please sign in to your account.'
+                    };
+                }
+            } catch (err) {
+                console.warn('[Email Capture] users collection check skipped:', err?.message || err);
+            }
+        }
+    }
+
+    return { eligible: true, email: normalized };
+}
 
 export function initEmailCapture() {
-    // Don't show if already captured email
-    if (localStorage.getItem(EMAIL_CAPTURE_KEY)) return;
+    // Don't show if already captured email or already scheduled or underage blocked
+    if (localStorage.getItem(EMAIL_CAPTURE_KEY) || emailModalShown || emailTimerScheduled || flowManager.isUnderageBlocked()) {
+        return;
+    }
+
+    // Strictly wait for Age Verification (16+) before starting the timer
+    if (!flowManager.isComplianceComplete()) {
+        if (!complianceListenerBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            complianceListenerBound = true;
+            window.addEventListener('mindwave:compliance-accepted', () => {
+                complianceListenerBound = false;
+                initEmailCapture();
+            }, { once: true });
+        }
+        return;
+    }
+
+    emailTimerScheduled = true;
 
     // Wait before showing (also gives Firebase time to initialize)
-    setTimeout(async () => {
+    setTimeout(() => {
+        if (localStorage.getItem(EMAIL_CAPTURE_KEY) || emailModalShown || flowManager.isUnderageBlocked()) return;
+
+        let currentUser = state.currentUser;
         try {
-            // Dynamically import Firebase auth to avoid race condition
-            const { getAuth } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js');
-            const auth = getAuth();
+            currentUser = currentUser || getAuth()?.currentUser || auth?.currentUser;
+        } catch (err) {}
+        if (currentUser) return;
 
-            // Don't show if user is logged in
-            if (auth.currentUser) return;
-            if (emailModalShown) return;
+        flowManager.enqueue('email_capture', () => {
+            let signedInUser = state.currentUser;
+            try {
+                signedInUser = signedInUser || getAuth()?.currentUser || auth?.currentUser;
+            } catch (err) {}
 
-            showEmailCaptureModal();
-        } catch (err) {
-            console.warn('[Email Capture] Firebase not ready:', err.message);
-        }
+            if (localStorage.getItem(EMAIL_CAPTURE_KEY) || emailModalShown || signedInUser || !flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+                return Promise.resolve({ shown: false });
+            }
+            return new Promise((resolve) => {
+                showEmailCaptureModal(() => resolve({ shown: true }));
+            });
+        }, FLOW_PRIORITY.EMAIL_CAPTURE);
     }, DELAY_MS);
 }
 
 
-function showEmailCaptureModal() {
-    if (document.getElementById('emailCaptureModal')) return;
+function showEmailCaptureModal(onClose = null) {
+    if (document.getElementById('emailCaptureModal')) {
+        if (typeof onClose === 'function') onClose();
+        return;
+    }
     emailModalShown = true;
+    emailCloseCallback = onClose;
 
     const modal = document.createElement('div');
     modal.id = 'emailCaptureModal';
@@ -181,9 +442,23 @@ function showEmailCaptureModal() {
             <p style="
                 font-size: 16px;
                 color: #94a3b8;
-                margin-bottom: 32px;
+                margin-bottom: 24px;
                 line-height: 1.6;
             ">Join 10,000+ elite performers. We'll send you a <strong style="color: #c084fc">Free 7-Day Zen Pass</strong> instantly.</p>
+
+            <!-- Inline Eligibility Alert -->
+            <div id="emailCaptureAlert" role="alert" style="
+                display: none;
+                margin-bottom: 20px;
+                padding: 14px 16px;
+                border-radius: 14px;
+                background: rgba(245, 158, 11, 0.12);
+                border: 1px solid rgba(245, 158, 11, 0.45);
+                color: #fde68a;
+                font-size: 13px;
+                line-height: 1.5;
+                text-align: left;
+            "></div>
             
             <!-- Form -->
             <form id="emailCaptureForm">
@@ -202,6 +477,19 @@ function showEmailCaptureModal() {
                     class="premium-submit-btn"
                 >Get Instant Access</button>
             </form>
+
+            <!-- Sign In Option -->
+            <div style="margin-top: 16px;">
+                <button type="button" id="emailCaptureSignInLink" style="
+                    background: none;
+                    border: none;
+                    color: #94a3b8;
+                    font-size: 13px;
+                    cursor: pointer;
+                    text-decoration: underline;
+                    text-underline-offset: 3px;
+                ">Already have an account? <strong style="color: #c084fc;">Sign In</strong></button>
+            </div>
             
             <!-- Privacy Note -->
             <div style="
@@ -223,6 +511,11 @@ function showEmailCaptureModal() {
     // Event listeners
     modal.querySelector('#emailCaptureClose').addEventListener('click', hideEmailCapture);
     modal.querySelector('#emailCaptureForm').addEventListener('submit', handleEmailSubmit);
+    modal.querySelector('#emailCaptureSignInLink')?.addEventListener('click', () => {
+        const emailVal = normalizeEmail(document.getElementById('emailCaptureInput')?.value);
+        hideEmailCapture();
+        if (window.openAuthModal) window.openAuthModal(emailVal || null);
+    });
 
     // Close on backdrop click
     modal.addEventListener('click', (e) => {
@@ -230,12 +523,39 @@ function showEmailCaptureModal() {
     });
 
     // Close on Escape
-    document.addEventListener('keydown', function escHandler(e) {
+    emailEscHandler = (e) => {
         if (e.key === 'Escape') {
             hideEmailCapture();
-            document.removeEventListener('keydown', escHandler);
         }
-    });
+    };
+    document.addEventListener('keydown', emailEscHandler);
+}
+
+function renderEmailCaptureAlert(message, prefillEmail = '', showSignInCta = true) {
+    const alertBox = document.getElementById('emailCaptureAlert');
+    if (!alertBox) return;
+    alertBox.innerHTML = '';
+
+    const msgEl = document.createElement('div');
+    msgEl.textContent = message;
+    alertBox.appendChild(msgEl);
+
+    if (showSignInCta) {
+        const signInBtn = document.createElement('button');
+        signInBtn.type = 'button';
+        signInBtn.id = 'emailCaptureAlertSignInBtn';
+        signInBtn.textContent = 'Sign In to Your Account';
+        signInBtn.style.cssText = 'margin-top:10px;width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(96,169,255,0.5);background:rgba(96,169,255,0.2);color:#ffffff;font-weight:700;font-size:13px;cursor:pointer;';
+        signInBtn.addEventListener('click', () => {
+            hideEmailCapture();
+            if (window.openAuthModal) {
+                window.openAuthModal(prefillEmail || null);
+            }
+        });
+        alertBox.appendChild(signInBtn);
+    }
+
+    alertBox.style.display = 'block';
 }
 
 async function handleEmailSubmit(e) {
@@ -243,32 +563,66 @@ async function handleEmailSubmit(e) {
 
     const input = document.getElementById('emailCaptureInput');
     const button = document.getElementById('emailCaptureSubmit');
-    const email = input.value.trim();
+    const alertBox = document.getElementById('emailCaptureAlert');
+    if (alertBox) alertBox.style.display = 'none';
+
+    const rawEmail = input?.value || '';
+    const email = normalizeEmail(rawEmail);
 
     if (!email) return;
 
-    // Show loading state
-    button.textContent = 'Saving...';
+    // Show checking state
+    button.textContent = 'Checking eligibility...';
     button.disabled = true;
 
     try {
-        // Dynamically import Firestore
-        const { getFirestore, doc, setDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js');
+        const eligibility = await checkEmailPassEligibility(email);
+        if (!eligibility.eligible) {
+            if (eligibility.reason === 'compliance_required') {
+                renderEmailCaptureAlert(eligibility.message, '', false);
+                if (window.showToast) window.showToast(eligibility.message, 'warning');
+                hideEmailCapture();
+                flowManager.enqueue('compliance', () => import('../compliance.js').then((m) => m.initCompliance()), FLOW_PRIORITY.COMPLIANCE);
+                button.disabled = false;
+                button.textContent = 'Get Instant Access';
+                return;
+            }
 
-        // Save to Firestore
-        const db = getFirestore();
-        await setDoc(doc(db, 'email_subscribers', email.toLowerCase().replace(/[^a-z0-9]/g, '_')), {
-            email: email.toLowerCase(),
-            source: 'email_capture_modal',
-            createdAt: serverTimestamp(),
-            userAgent: navigator.userAgent,
-            url: window.location.href
-        });
+            if (eligibility.reason === 'already_registered' || eligibility.reason === 'pass_already_claimed' || eligibility.reason === 'already_signed_in') {
+                renderEmailCaptureAlert(eligibility.message, email, true);
+                if (window.showToast) {
+                    window.showToast(eligibility.message, 'warning');
+                }
+                button.disabled = false;
+                button.textContent = 'Get Instant Access';
+                return;
+            }
+
+            renderEmailCaptureAlert(eligibility.message, '', false);
+            button.disabled = false;
+            button.textContent = 'Get Instant Access';
+            return;
+        }
+
+        button.textContent = 'Saving...';
+
+        if (db && typeof setDoc === 'function') {
+            await setDoc(doc(db, 'email_subscribers', emailToDocId(email)), {
+                email,
+                passType: '7_day_zen_pass',
+                source: 'email_capture_modal',
+                complianceVerifiedAt: localStorage.getItem('mindwave_compliant') || null,
+                createdAt: serverTimestamp(),
+                userAgent: navigator.userAgent,
+                url: window.location.href
+            });
+        }
 
         console.log('[Email Capture] Email saved:', email);
 
-        // Mark as captured
+        // Mark as captured & claimed
         localStorage.setItem(EMAIL_CAPTURE_KEY, email);
+        recordClaimedPassEmail(email);
 
         // Show success
         button.textContent = '✓ You\'re in!';
@@ -286,24 +640,36 @@ async function handleEmailSubmit(e) {
     } catch (err) {
         console.error('[Email Capture] Error:', err);
 
-        // Still mark as captured to avoid annoying user
-        localStorage.setItem(EMAIL_CAPTURE_KEY, 'failed_' + email);
-
         button.textContent = 'Error - Try Again';
         button.style.background = '#ef4444';
         button.disabled = false;
 
         setTimeout(() => {
-            button.textContent = 'Get Free Access';
-            button.style.background = 'linear-gradient(135deg, #8b5cf6, #6366f1)';
+            button.textContent = 'Get Instant Access';
+            button.style.background = 'linear-gradient(135deg, #8b5cf6, #3b82f6)';
         }, 2000);
     }
 }
 
 function hideEmailCapture() {
+    if (emailEscHandler) {
+        document.removeEventListener('keydown', emailEscHandler);
+        emailEscHandler = null;
+    }
     const modal = document.getElementById('emailCaptureModal');
     if (modal) {
         modal.style.opacity = '0';
-        setTimeout(() => modal.remove(), 300);
+        setTimeout(() => {
+            modal.remove();
+            if (typeof emailCloseCallback === 'function') {
+                const cb = emailCloseCallback;
+                emailCloseCallback = null;
+                cb();
+            }
+        }, 300);
+    } else if (typeof emailCloseCallback === 'function') {
+        const cb = emailCloseCallback;
+        emailCloseCallback = null;
+        cb();
     }
 }

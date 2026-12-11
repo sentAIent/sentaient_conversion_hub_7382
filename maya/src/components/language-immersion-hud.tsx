@@ -834,7 +834,7 @@ export default function LanguageImmersionHud({
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-bold text-cyan-300">{pair.wordA} vs {pair.wordB}</span>
                           <button
-                            onClick={() => onSpeakPhrase?.(pair.exampleSentence, 'Algenib')}
+                            onClick={() => onSpeakPhrase?.(pair.exampleSentence, 'Aoede')}
                             className="text-blue-300 hover:text-blue-200 font-mono cursor-pointer"
                           >
                             🔊 Nghe
@@ -1474,7 +1474,7 @@ export default function LanguageImmersionHud({
                       }
                       if (lt.dialogueLines && lt.dialogueLines.length > 0) {
                         for (let i = 0; i < lt.dialogueLines.length; i++) {
-                          const voice = i % 2 === 0 ? 'Algenib' : 'Puck';
+                          const voice = i % 2 === 0 ? 'Aoede' : 'Puck';
                           await handleSpeakWithCadence(lt.dialogueLines[i].text, voice);
                         }
                       } else {

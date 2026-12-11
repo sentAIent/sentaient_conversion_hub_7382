@@ -79,7 +79,7 @@ export const ROLEPLAY_SCENARIOS: RoleplayScenario[] = [
       name: 'Victoria Cross',
       role: 'Chief Operating Officer',
       avatarId: '/avatars/vrm1-sample.vrm',
-      voiceName: 'Algenib',
+      voiceName: 'Kore',
       personality: 'Furious, demanding financial compensation and threatening to cancel the entire annual contract.',
       hiddenObstacle: 'Under immense pressure from her board; needs accountability and a zero-downtime SLA guarantee.',
     },

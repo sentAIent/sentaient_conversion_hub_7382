@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { PY_API_BASE, GO_API_BASE } from '../config/api';
 
-export default function VpinToxicityRadar() {
-  const [ticker, setTicker] = useState('SPY');
+export default function VpinToxicityRadar({ symbol: propSymbol }) {
+  const [ticker, setTicker] = useState(propSymbol || 'SPY');
   const [data, setData] = useState(null);
+
+  useEffect(() => {
+    if (propSymbol) setTicker(propSymbol);
+  }, [propSymbol]);
   const [loading, setLoading] = useState(true);
   const [actionStatus, setActionStatus] = useState(null);
 

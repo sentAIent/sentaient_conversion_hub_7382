@@ -60,6 +60,7 @@ class TutorialWalkthrough {
         this.completedSteps = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
         this.activeStep = null;
         this.isOpen = false;
+        this.onCloseCallbacks = [];
         
         this.injectUI();
         this.bindEvents();
@@ -247,7 +248,10 @@ class TutorialWalkthrough {
         }
     }
 
-    open() {
+    open(onClose = null) {
+        if (typeof onClose === 'function') {
+            this.onCloseCallbacks.push(onClose);
+        }
         this.isOpen = true;
         this.handleResize();
         this.panel.classList.add('open');
@@ -271,6 +275,17 @@ class TutorialWalkthrough {
         if (this.activeStep && this.activeStep.onLeave) {
             this.activeStep.onLeave();
         }
+        try {
+            localStorage.setItem('mindwave_onboarding_complete_v5', 'true');
+        } catch (e) {}
+        const callbacks = this.onCloseCallbacks.splice(0, this.onCloseCallbacks.length);
+        callbacks.forEach((cb) => {
+            try {
+                cb({ shown: true });
+            } catch (e) {
+                console.error('[Tutorial] onClose callback error:', e);
+            }
+        });
     }
 
     activateStep(stepId) {
@@ -366,25 +381,24 @@ class TutorialWalkthrough {
 }
 
 // Initialize on load
-export function initTutorial(force = false) {
+export function initTutorial(force = false, intent = null, onClose = null) {
     if (!window.mindwaveTutorial) {
         window.mindwaveTutorial = new TutorialWalkthrough();
     }
     
-    // Auto-open if never started or if forced via button click
+    // Auto-open if never completed or if forced via button click
     const progress = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const onboardingDone = localStorage.getItem('mindwave_onboarding_complete_v5') === 'true';
     if (force) {
-        window.mindwaveTutorial.open();
-    } else if (progress.length === 0) {
-        setTimeout(() => {
-            window.mindwaveTutorial.open();
-        }, 2000);
+        window.mindwaveTutorial.open(onClose);
+    } else if (!onboardingDone && progress.length === 0) {
+        window.mindwaveTutorial.open(onClose);
+    } else if (typeof onClose === 'function') {
+        onClose({ shown: false });
     }
 }
 
 // To allow existing inline onclick handlers like `startOnboarding()` to work
-window.startOnboarding = function() {
-    if (window.mindwaveTutorial) {
-        window.mindwaveTutorial.open();
-    }
+window.startOnboarding = function(force = true, intent = null, onClose = null) {
+    initTutorial(force, intent, onClose);
 };

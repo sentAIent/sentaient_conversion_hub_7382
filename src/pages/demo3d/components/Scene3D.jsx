@@ -4,11 +4,13 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Sparkles, ScrollControls, Scroll, useScroll } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
+import { RotateCw, RotateCcw } from 'lucide-react';
 import { CameraController, TimelineManager } from '../TimelineManager';
 import { useWaypointControls } from '../navigation/WaypointNavigator';
 import { WORLDS_DATA } from './MiniWorldsHub';
 import analytics from '../../../services/ComprehensiveAnalytics';
 import { useAutoTour } from '../navigation/useAutoTour';
+import { loadUserPreferences, saveUserPreferences, USER_PREFS_EVENT } from '../../../services/userPreferences';
 
 const isLightHexColor = (hex) => {
   const clean = String(hex || '').replace('#', '');
@@ -149,6 +151,7 @@ const HTMLStations = () => {
   const scroll = useScroll();
   const tour = useAutoTour();
   const [isCardCollapsed, setIsCardCollapsed] = useState(false);
+  const [ringDir, setRingDir] = useState(() => loadUserPreferences().ringRotationDirection || 'cw');
   const backRef = useRef();
   const overlayRef = useRef();
   const cardRef = useRef();
@@ -182,6 +185,26 @@ const HTMLStations = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    const syncRingDir = (nextPrefs) => {
+      const prefs = nextPrefs || loadUserPreferences();
+      setRingDir(prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw');
+    };
+    const onPrefsChanged = (ev) => syncRingDir(ev?.detail);
+    const onStorage = () => syncRingDir();
+    window.addEventListener(USER_PREFS_EVENT, onPrefsChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(USER_PREFS_EVENT, onPrefsChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const handleRingDirChange = (nextDir) => {
+    setRingDir(nextDir);
+    saveUserPreferences({ ringRotationDirection: nextDir });
+  };
 
   useFrame(() => {
     const progress = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : scroll.offset;
@@ -1111,6 +1134,76 @@ const HTMLStations = () => {
             }}
           >
             +
+          </button>
+        </div>
+
+        <div style={{ width: '1px', height: '18px', background: 'rgba(255, 255, 255, 0.18)' }} />
+
+        {/* Logo Ring Rotation Direction (Clockwise / Counterclockwise) */}
+        <div
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+          role="group"
+          aria-label="Ring of Logos Rotation Direction"
+        >
+          <span
+            className="hidden sm:inline"
+            style={{ fontSize: '9.5px', color: 'rgba(255, 255, 255, 0.6)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, letterSpacing: '0.05em' }}
+          >
+            RING:
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleRingDirChange('ccw');
+            }}
+            aria-label="Rotate logo ring counterclockwise"
+            aria-pressed={ringDir === 'ccw'}
+            title="Counterclockwise rotation"
+            style={{
+              width: '22px',
+              height: '20px',
+              borderRadius: '5px',
+              border: ringDir === 'ccw' ? '1px solid rgba(96, 169, 255, 0.85)' : '1px solid rgba(255,255,255,0.12)',
+              background: ringDir === 'ccw' ? 'rgba(96, 169, 255, 0.28)' : 'rgba(255,255,255,0.06)',
+              color: ringDir === 'ccw' ? '#ffffff' : '#94a3b8',
+              boxShadow: ringDir === 'ccw' ? '0 0 10px rgba(96, 169, 255, 0.4)' : 'none',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleRingDirChange('cw');
+            }}
+            aria-label="Rotate logo ring clockwise"
+            aria-pressed={ringDir === 'cw'}
+            title="Clockwise rotation"
+            style={{
+              width: '22px',
+              height: '20px',
+              borderRadius: '5px',
+              border: ringDir === 'cw' ? '1px solid rgba(96, 169, 255, 0.85)' : '1px solid rgba(255,255,255,0.12)',
+              background: ringDir === 'cw' ? 'rgba(96, 169, 255, 0.28)' : 'rgba(255,255,255,0.06)',
+              color: ringDir === 'cw' ? '#ffffff' : '#94a3b8',
+              boxShadow: ringDir === 'cw' ? '0 0 10px rgba(96, 169, 255, 0.4)' : 'none',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <RotateCw className="w-3 h-3" />
           </button>
         </div>
       </div>

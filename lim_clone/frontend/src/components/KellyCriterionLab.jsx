@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
-const KellyCriterionLab = () => {
+const KellyCriterionLab = ({ symbol = 'SPY' }) => {
+  const { openTicket } = useTradeTicket();
   const [winRate, setWinRate] = useState(0.58);
   const [payoffRatio, setPayoffRatio] = useState(1.65);
   const [currentDd, setCurrentDd] = useState(2.4);
@@ -49,13 +51,29 @@ const KellyCriterionLab = () => {
           </p>
         </div>
 
-        <button
-          onClick={calculateKelly}
-          disabled={loading}
-          style={{ padding: '6px 14px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
-        >
-          {loading ? 'Solving...' : '⚡ Recompute Fractions'}
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            onClick={calculateKelly}
+            disabled={loading}
+            style={{ padding: '6px 14px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+          >
+            {loading ? 'Solving...' : '⚡ Recompute Fractions'}
+          </button>
+          <button
+            onClick={() =>
+              openTicket({
+                symbol,
+                side: 'BUY',
+                orderType: 'LIMIT',
+                quantity: Math.max(10, Math.round((result?.half_kelly_fraction_pct || 5) * 10)),
+                sourceEngine: 'KELLY_CRITERION_LAB',
+              })
+            }
+            style={{ padding: '6px 14px', background: 'rgba(16,185,129,0.18)', color: '#34d399', border: '1px solid #10b981', borderRadius: '6px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+          >
+            🎫 Stage Half-Kelly Order
+          </button>
+        </div>
       </div>
 
       {/* Sliders Grid */}

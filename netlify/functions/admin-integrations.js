@@ -4,6 +4,15 @@
  * with explicit human-in-the-loop approval gates and SSRF protection.
  */
 
+const {
+  assertSafeExternalUrl,
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  verifyBearerAuth,
+} = require('./_security');
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -681,7 +690,7 @@ async function handleBusinessSoftware(connectorId, operation, params, credential
 
   if (connectorId === 'webhook_automation') {
     const webhookUrl = String(params.webhookUrl || credentials.webhookUrl || '').trim();
-    const check = validateSafeWebhookUrl(webhookUrl);
+    const check = await assertSafeExternalUrl(webhookUrl, { requireHttps: true, resolveDns: true });
     if (!check.valid) return { httpStatus: 400, ok: false, status: 'error', summary: check.reason };
     const payload = {
       source: 'sentaient_maya_digital_admin',
@@ -690,9 +699,10 @@ async function handleBusinessSoftware(connectorId, operation, params, credential
       body: params.body || params.description || '',
       data: params.data || params,
     };
-    const res = await fetch(webhookUrl, {
+    const res = await fetch(check.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
       body: JSON.stringify(payload),
     });
     if (!res.ok) return { ok: false, status: 'error', summary: `Webhook HTTP ${res.status}` };
@@ -703,33 +713,43 @@ async function handleBusinessSoftware(connectorId, operation, params, credential
 }
 
 exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'GET, POST, OPTIONS' });
+
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 204, headers, body: '' };
+  }
+
+  const rl = checkRateLimit(`admin-int:${getClientIp(event)}`, 30, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ ok: false, error: 'Rate limit exceeded' }),
+    };
   }
 
   if (event.httpMethod === 'GET') {
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: true, providers: getProviderStatusMap() }),
     };
   }
 
   if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, headers: CORS_HEADERS, body: JSON.stringify({ ok: false, error: 'Method Not Allowed' }) };
+    return { statusCode: 405, headers, body: JSON.stringify({ ok: false, error: 'Method Not Allowed' }) };
   }
 
-  let body;
-  try {
-    body = JSON.parse(event.body || '{}');
-  } catch {
-    return { statusCode: 400, headers: CORS_HEADERS, body: JSON.stringify({ ok: false, error: 'Invalid JSON body' }) };
+  const parsed = parseJsonBody(event, 128_000);
+  if (!parsed.ok) {
+    return { statusCode: parsed.statusCode, headers, body: JSON.stringify({ ok: false, error: parsed.error }) };
   }
+  const body = parsed.data;
 
   if (body.action === 'status') {
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: true, providers: getProviderStatusMap() }),
     };
   }
@@ -744,12 +764,31 @@ exports.handler = async (event) => {
   if (!connectorId || !operation) {
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, status: 'error', error: 'connectorId and operation are required' }),
     };
   }
 
   const riskLevel = getOperationRiskLevel(connectorId, operation);
+
+  if (riskLevel !== 'read' && approved) {
+    const hasAuthProviders = Boolean(
+      process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      process.env.FIREBASE_WEB_API_KEY ||
+      process.env.VITE_FIREBASE_API_KEY
+    );
+    if (hasAuthProviders) {
+      const auth = await verifyBearerAuth(event);
+      if (!auth.authenticated) {
+        return {
+          statusCode: 401,
+          headers,
+          body: JSON.stringify({ ok: false, status: 'error', error: 'Authenticated session required for approved write/financial actions.' }),
+        };
+      }
+    }
+  }
 
   if (riskLevel !== 'read' && !approved) {
     const artifacts = {};
@@ -763,7 +802,7 @@ exports.handler = async (event) => {
     }
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({
         ok: true,
         status: 'approval_required',
@@ -788,14 +827,14 @@ exports.handler = async (event) => {
     } else {
       outcome = await handleBusinessSoftware(connectorId, operation, params, credentials);
     }
-  } catch (err) {
-    outcome = { ok: false, status: 'error', summary: err?.message || 'Integration execution failed' };
+  } catch {
+    outcome = { ok: false, status: 'error', summary: 'Integration execution failed safely.' };
   }
 
   const statusCode = outcome.httpStatus || 200;
   return {
     statusCode,
-    headers: CORS_HEADERS,
+    headers,
     body: JSON.stringify({
       ok: Boolean(outcome.ok),
       status: outcome.status,

@@ -86,6 +86,17 @@ export async function requireAdminSession(request: Request): Promise<AdminAuthRe
       return unauthorized();
     }
 
+    const adminEmailsRaw = process.env.ADMIN_EMAILS?.trim();
+    if (adminEmailsRaw && user.email) {
+      const allowedEmails = adminEmailsRaw
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean);
+      if (allowedEmails.includes(user.email.toLowerCase())) {
+        return { ok: true, userId: user.id, method: 'session' };
+      }
+    }
+
     const serviceSupabase = getServiceSupabase();
     if (!serviceSupabase) {
       return {

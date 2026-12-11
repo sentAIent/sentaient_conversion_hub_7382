@@ -45,6 +45,7 @@ import { ToastProvider } from "@/components/common/ToastProvider";
 import GlobalFooter from "@/components/navigation/GlobalFooter";
 
 const JarvisChat = dynamic(() => import("@/components/chat/JarvisChat"));
+const MayaQuantPopup = dynamic(() => import("@/components/maya/MayaQuantPopup"));
 const AppStoreRejectionShield = dynamic(
   () => import("@/components/compliance/AppStoreRejectionShield")
 );
@@ -132,6 +133,7 @@ export default function RootLayout({
                   </div>
                   <GlobalFooter />
                   <BetSlip />
+                  <MayaQuantPopup />
                   <JarvisChat />
                   <AppStoreRejectionShield />
                   <MobileBottomNav />

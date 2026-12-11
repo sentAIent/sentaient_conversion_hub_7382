@@ -10,6 +10,7 @@ import {
     addDoc,
     serverTimestamp
 } from '../services/firebase.js';
+import { flowManager, FLOW_PRIORITY } from './modal-manager.js';
 
 // Survey trigger conditions
 const TRIGGER_CONDITIONS = {
@@ -24,8 +25,14 @@ const TRIGGER_CONDITIONS = {
 /**
  * Show feedback survey
  * @param {string} triggerType - Why survey is being shown
+ * @param {Function|null} onClose - Optional callback invoked when modal closes
  */
-export function showFeedbackSurvey(triggerType = TRIGGER_CONDITIONS.MANUAL) {
+export function showFeedbackSurvey(triggerType = TRIGGER_CONDITIONS.MANUAL, onClose = null) {
+    if (document.getElementById('feedbackSurveyModal')) {
+        if (typeof onClose === 'function') onClose({ shown: false });
+        return;
+    }
+
     // Don't show if already completed recently
     const lastSurvey = localStorage.getItem('mindwave_last_survey');
     const daysSinceLastSurvey = lastSurvey ? (Date.now() - parseInt(lastSurvey)) / (1000 * 60 * 60 * 24) : 999;
@@ -33,10 +40,11 @@ export function showFeedbackSurvey(triggerType = TRIGGER_CONDITIONS.MANUAL) {
     // Only show survey once per week unless manual
     if (triggerType !== TRIGGER_CONDITIONS.MANUAL && daysSinceLastSurvey < 7) {
         console.log('[Survey] Skipping - surveyed recently');
+        if (typeof onClose === 'function') onClose({ shown: false });
         return;
     }
 
-    const modal = createSurveyModal(triggerType);
+    const modal = createSurveyModal(triggerType, onClose);
     document.body.appendChild(modal);
 
     // Track survey shown
@@ -48,7 +56,7 @@ export function showFeedbackSurvey(triggerType = TRIGGER_CONDITIONS.MANUAL) {
 /**
  * Create survey modal
  */
-function createSurveyModal(triggerType) {
+function createSurveyModal(triggerType, onClose = null) {
     const modal = document.createElement('div');
     modal.id = 'feedbackSurveyModal';
     // Use consistent overlay styles
@@ -174,7 +182,7 @@ function createSurveyModal(triggerType) {
     `;
 
     // Set up event handlers
-    setupSurveyHandlers(modal, triggerType);
+    setupSurveyHandlers(modal, triggerType, onClose);
 
     return modal;
 }
@@ -184,16 +192,39 @@ function createSurveyModal(triggerType) {
 /**
  * Set up survey event handlers
  */
-function setupSurveyHandlers(modal, triggerType) {
+function setupSurveyHandlers(modal, triggerType, onClose = null) {
+    let closed = false;
+    let escHandler = null;
+    const finishSurvey = () => {
+        if (closed) return;
+        closed = true;
+        if (escHandler) {
+            document.removeEventListener('keydown', escHandler);
+            escHandler = null;
+        }
+        if (modal.parentNode) modal.remove();
+        if (typeof onClose === 'function') onClose({ shown: true });
+    };
+    modal._finishSurvey = finishSurvey;
+
     // Close button
     const closeBtn = modal.querySelector('#closeSurveyBtn');
     closeBtn.addEventListener('click', () => {
-        modal.remove();
+        finishSurvey();
 
         if (window.trackFeatureUse) {
             window.trackFeatureUse('survey_closed', 'dismissed');
         }
     });
+
+    // Backdrop & Escape dismiss
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) finishSurvey();
+    });
+    escHandler = (e) => {
+        if (e.key === 'Escape') finishSurvey();
+    };
+    document.addEventListener('keydown', escHandler);
 
     // NPS score buttons
     const npsButtons = modal.querySelectorAll('.nps-btn');
@@ -323,16 +354,17 @@ function showSuccessMessage(modal) {
     `;
 
     const closeBtn = content.querySelector('#closeFinalBtn');
-    closeBtn.addEventListener('click', () => {
-        modal.remove();
-    });
-
-    // Auto-close after 3 seconds
-    setTimeout(() => {
-        if (modal.parentNode) {
+    const closeModal = () => {
+        if (typeof modal._finishSurvey === 'function') {
+            modal._finishSurvey();
+        } else if (modal.parentNode) {
             modal.remove();
         }
-    }, 3000);
+    };
+    closeBtn.addEventListener('click', closeModal);
+
+    // Auto-close after 3 seconds
+    setTimeout(closeModal, 3000);
 }
 
 /**
@@ -340,27 +372,38 @@ function showSuccessMessage(modal) {
  * Call this strategically throughout the app
  */
 export function checkSurveyTrigger() {
+    if (!flowManager.isComplianceComplete()) return;
+
     const sessionCount = parseInt(localStorage.getItem('mindwave_session_count') || '0');
     const accountAge = localStorage.getItem('mindwave_account_created');
 
     if (!accountAge) return;
 
     const daysSinceSignup = (Date.now() - parseInt(accountAge)) / (1000 * 60 * 60 * 24);
+    let triggerType = null;
+    let delayMs = 5000;
 
-    // After first session
     if (sessionCount === 1) {
-        setTimeout(() => showFeedbackSurvey(TRIGGER_CONDITIONS.AFTER_FIRST_SESSION), 5000);
+        triggerType = TRIGGER_CONDITIONS.AFTER_FIRST_SESSION;
+    } else if (sessionCount === 3) {
+        triggerType = TRIGGER_CONDITIONS.AFTER_THIRD_SESSION;
+    } else if (daysSinceSignup >= 7 && daysSinceSignup < 8) {
+        triggerType = TRIGGER_CONDITIONS.AFTER_WEEK;
+        delayMs = 10000;
     }
 
-    // After third session
-    if (sessionCount === 3) {
-        setTimeout(() => showFeedbackSurvey(TRIGGER_CONDITIONS.AFTER_THIRD_SESSION), 5000);
-    }
+    if (!triggerType) return;
 
-    // After a week
-    if (daysSinceSignup >= 7 && daysSinceSignup < 8) {
-        setTimeout(() => showFeedbackSurvey(TRIGGER_CONDITIONS.AFTER_WEEK), 10000);
-    }
+    setTimeout(() => {
+        flowManager.enqueue('feedback_survey', () => {
+            if (!flowManager.isComplianceComplete()) {
+                return Promise.resolve({ shown: false });
+            }
+            return new Promise((resolve) => {
+                showFeedbackSurvey(triggerType, (res) => resolve(res || { shown: true }));
+            });
+        }, FLOW_PRIORITY.FEEDBACK_SURVEY);
+    }, delayMs);
 }
 
 // Export for global access

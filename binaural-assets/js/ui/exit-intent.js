@@ -5,6 +5,8 @@
  */
 
 import { getVariant, trackConversion } from '../utils/ab-testing.js';
+import { flowManager, FLOW_PRIORITY } from '../utils/modal-manager.js';
+import { state } from '../state.js';
 
 const EXIT_INTENT_KEY = 'mindwave_exit_intent_shown';
 const SESSION_KEY = 'mindwave_session_id';
@@ -14,6 +16,7 @@ let activeModal = null;
 let countdownTimer = null;
 let escHandlerRef = null;
 let resizeHandlerRef = null;
+let exitCloseCallback = null;
 
 export function initExitIntent() {
     try {
@@ -39,8 +42,9 @@ export function initExitIntent() {
 }
 
 function handleMouseOut(e) {
-    // Only trigger when mouse leaves near the top
+    // Only trigger when mouse leaves near the top and no compliance/onboarding modal is active
     if (e.clientY > 35 || exitIntentShown) return;
+    if (!flowManager.isComplianceComplete() || flowManager.isBusy()) return;
 
     // Don't show if premium user
     if (localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_lifetime') === 'true') return;
@@ -56,6 +60,7 @@ function handleVisibilityChange() {
 
 function triggerModal() {
     if (exitIntentShown || document.getElementById('exitIntentModal')) return;
+    if (!flowManager.isComplianceComplete() || flowManager.isBusy()) return;
     exitIntentShown = true;
 
     try {
@@ -67,15 +72,36 @@ function triggerModal() {
     document.removeEventListener('mouseout', handleMouseOut);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
 
-    showExitIntentModal();
+    flowManager.enqueue('exit_intent', () => {
+        if (!flowManager.isComplianceComplete() || document.getElementById('exitIntentModal')) {
+            return Promise.resolve({ shown: false });
+        }
+        return new Promise((resolve) => {
+            showExitIntentModal(() => resolve({ shown: true }));
+        });
+    }, FLOW_PRIORITY.EXIT_INTENT);
 }
 
-function showExitIntentModal() {
+function showExitIntentModal(onClose = null) {
     // Check if modal already exists
-    if (document.getElementById('exitIntentModal')) return;
+    if (document.getElementById('exitIntentModal')) {
+        if (typeof onClose === 'function') onClose();
+        return;
+    }
+    exitCloseCallback = onClose;
 
-    // Get A/B variant
-    const variant = getVariant('exit_intent_offer');
+    // Get A/B variant (never offer another 7-day trial to registered or prior-claim users)
+    let variant = getVariant('exit_intent_offer');
+    const hasExistingAccountOrPass = Boolean(
+        state.currentUser ||
+        localStorage.getItem('mindwave_account_created') ||
+        localStorage.getItem('mindwave_registered_emails') ||
+        localStorage.getItem('mindwave_email_captured') ||
+        localStorage.getItem('mindwave_claimed_pass_emails')
+    );
+    if (variant === '7_day_trial' && hasExistingAccountOrPass) {
+        variant = '50_percent';
+    }
     console.log('[ExitIntent] Showing variant:', variant);
 
     // Variant-specific content
@@ -83,8 +109,8 @@ function showExitIntentModal() {
         '50_percent': {
             emoji: '🎁',
             title: "Wait! Don't Leave Empty-Handed",
-            subtitle: 'Get <span style="color: #10b981; font-weight: 700;">50% off</span> your first month of MindWave Premium',
-            badge: '<div style="font-size: 32px; font-weight: 800; color: white;">$4.99</div><div style="font-size: 12px; color: rgba(255,255,255,0.8);"><s>$9.99</s> First Month</div>',
+            subtitle: 'Get <span style="color: #10b981; font-weight: 700;">50% off</span> your first month of Zen membership',
+            badge: '<div style="font-size: 28px; font-weight: 800; color: white;">50% OFF</div><div style="font-size: 12px; color: rgba(255,255,255,0.8);">Code: EXIT50 on Zen Plan</div>',
             cta: 'Claim 50% Off Now',
             dismiss: "No thanks, I'll pay full price later"
         },
@@ -92,7 +118,7 @@ function showExitIntentModal() {
             emoji: '🚀',
             title: 'Try MindWave PRO Free',
             subtitle: 'Get <span style="color: #8b5cf6; font-weight: 700;">7 days free</span> to unlock all brainwave frequencies',
-            badge: '<div style="font-size: 32px; font-weight: 800; color: white;">7 Days</div><div style="font-size: 12px; color: rgba(255,255,255,0.8);">Completely Free</div>',
+            badge: '<div style="font-size: 32px; font-weight: 800; color: white;">7 Days</div><div style="font-size: 12px; color: rgba(255,255,255,0.8);">New Users Only</div>',
             cta: 'Start Free Trial',
             dismiss: 'Maybe later'
         },
@@ -474,6 +500,15 @@ export function hideExitIntent() {
         setTimeout(() => {
             modal.remove();
             activeModal = null;
+            if (typeof exitCloseCallback === 'function') {
+                const cb = exitCloseCallback;
+                exitCloseCallback = null;
+                cb();
+            }
         }, 280);
+    } else if (typeof exitCloseCallback === 'function') {
+        const cb = exitCloseCallback;
+        exitCloseCallback = null;
+        cb();
     }
 }

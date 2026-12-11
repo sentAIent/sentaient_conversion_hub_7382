@@ -12,7 +12,7 @@ import {
   calculateHeikinAshi,
 } from '../utils/indicators';
 
-export default function TradingViewProStudio({ symbol = 'AAPL', onSymbolChange }) {
+export default function TradingViewProStudio({ symbol = 'AAPL', onSymbolChange, initialPineScript }) {
   const chartContainerRef = useRef(null);
   const tvWidgetContainerRef = useRef(null);
   const chartInstanceRef = useRef(null);
@@ -63,6 +63,13 @@ export default function TradingViewProStudio({ symbol = 'AAPL', onSymbolChange }
   useEffect(() => {
     fetchMarketData();
   }, [symbol, timeframe]);
+
+  useEffect(() => {
+    if (initialPineScript) {
+      setPineScript(initialPineScript);
+      setShowPineDrawer(true);
+    }
+  }, [initialPineScript]);
 
   // 2. Render Native Chart with Lightweight Charts
   useEffect(() => {

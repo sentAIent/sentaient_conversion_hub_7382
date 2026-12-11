@@ -1,6 +1,26 @@
 const USER_PREFS_STORAGE_KEY = 'sentaient_user_prefs_v1';
 export const USER_PREFS_EVENT = 'sentaient:user-prefs-changed';
 
+export const VALID_CURSOR_SHAPES = new Set([
+  'default',
+  'sun',
+  'sun2',
+  'crosshair',
+  'moon',
+  'heart',
+  'lotus',
+  'mindwave',
+]);
+
+export const DEFAULT_CURSOR_PREFS = Object.freeze({
+  shape: 'sun2',
+  color: '#60A9FF',
+  secondaryColor: '#D8B4FE',
+  opacity: 1.0,
+  hoverEffect: true,
+  explicit: false,
+});
+
 export const DEFAULT_USER_PREFS = Object.freeze({
   graphicsQuality: 'auto',
   reducedMotion: false,
@@ -9,15 +29,46 @@ export const DEFAULT_USER_PREFS = Object.freeze({
   masterVolume: 80,
   feedbackPromptsEnabled: true,
   telemetryEnabled: true,
+  ringRotationDirection: 'cw',
+  cursor: DEFAULT_CURSOR_PREFS,
 });
 
 const VALID_GRAPHICS = new Set(['auto', 'ultra', 'balanced', 'performance']);
+export const VALID_RING_ROTATION_DIRECTIONS = new Set(['cw', 'ccw']);
+
+function sanitizeHexColor(raw, fallback) {
+  const str = typeof raw === 'string' ? raw.trim() : '';
+  return /^#[0-9a-fA-F]{6}$/.test(str) ? str.toUpperCase() : fallback;
+}
+
+export function sanitizeCursorPrefs(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawOpacity = Number(src.opacity);
+  const opacity = Number.isFinite(rawOpacity)
+    ? Math.max(0.2, Math.min(1.0, Math.round(rawOpacity * 20) / 20))
+    : DEFAULT_CURSOR_PREFS.opacity;
+  const explicit = Boolean(src.explicit);
+  let shape = VALID_CURSOR_SHAPES.has(src.shape) ? src.shape : DEFAULT_CURSOR_PREFS.shape;
+  if (shape === 'default' && !explicit) {
+    shape = DEFAULT_CURSOR_PREFS.shape;
+  }
+  return {
+    shape,
+    color: sanitizeHexColor(src.color, DEFAULT_CURSOR_PREFS.color),
+    secondaryColor: sanitizeHexColor(src.secondaryColor, DEFAULT_CURSOR_PREFS.secondaryColor),
+    opacity,
+    hoverEffect: src.hoverEffect !== false,
+    explicit,
+  };
+}
 
 export function applyUserPreferencesToDocument(prefs) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   try {
     document.documentElement.dataset.reducedMotion = prefs.reducedMotion ? 'true' : 'false';
     document.documentElement.dataset.graphicsQuality = prefs.graphicsQuality || 'auto';
+    document.documentElement.dataset.ringRotationDirection = prefs.ringRotationDirection || 'cw';
+    document.documentElement.dataset.cursorShape = prefs.cursor?.shape || 'sun2';
     window.__sentaientPrefs = { ...prefs };
   } catch {
     // ignore DOM write restrictions
@@ -25,14 +76,19 @@ export function applyUserPreferencesToDocument(prefs) {
 }
 
 export function loadUserPreferences() {
-  if (typeof window === 'undefined') return { ...DEFAULT_USER_PREFS };
+  if (typeof window === 'undefined') {
+    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
+  }
   try {
     const raw = window.localStorage.getItem(USER_PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_USER_PREFS };
+    if (!raw) return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
     const parsed = JSON.parse(raw);
     const graphicsQuality = VALID_GRAPHICS.has(parsed?.graphicsQuality)
       ? parsed.graphicsQuality
       : DEFAULT_USER_PREFS.graphicsQuality;
+    const ringRotationDirection = VALID_RING_ROTATION_DIRECTIONS.has(parsed?.ringRotationDirection)
+      ? parsed.ringRotationDirection
+      : DEFAULT_USER_PREFS.ringRotationDirection;
     const rawVolume = Number(parsed?.masterVolume);
     const masterVolume = Number.isFinite(rawVolume)
       ? Math.max(0, Math.min(100, Math.round(rawVolume)))
@@ -46,9 +102,11 @@ export function loadUserPreferences() {
       masterVolume,
       feedbackPromptsEnabled: parsed?.feedbackPromptsEnabled !== false,
       telemetryEnabled: parsed?.telemetryEnabled !== false,
+      ringRotationDirection,
+      cursor: sanitizeCursorPrefs(parsed?.cursor),
     };
   } catch {
-    return { ...DEFAULT_USER_PREFS };
+    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
   }
 }
 
@@ -57,9 +115,15 @@ export function saveUserPreferences(patch = {}) {
   const next = {
     ...current,
     ...patch,
+    cursor: sanitizeCursorPrefs(
+      patch?.cursor ? { ...current.cursor, ...patch.cursor } : current.cursor
+    ),
   };
   if (!VALID_GRAPHICS.has(next.graphicsQuality)) {
     next.graphicsQuality = DEFAULT_USER_PREFS.graphicsQuality;
+  }
+  if (!VALID_RING_ROTATION_DIRECTIONS.has(next.ringRotationDirection)) {
+    next.ringRotationDirection = DEFAULT_USER_PREFS.ringRotationDirection;
   }
   const vol = Number(next.masterVolume);
   next.masterVolume = Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : 80;
@@ -77,7 +141,10 @@ export function saveUserPreferences(patch = {}) {
 }
 
 export function resetUserPreferences() {
-  return saveUserPreferences({ ...DEFAULT_USER_PREFS });
+  return saveUserPreferences({
+    ...DEFAULT_USER_PREFS,
+    cursor: { ...DEFAULT_CURSOR_PREFS },
+  });
 }
 
 export function getLocalStorageSummary() {

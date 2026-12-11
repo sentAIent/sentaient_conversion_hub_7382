@@ -16,85 +16,112 @@ import {
   recordConversationObservation,
   savePersonalityEvaluation,
 } from './mayaPersonalityEvaluation';
+import { cleanTextForLipSync, sharedLipSyncController } from './mayaLipSync';
 
 export const MAYA_AVATAR_PRESETS = [
   {
     id: '/avatars/vrm1-sample.vrm',
     name: 'Maya / Angle (VRM 1.0)',
-    subtitle: 'Flagship Expressive 3D Companion',
+    subtitle: 'Flagship Expressive AI Companion',
+    gender: 'female',
     defaultVoice: 'Aoede',
+    voiceStylePrompt: 'Speak warmly, naturally, and expressively as Angle, an approachable female companion.',
   },
   {
     id: '/avatars/realistic-male.glb',
-    name: 'Marcus (Realistic 3D)',
+    name: 'Marcus (Photorealistic)',
     subtitle: 'Photorealistic Executive Male',
-    defaultVoice: 'Puck',
+    gender: 'male',
+    defaultVoice: 'Algieba',
+    voiceStylePrompt: 'Speak with a smooth, confident, grounded male executive baritone.',
   },
   {
     id: '/avatars/robot-expressive.glb',
-    name: 'BEMO (3D Robot)',
+    name: 'BEMO (Animated Robot)',
     subtitle: 'Pixar-Style Animated Droid',
+    gender: 'neutral',
     defaultVoice: 'Puck',
+    voiceStylePrompt: 'Speak with upbeat, playful, energetic curiosity.',
   },
   {
     id: '/avatars/cyber-xbot.glb',
     name: 'Nexus-X (Cyber Android)',
     subtitle: 'Sophisticated Ceramic Android',
-    defaultVoice: 'Zephyr',
+    gender: 'neutral',
+    defaultVoice: 'Rasalgethi',
+    voiceStylePrompt: 'Speak cleanly, crisply, and precisely like an advanced ceramic android intelligence.',
   },
   {
     id: 'procedural://neural-orb',
     name: 'Aether (Neural AI Orb)',
     subtitle: 'Audio-Reactive Plasma Core',
-    defaultVoice: 'Aoede',
+    gender: 'neutral',
+    defaultVoice: 'Zephyr',
+    voiceStylePrompt: 'Speak smoothly with calm, luminescent AI clarity.',
   },
   {
     id: '/avatars/sculpt-bust.glb',
-    name: 'Socrates (3D Sculpture)',
+    name: 'Socrates (Classical Bust)',
     subtitle: 'Classical Gilded Bronze Bust',
+    gender: 'male',
     defaultVoice: 'Charon',
+    voiceStylePrompt: 'Speak slowly, reflectively, and philosophically as classical mentor Socrates.',
   },
   {
     id: '/avatars/avatar-sample-a.vrm',
     name: 'Maya (Anime VRM)',
     subtitle: 'High-Detail VRoid Companion',
-    defaultVoice: 'Algenib',
+    gender: 'female',
+    defaultVoice: 'Leda',
+    voiceStylePrompt: 'Speak brightly, warmly, and enthusiastically as Maya, a welcoming female AI companion.',
   },
   {
     id: '/avatars/realistic-soldier.glb',
-    name: 'Kai (Tactical 3D)',
+    name: 'Kai (Tactical Strategist)',
     subtitle: 'Executive Field Strategist',
+    gender: 'male',
     defaultVoice: 'Fenrir',
+    voiceStylePrompt: 'Speak decisively, concisely, and tactically as an executive field strategist.',
   },
   {
     id: '/avatars/avatar-sample-d.vrm',
     name: 'Astra (Stylized VRM)',
     subtitle: 'Sleek Futuristic Strategist',
-    defaultVoice: 'Aoede',
+    gender: 'female',
+    defaultVoice: 'Autonoe',
+    voiceStylePrompt: 'Speak with crisp, sleek, forward-looking composure.',
   },
   {
     id: '/avatars/avatar-sample-c.vrm',
     name: 'Kael (Cyber Guardian VRM)',
     subtitle: 'Stylized Tactical Strategist',
-    defaultVoice: 'Charon',
+    gender: 'male',
+    defaultVoice: 'Orus',
+    voiceStylePrompt: 'Speak firmly and deliberately with composed male authority.',
   },
   {
     id: '/avatars/alicia-solid.vrm',
     name: 'Alicia (Solid VRM)',
     subtitle: 'Twin-Tail VTuber Companion',
-    defaultVoice: 'Leda',
+    gender: 'female',
+    defaultVoice: 'Callirrhoe',
+    voiceStylePrompt: 'Speak warmly with gentle conversational charm.',
   },
   {
     id: '/avatars/avatar-sample-b.vrm',
     name: 'Kuro (Cyberpunk VRM)',
     subtitle: 'Neo-Tokyo Street Hacker',
-    defaultVoice: 'Fenrir',
+    gender: 'male',
+    defaultVoice: 'Zubenelgenubi',
+    voiceStylePrompt: 'Speak casually and sharply with witty technical confidence.',
   },
   {
     id: 'procedural://quantum-chronos',
     name: 'Chronos (Quantum Tesseract)',
     subtitle: '4D Relativistic Hypercore',
-    defaultVoice: 'Zephyr',
+    gender: 'neutral',
+    defaultVoice: 'Schedar',
+    voiceStylePrompt: 'Speak evenly and precisely as a composed quantum intelligence.',
   },
   // --- Professional & Enterprise Suite (All Users, Tailored for Enterprise Subscribers) ---
   {
@@ -104,9 +131,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-male-ceo.webp',
+    gender: 'male',
     enterpriseRecommended: true,
     enterpriseDomain: 'Executive Leadership',
-    defaultVoice: 'Charon',
+    defaultVoice: 'Algenib',
+    voiceStylePrompt: 'Speak with seasoned, gravelly executive gravitas and calm authority as CEO Richard Thorne.',
   },
   {
     id: '/avatars/enterprise/business-female-01.glb',
@@ -115,9 +144,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'valid',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-female-01.webp?v=valid2026',
+    gender: 'female',
     enterpriseRecommended: true,
     enterpriseDomain: 'Sphinx CRE',
     defaultVoice: 'Kore',
+    voiceStylePrompt: 'Speak with crisp, firm, strategic poise as Chief Operating Officer Victoria Vance.',
   },
   {
     id: '/avatars/enterprise/business-male-01.glb',
@@ -126,9 +157,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-male-01.webp',
+    gender: 'male',
     enterpriseRecommended: true,
     enterpriseDomain: 'Contango Quant',
-    defaultVoice: 'Charon',
+    defaultVoice: 'Orus',
+    voiceStylePrompt: 'Speak with commanding, measured investment-banking precision as Managing Director Alexander Sterling.',
   },
   {
     id: '/avatars/enterprise/business-female-02.glb',
@@ -137,9 +170,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'valid',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-female-02.webp?v=valid2026',
+    gender: 'female',
     enterpriseRecommended: true,
     enterpriseDomain: 'LightSpeed & Matrix',
-    defaultVoice: 'Algenib',
+    defaultVoice: 'Erinome',
+    voiceStylePrompt: 'Speak clearly, incisively, and analytically as Chief Technical Officer Elena Rostova.',
   },
   {
     id: '/avatars/enterprise/business-male-02.glb',
@@ -148,9 +183,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-male-02.webp',
+    gender: 'male',
     enterpriseRecommended: true,
     enterpriseDomain: 'Legal Eagle',
-    defaultVoice: 'Fenrir',
+    defaultVoice: 'Charon',
+    voiceStylePrompt: 'Speak with deep, deliberate legal authority as Chief Legal Counsel Julian Mercer.',
   },
   {
     id: '/avatars/enterprise/business-female-03.glb',
@@ -159,9 +196,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-female-03.webp',
+    gender: 'female',
     enterpriseRecommended: true,
     enterpriseDomain: 'Maya & Pyramid',
-    defaultVoice: 'Zephyr',
+    defaultVoice: 'Despina',
+    voiceStylePrompt: 'Speak smoothly and intellectually with frontier R&D curiosity as Chief Scientist Dr. Maya Lin.',
   },
   {
     id: '/avatars/enterprise/business-male-04.glb',
@@ -170,9 +209,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-male-04.webp',
+    gender: 'male',
     enterpriseRecommended: true,
     enterpriseDomain: 'Liquid',
-    defaultVoice: 'Puck',
+    defaultVoice: 'Sadaltager',
+    voiceStylePrompt: 'Speak steadily and knowledgeably on capital and GAAP treasury strategy as CFO Marcus Cole.',
   },
   {
     id: '/avatars/enterprise/business-female-04.glb',
@@ -181,9 +222,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-female-04.webp',
+    gender: 'female',
     enterpriseRecommended: true,
     enterpriseDomain: 'Autopilot',
-    defaultVoice: 'Aoede',
+    defaultVoice: 'Laomedeia',
+    voiceStylePrompt: 'Speak with upbeat, polished charisma and persuasive clarity as CMO Claire Beaumont.',
   },
   {
     id: '/avatars/enterprise/business-male-06.glb',
@@ -192,9 +235,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'rocketbox',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-male-06.webp',
+    gender: 'male',
     enterpriseRecommended: true,
     enterpriseDomain: 'Contango & FantasyQuant',
-    defaultVoice: 'Puck',
+    defaultVoice: 'Iapetus',
+    voiceStylePrompt: 'Speak briskly, clearly, and quantitatively as Quantitative Trading Director David Chen.',
   },
   {
     id: '/avatars/enterprise/business-female-05.glb',
@@ -203,9 +248,11 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'professional',
     rigType: 'valid',
     thumbnailUrl: '/avatars/enterprise/thumbs/business-female-05.webp',
+    gender: 'female',
     enterpriseRecommended: true,
     enterpriseDomain: 'People & Culture',
-    defaultVoice: 'Aoede',
+    defaultVoice: 'Sulafat',
+    voiceStylePrompt: 'Speak warmly, empathetically, and articulately on talent and culture as HR Director Nadia Al-Mansoor.',
   },
   {
     id: 'procedural://sovereign-monolith',
@@ -213,9 +260,655 @@ export const MAYA_AVATAR_PRESETS = [
     subtitle: 'Obsidian & Gold Executive Core (Institutional Boardroom)',
     category: 'professional',
     rigType: 'procedural',
+    gender: 'neutral',
     enterpriseRecommended: true,
     enterpriseDomain: 'Institutional Boardroom',
+    defaultVoice: 'Schedar',
+    voiceStylePrompt: 'Speak with balanced, calm institutional clarity as the Sovereign AI Boardroom Core.',
+  },
+  // --- Everyday & Lifestyle Humans Section (20 Distinct Diverse Personalities & Wardrobe Looks) ---
+  {
+    id: '/avatars/enterprise/business-female-01.glb#lifestyle-snowboarder',
+    name: 'Skyler Hayes — Alpine Snowboarder',
+    subtitle: 'Backcountry Freeride, Winter Gear & Action Lifestyle',
+    badge: 'Snowboarder',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-01.webp?v=valid2026',
+    gender: 'female',
+    defaultVoice: 'Leda',
+    voiceStylePrompt: 'Speak with energetic, adventurous winter-sports enthusiasm as backcountry snowboarder Skyler Hayes.',
+    defaultCustomization: {
+      height: 0.99,
+      build: 1.0,
+      shoulderWidth: 1.04,
+      headScale: 1.0,
+      faceWidth: 0.97,
+      jawWidth: 0.96,
+      cheekFullness: 0.12,
+      skinTone: '#f7d5c2',
+      hairStyle: 'braids',
+      hairColor: '#f5d77f',
+      topGarment: 'puffer_parka',
+      bottomGarment: 'snow_pants',
+      clothingColor: '#0ea5e9',
+      secondaryColor: '#0f172a',
+      accentColor: '#f97316',
+      accessories: ['snow_helmet', 'ski_goggles', 'neck_gaiter', 'snow_gloves', 'snowboard_back'],
+      outfitId: 'alpine_snowboarder',
+      bodyPresetId: 'athletic',
+      facePresetId: 'oval',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-04.glb#lifestyle-skateboarder',
+    name: 'Devon Brooks — Street Skateboarder',
+    subtitle: 'Skate Park Culture, Streetwear & Creator Content',
+    badge: 'Skateboarder',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-04.webp',
+    gender: 'male',
+    defaultVoice: 'Zubenelgenubi',
+    voiceStylePrompt: 'Speak relaxed, authentic, and witty like street skateboarder Devon Brooks.',
+    defaultCustomization: {
+      height: 0.98,
+      build: 0.96,
+      shoulderWidth: 1.02,
+      waistWidth: 0.92,
+      armThickness: 0.96,
+      legThickness: 1.04,
+      headScale: 1.0,
+      faceWidth: 0.98,
+      jawWidth: 1.03,
+      skinTone: '#ae6e44',
+      hairStyle: 'undercut',
+      hairColor: '#451a03',
+      topGarment: 'hoodie',
+      bottomGarment: 'skate_cargo',
+      clothingColor: '#18181b',
+      secondaryColor: '#f43f5e',
+      accentColor: '#22d3ee',
+      accessories: ['backwards_cap', 'knee_pads', 'wrist_guards', 'skateboard_back'],
+      outfitId: 'street_skateboarder',
+      bodyPresetId: 'slim',
+      facePresetId: 'balanced',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-01.glb#lifestyle-basketball',
+    name: 'Jalen Carter — Pro Basketball Guard',
+    subtitle: 'Hardwood Athletics, Sports Commentary & Fitness',
+    badge: 'Basketball',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-01.webp',
+    gender: 'male',
+    defaultVoice: 'Fenrir',
+    voiceStylePrompt: 'Speak with upbeat court-ready charisma and competitive energy as pro basketball guard Jalen Carter.',
+    defaultCustomization: {
+      height: 1.11,
+      build: 1.08,
+      shoulderWidth: 1.14,
+      chestDepth: 1.08,
+      waistWidth: 0.92,
+      armThickness: 1.12,
+      legThickness: 1.12,
+      headScale: 0.98,
+      faceWidth: 0.99,
+      jawWidth: 1.08,
+      skinTone: '#7b4528',
+      hairStyle: 'buzz_cut',
+      hairColor: '#0f172a',
+      facialHairStyle: 'chinstrap',
+      topGarment: 'sports_jersey',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#1d4ed8',
+      secondaryColor: '#f8fafc',
+      accentColor: '#f59e0b',
+      accessories: ['sweat_headband', 'arm_sleeve', 'terry_wristbands', 'basketball_prop'],
+      outfitId: 'pro_basketball',
+      bodyPresetId: 'tall',
+      facePresetId: 'sculpted_jaw',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-04.glb#lifestyle-soccer',
+    name: 'Camila Morales — Soccer Striker',
+    subtitle: 'World Football, Team Spirit & Match Highlights',
+    badge: 'Soccer Pro',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-04.webp',
+    gender: 'female',
+    defaultVoice: 'Laomedeia',
+    voiceStylePrompt: 'Speak briskly, warmly, and passionately like team captain Camila Morales.',
+    defaultCustomization: {
+      height: 0.98,
+      build: 1.02,
+      shoulderWidth: 1.04,
+      legThickness: 1.14,
+      waistWidth: 0.9,
+      skinTone: '#c48657',
+      hairStyle: 'high_ponytail',
+      hairColor: '#451a03',
+      topGarment: 'sports_jersey',
+      bottomGarment: 'soccer_shinguards',
+      clothingColor: '#059669',
+      secondaryColor: '#f8fafc',
+      accentColor: '#facc15',
+      accessories: ['captain_armband', 'sweat_headband', 'soccer_ball_prop'],
+      outfitId: 'soccer_striker',
+      bodyPresetId: 'athletic',
+      facePresetId: 'heart',
+    },
+  },
+  {
+    id: '/avatars/realistic-male.glb#lifestyle-surfer',
+    name: 'Kai Mercer — Pacific Surfer',
+    subtitle: 'Ocean Life, Beach Culture & Summer Adventure',
+    badge: 'Surfer',
+    category: 'lifestyle',
+    lifestyleGroup: 'seasonal',
+    rigType: 'mixamo',
+    gender: 'male',
+    defaultVoice: 'Puck',
+    voiceStylePrompt: 'Speak easy-going, sunny, and upbeat like coastal surfer Kai Mercer.',
+    defaultCustomization: {
+      height: 1.03,
+      build: 1.03,
+      shoulderWidth: 1.1,
+      waistWidth: 0.92,
+      skinTone: '#d59e72',
+      hairStyle: 'side_part',
+      hairColor: '#f5d77f',
+      topGarment: 'wetsuit_rashguard',
+      bottomGarment: 'wetsuit_legs',
+      clothingColor: '#0284c7',
+      secondaryColor: '#0f172a',
+      accentColor: '#22d3ee',
+      accessories: ['shell_necklace', 'sport_wrap_shades', 'surfboard_back'],
+      outfitId: 'pacific_surfer',
+      bodyPresetId: 'athletic',
+      facePresetId: 'balanced',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-02.glb#lifestyle-tennis',
+    name: 'Sienna Brooks — Tennis & Pickleball Pro',
+    subtitle: 'Racquet Sports, Country Club & Coaching',
+    badge: 'Tennis Pro',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-02.webp?v=valid2026',
+    gender: 'female',
+    defaultVoice: 'Autonoe',
+    voiceStylePrompt: 'Speak crisply, cheerfully, and athletically as racquet pro Sienna Brooks.',
+    defaultCustomization: {
+      height: 1.02,
+      build: 0.96,
+      shoulderWidth: 1.02,
+      waistWidth: 0.89,
+      skinTone: '#f2c8ae',
+      hairStyle: 'high_ponytail',
+      hairColor: '#d6b478',
+      topGarment: 'athletic_tank',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#f8fafc',
+      secondaryColor: '#16a34a',
+      accentColor: '#facc15',
+      accessories: ['tennis_visor', 'terry_wristbands', 'tennis_racket_back'],
+      outfitId: 'tennis_champion',
+      bodyPresetId: 'athletic',
+      facePresetId: 'oval',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-02.glb#lifestyle-football',
+    name: 'Marcus Brooks — Gridiron Football Captain',
+    subtitle: 'Pro Football, Locker Room Hype & Sports Talk',
+    badge: 'Football Pro',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-02.webp',
+    gender: 'male',
+    defaultVoice: 'Orus',
+    voiceStylePrompt: 'Speak boldly, warmly, and motivatingly like team captain Marcus Brooks.',
+    defaultCustomization: {
+      height: 1.08,
+      build: 1.2,
+      shoulderWidth: 1.24,
+      chestDepth: 1.2,
+      waistWidth: 1.04,
+      hipWidth: 1.08,
+      armThickness: 1.24,
+      legThickness: 1.22,
+      neckLength: 0.94,
+      jawWidth: 1.14,
+      skinTone: '#975a36',
+      hairStyle: 'buzz_cut',
+      facialHairStyle: 'full_beard',
+      topGarment: 'football_pads',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#7f1d1d',
+      secondaryColor: '#f8fafc',
+      accentColor: '#fbbf24',
+      accessories: ['football_helmet', 'arm_sleeve', 'terry_wristbands'],
+      outfitId: 'gridiron_football',
+      bodyPresetId: 'muscular',
+      facePresetId: 'square',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-05.glb#lifestyle-yoga',
+    name: 'Priya Sharma — Yoga & Wellness Coach',
+    subtitle: 'Mindfulness, Mobility, Fitness & Holistic Living',
+    badge: 'Wellness',
+    category: 'lifestyle',
+    lifestyleGroup: 'outdoor_everyday',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-05.webp',
+    gender: 'female',
+    defaultVoice: 'Achernar',
+    voiceStylePrompt: 'Speak gently, groundedly, and upliftingly as holistic wellness coach Priya Sharma.',
+    defaultCustomization: {
+      height: 0.97,
+      build: 0.92,
+      waistWidth: 0.87,
+      neckLength: 1.05,
+      skinTone: '#c48657',
+      hairStyle: 'top_bun',
+      hairColor: '#0f172a',
+      topGarment: 'athletic_tank',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#7e22ce',
+      secondaryColor: '#f3e8ff',
+      accentColor: '#a855f7',
+      accessories: ['fitness_watch', 'gold_hoops'],
+      outfitId: 'wellness_yoga',
+      bodyPresetId: 'slim',
+      facePresetId: 'heart',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-04.glb#lifestyle-hiker',
+    name: "Liam O'Connor — Mountain Trail Hiker",
+    subtitle: 'National Parks, Overlanding & All-Weather Gear',
+    badge: 'Trail Hiker',
+    category: 'lifestyle',
+    lifestyleGroup: 'outdoor_everyday',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-04.webp',
+    gender: 'male',
+    defaultVoice: 'Achird',
+    voiceStylePrompt: 'Speak cheerfully, warmly, and down-to-earth like backcountry hiker Liam O’Connor.',
+    defaultCustomization: {
+      height: 1.04,
+      build: 1.05,
+      shoulderWidth: 1.08,
+      legThickness: 1.1,
+      skinTone: '#f2c8ae',
+      hairStyle: 'short_crop',
+      hairColor: '#c2410c',
+      facialHairStyle: 'rugged_beard',
+      topGarment: 'utility_vest',
+      bottomGarment: 'hiking_boots_gaiters',
+      clothingColor: '#3f6212',
+      secondaryColor: '#78350f',
+      accentColor: '#f97316',
+      accessories: ['boonie_hat', 'hiking_backpack', 'trekking_pole', 'binoculars_neck'],
+      outfitId: 'mountain_hiker',
+      bodyPresetId: 'athletic',
+      facePresetId: 'balanced',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-03.glb#lifestyle-musician',
+    name: 'Zoe Laurent — Indie Musician & DJ',
+    subtitle: 'Live Music, Tour Vlogs & Creative Culture',
+    badge: 'Musician',
+    category: 'lifestyle',
+    lifestyleGroup: 'street_creative',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-03.webp',
+    gender: 'female',
+    defaultVoice: 'Zephyr',
+    voiceStylePrompt: 'Speak stylishly, creatively, and effortlessly cool as touring musician Zoe Laurent.',
+    defaultCustomization: {
+      height: 1.0,
+      build: 0.93,
+      waistWidth: 0.87,
+      skinTone: '#eab89a',
+      hairStyle: 'wavy_bob',
+      hairColor: '#991b1b',
+      lipColor: '#8b2f52',
+      topGarment: 'leather_moto',
+      bottomGarment: 'denim_jeans',
+      clothingColor: '#09090b',
+      secondaryColor: '#dc2626',
+      accentColor: '#e2e8f0',
+      accessories: ['aviator_shades', 'silver_rope_chain', 'electric_guitar_back'],
+      outfitId: 'rockstar_musician',
+      bodyPresetId: 'slim',
+      facePresetId: 'oval',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-06.glb#lifestyle-chef',
+    name: 'Mateo Silva — Culinary Master Chef',
+    subtitle: 'Fine Dining, Recipe Shows & Hospitality',
+    badge: 'Master Chef',
+    category: 'lifestyle',
+    lifestyleGroup: 'outdoor_everyday',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-06.webp',
+    gender: 'male',
+    defaultVoice: 'Umbriel',
+    voiceStylePrompt: 'Speak warmly, hospitably, and passionately about craft like chef Mateo Silva.',
+    defaultCustomization: {
+      height: 1.01,
+      build: 1.08,
+      chestDepth: 1.08,
+      waistWidth: 1.06,
+      cheekFullness: 0.18,
+      skinTone: '#d59e72',
+      hairStyle: 'short_crop',
+      hairColor: '#451a03',
+      facialHairStyle: 'mustache',
+      topGarment: 'chef_coat_apron',
+      bottomGarment: 'formal_trousers',
+      clothingColor: '#f8fafc',
+      secondaryColor: '#0f172a',
+      accentColor: '#dc2626',
+      accessories: ['chef_toque'],
+      outfitId: 'master_chef',
+      bodyPresetId: 'broad',
+      facePresetId: 'round',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-01.glb#lifestyle-beach',
+    name: 'Sunny Delgado — Summer Beach Traveler',
+    subtitle: 'Island Travel, Resorts & Warm-Weather Style',
+    badge: 'Beach Travel',
+    category: 'lifestyle',
+    lifestyleGroup: 'seasonal',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-01.webp?v=valid2026',
+    gender: 'female',
+    defaultVoice: 'Callirrhoe',
+    voiceStylePrompt: 'Speak brightly, warmly, and joyfully as island travel host Sunny Delgado.',
+    defaultCustomization: {
+      height: 0.97,
+      build: 0.98,
+      hipWidth: 1.08,
+      waistWidth: 0.88,
+      skinTone: '#d59e72',
+      hairStyle: 'long_waves',
+      hairColor: '#8f5429',
+      topGarment: 'resort_shirt',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#0d9488',
+      secondaryColor: '#fef3c7',
+      accentColor: '#f43f5e',
+      accessories: ['straw_sun_hat', 'floral_lei', 'retro_round_shades'],
+      outfitId: 'island_beach_resort',
+      bodyPresetId: 'curvy',
+      facePresetId: 'heart',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-02.glb#lifestyle-autumn',
+    name: 'Noah Bennett — Autumn Coffeehouse Creative',
+    subtitle: 'Storytelling, Books, Podcasts & Fall Style',
+    badge: 'Autumn Look',
+    category: 'lifestyle',
+    lifestyleGroup: 'seasonal',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-02.webp',
+    gender: 'male',
+    defaultVoice: 'Enceladus',
+    voiceStylePrompt: 'Speak thoughtfully, softly, and engagingly like writer and podcaster Noah Bennett.',
+    defaultCustomization: {
+      height: 1.02,
+      build: 0.96,
+      waistWidth: 0.93,
+      skinTone: '#eab89a',
+      hairStyle: 'side_part',
+      hairColor: '#6b3416',
+      facialHairStyle: 'stubble',
+      topGarment: 'trench_coat',
+      bottomGarment: 'denim_jeans',
+      clothingColor: '#92400e',
+      secondaryColor: '#fef3c7',
+      accentColor: '#b45309',
+      accessories: ['knit_scarf', 'glasses', 'messenger_bag'],
+      outfitId: 'autumn_coffeehouse',
+      bodyPresetId: 'classic',
+      facePresetId: 'oval',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-05.glb#lifestyle-streetwear',
+    name: 'Amara Okafor — Urban Streetwear Stylist',
+    subtitle: 'Fashion Drops, Sneakers, UGC & Pop Culture',
+    badge: 'Streetwear',
+    category: 'lifestyle',
+    lifestyleGroup: 'street_creative',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-05.webp',
+    gender: 'female',
+    defaultVoice: 'Aoede',
+    voiceStylePrompt: 'Speak expressively, stylishly, and magnetically as streetwear tastemaker Amara Okafor.',
+    defaultCustomization: {
+      height: 1.04,
+      build: 0.99,
+      hipWidth: 1.1,
+      waistWidth: 0.87,
+      skinTone: '#5f331c',
+      hairStyle: 'dreadlocks',
+      hairColor: '#0f172a',
+      topGarment: 'varsity_jacket',
+      bottomGarment: 'skate_cargo',
+      clothingColor: '#e11d48',
+      secondaryColor: '#f8fafc',
+      accentColor: '#fbbf24',
+      accessories: ['baseball_cap', 'aviator_shades', 'gold_cuban_chain', 'silver_hoops', 'crossbody_bag'],
+      outfitId: 'urban_streetwear',
+      bodyPresetId: 'curvy',
+      facePresetId: 'sculpted_jaw',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-06.glb#lifestyle-cyclist',
+    name: 'Kenji Sato — Aero Cyclist & Triathlete',
+    subtitle: 'Endurance Sport, Cycling Tech & Peak Training',
+    badge: 'Road Cyclist',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-06.webp',
+    gender: 'male',
+    defaultVoice: 'Iapetus',
+    voiceStylePrompt: 'Speak cleanly, briskly, and enthusiastically like endurance cyclist Kenji Sato.',
+    defaultCustomization: {
+      height: 1.0,
+      build: 0.92,
+      waistWidth: 0.86,
+      legThickness: 1.08,
+      skinTone: '#f2c8ae',
+      hairStyle: 'short_crop',
+      topGarment: 'wetsuit_rashguard',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#eab308',
+      secondaryColor: '#0f172a',
+      accentColor: '#06b6d4',
+      accessories: ['aero_bike_helmet', 'sport_wrap_shades', 'hydration_pack', 'fitness_watch'],
+      outfitId: 'aero_cyclist',
+      bodyPresetId: 'slim',
+      facePresetId: 'oval',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-02.glb#lifestyle-winter',
+    name: 'Hannah Lindqvist — Winter Après-Ski Explorer',
+    subtitle: 'Nordic Travel, Winter Fashion & Cold Seasons',
+    badge: 'Winter Cozy',
+    category: 'lifestyle',
+    lifestyleGroup: 'seasonal',
+    rigType: 'valid',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-02.webp?v=valid2026',
+    gender: 'female',
+    defaultVoice: 'Vindemiatrix',
+    voiceStylePrompt: 'Speak gently, warmly, and crisply as Nordic winter explorer Hannah Lindqvist.',
+    defaultCustomization: {
+      height: 1.03,
+      build: 0.96,
+      skinTone: '#fde4d8',
+      hairStyle: 'long_waves',
+      hairColor: '#f1f5f9',
+      eyeColor: '#0284c7',
+      topGarment: 'puffer_parka',
+      bottomGarment: 'denim_jeans',
+      clothingColor: '#7c2d12',
+      secondaryColor: '#fef3c7',
+      accentColor: '#d97706',
+      accessories: ['beanie_hat', 'knit_scarf', 'ear_muffs'],
+      outfitId: 'apres_ski_chalet',
+      bodyPresetId: 'tall',
+      facePresetId: 'balanced',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-01.glb#lifestyle-boxer',
+    name: 'Diego Ramirez — Boxing & Fitness Trainer',
+    subtitle: 'Combat Conditioning, Gym Coaching & Mindset',
+    badge: 'Boxing Coach',
+    category: 'lifestyle',
+    lifestyleGroup: 'sports',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-01.webp',
+    gender: 'male',
+    defaultVoice: 'Algieba',
+    voiceStylePrompt: 'Speak intensely, reassuringly, and rhythmically like championship trainer Diego Ramirez.',
+    defaultCustomization: {
+      height: 1.01,
+      build: 1.16,
+      shoulderWidth: 1.2,
+      chestDepth: 1.16,
+      waistWidth: 0.96,
+      armThickness: 1.22,
+      jawWidth: 1.12,
+      browIntensity: 0.25,
+      skinTone: '#ae6e44',
+      hairStyle: 'undercut',
+      facialHairStyle: 'goatee',
+      topGarment: 'athletic_tank',
+      bottomGarment: 'athletic_shorts',
+      clothingColor: '#0f172a',
+      secondaryColor: '#dc2626',
+      accentColor: '#f59e0b',
+      accessories: ['boxing_gloves', 'gym_towel', 'sweat_headband'],
+      outfitId: 'boxing_trainer',
+      bodyPresetId: 'muscular',
+      facePresetId: 'square',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-female-04.glb#lifestyle-festival',
+    name: 'Chloe Sinclair — Boho Festival Artist',
+    subtitle: 'Spring Festivals, Visual Arts & Social Stories',
+    badge: 'Boho Festival',
+    category: 'lifestyle',
+    lifestyleGroup: 'street_creative',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-female-04.webp',
+    gender: 'female',
+    defaultVoice: 'Sulafat',
+    voiceStylePrompt: 'Speak warmly, dreamily, and enthusiastically like festival visual artist Chloe Sinclair.',
+    defaultCustomization: {
+      height: 0.95,
+      build: 0.94,
+      skinTone: '#eab89a',
+      hairStyle: 'wavy_bob',
+      hairColor: '#9a3412',
+      topGarment: 'denim_jacket',
+      bottomGarment: 'denim_jeans',
+      clothingColor: '#2563eb',
+      secondaryColor: '#fef3c7',
+      accentColor: '#f472b6',
+      accessories: ['flower_crown', 'retro_round_shades', 'gold_hoops', 'crossbody_bag'],
+      outfitId: 'boho_festival',
+      bodyPresetId: 'petite',
+      facePresetId: 'round',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-ceo.glb#lifestyle-western',
+    name: 'Wyatt Callahan — Western Ranch & Country',
+    subtitle: 'Outdoor Ranching, Heritage & Heartfelt Wishes',
+    badge: 'Western Ranch',
+    category: 'lifestyle',
+    lifestyleGroup: 'outdoor_everyday',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-ceo.webp',
+    gender: 'male',
+    defaultVoice: 'Charon',
+    voiceStylePrompt: 'Speak slowly, warmly, and plainly with genuine country hospitality as rancher Wyatt Callahan.',
+    defaultCustomization: {
+      height: 1.06,
+      build: 1.12,
+      shoulderWidth: 1.14,
+      chestDepth: 1.1,
+      skinTone: '#d59e72',
+      hairColor: '#6b3416',
+      facialHairStyle: 'rugged_beard',
+      topGarment: 'flannel_shirt',
+      bottomGarment: 'western_chaps',
+      clothingColor: '#991b1b',
+      secondaryColor: '#78350f',
+      accentColor: '#d97706',
+      accessories: ['cowboy_hat', 'western_bandana', 'rugged_beard'],
+      outfitId: 'western_rancher',
+      bodyPresetId: 'broad',
+      facePresetId: 'square',
+    },
+  },
+  {
+    id: '/avatars/enterprise/business-male-ceo.glb#lifestyle-retiree',
+    name: 'Arthur Miller — Outdoorsman & Storyteller',
+    subtitle: 'Travel Diaries, Hobby Coaching & Family Milestones',
+    badge: 'Storyteller',
+    category: 'lifestyle',
+    lifestyleGroup: 'outdoor_everyday',
+    rigType: 'rocketbox',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-ceo.webp',
+    gender: 'male',
     defaultVoice: 'Algenib',
+    voiceStylePrompt: 'Speak warmly, humorously, and kindly like mentor and world traveler Arthur Miller.',
+    defaultCustomization: {
+      height: 1.0,
+      build: 1.06,
+      waistWidth: 1.08,
+      skinTone: '#f2c8ae',
+      hairColor: '#cbd5e1',
+      facialHairStyle: 'full_beard',
+      topGarment: 'flannel_shirt',
+      bottomGarment: 'denim_jeans',
+      clothingColor: '#b45309',
+      secondaryColor: '#1e293b',
+      accentColor: '#06b6d4',
+      accessories: ['bucket_hat', 'camera_neck', 'hiking_backpack', 'facial_full_beard'],
+      outfitId: 'travel_creator',
+      bodyPresetId: 'classic',
+      facePresetId: 'round',
+    },
   },
 ];
 
@@ -232,7 +925,7 @@ export const MAYA_PERSONAS = [
     id: 'maya',
     name: 'Maya',
     role: 'Executive AI Concierge',
-    description: 'Warm, perceptive 3D AI concierge for ecosystem navigation, stack design & growth.',
+    description: 'Warm, perceptive AI concierge for ecosystem navigation, stack design & growth.',
     defaultVoice: 'Aoede',
   },
   {
@@ -273,7 +966,7 @@ export const MAYA_PERSONAS = [
 ];
 
 export const MAYA_WORKFLOWS = [
-  { id: 'concierge', label: 'Concierge', hint: 'Navigate 3D worlds, stacks & sandboxes' },
+  { id: 'concierge', label: 'Concierge', hint: 'Navigate ecosystem worlds, stacks & sandboxes' },
   { id: 'planner', label: 'Planner', hint: 'Break goals into concrete milestones' },
   { id: 'council', label: '4-Voice Council', hint: 'Visionary, Realist, Contrarian & User Advocate' },
   { id: 'socratic', label: 'Socratic', hint: 'Challenge blind spots with precision questions' },
@@ -282,15 +975,96 @@ export const MAYA_WORKFLOWS = [
 ];
 
 export const MAYA_VOICES = [
-  { id: 'Aoede', label: 'Aoede', tone: 'Warm, expressive studio female (Default)' },
-  { id: 'Kore', label: 'Kore', tone: 'Crisp, confident executive female' },
-  { id: 'Leda', label: 'Leda', tone: 'Bright, welcoming conversational female' },
-  { id: 'Zephyr', label: 'Zephyr', tone: 'Polished, energetic modern voice' },
-  { id: 'Puck', label: 'Puck', tone: 'Upbeat, witty companion voice' },
-  { id: 'Charon', label: 'Charon', tone: 'Deep, authoritative strategist' },
-  { id: 'Algenib', label: 'Algenib', tone: 'Calm, articulate advisor' },
-  { id: 'Fenrir', label: 'Fenrir', tone: 'Resonant, composed baritone' },
+  // Female Studio Voices
+  { id: 'Aoede', label: 'Aoede', gender: 'female', tone: 'Breezy, warm studio female (Default)', pitchHint: 1.04, rateHint: 1.0, browserVoiceHints: ['samantha', 'ava', 'allison', 'google us english', 'jenny'] },
+  { id: 'Kore', label: 'Kore', gender: 'female', tone: 'Firm, crisp executive female', pitchHint: 0.98, rateHint: 0.99, browserVoiceHints: ['victoria', 'kate', 'serena', 'samantha'] },
+  { id: 'Leda', label: 'Leda', gender: 'female', tone: 'Youthful, bright conversational female', pitchHint: 1.08, rateHint: 1.03, browserVoiceHints: ['ava', 'samantha', 'karen', 'flo'] },
+  { id: 'Zephyr', label: 'Zephyr', gender: 'female', tone: 'Bright, agile modern female', pitchHint: 1.05, rateHint: 1.02, browserVoiceHints: ['moira', 'samantha', 'allison'] },
+  { id: 'Gacrux', label: 'Gacrux', gender: 'female', tone: 'Mature, poised leadership female', pitchHint: 0.95, rateHint: 0.96, browserVoiceHints: ['kate', 'karen', 'victoria', 'fiona'] },
+  { id: 'Sulafat', label: 'Sulafat', gender: 'female', tone: 'Warm, empathetic people-first female', pitchHint: 1.02, rateHint: 0.98, browserVoiceHints: ['ava', 'allison', 'tessa', 'samantha'] },
+  { id: 'Despina', label: 'Despina', gender: 'female', tone: 'Smooth, articulate research female', pitchHint: 1.01, rateHint: 0.99, browserVoiceHints: ['serena', 'karen', 'moira', 'samantha'] },
+  { id: 'Erinome', label: 'Erinome', gender: 'female', tone: 'Clear, analytical technical female', pitchHint: 0.99, rateHint: 1.01, browserVoiceHints: ['victoria', 'tessa', 'kate', 'allison'] },
+  { id: 'Autonoe', label: 'Autonoe', gender: 'female', tone: 'Bright, spirited futuristic female', pitchHint: 1.06, rateHint: 1.03, browserVoiceHints: ['karen', 'ava', 'samantha'] },
+  { id: 'Callirrhoe', label: 'Callirrhoe', gender: 'female', tone: 'Easy-going, melodic companion female', pitchHint: 1.07, rateHint: 1.01, browserVoiceHints: ['flo', 'samantha', 'ava'] },
+  { id: 'Laomedeia', label: 'Laomedeia', gender: 'female', tone: 'Upbeat, charismatic marketing female', pitchHint: 1.05, rateHint: 1.04, browserVoiceHints: ['allison', 'ava', 'samantha'] },
+  { id: 'Vindemiatrix', label: 'Vindemiatrix', gender: 'female', tone: 'Gentle, reassuring counselor female', pitchHint: 1.0, rateHint: 0.96, browserVoiceHints: ['tessa', 'moira', 'karen'] },
+  { id: 'Achernar', label: 'Achernar', gender: 'female', tone: 'Soft, serene mindfulness female', pitchHint: 1.03, rateHint: 0.95, browserVoiceHints: ['serena', 'fiona', 'samantha'] },
+
+  // Male Studio Voices
+  { id: 'Algenib', label: 'Algenib', gender: 'male', tone: 'Gravelly, seasoned senior male (CEO)', pitchHint: 0.86, rateHint: 0.94, browserVoiceHints: ['arthur', 'daniel', 'george', 'alex', 'fred'] },
+  { id: 'Charon', label: 'Charon', gender: 'male', tone: 'Deep, deliberative authority male', pitchHint: 0.89, rateHint: 0.96, browserVoiceHints: ['daniel', 'arthur', 'george', 'david'] },
+  { id: 'Orus', label: 'Orus', gender: 'male', tone: 'Firm, commanding executive male', pitchHint: 0.92, rateHint: 0.98, browserVoiceHints: ['alex', 'daniel', 'oliver', 'guy'] },
+  { id: 'Fenrir', label: 'Fenrir', gender: 'male', tone: 'Resonant, driven baritone male', pitchHint: 0.93, rateHint: 1.01, browserVoiceHints: ['oliver', 'fred', 'alex', 'david'] },
+  { id: 'Puck', label: 'Puck', gender: 'male', tone: 'Upbeat, energetic companion male', pitchHint: 1.02, rateHint: 1.04, browserVoiceHints: ['aaron', 'eddy', 'guy', 'alex'] },
+  { id: 'Sadaltager', label: 'Sadaltager', gender: 'male', tone: 'Knowledgeable, steady CFO male', pitchHint: 0.93, rateHint: 0.97, browserVoiceHints: ['daniel', 'alex', 'david', 'george'] },
+  { id: 'Rasalgethi', label: 'Rasalgethi', gender: 'male', tone: 'Informative, precise technical male', pitchHint: 0.96, rateHint: 1.0, browserVoiceHints: ['alex', 'aaron', 'daniel'] },
+  { id: 'Algieba', label: 'Algieba', gender: 'male', tone: 'Smooth, confident studio male', pitchHint: 0.95, rateHint: 0.99, browserVoiceHints: ['aaron', 'alex', 'daniel'] },
+  { id: 'Iapetus', label: 'Iapetus', gender: 'male', tone: 'Clear, brisk quantitative male', pitchHint: 0.97, rateHint: 1.02, browserVoiceHints: ['alex', 'oliver', 'david'] },
+  { id: 'Schedar', label: 'Schedar', gender: 'male', tone: 'Even, composed institutional male', pitchHint: 0.92, rateHint: 0.96, browserVoiceHints: ['george', 'daniel', 'arthur'] },
+  { id: 'Achird', label: 'Achird', gender: 'male', tone: 'Friendly, approachable male', pitchHint: 0.99, rateHint: 1.01, browserVoiceHints: ['aaron', 'alex', 'eddy'] },
+  { id: 'Umbriel', label: 'Umbriel', gender: 'male', tone: 'Easy-going, calm mentor male', pitchHint: 0.94, rateHint: 0.97, browserVoiceHints: ['oliver', 'alex', 'daniel'] },
+  { id: 'Enceladus', label: 'Enceladus', gender: 'male', tone: 'Reflective, subtle male', pitchHint: 0.95, rateHint: 0.96, browserVoiceHints: ['daniel', 'oliver', 'alex'] },
+  { id: 'Zubenelgenubi', label: 'Zubenelgenubi', gender: 'male', tone: 'Casual, sharp streetwear male', pitchHint: 0.98, rateHint: 1.03, browserVoiceHints: ['eddy', 'aaron', 'alex'] },
 ];
+
+export function resolveVoiceForAvatar(preset, currentVoiceName) {
+  const fallback = preset?.defaultVoice || (preset?.gender === 'male' ? 'Charon' : 'Aoede');
+  if (!currentVoiceName) return fallback;
+  const spec = MAYA_VOICES.find((v) => v.id === currentVoiceName);
+  if (!spec) return fallback;
+  if (preset?.gender && preset.gender !== 'neutral' && spec.gender !== preset.gender) {
+    return fallback;
+  }
+  return spec.id;
+}
+
+const KNOWN_MALE_BROWSER_RX =
+  /\b(daniel|david|alex|aaron|arthur|george|oliver|fred|guy|james|eddy|matthew|stephen|ralph|albert|reed|rocko|male)\b/i;
+const KNOWN_FEMALE_BROWSER_RX =
+  /\b(samantha|victoria|karen|moira|fiona|jenny|catherine|tessa|ava|allison|serena|kate|flo|aria|sara|zira|sandy|shelley|female)\b/i;
+
+export function pickBrowserSpeechVoice(allVoices, { gender, voiceName, lang = 'en-US', baseRate = 1.0 } = {}) {
+  const spec = MAYA_VOICES.find((v) => v.id === voiceName);
+  const targetGender =
+    gender === 'male' || gender === 'female' ? gender : spec?.gender || 'female';
+
+  const voices = Array.isArray(allVoices) ? allVoices : [];
+  const requestedLang = String(lang || 'en-US');
+  const langPrefix = requestedLang.split('-')[0].toLowerCase();
+
+  const langPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith(langPrefix));
+  const englishPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('en'));
+  const pool = langPool.length > 0 ? langPool : englishPool.length > 0 ? englishPool : voices;
+
+  const sameGenderPool = pool.filter((v) =>
+    targetGender === 'male'
+      ? KNOWN_MALE_BROWSER_RX.test(v.name) && !KNOWN_FEMALE_BROWSER_RX.test(v.name)
+      : KNOWN_FEMALE_BROWSER_RX.test(v.name) && !KNOWN_MALE_BROWSER_RX.test(v.name)
+  );
+  const searchPool = sameGenderPool.length > 0 ? sameGenderPool : pool;
+
+  let chosen = null;
+  if (spec?.browserVoiceHints?.length) {
+    for (const hint of spec.browserVoiceHints) {
+      const hit = searchPool.find((v) => v.name.toLowerCase().includes(hint));
+      if (hit) {
+        chosen = hit;
+        break;
+      }
+    }
+  }
+  if (!chosen && searchPool.length > 0) {
+    chosen =
+      searchPool.find((v) => /natural|neural|google|enhanced|premium/i.test(v.name)) || searchPool[0];
+  }
+
+  let pitch = spec?.pitchHint ?? (targetGender === 'male' ? 0.92 : 1.03);
+  if (chosen && sameGenderPool.length === 0) {
+    pitch = targetGender === 'male' ? Math.min(pitch, 0.85) : Math.max(pitch, 1.06);
+  }
+  const rate = Math.max(0.75, Math.min(1.35, (baseRate || 1.0) * (spec?.rateHint ?? 1.0)));
+  return { voice: chosen, pitch, rate, lang: chosen?.lang || requestedLang };
+}
 
 export const RESPONSE_STYLES = [
   { id: 'balanced', label: 'Balanced' },
@@ -304,18 +1078,18 @@ export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en-US', label: 'English (US)', nativeName: 'English', recommendedVoice: 'Aoede' },
-  { code: 'es-ES', label: 'Español (Spanish)', nativeName: 'Español', recommendedVoice: 'Algenib' },
-  { code: 'fr-FR', label: 'Français (French)', nativeName: 'Français', recommendedVoice: 'Algenib' },
-  { code: 'ja-JP', label: '日本語 (Japanese)', nativeName: '日本語', recommendedVoice: 'Algenib' },
-  { code: 'de-DE', label: 'Deutsch (German)', nativeName: 'Deutsch', recommendedVoice: 'Puck' },
-  { code: 'zh-CN', label: '中文 (Mandarin)', nativeName: '中文', recommendedVoice: 'Algenib' },
-  { code: 'it-IT', label: 'Italiano (Italian)', nativeName: 'Italiano', recommendedVoice: 'Algenib' },
-  { code: 'pt-BR', label: 'Português (Portuguese)', nativeName: 'Português', recommendedVoice: 'Puck' },
-  { code: 'ar-AE', label: 'العربية (Arabic)', nativeName: 'العربية', recommendedVoice: 'Fenrir' },
-  { code: 'ko-KR', label: '한국어 (Korean)', nativeName: '한국어', recommendedVoice: 'Algenib' },
-  { code: 'hi-IN', label: 'हिन्दी (Hindi)', nativeName: 'हिन्दी', recommendedVoice: 'Algenib' },
-  { code: 'vi-VN', label: 'Tiếng Việt (Vietnamese)', nativeName: 'Tiếng Việt', recommendedVoice: 'Algenib' },
-  { code: 'ru-RU', label: 'Русский (Russian)', nativeName: 'Русский', recommendedVoice: 'Fenrir' },
+  { code: 'es-ES', label: 'Español (Spanish)', nativeName: 'Español', recommendedVoice: 'Aoede' },
+  { code: 'fr-FR', label: 'Français (French)', nativeName: 'Français', recommendedVoice: 'Despina' },
+  { code: 'ja-JP', label: '日本語 (Japanese)', nativeName: '日本語', recommendedVoice: 'Callirrhoe' },
+  { code: 'de-DE', label: 'Deutsch (German)', nativeName: 'Deutsch', recommendedVoice: 'Erinome' },
+  { code: 'zh-CN', label: '中文 (Mandarin)', nativeName: '中文', recommendedVoice: 'Despina' },
+  { code: 'it-IT', label: 'Italiano (Italian)', nativeName: 'Italiano', recommendedVoice: 'Aoede' },
+  { code: 'pt-BR', label: 'Português (Portuguese)', nativeName: 'Português', recommendedVoice: 'Leda' },
+  { code: 'ar-AE', label: 'العربية (Arabic)', nativeName: 'العربية', recommendedVoice: 'Sulafat' },
+  { code: 'ko-KR', label: '한국어 (Korean)', nativeName: '한국어', recommendedVoice: 'Kore' },
+  { code: 'hi-IN', label: 'हिन्दी (Hindi)', nativeName: 'हिन्दी', recommendedVoice: 'Sulafat' },
+  { code: 'vi-VN', label: 'Tiếng Việt (Vietnamese)', nativeName: 'Tiếng Việt', recommendedVoice: 'Despina' },
+  { code: 'ru-RU', label: 'Русский (Russian)', nativeName: 'Русский', recommendedVoice: 'Erinome' },
 ];
 
 const AVATAR_STORAGE_KEY = 'sentaient_maya_avatar_v1';
@@ -638,8 +1412,8 @@ export const DEFAULT_KNOWLEDGE_BASE = [
     category: 'Company',
     enabled: true,
     content:
-      'sentAIent (pronounced "sentient", website sentAIent.com) is an AI Venture Lab and 3D platform uniting Sphinx (Real Estate & Geospatial Intelligence), Contango (Algorithmic Quant Trading), Liquid (Autonomous GAAP & Tax), Legal Eagle (Contract Audits), Matrix (Production Code), LightSpeed (Zero-Trust Edge), Pyramid, Autopilot, MindWave, Elevate, Icebreaker, Interstellar, and Maya. Never mention CloveH2O.',
-    updatedAt: '2026-12-04T00:00:00.000Z',
+      'sentAIent (pronounced "sentient", website sentAIent.com) is an Autonomous AI App Ecosystem uniting Sphinx (Real Estate & Geospatial Intelligence), Contango (Algorithmic Quant Trading), Liquid (Autonomous GAAP & Tax), Legal Eagle (Contract Audits), Matrix (Production Code), LightSpeed (Zero-Trust Edge), Pyramid, Autopilot, MindWave, Elevate, Icebreaker, Interstellar, and Maya. Never describe sentAIent as a 3D company or mention 3D execution. Never mention CloveH2O.',
+    updatedAt: '2026-12-08T00:00:00.000Z',
   },
   {
     id: 'kb_sentaient_stacks',
@@ -661,7 +1435,24 @@ export function loadKnowledgeBase() {
       return [...DEFAULT_KNOWLEDGE_BASE];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...DEFAULT_KNOWLEDGE_BASE];
+    if (!Array.isArray(parsed)) return [...DEFAULT_KNOWLEDGE_BASE];
+    // Refresh legacy cached overview entry that described sentAIent as a "3D platform"
+    let migrated = false;
+    const next = parsed.map((entry) => {
+      if (
+        entry?.id === 'kb_sentaient_overview' &&
+        typeof entry.content === 'string' &&
+        /\b3d platform\b/i.test(entry.content)
+      ) {
+        migrated = true;
+        return { ...DEFAULT_KNOWLEDGE_BASE[0] };
+      }
+      return entry;
+    });
+    if (migrated) {
+      window.localStorage.setItem(KB_STORAGE_KEY, JSON.stringify(next));
+    }
+    return next;
   } catch {
     return [...DEFAULT_KNOWLEDGE_BASE];
   }
@@ -739,6 +1530,30 @@ export const DEFAULT_PRONUNCIATIONS = [
     enabled: true,
   },
   {
+    id: 'pron_sentaient_ai',
+    term: 'sentAIent.ai',
+    spoken: 'sentient dot A I',
+    category: 'Company',
+    notes: 'AI domain pronunciation',
+    enabled: true,
+  },
+  {
+    id: 'pron_sentaient_hyphen',
+    term: 'sent-AI-ent',
+    spoken: 'sentient',
+    category: 'Company',
+    notes: 'Hyphenated brand pronunciation',
+    enabled: true,
+  },
+  {
+    id: 'pron_sentaient_spaced',
+    term: 'sent AI ent',
+    spoken: 'sentient',
+    category: 'Company',
+    notes: 'Spaced brand pronunciation',
+    enabled: true,
+  },
+  {
     id: 'pron_sentaient',
     term: 'sentAIent',
     spoken: 'sentient',
@@ -796,6 +1611,43 @@ export const DEFAULT_PRONUNCIATIONS = [
   },
 ];
 
+export function extractPronunciationsFromKnowledgeBase(kbEntries) {
+  if (!Array.isArray(kbEntries)) return [];
+  const extracted = [];
+  const seen = new Set();
+
+  const addRule = (rawTerm, rawSpoken) => {
+    const term = String(rawTerm || '').trim();
+    const spoken = String(rawSpoken || '').trim().replace(/\s+/g, ' ');
+    if (!term || !spoken || term.length > 48 || spoken.length > 64) return;
+    if (term.toLowerCase() === spoken.toLowerCase()) return;
+    const key = term.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    extracted.push({ term, spoken, enabled: true, source: 'kb' });
+  };
+
+  for (const entry of kbEntries) {
+    if (!entry || entry.enabled === false || typeof entry.content !== 'string') continue;
+    const content = entry.content;
+
+    const parenPattern =
+      /([A-Za-z0-9][A-Za-z0-9._-]{1,40})\s*\(\s*pronounced\s+["'“”]?([^"'“”),;]{2,60}?)["'“”]?\s*(?:[,;][^)]*)?\)/gi;
+    let m;
+    while ((m = parenPattern.exec(content)) !== null) {
+      addRule(m[1], m[2]);
+    }
+
+    const isPattern =
+      /([A-Za-z0-9][A-Za-z0-9._-]{1,40})\s+is\s+pronounced\s+["'“”]?([A-Za-z0-9][A-Za-z0-9\s'-]{1,50}?)["'“”]?(?=[.,;!?\n]|$)/gi;
+    while ((m = isPattern.exec(content)) !== null) {
+      addRule(m[1], m[2]);
+    }
+  }
+
+  return extracted;
+}
+
 export function loadPronunciations() {
   if (typeof window === 'undefined') return [...DEFAULT_PRONUNCIATIONS];
   try {
@@ -805,7 +1657,18 @@ export function loadPronunciations() {
       return [...DEFAULT_PRONUNCIATIONS];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [...DEFAULT_PRONUNCIATIONS];
+    if (!Array.isArray(parsed)) return [...DEFAULT_PRONUNCIATIONS];
+    // Backfill any newly added default pronunciation rules without overriding user edits/toggles
+    const existingTerms = new Set(parsed.map((r) => String(r?.term || '').trim().toLowerCase()).filter(Boolean));
+    const missingDefaults = DEFAULT_PRONUNCIATIONS.filter(
+      (def) => !existingTerms.has(def.term.toLowerCase())
+    );
+    if (missingDefaults.length > 0) {
+      const merged = [...parsed, ...missingDefaults];
+      window.localStorage.setItem(PRONUNCIATION_STORAGE_KEY, JSON.stringify(merged));
+      return merged;
+    }
+    return parsed;
   } catch {
     return [...DEFAULT_PRONUNCIATIONS];
   }
@@ -872,10 +1735,32 @@ function escapeRegExp(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function applyPronunciationRules(text, customRules) {
+export function applyPronunciationRules(text, customRules, knowledgeBaseEntries) {
   let out = String(text || '');
+  const mergedMap = new Map();
+
+  for (const r of DEFAULT_PRONUNCIATIONS) {
+    if (r?.term) mergedMap.set(r.term.toLowerCase(), r);
+  }
+
+  const kbEntries = Array.isArray(knowledgeBaseEntries) ? knowledgeBaseEntries : loadKnowledgeBase();
+  for (const kbRule of extractPronunciationsFromKnowledgeBase(kbEntries)) {
+    mergedMap.set(kbRule.term.toLowerCase(), kbRule);
+  }
+
   const list = Array.isArray(customRules) ? customRules : loadPronunciations();
-  const ordered = list
+  for (const r of list) {
+    if (!r || !r.term) continue;
+    const key = String(r.term).trim().toLowerCase();
+    if (!key) continue;
+    if (r.enabled === false) {
+      mergedMap.delete(key);
+    } else {
+      mergedMap.set(key, r);
+    }
+  }
+
+  const ordered = Array.from(mergedMap.values())
     .filter((r) => r && r.enabled !== false && String(r.term || '').trim() && String(r.spoken || '').trim())
     .sort((a, b) => String(b.term).length - String(a.term).length);
 
@@ -990,7 +1875,7 @@ export function reconcileMayaActions({ reply = '', userMessage = '', history = [
   }
 
   if (/\b(guided tour|auto[- ]?tour|3d tour|universe tour)\b/i.test(intentText)) {
-    pushAuto({ type: 'tour', tourAction: 'start', label: 'Start Guided 3D Tour' });
+    pushAuto({ type: 'tour', tourAction: 'start', label: 'Start Guided Tour' });
     return next;
   }
 
@@ -1005,7 +1890,7 @@ export function reconcileMayaActions({ reply = '', userMessage = '', history = [
         return next;
       }
       if (/\b(guided tour|auto[- ]?tour|3d tour|universe tour)\b/i.test(prevText)) {
-        pushAuto({ type: 'tour', tourAction: 'start', label: 'Start Guided 3D Tour' });
+        pushAuto({ type: 'tour', tourAction: 'start', label: 'Start Guided Tour' });
         return next;
       }
       if (/\b(home hub|return to (?:the )?hub|back to (?:the )?hub)\b/i.test(prevText)) {
@@ -1081,11 +1966,11 @@ export function buildOfflineMayaReply(rawInput, history = [], options = null) {
     return {
       ok: true,
       mode: 'offline_fallback',
-      reply: `Starting the guided 3D tour across sentAIent's universe now.`,
-      spokenText: `Starting the guided 3D tour across sentAIent now.`,
+      reply: `Starting the guided tour across sentAIent's ecosystem now.`,
+      spokenText: `Starting the guided tour across sentAIent now.`,
       emotion: 'happy',
       gesture: 'nod',
-      actions: [{ label: 'Start Guided 3D Tour', type: 'tour', tourAction: 'start', autoExecute: true }],
+      actions: [{ label: 'Start Guided Tour', type: 'tour', tourAction: 'start', autoExecute: true }],
       memoryUpdates: [],
     };
   }
@@ -1175,7 +2060,7 @@ export function buildOfflineMayaReply(rawInput, history = [], options = null) {
       ok: true,
       mode: 'offline_fallback',
       reply: wantsFly
-        ? `Taking you into ${matchedApp.name}'s 3D world now.`
+        ? `Taking you into ${matchedApp.name}'s interactive world now.`
         : wantsSandbox
         ? `Opening the live ${matchedApp.name} sandbox now.`
         : `${matchedApp.name} (${matchedApp.category}): ${matchedApp.tagline}. Connected bridges: ${matchedApp.bridges.join(', ')}.`,
@@ -1270,7 +2155,7 @@ export function buildOfflineMayaReply(rawInput, history = [], options = null) {
   return {
     ok: true,
     mode: 'offline_fallback',
-    reply: `I can guide you across our 14 active platforms, fly you directly to any 3D world, launch interactive sandboxes, or design your role stack.`,
+    reply: `I can guide you across our 14 active platforms, take you directly to any app world, launch interactive sandboxes, or design your role stack.`,
     spokenText: `Ask me about any sentAIent platform, or say take me to Sphinx, Contango, or Legal Eagle.`,
     emotion: 'neutral',
     gesture: 'idle',
@@ -1433,17 +2318,18 @@ export function captureVisionFrame(videoEl, maxWidth = 640) {
 function splitIntoSpeechChunks(text) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
-  // Keep typical concierge replies (<= 320 chars) in a single Gemini TTS request
-  // for consistent natural human prosody and lower rate-limit contention.
-  if (clean.length <= 320) return [clean];
+  // Short clips stay in 1 request; longer scripts split first short sentence (~150 chars) for sub-second first audio
+  if (clean.length <= 140) return [clean];
 
   const sentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+  if (sentences.length <= 1 && clean.length <= 320) return [clean];
+
   const chunks = [];
   let buf = '';
   for (const s of sentences) {
     const trimmed = s.trim();
     if (!trimmed) continue;
-    const maxLen = chunks.length === 0 ? 280 : 380;
+    const maxLen = chunks.length === 0 ? 150 : 320;
     if ((buf + ' ' + trimmed).trim().length > maxLen && buf) {
       chunks.push(buf.trim());
       buf = trimmed;
@@ -1459,7 +2345,9 @@ export class MayaVoicePlayer {
   constructor() {
     this.audioCtx = null;
     this.analyser = null;
+    this.recordDest = null;
     this.currentSource = null;
+    this.currentUtterance = null;
     this.cache = new Map();
     this.activeRequestId = 0;
     this.activeControllers = new Set();
@@ -1476,6 +2364,14 @@ export class MayaVoicePlayer {
       this.analyser.fftSize = 512;
       this.analyser.smoothingTimeConstant = 0.72;
       this.analyser.connect(this.audioCtx.destination);
+      if (typeof this.audioCtx.createMediaStreamDestination === 'function') {
+        try {
+          this.recordDest = this.audioCtx.createMediaStreamDestination();
+          this.analyser.connect(this.recordDest);
+        } catch {
+          this.recordDest = null;
+        }
+      }
     }
     if (this.audioCtx.state === 'suspended' && !this.isPlaybackPaused) {
       this.audioCtx.resume().catch(() => {});
@@ -1483,8 +2379,13 @@ export class MayaVoicePlayer {
     return this.audioCtx;
   }
 
+  getRecordingAudioStream() {
+    return this.recordDest?.stream || null;
+  }
+
   async pausePlayback() {
     this.isPlaybackPaused = true;
+    sharedLipSyncController.pause();
     if (this.audioCtx && this.audioCtx.state === 'running' && typeof this.audioCtx.suspend === 'function') {
       await this.audioCtx.suspend().catch(() => {});
     }
@@ -1500,6 +2401,7 @@ export class MayaVoicePlayer {
 
   async resumePlayback() {
     this.isPlaybackPaused = false;
+    sharedLipSyncController.resume();
     if (this.audioCtx && this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
       await this.audioCtx.resume().catch(() => {});
     }
@@ -1523,6 +2425,8 @@ export class MayaVoicePlayer {
   stop() {
     this.activeRequestId += 1;
     this.isPlaybackPaused = false;
+    this.currentUtterance = null;
+    sharedLipSyncController.stop();
     for (const ctrl of this.activeControllers) {
       try {
         ctrl.abort('cancelled');
@@ -1555,10 +2459,14 @@ export class MayaVoicePlayer {
     text,
     voiceName,
     pronunciations,
-    { timeoutMs = 30000, requestId = null, maxRetries = 1 } = {}
+    { timeoutMs = 30000, requestId = null, maxRetries = 1, voiceStylePrompt = '', knowledgeBase = null } = {}
   ) {
-    const pronounced = applyPronunciationRules(text, pronunciations);
-    const cacheKey = `${voiceName}:${pronounced}`;
+    const activeKb = Array.isArray(knowledgeBase) ? knowledgeBase : loadKnowledgeBase();
+    const compactKb = activeKb
+      .filter((k) => k && k.enabled !== false && typeof k.content === 'string')
+      .map((k) => ({ id: k.id, content: k.content.slice(0, 600), enabled: true }));
+    const pronounced = applyPronunciationRules(text, pronunciations, activeKb);
+    const cacheKey = `${voiceName}:${voiceStylePrompt || ''}:${pronounced}`;
     let dataUri = this.cache.get(cacheKey);
 
     if (!dataUri) {
@@ -1583,7 +2491,13 @@ export class MayaVoicePlayer {
           res = await fetch('/api/maya-speech', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, voiceName, pronunciations }),
+            body: JSON.stringify({
+              text: pronounced,
+              voiceName,
+              voiceStylePrompt,
+              pronunciations,
+              knowledgeBase: compactKb,
+            }),
             signal: controller.signal,
           });
         } catch (err) {
@@ -1622,8 +2536,10 @@ export class MayaVoicePlayer {
           break;
         }
 
-        const retryable = Boolean(json?.retryable) || res.status === 429 || res.status >= 500;
+        const isQuota = Boolean(json?.quotaExceeded) || res.status === 429 || /quota|rate[- ]?limit/i.test(String(json?.error || ''));
+        const retryable = !isQuota && (Boolean(json?.retryable) || res.status >= 500);
         lastErr = new Error(json?.error || json?.mode || `Gemini TTS HTTP ${res.status}`);
+        lastErr.quotaExceeded = isQuota;
         if (retryable && attempt < maxRetries) {
           await new Promise((r) => setTimeout(r, 450));
           continue;
@@ -1659,11 +2575,12 @@ export class MayaVoicePlayer {
         ok: false,
         cancelled: false,
         buf: null,
+        quotaExceeded: Boolean(err?.quotaExceeded),
         error: err?.message || 'Gemini TTS unavailable',
       }));
   }
 
-  playBuffer(audioBuffer, requestId) {
+  playBuffer(audioBuffer, requestId, spokenText = '') {
     return new Promise((resolve) => {
       if (requestId !== this.activeRequestId) {
         resolve('cancelled');
@@ -1674,9 +2591,13 @@ export class MayaVoicePlayer {
       source.buffer = audioBuffer;
       source.connect(this.analyser);
       this.currentSource = source;
+      if (spokenText) {
+        sharedLipSyncController.startAudioClip(spokenText, audioBuffer.duration);
+      }
       source.onended = () => {
         if (this.currentSource === source) {
           this.currentSource = null;
+          sharedLipSyncController.stop();
         }
         resolve(requestId === this.activeRequestId ? 'done' : 'cancelled');
       };
@@ -1684,39 +2605,196 @@ export class MayaVoicePlayer {
     });
   }
 
-  speakWithBrowserFallback(text, pronunciations, { onStart, onEnd, onError }) {
+  async speakWithBrowserFallback(
+    text,
+    pronunciations,
+    {
+      voiceName,
+      gender,
+      lang = 'en-US',
+      knowledgeBase = null,
+      requestId = null,
+      quotaExceeded = false,
+      onStart,
+      onEnd,
+      onError,
+    }
+  ) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       onError?.('Speech synthesis unavailable');
       onEnd?.();
       return { voiceSource: 'none' };
     }
-    window.speechSynthesis.cancel();
-    const spoken = applyPronunciationRules(text, pronunciations);
+    try {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.resume?.();
+    } catch {
+      // ignore reset errors
+    }
+
+    let voices = [];
+    try {
+      voices = window.speechSynthesis.getVoices() || [];
+      if (voices.length === 0 && typeof window.speechSynthesis.addEventListener === 'function') {
+        await new Promise((resolve) => {
+          const done = () => {
+            try {
+              window.speechSynthesis.removeEventListener('voiceschanged', done);
+            } catch {
+              // ignore
+            }
+            resolve();
+          };
+          window.speechSynthesis.addEventListener('voiceschanged', done);
+          setTimeout(done, 250);
+        });
+        voices = window.speechSynthesis.getVoices() || [];
+      }
+    } catch {
+      voices = [];
+    }
+
+    if (requestId != null && requestId !== this.activeRequestId) {
+      return { voiceSource: 'cancelled' };
+    }
+
+    const spoken = cleanTextForLipSync(applyPronunciationRules(text, pronunciations, knowledgeBase));
+    if (!spoken) {
+      onEnd?.();
+      return { voiceSource: 'none' };
+    }
+
     const utterance = new SpeechSynthesisUtterance(spoken);
-    utterance.rate = 1.02;
-    utterance.pitch = 1.04;
-    const voices = window.speechSynthesis.getVoices();
-    const pick =
-      voices.find(
-        (v) =>
-          v.lang.startsWith('en') &&
-          (v.name.includes('Natural') || v.name.includes('Samantha') || v.name.includes('Google'))
-      ) || voices[0];
-    if (pick) utterance.voice = pick;
-    utterance.onstart = () => onStart?.({ voiceSource: 'browser', analyser: null });
-    utterance.onend = () => onEnd?.();
-    utterance.onerror = () => onEnd?.();
-    window.speechSynthesis.speak(utterance);
-    return { voiceSource: 'browser' };
+    const picked = pickBrowserSpeechVoice(voices, { gender, voiceName, lang });
+    if (picked.voice) utterance.voice = picked.voice;
+    utterance.pitch = picked.pitch;
+    utterance.rate = picked.rate;
+    utterance.lang = picked.lang;
+    this.currentUtterance = utterance;
+
+    return await new Promise((resolve) => {
+      let settled = false;
+      let started = false;
+      let startedAtMs = 0;
+      let simulatedPlayback = false;
+      let startWatchdog = null;
+      let endWatchdog = null;
+      const estDurSec = Math.max(1.5, Math.min(18, spoken.length / (14.0 * (picked.rate || 1.0))));
+      const estMs = Math.round(estDurSec * 1000);
+
+      const finish = (cancelled = false) => {
+        if (settled) return;
+        settled = true;
+        if (startWatchdog) clearTimeout(startWatchdog);
+        if (endWatchdog) clearTimeout(endWatchdog);
+        if (this.currentUtterance === utterance) {
+          this.currentUtterance = null;
+        }
+        sharedLipSyncController.stop();
+        if (!cancelled) onEnd?.();
+        resolve({
+          voiceSource: cancelled ? 'cancelled' : 'browser',
+          quotaExceeded: Boolean(quotaExceeded),
+        });
+      };
+
+      const triggerStarted = (isSimulated = false) => {
+        if (started || settled) return;
+        started = true;
+        startedAtMs = performance.now();
+        simulatedPlayback = isSimulated;
+        if (startWatchdog) {
+          clearTimeout(startWatchdog);
+          startWatchdog = null;
+        }
+        sharedLipSyncController.startBrowserUtterance(spoken, picked.rate);
+        onStart?.({
+          voiceSource: 'browser',
+          analyser: null,
+          quotaExceeded: Boolean(quotaExceeded),
+        });
+        endWatchdog = window.setTimeout(() => finish(false), isSimulated ? estMs : estMs + 1500);
+      };
+
+      utterance.onstart = () => {
+        if (requestId != null && requestId !== this.activeRequestId) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // ignore
+          }
+          finish(true);
+          return;
+        }
+        triggerStarted(false);
+      };
+      utterance.onboundary = (ev) => {
+        if (typeof ev?.charIndex === 'number') {
+          sharedLipSyncController.notifyBrowserBoundary(ev.charIndex);
+        }
+      };
+      utterance.onend = () => {
+        if (requestId != null && requestId !== this.activeRequestId) {
+          finish(true);
+          return;
+        }
+        if (!started && !settled) {
+          triggerStarted(true);
+          return;
+        }
+        if (simulatedPlayback || performance.now() - startedAtMs < Math.min(800, estMs * 0.4)) {
+          return;
+        }
+        finish(false);
+      };
+      utterance.onerror = () => {
+        if (requestId != null && requestId !== this.activeRequestId) {
+          finish(true);
+          return;
+        }
+        if (!started && !settled) {
+          // Headless or muted browsers without OS speech fire onerror immediately; drive timed lip-sync/recording cleanly
+          triggerStarted(true);
+          return;
+        }
+        if (simulatedPlayback || performance.now() - startedAtMs < 500) {
+          return;
+        }
+        finish(false);
+      };
+
+      window.setTimeout(() => {
+        if (requestId != null && requestId !== this.activeRequestId) {
+          finish(true);
+          return;
+        }
+        try {
+          window.speechSynthesis.resume?.();
+          window.speechSynthesis.speak(utterance);
+          // Safety net for headless or audio-muted environments where SpeechSynthesis onstart never fires
+          startWatchdog = window.setTimeout(() => {
+            if (!started && !settled) triggerStarted(true);
+          }, 420);
+        } catch {
+          finish(false);
+        }
+      }, 25);
+    });
   }
 
   async speak(
     text,
     {
       voiceName = 'Aoede',
+      voiceStylePrompt = '',
+      gender = 'female',
+      lang = 'en-US',
       pronunciations,
-      allowBrowserFallback = false,
+      knowledgeBase = null,
+      allowBrowserFallback = true,
       forceStudio = false,
+      fastStart = false,
+      preferInstantVoice = false,
       onStatus,
       onStart,
       onEnd,
@@ -1725,6 +2803,7 @@ export class MayaVoicePlayer {
     } = {}
   ) {
     const activeRules = Array.isArray(pronunciations) ? pronunciations : loadPronunciations();
+    const activeKb = Array.isArray(knowledgeBase) ? knowledgeBase : loadKnowledgeBase();
     const clean = String(text || '').trim();
     if (!clean) {
       onEnd?.();
@@ -1733,14 +2812,32 @@ export class MayaVoicePlayer {
 
     this.stop();
     const requestId = this.activeRequestId;
+
+    if (preferInstantVoice && allowBrowserFallback) {
+      return await this.speakWithBrowserFallback(clean, activeRules, {
+        voiceName,
+        gender,
+        lang,
+        knowledgeBase: activeKb,
+        requestId,
+        quotaExceeded: false,
+        onStart,
+        onEnd,
+        onError,
+      });
+    }
+
     const chunks = splitIntoSpeechChunks(clean);
-    const timeoutMs = forceStudio ? 35000 : 30000;
+    const timeoutMs = fastStart ? 2600 : forceStudio ? 12000 : 9000;
+    const maxRetries = fastStart || allowBrowserFallback ? 0 : 1;
 
     onStatus?.('synthesizing');
     const firstRes = await this.safeFetchChunk(chunks[0], voiceName, activeRules, {
       timeoutMs,
       requestId,
-      maxRetries: 1,
+      maxRetries,
+      voiceStylePrompt,
+      knowledgeBase: activeKb,
     });
 
     if (requestId !== this.activeRequestId || firstRes.cancelled) {
@@ -1748,12 +2845,26 @@ export class MayaVoicePlayer {
     }
 
     if (!firstRes.ok || !firstRes.buf) {
-      if (allowBrowserFallback) {
-        return this.speakWithBrowserFallback(clean, activeRules, { onStart, onEnd, onError });
+      if (allowBrowserFallback || fastStart) {
+        return await this.speakWithBrowserFallback(clean, activeRules, {
+          voiceName,
+          gender,
+          lang,
+          knowledgeBase: activeKb,
+          requestId,
+          quotaExceeded: firstRes.quotaExceeded,
+          onStart,
+          onEnd,
+          onError,
+        });
       }
       onError?.(firstRes.error || 'Gemini Neural Voice unavailable');
       onEnd?.();
-      return { voiceSource: 'unavailable', error: firstRes.error };
+      return {
+        voiceSource: 'unavailable',
+        error: firstRes.error,
+        quotaExceeded: Boolean(firstRes.quotaExceeded),
+      };
     }
 
     onAnalyser?.(this.analyser);
@@ -1762,10 +2873,20 @@ export class MayaVoicePlayer {
     // Prefetch at most 1 next chunk ahead while current chunk plays
     let nextPromise =
       chunks.length > 1
-        ? this.safeFetchChunk(chunks[1], voiceName, activeRules, { timeoutMs, requestId, maxRetries: 1 })
+        ? this.safeFetchChunk(chunks[1], voiceName, activeRules, {
+            timeoutMs,
+            requestId,
+            maxRetries: 1,
+            voiceStylePrompt,
+            knowledgeBase: activeKb,
+          })
         : null;
 
-    const status0 = await this.playBuffer(firstRes.buf, requestId);
+    const status0 = await this.playBuffer(
+      firstRes.buf,
+      requestId,
+      applyPronunciationRules(chunks[0], activeRules, activeKb)
+    );
     if (status0 === 'cancelled' || requestId !== this.activeRequestId) {
       return { voiceSource: 'cancelled' };
     }
@@ -1790,10 +2911,16 @@ export class MayaVoicePlayer {
               timeoutMs,
               requestId,
               maxRetries: 1,
+              voiceStylePrompt,
+              knowledgeBase: activeKb,
             })
           : null;
 
-      const st = await this.playBuffer(chunkRes.buf, requestId);
+      const st = await this.playBuffer(
+        chunkRes.buf,
+        requestId,
+        applyPronunciationRules(chunks[i], activeRules, activeKb)
+      );
       if (st === 'cancelled' || requestId !== this.activeRequestId) {
         return { voiceSource: 'cancelled' };
       }
@@ -1911,16 +3038,16 @@ export const APP_FEATURE_BRIEFINGS = {
   interstellar: {
     id: 'interstellar',
     name: 'Interstellar',
-    shortLabel: '3D Strategy (Interstellar)',
+    shortLabel: 'Fleet Strategy (Interstellar)',
     summary:
-      'Interstellar is our 3D Spatial Strategy and Autonomous Fleet Simulation experience. Command multi-system fleets, allocate orbital resources, and test multi-agent tactical coordination in a real-time WebGL galactic sandbox.',
+      'Interstellar is our Spatial Strategy and Autonomous Fleet Simulation experience. Command multi-system fleets, allocate orbital resources, and test multi-agent tactical coordination in a real-time galactic sandbox.',
   },
   maya: {
     id: 'maya',
     name: 'Maya',
-    shortLabel: '4D Concierge (Maya)',
+    shortLabel: 'AI Concierge (Maya)',
     summary:
-      "Maya is sentAIent's flagship 3D/4D Expressive AI Concierge and Companion. Combining Gemini multimodal reasoning, neural voices, custom knowledge bases, and pronunciation control, Maya guides visitors, coaches teams, and connects every app in your ecosystem.",
+      "Maya is sentAIent's flagship Expressive AI Concierge and Companion. Combining Gemini multimodal reasoning, neural voices, custom knowledge bases, and pronunciation control, Maya guides visitors, coaches teams, and connects every app in your ecosystem.",
   },
 };
 
@@ -1942,7 +3069,7 @@ export function getAppFeatureBriefing(appIdOrName) {
   const spokenText = entry.summary;
 
   const actions = [
-    { label: `Fly to ${app.name} 3D World`, type: 'fly', appId: app.id },
+    { label: `Explore ${app.name} World`, type: 'fly', appId: app.id },
     { label: `Try ${app.name} Live Sandbox`, type: 'sandbox', appId: app.id },
   ];
   if (app.appUrl) {

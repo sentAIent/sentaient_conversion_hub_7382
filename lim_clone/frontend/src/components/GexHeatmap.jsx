@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-const GexHeatmap = () => {
-  const [symbol, setSymbol] = useState('SPY');
+const GexHeatmap = ({ symbol: propSymbol }) => {
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
 
   const fetchGex = async (sym) => {
     setLoading(true);

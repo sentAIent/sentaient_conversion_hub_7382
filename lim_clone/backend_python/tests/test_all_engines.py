@@ -271,6 +271,35 @@ class TestAllQuantEngines(unittest.TestCase):
         rep = ai_router_guardrails.record_ai_report({"engine": "text_to_alpha", "reason": "hallucinated_ticker"})
         self.assertEqual(rep["status"], "LOGGED_FOR_MODERATION")
 
+    def test_fastapi_http_endpoints_end_to_end(self):
+        from fastapi.testclient import TestClient
+        import main as fastapi_main
+
+        client = TestClient(fastapi_main.app)
+        for path, key in [
+            ("/api/analytics/qa-monitor", "overall_status"),
+            ("/api/portfolio/risk-aggregate", "covariance_matrix"),
+            ("/api/transcripts/analyze?symbol=NVDA", "divergence_delta"),
+            ("/api/triggers/rules", "triggered_count"),
+            ("/api/tca/attribution?symbol=NVDA", "venue_scorecard"),
+            ("/api/network/contagion?shock_node=US10Y&shock_pct=8", "portfolio_impact_pct"),
+            ("/api/flows/institutional", "liquidity_pulse_score"),
+            ("/api/geopolitics/chokepoints", "chokepoints"),
+            ("/api/pods/allocate", "pods"),
+            ("/api/replay/crisis?scenario=2020_COVID", "frames"),
+        ]:
+            resp = client.get(path)
+            self.assertEqual(resp.status_code, 200, f"GET {path} failed")
+            self.assertIn(key, resp.json(), f"Missing {key} in {path}")
+
+        ast_resp = client.post("/api/alpha/compile", json={"prompt": "Breakout NVDA when VPIN < 0.45 Half-Kelly"})
+        self.assertEqual(ast_resp.status_code, 200)
+        self.assertIn("strategy_ast", ast_resp.json())
+
+        ai_resp = client.post("/api/ai/route", json={"prompt": "Check NVDA VPIN", "ai_consent_granted": False})
+        self.assertEqual(ai_resp.status_code, 200)
+        self.assertEqual(ai_resp.json()["provider"], "local_webgpu_fallback")
+
 
 if __name__ == "__main__":
     unittest.main()

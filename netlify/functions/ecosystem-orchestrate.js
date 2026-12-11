@@ -3,6 +3,16 @@
  * Chains all 14 active sentAIent applications to execute single-app and compound cross-app goals.
  */
 
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  redactSensitiveSecrets,
+  sanitizePromptInput,
+  verifyBearerAuth,
+} = require('./_security');
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -191,7 +201,7 @@ function buildStepDeliverable(app, stepNumber, goal, priorOutputs, context) {
     mindwave: `MindWave selected an audio focus cadence paired to the current executive workflow.`,
     elevate: `Elevate aligned sustainable execution cadence and recovery blocks for this initiative.`,
     icebreaker: `Icebreaker mapped venue outreach and attendee conversion steps.`,
-    interstellar: `Interstellar modeled multi-agent scenario permutations in 3D space.`,
+    interstellar: `Interstellar modeled multi-agent scenario permutations across orbital space.`,
   };
 
   return {
@@ -265,38 +275,50 @@ async function synthesizeExecutiveBriefing(goal, steps, context) {
 }
 
 exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 204, headers, body: '' };
   }
   if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ ok: false, error: 'Method Not Allowed' }) };
+  }
+
+  const rl = checkRateLimit(`orchestrate:${getClientIp(event)}`, 25, 60_000);
+  if (!rl.allowed) {
     return {
-      statusCode: 405,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ok: false, error: 'Method Not Allowed' }),
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ ok: false, error: 'Rate limit exceeded' }),
     };
   }
 
-  let body;
-  try {
-    body = JSON.parse(event.body || '{}');
-  } catch {
-    return {
-      statusCode: 400,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ok: false, error: 'Invalid JSON body' }),
-    };
+  const parsed = parseJsonBody(event, 128_000);
+  if (!parsed.ok) {
+    return { statusCode: parsed.statusCode, headers, body: JSON.stringify({ ok: false, error: parsed.error }) };
   }
+  const body = parsed.data;
 
-  const goal = String(body.goal || '').trim();
-  const userTier = String(body.userTier || 'free').trim();
-  const isAdmin = Boolean(body.isAdmin);
+  const goal = sanitizePromptInput(body.goal || '', 2000);
+  const rawTier = String(body.userTier || 'free').trim();
+  const auth = await verifyBearerAuth(event);
+  const hasAuthProviders = Boolean(
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    process.env.FIREBASE_WEB_API_KEY ||
+    process.env.VITE_FIREBASE_API_KEY
+  );
+  const isVerifiedAdmin = auth.authenticated && auth.isAdmin;
   const authorized =
-    isAdmin || ['institutional', 'admin', 'enterprise'].includes(userTier.toLowerCase());
+    isVerifiedAdmin ||
+    (!hasAuthProviders && ['institutional', 'enterprise'].includes(rawTier.toLowerCase())) ||
+    (auth.authenticated && ['institutional', 'enterprise', 'admin'].includes(rawTier.toLowerCase()));
+  const userTier = isVerifiedAdmin ? 'admin' : rawTier.toLowerCase() === 'admin' ? 'free' : rawTier;
 
   if (!goal) {
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Orchestration goal is required' }),
     };
   }
@@ -304,14 +326,14 @@ exports.handler = async (event) => {
   if (!authorized) {
     return {
       statusCode: 403,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({
         ok: false,
         authorized: false,
         userTier,
         appsUsed: [],
         steps: [],
-        error: 'Institutional or Admin access required for cross-app execution.',
+        error: 'Verified Institutional or Admin access required for cross-app execution.',
       }),
     };
   }
@@ -327,11 +349,13 @@ exports.handler = async (event) => {
     priorOutputs.push(`${app.name}: ${step.action}`);
   }
 
-  const cohesiveBriefing = await synthesizeExecutiveBriefing(goal, steps, body.context);
+  const cohesiveBriefing = redactSensitiveSecrets(
+    await synthesizeExecutiveBriefing(goal, steps, body.context)
+  );
 
   return {
     statusCode: 200,
-    headers: CORS_HEADERS,
+    headers,
     body: JSON.stringify({
       ok: true,
       authorized: true,

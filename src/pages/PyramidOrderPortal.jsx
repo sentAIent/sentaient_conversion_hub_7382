@@ -60,7 +60,7 @@ export default function PyramidOrderPortal() {
     { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Video', icon: 'Megaphone', color: 'from-amber-500 to-orange-600', badge: 'autopilot/', desc: 'SEO clusters, Remotion video, multi-channel syndication' },
     { id: 'finance_app', name: 'Finance Hub', category: 'Finance & Ledgers', icon: 'DollarSign', color: 'from-emerald-600 to-green-700', badge: 'finance_app/', desc: 'Double-entry general ledgers, expense audits, 13-week cash-flow' },
     { id: 'lim_quant', name: 'Lim Quant', category: 'Quant Finance', icon: 'TrendingUp', color: 'from-emerald-500 to-teal-700', badge: 'lim_clone/', desc: 'Contango ETF roll yield, tax-loss harvesting, delta-neutral rebalance' },
-    { id: 'maya_avatar', name: 'Maya 3D Avatar', category: 'Sales Concierge', icon: 'UserCheck', color: 'from-cyan-500 to-blue-600', badge: 'maya/icebreaker/', desc: '3D conversational avatar, B2B concierge, lead qualification' },
+    { id: 'maya_avatar', name: 'Maya AI Avatar', category: 'Sales Concierge', icon: 'UserCheck', color: 'from-cyan-500 to-blue-600', badge: 'maya/icebreaker/', desc: 'AI conversational avatar, B2B concierge, lead qualification' },
     { id: 'agent_studio', name: 'Agent Studio', category: 'Autonomous Coding', icon: 'Code', color: 'from-purple-600 to-indigo-600', badge: 'agent_studio/', desc: 'AST code patches, syntax verification, isolated test harnesses' },
     { id: 'comprehensive_analytics', name: 'Analytics Hub', category: 'Intelligence', icon: 'BarChart3', color: 'from-blue-500 to-cyan-600', badge: 'analytics/', desc: 'Real-time telemetry, attribution modeling, customer lifetime value' },
     { id: 'mindwave', name: 'MindWave', category: 'Health & Wellness', icon: 'Activity', color: 'from-teal-500 to-emerald-600', badge: 'mindwave/', desc: 'Binaural neuroacoustics, cymatics frequencies, wellness protocols' },
@@ -383,7 +383,7 @@ export default function PyramidOrderPortal() {
     },
     {
       id: 'sales_outreach',
-      nativeApp: 'SentAient Maya 3D & Icebreaker (Outbound B2B)',
+      nativeApp: 'SentAient Maya & Icebreaker (Outbound B2B)',
       name: 'B2B Sales & SDR (#8)',
       category: 'Growth & Sales',
       icon: 'Target',
@@ -435,7 +435,7 @@ export default function PyramidOrderPortal() {
     },
     {
       id: 'customer_retention',
-      nativeApp: 'SentAient Maya 3D & Analytics Hub (Concierge)',
+      nativeApp: 'SentAient Maya & Analytics Hub (Concierge)',
       name: 'Customer Concierge (#9)',
       category: 'Growth & Sales',
       icon: 'Headphones',
@@ -1285,7 +1285,7 @@ export default function PyramidOrderPortal() {
                 to="/"
                 className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-mono"
               >
-                <span>3D War Room Orbit</span>
+                <span>War Room Orbit</span>
                 <Icon name="ArrowUpRight" size={14} />
               </Link>
             </div>

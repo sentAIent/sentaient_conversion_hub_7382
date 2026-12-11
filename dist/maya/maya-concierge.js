@@ -8,11 +8,17 @@
   var hostOrigin = 'https://sentaient.com';
   try {
     if (scriptSrc) {
-      hostOrigin = new URL(scriptSrc, window.location.href).origin;
+      var parsedScriptUrl = new URL(scriptSrc, window.location.href);
+      if (parsedScriptUrl.protocol === 'https:' || parsedScriptUrl.protocol === 'http:') {
+        hostOrigin = parsedScriptUrl.origin;
+      }
     }
   } catch (e) {}
 
   var rawAttr = (scriptEl && scriptEl.getAttribute('data-maya-config')) || '';
+  if (rawAttr.length > 32768) {
+    rawAttr = rawAttr.slice(0, 32768);
+  }
   var parsedConfig = {};
   if (rawAttr) {
     try {
@@ -26,17 +32,50 @@
     parsedConfig = window.MayaConciergeConfig;
   }
 
+  function cleanText(val, maxLen, fallback) {
+    var str = String(val === undefined || val === null ? '' : val)
+      .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, '')
+      .trim();
+    if (!str) return fallback;
+    return str.slice(0, maxLen);
+  }
+
+  function createChannelToken() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      var out = '';
+      for (var i = 0; i < bytes.length; i += 1) {
+        out += ('0' + bytes[i].toString(16)).slice(-2);
+      }
+      return out;
+    }
+    return 'mc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  var channelToken = createChannelToken();
   var color = /^#[0-9a-fA-F]{6}$/.test(String(parsedConfig.color || parsedConfig.brandPrimaryColor || ''))
     ? String(parsedConfig.color || parsedConfig.brandPrimaryColor)
     : '#6366f1';
   var position = parsedConfig.position === 'bottom-left' ? 'bottom-left' : 'bottom-right';
-  var siteName = String(parsedConfig.siteName || 'AI Concierge');
-  var delaySec = Math.max(0, Number(parsedConfig.delay || parsedConfig.proactiveGreetingDelaySeconds || 4) || 4);
-  var greetingText = String(parsedConfig.greeting || parsedConfig.welcomeGreeting || ('Hi! Ask ' + siteName + ' anything.'));
+  var siteName = cleanText(parsedConfig.siteName, 80, 'AI Concierge');
+  var delaySec = Math.max(0, Math.min(60, Number(parsedConfig.delay || parsedConfig.proactiveGreetingDelaySeconds || 4) || 4));
+  var greetingText = cleanText(
+    parsedConfig.greeting || parsedConfig.welcomeGreeting,
+    400,
+    'Hi! Ask ' + siteName + ' anything.'
+  );
 
   var isOpen = false;
   var encoded = encodeURIComponent(JSON.stringify(parsedConfig));
-  var embedUrl = hostOrigin + '/embed/maya?config=' + encoded;
+  var embedUrl =
+    hostOrigin +
+    '/embed/maya?config=' +
+    encoded +
+    '&channelToken=' +
+    encodeURIComponent(channelToken) +
+    '&parentOrigin=' +
+    encodeURIComponent(window.location.origin || '');
 
   var container = document.createElement('div');
   container.id = 'sentaient-maya-embed-root';
@@ -55,10 +94,16 @@
   panel.style.overflow = 'hidden';
   panel.style.boxShadow = '0 24px 60px rgba(2, 6, 23, 0.55)';
   panel.style.background = '#070d1b';
+  panel.style.transition = 'width 0.2s ease, height 0.2s ease';
 
   var iframe = document.createElement('iframe');
   iframe.title = siteName + ' 3D AI Concierge';
-  iframe.allow = 'microphone; camera; autoplay; clipboard-write';
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  iframe.setAttribute(
+    'sandbox',
+    'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox'
+  );
+  iframe.allow = 'microphone; camera; autoplay; clipboard-write; fullscreen';
   iframe.style.width = '100%';
   iframe.style.height = '100%';
   iframe.style.border = '0';
@@ -121,9 +166,19 @@
   proactiveBubble.addEventListener('click', openWidget);
 
   window.addEventListener('message', function (ev) {
-    if (ev.origin !== hostOrigin) return;
-    if (ev.data && ev.data.type === 'maya:close') {
+    if (ev.origin !== hostOrigin || !ev.data || typeof ev.data !== 'object') return;
+    if (ev.source && iframe.contentWindow && ev.source !== iframe.contentWindow) return;
+    if (ev.data.channelToken && ev.data.channelToken !== channelToken) return;
+    if (ev.data.type === 'maya:close') {
       closeWidget();
+    } else if (ev.data.type === 'maya:resize') {
+      if (ev.data.expanded) {
+        panel.style.width = 'min(760px, calc(100vw - 24px))';
+        panel.style.height = 'min(720px, calc(100vh - 96px))';
+      } else {
+        panel.style.width = 'min(420px, calc(100vw - 24px))';
+        panel.style.height = 'min(660px, calc(100vh - 96px))';
+      }
     }
   });
 
@@ -153,7 +208,10 @@
     updateConfig: function (nextCfg) {
       parsedConfig = Object.assign({}, parsedConfig, nextCfg || {});
       if (iframe.contentWindow) {
-        iframe.contentWindow.postMessage({ type: 'maya:update-config', config: parsedConfig }, hostOrigin);
+        iframe.contentWindow.postMessage(
+          { type: 'maya:update-config', channelToken: channelToken, config: parsedConfig },
+          hostOrigin
+        );
       }
     },
   };

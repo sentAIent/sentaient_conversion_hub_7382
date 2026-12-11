@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { generateAiResponse, generateIntelligentCompanionResponse } from '@/ai/flows/generate-ai-messages';
 import { redactPII } from '@/lib/pii-redaction';
 import { recordEnterpriseAuditEvent } from '@/lib/enterprise-agent';
+import { redactSensitiveSecrets, sanitizePromptInput } from '@/lib/security-guard';
 
 export async function POST(req: Request) {
   let userMessage = '';
@@ -9,8 +10,8 @@ export async function POST(req: Request) {
   let requestResponseStyle: 'professional' | 'warm' | 'concise' | 'all' = 'all';
   try {
     const body = await req.json();
-    conversationHistory = body.conversationHistory || [];
-    const rawUserMessage = body.userMessage || '';
+    conversationHistory = Array.isArray(body.conversationHistory) ? body.conversationHistory.slice(-16) : [];
+    const rawUserMessage = sanitizePromptInput(body.userMessage || '', 4000);
     userMessage = redactPII(rawUserMessage);
     if (userMessage !== rawUserMessage) {
       recordEnterpriseAuditEvent(String(body.tenantId || 'default'), 'pii_redacted', {
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       language,
       cefrLevel,
       languageScenario,
+      userTier,
       workflowMode,
       responseStyle = 'all',
     } = body;
@@ -52,15 +54,16 @@ export async function POST(req: Request) {
       insights,
       cameraImageUri,
       personaId,
-      customSystemPrompt,
+      customSystemPrompt: sanitizePromptInput(customSystemPrompt || '', 2500),
       language,
       cefrLevel,
       languageScenario,
+      userTier,
       workflowMode,
       responseStyle,
     });
 
-    return NextResponse.json({ aiResponse: result.aiResponse });
+    return NextResponse.json({ aiResponse: redactSensitiveSecrets(result.aiResponse) });
   } catch (err: any) {
     console.error('Error in /api/chat:', err);
     if (err.status === 429) {

@@ -5,6 +5,8 @@ import { CursorSettings } from '../lib/useSettings';
 export const CURSOR_SHAPES: Record<string, {
   name: string;
   icon: string;
+  imageUrl?: string;
+  hoverImageUrl?: string;
   create: (color: string, secondary?: string) => string | null;
 }> = {
   sun: {
@@ -35,7 +37,28 @@ export const CURSOR_SHAPES: Record<string, {
   sun2: {
     name: 'Tribal Sun',
     icon: '🌞',
-    create: () => null // uses /tribal-sun-cursor.png
+    create: (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="32" height="32">
+      <g>
+        <circle cx="50" cy="50" r="20" fill="#050811"/>
+        <circle cx="50" cy="50" r="22" fill="none" stroke="${color}" stroke-width="4.5"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(0,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(45,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(90,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(135,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(180,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(225,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(270,50,50)"/>
+        <polyline points="43.5,27 50,5 56.5,27" fill="none" stroke="${color}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(315,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(22.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(67.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(112.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(157.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(202.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(247.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(292.5,50,50)"/>
+        <polygon points="46,27 54,27 50,14" fill="${color}" transform="rotate(337.5,50,50)"/>
+      </g>
+    </svg>`
   },
   crosshair: {
     name: 'Crosshair',
@@ -77,14 +100,10 @@ export const CURSOR_SHAPES: Record<string, {
   },
   mindwave: {
     name: 'MindWave',
-    icon: '⚡',
-    create: (color, secondary) => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 128 128">
-      <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-        <path d="M64 20 C80 20 108 50 108 80 C108 105 88 115 64 115 C40 115 20 105 20 80 C20 50 48 20 64 20 Z" stroke="${secondary || color}" stroke-width="6" opacity="0.4"/>
-        <path d="M40 85 L52 55 L64 75 L76 55 L88 85" stroke="${color}" stroke-width="8"/>
-        <path d="M30 95 C45 85 83 85 98 95" stroke="${color}" stroke-width="4" opacity="0.6"/>
-      </g>
-    </svg>`
+    icon: '🪷',
+    imageUrl: '/sphinx/mindwave-cursor.png',
+    hoverImageUrl: '/sphinx/mindwave-cursor-hover.png',
+    create: () => null // uses /mindwave-cursor.png
   },
   default: {
     name: 'Default',
@@ -92,6 +111,47 @@ export const CURSOR_SHAPES: Record<string, {
     create: () => null
   }
 };
+
+function getComplementaryColor(colorStr: string): string {
+  if (!colorStr) return '#ffb660';
+  let r = 0, g = 229, b = 255;
+  const trimmed = String(colorStr).trim();
+  if (trimmed.startsWith('#')) {
+    let hex = trimmed.slice(1);
+    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+    if (hex.length === 6) {
+      r = parseInt(hex.substring(0, 2), 16);
+      g = parseInt(hex.substring(2, 4), 16);
+      b = parseInt(hex.substring(4, 6), 16);
+    }
+  }
+  const rNorm = r / 255, gNorm = g / 255, bNorm = b / 255;
+  const max = Math.max(rNorm, gNorm, bNorm), min = Math.min(rNorm, gNorm, bNorm);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max === min) return l > 0.5 ? '#1e293b' : '#fbbf24';
+  const d = max - min;
+  s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  switch (max) {
+    case rNorm: h = (gNorm - bNorm) / d + (gNorm < bNorm ? 6 : 0); break;
+    case gNorm: h = (bNorm - rNorm) / d + 2; break;
+    case bNorm: h = (rNorm - gNorm) / d + 4; break;
+  }
+  h = (h / 6 + 0.5) % 1;
+  const hue2rgb = (p: number, q: number, t: number) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const toHex = (n: number) => Math.min(255, Math.max(0, Math.round(n * 255))).toString(16).padStart(2, '0');
+  return `#${toHex(hue2rgb(p, q, h + 1 / 3))}${toHex(hue2rgb(p, q, h))}${toHex(hue2rgb(p, q, h - 1 / 3))}`;
+}
 
 export function CustomCursor({ settings }: { settings?: CursorSettings }) {
   const shape = settings?.shape || 'sun';
@@ -105,8 +165,10 @@ export function CustomCursor({ settings }: { settings?: CursorSettings }) {
     }
 
     let cursorUrl = '';
-    if (shape === 'sun2') {
-      cursorUrl = `url('/sphinx/tribal-sun-cursor.png') 16 16, url('/tribal-sun-cursor.png') 16 16, auto`;
+    let hoverCursorUrl = '';
+    if (shape === 'mindwave') {
+      cursorUrl = `url('/sphinx/mindwave-cursor.png') 16 16, url('/mindwave-cursor.png') 16 16, auto`;
+      hoverCursorUrl = `url('/sphinx/mindwave-cursor-hover.png') 16 16, url('/mindwave-cursor-hover.png') 16 16, auto`;
     } else {
       const generator = CURSOR_SHAPES[shape]?.create;
       if (!generator) return '';
@@ -120,12 +182,34 @@ export function CustomCursor({ settings }: { settings?: CursorSettings }) {
       }
 
       cursorUrl = `url("data:image/svg+xml,${encodeURIComponent(finalSvg)}") 16 16, auto`;
+
+      const compColor = getComplementaryColor(color);
+      const compSecondary = getComplementaryColor(secondary);
+      const hoverRaw = generator(compColor, compSecondary);
+      if (hoverRaw) {
+        let hoverSvg = hoverRaw;
+        if (opacity !== 1.0) {
+          hoverSvg = hoverSvg.replace('<svg ', `<svg opacity="${opacity}" `);
+        }
+        hoverSvg = hoverSvg
+          .replace(/width="(\d+)"/, (_, w) => `width="${Math.round(parseInt(w, 10) * 0.7)}"`)
+          .replace(/height="(\d+)"/, (_, h) => `height="${Math.round(parseInt(h, 10) * 0.7)}"`);
+        hoverCursorUrl = `url("data:image/svg+xml,${encodeURIComponent(hoverSvg)}") 11 11, auto`;
+      }
     }
+
+    const hoverRule = hoverCursorUrl ? `
+      a, a *, button, button *, [role="button"], [role="button"] *, [role="tab"], [role="tab"] *,
+      [role="switch"], [role="switch"] *, input, select, textarea, label, label *, .cursor-pointer, .cursor-pointer * {
+        cursor: ${hoverCursorUrl} !important;
+      }
+    ` : '';
 
     return `
       *, *::before, *::after {
         cursor: ${cursorUrl} !important;
       }
+      ${hoverRule}
       .cursor-ns-resize, .cursor-ns-resize * { cursor: ns-resize !important; }
       .cursor-ew-resize, .cursor-ew-resize * { cursor: ew-resize !important; }
       .cursor-nwse-resize, .cursor-nwse-resize * { cursor: nwse-resize !important; }

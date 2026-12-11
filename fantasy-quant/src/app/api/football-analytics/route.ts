@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getFootballAnalyticsPayload } from '@/lib/quant/footballAnalyticsEngine';
+import { buildHistoricalAnalyticsBundle } from '@/lib/quant/footballHistoricalEngine';
 import { getServiceSupabase } from '@/lib/supabase/serviceClient';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
   const search = searchParams.get('search') || undefined;
 
   const payload = getFootballAnalyticsPayload({ tab, team, search });
+  const historical = buildHistoricalAnalyticsBundle(payload);
 
   let advancedStatsRows = 0;
   let dataSource: 'live-supabase-enriched' | 'quant-benchmark-engine' = 'quant-benchmark-engine';
@@ -35,5 +37,6 @@ export async function GET(request: Request) {
     dataSource,
     advancedStatsRows,
     ...payload,
+    historical,
   });
 }

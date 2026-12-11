@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame } from "lucide-react";
+import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame, Megaphone } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,6 +9,8 @@ import Link from "next/link";
 type MayaHeaderProps = {
   isSpeaking: boolean;
   openSettings: () => void;
+  openContentStudio?: () => void;
+  promisingContentCount?: number;
   toggleSoundscape?: () => void;
   openAnalytics?: () => void;
   openAdmin?: () => void;
@@ -18,7 +20,7 @@ type MayaHeaderProps = {
   toggleDebateMode?: () => void;
 };
 
-const MayaHeader = ({ isSpeaking, openSettings, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode }: MayaHeaderProps) => {
+const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingContentCount = 0, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode }: MayaHeaderProps) => {
   const auth = useAuth();
   const router = useRouter();
 
@@ -50,6 +52,26 @@ const MayaHeader = ({ isSpeaking, openSettings, toggleSoundscape, openAnalytics,
               Speaking
             </span>
           </div>
+        )}
+        {openContentStudio && (
+          <button
+            type="button"
+            onClick={openContentStudio}
+            data-testid="maya-content-studio-btn"
+            title="Content Creation Studio: Auto-Flagged Conversations & Multi-Channel Publisher"
+            className="relative p-2 bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/35 hover:to-emerald-500/35 rounded-lg transition-all duration-300 shadow-lg shadow-cyan-500/20 border border-cyan-400/40 text-cyan-200 flex items-center gap-1.5 font-mono text-xs font-semibold"
+          >
+            <Megaphone className="w-4 h-4 text-cyan-300" />
+            <span className="hidden sm:inline">Content Studio</span>
+            {promisingContentCount > 0 && (
+              <span
+                data-testid="maya-content-studio-badge"
+                className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold animate-pulse"
+              >
+                {promisingContentCount}
+              </span>
+            )}
+          </button>
         )}
         {toggleBlindSpotMode && (
           <button

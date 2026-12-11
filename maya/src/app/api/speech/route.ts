@@ -3,8 +3,13 @@ import { synthesizeSpeech } from '@/ai/flows/synthesize-speech-flow';
 
 export async function POST(req: Request) {
   try {
-    const { text, voiceName } = await req.json();
-    const result = await synthesizeSpeech({ text, voiceName: voiceName || 'Algenib' });
+    const { text, voiceName, voiceStylePrompt, pronunciations } = await req.json();
+    const result = await synthesizeSpeech({
+      text,
+      voiceName: voiceName || 'Aoede',
+      voiceStylePrompt,
+      pronunciations,
+    });
     return NextResponse.json({ audioDataUri: result.audioDataUri });
   } catch (err: any) {
     console.error('Error in /api/speech:', err);

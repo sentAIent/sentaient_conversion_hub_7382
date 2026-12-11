@@ -240,7 +240,7 @@ export default function AdminAnalyticsDashboard() {
 
           <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 shadow-lg backdrop-blur-md">
             <div className="flex items-center justify-between text-slate-400 text-xs font-medium uppercase tracking-wider mb-2">
-              <span>Top 3D World</span>
+              <span>Top World</span>
               <Globe className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="text-xl font-black text-emerald-400 truncate">
@@ -288,7 +288,7 @@ export default function AdminAnalyticsDashboard() {
           {[
             { id: 'overview', label: 'Overview & Visuals', icon: Activity },
             { id: 'audience', label: 'Audience & Intent', icon: UserCheck },
-            { id: 'worlds', label: '3D World Dwell Times', icon: Globe },
+            { id: 'worlds', label: 'World Dwell Times', icon: Globe },
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
             { id: 'feedback', label: `User Feedback & Voice (${feedback.length})`, icon: MessageSquare },
@@ -321,8 +321,8 @@ export default function AdminAnalyticsDashboard() {
             <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-6 shadow-xl">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-bold text-white">3D World Dwell Times (Seconds)</h3>
-                  <p className="text-xs text-slate-400 font-mono">Time spent per 3D station</p>
+                  <h3 className="text-base font-bold text-white">World Dwell Times (Seconds)</h3>
+                  <p className="text-xs text-slate-400 font-mono">Time spent per world station</p>
                 </div>
                 <Globe className="w-5 h-5 text-cyan-400" />
               </div>
@@ -345,7 +345,7 @@ export default function AdminAnalyticsDashboard() {
                   </ResponsiveContainer>
                 ) : (
                   <div className="h-full flex items-center justify-center text-slate-500 text-xs font-mono">
-                    Navigate through 3D worlds to record live dwell telemetry
+                    Navigate through app worlds to record live dwell telemetry
                   </div>
                 )}
               </div>
@@ -386,7 +386,7 @@ export default function AdminAnalyticsDashboard() {
         {/* Tab 2: 3D Worlds Dwell Times */}
         {activeTab === 'worlds' && (
           <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-white">Complete 3D World Dwell Telemetry</h3>
+            <h3 className="text-lg font-bold text-white">Complete World Dwell Telemetry</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -765,7 +765,7 @@ export default function AdminAnalyticsDashboard() {
                     href="/maya/index.html"
                     className="px-3 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-bold inline-flex items-center gap-1.5"
                   >
-                    Launch 3D Maya <ExternalLink className="w-3.5 h-3.5" />
+                    Launch Maya <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
               </div>
@@ -1113,6 +1113,22 @@ export default function AdminAnalyticsDashboard() {
                     onChange={(e) => setClientEmbedDraft((prev) => ({ ...prev, roleInstructions: e.target.value }))}
                     placeholder="Specialized instructions for this client website..."
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs"
+                  />
+
+                  <input
+                    type="text"
+                    value={Array.isArray(clientEmbedDraft.allowedOrigins) ? clientEmbedDraft.allowedOrigins.join(', ') : ''}
+                    onChange={(e) =>
+                      setClientEmbedDraft((prev) => ({
+                        ...prev,
+                        allowedOrigins: e.target.value
+                          .split(/[\s,]+/)
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      }))
+                    }
+                    placeholder="Domain Lock Allowed Origins (e.g. https://client.com, https://*.client.com — empty = any)"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-emerald-500/30 text-emerald-100 placeholder-slate-500 text-xs font-mono"
                   />
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-28 overflow-y-auto pr-1">

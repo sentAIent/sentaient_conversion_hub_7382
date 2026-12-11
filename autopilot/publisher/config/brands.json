@@ -1,0 +1,235 @@
+{
+  "version": "2.0.0",
+  "signupUrl": "https://sentaient.com/register",
+  "hubUrl": "https://sentaient.com",
+  "angles": [
+    {
+      "id": "web_launch_no_wait",
+      "label": "Live on Web Now — Zero App Store Wait",
+      "badge": "LIVE ON WEB NOW • NO APP STORE WAIT",
+      "directive": "Emphasize that users do not need to wait for Apple App Store or Google Play approval — they can open it in any browser right now and create a free account at sentaient.com/register."
+    },
+    {
+      "id": "problem_solution_hook",
+      "label": "Problem -> Instant Web Solution",
+      "badge": "INSTANT BROWSER ACCESS • FREE SIGNUP",
+      "directive": "Open with a sharp relatable pain point, show how this web app solves it in seconds right from a mobile or desktop browser, and invite readers to sign up at sentaient.com/register."
+    },
+    {
+      "id": "feature_spotlight",
+      "label": "Core Feature Spotlight",
+      "badge": "TRY IT IN YOUR BROWSER TODAY",
+      "directive": "Highlight one standout real capability of the app that users can test immediately on sentaient.com without downloading anything."
+    },
+    {
+      "id": "founder_build_in_public",
+      "label": "Build in Public / Ecosystem Velocity",
+      "badge": "SENTAIENT WEB ECOSYSTEM • LIVE NOW",
+      "directive": "Share a direct, no-fluff builder note on shipping live AI web apps directly to users while mobile store reviews run in parallel, inviting early adopters to join at sentaient.com/register."
+    }
+  ],
+  "brands": [
+    {
+      "id": "sentaient",
+      "name": "SentAIent",
+      "tagline": "Seven AI-powered web apps live in your browser today — no download needed.",
+      "webUrl": "https://sentaient.com",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 2,
+      "accentHex": "#00D4FF",
+      "bgHex": "#05070E",
+      "heroAssets": [
+        "public/hero_apps_montage.jpg",
+        "public/human_centered_apps_hero.jpg",
+        "public/connect_elevate_hero.jpg"
+      ],
+      "logoAsset": "public/sentaient_logo_final.png",
+      "category": "AI Web App Ecosystem",
+      "audience": "Early adopters, builders, professionals, and everyday creators",
+      "valueProps": [
+        "Instant browser access to Icebreaker, MindWave, Maya, Interstellar, Sphinx, and Legal Eagle",
+        "Works on mobile and desktop browsers today while iOS and Android store reviews complete",
+        "One free SentAIent account unlocks the full web app ecosystem"
+      ],
+      "hashtags": [
+        "#SentAIent",
+        "#AIApps",
+        "#WebApp",
+        "#BuildInPublic",
+        "#AgenticAI"
+      ]
+    },
+    {
+      "id": "icebreaker",
+      "name": "Icebreaker",
+      "tagline": "Turn awkward silences into real-world connections — live in your mobile browser.",
+      "webUrl": "https://sentaient.com/icebreaker",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 2,
+      "accentHex": "#FF6B35",
+      "bgHex": "#0B0D18",
+      "heroAssets": [
+        "public/hero_slide_icebreaker.jpg",
+        "public/icebreaker_feed_mockup.jpg",
+        "public/icebreaker_map_mockup.jpg",
+        "public/icebreaker_merchant_mockup.jpg"
+      ],
+      "logoAsset": "public/icebreaker_logo.png",
+      "category": "Social Discovery & Real-World Connection",
+      "audience": "Social explorers, event-goers, founders, and local communities",
+      "valueProps": [
+        "Discover people, live local spots, and instant conversation prompts nearby",
+        "Runs right in your phone browser today — zero App Store wait required",
+        "Break the ice in seconds with smart social cues and local merchant perks"
+      ],
+      "hashtags": [
+        "#IcebreakerApp",
+        "#MeetPeople",
+        "#SocialDiscovery",
+        "#SentAIent",
+        "#WebApp"
+      ]
+    },
+    {
+      "id": "mindwave",
+      "name": "MindWave",
+      "tagline": "40Hz Gamma focus, Theta flow, and Delta sleep binaural beats in your browser.",
+      "webUrl": "https://sentaient.com/mindwave.html",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 1,
+      "accentHex": "#8B5CF6",
+      "bgHex": "#090814",
+      "heroAssets": [
+        "public/hero_slide_mindwave.jpg"
+      ],
+      "logoAsset": "public/mindwave-logo-clean.png",
+      "category": "Neuroscience & Focus Audio",
+      "audience": "Deep workers, students, meditators, and biohackers",
+      "valueProps": [
+        "Precision 40Hz Gamma, Alpha, Theta, and Delta binaural soundscapes",
+        "Live interactive cymatics geometry that stabilizes visual focus",
+        "Press play instantly in any browser with zero subscription gatekeeping"
+      ],
+      "hashtags": [
+        "#MindWave",
+        "#BinauralBeats",
+        "#DeepFocus",
+        "#40HzGamma",
+        "#SentAIent"
+      ]
+    },
+    {
+      "id": "maya",
+      "name": "Maya",
+      "tagline": "Your interactive 3D AI concierge and voice companion — talk live on the web.",
+      "webUrl": "https://sentaient.com/maya",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 1,
+      "accentHex": "#22D3EE",
+      "bgHex": "#060C16",
+      "heroAssets": [
+        "public/emotional_ai_hero.jpg"
+      ],
+      "logoAsset": "public/maya_logo_final.png",
+      "category": "Conversational 3D AI Concierge",
+      "audience": "AI enthusiasts, businesses, and web users wanting voice-first help",
+      "valueProps": [
+        "Real-time expressive 3D avatar with natural voice and reasoning",
+        "Guides visitors across SentAIent apps and answers questions instantly",
+        "Try Maya live in your browser today at sentaient.com/maya"
+      ],
+      "hashtags": [
+        "#MayaAI",
+        "#AIAvatar",
+        "#VoiceAI",
+        "#SentAIent",
+        "#ConversationalAI"
+      ]
+    },
+    {
+      "id": "interstellar",
+      "name": "Interstellar",
+      "tagline": "Launch into deep space exploration straight from your browser in 3D WebGL.",
+      "webUrl": "https://sentaient.com/interstellar",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 1,
+      "accentHex": "#6366F1",
+      "bgHex": "#04050F",
+      "heroAssets": [
+        "public/hero_slide_interstellar.jpg"
+      ],
+      "logoAsset": "public/interstellar_logo_final.png",
+      "category": "Interactive Space Exploration Web App",
+      "audience": "Sci-fi fans, space nerds, and browser gamers",
+      "valueProps": [
+        "Playable 3D cosmic experience running natively in WebGL",
+        "No multi-gigabyte download — launch directly in your browser",
+        "Explore missions and sign up free at sentaient.com"
+      ],
+      "hashtags": [
+        "#Interstellar",
+        "#WebGL",
+        "#SpaceExploration",
+        "#SentAIent",
+        "#BrowserGame"
+      ]
+    },
+    {
+      "id": "sphinx",
+      "name": "Sphinx",
+      "tagline": "Real-time AI geospatial & global intelligence radar running in your browser.",
+      "webUrl": "https://sentaient.com/sphinx",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 1,
+      "accentHex": "#10B981",
+      "bgHex": "#050C0B",
+      "heroAssets": [
+        "public/autopilot_command_center.jpg"
+      ],
+      "logoAsset": "public/sphinx_logo_final.png",
+      "category": "AI Geospatial & Intelligence Radar",
+      "audience": "Analysts, researchers, builders, and situational awareness users",
+      "valueProps": [
+        "Live interactive globe combining multi-source signals in one web command center",
+        "Zero local setup — explore real-time intelligence directly on sentaient.com/sphinx",
+        "Built for rapid synthesis and clear situational awareness"
+      ],
+      "hashtags": [
+        "#SphinxAI",
+        "#Geospatial",
+        "#OSINT",
+        "#SentAIent",
+        "#DataViz"
+      ]
+    },
+    {
+      "id": "legaleagle",
+      "name": "Legal Eagle",
+      "tagline": "Spot contract red flags and hidden risks in seconds — right in your browser.",
+      "webUrl": "https://sentaient.com/legaleagle",
+      "signupUrl": "https://sentaient.com/register",
+      "weight": 1,
+      "accentHex": "#F59E0B",
+      "bgHex": "#0E0B06",
+      "heroAssets": [
+        "public/hero_slide_legaleagle.jpg",
+        "public/legal_eagle_courtroom_bg.jpg"
+      ],
+      "logoAsset": "public/legal_eagle_logo.png",
+      "category": "AI Contract Review & Risk Analysis",
+      "audience": "Founders, freelancers, small businesses, and everyday signers",
+      "valueProps": [
+        "Upload or paste any agreement for instant plain-English clause breakdowns",
+        "Highlights liability traps, auto-renewals, and asymmetric terms fast",
+        "Use the Legal Eagle web app now while mobile store approvals finalize"
+      ],
+      "hashtags": [
+        "#LegalEagle",
+        "#LegalTech",
+        "#ContractReview",
+        "#Founders",
+        "#SentAIent"
+      ]
+    }
+  ]
+}

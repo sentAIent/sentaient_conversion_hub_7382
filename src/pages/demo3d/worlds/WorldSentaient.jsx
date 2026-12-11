@@ -22,16 +22,16 @@ export default function WorldSentaient({ position, rotation, visible }) {
   const logoTex = useLoader(THREE.TextureLoader, '/sentaient_logo_final.png');
   logoTex.colorSpace = THREE.SRGBColorSpace;
 
-  // The 8 Major Global Industry Sectors engineered by sentAIent
+  // The 8 Major Global Industry Sectors engineered by sentAIent (diverse 8-color spectrum)
   const industrySectors = useMemo(() => [
-    { title: 'FINTECH & QUANT MARKETS', category: 'High-Frequency Order Books & Liquidity', color: '#22c55e' },
-    { title: 'AUTONOMOUS LEGAL COUNSEL', category: 'Contract Auditing & Liability Defense', color: '#a855f7' },
-    { title: 'BIOTECH & WELLNESS', category: 'Functional Bioactives & Neural Entrainment', color: '#00d2ff' },
-    { title: 'DEFENSE & THREAT INTEL', category: 'Global Disaster Radar & Perimeter AI', color: '#f59e0b' },
-    { title: 'ENTERPRISE OPS & STRATEGY', category: 'Autonomous Business Ops & Playbooks', color: '#00e5ff' },
-    { title: 'AI SOFTWARE ENGINEERING', category: 'Autonomous Code Generation & Architecture', color: '#38bdf8' },
-    { title: 'OMNICHANNEL MARKETING', category: 'Predictive Audience Growth & Virality', color: '#10b981' },
-    { title: 'CLOUD & RUNTIME DEFENSE', category: 'Autonomous CTO & Self-Healing Edge', color: '#60a9ff' },
+    { title: 'FINTECH & QUANT MARKETS', category: 'High-Frequency Order Books & Liquidity', color: '#10B981' },
+    { title: 'AUTONOMOUS LEGAL COUNSEL', category: 'Contract Auditing & Liability Defense', color: '#A855F7' },
+    { title: 'BIOTECH & WELLNESS', category: 'Functional Bioactives & Neural Entrainment', color: '#F43F5E' },
+    { title: 'DEFENSE & THREAT INTEL', category: 'Global Disaster Radar & Perimeter AI', color: '#F59E0B' },
+    { title: 'ENTERPRISE OPS & STRATEGY', category: 'Autonomous Business Ops & Playbooks', color: '#00E5FF' },
+    { title: 'AI SOFTWARE ENGINEERING', category: 'Autonomous Code Generation & Architecture', color: '#FF5500' },
+    { title: 'OMNICHANNEL MARKETING', category: 'Predictive Audience Growth & Virality', color: '#E879F9' },
+    { title: 'CLOUD & RUNTIME DEFENSE', category: 'Autonomous CTO & Self-Healing Edge', color: '#60A9FF' },
   ], []);
 
   // 12 Poloidal Tokamak Magnetic Flux Rings
@@ -307,22 +307,33 @@ export default function WorldSentaient({ position, rotation, visible }) {
                 <planeGeometry args={[290, 72]} />
                 <meshStandardMaterial
                   color="#020713"
+                  emissive={sector.color}
+                  emissiveIntensity={0.08}
                   transparent
-                  opacity={0.88}
+                  opacity={0.9}
                   roughness={0.2}
                   metalness={0.85}
                 />
               </mesh>
-              {/* Neon Accent Border */}
-              <mesh position={[0, 0, -1]}>
-                <planeGeometry args={[294, 76]} />
-                <meshBasicMaterial
-                  color={sector.color}
-                  wireframe
-                  transparent
-                  opacity={0.55}
-                />
-              </mesh>
+              {/* Clean Rectangular Neon Accent Frame (4-edge border, zero diagonal triangulation line) */}
+              <group position={[0, 0, -1]}>
+                <mesh position={[0, 36.8, 0]}>
+                  <planeGeometry args={[294, 2.4]} />
+                  <meshBasicMaterial color={sector.color} transparent opacity={0.85} side={THREE.DoubleSide} />
+                </mesh>
+                <mesh position={[0, -36.8, 0]}>
+                  <planeGeometry args={[294, 2.4]} />
+                  <meshBasicMaterial color={sector.color} transparent opacity={0.85} side={THREE.DoubleSide} />
+                </mesh>
+                <mesh position={[-145.8, 0, 0]}>
+                  <planeGeometry args={[2.4, 76]} />
+                  <meshBasicMaterial color={sector.color} transparent opacity={0.85} side={THREE.DoubleSide} />
+                </mesh>
+                <mesh position={[145.8, 0, 0]}>
+                  <planeGeometry args={[2.4, 76]} />
+                  <meshBasicMaterial color={sector.color} transparent opacity={0.85} side={THREE.DoubleSide} />
+                </mesh>
+              </group>
 
               {/* Bold Large Market Title */}
               <Text
@@ -388,7 +399,7 @@ export default function WorldSentaient({ position, rotation, visible }) {
           font="/fonts/Roboto.woff" 
           fallbackFonts={[]}
         >
-          {'AUTONOMOUS AI ECOSYSTEM'}
+          {'AUTONOMOUS AI APP ECOSYSTEM'}
         </Text>
       </group>
     </group>

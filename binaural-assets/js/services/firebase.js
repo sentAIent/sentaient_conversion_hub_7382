@@ -8,10 +8,29 @@ import { state } from '../state.js';
 let app = null, auth = null, db = null, storage = null;
 let initializeApp = () => ({}), getAuth = (a) => auth || { currentUser: state.currentUser }, getFirestore = (a) => db || {}, getStorage = (a) => storage || {};
 let onAuthStateChanged = () => () => {}, signInWithCustomToken = async () => {}, signInWithEmailAndPassword = async () => {}, createUserWithEmailAndPassword = async () => {}, signOut = async () => {}, sendPasswordResetEmail = async () => {}, updateProfile = async () => {}, deleteUser = async () => {};
+let fetchSignInMethodsForEmail = async () => [], OAuthProvider = class OAuthProvider { constructor(id) { this.providerId = id; } addScope() {} }, signInWithPopup = async () => { throw new Error('Firebase Auth popup unavailable'); };
 let collection = () => ({}), doc = (...args) => ({ id: args[args.length - 1] }), setDoc = async () => {}, getDoc = async () => ({ exists: () => false, data: () => ({}) }), getDocs = async () => ({ empty: true, forEach: () => {} }), deleteDoc = async () => {}, onSnapshot = () => () => {}, query = () => ({}), orderBy = () => ({}), serverTimestamp = () => new Date(), addDoc = async () => ({ id: 'mock_' + Date.now() }), where = () => ({}), limit = () => ({}), collectionGroup = () => ({});
 let updateDoc = async () => {}, increment = (n) => n;
 let getApps = () => (app ? [app] : []);
 let ref = () => ({}), uploadBytes = async () => {}, getDownloadURL = async () => '', deleteObject = async () => {};
+
+let hadAuthenticatedUser = false;
+
+export function clearLocalPremiumState() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('mindwave_premium');
+            localStorage.removeItem('mindwave_tier');
+            localStorage.removeItem('mindwave_lifetime');
+            localStorage.removeItem('mindwave_premium_unlocked');
+        }
+    } catch (e) {}
+    state.userTier = 'free';
+    state.isLifetime = false;
+    if (typeof window !== 'undefined') {
+        window.__MOCK_PREMIUM = false;
+    }
+}
 
 const authCallbacks = [];
 let unsubscribeLibrary = null;
@@ -115,6 +134,9 @@ export async function initFirebase() {
         sendPasswordResetEmail = firebaseAuth.sendPasswordResetEmail;
         updateProfile = firebaseAuth.updateProfile;
         deleteUser = firebaseAuth.deleteUser;
+        if (firebaseAuth.fetchSignInMethodsForEmail) fetchSignInMethodsForEmail = firebaseAuth.fetchSignInMethodsForEmail;
+        if (firebaseAuth.OAuthProvider) OAuthProvider = firebaseAuth.OAuthProvider;
+        if (firebaseAuth.signInWithPopup) signInWithPopup = firebaseAuth.signInWithPopup;
 
         getFirestore = firebaseFirestore.getFirestore;
         const initializeFirestore = firebaseFirestore.initializeFirestore;
@@ -172,6 +194,7 @@ export async function initFirebase() {
             console.log("Auth State Changed:", user ? user.uid : "No User");
 
             if (user) {
+                hadAuthenticatedUser = true;
                 if (!user.displayName && user.email) user.displayName = user.email.split('@')[0];
 
                 // 1. Initial check from localStorage (Cache)
@@ -244,8 +267,13 @@ export async function initFirebase() {
                     }
                 }
             } else {
-                state.userTier = 'free';
-                state.isLifetime = false;
+                if (hadAuthenticatedUser) {
+                    clearLocalPremiumState();
+                    hadAuthenticatedUser = false;
+                } else {
+                    state.userTier = 'free';
+                    state.isLifetime = false;
+                }
                 if (unsubscribeLibrary) { unsubscribeLibrary(); unsubscribeLibrary = null; }
                 if (unsubscribeAudioLibrary) { unsubscribeAudioLibrary(); unsubscribeAudioLibrary = null; }
             }
@@ -339,6 +367,8 @@ export async function registerUser(email, password, displayName) {
 }
 
 export async function logoutUser() {
+    clearLocalPremiumState();
+    hadAuthenticatedUser = false;
     if (isMock) {
         localStorage.removeItem('mindwave_mock_user');
         state.currentUser = null;
@@ -351,13 +381,15 @@ export async function logoutUser() {
 
 export async function deleteUserAccount() {
     if (isMock) {
+        clearLocalPremiumState();
         localStorage.removeItem('mindwave_mock_user');
         state.currentUser = null;
         authCallbacks.forEach(cb => cb(null));
         return Promise.resolve();
     }
     if (!auth || !auth.currentUser) throw new Error("No user is currently signed in");
-    return deleteUser(auth.currentUser);
+    await deleteUser(auth.currentUser);
+    clearLocalPremiumState();
 }
 
 export async function resetPassword(email) {
@@ -657,6 +689,10 @@ export {
     storage,
     getAuth,
     getFirestore,
+    updateProfile,
+    fetchSignInMethodsForEmail,
+    OAuthProvider,
+    signInWithPopup,
     getDoc,
     doc,
     setDoc,

@@ -1,5 +1,11 @@
 import type { Message } from './types';
 
+export interface PublishedChannelRecord {
+  channel: string;
+  publishedAt: string;
+  goal?: string;
+}
+
 export interface StoredConversation {
   id: string;
   title: string;
@@ -8,6 +14,10 @@ export interface StoredConversation {
   messages: Message[];
   pinned?: boolean;
   summary?: string;
+  avatarName?: string;
+  avatarUrl?: string;
+  personaId?: string;
+  publishedChannels?: PublishedChannelRecord[];
 }
 
 export interface MessageSearchResult {
@@ -21,13 +31,50 @@ export interface MessageSearchResult {
 
 const STORAGE_KEY = 'maya_saved_conversations_v2';
 const ACTIVE_CONV_ID_KEY = 'maya_active_conversation_id';
+export const CONVERSATION_HISTORY_ENABLED_KEY = 'maya_conversation_history_enabled_v1';
+export const CONVERSATION_HISTORY_EVENT = 'maya-history-setting-change';
 
 // In-memory fallback for SSR and test runners
 let memoryConversations: StoredConversation[] = [];
 let memoryActiveId: string | null = null;
+let memoryHistoryEnabled = true;
 
 function hasLocalStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+}
+
+/**
+ * Returns whether automatic conversation history saving is enabled (default: true).
+ */
+export function isConversationHistoryEnabled(): boolean {
+  if (!hasLocalStorage()) {
+    return memoryHistoryEnabled;
+  }
+  try {
+    const raw = localStorage.getItem(CONVERSATION_HISTORY_ENABLED_KEY);
+    if (raw === 'false') return false;
+    if (raw === 'true') return true;
+    return true;
+  } catch {
+    return memoryHistoryEnabled;
+  }
+}
+
+/**
+ * Enables or disables automatic conversation history persistence.
+ */
+export function setConversationHistoryEnabled(enabled: boolean): boolean {
+  const next = Boolean(enabled);
+  memoryHistoryEnabled = next;
+  if (hasLocalStorage()) {
+    try {
+      localStorage.setItem(CONVERSATION_HISTORY_ENABLED_KEY, next ? 'true' : 'false');
+      window.dispatchEvent(new CustomEvent(CONVERSATION_HISTORY_EVENT, { detail: { enabled: next } }));
+    } catch (e) {
+      console.warn('Failed to persist conversation history toggle:', e);
+    }
+  }
+  return next;
 }
 
 /**
@@ -96,13 +143,20 @@ export function getStoredConversation(id: string): StoredConversation | null {
 }
 
 /**
- * Saves or updates a conversation.
+ * Saves or updates a conversation unless history recording is disabled (unless options.force is true).
  */
-export function saveStoredConversation(conv: StoredConversation): StoredConversation {
+export function saveStoredConversation(
+  conv: StoredConversation,
+  options?: { force?: boolean }
+): StoredConversation {
   const updated: StoredConversation = {
     ...conv,
     updatedAt: new Date().toISOString(),
   };
+
+  if (!options?.force && !isConversationHistoryEnabled()) {
+    return updated;
+  }
 
   if (!hasLocalStorage()) {
     const index = memoryConversations.findIndex(c => c.id === conv.id);
@@ -200,9 +254,12 @@ export function updateConversationTitle(id: string, newTitle: string): void {
 }
 
 /**
- * Creates a brand new empty conversation and stores it.
+ * Creates a brand new empty conversation and stores it when history is enabled.
  */
-export function createNewConversation(title?: string): StoredConversation {
+export function createNewConversation(
+  title?: string,
+  options?: { force?: boolean }
+): StoredConversation {
   const id = `conv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const now = new Date().toISOString();
   const conv: StoredConversation = {
@@ -212,9 +269,34 @@ export function createNewConversation(title?: string): StoredConversation {
     updatedAt: now,
     messages: [],
   };
-  saveStoredConversation(conv);
-  setActiveConversationId(id);
+  if (options?.force || isConversationHistoryEnabled()) {
+    saveStoredConversation(conv, options);
+    setActiveConversationId(id);
+  }
   return conv;
+}
+
+/**
+ * Records a channel publish event onto an already-stored conversation.
+ */
+export function recordConversationPublishedChannel(
+  id: string,
+  channel: string,
+  goal?: string
+): StoredConversation | null {
+  const existing = getStoredConversation(id);
+  if (!existing) return null;
+  const nextHistory = [
+    ...(Array.isArray(existing.publishedChannels) ? existing.publishedChannels : []),
+    { channel, publishedAt: new Date().toISOString(), goal },
+  ];
+  return saveStoredConversation(
+    {
+      ...existing,
+      publishedChannels: nextHistory,
+    },
+    { force: true }
+  );
 }
 
 /**

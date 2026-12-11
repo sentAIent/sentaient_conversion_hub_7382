@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-export default function FundamentalHealthLab() {
-  const [symbol, setSymbol] = useState('NVDA');
+export default function FundamentalHealthLab({ symbol: propSymbol }) {
+  const [symbol, setSymbol] = useState(propSymbol || 'NVDA');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
 
   const fetchFundamentals = async (sym) => {
     setLoading(true);

@@ -4658,3 +4658,127 @@ textarea:focus-visible,
         font-size: 0.78rem;
     }
 }
+
+/* Top Control Bar Organized Menu Groups */
+#topControlBar .top-menu-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+#topControlBar .top-menu-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(226, 232, 240, 0.52);
+    margin-right: 0.25rem;
+    padding-left: 0.15rem;
+    user-select: none;
+    white-space: nowrap;
+}
+
+/* Crisp High-Contrast Timer & Duration Readout */
+.timer-container {
+    background: rgba(8, 12, 24, 0.78);
+    border: 1px solid rgba(45, 212, 191, 0.38);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(45, 212, 191, 0.06);
+}
+
+#timerDisplay {
+    color: #f8fafc;
+    opacity: 1 !important;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 10px rgba(45, 212, 191, 0.25);
+}
+
+#timerDisplay.timer-active {
+    color: var(--accent, #2dd4bf);
+    text-shadow: 0 0 14px var(--accent-glow, rgba(45, 212, 191, 0.45));
+}
+
+#sessionDuration {
+    color: var(--accent, #2dd4bf);
+    font-weight: 700;
+}
+
+#sessionDuration option {
+    background-color: #0f172a;
+    color: #f8fafc;
+}
+
+[data-theme-type="light"] #topControlBar .top-menu-group {
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme-type="light"] #topControlBar .top-menu-label {
+    color: rgba(15, 23, 42, 0.62);
+}
+
+[data-theme-type="light"] .timer-container {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(2, 132, 199, 0.38);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme-type="light"] #timerDisplay {
+    color: #0f172a;
+    text-shadow: none;
+}
+
+[data-theme-type="light"] #timerDisplay.timer-active {
+    color: var(--accent, #0284c7);
+}
+
+[data-theme-type="light"] #sessionDuration option {
+    background-color: #f8fafc;
+    color: #0f172a;
+}
+
+/* Global Rich Button Tooltip Card */
+#mwRichTooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10060;
+    max-width: 270px;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(10, 15, 28, 0.96);
+    border: 1px solid rgba(45, 212, 191, 0.42);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), 0 0 18px rgba(45, 212, 191, 0.14);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+#mwRichTooltip.mw-tooltip-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+#mwRichTooltip .mw-tooltip-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--accent, #2dd4bf);
+    line-height: 1.3;
+    margin-bottom: 0.18rem;
+}
+
+#mwRichTooltip .mw-tooltip-desc {
+    font-size: 11px;
+    font-weight: 400;
+    color: #cbd5e1;
+    line-height: 1.4;
+}

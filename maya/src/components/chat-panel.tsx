@@ -55,9 +55,12 @@ import {
   updateConversationTitle,
   searchAllMessages,
   exportConversation,
+  isConversationHistoryEnabled,
+  setConversationHistoryEnabled,
   type StoredConversation,
   type MessageSearchResult,
 } from "@/lib/conversation-store";
+import { evaluateConversationForContent } from "@/lib/content-creation-studio";
 
 import { MemoryGraph } from "./memory-graph";
 import { useTextAI } from "@/hooks/useTextAI";
@@ -235,6 +238,10 @@ type ChatPanelProps = {
   onOpenSocraticTutor?: () => void;
   onOpenDesktopVision?: () => void;
   onOpenBreathwork?: () => void;
+  historyEnabled?: boolean;
+  onToggleHistoryEnabled?: (enabled: boolean) => void;
+  onOpenContentStudio?: (convId?: string, tab?: 'notifications' | 'catalog' | 'publisher') => void;
+  promisingContentCount?: number;
 };
 
 const ChatPanel = ({
@@ -299,7 +306,13 @@ const ChatPanel = ({
   onOpenSocraticTutor,
   onOpenDesktopVision,
   onOpenBreathwork,
+  historyEnabled: externalHistoryEnabled,
+  onToggleHistoryEnabled,
+  onOpenContentStudio,
+  promisingContentCount = 0,
 }: ChatPanelProps) => {
+  const [internalHistoryEnabled, setInternalHistoryEnabled] = useState<boolean>(() => isConversationHistoryEnabled());
+  const historyEnabled = externalHistoryEnabled ?? internalHistoryEnabled;
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [internalTab, setInternalTab] = useState<'chat' | 'history' | 'kb'>('chat');
   const activeTab = externalActiveTab ?? internalTab;
@@ -1723,14 +1736,46 @@ const ChatPanel = ({
               </button>
             </div>
 
-            {/* Quick Stats & Bulk Actions */}
-            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono px-0.5">
-              <span>
-                {historySearch.trim()
-                  ? `Found ${searchResults.length} matching message${searchResults.length === 1 ? '' : 's'}`
-                  : `${allConversations.length} conversation${allConversations.length === 1 ? '' : 's'} saved`}
-              </span>
+            {/* Quick Stats, History Toggle & Bulk Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-mono px-0.5">
               <div className="flex items-center gap-2">
+                <span>
+                  {historySearch.trim()
+                    ? `Found ${searchResults.length} matching message${searchResults.length === 1 ? '' : 's'}`
+                    : `${allConversations.length} conversation${allConversations.length === 1 ? '' : 's'} saved`}
+                </span>
+                <button
+                  type="button"
+                  data-testid="chat-history-toggle"
+                  onClick={() => {
+                    const next = !historyEnabled;
+                    setInternalHistoryEnabled(next);
+                    setConversationHistoryEnabled(next);
+                    onToggleHistoryEnabled?.(next);
+                  }}
+                  className={cn(
+                    "px-2 py-0.5 rounded-md border text-[10px] font-bold transition-colors",
+                    historyEnabled
+                      ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-300"
+                      : "bg-amber-500/15 border-amber-400/40 text-amber-300"
+                  )}
+                  title="Toggle automatic conversation history saving"
+                >
+                  Save: {historyEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {onOpenContentStudio && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenContentStudio(undefined, 'notifications')}
+                    className="text-emerald-300 hover:text-emerald-200 flex items-center gap-1 transition-colors font-bold"
+                    title="Open Content Creation Studio"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Studio{promisingContentCount > 0 ? ` (${promisingContentCount})` : ''}
+                  </button>
+                )}
                 {allConversations.length > 0 && !historySearch && (
                   <>
                     <button
@@ -1834,6 +1879,7 @@ const ChatPanel = ({
                 const isActive = conv.id === currentConversationId;
                 const lastMsg = conv.messages && conv.messages.length > 0 ? conv.messages[conv.messages.length - 1] : null;
                 const isEditing = editingConvId === conv.id;
+                const contentEval = evaluateConversationForContent(conv);
 
                 return (
                   <div
@@ -1908,7 +1954,28 @@ const ChatPanel = ({
                       </div>
 
                       {/* Header Actions */}
-                      <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                      <div className="flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                        {contentEval.isPromising && (
+                          <span
+                            title={contentEval.flagReason}
+                            className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[9px] font-mono font-bold mr-0.5"
+                          >
+                            ★ {contentEval.overallScore}
+                          </span>
+                        )}
+                        {onOpenContentStudio && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenContentStudio(conv.id, 'publisher');
+                            }}
+                            title="Publish to Social, Website, Blog, Email or SMS"
+                            className="p-1 text-cyan-400 hover:text-cyan-200 transition-colors"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const PW_PORT = process.env.PLAYWRIGHT_PORT || '3050';
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60000,
@@ -9,7 +11,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:3050',
+    baseURL: `http://localhost:${PW_PORT}`,
     trace: 'on-first-retry',
   },
   projects: [
@@ -22,8 +24,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --port 3050',
-    url: 'http://localhost:3050',
+    command: `npm run dev -- --port ${PW_PORT}`,
+    url: `http://localhost:${PW_PORT}`,
     reuseExistingServer: !process.env.CI,
   },
 });

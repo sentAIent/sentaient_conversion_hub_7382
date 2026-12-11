@@ -69,38 +69,32 @@ export async function initPWAInstall() {
     // Skip if already installed or declined
     if (localStorage.getItem(INSTALL_COMPLETED_KEY)) return;
 
-    // 3. Setup Dock Icon Install Button
+    // 3. Setup Dock Icon Install Button (keep hidden until browser fires beforeinstallprompt)
     const dockInstallBtn = document.getElementById('installBtn');
     if (dockInstallBtn) {
-        dockInstallBtn.classList.remove('hidden');
         dockInstallBtn.addEventListener('click', async () => {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                const { outcome } = await deferredPrompt.userChoice;
-                console.log(`[PWA] Dock Install prompt outcome: ${outcome}`);
-                deferredPrompt = null;
-                if (outcome === 'accepted') {
-                    localStorage.setItem(INSTALL_COMPLETED_KEY, 'true');
-                    dockInstallBtn.classList.add('hidden');
-                }
+            if (!deferredPrompt) {
+                showToast('App installation is not available in this browser.', 'info');
+                return;
+            }
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            console.log(`[PWA] Dock Install prompt outcome: ${outcome}`);
+            deferredPrompt = null;
+            if (outcome === 'accepted') {
+                localStorage.setItem(INSTALL_COMPLETED_KEY, 'true');
+                dockInstallBtn.classList.add('hidden');
             }
         });
     }
 
-    // 4. Optionally show floating banner if they haven't seen it recently
-    const declinedAt = localStorage.getItem(INSTALL_DECLINED_KEY);
-    if (declinedAt) {
-        const daysSinceDismiss = (Date.now() - parseInt(declinedAt)) / (1000 * 60 * 60 * 24);
-        if (daysSinceDismiss < 7) return;
-    }
-
-    // Listen for install prompt
+    // 4. Listen for install prompt (dock button reveals on beforeinstallprompt; floating banner disabled)
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
-
-        // Show banner after user has been on page for 30 seconds
-        setTimeout(showInstallBanner, 30000);
+        if (dockInstallBtn && !localStorage.getItem(INSTALL_COMPLETED_KEY)) {
+            dockInstallBtn.classList.remove('hidden');
+        }
     });
 
     // Track successful install

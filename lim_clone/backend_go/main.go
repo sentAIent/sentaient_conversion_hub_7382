@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
@@ -89,17 +90,28 @@ func main() {
 	go StartMarketDataStream()
 	http.HandleFunc("/ws/market-data", handleWebSocket)
 	
-	log.Println("Starting MIM Analytics Engine on port 8080...")
-	if err := http.ListenAndServe("127.0.0.1:8080", nil); err != nil {
+	port := os.Getenv("GO_PORT")
+	if port == "" {
+		port = os.Getenv("PORT")
+	}
+	if port == "" {
+		port = "8080"
+	}
+	log.Printf("Starting MIM Analytics Engine on port %s...", port)
+	if err := http.ListenAndServe("127.0.0.1:"+port, nil); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }
 
-// enableCors adds CORS headers
+// enableCors adds CORS headers for web, cloud, and native Capacitor WebViews
 func enableCors(w *http.ResponseWriter) {
-	(*w).Header().Set("Access-Control-Allow-Origin", "http://localhost:3050")
+	origin := os.Getenv("CORS_ALLOWED_ORIGIN")
+	if origin == "" {
+		origin = "*"
+	}
+	(*w).Header().Set("Access-Control-Allow-Origin", origin)
 	(*w).Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
-	(*w).Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization")
+	(*w).Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, X-User-Role, X-Play-Integrity-Token, X-Firebase-AppCheck")
 }
 
 // handleSimulate accepts backtest parameters and returns a summary

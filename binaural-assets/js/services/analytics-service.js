@@ -14,6 +14,7 @@ import {
     orderBy,
     limit
 } from './firebase.js';
+import { isAnalyticsAllowed } from '../utils/analytics.js';
 
 const COLLECTION_NAME = 'global_analytics';
 
@@ -24,6 +25,7 @@ const COLLECTION_NAME = 'global_analytics';
  */
 export async function trackGlobalEvent(eventName, params = {}) {
     try {
+        if (!isAnalyticsAllowed()) return;
         if (!db) return;
 
         const eventData = {

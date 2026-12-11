@@ -1,6 +1,6 @@
 {
-  "generated_at": 1795883487.847465,
-  "total_entries": 21,
+  "generated_at": 1796244111.150056,
+  "total_entries": 22,
   "entries": [
     {
       "entry_id": "INIT-001",
@@ -232,6 +232,17 @@
       "amount_cents": 5000,
       "description": "Organic Chemistry Synthesis Flashcards",
       "entry_hash": "ab955880b0f91ecb"
+    },
+    {
+      "entry_id": "REV-1796244111149",
+      "timestamp": 1796244111.149886,
+      "reference_order_id": "web_order_1796244110_9105e6",
+      "app_id": "legal_compliance",
+      "debit_account": "Asset:Cash_Stripe",
+      "credit_account": "Revenue:LEGAL_COMPLIANCE",
+      "amount_cents": 18000,
+      "description": "Live HTTP E2E Order",
+      "entry_hash": "4e64050d100ece4b"
     }
   ]
 }

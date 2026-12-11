@@ -74,7 +74,7 @@ const CapitalFlowRadar = lazy(() => import('./components/CapitalFlowRadar'));
 const ResearchNotebookVault = lazy(() => import('./components/ResearchNotebookVault'));
 import ComplianceCenterModal from './components/ComplianceCenterModal';
 import { LOCALES, applyLocaleDirection } from './i18n/locales';
-import { GO_API_BASE } from './config/api';
+import { GO_API_BASE, PY_API_BASE } from './config/api';
 
 function App() {
   const { openTicket } = useTradeTicket();
@@ -86,6 +86,8 @@ function App() {
   const [simulationResult, setSimulationResult] = useState(null);
   const [accountData, setAccountData] = useState(null);
   const [paperBalance, setPaperBalance] = useState(0.00);
+  const [quickQty, setQuickQty] = useState(10);
+  const [chartPineScript, setChartPineScript] = useState(null);
   const [activeView, setActiveView] = useState('terminal');
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
@@ -151,7 +153,7 @@ function App() {
     setStatus('Executing query against XMIM Engine...');
     setSimulationResult(null);
     try {
-      const response = await fetch('http://localhost:8000/ask', {
+      const response = await fetch(`${PY_API_BASE}/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query })
@@ -169,7 +171,7 @@ function App() {
   };
 
   const executePaperTrade = async (type) => {
-    setStatus(`Executing LIVE PAPER ${type} order for ${symbol}...`);
+    setStatus(`Executing LIVE PAPER ${type} order for ${quickQty} ${symbol}...`);
     try {
       const response = await fetch(`${GO_API_BASE}/api/trade`, {
         method: 'POST',
@@ -177,7 +179,7 @@ function App() {
         body: JSON.stringify({
           symbol: symbol,
           side: type, // "BUY" or "SELL"
-          qty: "1"    // Default to 1 share for now
+          qty: String(quickQty || 1)
         })
       });
       
@@ -438,7 +440,7 @@ function App() {
       <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#38bdf8' }}>Loading Institutional Quant Engine...</div>}>
       {activeView === 'chart_studio' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} />
+          <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} initialPineScript={chartPineScript} />
         </div>
       ) : activeView === 'portfolio' ? (
         <div className="portfolio-view">
@@ -483,15 +485,15 @@ function App() {
         </div>
       ) : activeView === 'gex' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <GexHeatmap />
+          <GexHeatmap symbol={symbol} />
         </div>
       ) : activeView === 'dom' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <OrderBookDOM />
+          <OrderBookDOM symbol={symbol} />
         </div>
       ) : activeView === 'altdata' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <AltDataIntelligence />
+          <AltDataIntelligence symbol={symbol} />
         </div>
       ) : activeView === 'factor' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -511,19 +513,19 @@ function App() {
         </div>
       ) : activeView === 'vol' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <VolSurfaceLab />
+          <VolSurfaceLab symbol={symbol} />
         </div>
       ) : activeView === 'options_strat' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <OptionsStrategyArchitect />
+          <OptionsStrategyArchitect symbol={symbol} />
         </div>
       ) : activeView === 'darkpool' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <DarkPoolTape />
+          <DarkPoolTape symbol={symbol} />
         </div>
       ) : activeView === 'impact' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <OptimalExecutionLab />
+          <OptimalExecutionLab symbol={symbol} />
         </div>
       ) : activeView === 'hrp' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -535,7 +537,7 @@ function App() {
         </div>
       ) : activeView === 'sec' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <SecSemanticDiff />
+          <SecSemanticDiff symbol={symbol} />
         </div>
       ) : activeView === 'carry' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -547,7 +549,7 @@ function App() {
         </div>
       ) : activeView === 'demark' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <DemarkExhaustionLab />
+          <DemarkExhaustionLab symbol={symbol} />
         </div>
       ) : activeView === 'triangular' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -555,7 +557,7 @@ function App() {
         </div>
       ) : activeView === 'kelly' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <KellyCriterionLab />
+          <KellyCriterionLab symbol={symbol} />
         </div>
       ) : activeView === 'news' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -567,7 +569,7 @@ function App() {
         </div>
       ) : activeView === 'vpin' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <VpinToxicityRadar />
+          <VpinToxicityRadar symbol={symbol} />
         </div>
       ) : activeView === 'liquidations' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -595,7 +597,7 @@ function App() {
         </div>
       ) : activeView === 'fundamentals' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
-          <FundamentalHealthLab />
+          <FundamentalHealthLab symbol={symbol} />
         </div>
       ) : activeView === 'autonomous_exec' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
@@ -636,7 +638,13 @@ function App() {
       ) : activeView === 'text_alpha' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
           <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TextToAlphaCompiler />
+            <TextToAlphaCompiler
+              onOpenPineInChart={(script, targetSym) => {
+                if (targetSym) setSymbol(targetSym);
+                setChartPineScript(script);
+                setActiveView('chart_studio');
+              }}
+            />
           </ErrorBoundary>
         </div>
       ) : activeView === 'crisis_replay' ? (
@@ -678,19 +686,19 @@ function App() {
       ) : activeView === 'transcript_tone' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
           <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TranscriptToneAnalyzer />
+            <TranscriptToneAnalyzer linkedSymbol={symbol} />
           </ErrorBoundary>
         </div>
       ) : activeView === 'tca_console' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
           <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <TcaAttributionConsole />
+            <TcaAttributionConsole linkedSymbol={symbol} />
           </ErrorBoundary>
         </div>
       ) : activeView === 'contagion_graph' ? (
         <div className="portfolio-view" style={{ overflowY: 'auto' }}>
           <ErrorBoundary onResetHome={() => setActiveView('terminal')}>
-            <ContagionNetworkGraph />
+            <ContagionNetworkGraph linkedSymbol={symbol} />
           </ErrorBoundary>
         </div>
       ) : activeView === 'flow_radar' ? (
@@ -776,7 +784,7 @@ function App() {
 
           {/* Main Chart Area & Right Panels */}
           <div className="panel chart-area" style={{ display: 'flex', flexDirection: 'column', gap: '16px', background: 'transparent' }}>
-            <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} />
+            <TradingViewProStudio symbol={symbol} onSymbolChange={setSymbol} initialPineScript={chartPineScript} />
             
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <AnalyticsPanel symbol={symbol} />
@@ -797,7 +805,17 @@ function App() {
               </div>
               <div><strong>Status:</strong> {accountData ? accountData.status : 'N/A'}</div>
               
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: '12px' }}>
+              <div style={{ marginLeft: 'auto', display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#94a3b8' }}>
+                  <span>Qty</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={quickQty}
+                    onChange={(e) => setQuickQty(Math.max(1, Number(e.target.value)))}
+                    style={{ width: '68px', background: '#0f172a', color: '#f8fafc', border: '1px solid #334155', borderRadius: '4px', padding: '5px 8px', fontSize: '0.85rem' }}
+                  />
+                </label>
                 <button 
                   onClick={() => executePaperTrade('BUY')}
                   style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#10b981', border: '1px solid #10b981', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}>
@@ -807,6 +825,11 @@ function App() {
                   onClick={() => executePaperTrade('SELL')}
                   style={{ background: 'rgba(239, 68, 68, 0.2)', color: '#ef4444', border: '1px solid #ef4444', padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}>
                   SELL MKT
+                </button>
+                <button
+                  onClick={() => openTicket({ symbol, side: 'BUY', quantity: quickQty, sourceEngine: 'TERMINAL_OMS' })}
+                  style={{ background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.45)', padding: '6px 14px', borderRadius: '4px', cursor: 'pointer', fontWeight: 600 }}>
+                  🎫 Full OMS Ticket
                 </button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Smartphone, Download, Film, Sparkles, X, Play, Music, Video } from 'lucide-react';
+import { Smartphone, Download, Film, Sparkles, X, Play, Music, Video, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   createViralReelProject,
@@ -12,12 +12,18 @@ interface ViralReelModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultText?: string;
+  canUseClipStudio?: boolean;
+  userTier?: string;
+  onOpenUpgrade?: () => void;
 }
 
 export default function ViralReelModal({
   isOpen,
   onClose,
   defaultText = 'The greatest competitive advantage in the AI era is not speed—it is relentless, compounding focus.',
+  canUseClipStudio = false,
+  userTier = 'free',
+  onOpenUpgrade,
 }: ViralReelModalProps) {
   const [reelText, setReelText] = useState(defaultText);
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
@@ -28,7 +34,63 @@ export default function ViralReelModal({
 
   if (!isOpen) return null;
 
+  if (!canUseClipStudio) {
+    return (
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-xl animate-in fade-in duration-200"
+      >
+        <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-400/40 shadow-2xl p-6 text-white space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5 text-amber-300" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold tracking-tight">Clip &amp; Reel Export Locked</h2>
+                <p className="text-[11px] font-mono uppercase text-amber-300/90">
+                  Current Tier: {String(userTier || 'free')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Viral Reel Modal"
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Clip &amp; Reel creation and exports are available exclusively to <strong className="text-amber-300">Maya Premium, Enterprise, and sentAIent Admin</strong> subscribers.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {onOpenUpgrade && (
+              <button
+                type="button"
+                onClick={onOpenUpgrade}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-400 to-cyan-400 hover:brightness-110 text-slate-950 font-bold text-xs cursor-pointer"
+              >
+                Upgrade Plan
+              </button>
+            )}
+            <a
+              href="/pricing"
+              className="flex-1 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs text-center"
+            >
+              View Plans
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const handleExportReel = () => {
+    if (!canUseClipStudio) return;
     setIsExporting(true);
     setTimeout(() => {
       const dataStr = JSON.stringify(project, null, 2);

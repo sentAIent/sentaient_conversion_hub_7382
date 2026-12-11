@@ -21,7 +21,7 @@ const AISolutionsExperienceCenter = () => {
   const solutions = [
      {
       id: 'development',
-      title: 'Software Developemnt',
+      title: 'Software Development',
       subtitle: 'Custom web, app, and desktop applications.',
       icon: 'Bot',
       description: 'Build full-stack, fully-integrated software applications to solve specific needs, automate business operations, and triple enterprise valuation multiples.',
@@ -137,6 +137,13 @@ const AISolutionsExperienceCenter = () => {
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                to="/autopilot/studio"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold shadow-lg hover:brightness-110 transition"
+              >
+                <Icon name="Film" size={18} color="white" />
+                Launch AI Avatar Video Studio (64+ Scripts)
+              </Link>
               <Button
                 variant="default"
                 size="lg"

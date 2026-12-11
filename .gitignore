@@ -35,6 +35,10 @@ autopilot/moneyprinterturbo/
 autopilot/open-seo/
 autopilot/openmontage/
 autopilot/short-video-generator-AI/
+autopilot/repos/
+autopilot/publisher/output/
+autopilot/publisher/logs/
+autopilot/publisher/.env
 legaleagle/mcp-configs/general-legal-mcp/
 legaleagle/services/contract-risk-auditor/
 legaleagle/tmp_awesome_llm_apps/

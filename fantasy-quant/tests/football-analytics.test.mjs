@@ -113,3 +113,88 @@ test('Football Analytics Engine: Dataset completeness & statistical accounting i
   assert.ok(cinOnly.receiving.every((r) => r.team === 'CIN'));
   assert.ok(cinOnly.qb.every((q) => q.team === 'CIN'));
 });
+
+async function loadHistoricalEngine() {
+  const analyticsSource = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/footballAnalyticsEngine.ts'),
+    'utf8'
+  );
+  const analyticsJs = ts.transpileModule(analyticsSource, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const analyticsUrl = `data:text/javascript;base64,${Buffer.from(analyticsJs, 'utf8').toString('base64')}`;
+
+  const histSource = fs
+    .readFileSync(path.join(rootDir, 'src/lib/quant/footballHistoricalEngine.ts'), 'utf8')
+    .replace('./footballAnalyticsEngine', analyticsUrl);
+  const histJs = ts.transpileModule(histSource, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const histUrl = `data:text/javascript;base64,${Buffer.from(histJs, 'utf8').toString('base64')}`;
+
+  return {
+    analytics: await import(analyticsUrl),
+    historical: await import(histUrl),
+  };
+}
+
+test('Historical Analytics Engine: Rolling averages, OLS slopes, 44 entities & 2026 reconciliation', async () => {
+  const { analytics, historical } = await loadHistoricalEngine();
+
+  // Pure time-series helpers
+  assert.deepEqual(historical.computeRollingAverage([2, 4, 6, 8, 10], 4), [2, 3, 4, 5, 7]);
+  assert.equal(historical.computeLinearSlope([1, 2, 3, 4]), 1);
+  assert.equal(historical.computeStdDev([10, 10, 10]), 0);
+  assert.equal(historical.computeZScore(14, 10, 2), 2);
+
+  const payload = analytics.getFootballAnalyticsPayload();
+  const bundle = historical.buildHistoricalAnalyticsBundle(payload);
+  const profiles = Object.values(bundle.profilesById);
+
+  // All 12 + 10 + 12 + 10 = 44 entities must have historical coverage
+  assert.equal(profiles.length, 44, `Expected 44 historical profiles, got ${profiles.length}`);
+
+  for (const prof of profiles) {
+    assert.equal(prof.seasons.length, 4, `${prof.name} must have 4 seasons (2023-2026)`);
+    assert.deepEqual(
+      prof.seasons.map((s) => s.season),
+      [2023, 2024, 2025, 2026],
+      `${prof.name} seasons must be ordered 2023..2026`
+    );
+    assert.equal(prof.weekly.length, 12, `${prof.name} must have 12 weekly logs`);
+    assert.equal(prof.radarPercentiles.length, 6, `${prof.name} must have 6 radar axes`);
+
+    // Verify 4-week rolling averages match raw values on primary weekly series
+    const firstKey = Object.keys(prof.weekly[0].metrics)[0];
+    const expectedRolling = historical.computeRollingAverage(
+      prof.weekly.map((w) => w.metrics[firstKey]),
+      4
+    );
+    prof.weekly.forEach((w, idx) => {
+      assert.equal(
+        w.rolling4w[firstKey],
+        expectedRolling[idx],
+        `${prof.name} week ${w.week} rolling4w[${firstKey}] mismatch`
+      );
+    });
+  }
+
+  // Spot check 2026 season reconciliation against live 2026 payload
+  const chase = payload.receiving.find((r) => r.playerId === 'rec-chase');
+  assert.equal(bundle.profilesById['rec-chase'].seasons[3].primary, chase.yacOverExpected);
+  const barkley = payload.rushing.find((r) => r.playerId === 'rush-barkley');
+  assert.equal(bundle.profilesById['rush-barkley'].seasons[3].primary, barkley.yacoPerAtt);
+  const phiOl = payload.oline.find((o) => o.team === 'PHI');
+  assert.equal(bundle.profilesById['ol-PHI'].seasons[3].primary, phiOl.avgYardsBeforeContact);
+  const burrow = payload.qb.find((q) => q.playerId === 'qb-burrow');
+  assert.equal(bundle.profilesById['qb-burrow'].seasons[3].primary, burrow.cpoe);
+
+  // Recommended historical signals blueprint checks
+  assert.ok(bundle.recommendedSignals.length >= 16, 'Expected >= 16 recommended historical signals');
+  for (const cat of ['receiving', 'rushing', 'oline', 'qb']) {
+    assert.ok(
+      bundle.recommendedSignals.some((s) => s.category === cat),
+      `Recommended signals must cover category ${cat}`
+    );
+  }
+});

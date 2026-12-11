@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import type { Message, MayaMood, MayaSettings, AgentWorkflowMode, ResponseStyleMode } from "@/lib/types";
 import { getAiResponse, getSynthesizedSpeech, performDeepResearch, getTranscription } from "@/app/actions";
 import { streamAiResponse } from "@/lib/streaming-chat";
+import { applyPronunciationRules, loadStoredPronunciations } from "@/lib/pronunciation";
 import { trackConversionEvent } from "@/lib/analytics-attribution";
 import { DailyRitualModal } from "@/components/daily-ritual-modal";
 import { supabase, useUser } from '@/components/supabase-provider';
@@ -13,6 +14,7 @@ import MayaDisplay from "./maya-display";
 import ChatPanel from "./chat-panel";
 import SettingsPanel from "./settings-panel";
 import { ConvoExportModal } from "./convo-export-modal";
+import ContentCreationStudioModal, { type ContentStudioTab } from "./content-creation-studio-modal";
 import TheatreStudio from "./theatre-studio";
 import RoleplaySandbox from "./roleplay-sandbox";
 import MultiAvatarPanel from "./multi-avatar-panel";
@@ -44,11 +46,52 @@ import { useToast } from "@/hooks/use-toast";
 import { VideoRecorder, getOrCreateAudioRouting, triggerBlobDownload } from '@/lib/video-recorder';
 import { globalEmotionDetector } from '@/lib/emotion-detector';
 import { getAvatarPresetById } from '@/lib/avatar-presets';
+import { mergeAvatarCustomization } from '@/lib/avatar-customization';
+import { pickBrowserSpeechVoice, resolveVoiceForAvatar } from '@/lib/avatar-voices';
+import { cleanTextForLipSync, sharedLipSyncController } from '@/lib/avatar-lipsync';
+import {
+  COUNCIL_SEATS,
+  loadCouncilAvatars,
+  parseCouncilSpeechSegments,
+  randomizeCouncilAvatars,
+  saveCouncilAvatars,
+} from '@/lib/council-avatars';
+import ClipStudioModal from './clip-studio-modal';
+import {
+  CLIP_EMOJI_PALETTE,
+  CONVERSATIONAL_VOICE_STYLE_PROMPT,
+  CompositedClipRecorder,
+  buildSubtitleCuesFromSpeech,
+  createClipProject,
+  exportClipToSocialPlatform,
+  getActiveActionAtTime,
+  insertEmojiOnTimeline,
+  saveClipToInbox,
+  stripScriptActionTags,
+  syncSubtitlesFromScript,
+  type AvatarClipProject,
+  type ClipActionCue,
+} from '@/lib/avatar-clip-studio';
+import {
+  consumeAutopilotPendingClip,
+  peekAutopilotPendingClip,
+} from '@/lib/clip-studio-library';
 import { Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AvatarGesture } from "./vrm-maya";
 import { parseNaturalCommand } from "@/lib/voice-commands";
+import { hasClipStudioAccess } from "@/lib/ecosystem-orchestrator";
 import {
+  analyzeConversationTurn,
+  buildAvatarProgressBriefing,
+  buildConversationalQuestionPrompt,
+  buildPersonalityContextForAvatar,
+  loadPersonalityEvaluation,
+  savePersonalityEvaluation,
+  type PersonalityCategoryId,
+} from "@/lib/personality-evaluation";
+import {
+  CONVERSATION_HISTORY_EVENT,
   getStoredConversations,
   getStoredConversation,
   saveStoredConversation,
@@ -58,8 +101,16 @@ import {
   setActiveConversationId,
   updateConversationTitle,
   createAutoTitle,
+  isConversationHistoryEnabled,
+  setConversationHistoryEnabled,
   type StoredConversation,
 } from "@/lib/conversation-store";
+import {
+  CONTENT_STUDIO_STATE_EVENT,
+  catalogConversationsForStudio,
+  evaluateConversationForContent,
+  loadContentStudioState,
+} from "@/lib/content-creation-studio";
 
 const MayaCore = () => {
   const { user } = useUser();
@@ -69,7 +120,7 @@ const MayaCore = () => {
     mayaUrl: "/avatars/avatar-sample-a.vrm",
     volume: 1.0,
     speechRate: 1.0,
-    voiceName: "Algenib",
+    voiceName: "Leda",
     modelId: "gemini",
     activeWorkflowMode: "standard",
     activeResponseStyle: "all",
@@ -81,7 +132,28 @@ const MayaCore = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const videoRecorderRef = useRef<VideoRecorder | null>(null);
+  const canUseClipStudio = hasClipStudioAccess(settings.userTier || 'free', user?.email);
+  const compositedRecorderRef = useRef<CompositedClipRecorder | null>(null);
+  const [clipProject, setClipProject] = useState<AvatarClipProject>(() =>
+    createClipProject({
+      avatarUrl: '/avatars/avatar-sample-a.vrm',
+      avatarName: 'Maya',
+      voiceName: 'Leda',
+    })
+  );
+  const clipProjectRef = useRef<AvatarClipProject>(clipProject);
+  const updateClipProject = useCallback((next: AvatarClipProject) => {
+    clipProjectRef.current = next;
+    setClipProject(next);
+  }, []);
+  const [clipRawVideoUrl, setClipRawVideoUrl] = useState<string | null>(null);
+  const [clipRawVideoBlob, setClipRawVideoBlob] = useState<Blob | null>(null);
+  const [showClipStudioModal, setShowClipStudioModal] = useState(false);
+  const [capturedClipBanner, setCapturedClipBanner] = useState(false);
+  const recordingOriginRef = useRef<'live-stage' | 'clip-studio'>('live-stage');
+  const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
+  const [activeLiveSubtitle, setActiveLiveSubtitle] = useState('');
+  const [liveFloatingEmojis, setLiveFloatingEmojis] = useState<Array<{ id: string; emoji: string; xPct: number; yPct: number }>>([]);
   const [audioAnalyser, setAudioAnalyser] = useState<AnalyserNode | null>(null);
   const [mayaMood, setMayaMood] = useState<MayaMood>("neutral");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -94,6 +166,9 @@ const MayaCore = () => {
   const [finalTranscript, setFinalTranscript] = useState<string>('');
   const [activeGesture, setActiveGesture] = useState<AvatarGesture>('idle');
   const gestureTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [councilAvatars, setCouncilAvatars] = useState<string[]>(() => loadCouncilAvatars());
+  const [activeCouncilSeat, setActiveCouncilSeat] = useState<number>(0);
+  const speakNonceRef = useRef<number>(0);
 
   const triggerGesture = useCallback((gesture: AvatarGesture) => {
     if (gestureTimeoutRef.current) {
@@ -108,8 +183,14 @@ const MayaCore = () => {
     }
   }, []);
 
-  // Knowledge Base, Insights, Research, History & Export Studio State
+  // Knowledge Base, Insights, Research, History, Export & Content Creation Studio State
   const [activeTab, setActiveTab] = useState<'chat' | 'history' | 'kb'>('chat');
+  const [isContentStudioOpen, setIsContentStudioOpen] = useState(false);
+  const [contentStudioInitialTab, setContentStudioInitialTab] = useState<ContentStudioTab>('notifications');
+  const [contentStudioInitialConvId, setContentStudioInitialConvId] = useState<string | null>(null);
+  const [historyEnabled, setHistoryEnabled] = useState<boolean>(() => isConversationHistoryEnabled());
+  const [promisingContentCount, setPromisingContentCount] = useState<number>(0);
+  const notifiedPromisingIdsRef = useRef<Set<string>>(new Set());
   const [knowledgeBase, setKnowledgeBase] = useState<Array<{ id: string; name: string; mimeType: string; dataUri: string; size: number }>>([]);
   const [insights, setInsights] = useState<Array<{ id: string; content: string; category: string; importance?: string }>>([]);
   const [isResearching, setIsResearching] = useState(false);
@@ -121,6 +202,18 @@ const MayaCore = () => {
   const [isRoleplayOpen, setIsRoleplayOpen] = useState(false);
   const [activeRoleplayScenario, setActiveRoleplayScenario] = useState<RoleplayScenario | null>(null);
   const [roleplayScorecard, setRoleplayScorecard] = useState<CommunicationScorecard | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autopilotClip') === '1' && peekAutopilotPendingClip()) {
+      const staged = consumeAutopilotPendingClip();
+      if (staged?.project) {
+        updateClipProject(createClipProject(staged.project));
+        setShowClipStudioModal(true);
+      }
+    }
+  }, []);
 
   // 7 Advanced Features State
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -154,6 +247,58 @@ const MayaCore = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  const refreshContentCatalogAndNotify = useCallback(
+    (latestConv?: StoredConversation) => {
+      const stored = getStoredConversations();
+      const merged =
+        latestConv && latestConv.messages?.length && !stored.some((c) => c.id === latestConv.id)
+          ? [latestConv, ...stored]
+          : stored;
+      const catalog = catalogConversationsForStudio(merged, loadContentStudioState());
+      setPromisingContentCount(catalog.unreadCount);
+
+      if (latestConv && latestConv.messages?.length) {
+        const evalRes = evaluateConversationForContent(latestConv);
+        if (evalRes.isPromising && !notifiedPromisingIdsRef.current.has(latestConv.id)) {
+          notifiedPromisingIdsRef.current.add(latestConv.id);
+          toast({
+            title: `Promising Content Flagged (${evalRes.overallScore}/100)`,
+            description: `"${evalRes.suggestedTitle}" is cataloged in Content Studio for Social, Blog, Website, Email & SMS.`,
+          });
+        }
+      }
+    },
+    [toast]
+  );
+
+  const handleToggleHistoryEnabled = useCallback((enabled: boolean) => {
+    const next = setConversationHistoryEnabled(enabled);
+    setHistoryEnabled(next);
+    setSettings((prev) => ({ ...prev, saveConversationHistory: next }));
+  }, []);
+
+  const handleOpenContentStudio = useCallback(
+    (convId?: string, tab: ContentStudioTab = 'notifications') => {
+      setContentStudioInitialConvId(convId || null);
+      setContentStudioInitialTab(tab);
+      setIsContentStudioOpen(true);
+    },
+    []
+  );
+
+  useEffect(() => {
+    refreshContentCatalogAndNotify();
+    if (typeof window === 'undefined') return undefined;
+    const onStudioChange = () => refreshContentCatalogAndNotify();
+    const onHistoryPrefChange = () => setHistoryEnabled(isConversationHistoryEnabled());
+    window.addEventListener(CONTENT_STUDIO_STATE_EVENT, onStudioChange);
+    window.addEventListener(CONVERSATION_HISTORY_EVENT, onHistoryPrefChange);
+    return () => {
+      window.removeEventListener(CONTENT_STUDIO_STATE_EVENT, onStudioChange);
+      window.removeEventListener(CONVERSATION_HISTORY_EVENT, onHistoryPrefChange);
+    };
+  }, [refreshContentCatalogAndNotify]);
+
   // Load Settings from Supabase
   useEffect(() => {
     if (!user || user.id === 'local-demo-user') return;
@@ -161,7 +306,12 @@ const MayaCore = () => {
       try {
         const { data } = await supabase.from('maya_settings').select('settings').eq('user_id', user.id).single();
         if (data && data.settings) {
-          setSettings(prev => ({ ...prev, ...data.settings }));
+          setSettings((prev) => {
+            const merged = { ...prev, ...data.settings };
+            const p = getAvatarPresetById(merged.mayaUrl);
+            merged.voiceName = resolveVoiceForAvatar(p, merged.voiceName);
+            return merged;
+          });
         }
       } catch (e) {
         // Ignore offline/placeholder DB errors
@@ -242,7 +392,11 @@ const MayaCore = () => {
       }
   };
 
-  const playAudioUriAndWait = useCallback((audioDataUri: string): Promise<void> => {
+  const playAudioUriAndWait = useCallback((
+    audioDataUri: string,
+    spokenText: string = '',
+    opts?: { onPlaybackStart?: () => void; preserveChoreographedMood?: boolean }
+  ): Promise<void> => {
     return new Promise(async (resolve) => {
       if (!audioRef.current) {
         resolve();
@@ -257,48 +411,111 @@ const MayaCore = () => {
       } catch (e) {
         // Ignore routing errors
       }
-      setIsSpeaking(true);
-      setMayaMood("talking");
       audioRef.current.muted = false;
       audioRef.current.src = audioDataUri;
       audioRef.current.volume = Math.max(0.1, settings.volume ?? 1.0);
       audioRef.current.onended = () => {
+        sharedLipSyncController.stop();
         setIsSpeaking(false);
         setMayaMood("neutral");
+        setActiveLiveSubtitle('');
         resolve();
       };
       audioRef.current.onerror = () => {
+        sharedLipSyncController.stop();
         setIsSpeaking(false);
         setMayaMood("neutral");
+        setActiveLiveSubtitle('');
         resolve();
       };
       try {
         await audioRef.current.play();
       } catch (e) {
         console.error("Audio playback error:", e);
+        sharedLipSyncController.stop();
         setIsSpeaking(false);
         setMayaMood("neutral");
         resolve();
+        return;
+      }
+      opts?.onPlaybackStart?.();
+      setIsSpeaking(true);
+      if (!opts?.preserveChoreographedMood) {
+        setMayaMood("talking");
+      }
+      if (spokenText) {
+        sharedLipSyncController.startAudioClip(spokenText, audioRef.current.duration, audioRef.current);
+        if (compositedRecorderRef.current) {
+          const recStart = compositedRecorderRef.current.getElapsedSec();
+          const estDur =
+            Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0
+              ? audioRef.current.duration
+              : Math.max(1.2, cleanTextForLipSync(spokenText).length / 14.5);
+          const newCues = buildSubtitleCuesFromSpeech(spokenText, recStart, recStart + estDur);
+          const nextDur = Math.max(clipProjectRef.current.durationSec, recStart + estDur + 0.3);
+          const prev = clipProjectRef.current;
+          updateClipProject({
+            ...prev,
+            durationSec: nextDur,
+            trimStartSec: 0,
+            trimEndSec: nextDur,
+            subtitles: [...prev.subtitles, ...newCues],
+            audioSegments: [
+              ...prev.audioSegments,
+              {
+                id: `aud_${Date.now().toString(36)}`,
+                label: prev.avatarName,
+                startSec: recStart,
+                endSec: Math.round((recStart + estDur) * 100) / 100,
+                text: cleanTextForLipSync(spokenText),
+              },
+            ],
+          });
+          setActiveLiveSubtitle(cleanTextForLipSync(spokenText));
+        }
       }
     });
-  }, [settings.volume]);
-  
-  const speak = useCallback(async (text: string): Promise<string | null> => {
-    if (!text || !isClient) return null;
+  }, [settings.volume, updateClipProject]);
 
-    const preset = getAvatarPresetById(settings.mayaUrl);
-    const targetVoice = settings.voiceName || preset?.defaultVoice || (preset?.gender === 'male' ? 'Puck' : 'Algenib');
+  const speakSegmentWithVoice = useCallback(async (
+    segmentText: string,
+    preset: ReturnType<typeof getAvatarPresetById>,
+    targetVoice: string,
+    nonce: number,
+    opts?: {
+      fastStart?: boolean;
+      instantVoice?: boolean;
+      voiceStylePromptOverride?: string;
+      onPlaybackStart?: () => void;
+      preserveChoreographedMood?: boolean;
+    }
+  ): Promise<string | null> => {
+    if (!segmentText || !isClient || nonce !== speakNonceRef.current) return null;
+
+    const { rules: storedRules, knowledgeBase: storedKb } = loadStoredPronunciations();
+    const spokenText = applyPronunciationRules(segmentText, storedRules, storedKb);
+    const mergedStylePrompt = [preset?.voiceStylePrompt, opts?.voiceStylePromptOverride].filter(Boolean).join(' ');
 
     try {
-      // 1. Try Cloud TTS (with 3.5s timeout)
-      const audioDataUri = await getSynthesizedSpeech(text, targetVoice);
+      const audioDataUri = opts?.instantVoice
+        ? null
+        : await getSynthesizedSpeech(
+            spokenText,
+            targetVoice,
+            mergedStylePrompt,
+            storedRules,
+            { timeoutMs: opts?.fastStart ? 2600 : 4500 }
+          );
+      if (nonce !== speakNonceRef.current) return null;
 
       if (audioDataUri) {
-        await playAudioUriAndWait(audioDataUri);
+        await playAudioUriAndWait(audioDataUri, spokenText, {
+          onPlaybackStart: opts?.onPlaybackStart,
+          preserveChoreographedMood: opts?.preserveChoreographedMood,
+        });
         return audioDataUri;
       }
 
-      // 2. High-reliability fallback to browser Web Speech API (speechSynthesis)
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         await new Promise<void>(async (resolve) => {
           try {
@@ -314,71 +531,148 @@ const MayaCore = () => {
                 r();
               };
               window.speechSynthesis.addEventListener('voiceschanged', onVoices);
-              setTimeout(r, 250);
+              setTimeout(r, 180);
             });
             allVoices = window.speechSynthesis.getVoices();
           }
+          if (nonce !== speakNonceRef.current) {
+            resolve();
+            return;
+          }
 
-          const cleanText = text.replace(/[*_#>`]/g, '').replace(/\n+/g, ' ').trim();
+          const cleanText = cleanTextForLipSync(spokenText);
           const utterance = new SpeechSynthesisUtterance(cleanText);
           utterance.volume = Math.max(0.3, settings.volume ?? 1.0);
-          utterance.rate = settings.speechRate || 1.0;
-          utterance.pitch = 1.0;
 
-          // Select matching English browser voice for avatar gender
-          const englishVoices = (allVoices || []).filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
-          const candidateVoices = englishVoices.length > 0 ? englishVoices : (allVoices || []);
+          const picked = pickBrowserSpeechVoice(allVoices, {
+            gender: preset?.gender,
+            voiceName: targetVoice,
+            lang: settings.language || 'en-US',
+            baseRate: settings.speechRate || 1.0,
+          });
+          if (picked.voice) utterance.voice = picked.voice;
+          utterance.lang = picked.lang;
+          utterance.pitch = picked.pitch;
+          utterance.rate = picked.rate;
 
-          let matchedVoice: SpeechSynthesisVoice | undefined;
-          const isMale = preset?.gender === 'male';
+          let settled = false;
+          let started = false;
+          let startedAtMs = 0;
+          let simulatedPlayback = false;
+          let startWatchdog: number | null = null;
+          let endWatchdog: number | null = null;
+          const estDurSec = Math.max(1.5, Math.min(18, cleanText.length / (14.0 * (picked.rate || 1.0))));
+          const estMs = Math.round(estDurSec * 1000);
 
-          if (isMale) {
-            matchedVoice = candidateVoices.find(v => /daniel|david|alex|george|oliver|fred|arthur|guy|james|eddy|male/i.test(v.name));
-          } else if (preset?.gender === 'female') {
-            matchedVoice = candidateVoices.find(v => /samantha|victoria|karen|moira|fiona|jenny|catherine|flo|female/i.test(v.name));
-          }
-          if (!matchedVoice && candidateVoices.length > 0) {
-            matchedVoice = candidateVoices[0];
-          }
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (startWatchdog) window.clearTimeout(startWatchdog);
+            if (endWatchdog) window.clearTimeout(endWatchdog);
+            sharedLipSyncController.stop();
+            setIsSpeaking(false);
+            setMayaMood("neutral");
+            setActiveLiveSubtitle('');
+            resolve();
+          };
 
-          if (matchedVoice) {
-            utterance.voice = matchedVoice;
-            utterance.lang = matchedVoice.lang || 'en-US';
-          } else {
-            utterance.lang = 'en-US';
-          }
-
-          let lipInterval: any = null;
-          utterance.onstart = () => {
+          const triggerStarted = (isSimulated = false) => {
+            if (started || settled) return;
+            started = true;
+            startedAtMs = performance.now();
+            simulatedPlayback = isSimulated;
+            if (startWatchdog) {
+              window.clearTimeout(startWatchdog);
+              startWatchdog = null;
+            }
+            opts?.onPlaybackStart?.();
+            sharedLipSyncController.startBrowserUtterance(cleanText, picked.rate);
             setIsSpeaking(true);
-            setMayaMood("talking");
-            lipInterval = setInterval(() => {
-              window.dispatchEvent(new CustomEvent('webrtc-lipsync', { detail: 0.16 + Math.random() * 0.22 }));
-            }, 80);
+            if (!opts?.preserveChoreographedMood) {
+              setMayaMood("talking");
+            }
+            if (compositedRecorderRef.current) {
+              const recStart = compositedRecorderRef.current.getElapsedSec();
+              const newCues = buildSubtitleCuesFromSpeech(cleanText, recStart, recStart + estDurSec);
+              const nextDur = Math.max(clipProjectRef.current.durationSec, recStart + estDurSec + 0.3);
+              const prev = clipProjectRef.current;
+              updateClipProject({
+                ...prev,
+                durationSec: nextDur,
+                trimStartSec: 0,
+                trimEndSec: nextDur,
+                subtitles: [...prev.subtitles, ...newCues],
+                audioSegments: [
+                  ...prev.audioSegments,
+                  {
+                    id: `aud_${Date.now().toString(36)}`,
+                    label: prev.avatarName,
+                    startSec: recStart,
+                    endSec: Math.round((recStart + estDurSec) * 100) / 100,
+                    text: cleanText,
+                  },
+                ],
+              });
+              setActiveLiveSubtitle(cleanText);
+            }
+            endWatchdog = window.setTimeout(() => finish(), isSimulated ? estMs : estMs + 1500);
+          };
+
+          utterance.onstart = () => {
+            triggerStarted(false);
+          };
+
+          utterance.onboundary = (ev: SpeechSynthesisEvent) => {
+            if (typeof ev.charIndex === 'number') {
+              sharedLipSyncController.notifyBrowserBoundary(ev.charIndex);
+            }
           };
 
           utterance.onend = () => {
-            if (lipInterval) clearInterval(lipInterval);
-            window.dispatchEvent(new CustomEvent('webrtc-lipsync', { detail: 0 }));
-            setIsSpeaking(false);
-            setMayaMood("neutral");
-            resolve();
+            if (nonce !== speakNonceRef.current) {
+              finish();
+              return;
+            }
+            if (!started && !settled) {
+              triggerStarted(true);
+              return;
+            }
+            if (simulatedPlayback || performance.now() - startedAtMs < Math.min(800, estMs * 0.4)) {
+              return;
+            }
+            finish();
+          };
+          utterance.onerror = () => {
+            if (nonce !== speakNonceRef.current) {
+              finish();
+              return;
+            }
+            if (!started && !settled) {
+              // Headless or muted browsers without OS voices fire onerror immediately; simulate timed lip-sync/recording cleanly
+              triggerStarted(true);
+              return;
+            }
+            if (simulatedPlayback || performance.now() - startedAtMs < 500) {
+              return;
+            }
+            finish();
           };
 
-          utterance.onerror = (err) => {
-            console.warn("SpeechSynthesis error:", err);
-            if (lipInterval) clearInterval(lipInterval);
-            window.dispatchEvent(new CustomEvent('webrtc-lipsync', { detail: 0 }));
-            setIsSpeaking(false);
-            setMayaMood("neutral");
-            resolve();
-          };
-
-          // Short delay ensures Chrome speech thread resets after cancel()
           setTimeout(() => {
-            window.speechSynthesis.resume();
-            window.speechSynthesis.speak(utterance);
-          }, 60);
+            if (nonce !== speakNonceRef.current) {
+              finish();
+              return;
+            }
+            try {
+              window.speechSynthesis.resume();
+              window.speechSynthesis.speak(utterance);
+              startWatchdog = window.setTimeout(() => {
+                if (!started && !settled) triggerStarted(true);
+              }, 380);
+            } catch {
+              finish();
+            }
+          }, 25);
         });
         return null;
       }
@@ -387,12 +681,57 @@ const MayaCore = () => {
       setMayaMood("neutral");
       return null;
     } catch (error) {
-      console.error("Error in speak function:", error);
+      console.error("Error in speakSegmentWithVoice:", error);
+      sharedLipSyncController.stop();
       setIsSpeaking(false);
       setMayaMood("neutral");
       return null;
     }
-  }, [isClient, settings.mayaUrl, settings.voiceName, settings.volume, settings.speechRate, playAudioUriAndWait]);
+  }, [isClient, settings.volume, settings.speechRate, settings.language, playAudioUriAndWait, updateClipProject]);
+
+  const speak = useCallback(async (
+    text: string,
+    opts?: {
+      fastStart?: boolean;
+      instantVoice?: boolean;
+      voiceStylePromptOverride?: string;
+      onPlaybackStart?: () => void;
+      preserveChoreographedMood?: boolean;
+    }
+  ): Promise<string | null> => {
+    if (!text || !isClient) return null;
+    const nonce = ++speakNonceRef.current;
+
+    if (settings.activeWorkflowMode === 'brainstorm') {
+      const segments = parseCouncilSpeechSegments(text);
+      if (segments.length >= 2) {
+        let lastAudio: string | null = null;
+        for (const seg of segments) {
+          if (nonce !== speakNonceRef.current) break;
+          setActiveCouncilSeat(seg.seatIdx);
+          const seatPreset = getAvatarPresetById(councilAvatars[seg.seatIdx] || settings.mayaUrl);
+          const seatVoice = resolveVoiceForAvatar(seatPreset, seatPreset?.defaultVoice);
+          lastAudio = await speakSegmentWithVoice(seg.text, seatPreset, seatVoice, nonce, opts);
+        }
+        return lastAudio;
+      }
+      const activePreset = getAvatarPresetById(councilAvatars[activeCouncilSeat] || settings.mayaUrl);
+      const seatVoice = resolveVoiceForAvatar(activePreset, activePreset?.defaultVoice || settings.voiceName);
+      return speakSegmentWithVoice(text, activePreset, seatVoice, nonce, opts);
+    }
+
+    const preset = getAvatarPresetById(settings.mayaUrl);
+    const targetVoice = resolveVoiceForAvatar(preset, settings.voiceName);
+    return speakSegmentWithVoice(text, preset, targetVoice, nonce, opts);
+  }, [
+    isClient,
+    settings.mayaUrl,
+    settings.voiceName,
+    settings.activeWorkflowMode,
+    councilAvatars,
+    activeCouncilSeat,
+    speakSegmentWithVoice,
+  ]);
 
   const handleDeepResearch = useCallback(async (topic: string) => {
     if (!topic.trim() || isResearching) return;
@@ -518,12 +857,24 @@ const MayaCore = () => {
         setMayaMood("happy");
       } else if (naturalCmd.type === 'outfit') {
         const { outfit } = naturalCmd;
+        const nextCustom = mergeAvatarCustomization(settings.avatarCustomization, {
+          outfitId: outfit.id,
+          topGarment: outfit.topGarment || 'none',
+          bottomGarment: outfit.bottomGarment || 'none',
+          accessories: outfit.accessories,
+          clothingColor: outfit.clothingColor || settings.clothingColor,
+          secondaryColor: outfit.secondaryColor || settings.avatarCustomization?.secondaryColor,
+          accentColor: outfit.accentColor || settings.avatarCustomization?.accentColor,
+          ...(outfit.hairColor ? { hairColor: outfit.hairColor } : {}),
+          ...(outfit.eyeColor ? { eyeColor: outfit.eyeColor } : {}),
+        });
         await handleUpdateSettings({
           ...settings,
           accessories: outfit.accessories,
           clothingColor: outfit.clothingColor || settings.clothingColor,
           hairColor: outfit.hairColor || settings.hairColor,
           eyeColor: outfit.eyeColor || settings.eyeColor,
+          avatarCustomization: nextCustom,
         });
         triggerGesture('adjust_glasses');
         setMayaMood("happy");
@@ -531,6 +882,7 @@ const MayaCore = () => {
         await handleUpdateSettings({
           ...settings,
           accessories: [],
+          avatarCustomization: mergeAvatarCustomization(settings.avatarCustomization, { accessories: [] }),
         });
         triggerGesture('nod');
         setMayaMood("happy");
@@ -542,6 +894,7 @@ const MayaCore = () => {
         await handleUpdateSettings({
           ...settings,
           accessories: nextAcc,
+          avatarCustomization: mergeAvatarCustomization(settings.avatarCustomization, { accessories: nextAcc }),
         });
         triggerGesture('nod');
         setMayaMood("happy");
@@ -592,7 +945,7 @@ const MayaCore = () => {
         setActiveConversationId(activeConvId);
       }
       const existingActive = getStoredConversation(activeConvId);
-      saveStoredConversation({
+      const convRecord: StoredConversation = {
         id: activeConvId,
         title: (existingActive && existingActive.title && existingActive.title !== 'New Conversation' && existingActive.title !== 'Getting Started')
           ? existingActive.title
@@ -601,9 +954,11 @@ const MayaCore = () => {
         updatedAt: new Date().toISOString(),
         messages: updatedConvo,
         pinned: existingActive?.pinned || false,
-      });
+      };
+      saveStoredConversation(convRecord);
+      refreshContentCatalogAndNotify(convRecord);
 
-      if (user && currentConversationId) {
+      if (user && currentConversationId && isConversationHistoryEnabled()) {
         await supabase.from('messages').insert([
           { conversation_id: currentConversationId, role: 'user', content: textToSend },
           { conversation_id: currentConversationId, role: 'assistant', content: executedResponse },
@@ -667,11 +1022,26 @@ const MayaCore = () => {
     };
     saveStoredConversation(convRecord);
 
-    if (user && currentConversationId) {
+    if (user && currentConversationId && isConversationHistoryEnabled()) {
       await supabase.from('messages').insert({ conversation_id: currentConversationId, role: 'user', content: textToSend });
     }
 
     try {
+        // Continuously analyze conversation for psychometric cues & answer capture
+        const curPers = loadPersonalityEvaluation();
+        const analyzedPers = analyzeConversationTurn(curPers, textToSend);
+        const latestPers =
+          analyzedPers.nextState !== curPers
+            ? savePersonalityEvaluation(analyzedPers.nextState)
+            : curPers;
+        const persContextBlock = buildPersonalityContextForAvatar(latestPers);
+        const augmentedSystemPrompt = [
+          settings.customSystemPrompt || '',
+          `[LIVE USER PERSONALITY EVALUATION & CATEGORY PROGRESS]\n${persContextBlock}\nWhenever the user asks about their personality progress, traits, remaining categories, or wishes to continue in conversation, speak the exact X/48 counts, category completion statuses, confidence %, and next recommended burst naturally.`,
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+
         const kbPayload = knowledgeBase.map(({ name, mimeType, dataUri }) => ({ name, mimeType, dataUri }));
         const insightsPayload = insights.map((i) => i.content);
         const aiResponse = cameraImageUri || kbPayload.length > 0
@@ -687,9 +1057,9 @@ const MayaCore = () => {
               user?.id,
               user?.email,
               settings.personaId,
-              settings.customSystemPrompt,
+              augmentedSystemPrompt,
               settings.language,
-              (settings.userTier === 'ultra' ? 'pro' : settings.userTier) || 'free',
+              settings.userTier || 'free',
               activeMode,
               activeStyle
             )
@@ -698,9 +1068,9 @@ const MayaCore = () => {
               message: textToSend,
               provider: (settings.modelId as 'gemini' | 'openai' | 'grok' | 'groq' | 'local') || 'gemini',
               personaId: settings.personaId,
-              customSystemPrompt: settings.customSystemPrompt,
+              customSystemPrompt: augmentedSystemPrompt,
               language: settings.language,
-              userTier: (settings.userTier === 'ultra' ? 'pro' : settings.userTier) || 'free',
+              userTier: settings.userTier || 'free',
               workflowMode: activeMode,
               responseStyle: activeStyle,
               onDelta: (partial) => {
@@ -730,8 +1100,9 @@ const MayaCore = () => {
         convRecord.messages = fullConversation;
         convRecord.updatedAt = new Date().toISOString();
         saveStoredConversation(convRecord);
-        
-        if (user && currentConversationId) {
+        refreshContentCatalogAndNotify(convRecord);
+
+        if (user && currentConversationId && isConversationHistoryEnabled()) {
           await supabase.from('messages').insert({ conversation_id: currentConversationId, role: 'assistant', content: aiResponse });
         }
     
@@ -776,6 +1147,8 @@ const MayaCore = () => {
   }, []);
 
   const stopSpeaking = useCallback(() => {
+    speakNonceRef.current += 1;
+    sharedLipSyncController.stop();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -827,18 +1200,20 @@ const MayaCore = () => {
   }, [activeRoleplayScenario, conversation]);
 
   const handleTheatreSpeakLine = useCallback(async (text: string, voiceName: string, avatarUrl: string) => {
+    const preset = getAvatarPresetById(avatarUrl || settings.mayaUrl);
+    const resolvedVoice = resolveVoiceForAvatar(preset, voiceName || settings.voiceName);
     if (avatarUrl && avatarUrl !== settings.mayaUrl) {
       await handleUpdateSettings({
         ...settings,
         mayaUrl: avatarUrl,
-        voiceName: voiceName || settings.voiceName,
+        voiceName: resolvedVoice,
       });
     }
 
     try {
-      const audioUri = await getSynthesizedSpeech(text, voiceName || settings.voiceName || 'Algenib');
+      const audioUri = await getSynthesizedSpeech(text, resolvedVoice, preset?.voiceStylePrompt);
       if (audioUri) {
-        await playAudioUriAndWait(audioUri);
+        await playAudioUriAndWait(audioUri, text);
         return;
       }
     } catch (err) {
@@ -1142,35 +1517,252 @@ const MayaCore = () => {
     updateConversationTitle(convId, title);
   }, []);
 
-  const handleToggleRecordClip = async () => {
-    if (isRecording) {
-      if (videoRecorderRef.current) {
-        const blob = await videoRecorderRef.current.stopRecording();
+  useEffect(() => {
+    if (!isRecording) return undefined;
+    const id = window.setInterval(() => {
+      if (compositedRecorderRef.current) {
+        setRecordingElapsedSec(compositedRecorderRef.current.getElapsedSec());
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [isRecording]);
+
+  const handleStampClipEmoji = useCallback(
+    (item: { emoji: string; label: string; expressionId?: string }) => {
+      if (!compositedRecorderRef.current) return;
+      const tSec = compositedRecorderRef.current.getElapsedSec();
+      const prev = clipProjectRef.current;
+      const expanded = {
+        ...prev,
+        durationSec: Math.max(prev.durationSec, tSec + 1.8),
+      };
+      const updated = insertEmojiOnTimeline(expanded, {
+        emoji: item.emoji,
+        label: item.label,
+        expressionId: item.expressionId,
+        startSec: tSec,
+        durationSec: 1.6,
+        source: 'live-click',
+      });
+      updateClipProject(updated);
+      const newest = updated.emojis[updated.emojis.length - 1];
+      if (newest) {
+        const pop = { id: newest.id, emoji: newest.emoji, xPct: newest.xPct, yPct: newest.yPct };
+        setLiveFloatingEmojis((list) => [...list, pop]);
+        window.setTimeout(() => {
+          setLiveFloatingEmojis((list) => list.filter((p) => p.id !== pop.id));
+        }, 1600);
+      }
+    },
+    [updateClipProject]
+  );
+
+  const handleToggleRecordClip = async (opts?: {
+    action?: 'toggle' | 'start' | 'stop';
+    preserveChoreography?: boolean;
+    origin?: 'live-stage' | 'clip-studio';
+  }) => {
+    const hasActiveRecorder = Boolean(compositedRecorderRef.current);
+    const shouldStop =
+      opts?.action === 'stop'
+        ? true
+        : opts?.action === 'start'
+        ? false
+        : hasActiveRecorder;
+
+    if (!shouldStop && !canUseClipStudio) {
+      toast({
+        variant: 'destructive',
+        title: 'Maya Premium & Enterprise Only',
+        description: 'Clip Studio creation and export require a Premium, Enterprise, or sentAIent Admin account.',
+      });
+      setShowClipStudioModal(true);
+      return;
+    }
+
+    if (shouldStop) {
+      if (!compositedRecorderRef.current) {
         setIsRecording(false);
-        triggerBlobDownload(blob, `maya_live_clip_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.webm`);
+        setRecordingElapsedSec(0);
+        return;
+      }
+      const { blob, durationSec } = await compositedRecorderRef.current.stop();
+      compositedRecorderRef.current = null;
+      setIsRecording(false);
+      setRecordingElapsedSec(0);
+      setActiveLiveSubtitle('');
+      if (clipRawVideoUrl) {
+        URL.revokeObjectURL(clipRawVideoUrl);
+      }
+      const url = URL.createObjectURL(blob);
+      setClipRawVideoBlob(blob);
+      setClipRawVideoUrl(url);
+      let finalProj = createClipProject({
+        ...clipProjectRef.current,
+        durationSec: Math.max(durationSec, clipProjectRef.current.durationSec),
+        trimEndSec: Math.max(durationSec, clipProjectRef.current.durationSec),
+      });
+      if (finalProj.subtitles.length === 0 && finalProj.script) {
+        finalProj = syncSubtitlesFromScript(finalProj, finalProj.script);
+      }
+      updateClipProject(finalProj);
+      saveClipToInbox(finalProj);
+      if (recordingOriginRef.current === 'clip-studio') {
+        setCapturedClipBanner(false);
+        setShowClipStudioModal(true);
         toast({
-          title: "Clip Exported!",
-          description: "Saved 3D Avatar Video & Voice Audio clip (.webm).",
+          title: 'Studio Recording Ready!',
+          description: 'Edit your timeline tracks, trim, split subtitles, or export to social.',
+        });
+      } else {
+        setCapturedClipBanner(true);
+        toast({
+          title: 'Live Clip Saved!',
+          description: 'Use the stage bar to Edit in Clip Studio, download, or post to Icebreaker.',
         });
       }
     } else {
+      if (compositedRecorderRef.current) return;
       const canvas = document.querySelector('canvas');
       if (!canvas) {
         toast({
-          variant: "destructive",
-          title: "Canvas Not Ready",
-          description: "Wait for the 3D Avatar viewport to finish loading before recording.",
+          variant: 'destructive',
+          title: 'Canvas Not Ready',
+          description: 'Wait for the 3D Avatar viewport to finish loading before recording.',
         });
         return;
       }
-      const recorder = new VideoRecorder(canvas, audioRef.current || undefined);
-      videoRecorderRef.current = recorder;
-      recorder.startRecording();
-      setIsRecording(true);
+      const origin = opts?.origin || 'live-stage';
+      recordingOriginRef.current = origin;
+      setCapturedClipBanner(false);
+      if (origin === 'clip-studio') {
+        setShowClipStudioModal(false);
+      }
+      const preset = getAvatarPresetById(settings.mayaUrl);
+      const { id: _prevId, createdAt: _prevCreated, ...restPrev } = clipProjectRef.current;
+      const freshProj = opts?.preserveChoreography
+        ? createClipProject({
+            ...restPrev,
+            title: restPrev.title || `${preset?.name?.split('—')[0]?.trim() || 'Maya'} Clip`,
+            senderName: restPrev.senderName || (user?.email ? user.email.split('@')[0] : 'Maya User'),
+            avatarUrl: settings.mayaUrl,
+            avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
+            voiceName: resolveVoiceForAvatar(preset, settings.voiceName),
+            subtitles: [],
+            audioSegments: [],
+          })
+        : createClipProject({
+            title: `${preset?.name?.split('—')[0]?.trim() || 'Maya'} Clip`,
+            senderName: user?.email ? user.email.split('@')[0] : 'Maya User',
+            avatarUrl: settings.mayaUrl,
+            avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
+            voiceName: resolveVoiceForAvatar(preset, settings.voiceName),
+            durationSec: 6,
+          });
+      updateClipProject(freshProj);
+      try {
+        const recorder = new CompositedClipRecorder(
+          canvas,
+          () => clipProjectRef.current,
+          audioRef.current || undefined,
+          { burnOverlaysDuringCapture: origin !== 'clip-studio' }
+        );
+        recorder.start();
+        compositedRecorderRef.current = recorder;
+        setIsRecording(true);
+        setRecordingElapsedSec(0);
+        toast({
+          title: 'Recording Avatar + Choreography + Subtitles...',
+          description: 'Performing preset facial expressions, body movements, and live emoji stamps.',
+        });
+      } catch (err) {
+        compositedRecorderRef.current = null;
+        setIsRecording(false);
+        if (origin === 'clip-studio') {
+          setShowClipStudioModal(true);
+        }
+        toast({
+          variant: 'destructive',
+          title: 'Recorder Start Failed',
+          description: err instanceof Error ? err.message : 'Unable to start video capture on this browser.',
+        });
+      }
+    }
+  };
+
+  const handleSpeakScriptAndRecord = async (
+    scriptText: string,
+    scheduledActions?: ClipActionCue[],
+    opts?: { instantVoice?: boolean }
+  ) => {
+    if (!canUseClipStudio) {
       toast({
-        title: "Recording Avatar & Voice...",
-        description: "Click 'Stop & Save Clip' whenever you're ready to download.",
+        variant: 'destructive',
+        title: 'Maya Premium & Enterprise Only',
+        description: 'Clip Studio creation and export require a Premium, Enterprise, or sentAIent Admin account.',
       });
+      setShowClipStudioModal(true);
+      return;
+    }
+    const cleanScript = stripScriptActionTags(String(scriptText || '').trim());
+    if (!cleanScript) return;
+    const actionsList = Array.isArray(scheduledActions)
+      ? scheduledActions
+      : clipProjectRef.current.actions || [];
+    updateClipProject(
+      createClipProject({
+        ...clipProjectRef.current,
+        script: scriptText,
+        actions: actionsList,
+      })
+    );
+    setShowClipStudioModal(false);
+
+    let actionTimer: number | null = null;
+    let didStartRecording = false;
+    const startRecordingAndChoreography = async () => {
+      if (didStartRecording) return;
+      didStartRecording = true;
+      if (!compositedRecorderRef.current) {
+        await handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' });
+      }
+      let lastCueKey = '';
+      actionTimer = window.setInterval(() => {
+        if (!compositedRecorderRef.current) return;
+        const elapsed = compositedRecorderRef.current.getElapsedSec();
+        const activeCue = getActiveActionAtTime(clipProjectRef.current.actions || actionsList, elapsed);
+        const cueKey = activeCue ? `${activeCue.id}:${activeCue.expression}:${activeCue.movement}` : 'idle';
+        if (cueKey !== lastCueKey) {
+          lastCueKey = cueKey;
+          setMayaMood((activeCue?.expression || 'neutral') as MayaMood);
+          setActiveGesture((activeCue?.movement || 'idle') as AvatarGesture);
+        }
+      }, 60);
+    };
+
+    try {
+      if (opts?.instantVoice) {
+        await startRecordingAndChoreography();
+      }
+      await speak(cleanScript, {
+        fastStart: true,
+        instantVoice: Boolean(opts?.instantVoice),
+        voiceStylePromptOverride: CONVERSATIONAL_VOICE_STYLE_PROMPT,
+        preserveChoreographedMood: actionsList.length > 0,
+        onPlaybackStart: () => {
+          void startRecordingAndChoreography();
+        },
+      });
+      if (compositedRecorderRef.current) {
+        await new Promise((r) => setTimeout(r, 250));
+        await handleToggleRecordClip({ action: 'stop', preserveChoreography: true, origin: 'clip-studio' });
+      } else {
+        setShowClipStudioModal(true);
+      }
+    } finally {
+      if (actionTimer) window.clearInterval(actionTimer);
+      setMayaMood('neutral');
+      setActiveGesture('idle');
     }
   };
 
@@ -1193,11 +1785,13 @@ const MayaCore = () => {
 
     try {
       // 1. Ensure all selected assistant turns have synthesized voice audio
+      const exportPreset = getAvatarPresetById(settings.mayaUrl);
+      const exportVoice = resolveVoiceForAvatar(exportPreset, settings.voiceName);
       for (let i = 0; i < assistantTurns.length; i++) {
         const turn = assistantTurns[i];
         if (!turn.audioDataUri) {
           setExportProgressText(`Synthesizing voice audio for turn ${i + 1} of ${assistantTurns.length}...`);
-          const uri = await getSynthesizedSpeech(turn.content, settings.voiceName || 'Algenib');
+          const uri = await getSynthesizedSpeech(turn.content, exportVoice, exportPreset?.voiceStylePrompt);
           if (uri) {
             turn.audioDataUri = uri;
           }
@@ -1213,7 +1807,7 @@ const MayaCore = () => {
         const turn = assistantTurns[i];
         setExportProgressText(`Recording 3D Avatar & Voice (${i + 1} of ${assistantTurns.length})...`);
         if (turn.audioDataUri) {
-          await playAudioUriAndWait(turn.audioDataUri);
+          await playAudioUriAndWait(turn.audioDataUri, turn.content);
           await new Promise((r) => setTimeout(r, 300));
         }
       }
@@ -1248,19 +1842,97 @@ const MayaCore = () => {
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden">
       <audio ref={audioRef} className="hidden" crossOrigin="anonymous" />
-      <MayaHeader isSpeaking={isSpeaking} openSettings={() => setShowSettingsPanel(true)} />
+      <MayaHeader
+        isSpeaking={isSpeaking}
+        openSettings={() => setShowSettingsPanel(true)}
+        openContentStudio={() => handleOpenContentStudio(currentConversationId || undefined, promisingContentCount > 0 ? 'notifications' : 'catalog')}
+        promisingContentCount={promisingContentCount}
+      />
       
       <main className="flex-1 min-h-0 h-full flex flex-col md:flex-row overflow-hidden">
         <MayaDisplay 
           mayaUrl={settings.mayaUrl} 
           mayaMood={mayaMood}
+          onMoodChange={setMayaMood}
           isSpeaking={isSpeaking}
           onStopSpeaking={stopSpeaking}
           userTier={settings.userTier || 'free'}
           showWatermarkForTiers={settings.showWatermarkForTiers || ['free']}
           audioAnalyser={audioAnalyser}
+          isCouncilMode={settings.activeWorkflowMode === 'brainstorm'}
+          councilAvatars={councilAvatars}
+          activeCouncilSeat={activeCouncilSeat}
+          onSelectCouncilSeat={(idx) => setActiveCouncilSeat(idx)}
+          onChangeCouncilAvatar={(seatIdx, nextAvatarId) => {
+            const nextList = councilAvatars.map((id, i) => (i === seatIdx ? nextAvatarId : id));
+            setCouncilAvatars(saveCouncilAvatars(nextList));
+          }}
+          onRandomizeCouncil={() => {
+            setCouncilAvatars(saveCouncilAvatars(randomizeCouncilAvatars()));
+          }}
+          onResetCouncil={() => {
+            setCouncilAvatars(saveCouncilAvatars(COUNCIL_SEATS.map((s) => s.defaultAvatarId)));
+          }}
           isRecordingClip={isRecording}
-          onToggleRecordClip={handleToggleRecordClip}
+          canUseClipStudio={canUseClipStudio}
+          onToggleRecordClip={() => handleToggleRecordClip({ origin: 'live-stage' })}
+          hasCapturedClip={!isRecording && capturedClipBanner && Boolean(clipRawVideoBlob)}
+          onDownloadCapturedClip={() => {
+            if (!canUseClipStudio) {
+              setShowClipStudioModal(true);
+              return;
+            }
+            if (clipRawVideoBlob) {
+              triggerBlobDownload(clipRawVideoBlob, `${clipProject.id || 'maya_live_clip'}.webm`);
+              toast({ title: 'Clip Downloaded', description: 'Saved live .webm video to your device.' });
+            }
+          }}
+          onExportCapturedIcebreaker={async () => {
+            if (!canUseClipStudio) {
+              setShowClipStudioModal(true);
+              return;
+            }
+            await exportClipToSocialPlatform({
+              platformId: 'icebreaker',
+              project: clipProject,
+              videoBlob: clipRawVideoBlob,
+            });
+            toast({ title: 'Sent to Icebreaker', description: 'Clip opened in Icebreaker post composer.' });
+          }}
+          onDismissCapturedClip={() => setCapturedClipBanner(false)}
+          onOpenClipStudio={() => {
+            setCapturedClipBanner(false);
+            if (!canUseClipStudio) {
+              setShowClipStudioModal(true);
+              return;
+            }
+            if (!isRecording && clipProject.subtitles.length === 0) {
+              const preset = getAvatarPresetById(settings.mayaUrl);
+              const lastAi = [...conversation].reverse().find((m) => m.role === 'assistant')?.content || '';
+              const cues = lastAi ? buildSubtitleCuesFromSpeech(lastAi, 0, Math.max(4, lastAi.length / 14.5)) : [];
+              updateClipProject(
+                createClipProject({
+                  ...clipProject,
+                  avatarUrl: settings.mayaUrl,
+                  avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
+                  voiceName: resolveVoiceForAvatar(preset, settings.voiceName),
+                  senderName: user?.email ? user.email.split('@')[0] : clipProject.senderName,
+                  subtitles: cues,
+                  durationSec: cues.length ? Math.max(4, cues[cues.length - 1].endSec + 0.5) : 6,
+                })
+              );
+            }
+            setShowClipStudioModal(true);
+          }}
+          onExpressionClick={(exprId) => {
+            if (!compositedRecorderRef.current) return;
+            const hit = CLIP_EMOJI_PALETTE.find((e) => e.expressionId === exprId);
+            if (hit) handleStampClipEmoji(hit);
+          }}
+          activeLiveSubtitle={activeLiveSubtitle}
+          liveFloatingEmojis={liveFloatingEmojis}
+          recordingElapsedSec={recordingElapsedSec}
+          onStampLiveEmoji={handleStampClipEmoji}
           onOpenExportModal={() => setShowExportModal(true)}
           backdropId={settings.backdropId}
           smileStrength={settings.smileStrength}
@@ -1279,21 +1951,76 @@ const MayaCore = () => {
           onUpdateAppearance={(patch) => handleUpdateSettings({ ...settings, ...patch })}
           facialHairStyle={settings.facialHairStyle}
           facialHairColor={settings.facialHairColor}
+          avatarCustomization={settings.avatarCustomization}
           lowPowerMode={settings.lowPowerMode}
           conversationTurnCount={conversation.length}
           onSelectAvatar={(newMayaUrl, newBackdropId) => {
             const targetPreset = getAvatarPresetById(newMayaUrl);
-            const matchedVoice = targetPreset?.defaultVoice || (targetPreset?.gender === 'male' ? 'Puck' : 'Algenib');
+            const matchedVoice = resolveVoiceForAvatar(targetPreset, targetPreset?.defaultVoice);
+            const nextCust = targetPreset?.defaultCustomization
+              ? mergeAvatarCustomization(targetPreset.defaultCustomization)
+              : undefined;
             handleUpdateSettings({
               ...settings,
               mayaUrl: newMayaUrl,
               voiceName: matchedVoice,
+              clothingColor: targetPreset?.defaultClothingColor,
+              hairColor: targetPreset?.defaultHairColor,
+              eyeColor: targetPreset?.defaultEyeColor,
+              accessories: targetPreset?.defaultAccessories ?? [],
+              facialHairStyle: targetPreset?.defaultFacialHairStyle || 'none',
+              avatarCustomization: nextCust,
               ...(newBackdropId ? { backdropId: newBackdropId } : {}),
             });
           }}
           onOpenSettings={() => setShowSettingsPanel(true)}
           activeGesture={activeGesture}
           onTriggerGesture={triggerGesture}
+          avatarRenderMode={settings.avatarRenderMode || '3d'}
+          onChangeAvatarRenderMode={(mode) => handleUpdateSettings({ ...settings, avatarRenderMode: mode })}
+          onSharePersonalityProgress={async (focusCategoryId?: PersonalityCategoryId) => {
+            const briefing = buildAvatarProgressBriefing(loadPersonalityEvaluation(), { focusCategoryId });
+            const assistantMsg: Message = {
+              role: "assistant",
+              content: briefing.text,
+              timestamp: new Date().toISOString(),
+            };
+            const updatedConvo = [...conversation, assistantMsg];
+            setConversation(updatedConvo);
+            const activeConvId = currentConversationId || `conv_${Date.now()}`;
+            saveStoredConversation({
+              id: activeConvId,
+              title: getStoredConversation(activeConvId)?.title || "Personality Evaluation Progress",
+              createdAt: getStoredConversation(activeConvId)?.createdAt || new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              messages: updatedConvo,
+            });
+            triggerGesture('nod');
+            setMayaMood('happy');
+            await speak(briefing.spokenText);
+          }}
+          onAskPersonalityQuestion={async (categoryId?: PersonalityCategoryId) => {
+            const promptRes = buildConversationalQuestionPrompt(loadPersonalityEvaluation(), categoryId);
+            savePersonalityEvaluation(promptRes.nextState);
+            const assistantMsg: Message = {
+              role: "assistant",
+              content: promptRes.text,
+              timestamp: new Date().toISOString(),
+            };
+            const updatedConvo = [...conversation, assistantMsg];
+            setConversation(updatedConvo);
+            const activeConvId = currentConversationId || `conv_${Date.now()}`;
+            saveStoredConversation({
+              id: activeConvId,
+              title: getStoredConversation(activeConvId)?.title || "Personality Evaluation",
+              createdAt: getStoredConversation(activeConvId)?.createdAt || new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              messages: updatedConvo,
+            });
+            triggerGesture('nod');
+            setMayaMood('happy');
+            await speak(promptRes.spokenText);
+          }}
         />
         <ChatPanel 
           conversation={conversation}
@@ -1367,6 +2094,10 @@ const MayaCore = () => {
           onOpenSocraticTutor={() => setIsSocraticTutorOpen(true)}
           onOpenDesktopVision={() => setIsDesktopVisionOpen(true)}
           onOpenBreathwork={() => setIsBreathworkOpen(true)}
+          historyEnabled={historyEnabled}
+          onToggleHistoryEnabled={handleToggleHistoryEnabled}
+          onOpenContentStudio={handleOpenContentStudio}
+          promisingContentCount={promisingContentCount}
         />
       </main>
 
@@ -1375,9 +2106,56 @@ const MayaCore = () => {
         onClose={() => setShowExportModal(false)}
         conversation={conversation}
         onExportVideoAndAudio={handleExportVideoAndAudio}
-        onSynthesizeMissingAudio={(text) => getSynthesizedSpeech(text, settings.voiceName || 'Algenib')}
+        onSynthesizeMissingAudio={(text) => {
+          const p = getAvatarPresetById(settings.mayaUrl);
+          return getSynthesizedSpeech(text, resolveVoiceForAvatar(p, settings.voiceName), p?.voiceStylePrompt);
+        }}
         isExportingVideo={isExportingVideo}
         exportProgressText={exportProgressText}
+        onOpenContentStudio={() => handleOpenContentStudio(currentConversationId || undefined, 'publisher')}
+      />
+
+      <ContentCreationStudioModal
+        isOpen={isContentStudioOpen}
+        onClose={() => setIsContentStudioOpen(false)}
+        initialTab={contentStudioInitialTab}
+        initialConversationId={contentStudioInitialConvId}
+        activeConversation={
+          conversation.length > 0
+            ? {
+                id: currentConversationId || 'active_session',
+                title: getStoredConversation(currentConversationId || '')?.title || createAutoTitle(conversation[0]?.content || 'Current Session'),
+                createdAt: conversation[0]?.timestamp || new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                messages: conversation,
+              }
+            : null
+        }
+        historyEnabled={historyEnabled}
+        onToggleHistoryEnabled={handleToggleHistoryEnabled}
+        onSelectConversationInChat={handleSelectConversation}
+        onAfterClearHistory={() => {
+          handleNewConversation();
+          refreshContentCatalogAndNotify();
+        }}
+        onOpenClipStudioWithScript={(script, title) => {
+          const preset = getAvatarPresetById(settings.mayaUrl);
+          updateClipProject(
+            createClipProject({
+              ...clipProject,
+              title,
+              script,
+              baseScript: script,
+              avatarUrl: settings.mayaUrl,
+              avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
+              voiceName: resolveVoiceForAvatar(preset, settings.voiceName),
+            })
+          );
+          setShowClipStudioModal(true);
+        }}
+        onOpenBasicExportModal={() => setShowExportModal(true)}
+        avatarName={getAvatarPresetById(settings.mayaUrl)?.name?.split('—')[0]?.trim() || 'Maya AI'}
+        avatarUrl={settings.mayaUrl}
       />
 
       <TheatreStudio
@@ -1462,9 +2240,11 @@ const MayaCore = () => {
         onClose={() => setIsImmersionOpen(false)}
         onSpeakPhrase={async (text, voice) => {
           try {
-            const uri = await getSynthesizedSpeech(text, voice || settings.voiceName || 'Algenib');
+            const p = getAvatarPresetById(settings.mayaUrl);
+            const targetVoice = resolveVoiceForAvatar(p, voice || settings.voiceName);
+            const uri = await getSynthesizedSpeech(text, targetVoice, p?.voiceStylePrompt);
             if (uri) {
-              await playAudioUriAndWait(uri);
+              await playAudioUriAndWait(uri, text);
               return;
             }
           } catch {}
@@ -1475,7 +2255,46 @@ const MayaCore = () => {
       <ViralReelModal
         isOpen={isViralReelOpen}
         onClose={() => setIsViralReelOpen(false)}
+        canUseClipStudio={canUseClipStudio}
+        userTier={settings.userTier || 'free'}
+        onOpenUpgrade={() => {
+          setIsViralReelOpen(false);
+          setShowSettingsPanel(true);
+        }}
         defaultText={conversation.length > 0 ? conversation[conversation.length - 1].content : undefined}
+      />
+
+      <ClipStudioModal
+        isOpen={showClipStudioModal}
+        onClose={() => setShowClipStudioModal(false)}
+        canUseClipStudio={canUseClipStudio}
+        userTier={settings.userTier || 'free'}
+        onOpenUpgrade={() => {
+          setShowClipStudioModal(false);
+          setShowSettingsPanel(true);
+        }}
+        project={clipProject}
+        onChangeProject={updateClipProject}
+        rawVideoUrl={clipRawVideoUrl}
+        rawVideoBlob={clipRawVideoBlob}
+        isRecordingLive={isRecording}
+        recordingElapsedSec={recordingElapsedSec}
+        onStartLiveRecord={() => handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' })}
+        onStopLiveRecord={() => handleToggleRecordClip({ action: 'stop', origin: 'clip-studio' })}
+        onSpeakScriptAndRecord={handleSpeakScriptAndRecord}
+        onTriggerExpression={(exprId) => {
+          setMayaMood(exprId as MayaMood);
+          window.setTimeout(() => setMayaMood('neutral'), 2200);
+        }}
+        onTriggerMovement={(movId) => {
+          setActiveGesture(movId as AvatarGesture);
+          window.setTimeout(() => setActiveGesture('idle'), 2400);
+        }}
+        defaultScript={
+          conversation.length > 0
+            ? conversation[conversation.length - 1].content
+            : "Hey, quick one for you — just wanted to hop on here real fast and share what I've been up to. Let me know what you think!"
+        }
       />
 
       <WhiteboardStudio

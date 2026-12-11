@@ -11,7 +11,6 @@ import { voiceSynth } from '../audio/voice-synth.js';
 class AICoachService {
     constructor() {
         this.geminiKey = localStorage.getItem('mindwave_gemini_key') || '';
-        this.synth = window.speechSynthesis;
         this.lastBurnoutIntervention = 0;
     }
 
@@ -168,13 +167,6 @@ class AICoachService {
             return "Failed to connect to the AI service. Check your network or API key.";
         }
     }
-}
-
-// Ensure voices are loaded (Chrome quirk)
-if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.getVoices();
-    };
 }
 
 export const aiCoach = new AICoachService();

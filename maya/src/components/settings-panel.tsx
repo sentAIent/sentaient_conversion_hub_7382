@@ -3,7 +3,15 @@ import { supabase } from '@/components/supabase-provider';
 
 
 import { useState, useEffect, useRef } from "react";
-import type { MayaSettings, PresetMaya } from "@/lib/types";
+import type { MayaSettings, MayaUserTier, PresetMaya } from "@/lib/types";
+import { hasPaidTier } from "@/lib/ecosystem-orchestrator";
+import {
+  LIVE_AVATAR_PROVIDERS,
+  loadLiveAvatarConfig,
+  saveLiveAvatarConfig,
+  type LiveAvatarConfig,
+  type LiveAvatarProvider,
+} from "@/lib/photorealistic-avatar-engine";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "./ui/button";
@@ -17,7 +25,9 @@ import { saveCustomVrmToDB } from "@/lib/vrm-storage";
 import { clearMemories, loadMemories, deleteMemoryById, wipeAllMemoriesLocalAndCloud, type CompanionMemoryItem } from "@/lib/companion-memory";
 import { BUILTIN_PERSONAS, getPersonaById } from "@/lib/personas";
 import { AVATAR_PRESET_OPTIONS } from "@/lib/avatar-presets";
+import { GEMINI_STUDIO_VOICES, resolveVoiceForAvatar } from "@/lib/avatar-voices";
 import { downloadUserDataJson } from "@/lib/gdpr-export";
+import { isConversationHistoryEnabled, setConversationHistoryEnabled } from "@/lib/conversation-store";
 import {
   ACCESSORY_CATEGORIES,
   ACCESSORY_ITEMS,
@@ -39,14 +49,6 @@ const presetMayas: PresetMaya[] = [
   { name: 'Maya (Alicia Solid)', id: '/avatars/alicia-solid.vrm', description: 'Expressive 3D humanoid companion avatar' },
   { name: 'Custom Companion (VRM)', id: '/avatars/companion.vrm', description: 'Drop your custom character file in public/avatars/companion.vrm' },
   { name: 'Seed-san (Sci-Fi Android)', id: '/avatars/seed-san.vrm', description: 'Futuristic VRM 1.0 android companion' },
-];
-
-const availableVoices = [
-  { name: 'af_bella', description: 'A warm, clear female voice (American).', isPremium: false },
-  { name: 'af_sarah', description: 'A soft, caring female voice (American).', isPremium: false },
-  { name: 'af_nicole', description: 'An expressive female voice (American).', isPremium: true },
-  { name: 'am_adam', description: 'A confident, friendly male voice (American).', isPremium: false },
-  { name: 'am_michael', description: 'A thoughtful, deep male voice (American).', isPremium: true }
 ];
 
 const SettingsPanel = ({
@@ -72,6 +74,8 @@ const SettingsPanel = ({
   
   // Live Voice Recorder State
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [avatarSuiteFilter, setAvatarSuiteFilter] = useState<'all' | 'professional' | 'lifestyle' | 'standard'>('all');
+  const [liveAvatarCfg, setLiveAvatarCfg] = useState<LiveAvatarConfig>(() => loadLiveAvatarConfig());
   const [recordedVoiceUrl, setRecordedVoiceUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
@@ -211,11 +215,17 @@ const SettingsPanel = ({
       customOllamaModel: settings.customOllamaModel || 'llama3',
       ollamaUrl: settings.ollamaUrl || 'http://127.0.0.1:11434',
       ttsEngine: settings.ttsEngine || 'kokoro',
+      saveConversationHistory:
+        typeof settings.saveConversationHistory === 'boolean'
+          ? settings.saveConversationHistory
+          : isConversationHistoryEnabled(),
     });
   }, [settings]);
 
   const handleSave = () => {
-    setSettings(tempSettings);
+    const historyPref = tempSettings.saveConversationHistory !== false;
+    setConversationHistoryEnabled(historyPref);
+    setSettings({ ...tempSettings, saveConversationHistory: historyPref });
     setSettingsSaved(true);
     setTimeout(() => {
       setSettingsSaved(false);
@@ -463,11 +473,43 @@ const SettingsPanel = ({
             </div>
 
             <div className="mb-6">
-              <label className="text-cyan-300 text-sm font-medium mb-2.5 block font-mono">
-                Select 3D Avatar & Style (Realistic 3D, Robot, Cyber, Hologram, Sculpture, Anime)
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <label className="text-cyan-300 text-sm font-medium font-mono">
+                  Select 3D Avatar &amp; Style (Enterprise &amp; Creative Suite)
+                </label>
+                <div className="flex items-center flex-wrap gap-1.5">
+                  {[
+                    { id: 'all' as const, label: 'All' },
+                    { id: 'professional' as const, label: 'Professional & Enterprise' },
+                    { id: 'lifestyle' as const, label: 'Everyday & Lifestyle (20)' },
+                    { id: 'standard' as const, label: 'Standard' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAvatarSuiteFilter(f.id)}
+                      className={cn(
+                        "px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer",
+                        avatarSuiteFilter === f.id
+                          ? f.id === 'lifestyle'
+                            ? "bg-emerald-400 text-slate-950 border-emerald-200"
+                            : "bg-amber-400 text-slate-950 border-amber-200"
+                          : "bg-slate-800 text-slate-300 border-slate-700 hover:border-cyan-400/40"
+                      )}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-2.5 mb-4">
-                {AVATAR_PRESET_OPTIONS.map((preset) => {
+                {AVATAR_PRESET_OPTIONS.filter((preset) => {
+                  if (avatarSuiteFilter === 'all') return true;
+                  const isEnt = Boolean(preset.isProfessional || preset.styleCategory === 'professional');
+                  if (avatarSuiteFilter === 'professional') return isEnt;
+                  if (avatarSuiteFilter === 'lifestyle') return preset.styleCategory === 'lifestyle';
+                  return !isEnt && preset.styleCategory !== 'lifestyle';
+                }).map((preset) => {
                   const isSelected =
                     tempSettings.mayaUrl === preset.id ||
                     (tempSettings.mayaUrl === '/avatars/companion.vrm' && preset.id === '/avatars/avatar-sample-a.vrm');
@@ -479,32 +521,65 @@ const SettingsPanel = ({
                         const updated = {
                           ...tempSettings,
                           mayaUrl: preset.id,
+                          voiceName: resolveVoiceForAvatar(preset, preset.defaultVoice),
+                          clothingColor: preset.defaultClothingColor,
+                          hairColor: preset.defaultHairColor,
+                          eyeColor: preset.defaultEyeColor,
+                          accessories: preset.defaultAccessories ?? [],
+                          facialHairStyle: preset.defaultFacialHairStyle || 'none',
+                          avatarCustomization: preset.defaultCustomization
+                            ? ({ ...preset.defaultCustomization } as any)
+                            : undefined,
                           backdropId: preset.backdropId || tempSettings.backdropId,
                         };
                         setTempSettings(updated);
                         setSettings(updated);
                       }}
                       className={cn(
-                        "text-left p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between",
+                        "text-left p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between cursor-pointer",
                         isSelected
                           ? "bg-cyan-500/15 border-cyan-400 text-white shadow-lg shadow-cyan-500/15"
+                          : preset.enterpriseRecommended
+                          ? "bg-slate-800/90 border-amber-400/35 text-slate-200 hover:bg-slate-700/80 hover:border-amber-300"
                           : "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700/80 hover:border-cyan-400/40"
                       )}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        {preset.thumbnailUrl ? (
+                          <img
+                            src={preset.thumbnailUrl}
+                            alt={preset.name}
+                            className={cn(
+                              "w-11 h-11 rounded-full object-cover object-top shrink-0 border-2",
+                              preset.enterpriseRecommended ? "border-amber-400/70" : "border-white/25"
+                            )}
+                          />
+                        ) : (
+                          <span
+                            className="w-9 h-9 rounded-full border border-white/30 shrink-0 flex items-center justify-center text-xs font-bold text-white"
+                            style={{ backgroundColor: preset.swatchHex }}
+                          >
+                            {preset.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                         <span
-                          className="w-4 h-4 rounded-full border border-white/30"
-                          style={{ backgroundColor: preset.swatchHex }}
-                        />
-                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-black/40 text-cyan-300 border border-cyan-400/20">
+                          className={cn(
+                            "text-[10px] font-mono uppercase px-2 py-0.5 rounded border truncate",
+                            preset.enterpriseRecommended
+                              ? "bg-amber-400/20 text-amber-300 border-amber-400/30"
+                              : "bg-black/40 text-cyan-300 border-cyan-400/20"
+                          )}
+                        >
                           {preset.badge}
                         </span>
                       </div>
-                      <div className="text-xs font-bold text-white flex items-center justify-between">
-                        <span>{preset.name}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                      <div className="text-xs font-bold text-white flex items-start justify-between gap-1.5 leading-snug">
+                        <span className="break-words">{preset.name}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />}
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">{preset.subtitle}</div>
+                      <div className="text-[10px] text-slate-400 mt-1 leading-snug break-words">
+                        {preset.enterpriseDomain ? `${preset.enterpriseDomain} • ${preset.subtitle}` : preset.subtitle}
+                      </div>
                     </button>
                   );
                 })}
@@ -516,8 +591,9 @@ const SettingsPanel = ({
               <label className="text-cyan-300 text-sm font-medium mb-2 block font-mono">
                 3D Backdrop Environment
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {[
+                  { id: 'boardroom', name: 'Executive Boardroom', desc: 'Clean corporate studio lighting', icon: '🏛️' },
                   { id: 'hologram', name: 'Hologram Room', desc: 'Cyan laser lines', icon: '🌌' },
                   { id: 'zen', name: 'Zen Garden', desc: 'Sakura sunset glow', icon: '🌸' },
                   { id: 'cyberpunk', name: 'Cyberpunk Lab', desc: 'Neon rose backlight', icon: '⚡' },
@@ -597,6 +673,18 @@ const SettingsPanel = ({
                           clothingColor: outfit.clothingColor || tempSettings.clothingColor,
                           hairColor: outfit.hairColor || tempSettings.hairColor,
                           eyeColor: outfit.eyeColor || tempSettings.eyeColor,
+                          avatarCustomization: {
+                            ...(tempSettings.avatarCustomization || {}),
+                            outfitId: outfit.id,
+                            topGarment: outfit.topGarment || 'none',
+                            bottomGarment: outfit.bottomGarment || 'none',
+                            accessories: outfit.accessories,
+                            clothingColor: outfit.clothingColor || tempSettings.clothingColor,
+                            secondaryColor: outfit.secondaryColor || tempSettings.avatarCustomization?.secondaryColor,
+                            accentColor: outfit.accentColor || tempSettings.avatarCustomization?.accentColor,
+                            ...(outfit.hairColor ? { hairColor: outfit.hairColor } : {}),
+                            ...(outfit.eyeColor ? { eyeColor: outfit.eyeColor } : {}),
+                          } as any,
                         });
                       }}
                       className={cn(
@@ -891,37 +979,51 @@ const SettingsPanel = ({
 
             <div className="mb-6 border-t border-cyan-400/10 pt-4">
               <label className="text-cyan-300 text-sm font-medium mb-2 block">
-                Pre-built Voices
+                Gemini Neural Studio Voices (Gender &amp; Character Matched)
               </label>
-              <div className="space-y-2">
-                {availableVoices.map((voice) => {
-                  const isLocked = voice.isPremium && tempSettings.userTier !== 'pro';
-                  return (
-                    <button
-                      key={voice.name}
-                      onClick={() => {
-                        if (!isLocked) {
-                          setTempSettings({...tempSettings, voiceName: voice.name});
-                        }
-                      }}
-                      className={cn(`w-full text-left px-4 py-3 rounded-xl transition-all duration-300 font-medium flex items-center justify-between`,
-                        isLocked
-                          ? 'bg-slate-800/50 text-slate-500 cursor-not-allowed border border-slate-700/50'
-                          : tempSettings.voiceName === voice.name
-                            ? 'bg-gradient-to-r from-cyan-500 to-teal-600 text-white shadow-lg shadow-cyan-500/30'
-                            : 'bg-slate-800 text-cyan-300 hover:bg-slate-700 hover:shadow-lg hover:shadow-cyan-500/10 border border-cyan-400/20'
-                      )}
-                    >
-                      <div>
-                        <div className="font-semibold flex items-center gap-2">
-                          {voice.name} 
-                          {voice.isPremium && <span className="text-[10px] uppercase bg-gradient-to-r from-amber-400 to-orange-500 text-white px-1.5 py-0.5 rounded shadow-sm font-bold">PRO</span>}
-                        </div>
-                        <div className="text-xs opacity-75 mt-1">{voice.description}</div>
-                      </div>
-                    </button>
-                  );
-                })}
+              <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                {(['female', 'male'] as const).map((groupGender) => (
+                  <div key={groupGender} className="space-y-1.5">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400/80 font-bold">
+                      {groupGender === 'female' ? 'Female Voices' : 'Male Voices'}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {GEMINI_STUDIO_VOICES.filter((v) => v.gender === groupGender).map((voice) => {
+                        const isSelected = tempSettings.voiceName === voice.id;
+                        return (
+                          <button
+                            key={voice.id}
+                            type="button"
+                            onClick={() => setTempSettings({ ...tempSettings, voiceName: voice.id })}
+                            className={cn(
+                              'w-full text-left px-3 py-2.5 rounded-xl transition-all duration-200 border cursor-pointer',
+                              isSelected
+                                ? 'bg-gradient-to-r from-cyan-500 to-teal-600 text-white border-cyan-300 shadow-lg shadow-cyan-500/30'
+                                : 'bg-slate-800/90 text-cyan-200 hover:bg-slate-700/90 border-cyan-400/20'
+                            )}
+                          >
+                            <div className="font-semibold text-xs flex items-center justify-between gap-2">
+                              <span>{voice.label}</span>
+                              <span
+                                className={cn(
+                                  'text-[9px] uppercase font-mono px-1.5 py-0.5 rounded',
+                                  isSelected
+                                    ? 'bg-black/25 text-white'
+                                    : voice.gender === 'female'
+                                    ? 'bg-pink-500/15 text-pink-300'
+                                    : 'bg-sky-500/15 text-sky-300'
+                                )}
+                              >
+                                {voice.gender}
+                              </span>
+                            </div>
+                            <div className="text-[11px] opacity-80 mt-0.5">{voice.tone}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -931,7 +1033,7 @@ const SettingsPanel = ({
                 <span className="text-[10px] uppercase bg-gradient-to-r from-amber-400 to-orange-500 text-white px-1.5 py-0.5 rounded shadow-sm font-bold">PRO</span>
               </label>
               
-              {tempSettings.userTier !== 'pro' && (
+              {!hasPaidTier(tempSettings.userTier) && (
                 <div className="absolute inset-0 bg-slate-900/80 z-10 rounded-xl flex flex-col items-center justify-center border border-cyan-400/20 backdrop-blur-sm mt-7">
                   <Star className="w-6 h-6 text-amber-400 mb-2" />
                   <p className="text-sm text-cyan-300 font-medium">Pro Feature</p>
@@ -972,7 +1074,7 @@ const SettingsPanel = ({
                 <span className="text-[10px] uppercase bg-gradient-to-r from-amber-400 to-orange-500 text-white px-1.5 py-0.5 rounded shadow-sm font-bold">PRO</span>
               </label>
 
-              {tempSettings.userTier !== 'pro' && (
+              {!hasPaidTier(tempSettings.userTier) && (
                 <div className="absolute inset-0 bg-slate-900/80 z-10 rounded-xl flex flex-col items-center justify-center border border-cyan-400/20 backdrop-blur-sm mt-7">
                   <Star className="w-6 h-6 text-amber-400 mb-2" />
                   <p className="text-sm text-cyan-300 font-medium">Pro Feature</p>
@@ -1105,14 +1207,35 @@ const SettingsPanel = ({
               <p className="text-sm text-gray-300 mb-4">
                 Toggle your account tier to test premium features like Voice Cloning, Pro 3D Models, and increased API limits.
               </p>
-              <div className="flex items-center gap-4 bg-slate-900/60 p-3 rounded-lg border border-amber-500/20">
-                <span className="text-sm text-amber-200/80">Current Tier: <strong>{tempSettings.userTier === 'pro' ? 'PRO' : 'FREE'}</strong></span>
-                <Button
-                  onClick={() => setTempSettings({ ...tempSettings, userTier: tempSettings.userTier === 'pro' ? 'free' : 'pro' })}
-                  className={cn("flex-1", tempSettings.userTier === 'pro' ? "bg-slate-700 hover:bg-slate-600" : "bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500")}
-                >
-                  {tempSettings.userTier === 'pro' ? "Downgrade to Free" : "Upgrade to Pro"}
-                </Button>
+                <div className="space-y-3 bg-slate-900/60 p-3 rounded-lg border border-amber-500/20">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-amber-200/80">
+                    Current Tier: <strong className="uppercase">{tempSettings.userTier || 'free'}</strong>
+                  </span>
+                  <span className="text-[11px] text-cyan-300">
+                    Institutional & Admin unlock 14-app orchestration
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {(['free', 'pro', 'ultra', 'institutional', 'admin'] as MayaUserTier[]).map((tier) => {
+                    const isActive = (tempSettings.userTier || 'free') === tier;
+                    return (
+                      <Button
+                        key={tier}
+                        type="button"
+                        onClick={() => setTempSettings({ ...tempSettings, userTier: tier })}
+                        className={cn(
+                          "text-xs font-bold uppercase",
+                          isActive
+                            ? "bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950"
+                            : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                        )}
+                      >
+                        {tier}
+                      </Button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="mt-4 pt-4 border-t border-amber-500/20">
@@ -1122,8 +1245,8 @@ const SettingsPanel = ({
                 <p className="text-xs text-slate-400 mb-3">
                   Select which subscriber groups display the 3D watermark in the viewport and exported clips:
                 </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['free', 'pro', 'ultra'] as const).map((tier) => {
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {(['free', 'pro', 'ultra', 'institutional', 'admin'] as const).map((tier) => {
                     const activeTiers = tempSettings.showWatermarkForTiers ?? ['free'];
                     const isChecked = activeTiers.includes(tier);
                     return (
@@ -1153,6 +1276,73 @@ const SettingsPanel = ({
                   })}
                 </div>
               </div>
+              <div className="mt-4 pt-4 border-t border-amber-500/20 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                      Enterprise Photorealistic Live Video Layer (Simli • HeyGen • Tavus)
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Choose Studio Executive Portrait ($0 local) or connect BYOK real-time WebRTC streaming.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      setTempSettings({
+                        ...tempSettings,
+                        avatarRenderMode:
+                          tempSettings.avatarRenderMode === 'photorealistic' ? '3d' : 'photorealistic',
+                      })
+                    }
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0"
+                  >
+                    Mode: {tempSettings.avatarRenderMode === 'photorealistic' ? 'Live Portrait' : '3D WebGL'}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {LIVE_AVATAR_PROVIDERS.map((prov) => (
+                    <button
+                      key={prov.id}
+                      type="button"
+                      onClick={() => {
+                        const updated = saveLiveAvatarConfig({ provider: prov.id as LiveAvatarProvider });
+                        setLiveAvatarCfg(updated);
+                      }}
+                      className={cn(
+                        "text-left p-2.5 rounded-lg border text-xs transition-all cursor-pointer",
+                        liveAvatarCfg.provider === prov.id
+                          ? "bg-amber-500/20 border-amber-400 text-white"
+                          : "bg-slate-900/60 border-slate-700 text-slate-300 hover:border-amber-400/40"
+                      )}
+                    >
+                      <div className="font-bold flex items-center justify-between">
+                        <span>{prov.name}</span>
+                        <span className="text-[10px] font-mono text-amber-300">{prov.latencyLabel}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">{prov.costEstimate}</div>
+                    </button>
+                  ))}
+                </div>
+                {liveAvatarCfg.provider !== 'studio_portrait' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Input
+                      value={liveAvatarCfg.faceId}
+                      onChange={(e) => setLiveAvatarCfg(saveLiveAvatarConfig({ faceId: e.target.value }))}
+                      placeholder="Face / Replica / Avatar ID"
+                      className="bg-slate-900 border-slate-700 text-xs text-white"
+                    />
+                    <Input
+                      type="password"
+                      value={liveAvatarCfg.byokApiKey || ''}
+                      onChange={(e) => setLiveAvatarCfg(saveLiveAvatarConfig({ byokApiKey: e.target.value }))}
+                      placeholder="Optional BYOK Provider API Key"
+                      className="bg-slate-900 border-slate-700 text-xs text-white"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="bg-slate-800/50 rounded-xl p-4 border border-cyan-400/20">
@@ -1176,6 +1366,22 @@ const SettingsPanel = ({
             </div>
 
               <h3 className="text-cyan-300 font-bold mb-4">Privacy & Data</h3>
+              <div className="flex items-center justify-between bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20 mb-3">
+                <div>
+                  <span className="text-sm font-medium text-white block">Save Conversation History</span>
+                  <span className="text-xs text-slate-400">Automatically save all conversations for search, Content Studio cataloging &amp; direct publishing. Disable for incognito sessions.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={tempSettings.saveConversationHistory !== false}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setConversationHistoryEnabled(checked);
+                    setTempSettings({ ...tempSettings, saveConversationHistory: checked });
+                  }}
+                  className="w-5 h-5 rounded border-cyan-400/30 accent-cyan-400 cursor-pointer"
+                />
+              </div>
               <div className="flex items-center justify-between bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20">
                 <div>
                   <span className="text-sm font-medium text-white block">Enable Emotion Tracking</span>
@@ -1352,6 +1558,73 @@ const SettingsPanel = ({
                   ))}
                 </div>
               )}
+              <div className="mt-4 pt-4 border-t border-amber-500/20 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                      Enterprise Photorealistic Live Video Layer (Simli • HeyGen • Tavus)
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Choose Studio Executive Portrait ($0 local) or connect BYOK real-time WebRTC streaming.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      setTempSettings({
+                        ...tempSettings,
+                        avatarRenderMode:
+                          tempSettings.avatarRenderMode === 'photorealistic' ? '3d' : 'photorealistic',
+                      })
+                    }
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shrink-0"
+                  >
+                    Mode: {tempSettings.avatarRenderMode === 'photorealistic' ? 'Live Portrait' : '3D WebGL'}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {LIVE_AVATAR_PROVIDERS.map((prov) => (
+                    <button
+                      key={prov.id}
+                      type="button"
+                      onClick={() => {
+                        const updated = saveLiveAvatarConfig({ provider: prov.id as LiveAvatarProvider });
+                        setLiveAvatarCfg(updated);
+                      }}
+                      className={cn(
+                        "text-left p-2.5 rounded-lg border text-xs transition-all cursor-pointer",
+                        liveAvatarCfg.provider === prov.id
+                          ? "bg-amber-500/20 border-amber-400 text-white"
+                          : "bg-slate-900/60 border-slate-700 text-slate-300 hover:border-amber-400/40"
+                      )}
+                    >
+                      <div className="font-bold flex items-center justify-between">
+                        <span>{prov.name}</span>
+                        <span className="text-[10px] font-mono text-amber-300">{prov.latencyLabel}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">{prov.costEstimate}</div>
+                    </button>
+                  ))}
+                </div>
+                {liveAvatarCfg.provider !== 'studio_portrait' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Input
+                      value={liveAvatarCfg.faceId}
+                      onChange={(e) => setLiveAvatarCfg(saveLiveAvatarConfig({ faceId: e.target.value }))}
+                      placeholder="Face / Replica / Avatar ID"
+                      className="bg-slate-900 border-slate-700 text-xs text-white"
+                    />
+                    <Input
+                      type="password"
+                      value={liveAvatarCfg.byokApiKey || ''}
+                      onChange={(e) => setLiveAvatarCfg(saveLiveAvatarConfig({ byokApiKey: e.target.value }))}
+                      placeholder="Optional BYOK Provider API Key"
+                      className="bg-slate-900 border-slate-700 text-xs text-white"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="bg-slate-800/50 rounded-xl p-4 border border-cyan-400/20">

@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Settings, Users, ShieldAlert, Cpu, Share2, Activity } from 'lucide-react'
+import { Settings, Users, ShieldAlert, Cpu, Share2, Activity, Brain } from 'lucide-react'
 
 export default async function AdminDashboard() {
   const cookieStore = await cookies()
@@ -94,14 +94,33 @@ export default async function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white/[0.02] border border-white/[0.05] rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-bold mb-4">Manual Projection Overrides</h2>
-          <p className="text-gray-400 mb-6 max-w-lg mx-auto">
-            The data table for manually tweaking `projected_pts` before kickoff will be populated here.
-          </p>
-          <button className="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold transition-all">
-            Open Projections Editor
-          </button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white/[0.02] border border-white/[0.05] rounded-2xl p-8 text-center">
+            <Brain className="mx-auto mb-3 h-8 w-8 text-indigo-400" />
+            <h2 className="text-xl font-bold mb-3">Nth-Degree Prediction Autopsy Console</h2>
+            <p className="text-gray-400 mb-6 text-sm">
+              Inspect 12-factor SHAP attributions, chain-of-thought math, Champion vs Shadow divergence, and counterfactual stress tests across all Week 14 bets &amp; fantasy projections.
+            </p>
+            <Link
+              href="/admin/predictions"
+              className="inline-block px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold transition-all"
+            >
+              Open Glass-Box Inspector
+            </Link>
+          </div>
+
+          <div className="bg-white/[0.02] border border-white/[0.05] rounded-2xl p-8 text-center">
+            <h2 className="text-xl font-bold mb-4">Manual Projection Overrides</h2>
+            <p className="text-gray-400 mb-6 max-w-lg mx-auto text-sm">
+              The data table for manually tweaking `projected_pts` before kickoff will be populated here.
+            </p>
+            <Link
+              href="/quant-ledger"
+              className="inline-block px-6 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-bold transition-all"
+            >
+              Open Week 14 Quant Ledger
+            </Link>
+          </div>
         </div>
       </div>
     </div>

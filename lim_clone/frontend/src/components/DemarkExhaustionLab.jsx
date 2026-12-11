@@ -1,10 +1,16 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
-const DemarkExhaustionLab = () => {
-  const [symbol, setSymbol] = useState('SPY');
+const DemarkExhaustionLab = ({ symbol: propSymbol }) => {
+  const { openTicket } = useTradeTicket();
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
 
   const fetchDemark = async (sym) => {
     setLoading(true);
@@ -37,7 +43,7 @@ const DemarkExhaustionLab = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {['SPY', 'QQQ', 'NVDA', 'AAPL', 'TSLA'].map((s) => (
             <button
               key={s}
@@ -56,6 +62,20 @@ const DemarkExhaustionLab = () => {
               {s}
             </button>
           ))}
+          <button
+            onClick={() =>
+              openTicket({
+                symbol,
+                side: data?.current_setup?.direction === 'BEARISH' ? 'SELL' : 'BUY',
+                orderType: 'LIMIT',
+                quantity: 25,
+                sourceEngine: 'DEMARK_SEQUENTIAL',
+              })
+            }
+            style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid rgba(56,189,248,0.4)', background: 'rgba(56,189,248,0.16)', color: '#38bdf8', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
+          >
+            🎫 Stage in Ticket
+          </button>
         </div>
       </div>
 

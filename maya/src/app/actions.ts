@@ -1,5 +1,10 @@
-import type { Message, ResponseStyleMode } from "@/lib/types";
+import type { MayaUserTier, Message, ResponseStyleMode } from "@/lib/types";
 import { extractMemoriesFromTurn, recallRelevantMemories } from "@/lib/companion-memory";
+import {
+  hasInstitutionalOrAdminAccess,
+  orchestrateEcosystemGoal,
+  type EcosystemOrchestrationResult,
+} from "@/lib/ecosystem-orchestrator";
 
 // Get base URL for Capacitor or Web
 const getBaseUrl = () => {
@@ -23,7 +28,7 @@ export async function getAiResponse(
   personaId?: string,
   customSystemPrompt?: string,
   language?: string,
-  userTier?: 'free' | 'pro',
+  userTier?: MayaUserTier,
   workflowMode?: string,
   responseStyle?: ResponseStyleMode
 ): Promise<string> {
@@ -54,7 +59,19 @@ export async function getAiResponse(
     userId || 'local-demo-user',
     5
   ).map((m) => `[${m.category}] ${m.content}`);
-  const mergedInsights = Array.from(new Set([...(insights || []), ...recalledMemories]));
+
+  let ecosystemResult: EcosystemOrchestrationResult | null = null;
+  if (hasInstitutionalOrAdminAccess(userTier)) {
+    ecosystemResult = await orchestrateEcosystemGoal({
+      goal: sanitizedUserMessage,
+      userTier,
+      skipRemoteApi: true,
+    });
+  }
+  const ecosystemInsights = ecosystemResult?.authorized
+    ? ecosystemResult.steps.map((s) => `[sentAIent ${s.appName} -> ${s.action}] ${s.summary}`)
+    : [];
+  const mergedInsights = Array.from(new Set([...(insights || []), ...recalledMemories, ...ecosystemInsights]));
 
   while (retries <= maxRetries) {
     let controller: AbortController | null = null;
@@ -106,6 +123,16 @@ export async function getAiResponse(
         continue;
       }
       console.warn("Fallback to direct knowledge synthesis:", error);
+
+      if (ecosystemResult?.authorized && ecosystemResult.steps.length > 0) {
+        return [
+          `Here is your Institutional Multi-App Execution across ${ecosystemResult.steps.map((s) => s.appName).join(' -> ')}:`,
+          '',
+          ...ecosystemResult.steps.map(
+            (s) => `${s.stepNumber}. **${s.appName} (${s.action})**: ${s.summary}`
+          ),
+        ].join('\n');
+      }
 
       // Intelligent curated fallback for knowledge queries if API route or network fails
       if (/buddh|dharma|four noble|eightfold/i.test(sanitizedUserMessage)) {
@@ -230,23 +257,44 @@ export async function extractNewInsights(
   }
 }
 
-export async function getSynthesizedSpeech(text: string, voiceName: string | null) {
+const ttsAudioCache = new Map<string, string>();
+
+export async function getSynthesizedSpeech(
+  text: string,
+  voiceName: string | null,
+  voiceStylePrompt?: string | null,
+  pronunciations?: Array<{ term: string; spoken: string; enabled?: boolean }> | null,
+  opts?: { timeoutMs?: number }
+) {
+  const cacheKey = `${voiceName || ''}:${voiceStylePrompt || ''}:${text}`;
+  const cached = ttsAudioCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const timeoutMs = opts?.timeoutMs ?? 4500;
   let controller: AbortController | null = null;
   let timer: any = null;
   if (typeof AbortController !== 'undefined') {
     controller = new AbortController();
-    timer = setTimeout(() => controller?.abort(), 7500);
+    timer = setTimeout(() => controller?.abort(), timeoutMs);
   }
   try {
     const res = await fetch(`${getBaseUrl()}/api/speech`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller ? controller.signal : undefined,
-      body: JSON.stringify({ text, voiceName }),
+      body: JSON.stringify({ text, voiceName, voiceStylePrompt, pronunciations }),
     });
     if (timer) clearTimeout(timer);
     if (!res.ok) throw new Error('Network response was not ok');
     const data = await res.json();
+    if (data.audioDataUri) {
+      if (ttsAudioCache.size >= 24) {
+        const oldest = ttsAudioCache.keys().next().value;
+        if (oldest) ttsAudioCache.delete(oldest);
+      }
+      ttsAudioCache.set(cacheKey, data.audioDataUri);
+    }
     return data.audioDataUri;
   } catch (error) {
     if (timer) clearTimeout(timer);

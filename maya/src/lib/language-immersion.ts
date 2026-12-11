@@ -27,7 +27,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'Es un gran placer colaborar contigo en este proyecto.',
     samplePhonetic: 'es oon grahn plah-SEHR koh-lah-boh-RAHR kohn-TEE-goh',
     sampleTranslation: "It's a great pleasure to collaborate with you on this project.",
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Aoede',
   },
   {
     code: 'fr',
@@ -38,7 +38,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'La clarté de vision mène à des résultats extraordinaires.',
     samplePhonetic: 'lah klahr-tay duh vee-zyohn mehn ah day zray-zool-tah',
     sampleTranslation: 'Clarity of vision leads to extraordinary results.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Despina',
   },
   {
     code: 'ja',
@@ -49,7 +49,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: '日々の集中が大きな成果を生み出します。',
     samplePhonetic: 'Hibi no shūchū ga ōkina seika o umidashimasu.',
     sampleTranslation: 'Daily focus produces momentous outcomes.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Leda',
   },
   {
     code: 'de',
@@ -71,7 +71,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: '不积跬步，无以至千里。',
     samplePhonetic: 'Bù jī kuǐ bù, wú yǐ zhì qiān lǐ.',
     sampleTranslation: 'Without small steady steps, one cannot reach a thousand miles.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Callirrhoe',
   },
   {
     code: 'it',
@@ -82,7 +82,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'La semplicità è la suprema sofisticazione.',
     samplePhonetic: 'lah sehm-plee-chee-TAH eh lah soo-PREH-mah',
     sampleTranslation: 'Simplicity is the ultimate sophistication.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Laomedeia',
   },
   {
     code: 'pt',
@@ -115,7 +115,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: '꾸준한 연습이 유창한 대화로 이어집니다.',
     samplePhonetic: 'Kku-jun-han yeon-seu-bi yu-chang-han dae-hwa-ro i-eo-jim-ni-da.',
     sampleTranslation: 'Consistent practice leads to fluent conversation.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Zephyr',
   },
   {
     code: 'hi',
@@ -126,7 +126,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'निरंतर अभ्यास से हर भाषा सरल हो जाती है।',
     samplePhonetic: 'Nirantar abhyas se har bhasha saral ho jati hai.',
     sampleTranslation: 'With continuous practice, every language becomes effortless.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Sulafat',
   },
   {
     code: 'vi',
@@ -137,7 +137,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'Luyện tập mỗi ngày giúp bạn nói tiếng Việt tự nhiên hơn.',
     samplePhonetic: 'luyên-tập mõi ngài zoop bahn noi tyeng vyet tư-nyen hơn',
     sampleTranslation: 'Practicing every day helps you speak Vietnamese more naturally.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Erinome',
   },
   {
     code: 'ru',
@@ -159,7 +159,7 @@ export const IMMERSION_LANGUAGES: ImmersionLanguage[] = [
     samplePhrase: 'Consistent daily speaking builds natural confidence in English.',
     samplePhonetic: 'kuhn-SIS-tuhnt DAY-lee SPEE-king bildz NACH-er-uhl KON-fi-duhns',
     sampleTranslation: 'Consistent daily speaking builds natural confidence in English.',
-    recommendedVoice: 'Algenib',
+    recommendedVoice: 'Aoede',
   },
 ];
 

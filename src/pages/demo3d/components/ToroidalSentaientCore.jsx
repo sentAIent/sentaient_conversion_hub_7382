@@ -150,7 +150,7 @@ export default function ToroidalSentaientCore({
   const r0 = (maxOuterR - neckR) / 2; // minor circle radius
   const H0 = maxOuterR * 0.38;        // oblate height
   const emblemBaseY = maxOuterR * 0.70 + 15;
-  const taglineBaseY = -(maxOuterR * 0.70 + 14);
+  const taglineBaseY = -(maxOuterR * 0.62 + 6);
   const lotusBaseY = 0;
   const lotusZ = maxOuterR + 12;
 
@@ -885,15 +885,17 @@ export default function ToroidalSentaientCore({
           fallbackFonts={[]}
           position={[0, 0, 0]}
           fontSize={emblemW * 0.082}
+          fontWeight="bold"
           letterSpacing={0.08}
-          color="#E2F1FF"
-          outlineWidth={0.9}
-          outlineColor="#030816"
+          color="#60A9FF"
+          outlineWidth={0.2875}
+          outlineOpacity={1}
+          outlineColor="#FFFFFF"
           anchorX="center"
           anchorY="middle"
           toneMapped={false}
         >
-          Autonomous AI Ecosystem
+          Autonomous AI App Ecosystem
         </Text>
       </group>
 

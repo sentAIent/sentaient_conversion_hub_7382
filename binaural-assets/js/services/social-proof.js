@@ -3,6 +3,8 @@
  * Shows "Recent Purchase" toasts to increase conversion
  */
 
+import { flowManager } from '../utils/modal-manager.js';
+
 const NAMES = [
     "Sarah J.", "David K.", "Michelle R.", "Jessica M.", "Alex T.",
     "Emily W.", "Chris B.", "Amanda L.", "Daniel H.", "Rachel P.",
@@ -39,9 +41,12 @@ function scheduleNextToast() {
 }
 
 function showToast() {
-    // Don't show if user is busy (e.g. modal open)
-    // Don't show if any major modal is open
+    // Don't show before compliance (Age Verification) or while any queued/active modal is open
+    if (!flowManager.isComplianceComplete() || flowManager.isBusy()) return;
+
+    // Extra DOM safety check for legacy modals
     const activeModals = [
+        document.getElementById('complianceModal'),
         document.getElementById('pricingModal'),
         document.getElementById('authModal'),
         document.getElementById('profileModal'),

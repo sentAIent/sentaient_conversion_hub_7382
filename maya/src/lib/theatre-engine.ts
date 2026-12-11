@@ -298,7 +298,8 @@ export function autoAssignCast(characters: string[], userSelectedRole?: string):
       characterName: charName,
       avatarId: selectedPreset.id,
       avatarName: selectedPreset.name,
-      voiceName: selectedPreset.defaultVoice || 'Algenib',
+      voiceName:
+        selectedPreset.defaultVoice || (selectedPreset.gender === 'male' ? 'Charon' : 'Aoede'),
       gender: selectedPreset.gender,
       isUser,
     };

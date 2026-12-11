@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-const OptimalExecutionLab = () => {
-  const [symbol, setSymbol] = useState('AAPL');
+const OptimalExecutionLab = ({ symbol: propSymbol }) => {
+  const [symbol, setSymbol] = useState(propSymbol || 'AAPL');
   const [shares, setShares] = useState(50000);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
   const [duration, setDuration] = useState(60);
   const [slices, setSlices] = useState(10);
   const [riskAversion, setRiskAversion] = useState(0.00001);

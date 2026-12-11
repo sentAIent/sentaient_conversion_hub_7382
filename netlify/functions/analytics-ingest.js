@@ -3,6 +3,13 @@
  * Persists sessions & events to Supabase when configured and returns aggregated multi-visitor telemetry on GET.
  */
 
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+} = require('./_security');
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -235,12 +242,28 @@ exports.handler = async (event) => {
     }
   }
 
+  const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'GET, POST, OPTIONS' });
+
   if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, headers: CORS_HEADERS, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+    return { statusCode: 405, headers: secHeaders, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+  }
+
+  const rl = checkRateLimit(`analytics:${getClientIp(event)}`, 120, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...secHeaders, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ error: 'Rate limit exceeded' }),
+    };
+  }
+
+  const parsed = parseJsonBody(event, 128_000);
+  if (!parsed.ok) {
+    return { statusCode: parsed.statusCode, headers: secHeaders, body: JSON.stringify({ error: parsed.error }) };
   }
 
   try {
-    const body = JSON.parse(event.body || '{}');
+    const body = parsed.data;
     const { type, payload = {} } = body;
     let persisted = false;
 

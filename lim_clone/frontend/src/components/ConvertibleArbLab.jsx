@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
 export default function ConvertibleArbLab() {
+  const { openTicket } = useTradeTicket();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [deployedArb, setDeployedArb] = useState(null);
@@ -140,6 +142,23 @@ export default function ConvertibleArbLab() {
                 <div>
                   <div style={{ color: '#64748b', fontSize: '11px' }}>Hedge Ratio</div>
                   <div style={{ fontSize: '16px', fontWeight: '800', color: '#10b981', fontFamily: 'monospace' }}>Short {cb.delta_hedge_short_shares} shs</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                  <button
+                    onClick={() => {
+                      setDeployedArb(cb);
+                      openTicket({
+                        symbol: cb.ticker,
+                        side: 'SELL',
+                        orderType: 'LIMIT',
+                        quantity: Math.max(10, Math.round(cb.delta_hedge_short_shares * 10)),
+                        sourceEngine: 'CONVERTIBLE_ARB_LAB',
+                      });
+                    }}
+                    style={{ background: 'rgba(16,185,129,0.16)', color: '#34d399', border: '1px solid #10b981', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    🎫 Stage Delta Hedge
+                  </button>
                 </div>
               </div>
             </div>

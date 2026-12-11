@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { Loader2, X } from "lucide-react";
 import MayaManager from "./maya-manager";
+import DigitalAdminDrawer from "./digital-admin-drawer";
 import { Button } from "./ui/button";
 
 export default function AdminDashboard({ onClose }: { onClose?: () => void }) {
@@ -70,6 +71,7 @@ export default function AdminDashboard({ onClose }: { onClose?: () => void }) {
           <X className="w-5 h-5" />
         </Button>
       )}
+      <DigitalAdminDrawer embedded userTier="admin" />
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-6">
         <Card>

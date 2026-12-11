@@ -30,4 +30,25 @@ test.describe('Contango Quant Institutional Terminal Flows', () => {
     await expect(page.locator('text=Unified OMS Trade Ticket')).toBeVisible();
     await expect(page.locator('text=Pre-Trade Risk & WORM Compliance Gate')).toBeVisible();
   });
+
+  test('verifies Transcript Tone Analyzer, Multi-Pane Launchpad, and Compliance Center', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('sentaient_jwt', 'e2e_verified_jwt_token');
+    });
+    await page.goto('/');
+
+    // 1. Open Live Earnings Call & FOMC Transcript Tone Analyzer
+    await page.locator('button:has-text("Transcript Tone")').click();
+    await expect(page.locator('text=Live Earnings Call & FOMC Transcript Tone Analyzer')).toBeVisible();
+    await expect(page.locator('text=Prepared vs. Q&A Divergence')).toBeVisible();
+
+    // 2. Open Multi-Pane Launchpad via header shortcut
+    await page.locator('button:has-text("Launchpad")').first().click();
+    await expect(page.locator('text=Bloomberg Launchpad & Color-Linked Multi-Pane Desk')).toBeVisible();
+
+    // 3. Open App Store / Play / GDPR Compliance Center Modal
+    await page.locator('button[aria-label*="Compliance Center"]').click();
+    await expect(page.locator('text=App Store, Play & GDPR Compliance Center')).toBeVisible();
+    await expect(page.locator('text=Third-Party AI Data-Sharing Consent')).toBeVisible();
+  });
 });

@@ -2,14 +2,16 @@
 import { setupUI, applyAIIntent, showDisclaimerModal } from '../ui/controls_v3.js';
 import { setupSwipeGestures } from '../ui/layout.js';
 import { initResizablePanels } from '../ui/resize-panels.js';
-import { flowManager } from '../utils/modal-manager.js';
+import { flowManager, FLOW_PRIORITY } from '../utils/modal-manager.js';
 import { initIntentSurvey } from '../ui/intent-survey.js';
 import { initExitIntent } from '../ui/exit-intent.js';
 import { checkReferral } from '../services/referral.js';
 import { checkSurveyTrigger, showFeedbackSurvey } from '../utils/feedback-survey.js';
 import { copyShareLink } from '../services/share.js';
 import { getCloudPresets, syncLocalMixesToCloud } from '../services/presets-service.js';
-import { initCoachModal, playGreeting } from '../ui/coach-modal.js';
+import { initCoachModal } from '../ui/coach-modal.js';
+import { initMayaAvatarAgent, openMayaAvatarAgent } from '../services/maya-avatar-agent.js';
+import { initGlobalTooltips } from '../ui/tooltip-manager.js';
 import { captureViralVibe } from '../export/vibe-exporter.js';
 import { initPaywallModal } from '../ui/paywall-modal.js';
 import { processIncomingReferral } from '../services/referral-engine.js';
@@ -21,7 +23,7 @@ import { openSocialShareModal } from '../ui/social-share-modal.js';
 import { openEmailPreviewModal } from '../ui/email-preview-modal.js';
 import { spatialGyro } from '../audio/spatial-gyro.js';
 import { openAccountDeletionModal } from '../ui/account-deletion-modal.js';
-import { openAIConsentModal, openAIReportModal } from '../ui/ai-consent-modal.js';
+import { hasAIConsent, openAIConsentModal, openAIReportModal } from '../ui/ai-consent-modal.js';
 import { trustHubModal } from '../ui/trust-hub-modal.js';
 import { errorBoundary } from '../utils/error-boundary.js';
 import { i18n } from '../services/i18n.js';
@@ -34,7 +36,7 @@ import { state } from '../state.js';
 
 // Pre-define dynamic imports for performance modeling
 const lazy = {
-    onboarding: () => import('../tutorial-walkthrough.js?v=TUTORIAL_V2'),
+    onboarding: () => import('../tutorial-walkthrough.js?v=TUTORIAL_V3'),
     pwa: () => import('../utils/pwa-install.js'),
     cursor: () => import('../ui/cursor.js'),
     haptics: () => import('../utils/haptics.js'),
@@ -51,35 +53,41 @@ export function initCoreUI() {
     // Retention & Personalization
     initExitIntent();
 
+    // Daily goal / focus survey (skipped on Day 1 so users can explore; shown once daily on Day 2+)
+    flowManager.enqueue('intent_survey', () => {
+        return new Promise((resolve) => {
+            initIntentSurvey((intent, meta) => {
+                if (!meta?.skipped) {
+                    console.log('[UIManager] Daily user intent captured:', intent);
+                    if (intent && intent !== 'explore') {
+                        applyAIIntent(intent);
+                    }
+                }
+                resolve({ shown: !meta?.skipped });
+            });
+        });
+    }, FLOW_PRIORITY.INTENT_SURVEY);
+
     // Check for first-time session (v5 for new Intent-based flow)
-    const onboardingComplete = localStorage.getItem('mindwave_onboarding_complete_v5');
+    const onboardingComplete = localStorage.getItem('mindwave_onboarding_complete_v5') === 'true';
 
     if (!onboardingComplete) {
-        flowManager.enqueue('intent_survey', () => {
+        flowManager.enqueue('tutorial_walkthrough', () => {
             return new Promise((resolve) => {
-                const checkAndStartFlow = () => {
-                    if (localStorage.getItem('mindwave_disclaimer_accepted') === 'true') {
-                        setTimeout(() => {
-                            initIntentSurvey((intent) => {
-                                console.log('[UIManager] User intent captured:', intent);
-                                // Auto-tune player based on intent
-                                if (intent && intent !== 'explore') {
-                                    applyAIIntent(intent);
-                                }
-                                playGreeting(intent);
-                                startOnboarding(true, intent);
-                                resolve();
-                            });
-                        }, 1000);
-                    } else {
-                        // Auto-accept disclaimer for now
-                        localStorage.setItem('mindwave_disclaimer_accepted', 'true');
-                        setTimeout(checkAndStartFlow, 1000);
-                    }
-                };
-                checkAndStartFlow();
+                const savedIntent = localStorage.getItem('mindwave_user_intent') || 'default';
+                lazy.onboarding()
+                    .then(({ initTutorial }) => {
+                        initTutorial(false, savedIntent, (res) => {
+                            localStorage.setItem('mindwave_onboarding_complete_v5', 'true');
+                            resolve(res || { shown: true });
+                        });
+                    })
+                    .catch((err) => {
+                        console.warn('[UIManager] Failed to load tutorial:', err);
+                        resolve({ shown: false });
+                    });
             });
-        }, 20);
+        }, FLOW_PRIORITY.TUTORIAL);
     }
 
     // Init State of the Art Features
@@ -95,8 +103,10 @@ export function initCoreUI() {
         console.error("[UIManager] setupUI is NOT A FUNCTION!");
     }
 
-    // Initialize Coach Modal
+    // Initialize Coach Modal, Maya 3D Avatar Agent & Global Rich Tooltips
     initCoachModal();
+    initMayaAvatarAgent();
+    initGlobalTooltips();
     
     // Initialize Viral & Revenue Features
     initPaywallModal();
@@ -243,11 +253,7 @@ export function initCoreUI() {
 
     if (aiCoachBtn) {
         aiCoachBtn.addEventListener('click', () => {
-            if (!aiCoach.getKey()) {
-                aiSettingsModal.classList.remove('hidden');
-            } else {
-                aiInsightsModal.classList.remove('hidden');
-            }
+            openMayaAvatarAgent();
         });
     }
 
@@ -277,15 +283,19 @@ export function initCoreUI() {
     });
 
     document.getElementById('aiChatSend')?.addEventListener('click', async () => {
+        if (!hasAIConsent()) {
+            openAIConsentModal(() => document.getElementById('aiChatSend')?.click());
+            return;
+        }
+
         const question = aiChatInput.value.trim();
         if (!question) return;
 
-        // Add user msg
-        aiChatHistory.innerHTML += `
-            <div class="bg-blue-500/20 p-3 rounded-xl rounded-tr-none border border-blue-500/30 text-white w-5/6 ml-auto">
-                ${question}
-            </div>
-        `;
+        // Add user msg safely (no XSS via innerHTML)
+        const userMsgEl = document.createElement('div');
+        userMsgEl.className = 'bg-blue-500/20 p-3 rounded-xl rounded-tr-none border border-blue-500/30 text-white w-5/6 ml-auto';
+        userMsgEl.textContent = question;
+        aiChatHistory.appendChild(userMsgEl);
         aiChatInput.value = '';
         aiChatHistory.scrollTop = aiChatHistory.scrollHeight;
 
@@ -297,12 +307,11 @@ export function initCoreUI() {
 
         const answer = await aiCoach.askInsights(question, context);
 
-        // Add bot msg
-        aiChatHistory.innerHTML += `
-            <div class="bg-[var(--accent)]/10 p-3 rounded-xl rounded-tl-none border border-[var(--accent)]/30 text-[var(--text-secondary)] w-5/6 mt-2">
-                ${answer}
-            </div>
-        `;
+        // Add bot msg safely (no XSS via innerHTML)
+        const botMsgEl = document.createElement('div');
+        botMsgEl.className = 'bg-[var(--accent)]/10 p-3 rounded-xl rounded-tl-none border border-[var(--accent)]/30 text-[var(--text-secondary)] w-5/6 mt-2';
+        botMsgEl.textContent = answer;
+        aiChatHistory.appendChild(botMsgEl);
         aiChatHistory.scrollTop = aiChatHistory.scrollHeight;
     });
 
@@ -312,13 +321,7 @@ export function initCoreUI() {
         }
     });
     
-    // If onboarding is already complete, play a standard greeting
-    if (onboardingComplete) {
-        setTimeout(() => {
-            const savedIntent = localStorage.getItem('mindwave_last_intent') || 'default';
-            playGreeting(savedIntent);
-        }, 3000);
-    }
+    // Voice guidance is user-initiated via Coach journeys or Voice Test (no unsolicited auto-greeting on load)
 
     // Mobile features
     lazy.haptics().then(m => m.initHaptics());
@@ -330,15 +333,8 @@ export function initCoreUI() {
     // Custom Cursor
     lazy.cursor().then(m => m.initCursor());
 
-    // Email Capture (Deferred via Flow)
-    flowManager.enqueue('email_capture', () => {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                lazy.email().then(m => m.initEmailCapture());
-                resolve();
-            }, 60000);
-        });
-    }, 10);
+    // Email Capture (Self-schedules after DELAY_MS and enqueues via flowManager when ready)
+    lazy.email().then(m => m.initEmailCapture());
 
     // PWA (Non-blocking)
     lazy.pwa().then(m => m.initPWAInstall());
@@ -417,6 +413,7 @@ function setupCymaticListeners() {
 export function initGlobalExports() {
     errorBoundary.init();
     window.showFeedbackSurvey = showFeedbackSurvey;
+    window.checkSurveyTrigger = checkSurveyTrigger;
     window.openSocialShareModal = openSocialShareModal;
     window.openEmailPreviewModal = openEmailPreviewModal;
     window.spatialGyro = spatialGyro;
@@ -426,9 +423,9 @@ export function initGlobalExports() {
     window.openTrustHubModal = () => trustHubModal.open();
     window.i18n = i18n;
 
-    window.startOnboarding = async (force = false, intent = null) => {
+    window.startOnboarding = async (force = true, intent = null, onClose = null) => {
         const { initTutorial: start } = await lazy.onboarding();
-        start(force, intent);
+        start(force, intent, onClose);
     };
     window.startTutorial = () => window.startOnboarding(true);
 

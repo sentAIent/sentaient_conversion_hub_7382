@@ -1,5 +1,5 @@
 import { getAiResponse } from '@/app/actions';
-import type { AgentWorkflowMode, Message, ResponseStyleMode } from '@/lib/types';
+import type { AgentWorkflowMode, MayaUserTier, Message, ResponseStyleMode } from '@/lib/types';
 import { getAppIntegrityHeaders } from './app-integrity';
 
 export interface StreamAiParams {
@@ -92,7 +92,7 @@ export async function streamAiResponse(params: StreamAiParams): Promise<string> 
     params.personaId,
     params.customSystemPrompt,
     params.language,
-    params.userTier as 'free' | 'pro' | undefined,
+    params.userTier as MayaUserTier | undefined,
     params.workflowMode as AgentWorkflowMode | undefined,
     params.responseStyle as ResponseStyleMode | undefined
   );

@@ -1,6 +1,6 @@
 console.log("CONTROLS V3 LOADED - ID: NUCLEAR_CHECK_777");
 import { state, els, THEMES, SOUNDSCAPES, PRESET_COMBOS } from '../state.js';
-import { startAudio, stopAudio, updateFrequencies, updateBeatsVolume, updateMasterVolume, updateMasterBalance, updateAtmosMaster, updateSoundscape, registerUICallback, fadeIn, fadeOut, cancelFadeOut, cancelStopAudio, resetAllSoundscapes, isVolumeHigh, playCompletionChime, setAudioMode, getAudioMode, startSweep, stopSweep, startSweepPreset, isSweepActive, isAudioPlaying, SWEEP_PRESETS, updateHarmonicsLevel, toggleSpatialOrbit } from '../audio/engine.js';
+import { initAudio, startAudio, stopAudio, updateFrequencies, updateBeatsVolume, updateMasterVolume, updateMasterBalance, updateAtmosMaster, updateSoundscape, registerUICallback, fadeIn, fadeOut, cancelFadeOut, cancelStopAudio, resetAllSoundscapes, isVolumeHigh, playCompletionChime, setAudioMode, getAudioMode, startSweep, stopSweep, startSweepPreset, isSweepActive, isAudioPlaying, SWEEP_PRESETS, updateHarmonicsLevel, toggleSpatialOrbit } from '../audio/engine.js';
 import { initVisualizer, toggleVisual, setVisualSpeed, setVisualColor, setVisualBrightness, setVisualLogoOpacity, pauseVisuals, resumeVisuals, getVisualizer, isVisualsPaused, preloadVisualizer } from '../visuals/visualizer_lazy.js';
 import { startRecording, stopRecording, startExport, cancelExport, updateExportPreview } from '../export/recorder.js';
 import { openAuthModal, renderLibraryList } from './auth-controller.js';
@@ -2625,6 +2625,7 @@ export async function handlePlayClick() {
             try { if (window.stopStory) window.stopStory(); } catch (e) { }
             try { if (window.stopCustomAudio) window.stopCustomAudio(); } catch (e) { }
             try { if (window.stopAllLoops) window.stopAllLoops(); } catch (e) { }
+            try { if (window.stopVoiceGuide) window.stopVoiceGuide(); } catch (e) { }
             try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
         }
         endSessionTracking(false);
@@ -2727,6 +2728,7 @@ async function handleAudioToggle() {
             try { if (window.stopStory) window.stopStory(); } catch (e) { }
             try { if (window.stopCustomAudio) window.stopCustomAudio(); } catch (e) { }
             try { if (window.stopAllLoops) window.stopAllLoops(); } catch (e) { }
+            try { if (window.stopVoiceGuide) window.stopVoiceGuide(); } catch (e) { }
             try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
         }
         endSessionTracking(false);
@@ -3080,12 +3082,39 @@ function updatePresenceOnPresetChange() {
 
 // --- TIMER UI FUNCTIONS ---
 
+function formatIdleTimerPreview(minutes) {
+    const mins = parseInt(minutes, 10) || 0;
+    if (mins <= 0) return '00:00';
+    return `${String(mins).padStart(2, '0')}:00`;
+}
+
+function syncTimerForActivePlayback() {
+    const duration = parseInt(els.sessionDuration?.value || 0, 10) || 0;
+    startSession(duration, {
+        onTick: updateTimerUI,
+        onComplete: handleSessionComplete
+    });
+    showTimerUI();
+}
+
 function setupTimerUI() {
+    if (els.timerDisplay) {
+        els.timerDisplay.style.opacity = '1';
+        if (!isAudioPlaying() && !isClassicalPlaying()) {
+            els.timerDisplay.textContent = formatIdleTimerPreview(els.sessionDuration?.value || 0);
+        }
+    }
+
     // Duration selector change handler
     if (els.sessionDuration) {
         els.sessionDuration.addEventListener('change', () => {
-            const duration = parseInt(els.sessionDuration.value);
-            // Don't hide for 0 anymore
+            const duration = parseInt(els.sessionDuration.value, 10) || 0;
+            if (isAudioPlaying() || isClassicalPlaying()) {
+                syncTimerForActivePlayback();
+            } else if (els.timerDisplay) {
+                els.timerDisplay.textContent = formatIdleTimerPreview(duration);
+                els.timerDisplay.style.opacity = '1';
+            }
         });
     }
 }
@@ -3117,8 +3146,14 @@ function setupGalaxyControls() {
 
 
 function showTimerUI() {
-    if (els.timerRing) els.timerRing.style.opacity = '1';
-    if (els.timerDisplay) els.timerDisplay.style.opacity = '1';
+    if (els.timerRing) {
+        els.timerRing.style.opacity = '1';
+        els.timerRing.classList.add('timer-active');
+    }
+    if (els.timerDisplay) {
+        els.timerDisplay.style.opacity = '1';
+        els.timerDisplay.classList.add('timer-active');
+    }
     // Show session pause button
     if (els.sessionPauseBtn) {
         els.sessionPauseBtn.classList.remove('hidden');
@@ -3127,8 +3162,16 @@ function showTimerUI() {
 }
 
 function hideTimerUI() {
-    if (els.timerRing) els.timerRing.style.opacity = '0';
-    if (els.timerDisplay) els.timerDisplay.style.opacity = '0';
+    if (els.timerRing) {
+        els.timerRing.style.opacity = '0';
+        els.timerRing.classList.remove('timer-active');
+    }
+    if (els.timerDisplay) {
+        // Keep timer visible in idle state so users can always read the selected duration
+        els.timerDisplay.style.opacity = '1';
+        els.timerDisplay.classList.remove('timer-active');
+        els.timerDisplay.textContent = formatIdleTimerPreview(els.sessionDuration?.value || 0);
+    }
     // Reset progress ring
     if (els.timerProgress) els.timerProgress.style.strokeDashoffset = '339.292';
     // Hide session pause button
@@ -4308,19 +4351,23 @@ export function initMixer() {
 }
 
 function saveStateToLocal() {
-    const viz = typeof window.getVisualizer === 'function' ? window.getVisualizer() : null;
-    const s = {
-        base: els.baseSlider.value,
-        beat: els.beatSlider.value,
-        beatsVol: els.volSlider.value,
-        masterVol: els.masterVolSlider.value,
-        atmosMaster: els.atmosMasterSlider.value,
-        soundscapes: state.soundscapeSettings,
-        visualMode: viz ? Array.from(viz.activeModes) : ['snowflake', 'matrix', 'waves', 'tsunami'],
-        cymaticClass: viz?.cymaticsCore?.activeClassId || 22,
-        cymaticVariation: viz?.cymaticsCore?.activeVariationId || 0
-    };
-    localStorage.setItem('mindwave_state_v2', JSON.stringify(s));
+    try {
+        const viz = typeof window.getVisualizer === 'function' ? window.getVisualizer() : null;
+        const s = {
+            base: els.baseSlider?.value ?? '200',
+            beat: els.beatSlider?.value ?? '10',
+            beatsVol: els.volSlider?.value ?? '0.5',
+            masterVol: els.masterVolSlider?.value ?? '1.0',
+            atmosMaster: els.atmosMasterSlider?.value ?? '0.8',
+            soundscapes: state.soundscapeSettings,
+            visualMode: viz && viz.activeModes ? Array.from(viz.activeModes) : ['snowflake', 'matrix', 'waves', 'tsunami'],
+            cymaticClass: viz?.cymaticsCore?.activeClassId || 22,
+            cymaticVariation: viz?.cymaticsCore?.activeVariationId || 0
+        };
+        localStorage.setItem('mindwave_state_v2', JSON.stringify(s));
+    } catch (e) {
+        console.warn('[Controls] saveStateToLocal skipped:', e?.message || e);
+    }
 }
 
 // Sync all slider value displays to match their actual positions
@@ -4670,6 +4717,11 @@ window.loadPublicPreset = (preset) => {
 };
 
 export async function applyPreset(type, btnElement, autoStart = true, skipPaywall = false) {
+    // Synchronously unlock AudioContext inside user gesture before any async awaits
+    if (autoStart) {
+        try { initAudio(); } catch (e) {}
+    }
+
     // NEW: Manual Override Check
     // If a user clicks a preset button (btnElement exists), we unlock the AI visual lock
     if (btnElement && state.aiVisualsLocked) {
@@ -4909,9 +4961,12 @@ export async function applyPreset(type, btnElement, autoStart = true, skipPaywal
     if (autoStart && !state.isPlaying) {
         try {
             await startAudio();
+            syncTimerForActivePlayback();
         } catch (e) {
             console.error("[Controls] Auto-start failed:", e);
         }
+    } else if (autoStart && state.isPlaying) {
+        syncTimerForActivePlayback();
     }
 
     // 4. Update Visualizer
@@ -4948,6 +5003,9 @@ window.setBeatFrequency = function(beat) {
 // --- COMBO PRESET LOGIC (Ambient Presets) ---
 // Combines binaural frequency presets with atmospheric soundscapes
 export async function applyComboPreset(comboId, btnElement) {
+    // Synchronously unlock Web Audio within user gesture before any await
+    try { initAudio(); } catch (e) {}
+
     const combo = PRESET_COMBOS.find(c => c.id === comboId);
     if (!combo) {
         console.warn('[Controls] Unknown combo preset:', comboId);
@@ -5014,15 +5072,10 @@ export async function applyComboPreset(comboId, btnElement) {
         // Do NOT use handlePlayClick() here, as it has "resume if stopping" logic
         state.isStopping = true;
         // Kill currently playing audio immediately to prevent overlap
-        // using immediate=true to forcefully clear nodes
         stopAudio(true);
-        // Force clear any pending resume/start timers
         cancelStopAudio();
         cancelFadeOut();
         state.isStopping = false;
-
-        // Wait a moment for audio to fade out
-        await new Promise(resolve => setTimeout(resolve, 50));
     }
 
     // 1. Update frequencies immediately (bypass Firebase dependency)
@@ -5076,28 +5129,27 @@ export async function applyComboPreset(comboId, btnElement) {
         state.soundscapeSettings[id].vol = 0;
     });
 
-    // 4. Activate the specified soundscapes with default volume (0.25)
-    if (soundscapeContainer && combo.soundscapes) {
+    // 4. Activate the specified soundscapes with default volume (0.25) in state first so startAudio() launches them cleanly
+    if (Array.isArray(combo.soundscapes)) {
         combo.soundscapes.forEach(soundscapeId => {
-            const volInput = soundscapeContainer.querySelector(`input[data-id="${soundscapeId}"][data-type="vol"]`);
-            if (volInput) {
-                const vol = 0.25; // 50% when displayed (0.25 * 200)
-                volInput.value = vol;
-                if (state.soundscapeSettings[soundscapeId]) {
-                    state.soundscapeSettings[soundscapeId].vol = vol;
+            const vol = 0.25; // 50% when displayed (0.25 * 200)
+            const prev = state.soundscapeSettings[soundscapeId] || { tone: 0.5, speed: 0.5 };
+            state.soundscapeSettings[soundscapeId] = { ...prev, vol };
+
+            if (soundscapeContainer) {
+                const volInput = soundscapeContainer.querySelector(`input[data-id="${soundscapeId}"][data-type="vol"]`);
+                if (volInput) {
+                    volInput.value = vol;
+                    const valSpan = volInput.closest('div')?.querySelector('[data-val="vol"]');
+                    if (valSpan) valSpan.textContent = Math.round(vol * 200) + '%';
                 }
-                updateSoundscape(soundscapeId, 'vol', vol);
-                // Update display
-                const valSpan = volInput.closest('div').querySelector('[data-val="vol"]');
-                if (valSpan) valSpan.textContent = Math.round(vol * 200) + '%';
             }
         });
     }
 
-    // 4. Set atmosphere master volume
+    // 4b. Set atmosphere master slider value BEFORE startAudio() so safeAtmos reads the target level
     if (combo.atmosVolume !== undefined && els.atmosMasterSlider) {
         els.atmosMasterSlider.value = combo.atmosVolume;
-        updateAtmosMaster();
         if (els.atmosMasterValue) {
             els.atmosMasterValue.textContent = Math.round(combo.atmosVolume * 100) + '%';
         }
@@ -5140,20 +5192,24 @@ export async function applyComboPreset(comboId, btnElement) {
         btnElement.style.boxShadow = '0 0 20px var(--accent-glow), inset 0 0 10px color-mix(in srgb, var(--accent) 10%, transparent)';
     }
 
-    // 7. Total Immersion: Apply Visuals
-    if (combo.visuals && combo.visuals.length > 0) {
-        console.log('[Controls] Total Immersion: Applying combo visuals', combo.visuals);
-        if (window.setVisualMode) {
-            window.setVisualMode(combo.visuals);
+    // 7. Total Immersion: Apply Visuals (never block audio startup on visual loader errors)
+    try {
+        if (combo.visuals && combo.visuals.length > 0) {
+            console.log('[Controls] Total Immersion: Applying combo visuals', combo.visuals);
+            if (window.setVisualMode) {
+                window.setVisualMode(combo.visuals);
+            }
         }
-    }
 
-    // 7.5. Apply Cymatics
-    if (combo.cymaticClass !== undefined && combo.cymaticVariation !== undefined) {
-        console.log('[Controls] Applying cymatics:', combo.cymaticClass, combo.cymaticVariation);
-        if (window.setCymaticState) {
-            window.setCymaticState(combo.cymaticClass, combo.cymaticVariation);
+        // 7.5. Apply Cymatics
+        if (combo.cymaticClass !== undefined && combo.cymaticVariation !== undefined) {
+            console.log('[Controls] Applying cymatics:', combo.cymaticClass, combo.cymaticVariation);
+            if (window.setCymaticState) {
+                window.setCymaticState(combo.cymaticClass, combo.cymaticVariation);
+            }
         }
+    } catch (visErr) {
+        console.warn('[Controls] Combo visual update skipped:', visErr?.message || visErr);
     }
 
     // 8. Save state
@@ -5163,11 +5219,13 @@ export async function applyComboPreset(comboId, btnElement) {
 
     // 8. Start both binaural beats AND ambience together
     try {
-        // Always start audio - don't check if already playing
-        // This ensures combos work even if clicked during fade-out
         await startAudio();
-        fadeIn(1.5);
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+            await state.audioCtx.resume().catch(() => {});
+        }
+        updateAtmosMaster();
         resumeVisuals();
+        syncTimerForActivePlayback();
         syncAllButtons();
 
         // Show toast

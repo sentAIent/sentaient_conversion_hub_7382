@@ -39,9 +39,9 @@ function openDB(): Promise<IDBDatabase> {
 /**
  * Saves a File or Blob into IndexedDB along with metadata.
  */
-export async function saveCustomVrmToDB(file: File, name: string, userTier: 'free' | 'pro' | 'ultra' = 'free'): Promise<VrmMetadata> {
+export async function saveCustomVrmToDB(file: File, name: string, userTier: import('./types').MayaUserTier = 'free'): Promise<VrmMetadata> {
   const currentSaved = await getAllSavedVrms();
-  const limit = (userTier === 'pro' || userTier === 'ultra') ? 20 : 1;
+  const limit = userTier && userTier !== 'free' ? 20 : 1;
   
   if (currentSaved.length >= limit) {
     throw new Error(`Storage limit reached. ${userTier === 'free' ? 'Upgrade to Pro to save more avatars!' : 'Maximum custom avatars reached.'}`);

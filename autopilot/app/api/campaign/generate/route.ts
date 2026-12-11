@@ -1,9 +1,57 @@
 import { NextResponse } from 'next/server';
+import {
+  CLIP_SCRIPT_LIBRARY,
+  generateAbHookVariants,
+  getTalentRoleById,
+  hydrateScriptTemplate,
+} from '@/lib/clip-studio-library';
 
 export async function POST(req: Request) {
   try {
     const payload = await req.json();
-    const { inputValue, campaignType, brand, inputType, media, videoEngine = 'mpt' } = payload;
+    const {
+      inputValue,
+      campaignType,
+      brand,
+      inputType,
+      media,
+      videoEngine = 'mpt',
+      avatarRole = 'spokesperson',
+      channelId = 'social_short',
+      scriptTemplateId,
+    } = payload;
+
+    if (videoEngine === 'maya_avatar_studio') {
+      const role = getTalentRoleById(avatarRole);
+      const tpl = scriptTemplateId ? CLIP_SCRIPT_LIBRARY.find((t) => t.id === scriptTemplateId) : null;
+      const baseScript = tpl
+        ? hydrateScriptTemplate(tpl.script, { brand: brand || 'sentAIent', product: inputValue || 'AI Avatar Studio' })
+        : `[wave, happy] ${String(inputValue || '').trim() || `Quick update from ${brand || 'sentAIent'} — spin up talking AI avatars in seconds!`}`;
+      const abVariants = generateAbHookVariants(baseScript, role.id, { brand: brand || 'sentAIent' });
+      return NextResponse.json({
+        success: true,
+        campaign_id: `ap_avatar_${Date.now().toString(36)}`,
+        status: 'architected',
+        confidence: 0.99,
+        viral_angle: `${role.label} • AI Avatar Studio`,
+        visual_direction: `${role.tagline}. ${tpl?.directorPrompt || 'Wave warmly at 0s, nod on key benefit, smile at CTA.'}`,
+        script: baseScript,
+        generated_scripts: abVariants.map((v) => ({
+          variant_name: v.angle,
+          text: v.script,
+        })),
+        caption: `${baseScript.replace(/\[[^\]]+\]/g, '').trim()} #AIAvatar #${brand || 'sentAIent'}`,
+        visual_style: 'raw_video',
+        audio_beats: 'none',
+        audio_atmos: 'none',
+        audio_music: 'none',
+        avatar_role: role.id,
+        channel_id: channelId,
+        video_engine: 'maya_avatar_studio',
+        brand,
+        type: campaignType,
+      });
+    }
 
     // Simulate connecting to the n8n webhook and architecting strategy
     // In production, this would be an actual fetch call to n8n or campaign-api.js

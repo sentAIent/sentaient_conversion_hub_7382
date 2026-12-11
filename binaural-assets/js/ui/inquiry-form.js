@@ -9,11 +9,19 @@ import {
     addDoc,
     serverTimestamp
 } from '../services/firebase.js';
+import { flowManager } from '../utils/modal-manager.js';
 
 /**
  * Show inquiry form modal
  */
 export function showInquiryForm() {
+    if (!flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+        if (window.showToast) {
+            window.showToast('Please complete Age Verification (16+) first.', 'warning');
+        }
+        return;
+    }
+
     const modal = createInquiryModal();
     document.body.appendChild(modal);
 
@@ -136,6 +144,13 @@ function setupInquiryHandlers(modal) {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        if (!flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+            if (window.showToast) {
+                window.showToast('Please complete Age Verification (16+) before submitting an inquiry.', 'warning');
+            }
+            return;
+        }
 
         // Disable submit button
         submitBtn.disabled = true;

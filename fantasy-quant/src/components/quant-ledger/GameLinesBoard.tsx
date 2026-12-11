@@ -1,0 +1,242 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Calendar, CloudRain, ShieldAlert, ShieldCheck, Sparkles, Shield, TrendingUp, Zap } from 'lucide-react';
+import { QuantTooltip } from '@/components/common/QuantTooltip';
+import type {
+  FormulatedBetPrediction,
+  WeekGameSchedule,
+} from '@/lib/quant/nflSlateLedgerEngine';
+import type { PredictionTargetType } from '@/lib/quant/predictionExplainabilityEngine';
+import type { QuintupleCheckGameReport } from '@/lib/quant/preGameVerificationEngine';
+
+interface GameLinesBoardProps {
+  schedule: WeekGameSchedule[];
+  bets: FormulatedBetPrediction[];
+  gameVerifications?: QuintupleCheckGameReport[];
+  onInspectGameProps: (gameId: string) => void;
+  onExplainPrediction?: (targetId: string, targetType: PredictionTargetType) => void;
+  onInspectVerification?: (gameId: string) => void;
+}
+
+const SLOT_LABELS: Record<WeekGameSchedule['slot'], { label: string; style: string }> = {
+  WED: { label: 'WEDNESDAY SPECIAL', style: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40' },
+  TNF: { label: 'THURSDAY NIGHT FOOTBALL (TONIGHT · 8:15 PM ET)', style: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+  FRI: { label: 'FRIDAY SHOWCASE', style: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+  SAT: { label: 'SATURDAY SLATE', style: 'bg-teal-500/20 text-teal-300 border-teal-500/40' },
+  SUN_INTL: { label: 'SUNDAY INTERNATIONAL (9:30 AM ET)', style: 'bg-violet-500/20 text-violet-300 border-violet-500/40' },
+  SUN_EARLY: { label: 'SUNDAY 1:00 PM ET SLATE', style: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
+  SUN_LATE: { label: 'SUNDAY 4:05 / 4:25 PM ET SLATE', style: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+  SNF: { label: 'SUNDAY NIGHT FOOTBALL', style: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+  MNF: { label: 'MONDAY NIGHT FOOTBALL', style: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+};
+
+const TIER_STYLES: Record<FormulatedBetPrediction['confidenceTier'], string> = {
+  ELITE: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  STRONG: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+  LEAN: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  PASS: 'bg-slate-800 text-slate-400 border-slate-700',
+};
+
+export function GameLinesBoard({
+  schedule,
+  bets,
+  gameVerifications,
+  onInspectGameProps,
+  onExplainPrediction,
+  onInspectVerification,
+}: GameLinesBoardProps) {
+  const [slotFilter, setSlotFilter] = useState<'ALL' | WeekGameSchedule['slot']>('ALL');
+
+  const visibleGames =
+    slotFilter === 'ALL' ? schedule : schedule.filter((g) => g.slot === slotFilter);
+
+  const fmtSpread = (s: number) => (s > 0 ? `+${s}` : `${s}`);
+  const fmtMl = (ml: number) => (ml > 0 ? `+${ml}` : `${ml}`);
+
+  return (
+    <div className="space-y-5">
+      {/* Slot Filter Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/75 border border-slate-800 rounded-xl p-3.5">
+        <div className="flex flex-wrap gap-1.5">
+          {(['ALL', 'TNF', 'SUN_EARLY', 'SUN_LATE', 'SNF', 'MNF'] as const).map((slot) => (
+            <button
+              key={slot}
+              type="button"
+              onClick={() => setSlotFilter(slot)}
+              className={`px-3 py-1 rounded-lg text-[11px] font-mono transition-colors ${
+                slotFilter === slot
+                  ? 'bg-cyan-600 text-white font-bold'
+                  : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white'
+              }`}
+            >
+              {slot === 'ALL' ? `All ${schedule.length} Games` : slot.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+        <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+          Fair Spreads &amp; Totals calibrated via <QuantTooltip termKey="ev" /> + <QuantTooltip termKey="kelly_criterion" />
+        </div>
+      </div>
+
+      {/* Games Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {visibleGames.map((game) => {
+          const spreadBet = bets.find((b) => b.betId === `${game.gameId}:SPREAD`);
+          const totalBet = bets.find((b) => b.betId === `${game.gameId}:TOTAL`);
+          const mlBet = bets.find((b) => b.betId === `${game.gameId}:MONEYLINE`);
+          const gamePropsCount = bets.filter(
+            (b) => b.gameId === game.gameId && b.category === 'PLAYER_PROP'
+          ).length;
+          const slotMeta = SLOT_LABELS[game.slot];
+          const verifyReport = gameVerifications?.find((v) => v.gameId === game.gameId);
+
+          return (
+            <div
+              key={game.gameId}
+              className={`bg-slate-900/85 border rounded-2xl p-5 space-y-4 transition-colors ${
+                game.slot === 'TNF'
+                  ? 'border-amber-500/45 shadow-lg shadow-amber-950/20'
+                  : 'border-slate-800 hover:border-cyan-500/35'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${slotMeta.style}`}>
+                    {slotMeta.label}
+                  </span>
+                  {verifyReport && (
+                    <button
+                      type="button"
+                      onClick={() => onInspectVerification?.(game.gameId)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono font-bold transition-colors ${
+                        verifyReport.overallStatus === 'BLOCKED_HOLD'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/45'
+                          : verifyReport.overallStatus === 'WARNING_MONITOR'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/35 hover:bg-amber-500/25'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
+                      }`}
+                    >
+                      {verifyReport.overallStatus === 'BLOCKED_HOLD' ? (
+                        <ShieldAlert size={10} />
+                      ) : (
+                        <ShieldCheck size={10} />
+                      )}
+                      {verifyReport.passesPassed}/5 VERIFIED ({verifyReport.injuryReports.length} inj)
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                  <Calendar size={11} /> {game.kickoffLabel}
+                </span>
+              </div>
+
+              {/* Matchup & Lines Comparison */}
+              <div className="grid grid-cols-3 gap-3 bg-slate-950/75 border border-slate-800/80 rounded-xl p-3.5 items-center">
+                <div>
+                  <div className="text-base font-black text-white">{game.awayTeam} @ {game.homeTeam}</div>
+                  <div className="text-[10px] font-mono text-slate-400 mt-0.5">{game.stadium}</div>
+                  {game.status === 'FINAL' && (
+                    <div className="mt-1 inline-block px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold">
+                      FINAL: {game.awayTeam} {game.actualAwayScore} - {game.homeTeam} {game.actualHomeScore}
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-center font-mono border-x border-slate-800 px-2">
+                  <div className="text-[10px] text-slate-500 uppercase">Vegas vs Model Line</div>
+                  <div className="text-xs text-slate-300 mt-0.5">
+                    {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} →{' '}
+                    <span className="text-cyan-300 font-bold">{fmtSpread(game.modelFairSpreadHome)}</span>
+                  </div>
+                  <div className="text-xs text-slate-300">
+                    O/U {game.vegasTotal} →{' '}
+                    <span className="text-purple-300 font-bold">{game.modelFairTotal}</span>
+                  </div>
+                </div>
+
+                <div className="text-right font-mono">
+                  <div className="text-[10px] text-slate-500 uppercase">Proj Score / ML</div>
+                  <div className="text-xs text-white font-bold mt-0.5">
+                    {game.awayTeam} {game.modelAwayPts} · {game.homeTeam} {game.modelHomePts}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    ML {fmtMl(game.homeMoneyline)} / {fmtMl(game.awayMoneyline)} ({(game.modelHomeWinProb * 100).toFixed(0)}%)
+                  </div>
+                </div>
+              </div>
+
+              {/* Formulated Game Line Bets */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {[spreadBet, totalBet, mlBet].filter(Boolean).map((bet) => {
+                  if (!bet) return null;
+                  const targetType: PredictionTargetType =
+                    bet.market === 'Point Spread'
+                      ? 'GAME_SPREAD'
+                      : bet.market === 'Game Total'
+                        ? 'GAME_TOTAL'
+                        : 'GAME_MONEYLINE';
+                  return (
+                    <div
+                      key={bet.betId}
+                      className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1.5 flex flex-col justify-between"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono text-slate-400 uppercase">{bet.market}</span>
+                          <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${TIER_STYLES[bet.confidenceTier]}`}>
+                            {bet.confidenceTier}
+                          </span>
+                        </div>
+                        <div className="flex items-baseline justify-between font-mono">
+                          <span className="text-xs font-bold text-white">{bet.pick}</span>
+                          <span className={`text-xs font-black ${bet.edgePct > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                            {bet.edgePct > 0 ? '+' : ''}{bet.edgePct}% EV
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[10px] font-mono text-slate-400">
+                          <span>Prob {(bet.modelProb * 100).toFixed(1)}% vs {(bet.impliedProb * 100).toFixed(1)}%</span>
+                          <span className="text-cyan-300 font-bold">{bet.kellyUnits.toFixed(2)}u</span>
+                        </div>
+                      </div>
+                      {onExplainPrediction && (
+                        <button
+                          type="button"
+                          onClick={() => onExplainPrediction(bet.betId, targetType)}
+                          className="mt-2 w-full inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-500/35 bg-indigo-500/10 py-1 text-[10px] font-mono font-semibold text-indigo-300 hover:bg-indigo-500/20 transition-colors"
+                        >
+                          <Sparkles size={10} /> Explain Pick
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Weather + Trench Note + Props Deep Link */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] border-t border-slate-800/80">
+                <div className="space-y-0.5 flex-1 min-w-[200px]">
+                  <div className="font-mono text-slate-400 flex items-center gap-1.5">
+                    <CloudRain size={11} className="text-sky-400" /> {game.weatherSummary}
+                  </div>
+                  <div className="text-slate-300 flex items-center gap-1.5">
+                    <Shield size={11} className="text-emerald-400 shrink-0" />
+                    <span>{game.trenchEdgeNote}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onInspectGameProps(game.gameId)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600/15 hover:bg-cyan-600/30 border border-cyan-500/35 text-[11px] font-mono text-cyan-300 shrink-0 transition-colors"
+                >
+                  <Zap size={12} /> View {gamePropsCount} Props &amp; Fantasy <TrendingUp size={11} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

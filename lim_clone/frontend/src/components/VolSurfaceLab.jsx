@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-const VolSurfaceLab = () => {
-  const [symbol, setSymbol] = useState('SPY');
+const VolSurfaceLab = ({ symbol: propSymbol }) => {
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
   const [selectedTerm, setSelectedTerm] = useState('30D');
 
   const fetchSurface = async (sym) => {

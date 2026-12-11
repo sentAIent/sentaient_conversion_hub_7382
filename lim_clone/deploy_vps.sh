@@ -1,94 +1,122 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-# Contango Quant — VPS Cloud Deploy Orchestrator (Option 3)
-# Automates Docker provisioning, Nginx reverse proxy mappings, and Certbot SSL configuration.
+# Contango Quant — Bare-Metal Production VPS Orchestrator (Zero-Docker Runtime)
+# Provisions Go OMS (:8080) & Python FastAPI (:8000) systemd services, static PWA dist,
+# Nginx reverse proxy (HTTP/2 + WebSockets + Security Headers), and Let's Encrypt TLS.
 
-if [ "$EUID" -ne 0 ]; then
-  echo "❌ Please run as root (sudo ./deploy_vps.sh)"
+if [ "${EUID:-$(id -u)}" -ne 0 ]; then
+  echo "Please run as root: sudo ./deploy_vps.sh <your-domain.com>"
   exit 1
 fi
 
-DOMAIN=$1
+DOMAIN="${1:-}"
 if [ -z "$DOMAIN" ]; then
-  echo "❓ Usage: ./deploy_vps.sh <your-domain.com>"
+  echo "Usage: sudo ./deploy_vps.sh <your-domain.com>"
   exit 1
 fi
 
-echo "🚀 Initiating production cloud deployment for $DOMAIN..."
+APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+DATA_DIR="/var/lib/contango"
+mkdir -p "$DATA_DIR"
 
-# 1. Update OS package indexes
-echo "📦 Updating system packages..."
-apt-get update -y && apt-get upgrade -y
+echo "1) Installing bare-metal runtime dependencies (Nginx, Certbot, Python3, Go, Node)..."
+apt-get update -y
+apt-get install -y nginx certbot python3-certbot-nginx python3-venv golang-go nodejs npm
 
-# 2. Install Docker & Docker Compose if missing
-if ! [ -x "$(command -v docker)" ]; then
-  echo "🐳 Installing Docker Engine..."
-  curl -fsSL https://get.docker.com | sh
-  systemctl enable docker
-  systemctl start docker
+echo "2) Building Frontend PWA bundle..."
+(cd "$APP_DIR/frontend" && npm ci && npm run build)
+
+echo "3) Building Go OMS & WORM Engine binary..."
+(cd "$APP_DIR/backend_go" && go build -o "$DATA_DIR/lim_engine" .)
+
+echo "4) Provisioning Python FastAPI virtual environment..."
+if [ ! -d "$APP_DIR/backend_python/venv" ]; then
+  python3 -m venv "$APP_DIR/backend_python/venv"
 fi
+"$APP_DIR/backend_python/venv/bin/pip" install --upgrade pip
+"$APP_DIR/backend_python/venv/bin/pip" install -r "$APP_DIR/backend_python/requirements.txt"
 
-# 3. Install Nginx & Certbot if missing
-echo "🌐 Installing Nginx and Certbot for SSL termination..."
-apt-get install -y nginx certbot python3-certbot-nginx
+echo "5) Registering systemd services (contango-go & contango-python)..."
+cat > /etc/systemd/system/contango-go.service <<EOF
+[Unit]
+Description=Contango Quant Go OMS, FIX & WORM Engine
+After=network.target
 
-# 4. Generate SSL Certificates via Let's Encrypt Certbot
-echo "🔒 Requesting SSL Certificate for $DOMAIN..."
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --redirect
+[Service]
+Type=simple
+WorkingDirectory=$APP_DIR/backend_go
+EnvironmentFile=-$APP_DIR/.env.production
+Environment=WORM_LEDGER_PATH=$DATA_DIR/worm_audit_ledger.jsonl
+Environment=USERS_STORE_PATH=$DATA_DIR/users_store.json
+Environment=KYC_STORE_PATH=$DATA_DIR/kyc_profiles.json
+Environment=SNAPSHOT_STORE_PATH=$DATA_DIR/research_snapshots.json
+ExecStart=$DATA_DIR/lim_engine
+Restart=always
+RestartSec=3
 
-# 5. Create Nginx Proxy Mappings
-echo "⚙️  Configuring Nginx Reverse Proxy Mappings..."
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/contango-python.service <<EOF
+[Unit]
+Description=Contango Quant Python FastAPI Analytics Engine
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=$APP_DIR/backend_python
+EnvironmentFile=-$APP_DIR/.env.production
+ExecStart=$APP_DIR/backend_python/venv/bin/python main.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now contango-go contango-python
+
+echo "6) Configuring Nginx reverse proxy & TLS via Certbot..."
 CATALOG_CONF="/etc/nginx/sites-available/contango"
-
 cat > "$CATALOG_CONF" <<EOF
 server {
     listen 80;
     server_name $DOMAIN;
-    return 301 https://\$host\$request_uri;
-}
+    root $APP_DIR/frontend/dist;
+    index index.html;
 
-server {
-    listen 443 ssl;
-    server_name $DOMAIN;
-
-    ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
-    include /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-
-    # 1. React Web PWA Frontend
-    location / {
-        proxy_pass http://127.0.0.1:3050;
+    location ~ ^/api/(login|register|auth|billing|kyc|trade|audit|autonomous|copy-trading|research) {
+        proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
     }
 
-    # 2. Python FastAPI Gateway
-    location /api/ {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-    }
-
-    # 3. Go MIM Engine WebSockets & Simulator
-    location /simulate {
+    location /ws/ {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
     }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+    }
+
+    location / {
+        try_files \$uri \$uri/ /index.html;
+    }
 }
 EOF
 
-ln -sf "$CATALOG_CONF" /etc/nginx/sites-enabled/
+ln -sf "$CATALOG_CONF" /etc/nginx/sites-enabled/contango
 rm -f /etc/nginx/sites-enabled/default
-nginx -t && systemctl restart nginx
+nginx -t && systemctl reload nginx
+certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --redirect
 
-# 6. Spin up Docker container services
-echo "⚡ Starting Docker container orchestrator..."
-docker compose -f docker-compose.prod.yml up -d --build
-
-echo "🎉 Deployment completed successfully! Access your secure instance at: https://$DOMAIN"
+echo "Bare-metal deployment complete: https://$DOMAIN"

@@ -1,11 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useWorkspace } from '@/components/providers/WorkspaceProvider';
 import { CheckCircle2, Circle, ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  AVATAR_TALENT_ROLES,
+  CLIP_CHANNEL_PROFILES,
+  CLIP_SCRIPT_LIBRARY,
+  hydrateScriptTemplate,
+  searchScriptLibrary,
+} from '@/lib/clip-studio-library';
 
 export default function CampaignForm({ onGenerate, isLoading }: { onGenerate: (data: any) => void, isLoading: boolean }) {
   const [inputValue, setInputValue] = useState('');
-  const [campaignType, setCampaignType] = useState('short_form_video');
-  const [videoEngine, setVideoEngine] = useState('mpt');
+  const [campaignType, setCampaignType] = useState('ugc_avatar');
+  const [videoEngine, setVideoEngine] = useState('maya_avatar_studio');
+  const [avatarRole, setAvatarRole] = useState('ugc_creator');
+  const [channelId, setChannelId] = useState('social_short');
+  const [scriptTemplateId, setScriptTemplateId] = useState('');
+  const [scriptQuery, setScriptQuery] = useState('');
   const { activeWorkspace } = useWorkspace();
   
   // File Upload State
@@ -46,8 +57,8 @@ export default function CampaignForm({ onGenerate, isLoading }: { onGenerate: (d
           LinkedIn: data.LinkedIn || []
         });
       }
-    } catch (err) {
-      console.error("Failed to load accounts", err);
+    } catch {
+      // Orchestrator accounts service optional in offline/static mode
     }
   };
 
@@ -120,7 +131,10 @@ export default function CampaignForm({ onGenerate, isLoading }: { onGenerate: (d
       inputType: inputValue.startsWith('http') ? 'url' : 'text',
       media: mediaPayload,
       targetAccounts: selectedAccounts,
-      videoEngine
+      videoEngine,
+      avatarRole,
+      channelId,
+      scriptTemplateId: scriptTemplateId || undefined,
     });
   };
 
@@ -179,11 +193,73 @@ export default function CampaignForm({ onGenerate, isLoading }: { onGenerate: (d
                 onChange={(e) => setVideoEngine(e.target.value)}
                 className="w-full p-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-purple-500 text-white [&>option]:bg-gray-800 mt-1"
               >
+                <option value="maya_avatar_studio">Maya 3D AI Avatar Studio (Spokesperson / UGC / Influencer / Model)</option>
                 <option value="mpt">MoneyPrinterTurbo (Autonomous Fast API)</option>
                 <option value="openmontage">OpenMontage (Agentic Pipeline)</option>
               </select>
               <p className="text-xs text-gray-400 mt-2 italic">Select the rendering engine for video outputs.</p>
             </div>
+
+            {videoEngine === 'maya_avatar_studio' && (
+              <div className="p-3 bg-cyan-500/10 border border-cyan-400/30 rounded-xl space-y-2.5">
+                <div className="text-xs font-bold text-cyan-200 uppercase tracking-wider">
+                  AI Avatar Talent &amp; 64+ Script Library
+                </div>
+                <select
+                  value={avatarRole}
+                  onChange={(e) => setAvatarRole(e.target.value)}
+                  className="w-full p-2.5 bg-black/30 border border-white/10 rounded-lg text-xs text-amber-200 [&>option]:bg-gray-800"
+                >
+                  {AVATAR_TALENT_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.emoji} {r.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={channelId}
+                  onChange={(e) => setChannelId(e.target.value)}
+                  className="w-full p-2.5 bg-black/30 border border-white/10 rounded-lg text-xs text-cyan-200 [&>option]:bg-gray-800"
+                >
+                  {CLIP_CHANNEL_PROFILES.map((ch) => (
+                    <option key={ch.id} value={ch.id}>
+                      {ch.emoji} {ch.label} ({ch.aspectRatio})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={scriptQuery}
+                  onChange={(e) => setScriptQuery(e.target.value)}
+                  placeholder="Filter 64+ scripts (sales, holiday, baby, graduation, sms)..."
+                  className="w-full p-2 bg-black/30 border border-white/10 rounded-lg text-xs text-white"
+                />
+                <select
+                  value={scriptTemplateId}
+                  onChange={(e) => {
+                    const tid = e.target.value;
+                    setScriptTemplateId(tid);
+                    const tpl = CLIP_SCRIPT_LIBRARY.find((t) => t.id === tid);
+                    if (tpl) {
+                      setAvatarRole(tpl.roleId);
+                      setChannelId(tpl.recommendedChannels[0] || 'social_short');
+                      setInputValue(
+                        hydrateScriptTemplate(tpl.script, {
+                          brand: activeWorkspace === 'sentaient' ? 'sentAIent' : activeWorkspace,
+                        })
+                      );
+                    }
+                  }}
+                  className="w-full p-2.5 bg-black/30 border border-white/10 rounded-lg text-xs text-white [&>option]:bg-gray-800"
+                >
+                  <option value="">Pick a Ready Business / Milestone Script...</option>
+                  {searchScriptLibrary({ query: scriptQuery }).map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {tpl.title} ({tpl.aspectRatio})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         )}
       </div>

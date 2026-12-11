@@ -157,9 +157,9 @@ const HeaderDropdown = () => {
         >
           <button
             onClick={handleHomeClick}
-            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-white hover:text-white hover:bg-white/[0.15] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-400/30 text-blue-400 group-hover/item:scale-105 transition-transform">
+            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-white/15 border border-white/35 text-white group-hover/item:scale-105 transition-transform">
               <Icon name="Home" size={15} />
             </div>
             <span>Home</span>
@@ -167,7 +167,7 @@ const HeaderDropdown = () => {
 
           <button
             onClick={handlePlatformsClick}
-            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-purple-400 hover:text-purple-200 hover:bg-purple-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
             <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-400/30 text-purple-400 group-hover/item:scale-105 transition-transform">
               <Icon name="Layout" size={15} />
@@ -177,7 +177,7 @@ const HeaderDropdown = () => {
 
           <button
             onClick={handlePassportClick}
-            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-emerald-300 hover:text-emerald-100 hover:bg-emerald-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
             <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 group-hover/item:scale-105 transition-transform">
               <Icon name="KeyRound" size={15} />
@@ -206,9 +206,9 @@ const HeaderDropdown = () => {
 
           <button
             onClick={handleContactClick}
-            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-[#EF9713] hover:text-[#F8B84E] hover:bg-[#EF9713]/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
-            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 group-hover/item:scale-105 transition-transform">
+            <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[#EF9713]/15 border border-[#EF9713]/35 text-[#EF9713] group-hover/item:scale-105 transition-transform">
               <Icon name="Mail" size={15} />
             </div>
             <span>Contact Us</span>
@@ -216,14 +216,14 @@ const HeaderDropdown = () => {
 
           <button
             onClick={handleSettingsClick}
-            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-gray-200 hover:text-white hover:bg-white/[0.12] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
+            className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-[#60A9FF] hover:text-[#99C8FF] hover:bg-[#60A9FF]/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-all duration-150 text-left cursor-pointer"
           >
             <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[#60A9FF]/15 border border-[#60A9FF]/35 text-[#60A9FF] group-hover/item:scale-105 transition-transform">
               <Icon name="Settings" size={15} />
             </div>
             <div className="flex flex-col">
               <span>Settings</span>
-              <span className="text-[10px] text-slate-400">Preferences &amp; Privacy</span>
+              <span className="text-[10px] text-[#60A9FF]/80">Preferences &amp; Privacy</span>
             </div>
           </button>
 
@@ -232,7 +232,7 @@ const HeaderDropdown = () => {
           {currentUser ? (
             <button
               onClick={handleLogout}
-              className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-red-300 hover:text-red-200 hover:bg-red-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all duration-150 text-left cursor-pointer"
+              className="group/item w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-sm font-medium text-red-400 hover:text-red-200 hover:bg-red-500/15 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all duration-150 text-left cursor-pointer"
             >
               <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-red-500/15 border border-red-400/30 text-red-400 group-hover/item:scale-105 transition-transform">
                 <Icon name="LogOut" size={15} />

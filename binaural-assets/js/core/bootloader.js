@@ -1,7 +1,8 @@
 // binaural-assets/js/core/bootloader.js
-import { initCompliance } from '../compliance.js';
+import { initCompliance, initCookieConsent } from '../compliance.js';
 import { initAuthAndServices } from './auth-manager.js';
 import { initCoreUI, initGlobalExports } from './ui-manager.js';
+import { flowManager, FLOW_PRIORITY } from '../utils/modal-manager.js';
 
 export function bootApp() {
     console.time('InitApp');
@@ -101,13 +102,20 @@ async function loadContentModules() {
     }
 }
 
+function startApp() {
+    // 1. Always enqueue Age Verification / Compliance gate first (highest priority)
+    flowManager.enqueue('compliance', () => initCompliance(), FLOW_PRIORITY.COMPLIANCE);
+
+    // 2. Enqueue Cookie Consent banner second (skipped automatically if decided in compliance gate)
+    flowManager.enqueue('cookie_consent', () => initCookieConsent(), FLOW_PRIORITY.COOKIE_CONSENT);
+
+    // 3. Boot core app UI/audio/services behind the priority queue
+    bootApp();
+}
+
 // Ensure init happens properly
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-        initCompliance();
-        bootApp();
-    });
+    document.addEventListener('DOMContentLoaded', startApp);
 } else {
-    initCompliance();
-    bootApp();
+    startApp();
 }

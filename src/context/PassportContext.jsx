@@ -13,6 +13,24 @@ const DEFAULT_PASSPORT = {
   token: null,
 };
 
+const CLIP_STUDIO_ALLOWED_TIERS = new Set([
+  'premium',
+  'ultra',
+  'pro',
+  'pro stack',
+  'enterprise',
+  'institutional',
+  'admin',
+]);
+
+export function hasClipStudioAccess(passportObj) {
+  const tier = String(passportObj?.tier || '').trim().toLowerCase();
+  if (CLIP_STUDIO_ALLOWED_TIERS.has(tier)) return true;
+  const email = String(passportObj?.user?.email || '').trim().toLowerCase();
+  if (email.endsWith('@sentaient.com')) return true;
+  return false;
+}
+
 const PassportContext = createContext(null);
 
 function loadStoredPassport() {
@@ -45,11 +63,16 @@ export function PassportProvider({ children }) {
     const token = `sp_${btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`;
     analytics.enrichFirmographics({ email: cleanEmail });
     analytics.trackIntent('passport_activated', { domain: cleanEmail.split('@')[1] || '' });
+    const isSentaientAdminEmail = cleanEmail.toLowerCase().endsWith('@sentaient.com');
     setPassport((prev) => ({
       ...prev,
       isAuthenticated: true,
       user: { email: cleanEmail, name: displayName },
-      tier: prev.unlockedStacks.length > 0 ? 'Pro Stack' : 'Passport Member',
+      tier: isSentaientAdminEmail
+        ? 'Admin'
+        : prev.unlockedStacks.length > 0
+        ? 'Pro Stack'
+        : 'Passport Member',
       credits: Math.max(prev.credits, 500),
       token,
       recentActivity: [
@@ -70,7 +93,7 @@ export function PassportProvider({ children }) {
   }, []);
 
   const setPassportTier = useCallback((nextTier) => {
-    const allowed = new Set(['Explorer', 'Passport Member', 'Pro Stack', 'Institutional', 'Admin']);
+    const allowed = new Set(['Explorer', 'Passport Member', 'Pro Stack', 'Premium', 'Enterprise', 'Institutional', 'Admin']);
     const cleanTier = allowed.has(nextTier) ? nextTier : 'Explorer';
     setPassport((prev) => ({
       ...prev,
@@ -85,6 +108,7 @@ export function PassportProvider({ children }) {
   const isInstitutionalOrAdmin = ['institutional', 'admin', 'enterprise'].includes(
     String(passport?.tier || '').toLowerCase()
   );
+  const canUseClipStudio = hasClipStudioAccess(passport);
 
   const spendCredits = useCallback((amount, reason) => {
     let success = false;
@@ -139,6 +163,7 @@ export function PassportProvider({ children }) {
         signOutPassport,
         setPassportTier,
         isInstitutionalOrAdmin,
+        canUseClipStudio,
         spendCredits,
         activateStack,
         getAppLaunchUrl,
@@ -158,6 +183,7 @@ export function usePassport() {
       signOutPassport: () => {},
       setPassportTier: () => {},
       isInstitutionalOrAdmin: false,
+      canUseClipStudio: false,
       spendCredits: () => true,
       activateStack: () => {},
       getAppLaunchUrl: (url) => url,

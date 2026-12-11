@@ -1,62 +1,81 @@
-exports.handler = async (event, context) => {
-  // Edge Proxy: Securely route requests to Maxun without exposing the API Key or URL
+const {
+  assertSafeIdentifier,
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  verifyBearerAuth,
+} = require('./_security');
 
-  if (event.httpMethod !== "POST" && event.httpMethod !== "GET") {
-    return { statusCode: 405, body: "Method Not Allowed" };
+exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'GET, POST, OPTIONS' });
+
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+  if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
 
-  // Use dynamic ports via environment variables (default to 8080 if not set)
-  const maxunApiUrl = process.env.MAXUN_API_URL || "http://localhost:8080";
-  const apiKey = process.env.MAXUN_API_KEY;
-
-  if (!apiKey) {
-    return { 
-      statusCode: 500, 
-      body: JSON.stringify({ error: "Server misconfiguration: Missing Maxun API Key" }) 
+  const rl = checkRateLimit(`maxun:${getClientIp(event)}`, 30, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ error: 'Rate limit exceeded' }),
     };
   }
 
-  // Ensure the user is authenticated (Optional but recommended)
-  const authHeader = event.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized access" }) };
+  const auth = await verifyBearerAuth(event);
+  if (!auth.authenticated) {
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized access' }) };
+  }
+
+  const maxunApiUrl = process.env.MAXUN_API_URL || 'http://localhost:8080';
+  const apiKey = process.env.MAXUN_API_KEY;
+  if (!apiKey) {
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Service not configured' }) };
   }
 
   try {
-    const action = event.path.split('/').pop(); // e.g. 'run' or 'result'
+    const action = String(event.path || '').split('/').pop();
 
-    if (action === 'run') {
-      const payload = JSON.parse(event.body);
-      const response = await fetch(`${maxunApiUrl}/api/v1/robots/${payload.robotId}/run`, {
-        method: "POST",
+    if (action === 'run' && event.httpMethod === 'POST') {
+      const parsedBody = parseJsonBody(event, 64_000);
+      if (!parsedBody.ok) {
+        return { statusCode: parsedBody.statusCode, headers, body: JSON.stringify({ error: parsedBody.error }) };
+      }
+      const idCheck = assertSafeIdentifier(parsedBody.data.robotId, 'robotId');
+      if (!idCheck.valid) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: idCheck.reason }) };
+      }
+      const response = await fetch(`${maxunApiUrl}/api/v1/robots/${idCheck.value}/run`, {
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify(payload.inputData)
+        body: JSON.stringify(parsedBody.data.inputData || {}),
       });
-      
-      const data = await response.json();
-      return { statusCode: 200, body: JSON.stringify(data) };
-    } 
-    
-    if (action === 'result') {
-      const runId = event.queryStringParameters.runId;
-      const response = await fetch(`${maxunApiUrl}/api/v1/runs/${runId}`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`
-        }
-      });
-
-      const data = await response.json();
-      return { statusCode: 200, body: JSON.stringify(data) };
+      const data = await response.json().catch(() => ({}));
+      return { statusCode: response.ok ? 200 : 502, headers, body: JSON.stringify(data) };
     }
 
-    return { statusCode: 404, body: "Not Found" };
+    if (action === 'result' && event.httpMethod === 'GET') {
+      const runCheck = assertSafeIdentifier(event.queryStringParameters?.runId, 'runId');
+      if (!runCheck.valid) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: runCheck.reason }) };
+      }
+      const response = await fetch(`${maxunApiUrl}/api/v1/runs/${runCheck.value}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      return { statusCode: response.ok ? 200 : 502, headers, body: JSON.stringify(data) };
+    }
 
-  } catch (error) {
-    console.error("Maxun Proxy Error:", error);
-    return { statusCode: 500, body: JSON.stringify({ error: "Internal Server Error", details: error.message }) };
+    return { statusCode: 404, headers, body: JSON.stringify({ error: 'Not Found' }) };
+  } catch {
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Internal Server Error' }) };
   }
 };

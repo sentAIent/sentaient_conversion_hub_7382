@@ -194,32 +194,32 @@ window.resetGalaxySettings = function() {
 
         // Resilient audio button proxies ensuring immediate reactivity
         window.applyPreset = window.applyPreset || function(presetKey, btn) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
+            import('/assets/controls_v3-BoeQQa72.js').then(m => {
                 if (m.applyPreset) m.applyPreset(presetKey, btn);
             }).catch(e => console.error('[Proxy] applyPreset error:', e));
         };
         window.applyComboPreset = window.applyComboPreset || function(comboId, btn) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
+            import('/assets/controls_v3-BoeQQa72.js').then(m => {
                 if (m.applyComboPreset) m.applyComboPreset(comboId, btn);
             }).catch(e => console.error('[Proxy] applyComboPreset error:', e));
         };
         window.handlePlayClick = window.handlePlayClick || function(btn) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
+            import('/assets/controls_v3-BoeQQa72.js').then(m => {
                 if (m.handlePlayClick) m.handlePlayClick(btn);
             }).catch(e => console.error('[Proxy] handlePlayClick error:', e));
         };
         window.handleHyperGammaClick = window.handleHyperGammaClick || function(btn) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
+            import('/assets/controls_v3-BoeQQa72.js').then(m => {
                 if (m.handleHyperGammaClick) m.handleHyperGammaClick(btn);
             }).catch(e => console.error('[Proxy] handleHyperGammaClick error:', e));
         };
         window.startSweepPreset = window.startSweepPreset || function(key) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
+            import('/assets/controls_v3-BoeQQa72.js').then(m => {
                 if (m.startSweepPreset) m.startSweepPreset(key);
             }).catch(e => console.error('[Proxy] startSweepPreset error:', e));
         };
         window.stopSweep = window.stopSweep || function() {
-            import('/assets/engine-Mtt40YnO.js').then(m => {
+            import('/assets/engine-BjiOMmQi.js').then(m => {
                 if (m.stopSweep) m.stopSweep();
             }).catch(e => console.error('[Proxy] stopSweep error:', e));
         };
@@ -235,36 +235,66 @@ window.resetGalaxySettings = function() {
                 if (m.triggerOneShot) m.triggerOneShot(soundId);
             }).catch(e => console.error('[Proxy] triggerDjSound error:', e));
         };
-        window.showInfoModal = window.showInfoModal || function(key) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.showInfoModal) window.showInfoModal(key);
-            }).catch(e => console.error('[Proxy] showInfoModal error:', e));
-        };
-        window.saveCurrentScenePrompt = window.saveCurrentScenePrompt || function() {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.saveCurrentScenePrompt) window.saveCurrentScenePrompt();
-            }).catch(e => console.error('[Proxy] saveCurrentScenePrompt error:', e));
-        };
-        window.favoriteActiveBeat = window.favoriteActiveBeat || function() {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.favoriteActiveBeat) window.favoriteActiveBeat();
-            }).catch(e => console.error('[Proxy] favoriteActiveBeat error:', e));
-        };
-        window.favoriteCurrentCymatics = window.favoriteCurrentCymatics || function(classId) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.favoriteCurrentCymatics) window.favoriteCurrentCymatics(classId);
-            }).catch(e => console.error('[Proxy] favoriteCurrentCymatics error:', e));
-        };
-        window.filterFavorites = window.filterFavorites || function(cat) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.filterFavorites) window.filterFavorites(cat);
-            }).catch(e => console.error('[Proxy] filterFavorites error:', e));
-        };
-        window.saveActiveColorFavorite = window.saveActiveColorFavorite || function(color) {
-            import('/assets/controls_v3-ClPRNQkb.js').then(m => {
-                if (window.saveActiveColorFavorite) window.saveActiveColorFavorite(color);
-            }).catch(e => console.error('[Proxy] saveActiveColorFavorite error:', e));
-        };
+        if (!window.showInfoModal) {
+            const proxyShowInfoModal = function(key) {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.showInfoModal && window.showInfoModal !== proxyShowInfoModal) {
+                        window.showInfoModal(key);
+                    }
+                }).catch(e => console.error('[Proxy] showInfoModal error:', e));
+            };
+            window.showInfoModal = proxyShowInfoModal;
+        }
+        if (!window.saveCurrentScenePrompt) {
+            const proxySaveScene = function() {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.saveCurrentScenePrompt && window.saveCurrentScenePrompt !== proxySaveScene) {
+                        window.saveCurrentScenePrompt();
+                    }
+                }).catch(e => console.error('[Proxy] saveCurrentScenePrompt error:', e));
+            };
+            window.saveCurrentScenePrompt = proxySaveScene;
+        }
+        if (!window.favoriteActiveBeat) {
+            const proxyFavBeat = function() {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.favoriteActiveBeat && window.favoriteActiveBeat !== proxyFavBeat) {
+                        window.favoriteActiveBeat();
+                    }
+                }).catch(e => console.error('[Proxy] favoriteActiveBeat error:', e));
+            };
+            window.favoriteActiveBeat = proxyFavBeat;
+        }
+        if (!window.favoriteCurrentCymatics) {
+            const proxyFavCym = function(classId) {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.favoriteCurrentCymatics && window.favoriteCurrentCymatics !== proxyFavCym) {
+                        window.favoriteCurrentCymatics(classId);
+                    }
+                }).catch(e => console.error('[Proxy] favoriteCurrentCymatics error:', e));
+            };
+            window.favoriteCurrentCymatics = proxyFavCym;
+        }
+        if (!window.filterFavorites) {
+            const proxyFilterFav = function(cat) {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.filterFavorites && window.filterFavorites !== proxyFilterFav) {
+                        window.filterFavorites(cat);
+                    }
+                }).catch(e => console.error('[Proxy] filterFavorites error:', e));
+            };
+            window.filterFavorites = proxyFilterFav;
+        }
+        if (!window.saveActiveColorFavorite) {
+            const proxySaveColor = function(color) {
+                import('/assets/controls_v3-BoeQQa72.js').then(m => {
+                    if (window.saveActiveColorFavorite && window.saveActiveColorFavorite !== proxySaveColor) {
+                        window.saveActiveColorFavorite(color);
+                    }
+                }).catch(e => console.error('[Proxy] saveActiveColorFavorite error:', e));
+            };
+            window.saveActiveColorFavorite = proxySaveColor;
+        }
 
     </script>
 <title>MindWave - Clinical Neuro-Acoustic Binaural Beats Studio</title>
@@ -339,7 +369,7 @@ window.resetGalaxySettings = function() {
 </script>
 <!-- Compiled Tailwind utilities instead of CDN (300KB+ → ~20KB) -->
 <!-- Preload critical resources -->
-<link href="/assets/main_vFINAL-BCCHq1Mu.js" rel="modulepreload"/>
+<link href="/assets/main_vFINAL-B-q_iHrP.js" rel="modulepreload"/>
 <!-- Visualizer modulepreload removed to unblock critical path -->
 <!-- AUDIO VISUALIZER SCRIPTS -->
 <!-- ========================================== -->
@@ -508,13 +538,11 @@ window.resetGalaxySettings = function() {
         }
     </script>
 <!-- Firebase SDKs removed to prevent blocking. Logic is in js/services/firebase.js -->
-  <script src="/sentaient-tracker.js" defer></script>
-  <script type="module" crossorigin src="/assets/mindwave-B6atjCsx.js"></script>
+  <script type="module" crossorigin src="/assets/mindwave-Cwfggs0S.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-CS1eXPs2.js">
-  <link rel="modulepreload" crossorigin href="/assets/bootloader-BFBXjLmq.js">
-  <link rel="modulepreload" crossorigin href="/assets/main_vFINAL-DvfHxpUf.js">
+  <link rel="modulepreload" crossorigin href="/assets/bootloader-H60wcq8_.js">
   <link rel="stylesheet" crossorigin href="/assets/bootloader-D8gydro4.css">
-  <link rel="stylesheet" crossorigin href="/assets/main_vFINAL-BKp4VZKv.css">
+  <link rel="stylesheet" crossorigin href="/assets/style-CkmXg907.css">
 <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
 <body class="w-full relative min-h-screen bg-slate-900 text-slate-200 antialiased selection:bg-cyan-500 selection:text-white">
 <!-- UNIFIED COMMAND CENTER (Moved to root for z-index) -->
@@ -536,41 +564,22 @@ window.resetGalaxySettings = function() {
 <!-- FIX: relative positioning allows natural scrolling -->
 <main class="relative w-full min-h-screen z-10 flex flex-col pointer-events-none" id="appOverlay" role="main" aria-label="MindWave Neuro-Acoustic Workstation">
 <header class="fixed top-0 left-0 right-0 z-[100] p-2 pointer-events-none flex justify-center" role="banner">
-<a href="/" class="absolute left-4 top-4 pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 hover:border-[var(--accent)] text-white/70 hover:text-white transition-all text-xs font-mono tracking-wider shadow-lg backdrop-blur-md no-underline" title="Return to SentAIent Hub">
+<a href="/" id="hubBackLink" class="absolute left-4 top-4 pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 hover:border-[var(--accent)] text-white/70 hover:text-white transition-all text-xs font-mono tracking-wider shadow-lg backdrop-blur-md no-underline" data-tooltip-title="Return to sentAIent Hub" data-tooltip-desc="Exit MindWave studio and navigate back to the sentAIent ecosystem hub." title="Return to SentAIent Hub">
   <span class="text-sm leading-none">←</span>
   <span class="font-bold text-[11px]">HUB</span>
 </a>
-<!-- Main Control Panel - Responsive & Centered -->
-<div class="glass-lux rounded-2xl px-5 py-4 pointer-events-auto flex flex-wrap items-center justify-center gap-4 w-full max-w-full md:max-w-[calc(100vw-320px)] opacity-0 no-transition ui-fade-target shadow-2xl" id="topControlBar">
+<!-- Main Control Panel - Organized Menu Groups -->
+<div class="glass-lux rounded-2xl px-4 py-2.5 pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 w-full max-w-full md:max-w-[calc(100vw-280px)] opacity-0 no-transition ui-fade-target shadow-2xl" id="topControlBar">
 <!-- Status Indicator -->
-<div class="h-3 w-3 rounded-full bg-slate-600 shadow-[0_0_12px_currentColor] shrink-0" id="statusIndicator"></div>
+<div class="h-3 w-3 rounded-full bg-slate-600 shadow-[0_0_12px_currentColor] shrink-0" id="statusIndicator" title="Engine Status"></div>
 
-<!-- Divider - Hidden on narrow screens -->
-<div class="w-px h-6 bg-[var(--accent)]/30 hidden sm:block"></div>
-<!-- Visual Export Actions -->
-<div class="flex items-center gap-1 shrink-0">
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="snapshotBtn" style="color: var(--accent);" title="Capture Snapshot">
-<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
-  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-  <circle cx="12" cy="13" r="4"></circle>
-</svg>
+<!-- Group 1: AI & Wellness -->
+<div class="top-menu-group" data-menu-group="ai-wellness">
+<span class="top-menu-label hidden xl:inline">AI &amp; Wellness</span>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="aiCoachBtn" style="color: var(--accent);" data-tooltip-title="Maya 3D AI Avatar" data-tooltip-desc="Open Maya, your live conversational 3D avatar guide, to design frequencies, breathing, and wellness routines." title="Talk with Maya — 3D AI Avatar Agent">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
 </button>
-</div>
-<!-- Divider -->
-<div class="w-px h-6 bg-[var(--accent)]/30 hidden sm:block"></div>
-<!-- Action Icons -->
-<div class="flex items-center gap-1 shrink-0">
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="lockUIBtn" style="color: var(--accent);" title="Lock Menus">
-<svg fill="none" height="18" id="lockIcon" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
-<rect height="11" rx="2" ry="2" width="18" x="3" y="11"></rect>
-<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-</svg>
-<svg class="hidden" fill="none" height="18" id="unlockIcon" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
-<rect height="11" rx="2" ry="2" width="18" x="3" y="11"></rect>
-<path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-</svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="coachBtn" style="color: var(--accent);" title="AI Coach & Journeys">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="coachBtn" style="color: var(--accent);" data-tooltip-title="Maya &amp; Guided Journeys" data-tooltip-desc="Browse timed voice-guided meditations, deep sleep transitions, or launch Maya directly." title="Maya &amp; Guided Journeys">
 <div class="absolute -top-1 -right-1 w-2 h-2 bg-pink-500 rounded-full animate-pulse group-hover:hidden"></div>
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
@@ -579,19 +588,10 @@ window.resetGalaxySettings = function() {
 <line x1="8" y1="23" x2="16" y2="23"></line>
 </svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="bioBtn" style="color: var(--accent);" title="Wearable Biometrics & Heart Rate HUD">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="bioBtn" style="color: var(--accent);" data-tooltip-title="Biometrics &amp; HRV HUD" data-tooltip-desc="Connect a heart rate / HRV monitor or view live biofeedback coherence metrics." title="Wearable Biometrics &amp; Heart Rate HUD">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="aiCoachBtn" style="color: var(--accent);" title="AI Insights Coach">
-<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="leantimeBtn" style="color: var(--accent);" title="Leantime Tasks">
-<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="vibeBtn" style="color: var(--accent);" title="Export Viral Vibe">
-<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="solarBtn" onclick="window.openSolarModal && window.openSolarModal()" style="color: var(--accent);" title="Solar Photobiology & Sunlight Exposure">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="solarBtn" onclick="window.openSolarModal && window.openSolarModal()" style="color: var(--accent);" data-tooltip-title="Solar Photobiology" data-tooltip-desc="Track circadian light, NIR priming, and daily safe UVB sunlight exposure windows." title="Solar Photobiology &amp; Sunlight Exposure">
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg" class="transform group-hover:scale-110 transition-transform">
 <circle cx="12" cy="12" r="5"></circle>
 <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -604,47 +604,84 @@ window.resetGalaxySettings = function() {
 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
 </svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="assessmentBtn" style="color: var(--accent);" title="Clinical Efficacy & Assessments">
+</div>
+
+<!-- Group 2: Focus & Team -->
+<div class="top-menu-group" data-menu-group="focus-team">
+<span class="top-menu-label hidden xl:inline">Focus &amp; Team</span>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="leantimeBtn" style="color: var(--accent);" data-tooltip-title="Leantime Focus Tasks" data-tooltip-desc="Link Leantime tasks and launch 25-minute Pomodoro sprints synced with focus frequencies." title="Leantime Tasks">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="assessmentBtn" style="color: var(--accent);" data-tooltip-title="Clinical Assessments" data-tooltip-desc="Run pre/post wellness check-ins and track cognitive efficacy trends over time." title="Clinical Efficacy &amp; Assessments">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="enterpriseBtn" style="color: var(--accent);" title="Enterprise Team Focus & Sync Rooms">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="enterpriseBtn" style="color: var(--accent);" data-tooltip-title="Team Sync Rooms" data-tooltip-desc="Join synchronized enterprise focus rooms, live presence rosters, and shared soundscapes." title="Enterprise Team Focus &amp; Sync Rooms">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="socialShareBtn" onclick="if(window.openSocialShareModal) window.openSocialShareModal();" style="color: var(--accent);" title="Share Session / Icebreaker Card">
+</div>
+
+<!-- Group 3: Create & Share -->
+<div class="top-menu-group" data-menu-group="create-share">
+<span class="top-menu-label hidden xl:inline">Create &amp; Share</span>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="snapshotBtn" style="color: var(--accent);" data-tooltip-title="Capture Snapshot" data-tooltip-desc="Save a high-resolution image of the current live visualizer canvas." title="Capture Snapshot">
+<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+  <circle cx="12" cy="13" r="4"></circle>
+</svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="vibeBtn" style="color: var(--accent);" data-tooltip-title="Export Vibe Reel" data-tooltip-desc="Capture and export a 10-second audiovisual clip of your active session." title="Export Viral Vibe">
+<svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="socialShareBtn" onclick="if(window.openSocialShareModal) window.openSocialShareModal();" style="color: var(--accent);" data-tooltip-title="Share Session Card" data-tooltip-desc="Generate a deep-linked session card to invite friends or teammates to your mix." title="Share Session / Icebreaker Card">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="emailMarketingBtn" onclick="if(window.openEmailPreviewModal) window.openEmailPreviewModal();" style="color: var(--accent);" title="Marketing & Community Campaigns">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="emailMarketingBtn" onclick="if(window.openEmailPreviewModal) window.openEmailPreviewModal();" style="color: var(--accent);" data-tooltip-title="Community Digest" data-tooltip-desc="Preview wellness campaign templates and referral digest dispatches." title="Marketing &amp; Community Campaigns">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="tutorialBtn" onclick="window.startOnboarding(true)" style="color: var(--accent);" title="Tutorial">
+</div>
+
+<!-- Group 4: Studio -->
+<div class="top-menu-group" data-menu-group="studio">
+<span class="top-menu-label hidden xl:inline">Studio</span>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="themeBtn" style="color: var(--accent);" data-tooltip-title="Studio Theme" data-tooltip-desc="Switch MindWave workspace palettes across dark, neon, and soft daylight themes." title="Theme">
+<svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<circle cx="12" cy="12" r="5"></circle>
+<path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
+</svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="lockUIBtn" style="color: var(--accent);" data-tooltip-title="Lock UI Overlays" data-tooltip-desc="Hide sidebars and chrome for distraction-free immersion, or toggle back open." title="Lock Menus">
+<svg fill="none" height="18" id="lockIcon" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<rect height="11" rx="2" ry="2" width="18" x="3" y="11"></rect>
+<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+</svg>
+<svg class="hidden" fill="none" height="18" id="unlockIcon" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<rect height="11" rx="2" ry="2" width="18" x="3" y="11"></rect>
+<path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+</svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="tutorialBtn" onclick="window.startOnboarding(true)" style="color: var(--accent);" data-tooltip-title="MindWave Guide" data-tooltip-desc="Reopen the interactive walkthrough of presets, soundscapes, visuals, and cloud sync." title="Tutorial">
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
 <circle cx="12" cy="12" r="10"></circle>
 <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
 <line x1="12" x2="12.01" y1="17" y2="17"></line>
 </svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all hidden" id="installBtn" style="color: var(--accent);" title="Install App">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="feedbackBtn" onclick="window.showFeedbackSurvey()" style="color: var(--accent);" data-tooltip-title="Send Feedback" data-tooltip-desc="Share feature ideas or rate your MindWave experience." title="Give Feedback">
+<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+</svg>
+</button>
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all hidden" id="installBtn" style="color: var(--accent);" data-tooltip-title="Install MindWave App" data-tooltip-desc="Install MindWave to your home screen or desktop dock for quick app-like launch." title="Install App">
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
 <polyline points="7 10 12 15 17 10"></polyline>
 <line x1="12" x2="12" y1="15" y2="3"></line>
 </svg>
 </button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="feedbackBtn" onclick="window.showFeedbackSurvey()" style="color: var(--accent);" title="Give Feedback">
-<svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
-<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-</svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="profileBtn" style="color: var(--accent);" title="Account">
+<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="profileBtn" style="color: var(--accent);" data-tooltip-title="Account &amp; Profile" data-tooltip-desc="Sign in, manage your Zen subscription, sync saved mixes, or export your data." title="Account">
 <svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
 <circle cx="12" cy="7" r="4"></circle>
-</svg>
-</button>
-<button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="themeBtn" style="color: var(--accent);" title="Theme">
-<svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
-<circle cx="12" cy="12" r="5"></circle>
-<path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>
 </svg>
 </button>
 </div>
@@ -694,7 +731,7 @@ window.resetGalaxySettings = function() {
 <circle cx="60" cy="60" fill="none" opacity="0.3" r="54" stroke="var(--border)" stroke-width="4"></circle>
 <circle cx="60" cy="60" fill="none" id="timerProgress" r="54" stroke="var(--accent)" stroke-dasharray="339.292" stroke-dashoffset="339.292" stroke-linecap="round" stroke-width="4"></circle>
 </svg>
-<button class="glass-card w-14 h-14 rounded-full flex items-center justify-center shadow-[0_0_50px_var(--accent-glow)] hover:scale-105 active:scale-95 transition-all bg-white/5 border border-[var(--accent)]/30 backdrop-blur-xl group relative z-10 shrink-0" id="playBtn" onclick="window.handlePlayClick ? window.handlePlayClick(this) : null">
+<button class="glass-card w-14 h-14 rounded-full flex items-center justify-center shadow-[0_0_50px_var(--accent-glow)] hover:scale-105 active:scale-95 transition-all bg-white/5 border border-[var(--accent)]/30 backdrop-blur-xl group relative z-10 shrink-0" id="playBtn" data-tooltip-title="Start / Pause Session" data-tooltip-desc="Begin or pause both binaural entrainment audio, visuals, and the session timer together." title="Start / Pause Session">
 <svg class="w-6 h-6 text-[var(--accent)] group-hover:text-white transition-colors ml-1" fill="currentColor" id="playIcon" viewbox="0 0 24 24">
 <polygon points="5 3 19 12 5 21 5 3"></polygon>
 </svg>
@@ -720,19 +757,19 @@ window.resetGalaxySettings = function() {
 <span class="text-[10px] font-bold uppercase tracking-widest" id="visualsLabel" style="color: var(--accent);">Visuals</span>
 </div>
 <!-- Timer & Duration (Integrated) -->
-<div class="flex items-center gap-5 bg-white/5 rounded-full px-4 py-1.5 border border-white/10 ml-2">
+<div class="timer-container flex items-center gap-4 bg-black/60 rounded-full px-4 py-1.5 border border-[var(--accent)]/40 ml-2">
 <!-- Timer Display -->
-<div class="text-sm font-mono text-[var(--accent)] opacity-0 transition-opacity tabular-nums" id="timerDisplay">
-                            --:--
+<div class="text-sm font-mono font-bold text-white transition-colors tabular-nums min-w-[46px] text-center" id="timerDisplay" data-tooltip-title="Session Timer" data-tooltip-desc="Live elapsed or countdown time for your current entrainment session.">
+                            00:00
                         </div>
-<div class="w-px h-4 bg-white/10"></div>
+<div class="w-px h-4 bg-white/20"></div>
 <!-- Duration Selector -->
-<div class="flex items-center gap-4 text-[10px]" id="durationSelector">
-<svg class="text-[var(--text-muted)]" fill="none" height="12" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="12">
+<div class="flex items-center gap-2 text-xs" id="durationSelector">
+<svg class="text-[var(--accent)] shrink-0" fill="none" height="13" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="13">
 <circle cx="12" cy="12" r="10"></circle>
 <polyline points="12 6 12 12 16 14"></polyline>
 </svg>
-<select class="bg-transparent text-[var(--accent)] font-bold cursor-pointer outline-none hover:text-white transition-colors" id="sessionDuration">
+<select class="bg-transparent text-[var(--accent)] font-bold cursor-pointer outline-none hover:text-white transition-colors" id="sessionDuration" data-tooltip-title="Session Length" data-tooltip-desc="Select session duration (or ∞ Free count-up). Audio gently fades out with a chime when done." title="Session Duration">
 <option value="0">∞ Free</option>
 <option value="5">5 min</option>
 <option value="15">15 min</option>
@@ -5146,55 +5183,20 @@ window.resetGalaxySettings = function() {
 </div>
 </div>
 </div>
-<!-- PWA Install Prompt Banner -->
-<div class="fixed bottom-28 left-4 right-4 z-[9999] glass-card p-4 rounded-2xl flex items-center justify-between gap-4 hidden transform translate-y-full transition-transform duration-300 shadow-2xl" id="installPrompt" style="max-width: 400px; margin: 0 auto; display: none;">
-<div class="flex items-center gap-5">
-<div class="w-10 h-10 rounded-xl bg-[var(--accent)]/20 flex items-center justify-center">
-<svg fill="none" height="24" stroke="var(--accent)" stroke-width="2" viewbox="0 0 24 24" width="24">
-<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-<polyline points="7 10 12 15 17 10"></polyline>
-<line x1="12" x2="12" y1="15" y2="3"></line>
-</svg>
-</div>
-<div>
-<div class="text-sm font-bold text-[var(--text-main)]">Install MindWave</div>
-<div class="text-[10px] text-[var(--text-muted)]">Add to home screen for offline use</div>
-</div>
-</div>
-<div class="flex gap-4">
-<button class="px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-white transition-colors" id="installDismiss">
-                Later
-            </button>
-<button class="px-4 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--bg-main)] text-xs font-bold hover:opacity-90 transition-opacity" id="installAccept">
-                Install
-            </button>
-</div>
-</div>
+<!-- PWA Install Prompt Banner (Disabled from auto-showing; sidebar button handles user-initiated install) -->
+<div class="hidden" id="installPrompt" style="display: none;" aria-hidden="true"></div>
 <!-- PWA Install Logic -->
 <script>
         let deferredPrompt;
-        const installPrompt = document.getElementById('installPrompt');
-        const installAccept = document.getElementById('installAccept');
-        const installDismiss = document.getElementById('installDismiss');
         const downloadAppBtn = document.getElementById('downloadAppBtn');
 
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
 
-            // Show the Download App button in sidebar immediately (Locked to Lifetime via click handler)
+            // Show the Download App button in sidebar only (no intrusive auto-popup banner)
             if (downloadAppBtn) {
                 downloadAppBtn.classList.remove('hidden');
-            }
-
-            // Show install prompt after 30 seconds if not dismissed before
-            if (!localStorage.getItem('installPromptDismissed')) {
-                setTimeout(() => {
-                    if (deferredPrompt && installPrompt) {
-                        installPrompt.style.display = 'flex';
-                        installPrompt.classList.remove('hidden', 'translate-y-full');
-                    }
-                }, 30000);
             }
         });
 
@@ -5230,55 +5232,11 @@ window.resetGalaxySettings = function() {
                     downloadAppBtn.classList.add('hidden');
                 }
                 deferredPrompt = null;
-                if (installPrompt) {
-                    installPrompt.classList.add('hidden');
-                    installPrompt.style.display = 'none';
-                }
-            });
-        }
-
-        if (installAccept) {
-            installAccept.addEventListener('click', async () => {
-                const isPremium = (await import('/assets/stripe-simple-lbnaObyd.js')).isPremiumUser;
-                const hasAccess = await isPremium().catch(() => false);
-                if (!hasAccess) {
-                    if (window.showToast) window.showToast('App download requires a Premium membership.', 'info');
-                    if (window.showPricingModal) {
-                        window.showPricingModal();
-                    } else {
-                        alert("The Downloadable App is exclusive to Premium Members. Please upgrade to unlock.");
-                    }
-                    return;
-                }
-
-                if (!deferredPrompt) return;
-                deferredPrompt.prompt();
-                const { outcome } = await deferredPrompt.userChoice;
-                console.log('[PWA] Install outcome:', outcome);
-                deferredPrompt = null;
-                installPrompt.classList.add('hidden');
-                installPrompt.style.display = 'none';
-                if (downloadAppBtn) downloadAppBtn.classList.add('hidden');
-            });
-        }
-
-        if (installDismiss) {
-            installDismiss.addEventListener('click', () => {
-                localStorage.setItem('installPromptDismissed', 'true');
-                installPrompt.classList.add('translate-y-full');
-                setTimeout(() => {
-                    installPrompt.classList.add('hidden');
-                    installPrompt.style.display = 'none';
-                }, 300);
             });
         }
 
         window.addEventListener('appinstalled', () => {
             console.log('[PWA] App installed successfully');
-            if (installPrompt) {
-                installPrompt.classList.add('hidden');
-                installPrompt.style.display = 'none';
-            }
             if (downloadAppBtn) downloadAppBtn.classList.add('hidden');
         });
     </script>
@@ -5547,7 +5505,7 @@ window.resetGalaxySettings = function() {
         }
     </style>
 <!-- GLOBAL COMPLIANCE ONBOARDING MODAL -->
-    <div id="complianceModal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/95 hidden px-4">
+    <div id="complianceModal" class="fixed inset-0 z-[10050] flex items-center justify-center bg-black/95 hidden px-4 pointer-events-auto">
         <div class="bg-[var(--bg-panel)] border border-[var(--border)] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
             <!-- Header -->
             <div class="p-6 border-b border-[var(--border)] flex items-center gap-4 bg-[var(--bg-panel)]">
@@ -5619,6 +5577,9 @@ window.resetGalaxySettings = function() {
                 <button id="complianceAcceptBtn" class="w-full py-3 rounded-xl bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/50 font-bold uppercase tracking-wider hover:bg-[var(--accent)] hover:text-white transition-all opacity-50 cursor-not-allowed" disabled>
                     Accept & Continue
                 </button>
+                <button id="complianceUnderageBtn" type="button" class="w-full py-2 rounded-xl border border-white/10 text-xs text-[var(--text-muted)] hover:text-white hover:bg-white/5 transition-all">
+                    I am under 16 — Exit
+                </button>
                 <div class="text-center">
                     <a href="/mindwave/privacy.html" target="_blank" class="text-[10px] text-[var(--text-muted)] hover:text-white underline">Privacy Policy</a>
                     <span class="text-[var(--text-muted)] mx-2">&bull;</span>
@@ -5629,7 +5590,7 @@ window.resetGalaxySettings = function() {
     </div>
 
     <!-- POMODORO TIMER OVERLAY -->
-    <div id="pomodoroOverlay" class="hidden absolute top-24 right-8 bg-[var(--surface-color)]/80 backdrop-blur-xl border border-[var(--border-color)] rounded-2xl p-6 shadow-2xl z-[100] transition-all duration-300">
+    <div id="pomodoroOverlay" class="hidden absolute top-24 right-8 bg-[var(--surface-color)]/80 backdrop-blur-xl border border-[var(--border-color)] rounded-2xl p-6 shadow-2xl z-[100] transition-all duration-300 pointer-events-auto">
         <div class="flex flex-col items-center gap-2">
             <h3 class="text-[var(--text-secondary)] text-xs uppercase tracking-widest font-bold" id="pomodoroTaskName">Focus Mode</h3>
             <div class="text-4xl font-light tabular-nums" style="color: var(--accent);" id="pomodoroTime">25:00</div>
@@ -5641,7 +5602,7 @@ window.resetGalaxySettings = function() {
     </div>
 
     <!-- LEANTIME MODALS -->
-    <div id="leantimeAuthModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="leantimeAuthModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto">
         <div class="bg-[var(--surface-color)] border border-[var(--border-color)] p-8 rounded-2xl max-w-md w-full shadow-2xl transform transition-all">
             <h2 class="text-2xl font-light mb-2">Connect Leantime</h2>
             <p class="text-[var(--text-secondary)] mb-6 text-sm">Sync your tasks and enter flow state automatically.</p>
@@ -5664,7 +5625,7 @@ window.resetGalaxySettings = function() {
         </div>
     </div>
 
-    <div id="leantimeTasksModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="leantimeTasksModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto">
         <div class="bg-[var(--surface-color)] border border-[var(--border-color)] rounded-2xl max-w-2xl w-full max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
             <div class="p-6 border-b border-[var(--border-color)] flex justify-between items-center bg-black/20">
                 <div>
@@ -5693,7 +5654,7 @@ window.resetGalaxySettings = function() {
     </div>
 
     <!-- AI SETTINGS MODAL -->
-    <div id="aiSettingsModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="aiSettingsModal" class="hidden fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto">
         <div class="bg-[var(--surface-color)] border border-[var(--border-color)] p-8 rounded-2xl max-w-md w-full shadow-2xl transform transition-all">
             <h2 class="text-2xl font-light mb-2">AI Settings</h2>
             <p class="text-[var(--text-secondary)] mb-6 text-sm">Bring your own key to unlock RAG Insights.</p>
@@ -5713,7 +5674,7 @@ window.resetGalaxySettings = function() {
     </div>
 
     <!-- AI INSIGHTS CHAT MODAL -->
-    <div id="aiInsightsModal" class="hidden fixed inset-0 md:inset-auto md:bottom-24 md:right-4 z-[9998] bg-[var(--surface-color)] border border-[var(--border-color)] md:rounded-2xl w-full md:w-96 max-w-full md:max-w-[90vw] shadow-2xl flex flex-col h-full md:h-[500px]">
+    <div id="aiInsightsModal" class="hidden fixed inset-0 md:inset-auto md:bottom-24 md:right-4 z-[9998] bg-[var(--surface-color)] border border-[var(--border-color)] md:rounded-2xl w-full md:w-96 max-w-full md:max-w-[90vw] shadow-2xl flex flex-col h-full md:h-[500px] pointer-events-auto">
         <div class="p-4 border-b border-[var(--border-color)] bg-black/20 flex justify-between items-center rounded-t-2xl">
             <h3 class="font-bold text-[var(--accent)] flex items-center gap-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
@@ -5776,8 +5737,8 @@ window.resetGalaxySettings = function() {
             }, 300);
         });
     </script>
-<!-- GDPR Cookie Consent Banner -->
-<div id="cookieConsentBanner" class="hidden fixed bottom-0 left-0 right-0 bg-[#0f172a] border-t border-white/10 p-4 z-[10000] flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-300">
+<!-- GDPR Cookie Consent Banner (Managed via compliance.js + modalFlowManager) -->
+<div id="cookieConsentBanner" class="hidden fixed bottom-0 left-0 right-0 bg-[#0f172a] border-t border-white/10 p-4 z-[10020] flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-300 pointer-events-auto">
     <div class="flex-1 max-w-4xl">
         We use cookies to analyze site usage, enhance your experience, and provide personalized features. By clicking "Accept", you consent to our use of cookies. Read our <a href="/mindwave/privacy.html" class="text-[var(--accent)] hover:underline" target="_blank">Privacy Policy</a>.
     </div>
@@ -5786,29 +5747,6 @@ window.resetGalaxySettings = function() {
         <button id="acceptCookiesBtn" class="px-4 py-2 rounded-lg bg-[var(--accent)] text-black hover:brightness-110 transition-colors font-bold">Accept</button>
     </div>
 </div>
-
-<script>
-    // Simple cookie consent logic (Web only)
-    document.addEventListener('DOMContentLoaded', () => {
-        const isNative = window.Capacitor && window.Capacitor.isNativePlatform();
-        if (!isNative && !localStorage.getItem('mw_cookie_consent')) {
-            const banner = document.getElementById('cookieConsentBanner');
-            if (banner) banner.classList.remove('hidden');
-            banner.classList.add('flex');
-            
-            document.getElementById('acceptCookiesBtn')?.addEventListener('click', () => {
-                localStorage.setItem('mw_cookie_consent', 'accepted');
-                banner.classList.add('hidden');
-                banner.classList.remove('flex');
-            });
-            document.getElementById('rejectCookiesBtn')?.addEventListener('click', () => {
-                localStorage.setItem('mw_cookie_consent', 'rejected');
-                banner.classList.add('hidden');
-                banner.classList.remove('flex');
-            });
-        }
-    });
-</script>
 
 </body>
 </html>

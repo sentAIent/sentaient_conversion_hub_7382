@@ -118,7 +118,24 @@ export default function SettingsPanel({ isOpen, onClose, settings, updateSetting
                     : 'bg-black/40 border-gray-800 hover:border-gray-600 text-gray-400 hover:text-gray-200'
                 }`}
               >
-                <span className="text-xl mb-1">{item.icon}</span>
+                <span className="text-xl mb-1 flex items-center justify-center h-7">
+                  {key === 'mindwave' ? (
+                    <img
+                      src="/sphinx/mindwave-cursor.png"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/mindwave-cursor.png'; }}
+                      alt="MindWave"
+                      className="w-6 h-6 object-contain"
+                    />
+                  ) : key === 'sun2' ? (
+                    <img
+                      src={`data:image/svg+xml;utf8,${encodeURIComponent(CURSOR_SHAPES.sun2.create(settings.cursor?.color || '#00e5ff') || '')}`}
+                      alt="Tribal Sun"
+                      className="w-6 h-6 object-contain"
+                    />
+                  ) : (
+                    item.icon
+                  )}
+                </span>
                 <span className="text-[10px] font-semibold tracking-wide truncate w-full text-center">
                   {item.name}
                 </span>

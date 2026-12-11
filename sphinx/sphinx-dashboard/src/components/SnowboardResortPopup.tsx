@@ -1,5 +1,5 @@
 import React from 'react';
-import { Popup } from 'react-map-gl';
+import { Popup } from 'react-map-gl/maplibre';
 import { ResortPisteEngine } from '../lib/routing/resortPisteEngine';
 
 export interface SnowboardResortPopupProps {

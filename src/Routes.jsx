@@ -38,6 +38,8 @@ const MatrixChatDemo = React.lazy(() => import('./pages/MatrixChatDemo'));
 const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal'));
 const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
+const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
+const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -65,6 +67,7 @@ const GlobalMayaConciergeHost = () => {
     '/landing3d',
     '/maya',
     '/embed',
+    '/clip',
     '/admin',
     '/analytics',
     '/matrix',
@@ -149,7 +152,9 @@ const ProjectRoutes = () => {
               <Route path="/maya" element={<MayaRedirect />} />
               <Route path="/maya/*" element={<MayaRedirect />} />
               <Route path="/embed/maya" element={<MayaEmbedPage />} />
+              <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
+              <Route path="/autopilot/studio" element={<AutopilotAvatarStudioPage />} />
               <Route path="/pyramid" element={<AdminAnalyticsDashboard />} />
               <Route path="/pyramid/order" element={<PyramidOrderPortal />} />
               <Route path="/pyramid-order" element={<PyramidOrderPortal />} />

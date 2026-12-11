@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 
-const AltDataIntelligence = () => {
-  const [symbol, setSymbol] = useState('NVDA');
+const AltDataIntelligence = ({ symbol: propSymbol }) => {
+  const [symbol, setSymbol] = useState(propSymbol || 'NVDA');
   const [altData, setAltData] = useState(null);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
   const [loading, setLoading] = useState(true);
   const [activeSection, setActiveSection] = useState('congress');
   const [copiedTrade, setCopiedTrade] = useState(null);

@@ -11,10 +11,23 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import wav from 'wav';
 import { googleAI } from '@genkit-ai/google-genai';
+import { applyPronunciationRules } from '@/lib/pronunciation';
 
 const SynthesizeSpeechInputSchema = z.object({
   text: z.string().describe('The text to be converted to speech.'),
   voiceName: z.string().nullable().describe('The name of the voice to use for synthesis. Maps to prebuilt voices.'),
+  voiceStylePrompt: z.string().optional().nullable().describe('Optional character vocal style direction.'),
+  pronunciations: z
+    .array(
+      z.object({
+        term: z.string(),
+        spoken: z.string(),
+        enabled: z.boolean().optional(),
+      })
+    )
+    .optional()
+    .nullable()
+    .describe('Optional custom pronunciation rules.'),
 });
 export type SynthesizeSpeechInput = z.infer<typeof SynthesizeSpeechInputSchema>;
 
@@ -58,8 +71,17 @@ const synthesizeSpeechFlow = ai.defineFlow(
     outputSchema: SynthesizeSpeechOutputSchema,
   },
   async (input) => {
-    // Default to 'Algenib' if no voiceName is provided
-    const voice = input.voiceName || 'Algenib';
+    // Default safely to 'Aoede' if no voiceName is provided
+    const voice = input.voiceName || 'Aoede';
+    const stylePrefix = String(input.voiceStylePrompt || '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim()
+      .slice(0, 220);
+    const ttsInstruction = stylePrefix
+      ? `${stylePrefix} Read the following transcript accurately without adding extra words:`
+      : 'Read the following text transcript warmly and naturally. Do not answer questions or add extra words:';
+
+    const spokenText = applyPronunciationRules(input.text, input.pronunciations);
 
     const { media } = await ai.generate({
       model: googleAI.model('gemini-2.5-flash-preview-tts'),
@@ -71,7 +93,7 @@ const synthesizeSpeechFlow = ai.defineFlow(
           },
         },
       },
-      prompt: `Read the following text transcript. Do not answer questions or add text:\n\n${input.text}`,
+      prompt: `${ttsInstruction}\n\n${spokenText}`,
     });
 
     if (!media?.url) {

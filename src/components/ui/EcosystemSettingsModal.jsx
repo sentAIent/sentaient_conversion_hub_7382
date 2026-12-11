@@ -12,11 +12,13 @@ import {
   Download,
   Trash2,
   RotateCcw,
+  RotateCw,
   Check,
   ExternalLink,
   AlertTriangle,
   LogOut,
   LogIn,
+  MousePointer2,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePassport } from '../../context/PassportContext';
@@ -38,11 +40,18 @@ import {
   exportUserDataBundle,
   clearAnalyticsLocalData,
   nukeAllLocalData,
+  DEFAULT_CURSOR_PREFS,
 } from '../../services/userPreferences';
 import { notify } from '../../utils/notify';
+import {
+  CURSOR_SHAPES,
+  CURSOR_COLOR_SWATCHES,
+  buildCursorSvg,
+} from './GlobalCustomCursor';
 
 const TABS = [
-  { id: 'experience', label: 'Experience & 3D', icon: Sliders },
+  { id: 'experience', label: 'Experience & Display', icon: Sliders },
+  { id: 'cursor', label: 'Mouse & Cursor', icon: MousePointer2 },
   { id: 'maya', label: 'Maya AI & Voice', icon: Bot },
   { id: 'account', label: 'Account & Passport', icon: KeyRound },
   { id: 'audio', label: 'Audio & Alerts', icon: Bell },
@@ -54,6 +63,11 @@ const GRAPHICS_OPTIONS = [
   { id: 'ultra', label: 'Ultra', desc: 'Full shaders & bloom' },
   { id: 'balanced', label: 'Balanced', desc: 'Smooth 60fps target' },
   { id: 'performance', label: 'Performance', desc: 'Battery & low-power' },
+];
+
+const RING_ROTATION_OPTIONS = [
+  { id: 'cw', label: 'Clockwise', desc: 'Wave passes clockwise around ring', icon: RotateCw },
+  { id: 'ccw', label: 'Counterclockwise', desc: 'Wave passes counter-clockwise', icon: RotateCcw },
 ];
 
 function SettingToggleRow({ title, description, checked, onChange, badge }) {
@@ -145,6 +159,37 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
     setPrefs(next);
     setStorageSummary(getLocalStorageSummary());
     setStatusNotice(message);
+  };
+
+  const cursorPrefs = { ...DEFAULT_CURSOR_PREFS, ...(prefs.cursor || {}) };
+
+  const updateCursorPref = (patch, message = 'Cursor updated') => {
+    updatePref({ cursor: { ...cursorPrefs, ...patch } }, message);
+  };
+
+  const renderCursorPreview = (shapeKey, sizeClass = 'w-6 h-6') => {
+    const imageUrl = CURSOR_SHAPES[shapeKey]?.imageUrl;
+    if (imageUrl) {
+      return (
+        <img
+          src={imageUrl}
+          alt={CURSOR_SHAPES[shapeKey]?.name || shapeKey}
+          className={`${sizeClass} object-contain`}
+        />
+      );
+    }
+    if (shapeKey === 'default') {
+      return <MousePointer2 className={sizeClass} style={{ color: cursorPrefs.color }} />;
+    }
+    const svg = buildCursorSvg(shapeKey, cursorPrefs.color, cursorPrefs.secondaryColor, cursorPrefs.opacity);
+    if (!svg) return null;
+    return (
+      <img
+        src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
+        alt={CURSOR_SHAPES[shapeKey]?.name || shapeKey}
+        className={`${sizeClass} object-contain`}
+      />
+    );
   };
 
   const updateModalityPref = (patch) => {
@@ -278,7 +323,7 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono uppercase tracking-wider text-[#60A9FF] font-semibold">
-                      3D Render Fidelity
+                      Graphics Fidelity
                     </span>
                     <span className="text-[11px] text-slate-400">Active: {prefs.graphicsQuality.toUpperCase()}</span>
                   </div>
@@ -309,7 +354,7 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                     <div>
                       <div className="text-sm font-semibold text-white">Auto-Tour Station Dwell Time</div>
                       <div className="text-xs text-slate-400">
-                        Duration paused at each 3D world during guided tours.
+                        Duration paused at each world during guided tours.
                       </div>
                     </div>
                     <span className="px-2.5 py-1 rounded-lg bg-[#60A9FF]/15 border border-[#60A9FF]/35 text-xs font-mono font-bold text-[#B8D9FF]">
@@ -331,6 +376,49 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                   </div>
                 </div>
 
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#60A9FF] font-semibold">
+                      Ring of Logos Rotation
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      Active: {(prefs.ringRotationDirection || 'cw') === 'ccw' ? 'COUNTERCLOCKWISE' : 'CLOCKWISE'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {RING_ROTATION_OPTIONS.map((opt) => {
+                      const selected = (prefs.ringRotationDirection || 'cw') === opt.id;
+                      const DirIcon = opt.icon;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updatePref({ ringRotationDirection: opt.id }, `Logo ring rotation: ${opt.label}`)}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                            selected
+                              ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white shadow-[0_0_14px_rgba(96,169,255,0.22)]'
+                              : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25'
+                          }`}
+                        >
+                          <div
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
+                              selected
+                                ? 'bg-[#60A9FF]/25 border-[#60A9FF]/60 text-[#B8D9FF]'
+                                : 'bg-white/5 border-white/10 text-slate-400'
+                            }`}
+                          >
+                            <DirIcon className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold truncate">{opt.label}</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 truncate">{opt.desc}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <SettingToggleRow
                   title="Reduced Motion & Comfort"
                   description="Softens animated UI transitions and camera acceleration cues."
@@ -340,10 +428,178 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
 
                 <SettingToggleRow
                   title="Command Palette Shortcut"
-                  description="Enable quick keyboard launch for Explore Apps across the 3D hub."
+                  description="Enable quick keyboard launch for Explore Apps across the hub."
                   badge="⌘K / Ctrl+K"
                   checked={prefs.enableCommandPalette}
                   onChange={(val) => updatePref({ enableCommandPalette: val })}
+                />
+              </>
+            )}
+
+            {activeTab === 'cursor' && (
+              <>
+                {/* Live Active Cursor Header */}
+                <div className="p-3.5 rounded-xl bg-[#60A9FF]/10 border border-[#60A9FF]/30 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0">
+                      {renderCursorPreview(cursorPrefs.shape, 'w-6 h-6')}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-mono uppercase tracking-wider text-[#60A9FF] font-semibold">
+                        Custom Cursor · {CURSOR_SHAPES[cursorPrefs.shape]?.name || 'Tribal Sun'}
+                      </div>
+                      <div className="text-[11px] text-slate-300 truncate">
+                        {cursorPrefs.shape === 'default'
+                          ? 'Using standard system pointer'
+                          : `Color ${cursorPrefs.color} · ${Math.round((cursorPrefs.opacity ?? 1) * 100)}% opacity`}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updatePref({ cursor: { ...DEFAULT_CURSOR_PREFS } }, 'Cursor reset to Tribal Sun');
+                      notify({
+                        title: 'Cursor Reset',
+                        message: 'Mouse cursor restored to Tribal Sun.',
+                        tone: 'info',
+                        duration: 2800,
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[11px] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Reset
+                  </button>
+                </div>
+
+                {/* Shape Selector Grid (MindWave + Sphinx) */}
+                <div className="space-y-2">
+                  <div className="text-xs font-mono uppercase tracking-wider text-[#60A9FF] font-semibold">
+                    Cursor Shape
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {Object.entries(CURSOR_SHAPES).map(([key, item]) => {
+                      const active = cursorPrefs.shape === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => updateCursorPref({ shape: key, explicit: true }, `Cursor: ${item.name}`)}
+                          className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#60A9FF]/15 border-[#60A9FF] text-white shadow-[0_0_16px_rgba(96,169,255,0.28)]'
+                              : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25 hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <div className="h-7 flex items-center justify-center">
+                            {renderCursorPreview(key, 'w-6 h-6')}
+                          </div>
+                          <span className="text-[11px] font-semibold tracking-tight truncate w-full text-center">
+                            {item.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Primary & MindWave Secondary Color + Quick Swatches */}
+                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-white">Cursor Color</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label="Cursor Color"
+                        value={cursorPrefs.color}
+                        onChange={(e) => updateCursorPref({ color: e.target.value })}
+                        className="w-7 h-7 rounded-lg border border-white/20 bg-transparent cursor-pointer p-0"
+                      />
+                      <span className="text-xs font-mono text-[#B8D9FF]">
+                        {cursorPrefs.color}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-white/10">
+                    {CURSOR_COLOR_SWATCHES.map((hex) => {
+                      const active = cursorPrefs.color.toUpperCase() === hex.toUpperCase();
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => updateCursorPref({ color: hex })}
+                          aria-label={`Select color ${hex}`}
+                          title={hex}
+                          style={{ backgroundColor: hex }}
+                          className={`w-5 h-5 rounded-full border transition-transform hover:scale-125 cursor-pointer ${
+                            active ? 'ring-2 ring-white scale-110 border-white' : 'border-white/25'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Cursor Opacity (20% - 100% + quick presets matching Sphinx) */}
+                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">Cursor Opacity</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-[#60A9FF]/15 border border-[#60A9FF]/35 text-xs font-mono font-bold text-[#B8D9FF]">
+                      {Math.round((cursorPrefs.opacity ?? 1.0) * 100)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[0.25, 0.5, 0.75, 1.0].map((val) => {
+                      const active = Math.abs((cursorPrefs.opacity ?? 1.0) - val) < 0.04;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => updateCursorPref({ opacity: val })}
+                          className={`px-2.5 py-1 text-[11px] font-mono rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white font-bold'
+                              : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25'
+                          }`}
+                        >
+                          {Math.round(val * 100)}%
+                        </button>
+                      );
+                    })}
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCursorPref({
+                            opacity: Math.max(0.2, Math.round(((cursorPrefs.opacity ?? 1.0) - 0.1) * 10) / 10),
+                          })
+                        }
+                        className="px-2 py-1 text-[11px] font-mono rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 cursor-pointer"
+                      >
+                        -10%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCursorPref({
+                            opacity: Math.min(1.0, Math.round(((cursorPrefs.opacity ?? 1.0) + 0.1) * 10) / 10),
+                          })
+                        }
+                        className="px-2 py-1 text-[11px] font-mono rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 cursor-pointer"
+                      >
+                        +10%
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* MindWave Hover Complementary Color Shift */}
+                <SettingToggleRow
+                  title="Interactive Hover Color Shift"
+                  description="Shrinks SVG cursors by 30% and shifts to the complementary accent color over clickable buttons, links, and world portals."
+                  checked={cursorPrefs.hoverEffect !== false}
+                  onChange={(val) => updateCursorPref({ hoverEffect: val })}
                 />
               </>
             )}
@@ -597,7 +853,7 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
 
                 <SettingToggleRow
                   title="Anonymous Ecosystem Diagnostics"
-                  description="Share crash and performance signals to improve 3D stability and load speed."
+                  description="Share crash and performance signals to improve stability and load speed."
                   checked={prefs.telemetryEnabled}
                   onChange={(val) => updatePref({ telemetryEnabled: val })}
                 />

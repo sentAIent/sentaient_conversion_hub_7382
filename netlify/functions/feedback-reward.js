@@ -7,6 +7,12 @@
 
 const crypto = require('crypto');
 const https = require('https');
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+} = require('./_security');
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -338,28 +344,38 @@ async function dispatchRewardEmail({ cleanEmail, reward, couponCode, expiresAt }
 exports.CONSUMER_REWARDS = CONSUMER_REWARDS;
 
 exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 204, headers, body: '' };
   }
 
   if (event.httpMethod !== 'POST') {
     return {
       statusCode: 405,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Method not allowed. Use POST.' }),
     };
   }
 
-  let body;
-  try {
-    body = event.body ? JSON.parse(event.body) : {};
-  } catch (err) {
+  const rl = checkRateLimit(`feedback-reward:${getClientIp(event)}`, 10, 60_000);
+  if (!rl.allowed) {
     return {
-      statusCode: 400,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ok: false, error: 'Invalid JSON request body.' }),
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ ok: false, error: 'Too many requests. Please wait a minute.' }),
     };
   }
+
+  const parsed = parseJsonBody(event, 32_768);
+  if (!parsed.ok) {
+    return {
+      statusCode: parsed.statusCode,
+      headers,
+      body: JSON.stringify({ ok: false, error: parsed.error }),
+    };
+  }
+  const body = parsed.data;
 
   const cleanEmail = typeof body.email === 'string' ? body.email.trim() : '';
   if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_REGEX.test(cleanEmail)) {

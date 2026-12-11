@@ -1,9 +1,16 @@
 /**
  * Unified Maya Website & External Client Embed Capability Config
  * Governs feature toggles (separating Multilingual Translation vs. Language Learning CEFR),
- * specialized client deployment roles, localStorage persistence for sentAIent.com,
+ * specialized client deployment roles, domain origin locking, localStorage persistence for sentAIent.com,
  * and portable embed snippet/URL generation for external websites.
  */
+
+import {
+  normalizeAllowedOriginsList,
+  sanitizeAvatarUrl,
+  sanitizePromptInput,
+  sanitizeUrl,
+} from '../utils/securityGuard';
 
 export const MAYA_SITE_CONFIG_STORAGE_KEY = 'sentaient_maya_site_config_v1';
 export const MAYA_SITE_CONFIG_EVENT = 'sentaient-maya-site-config-change';
@@ -40,15 +47,27 @@ export const MAYA_FEATURE_DEFINITIONS = [
     group: 'Modalities',
   },
   {
+    key: 'clipRecorder',
+    label: 'Avatar Clip Studio & Shareable Reels',
+    description: 'Record talking avatar clips with live subtitles, clickable talking emojis, CapCut-style timeline editing, and peer-to-peer clip sharing.',
+    group: 'Modalities',
+  },
+  {
     key: 'avatarPicker',
-    label: 'Visitor 3D Avatar Switcher',
-    description: 'Allow visitors to switch between Enterprise and Standard 3D avatars directly inside the stage.',
+    label: 'Visitor Avatar Switcher',
+    description: 'Allow visitors to switch between Enterprise and Standard avatars directly inside the stage.',
     group: 'Avatar & Appearance',
   },
   {
     key: 'livePhotorealistic',
     label: 'Enterprise Live Portrait / Video',
-    description: 'Allow switching between interactive WebGL 3D and photorealistic video portrait providers.',
+    description: 'Allow switching between interactive avatar and photorealistic video portrait providers.',
+    group: 'Avatar & Appearance',
+  },
+  {
+    key: 'expressionControls',
+    label: 'Emoji Expressions & Limb Posing',
+    description: 'Show 12 clickable facial expressions and anatomical right-click limb posing on the 3D avatar.',
     group: 'Avatar & Appearance',
   },
   {
@@ -76,6 +95,12 @@ export const MAYA_FEATURE_DEFINITIONS = [
     group: 'Intelligence & Memory',
   },
   {
+    key: 'conversationHistory',
+    label: 'Full Conversation History (Opt-Out)',
+    description: 'Automatically save visitor conversation history locally (can be disabled anytime by site owner or visitor).',
+    group: 'Intelligence & Memory',
+  },
+  {
     key: 'personalityEvaluation',
     label: 'Personality Evaluation & Quizzes',
     description: 'Ongoing conversational personality assessment, 8 short-burst category quizzes, and avatar-spoken progress.',
@@ -88,15 +113,27 @@ export const MAYA_FEATURE_DEFINITIONS = [
     group: 'Capabilities',
   },
   {
+    key: 'fourVoiceCouncil',
+    label: '4-Voice Council (4-Avatar Mode)',
+    description: 'Enable 4-Voice Council with 4 equal avatar windows, roster chooser, and distinct per-seat voices.',
+    group: 'Capabilities',
+  },
+  {
     key: 'personas',
     label: 'Persona Switcher',
     description: 'Allow visitors to switch AI personas inside Settings.',
     group: 'Capabilities',
   },
   {
+    key: 'contentStudio',
+    label: 'Content Creation Studio & Multi-Channel Publish',
+    description: 'Auto-score & flag promising convos and publish directly to Social, Website, Blog, Email & SMS.',
+    group: 'Capabilities',
+  },
+  {
     key: 'ecosystemOrchestrator',
     label: 'sentAIent 14-App Orchestrator',
-    description: 'Enable sentAIent 3D world flight, sandboxes, app directory, and multi-app orchestration.',
+    description: 'Enable sentAIent world flight, sandboxes, app directory, and multi-app orchestration.',
     group: 'Capabilities',
   },
   {
@@ -214,15 +251,20 @@ export const SENTAIENT_SITE_DEFAULT_FEATURES = {
   voice: true,
   vision: true,
   attachments: true,
+  clipRecorder: true,
   avatarPicker: true,
   livePhotorealistic: true,
+  expressionControls: true,
   themePicker: true,
   knowledgeBase: true,
   pronunciation: true,
   memory: true,
+  conversationHistory: true,
   personalityEvaluation: true,
   workflows: true,
+  fourVoiceCouncil: true,
   personas: true,
+  contentStudio: true,
   ecosystemOrchestrator: true,
   adminIntegrations: true,
   passportTierSwitcher: true,
@@ -236,15 +278,20 @@ export const EXTERNAL_CLIENT_DEFAULT_FEATURES = {
   voice: true,
   vision: false,
   attachments: true,
+  clipRecorder: false,
   avatarPicker: false,
   livePhotorealistic: false,
+  expressionControls: true,
   themePicker: false,
   knowledgeBase: false,
   pronunciation: false,
   memory: true,
+  conversationHistory: true,
   personalityEvaluation: false,
   workflows: false,
+  fourVoiceCouncil: false,
   personas: false,
+  contentStudio: true,
   ecosystemOrchestrator: false,
   adminIntegrations: false,
   passportTierSwitcher: false,
@@ -260,12 +307,15 @@ export const SENTAIENT_SITE_DEFAULT_CONFIG = {
   roleTitle: 'Ecosystem AI Concierge & Digital Admin',
   roleInstructions: '',
   avatarUrl: '/avatars/vrm1-sample.vrm',
+  framing: 'face',
+  councilAvatars: [],
   brandPrimaryColor: '#6366f1',
   position: 'bottom-right',
   welcomeGreeting:
     'Hi, I am Maya — powered by Gemini. Tap any app below for a quick overview of its features and benefits, or ask me anything.',
   proactiveGreetingDelaySeconds: 4,
   calendlyUrl: '',
+  allowedOrigins: [],
   knowledgeBase: [],
   features: { ...SENTAIENT_SITE_DEFAULT_FEATURES },
 };
@@ -279,12 +329,15 @@ export const EXTERNAL_CLIENT_DEFAULT_CONFIG = {
   roleInstructions:
     'Focus on qualifying visitor needs, clearly explaining products, pricing, and ROI from the provided Knowledge Base, and guiding interested prospects to book a demo.',
   avatarUrl: '/avatars/enterprise/business-female-02.glb',
+  framing: 'face',
+  councilAvatars: [],
   brandPrimaryColor: '#6366f1',
   position: 'bottom-right',
   welcomeGreeting:
     'Welcome! I can walk you through our solutions, answer pricing questions, and book a live walkthrough.',
   proactiveGreetingDelaySeconds: 4,
   calendlyUrl: '',
+  allowedOrigins: [],
   knowledgeBase: [],
   features: { ...EXTERNAL_CLIENT_DEFAULT_FEATURES },
 };
@@ -293,6 +346,10 @@ export function getSpecializedRoleTemplate(roleId) {
   return SPECIALIZED_CLIENT_ROLES.find((r) => r.id === roleId) || SPECIALIZED_CLIENT_ROLES[0];
 }
 
+/**
+ * @param {Record<string, any> | null} [overrideConfig]
+ * @param {{ isExternalClient?: boolean }} [options]
+ */
 export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } = {}) {
   const external =
     typeof isExternalClient === 'boolean'
@@ -313,21 +370,57 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     }
   }
 
+  const resolvedFraming = ['face', 'portrait', 'full'].includes(String(raw.framing || '').toLowerCase())
+    ? String(raw.framing).toLowerCase()
+    : base.framing;
+  const resolvedCouncilAvatars =
+    Array.isArray(raw.councilAvatars) &&
+    raw.councilAvatars.length === 4 &&
+    raw.councilAvatars.every((item) => typeof item === 'string' && item.trim().length > 0)
+      ? raw.councilAvatars.map((item) => sanitizeAvatarUrl(item.trim()))
+      : base.councilAvatars;
+  const resolvedAllowedOrigins = normalizeAllowedOriginsList(raw.allowedOrigins ?? base.allowedOrigins);
+  const safeAvatarUrl = sanitizeAvatarUrl(
+    raw.avatarUrl || raw.avatar || raw.avatarPresetId || base.avatarUrl,
+    base.avatarUrl
+  );
+  const safeCalendly = sanitizeUrl(raw.calendlyUrl || raw.calendly || base.calendlyUrl || '', {
+    allowRelative: false,
+    allowHttpLocalhost: false,
+    fallback: '',
+  });
+  const safeKb = (Array.isArray(raw.knowledgeBase) ? raw.knowledgeBase : base.knowledgeBase)
+    .slice(0, 24)
+    .map((entry) =>
+      entry && typeof entry === 'object'
+        ? {
+            ...entry,
+            title: entry.title ? sanitizePromptInput(entry.title, 180) : entry.title,
+            question: entry.question ? sanitizePromptInput(entry.question, 240) : entry.question,
+            answer: entry.answer ? sanitizePromptInput(entry.answer, 1500) : entry.answer,
+            content: entry.content ? sanitizePromptInput(entry.content, 1500) : entry.content,
+          }
+        : entry
+    );
+
   return {
     ...base,
     ...raw,
     isExternalClient: external,
-    siteName: String(raw.siteName || base.siteName).trim() || base.siteName,
-    avatarUrl: String(raw.avatarUrl || raw.avatar || raw.avatarPresetId || base.avatarUrl).trim() || base.avatarUrl,
+    siteName: sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName,
+    avatarUrl: safeAvatarUrl,
+    framing: resolvedFraming,
+    councilAvatars: resolvedCouncilAvatars,
     brandPrimaryColor: /^#[0-9A-Fa-f]{6}$/.test(String(raw.brandPrimaryColor || raw.color || ''))
       ? String(raw.brandPrimaryColor || raw.color)
       : base.brandPrimaryColor,
-    welcomeGreeting: String(raw.welcomeGreeting || raw.greeting || base.welcomeGreeting).trim() || base.welcomeGreeting,
-    specializedRole: String(raw.specializedRole || raw.role || base.specializedRole),
-    roleTitle: String(raw.roleTitle || base.roleTitle),
-    roleInstructions: String(raw.roleInstructions ?? base.roleInstructions),
-    calendlyUrl: String(raw.calendlyUrl || raw.calendly || base.calendlyUrl || ''),
-    knowledgeBase: Array.isArray(raw.knowledgeBase) ? raw.knowledgeBase : base.knowledgeBase,
+    welcomeGreeting: sanitizePromptInput(raw.welcomeGreeting || raw.greeting || base.welcomeGreeting, 400) || base.welcomeGreeting,
+    specializedRole: sanitizePromptInput(raw.specializedRole || raw.role || base.specializedRole, 60) || base.specializedRole,
+    roleTitle: sanitizePromptInput(raw.roleTitle || base.roleTitle, 100) || base.roleTitle,
+    roleInstructions: sanitizePromptInput(raw.roleInstructions ?? base.roleInstructions, 1600),
+    calendlyUrl: safeCalendly,
+    allowedOrigins: resolvedAllowedOrigins,
+    knowledgeBase: safeKb,
     features: resolvedFeatures,
   };
 }
@@ -392,11 +485,14 @@ export function encodeEmbedConfig(config) {
     roleTitle: resolved.roleTitle,
     roleInstructions: resolved.roleInstructions,
     avatarUrl: resolved.avatarUrl,
+    framing: resolved.framing,
+    councilAvatars: resolved.councilAvatars,
     color: resolved.brandPrimaryColor,
     position: resolved.position,
     greeting: resolved.welcomeGreeting,
     delay: Number(resolved.proactiveGreetingDelaySeconds) || 4,
     calendly: resolved.calendlyUrl || '',
+    allowedOrigins: resolved.allowedOrigins || [],
     features: resolved.features,
     isExternalClient: resolved.isExternalClient,
     knowledgeBase: Array.isArray(resolved.knowledgeBase) ? resolved.knowledgeBase.slice(0, 12) : [],
@@ -436,5 +532,5 @@ export function buildEmbedPreviewUrl(config, explicitOrigin) {
 export function generateClientEmbedSnippet(config, explicitOrigin) {
   const origin = resolveHostOrigin(explicitOrigin);
   const encoded = encodeEmbedConfig(config);
-  return `<!-- sentAIent Live 3D Maya Concierge Embed -->\n<script\n  src="${origin}/maya-concierge.js"\n  data-maya-config="${encoded}"\n  async\n></script>`;
+  return `<!-- sentAIent Live Maya Concierge Embed -->\n<script\n  src="${origin}/maya-concierge.js"\n  data-maya-config="${encoded}"\n  async\n></script>`;
 }

@@ -170,7 +170,7 @@ export default function EcosystemDirectoryModal({ isOpen, onClose, onOpenSandbox
             }}
             className="flex-1 py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
           >
-            <Compass className="w-3 h-3" /> 3D World
+            <Compass className="w-3 h-3" /> World
           </button>
           <button
             onClick={() => {
@@ -256,7 +256,7 @@ export default function EcosystemDirectoryModal({ isOpen, onClose, onOpenSandbox
         {/* Explore sentAIent's Technology Description + Business vs Consumer Color Legend */}
         <div className="px-4 pt-2.5 pb-1 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
           <span>
-            <strong className="text-sky-300">Explore sentAIent&apos;s technology</strong> — click Maya Brief for a quick features &amp; benefits overview, fly to its 3D world, or launch live.
+            <strong className="text-sky-300">Explore sentAIent&apos;s technology</strong> — click Maya Brief for a quick features &amp; benefits overview, fly to its interactive world, or launch live.
           </span>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <button

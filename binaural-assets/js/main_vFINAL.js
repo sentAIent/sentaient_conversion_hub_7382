@@ -156,10 +156,14 @@ import { deleteUserAccount } from './services/firebase.js';
 
 // Setup Compliance & Viral Features
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Delete Account
+    // 1. Delete Account (route through unified 2-step deletion modal when available)
     const deleteBtn = document.getElementById('deleteAccountBtn');
     if (deleteBtn) {
         deleteBtn.addEventListener('click', async () => {
+            if (typeof window.openAccountDeletionModal === 'function') {
+                window.openAccountDeletionModal();
+                return;
+            }
             if (confirm("Are you sure you want to delete your account? This action is permanent and cannot be undone.")) {
                 if (confirm("FINAL WARNING: All your data, presets, and purchases will be lost forever. Proceed?")) {
                     try {

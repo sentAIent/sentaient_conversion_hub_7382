@@ -1,0 +1,114 @@
+name: Autopilot Multi-Brand Social Publisher
+
+on:
+  schedule:
+    # 4x daily UTC windows (6:00 AM, 10:00 AM, 2:00 PM, 6:00 PM Pacific)
+    - cron: '0 14 * * *'
+    - cron: '0 18 * * *'
+    - cron: '0 22 * * *'
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: 'Target brand (auto rotates across the 7 SentAIent web apps)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - sentaient
+          - icebreaker
+          - mindwave
+          - maya
+          - interstellar
+          - sphinx
+          - legaleagle
+      dry_run:
+        description: 'Dry run (generate copy, card, and 9:16 video without posting live)'
+        required: true
+        default: false
+        type: boolean
+      platforms:
+        description: 'Optional comma-separated platform override (e.g. tiktok,instagram,x)'
+        required: false
+        default: ''
+        type: string
+      format:
+        description: 'Maya content format (auto rotates across all 6 Maya formats)'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - vertical_avatar_reel
+          - ugc_creator_short
+          - landscape_spokesperson
+          - square_carousel_kit
+          - four_voice_council
+          - morning_podcast_briefing
+      avatar:
+        description: 'Maya enterprise avatar preset ID (auto selects per brand/slot)'
+        required: false
+        default: 'auto'
+        type: string
+
+concurrency:
+  group: autopilot-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: autopilot/publisher/package-lock.json
+
+      - name: Install publisher dependencies
+        run: npm install --prefix autopilot/publisher
+
+      - name: Run Autopilot Publisher
+        env:
+          CI: 'true'
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          UPLOAD_POST_ICEBREAKER_USER: ${{ secrets.UPLOAD_POST_ICEBREAKER_USER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          HEYGEN_API_KEY: ${{ secrets.HEYGEN_API_KEY }}
+          SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
+          TAVUS_API_KEY: ${{ secrets.TAVUS_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          INPUT_BRAND: ${{ inputs.brand || 'auto' }}
+          INPUT_FORMAT: ${{ inputs.format || 'auto' }}
+          INPUT_AVATAR: ${{ inputs.avatar || 'auto' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          INPUT_PLATFORMS: ${{ inputs.platforms || '' }}
+        run: |
+          ARGS="--brand ${INPUT_BRAND} --format ${INPUT_FORMAT} --avatar ${INPUT_AVATAR}"
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            ARGS="${ARGS} --dry-run"
+          fi
+          if [ -n "${INPUT_PLATFORMS}" ]; then
+            ARGS="${ARGS} --platforms ${INPUT_PLATFORMS}"
+          fi
+          node autopilot/publisher/src/run.mjs ${ARGS}
+
+      - name: Upload run logs and rendered media
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autopilot-run-${{ github.run_number }}
+          path: |
+            autopilot/publisher/logs/
+            autopilot/publisher/output/
+          retention-days: 7
+          if-no-files-found: ignore

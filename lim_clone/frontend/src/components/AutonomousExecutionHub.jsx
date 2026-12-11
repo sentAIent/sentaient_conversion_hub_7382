@@ -66,6 +66,20 @@ export default function AutonomousExecutionHub() {
     }
   };
 
+  const reArmDesk = async () => {
+    try {
+      const res = await fetch(`${GO_API_BASE}/api/autonomous/arm`, {
+        method: 'POST',
+        headers: { 'X-User-Role': 'TRADER' },
+      });
+      const json = await res.json();
+      addToast(json.message || 'Autonomous Execution Desk ARMED', 'success');
+      fetchStatus();
+    } catch (err) {
+      addToast(`Re-arm failed: ${err.message}`, 'error');
+    }
+  };
+
   const triggerReconcileNow = async () => {
     try {
       const res = await fetch(`${GO_API_BASE}/api/autonomous/reconcile-now`, { method: 'POST' });
@@ -146,6 +160,21 @@ export default function AutonomousExecutionHub() {
             }}
           >
             🔄 Reconcile Now
+          </button>
+          <button
+            onClick={reArmDesk}
+            style={{
+              background: isActive ? '#064e3b' : '#059669',
+              color: '#ffffff',
+              border: '1px solid #10b981',
+              padding: '8px 14px',
+              borderRadius: '8px',
+              fontSize: '12px',
+              fontWeight: '700',
+              cursor: 'pointer'
+            }}
+          >
+            ⚡ Re-Arm Desk
           </button>
           <button
             onClick={triggerKillSwitch}

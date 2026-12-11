@@ -13,6 +13,7 @@ import {
   Sliders 
 } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import Link from 'next/link';
 import GlobalNavbar from '@/components/GlobalNavbar';
 
 export default function MLOpsPage() {
@@ -61,7 +62,14 @@ export default function MLOpsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/quant-ledger"
+              className="py-2.5 px-4 bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-300 font-bold text-xs rounded-xl flex items-center gap-2 transition-all"
+            >
+              <GitBranch className="w-4 h-4" />
+              Open Week 14 Quant Ledger &amp; 6-Gate Change Logs
+            </Link>
             <button
               type="button"
               onClick={handleTriggerRetrain}

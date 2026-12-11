@@ -419,5 +419,165 @@ export const QUANT_DICTIONARY: Record<string, TerminologyEntry> = {
     advancedFormula: '\\Delta \\text{Acc}_g = \\text{Comp \\%}_g - \\text{Comp \\%}_{\\text{overall}}, \\quad \\Delta \\text{CPOE}_g = \\text{CPOE}_g - \\text{CPOE}_{\\text{overall}}',
     fantasyUsefulness: 'Reveals whether a QB peppering RBs inflates headline Comp% while struggling on WR perimeter throws.',
     bettingUsefulness: 'Pinpoints hidden prop edges on positional receiving yards (e.g., QB +3.8% CPOE edge to TEs vs league).'
+  },
+  man_zone_yprr: {
+    id: 'man_zone_yprr',
+    term: 'Man vs. Zone Coverage YPRR Split',
+    acronym: 'Man/Zone YPRR',
+    category: 'Efficiency & Metric',
+    beginnerExplanation: 'Compares how many receiving yards per route run a player averages against man-to-man coverage versus zone shells.',
+    advancedFormula: '\\Delta \\text{YPRR}_{M/Z} = \\text{YPRR}_{\\text{man}} - \\text{YPRR}_{\\text{zone}}',
+    fantasyUsefulness: 'Identifies receivers who consistently isolate press corners vs zone-reliant scheme beneficiaries.',
+    bettingUsefulness: 'Exploits weekly defensive scheme shifts when heavy-man opponents face elite man-beaters.'
+  },
+  rush_success_rate: {
+    id: 'rush_success_rate',
+    term: 'Rushing Success Rate',
+    acronym: 'Rush Succ %',
+    category: 'Efficiency & Metric',
+    beginnerExplanation: 'Percentage of rushing attempts that gain at least 40% of required yards on 1st down, 60% on 2nd down, or 100% on 3rd/4th down.',
+    advancedFormula: '\\text{Rush Succ \\%} = \\frac{\\text{EPA}_{>0} \\text{ or Yardage Threshold Carries}}{\\text{Total Rushing Attempts}} \\times 100',
+    fantasyUsefulness: 'Reveals down-to-down drive sustainers whose coaches keep feeding them in close games.',
+    bettingUsefulness: 'Strong predictor of team rushing attempt volume and clock-control spreads.'
+  },
+  true_pass_set_pbwr: {
+    id: 'true_pass_set_pbwr',
+    term: 'True Pass Set Win Rate',
+    acronym: 'TPS PBWR',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'Pass Block Win Rate stripped of screens, quick throws (<2.0s), rollouts, and play-action so true tackle/guard 1-on-1 pass protection stands alone.',
+    advancedFormula: '\\text{TPS PBWR} = \\frac{\\text{Blocks Held} \\ge 2.5\\text{s on Straight Dropbacks}}{\\text{True Pass Set Snaps}} \\times 100',
+    fantasyUsefulness: 'Exposes offensive lines masked by quick-game scripts before facing elite edge rushers on 3rd-and-long.',
+    bettingUsefulness: 'Direct signal for opposing edge-rusher sack props and QB under-pressure interception props.'
+  },
+  btt_twp_ratio: {
+    id: 'btt_twp_ratio',
+    term: 'Big-Time Throw vs. Turnover-Worthy Play %',
+    acronym: 'BTT / TWP%',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Measures tight-window, high-degree-of-difficulty completions (Big-Time Throws) against interceptable or fumble-risk plays (Turnover-Worthy Plays).',
+    advancedFormula: '\\text{Net Aggression} = \\text{BTT \\%} - \\text{TWP \\%}',
+    fantasyUsefulness: 'Predicts sustainable high-ceiling passing production and looming interception luck regressions.',
+    bettingUsefulness: 'Helps identify QBs due for positive or negative interception prop correction.'
+  },
+  rolling_4w_slope: {
+    id: 'rolling_4w_slope',
+    term: '4-Week Rolling Trend Slope',
+    acronym: '4W Slope',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'The directional rate of change across a 4-week rolling average, filtering single-game noise to expose genuine role or efficiency breakouts.',
+    advancedFormula: '\\hat{\\beta}_1 = \\frac{\\sum (t - \\bar{t})(y_t - \\bar{y})}{\\sum (t - \\bar{t})^2}',
+    fantasyUsefulness: 'Flags waiver breakouts and declining veterans before cumulative season averages move noticeably.',
+    bettingUsefulness: 'Sharp prop bettors anchor lines to trailing 4-week rolling efficiency rather than stale Week 1–4 weights.'
+  },
+  yoy_stickiness_r2: {
+    id: 'yoy_stickiness_r2',
+    term: 'Year-over-Year Stability (R²)',
+    acronym: 'YoY R²',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Measures how strongly a stat in one season predicts the same metric for that player or unit in the following season.',
+    advancedFormula: 'R^2 = \\text{Corr}(X_{t}, X_{t+1})^2',
+    fantasyUsefulness: 'Directs dynasty and draft research toward sticky skill signals (YPRR, MTF/Att) instead of noisy TD spikes.',
+    bettingUsefulness: 'Ranks which historical splits carry predictive weight entering a new NFL campaign.'
+  },
+  clv_pct: {
+    id: 'clv_pct',
+    term: 'Closing Line Value Percentage',
+    acronym: 'CLV %',
+    category: 'Betting & Markets',
+    beginnerExplanation: 'Percentage probability edge gained over the market consensus closing line at kickoff—proven predictor of sustainable betting profit.',
+    advancedFormula: '\\text{CLV \\%} = (P_{\\text{closing, devigged}} - P_{\\text{bet, implied}}) \\times 100',
+    fantasyUsefulness: 'Equivalent to drafting players whose ADP climbs sharply before Week 1.',
+    bettingUsefulness: 'Sustaining +2.0% to +4.0% CLV proves positive model alpha even through short-term win/loss variance.'
+  },
+  model_cooldown_gate: {
+    id: 'model_cooldown_gate',
+    term: 'Anti-Churn Model Cooldown Gate',
+    acronym: '21-Day Lock',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Mandatory 21-day minimum waiting period and sample-power floor between production model weight updates to avoid overfitting weekly NFL noise.',
+    advancedFormula: '\\Delta t_{\\text{promo}} \\ge 21\\text{d} \\;\\land\\; N_{\\text{bets}} \\ge 150 \\;\\land\\; p_{\\text{paired}} < 0.05',
+    fantasyUsefulness: 'Keeps weekly fantasy rankings anchored to stable multi-game signals rather than overreacting to one outlier game.',
+    bettingUsefulness: 'Eliminates whip-saw tuning risk by demanding statistical confidence before changing live betting priors.'
+  },
+  challenger_shadow_test: {
+    id: 'challenger_shadow_test',
+    term: 'Champion / Shadow Challenger Testing',
+    acronym: 'Shadow Test',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Running a candidate updated weighting vector silently on live games alongside the production Champion before ever risking real stakes on it.',
+    advancedFormula: '\\Delta \\text{Brier} = \\text{Brier}_{\\text{champion}} - \\text{Brier}_{\\text{challenger}} > 0',
+    fantasyUsefulness: 'Lets quant engineers verify whether a proposed feature weight truly reduces fantasy MAE in live NFL games.',
+    bettingUsefulness: 'Prevents degrading live ROI by auditing shadow Brier and CLV out-of-sample before promotion.'
+  },
+  feature_residual_attribution: {
+    id: 'feature_residual_attribution',
+    term: 'Post-Game Feature Residual Attribution',
+    acronym: 'Residuals',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Post-game diagnosis measuring which underlying stats (OL YBC, RB YACo, QB CPOE, Wind) explained misses vs hits against final box scores.',
+    advancedFormula: 'r_{i,f} = (y_i - \\hat{y}_i) \\cdot \\frac{\\partial \\hat{y}_i}{\\partial x_{i,f}}',
+    fantasyUsefulness: 'Guides rational empirical Bayes updates only when systematic multi-week residuals persist.',
+    bettingUsefulness: 'Separates true structural feature drift from bad-beat touchdown luck.'
+  },
+  te_premium_scoring: {
+    id: 'te_premium_scoring',
+    term: 'Tight End Premium (TEP) Scoring',
+    acronym: 'TEP (1.5 PPR)',
+    category: 'Volume & Opportunity',
+    beginnerExplanation: 'Fantasy scoring format awarding 1.5 points per reception (or +0.5 bonus above PPR) specifically to tight ends.',
+    advancedFormula: '\\text{FP}_{\\text{TEP}} = \\text{FP}_{\\text{PPR}} + 0.5 \\cdot \\text{Receptions}_{\\text{TE}}',
+    fantasyUsefulness: 'Elevates high-target seam TEs like Brock Bowers, Trey McBride, and George Kittle into WR1-equivalent value.',
+    bettingUsefulness: 'Highlights TE reception-over-receiving-yard props where target volume drives safe fantasy and betting floors.'
+  },
+  quintuple_check_gate: {
+    id: 'quintuple_check_gate',
+    term: '5-Pass Pre-Game Quintuple-Check Gate',
+    acronym: '5-Pass Audit',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Mandatory 5-stage pre-kickoff verification auditing confirmed lineups, offensive injuries, defensive injuries, sportsbook/weather alignment, and mathematical conservation before any pick publishes.',
+    advancedFormula: '\\text{Gate} = \\bigwedge_{k=1}^{5} \\text{Pass}_k(\\text{Lineups}, \\text{OffInj}, \\text{DefInj}, \\text{Odds}, \\text{Math})',
+    fantasyUsefulness: 'Prevents stale Out/IR players from appearing in rankings while automatically pricing late-breaking volume shifts.',
+    bettingUsefulness: 'Blocks any formulation from publishing with unreconciled injury shocks or mispriced implied lines.'
+  },
+  teammate_injury_cascade: {
+    id: 'teammate_injury_cascade',
+    term: 'Offensive Teammate & OL Injury Cascade',
+    acronym: 'Off Cascade',
+    category: 'Volume & Opportunity',
+    beginnerExplanation: 'When an offensive lineman or WR/TE/RB teammate misses time, target shares, OL yards before contact (YBC), and pass protection shift across the entire offense.',
+    advancedFormula: '\\Delta \\mu_i = \\sum_{j \\in \\text{OffInj}} (1 - P_{\\text{play}, j}) \\cdot \\beta_{j \\to i} \\cdot \\Delta \\text{Share}',
+    fantasyUsefulness: 'Identifies WR2/TE target surges when WR1 sits and penalizes RB rushing floors when a starting tackle/guard is ruled out.',
+    bettingUsefulness: 'Prices backup-lineman pressure risk into QB passing yards unders and WR/TE alternate receiving overs.'
+  },
+  defensive_injury_exploitation: {
+    id: 'defensive_injury_exploitation',
+    term: 'Defensive Injury Matchup Exploitation',
+    acronym: 'Def Exploitation',
+    category: 'Trenches & Scheme',
+    beginnerExplanation: 'Quantifies how missing opposing defensive starters (CB1, EDGE, DT, MLB, Safety) open clean pockets, inside run lanes, or perimeter coverage mismatches.',
+    advancedFormula: '\\Delta \\text{Off}_{opp} = f(\\text{CB1}_{out} \\to \\Delta \\text{YPRR}, \\; \\text{DT}_{out} \\to \\Delta \\text{OL YBC})',
+    fantasyUsefulness: 'Elevates opposing WRs against depleted secondaries and opposing RBs when run-stuffing interior DTs sit out.',
+    bettingUsefulness: 'Uncovers high-conviction Over props and spread edges fueled by hidden defensive personnel absences.'
+  },
+  blind_walkforward_replay: {
+    id: 'blind_walkforward_replay',
+    term: 'Zero-Lookahead Blind Walk-Forward Replay',
+    acronym: 'Walk-Forward',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Chronological backtesting method that hides all game outcomes, formulates predictions strictly from prior-week data, locks a SHA-256 hash, and only then compares against actual scores.',
+    advancedFormula: '\\text{Hash}_w = \\text{SHA256}(\\mathcal{F}(\\mathcal{I}_{<w}; \\theta)), \\quad \\mathcal{I}_{\\ge w} \\perp \\text{Hash}_w',
+    fantasyUsefulness: 'Proves historical fantasy PPR projections generalize out-of-sample without hindsight leakage.',
+    bettingUsefulness: 'Separates genuine closing-line edge from overfitting past NFL game results.'
+  },
+  feature_residual_calibration: {
+    id: 'feature_residual_calibration',
+    term: 'Feature Residual Calibration Adjustment',
+    acronym: 'Residual Tuning',
+    category: 'Predictive Modeling',
+    beginnerExplanation: 'Empirical Bayes weight refinement that boosts under-weighted real signals (like OL YBC and crosswind drag) and trims noisy features based on blind replay errors, capped at 15% per step.',
+    advancedFormula: '\\Delta w_k = \\text{clip}\\!\\left(\\eta \\cdot \\mathbb{E}[r_i \\cdot z_{i,k}],\\; -0.15 w_k,\\; +0.15 w_k\\right)',
+    fantasyUsefulness: 'Systematically reduces weekly fantasy projection MAE across WR, RB, QB, and TE slates.',
+    bettingUsefulness: 'Improves out-of-sample Brier score and ROI while passing 6-gate anti-churn statistical significance checks.'
   }
 };

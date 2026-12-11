@@ -80,6 +80,7 @@ export default function CategorizedMegaNavbar() {
       label: t.navOdds,
       icon: Zap,
       items: [
+        { name: 'Week 14 Quant Bet Ledger', href: '/quant-ledger', badge: 'Live', description: 'All NFL game lines, 42+ props, all fantasy scoring & model governance' },
         { name: 'Live Odds Bloomberg Terminal', href: '/live-odds-terminal', badge: 'Live', description: 'SSE real-time odds, steam & drive expect' },
         { name: 'Sharp Weather & RLM Radar', href: '/sharp-weather-radar', badge: 'RLM', description: 'Public ticket% vs sharp money% & wind' },
         { name: 'SGP Covariance Pricer', href: '/sgp-covariance', badge: 'SGP', description: '5x5 prop correlation & true-odds pricer' },
@@ -320,6 +321,17 @@ export default function CategorizedMegaNavbar() {
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('fq:toggle-maya'))}
+              title="Toggle Maya Interactive Quant Concierge (Pro/Enterprise)"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/35 text-cyan-300 border border-cyan-500/35 rounded-xl text-xs font-mono font-bold transition-all"
+            >
+              <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+              <span className="hidden sm:inline">Maya</span>
+              <Sparkles size={11} className="text-amber-300" />
+            </button>
 
             <button
               type="button"

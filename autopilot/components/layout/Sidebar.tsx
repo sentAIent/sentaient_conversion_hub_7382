@@ -11,6 +11,7 @@ export default function Sidebar() {
   const links = [
     { name: 'Brands', href: '/brands', icon: '🏢' },
     { name: 'Studio', href: '/studio', icon: '🎨' },
+    { name: 'Avatar Studio', href: '/avatar-studio', icon: '🎬' },
     { name: 'Library', href: '/library', icon: '📚' },
     { name: 'Queue', href: '/queue', icon: '⏳' },
     { name: 'Analytics', href: '/analytics', icon: '📈' },

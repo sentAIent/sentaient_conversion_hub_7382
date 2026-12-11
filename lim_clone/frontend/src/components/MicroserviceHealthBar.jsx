@@ -10,6 +10,7 @@ const MicroserviceHealthBar = () => {
   const [alpacaStatus, setAlpacaStatus] = useState({ mode: 'simulated', connected: false });
   const [showDetails, setShowDetails] = useState(false);
   const [killSwitchLoading, setKillSwitchLoading] = useState(false);
+  const [confirmFlatten, setConfirmFlatten] = useState(false);
   const [killNotice, setKillNotice] = useState(null);
 
   const checkHealth = async () => {
@@ -75,14 +76,19 @@ const MicroserviceHealthBar = () => {
   }, []);
 
   const triggerKillSwitch = async () => {
-    if (!window.confirm("🚨 EMERGENCY ACTION: Flatten all open positions and cancel all pending orders immediately?")) {
+    if (!confirmFlatten) {
+      setConfirmFlatten(true);
+      addToast('Click Kill-Switch again within 5s to confirm EMERGENCY FLATTEN', 'warning');
+      setTimeout(() => setConfirmFlatten(false), 5000);
       return;
     }
+    setConfirmFlatten(false);
     setKillSwitchLoading(true);
     try {
-      const res = await fetch(`${GO_API_BASE}/api/trade/kill-switch`, { method: 'POST' });
+      const res = await fetch(`${GO_API_BASE}/api/trade/flatten`, { method: 'POST' });
       const data = await res.json();
       setKillNotice(data.message || 'Market risk flattened.');
+      addToast(data.message || 'Emergency flatten dispatched.', 'error');
       setTimeout(() => setKillNotice(null), 6000);
     } catch (e) {
       addToast("Kill switch error: " + e.message, 'error');

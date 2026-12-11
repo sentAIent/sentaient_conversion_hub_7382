@@ -115,6 +115,7 @@ export default function MayaExecutiveAvatar({
             <MayaAvatarStage
               avatarUrl="/avatars/vrm1-sample.vrm"
               framing="portrait"
+              showExpressionBar={false}
               isSpeaking={isSpeaking && !audioPlaybackPaused}
               audioAnalyser={audioAnalyser}
               emotion="happy"

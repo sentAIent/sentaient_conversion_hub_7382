@@ -51,7 +51,7 @@ export default function WorldPyramid({ position, visible }) {
     { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Video', color: '#f59e0b', note: 587.33, angle: (Math.PI * 2) * (1 / 9) },
     { id: 'finance_app', name: 'Finance Hub', category: 'Finance & Ledgers', color: '#10b981', note: 659.25, angle: (Math.PI * 2) * (2 / 9) },
     { id: 'lim_quant', name: 'Lim Quant', category: 'Quant Finance', color: '#14b8a6', note: 698.46, angle: (Math.PI * 2) * (3 / 9) },
-    { id: 'maya_avatar', name: 'Maya 3D Avatar', category: 'Sales Concierge', color: '#06b6d4', note: 783.99, angle: (Math.PI * 2) * (4 / 9) },
+    { id: 'maya_avatar', name: 'Maya AI Avatar', category: 'Sales Concierge', color: '#06b6d4', note: 783.99, angle: (Math.PI * 2) * (4 / 9) },
     { id: 'agent_studio', name: 'Agent Studio', category: 'Coding Engine', color: '#a855f7', note: 880.00, angle: (Math.PI * 2) * (5 / 9) },
     { id: 'comprehensive_analytics', name: 'Analytics Hub', category: 'BI Intelligence', color: '#3b82f6', note: 987.77, angle: (Math.PI * 2) * (6 / 9) },
     { id: 'mindwave', name: 'MindWave', category: 'Health & Wellness', color: '#2dd4bf', note: 1046.50, angle: (Math.PI * 2) * (7 / 9) },
@@ -715,7 +715,7 @@ export default function WorldPyramid({ position, visible }) {
           anchorY="middle"
           letterSpacing={0.12}
         >
-          DYNAMIC FLEET: 10 ACTIVE VERTICALS • 9-APP MESH ROUTER • MAYA 3D CONCIERGE • WEB • IOS • ANDROID
+          DYNAMIC FLEET: 10 ACTIVE VERTICALS • 9-APP MESH ROUTER • MAYA CONCIERGE • WEB • IOS • ANDROID
         </Text>
 
         <Text

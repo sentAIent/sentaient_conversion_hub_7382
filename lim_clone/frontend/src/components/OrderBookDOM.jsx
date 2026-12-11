@@ -2,10 +2,14 @@ import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
 import { useTradeTicket } from './TradeTicketProvider';
 
-const OrderBookDOM = () => {
+const OrderBookDOM = ({ symbol: propSymbol }) => {
   const { openTicket } = useTradeTicket();
-  const [symbol, setSymbol] = useState('SPY');
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [depthData, setDepthData] = useState(null);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
   const [loading, setLoading] = useState(true);
   const [selectedPrice, setSelectedPrice] = useState(null);
 

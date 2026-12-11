@@ -470,6 +470,7 @@ export function stopAudio(immediate = false) {
         try { if (window.stopStory) window.stopStory(); } catch (e) { }
         try { if (window.stopCustomAudio) window.stopCustomAudio(); } catch (e) { }
         try { if (window.stopAllLoops) window.stopAllLoops(); } catch (e) { }
+        try { if (window.stopVoiceGuide) window.stopVoiceGuide(); } catch (e) { }
         try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
     }
     const hasAudio = state.isPlaying || state.binauralNode || state.oscLeft || (state.activeSoundscapes && Object.keys(state.activeSoundscapes).length > 0) || state.brownNoiseNode || state.pinkNoiseNode || (ambientSynth && ambientSynth.isPlaying);
@@ -1356,24 +1357,9 @@ function startSingleSoundscape(id, vol, tone, speed) {
         return;
     }
 
-    // Lazy initialization of atmos nodes if not already created
-    if (!state.masterAtmosGain) {
-        console.log('[Soundscape] Initializing atmos audio nodes');
-        state.masterAtmosGain = state.audioCtx.createGain();
-
-        // Check if master gain exists, create if not
-        if (!state.masterGain) {
-            state.masterGain = state.audioCtx.createGain();
-            state.masterGain.gain.value = getSafeMasterVolume();
-            state.masterGain.connect(state.audioCtx.destination);
-        }
-
-        // Connect atmos chain
-        state.masterAtmosGain.connect(state.masterGain);
-
-        state.masterAtmosGain.gain.value = getSafeAtmosVolume();
-
-        // Initialize Spatial Engine on the Atmos bus
+    // Lazy initialization of atmos chain through the canonical master chain
+    ensureMasterAudioChain();
+    if (!state.spatialEngine && state.masterAtmosGain) {
         state.spatialEngine = new SpatialEngine(state.audioCtx, state.masterAtmosGain);
         if (state.spatialOrbitActive) state.spatialEngine.setOrbitActive(true);
     }
@@ -1771,13 +1757,12 @@ export function resetAllSoundscapes() {
     });
     state.activeSoundscapes = {};
 
-    // 3. Re-initialize bus for future use
+    // 3. Re-initialize master bus first, then recreate connected masterAtmosGain
     if (state.audioCtx) {
-        state.masterAtmosGain = state.audioCtx.createGain();
-        if (state.masterGain) {
+        ensureMasterAudioChain();
+        if (!state.masterAtmosGain) {
+            state.masterAtmosGain = state.audioCtx.createGain();
             state.masterAtmosGain.connect(state.masterGain);
-        } else {
-            ensureMasterAudioChain();
         }
         state.masterAtmosGain.gain.value = getSafeAtmosVolume();
         if (state.spatialEngine) {

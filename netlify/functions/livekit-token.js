@@ -1,77 +1,66 @@
+const crypto = require('crypto');
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  verifyBearerAuth,
+} = require('./_security');
+
 let AccessToken = null;
 try {
   const mod = 'livekit-server-sdk';
   AccessToken = require(mod).AccessToken;
-} catch (e) {
+} catch {
   AccessToken = null;
 }
 
-exports.handler = async (event, context) => {
-  // Ensure the request is POST or GET, handle CORS if necessary
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-  };
+exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'GET, POST, OPTIONS' });
 
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers, body: '' };
+    return { statusCode: 204, headers, body: '' };
+  }
+
+  const rl = checkRateLimit(`livekit:${getClientIp(event)}`, 20, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ error: 'Rate limit exceeded' }),
+    };
+  }
+
+  const auth = await verifyBearerAuth(event);
+  if (!auth.authenticated || !auth.uid) {
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized access' }) };
   }
 
   try {
-    // 1. Get LiveKit Credentials from Netlify Environment Variables
     const apiKey = process.env.LIVEKIT_API_KEY;
     const apiSecret = process.env.LIVEKIT_API_SECRET;
-
     if (!apiKey || !apiSecret) {
-      return {
-        statusCode: 500,
-        headers,
-        body: JSON.stringify({ error: 'Server misconfigured. Missing LiveKit credentials.' })
-      };
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'LiveKit service is not configured.' }) };
     }
-
-    // 2. Extract user info (if any) or generate a random identity for the game session
-    // In a real app, you would verify the user's session token here.
-    const participantIdentity = `space-commander-${Math.floor(Math.random() * 10000)}`;
-    const participantName = 'Interstellar Player';
-
     if (!AccessToken) {
-      return {
-        statusCode: 501,
-        headers,
-        body: JSON.stringify({ error: 'LiveKit server SDK is not installed on this environment.' })
-      };
+      return { statusCode: 501, headers, body: JSON.stringify({ error: 'LiveKit SDK unavailable.' }) };
     }
 
-    // 3. Create the secure JWT Token
-    // We give the user permission to join the "interstellar-bridge" room
-    // and permission to publish audio (speak) and subscribe (listen).
+    const participantIdentity = `cmd-${auth.uid.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24)}-${crypto.randomUUID().slice(0, 8)}`;
     const at = new AccessToken(apiKey, apiSecret, {
       identity: participantIdentity,
-      name: participantName,
+      name: 'Verified Player',
     });
-    
-    at.addGrant({ 
-        roomJoin: true, 
-        room: 'interstellar-bridge',
-        canPublish: true,
-        canSubscribe: true 
+
+    at.addGrant({
+      roomJoin: true,
+      room: 'interstellar-bridge',
+      canPublish: true,
+      canSubscribe: true,
     });
 
     const token = await at.toJwt();
-
-    // 4. Return the token securely to the frontend
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify({ token })
-    };
-  } catch (error) {
-    console.error('Error generating token:', error);
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ error: 'Failed to generate access token' })
-    };
+    return { statusCode: 200, headers, body: JSON.stringify({ token }) };
+  } catch {
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to generate access token' }) };
   }
 };

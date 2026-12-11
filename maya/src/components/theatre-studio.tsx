@@ -107,7 +107,7 @@ export default function TheatreStudio({
       // Deliver speech
       if (onSpeakLine) {
         try {
-          await onSpeakLine(line.text, speakerCast?.voiceName || 'Algenib', speakerCast?.avatarId || '');
+          await onSpeakLine(line.text, speakerCast?.voiceName || 'Aoede', speakerCast?.avatarId || '');
         } catch (e) {
           console.warn('Theatre speech error:', e);
         }

@@ -38,6 +38,11 @@ import {
   Calendar,
   Activity,
   AlertCircle,
+  Clapperboard,
+  Video,
+  Users,
+  Lock,
+  History,
 } from 'lucide-react';
 import { notify } from '../../utils/notify';
 import {
@@ -46,12 +51,40 @@ import {
   findEcosystemApp,
   orchestrateMultiAppGoal,
 } from '../../services/ecosystemBridge';
-import { usePassport } from '../../context/PassportContext';
+import { usePassport, hasClipStudioAccess } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
 import MayaAvatarStage from './MayaAvatarStage';
+import FourVoiceCouncilStage, {
+  CouncilRosterPicker,
+  COUNCIL_SEATS,
+  loadCouncilAvatars,
+  normalizeCouncilAvatars,
+  parseCouncilSpeechSegments,
+  randomizeCouncilAvatars,
+  saveCouncilAvatars,
+} from './FourVoiceCouncilStage';
 import { MayaMediaControlsBar, MayaMediaControlsDrawer } from './MayaMediaControlsPanel';
 import MayaThemePickerPanel from './MayaThemePickerPanel';
 import MayaPersonalityPanel from './MayaPersonalityPanel';
+import MayaClipStudioModal from './MayaClipStudioModal';
+import {
+  consumeAutopilotPendingClip,
+  peekAutopilotPendingClip,
+} from '../../services/clipStudioLibrary';
+import {
+  CLIP_EMOJI_PALETTE,
+  CONVERSATIONAL_VOICE_STYLE_PROMPT,
+  CompositedClipRecorder,
+  buildSubtitleCuesFromSpeech,
+  createClipProject,
+  exportClipToSocialPlatform,
+  getActiveActionAtTime,
+  insertEmojiOnTimeline,
+  saveClipToInbox,
+  stripScriptActionTags,
+  syncSubtitlesFromScript,
+  triggerBlobDownload,
+} from '../../services/mayaClipStudio';
 import {
   PERSONALITY_CHANGE_EVENT,
   analyzeConversationTurn,
@@ -124,8 +157,32 @@ import {
   executeAdminIntegration,
   loadAdminWorkspaceMode,
 } from '../../services/mayaAdminIntegrations';
+import { sanitizeUrl } from '../../utils/securityGuard';
+import MayaWardrobeCustomizerPanel from './MayaWardrobeCustomizerPanel';
+import MayaContentStudioPanel from './MayaContentStudioPanel';
+import {
+  WIDGET_HISTORY_EVENT,
+  createWidgetAutoTitle,
+  getWidgetConversation,
+  getWidgetConversations,
+  isWidgetConversationHistoryEnabled,
+  saveWidgetConversation,
+  setActiveWidgetConversationId,
+  setWidgetConversationHistoryEnabled,
+} from '../../services/mayaConversationHistory';
+import {
+  CONTENT_STUDIO_STATE_EVENT,
+  catalogConversationsForStudio,
+  evaluateConversationForContent,
+  loadContentStudioState,
+} from '../../services/mayaContentCreationStudio';
+import {
+  loadAvatarCustomizationForId,
+  saveAvatarCustomizationForId,
+} from '../../services/mayaAvatarCustomization';
 
 const FRAMING_ORDER = ['face', 'portrait', 'full'];
+const MODAL_WIDTH_STORAGE_KEY = 'sentaient_maya_modal_width_v1';
 
 export function PassportModal({ isOpen, onClose }) {
   const { passport, signInPassport, signOutPassport, setPassportTier } = usePassport();
@@ -219,8 +276,8 @@ export function PassportModal({ isOpen, onClose }) {
           <div className="text-[10px] font-mono uppercase text-cyan-300">
             Access Mode (Institutional &amp; Admin unlock 14-App Orchestrator)
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {['Explorer', 'Institutional', 'Admin'].map((tierOption) => (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {['Explorer', 'Premium', 'Enterprise', 'Admin'].map((tierOption) => (
               <button
                 key={tierOption}
                 type="button"
@@ -398,8 +455,10 @@ export default function AskMayaConcierge({
   onConsumedAppBriefing = null,
   embedded = false,
   siteConfig = null,
+  parentOrigin = '',
+  channelToken = '',
 }) {
-  const { passport, setPassportTier, isInstitutionalOrAdmin } = usePassport();
+  const { passport, setPassportTier, isInstitutionalOrAdmin, canUseClipStudio } = usePassport();
 
   // Resolved site & feature capability flags (sentAIent default vs. live admin override vs. external client embed)
   const [storedSiteConfig, setStoredSiteConfig] = useState(() => loadSentaientSiteConfig());
@@ -440,10 +499,16 @@ export default function AskMayaConcierge({
   const [avatarUrl, setAvatarUrl] = useState(() =>
     siteConfig?.avatarUrl ? effectiveConfig.avatarUrl : loadSelectedAvatar()
   );
+  const [avatarCustomization, setAvatarCustomization] = useState(() => {
+    const initialUrl = siteConfig?.avatarUrl ? effectiveConfig.avatarUrl : loadSelectedAvatar();
+    const initialPreset = getMayaAvatarPreset(initialUrl);
+    return loadAvatarCustomizationForId(initialUrl, initialPreset?.defaultCustomization);
+  });
+  const [rosterGalleryTab, setRosterGalleryTab] = useState('lifestyle');
   const [avatarRenderMode, setAvatarRenderMode] = useState('3d');
   const [liveAvatarCfg, setLiveAvatarCfg] = useState(() => loadWebsiteLiveAvatarConfig());
   const [liveSession, setLiveSession] = useState(null);
-  const [framing, setFraming] = useState('face'); // 'face' | 'portrait' | 'full'
+  const [framing, setFraming] = useState(() => effectiveConfig.framing || 'face'); // 'face' | 'portrait' | 'full'
   const [personaId, setPersonaId] = useState(() =>
     features.languageLearning || !siteConfig?.specializedRole ? 'maya' : 'maya'
   );
@@ -452,14 +517,21 @@ export default function AskMayaConcierge({
       ? 'language_tutor'
       : 'concierge'
   );
+  const [councilAvatars, setCouncilAvatars] = useState(() =>
+    Array.isArray(siteConfig?.councilAvatars) && siteConfig.councilAvatars.length === 4
+      ? normalizeCouncilAvatars(siteConfig.councilAvatars)
+      : loadCouncilAvatars()
+  );
+  const [activeCouncilSeat, setActiveCouncilSeat] = useState(0);
+  const [showCouncilPicker, setShowCouncilPicker] = useState(false);
   const [responseStyle, setResponseStyle] = useState('balanced');
   const [voiceName, setVoiceName] = useState(() => {
-    const p = siteConfig?.avatarUrl ? getMayaAvatarPreset(effectiveConfig.avatarUrl) : null;
+    const p = getMayaAvatarPreset(avatarUrl);
     return p?.defaultVoice || 'Aoede';
   });
   const [language, setLanguage] = useState(() => effectiveConfig.language || 'en-US');
   const [cefrLevel, setCefrLevel] = useState('B1');
-  const [allowBrowserFallback, setAllowBrowserFallback] = useState(false);
+  const [allowBrowserFallback, setAllowBrowserFallback] = useState(true);
   const [modality, setModality] = useState(() => loadModalitySettings());
   const { voicePaused, textPaused, textFeedHidden, textScrollPaused, autoPauseOnHidden } = modality;
   const [theme, setTheme] = useState(() => {
@@ -471,22 +543,41 @@ export default function AskMayaConcierge({
   });
   const [expanded, setExpanded] = useState(embedded);
 
-  // Guard runtime state if feature flags turn off language learning, voice, vision, or memory
+  // Guard runtime state if feature flags turn off language learning or 4-voice council
   useEffect(() => {
     if (!features.languageLearning) {
       if (workflowMode === 'language_tutor') setWorkflowMode('concierge');
       if (personaId === 'language_tutor') setPersonaId('maya');
     }
-  }, [features.languageLearning, workflowMode, personaId]);
+    if (features.fourVoiceCouncil === false && workflowMode === 'council') {
+      setWorkflowMode('concierge');
+    }
+  }, [features.languageLearning, features.fourVoiceCouncil, workflowMode, personaId]);
 
   useEffect(() => {
     if (siteConfig?.avatarUrl) {
       setAvatarUrl(effectiveConfig.avatarUrl);
+      const p = getMayaAvatarPreset(effectiveConfig.avatarUrl);
+      if (p?.defaultVoice) setVoiceName(p.defaultVoice);
+    }
+    if (siteConfig?.framing) {
+      setFraming(effectiveConfig.framing);
+    }
+    if (Array.isArray(siteConfig?.councilAvatars) && siteConfig.councilAvatars.length === 4) {
+      setCouncilAvatars(normalizeCouncilAvatars(siteConfig.councilAvatars));
     }
     if (siteConfig?.brandPrimaryColor) {
       setTheme((prev) => ({ ...prev, primary: effectiveConfig.brandPrimaryColor }));
     }
-  }, [siteConfig?.avatarUrl, siteConfig?.brandPrimaryColor, effectiveConfig.avatarUrl, effectiveConfig.brandPrimaryColor]);
+  }, [
+    siteConfig?.avatarUrl,
+    siteConfig?.framing,
+    siteConfig?.councilAvatars,
+    siteConfig?.brandPrimaryColor,
+    effectiveConfig.avatarUrl,
+    effectiveConfig.framing,
+    effectiveConfig.brandPrimaryColor,
+  ]);
 
   // Audio & Text compute/playback pause runtime states
   const [audioPlaybackPaused, setAudioPlaybackPaused] = useState(false);
@@ -497,11 +588,34 @@ export default function AskMayaConcierge({
 
   // Side/Top Management Drawer ('none' | 'media' | 'theme' | 'settings' | 'memories' | 'kb' | 'pronunciation')
   const [activePanel, setActivePanel] = useState('none');
-  const layout = useAdaptiveMayaLayout({ expanded, hasActivePanel: activePanel !== 'none' });
+  const [customModalWidth, setCustomModalWidth] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = Number(window.localStorage.getItem(MODAL_WIDTH_STORAGE_KEY));
+      return Number.isFinite(saved) && saved >= 320 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [customStageWidth, setCustomStageWidth] = useState(null);
+  const [isResizing, setIsResizing] = useState(false);
+  const resizeCleanupRef = useRef(null);
+  const layout = useAdaptiveMayaLayout({
+    expanded,
+    hasActivePanel: activePanel !== 'none',
+    customModalWidth,
+    customStageWidth,
+  });
 
   // Memory State
   const [memories, setMemories] = useState(() => loadMayaMemories());
   const [newMemoryText, setNewMemoryText] = useState('');
+
+  // Conversation History & Content Creation Studio State
+  const [activeWidgetConvId, setActiveWidgetConvId] = useState(() => `wconv_${Date.now()}`);
+  const [historyEnabled, setHistoryEnabled] = useState(() => isWidgetConversationHistoryEnabled());
+  const [promisingContentCount, setPromisingContentCount] = useState(0);
+  const notifiedWidgetConvsRef = useRef(new Set());
 
   // Personality Evaluation State
   const [personalityState, setPersonalityState] = useState(() => loadPersonalityEvaluation());
@@ -547,6 +661,33 @@ export default function AskMayaConcierge({
   const [duplexActive, setDuplexActive] = useState(false);
   const [visionActive, setVisionActive] = useState(false);
 
+  // Avatar Clip Studio & CapCut-style Timeline State
+  const stageContainerRef = useRef(null);
+  const compositedRecorderRef = useRef(null);
+  const speakTurnNonceRef = useRef(0);
+  const [isRecordingClip, setIsRecordingClip] = useState(false);
+  const [recordingElapsedSec, setRecordingElapsedSec] = useState(0);
+  const [showClipStudioModal, setShowClipStudioModal] = useState(false);
+  const [showRecordModeMenu, setShowRecordModeMenu] = useState(false);
+  const [capturedClipBanner, setCapturedClipBanner] = useState(false);
+  const recordingOriginRef = useRef('live-stage');
+  const [clipRawVideoUrl, setClipRawVideoUrl] = useState(null);
+  const [clipRawVideoBlob, setClipRawVideoBlob] = useState(null);
+  const [activeLiveSubtitle, setActiveLiveSubtitle] = useState('');
+  const [liveFloatingEmojis, setLiveFloatingEmojis] = useState([]);
+  const [clipProject, setClipProject] = useState(() =>
+    createClipProject({
+      avatarUrl: loadSelectedAvatar() || '/avatars/vrm1-sample.vrm',
+      avatarName: 'Maya',
+      voiceName: 'Aoede',
+    })
+  );
+  const clipProjectRef = useRef(clipProject);
+  const updateClipProject = (next) => {
+    clipProjectRef.current = next;
+    setClipProject(next);
+  };
+
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const kbFileInputRef = useRef(null);
@@ -582,6 +723,87 @@ export default function AskMayaConcierge({
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [autoPauseOnHidden, isSpeaking, audioPlaybackPaused]);
+
+  useEffect(() => {
+    const syncStudioCount = (currentConvRecord = null) => {
+      const stored = getWidgetConversations().map((c) => ({
+        ...c,
+        messages: (c.messages || []).map((m) => ({
+          role: m.role === 'user' ? 'user' : 'assistant',
+          content: String(m.text || m.content || ''),
+          timestamp: m.timestamp,
+        })),
+      }));
+      if (
+        currentConvRecord &&
+        currentConvRecord.messages?.length &&
+        !stored.some((c) => c.id === currentConvRecord.id)
+      ) {
+        stored.unshift(currentConvRecord);
+      }
+      const catalog = catalogConversationsForStudio(stored, loadContentStudioState());
+      setPromisingContentCount(catalog.unreadCount);
+    };
+
+    const hasUserTurn = messages.some((m) => m.role === 'user');
+    const canonMsgs = messages.map((m) => ({
+      role: m.role === 'user' ? 'user' : 'assistant',
+      content: String(m.text || ''),
+      timestamp: m.timestamp || new Date().toISOString(),
+    }));
+    const existing = getWidgetConversation(activeWidgetConvId);
+    const activePreset = getMayaAvatarPreset(avatarUrl);
+    const convRecord = {
+      id: activeWidgetConvId,
+      title:
+        existing?.title && existing.title !== 'New Conversation'
+          ? existing.title
+          : createWidgetAutoTitle(messages.find((m) => m.role === 'user')?.text || 'Concierge Session'),
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya AI',
+      avatarUrl,
+      messages: canonMsgs,
+    };
+
+    if (hasUserTurn && features.conversationHistory !== false && historyEnabled) {
+      saveWidgetConversation(convRecord);
+      setActiveWidgetConversationId(activeWidgetConvId);
+    }
+
+    syncStudioCount(hasUserTurn ? convRecord : null);
+
+    const lastMsg = messages[messages.length - 1];
+    if (hasUserTurn && lastMsg && lastMsg.role !== 'user') {
+      const review = evaluateConversationForContent(convRecord);
+      if (review.isPromising && !notifiedWidgetConvsRef.current.has(convRecord.id)) {
+        notifiedWidgetConvsRef.current.add(convRecord.id);
+        notify({ message: `🌟 Promising Content Flagged (${review.overallScore}/100) — open Studio to publish!`, tone: 'info' });
+      }
+    }
+
+    if (typeof window === 'undefined') return undefined;
+    const onStudioUpdate = () => syncStudioCount(hasUserTurn ? convRecord : null);
+    const onHistoryPref = () => setHistoryEnabled(isWidgetConversationHistoryEnabled());
+    window.addEventListener(CONTENT_STUDIO_STATE_EVENT, onStudioUpdate);
+    window.addEventListener(WIDGET_HISTORY_EVENT, onHistoryPref);
+    return () => {
+      window.removeEventListener(CONTENT_STUDIO_STATE_EVENT, onStudioUpdate);
+      window.removeEventListener(WIDGET_HISTORY_EVENT, onHistoryPref);
+    };
+  }, [messages, activeWidgetConvId, historyEnabled, features.conversationHistory, avatarUrl]);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autopilotClip') === '1' && peekAutopilotPendingClip()) {
+      const staged = consumeAutopilotPendingClip();
+      if (staged?.project) {
+        updateClipProject(createClipProject(staged.project));
+        setShowClipStudioModal(true);
+      }
+    }
+  }, [isOpen]);
 
   const stopAllHardware = ({ keepVoice = false } = {}) => {
     if (activeTurnAbortRef.current) {
@@ -708,7 +930,136 @@ export default function AskMayaConcierge({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isRecordingClip) return undefined;
+    const id = window.setInterval(() => {
+      if (compositedRecorderRef.current) {
+        setRecordingElapsedSec(compositedRecorderRef.current.getElapsedSec());
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [isRecordingClip]);
+
+  useEffect(() => {
+    if (!embedded || typeof window === 'undefined' || !window.parent || window.parent === window) {
+      return;
+    }
+    const expandedFrame = workflowMode === 'council' || showClipStudioModal;
+    let targetOrigin = '';
+    const refCandidate = parentOrigin || document.referrer || '';
+    if (refCandidate && /^https?:\/\//i.test(refCandidate)) {
+      try {
+        targetOrigin = new URL(refCandidate).origin;
+      } catch {}
+    }
+    if (targetOrigin) {
+      window.parent.postMessage({ type: 'maya:resize', expanded: expandedFrame, channelToken }, targetOrigin);
+    }
+  }, [embedded, workflowMode, showClipStudioModal, parentOrigin, channelToken]);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
+
   if (!isOpen) return null;
+
+  const resetHorizontalResize = () => {
+    resizeCleanupRef.current?.();
+    setCustomModalWidth(null);
+    setCustomStageWidth(null);
+    setIsResizing(false);
+    try {
+      window.localStorage.removeItem(MODAL_WIDTH_STORAGE_KEY);
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const startModalHorizontalResize = (e) => {
+    if (embedded) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resizeCleanupRef.current?.();
+
+    const startX = e.clientX;
+    const startModalW = layout.modalWidth;
+    const startStageW = layout.stageWidth;
+    const isSplit = layout.useSplitLayout;
+    const minW = layout.minModalWidth || 340;
+    const maxW = layout.availW || window.innerWidth;
+    let latestModalW = startModalW;
+
+    setIsResizing(true);
+
+    const onMove = (ev) => {
+      const dx = startX - ev.clientX;
+      const nextModalW = Math.max(minW, Math.min(maxW, Math.round(startModalW + dx)));
+      latestModalW = nextModalW;
+      setCustomModalWidth(nextModalW);
+      if (isSplit) {
+        const maxStageW = Math.max(240, nextModalW - 280);
+        const nextStageW = Math.max(220, Math.min(maxStageW, startStageW + (nextModalW - startModalW)));
+        setCustomStageWidth(nextStageW);
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      resizeCleanupRef.current = null;
+      setIsResizing(false);
+    };
+
+    const onUp = () => {
+      cleanup();
+      try {
+        window.localStorage.setItem(MODAL_WIDTH_STORAGE_KEY, String(latestModalW));
+      } catch {
+        // ignore storage error
+      }
+    };
+
+    resizeCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const startStageSplitterResize = (e) => {
+    if (!layout.useSplitLayout) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resizeCleanupRef.current?.();
+
+    const startX = e.clientX;
+    const startStageW = layout.stageWidth;
+    const maxStageW = Math.max(240, layout.modalWidth - 280);
+    setIsResizing(true);
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const nextStageW = Math.max(220, Math.min(maxStageW, Math.round(startStageW + dx)));
+      setCustomStageWidth(nextStageW);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      resizeCleanupRef.current = null;
+      setIsResizing(false);
+    };
+
+    const onUp = () => cleanup();
+
+    resizeCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   const togglePanel = (name) => {
     setActivePanel((prev) => (prev === name ? 'none' : name));
@@ -718,6 +1069,46 @@ export default function AskMayaConcierge({
     saveSelectedAvatar(id);
     setAvatarUrl(id);
     const preset = getMayaAvatarPreset(id);
+    setAvatarCustomization(loadAvatarCustomizationForId(id, preset?.defaultCustomization));
+    if (preset?.defaultVoice) {
+      setVoiceName(preset.defaultVoice);
+    }
+  };
+
+  const handleSelectCouncilSeat = (seatIdx) => {
+    setActiveCouncilSeat(seatIdx);
+    const seatAvatarId = councilAvatars[seatIdx];
+    const preset = getMayaAvatarPreset(seatAvatarId);
+    if (preset?.defaultVoice) {
+      setVoiceName(preset.defaultVoice);
+    }
+  };
+
+  const handleChangeCouncilAvatar = (seatIdx, nextAvatarId) => {
+    const nextList = councilAvatars.map((id, i) => (i === seatIdx ? nextAvatarId : id));
+    const saved = saveCouncilAvatars(nextList);
+    setCouncilAvatars(saved);
+    if (seatIdx === activeCouncilSeat) {
+      const preset = getMayaAvatarPreset(saved[seatIdx]);
+      if (preset?.defaultVoice) {
+        setVoiceName(preset.defaultVoice);
+      }
+    }
+  };
+
+  const handleRandomizeCouncil = () => {
+    const saved = saveCouncilAvatars(randomizeCouncilAvatars());
+    setCouncilAvatars(saved);
+    const preset = getMayaAvatarPreset(saved[activeCouncilSeat]);
+    if (preset?.defaultVoice) {
+      setVoiceName(preset.defaultVoice);
+    }
+  };
+
+  const handleResetCouncil = () => {
+    const saved = saveCouncilAvatars(COUNCIL_SEATS.map((s) => s.defaultAvatarId));
+    setCouncilAvatars(saved);
+    const preset = getMayaAvatarPreset(saved[activeCouncilSeat]);
     if (preset?.defaultVoice) {
       setVoiceName(preset.defaultVoice);
     }
@@ -767,6 +1158,7 @@ export default function AskMayaConcierge({
   };
 
   const handleStopAudioNow = () => {
+    speakTurnNonceRef.current += 1;
     sharedMayaVoicePlayer.stop();
     setIsSpeaking(false);
     setAudioPlaybackPaused(false);
@@ -790,6 +1182,7 @@ export default function AskMayaConcierge({
     const nextPaused = !voicePaused;
     updateModality({ voicePaused: nextPaused });
     if (nextPaused) {
+      speakTurnNonceRef.current += 1;
       sharedMayaVoicePlayer.stop();
       setIsSpeaking(false);
       setAudioPlaybackPaused(false);
@@ -859,18 +1252,293 @@ export default function AskMayaConcierge({
     }
   };
 
-  const speakText = async (textToSpeak, forceSpeak = false) => {
-    if (!textToSpeak || !features.voice) return;
-    if (voicePaused && !forceSpeak) {
-      setTtsCallsSaved((n) => n + 1);
-      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+  const handleStampClipEmoji = (item) => {
+    if (!compositedRecorderRef.current) return;
+    const tSec = compositedRecorderRef.current.getElapsedSec();
+    const prev = clipProjectRef.current;
+    const expanded = {
+      ...prev,
+      durationSec: Math.max(prev.durationSec, tSec + 1.8),
+    };
+    const updated = insertEmojiOnTimeline(expanded, {
+      emoji: item.emoji,
+      label: item.label,
+      expressionId: item.expressionId,
+      startSec: tSec,
+      durationSec: 1.6,
+      source: 'live-click',
+    });
+    updateClipProject(updated);
+    const newest = updated.emojis[updated.emojis.length - 1];
+    if (newest) {
+      const pop = { id: newest.id, emoji: newest.emoji, xPct: newest.xPct, yPct: newest.yPct };
+      setLiveFloatingEmojis((list) => [...list, pop]);
+      window.setTimeout(() => {
+        setLiveFloatingEmojis((list) => list.filter((p) => p.id !== pop.id));
+      }, 1600);
+    }
+  };
+
+  const hasClipAccess =
+    !isExternalClient && (Boolean(canUseClipStudio) || hasClipStudioAccess(passport));
+
+  const requireClipStudioAccess = () => {
+    if (hasClipAccess) return true;
+    setShowRecordModeMenu(false);
+    notify({
+      title: 'Maya Premium & Enterprise Only',
+      message: 'Clip Studio creation and export require a Premium, Enterprise, or sentAIent Admin account.',
+      type: 'warning',
+    });
+    setShowClipStudioModal(true);
+    return false;
+  };
+
+  const handleToggleRecordClip = async (opts = {}) => {
+    const hasActiveRecorder = Boolean(compositedRecorderRef.current);
+    const shouldStop =
+      opts?.action === 'stop'
+        ? true
+        : opts?.action === 'start'
+        ? false
+        : hasActiveRecorder;
+
+    if (!shouldStop && !requireClipStudioAccess()) return;
+
+    if (shouldStop) {
+      if (!compositedRecorderRef.current) {
+        setIsRecordingClip(false);
+        setShowRecordModeMenu(false);
+        setRecordingElapsedSec(0);
+        return;
+      }
+      const { blob, durationSec } = await compositedRecorderRef.current.stop();
+      compositedRecorderRef.current = null;
+      setIsRecordingClip(false);
+      setShowRecordModeMenu(false);
+      setRecordingElapsedSec(0);
+      setActiveLiveSubtitle('');
+      if (clipRawVideoUrl) URL.revokeObjectURL(clipRawVideoUrl);
+      const url = URL.createObjectURL(blob);
+      setClipRawVideoBlob(blob);
+      setClipRawVideoUrl(url);
+      let finalProj = createClipProject({
+        ...clipProjectRef.current,
+        durationSec: Math.max(durationSec, clipProjectRef.current.durationSec),
+        trimEndSec: Math.max(durationSec, clipProjectRef.current.durationSec),
+      });
+      if (finalProj.subtitles.length === 0 && finalProj.script) {
+        finalProj = syncSubtitlesFromScript(finalProj, finalProj.script);
+      }
+      updateClipProject(finalProj);
+      saveClipToInbox(finalProj);
+      if (recordingOriginRef.current === 'clip-studio') {
+        setCapturedClipBanner(false);
+        setShowClipStudioModal(true);
+        notify('Studio recording ready — edit timeline tracks, trim, or export!', 'success');
+      } else {
+        setCapturedClipBanner(true);
+        notify('Live clip saved — click Edit in Clip Studio or Download anytime.', 'success');
+      }
       return;
     }
+
+    if (compositedRecorderRef.current) return;
+    const canvas = stageContainerRef.current?.querySelector('canvas');
+    if (!canvas) {
+      notify('Wait for the 3D avatar stage to finish loading before recording.', 'warning');
+      return;
+    }
+
+    const origin = opts?.origin || 'live-stage';
+    recordingOriginRef.current = origin;
+    setShowRecordModeMenu(false);
+    setCapturedClipBanner(false);
+    if (origin === 'clip-studio') {
+      setShowClipStudioModal(false);
+    }
+
+    const activePreset = getMayaAvatarPreset(
+      workflowMode === 'council' ? councilAvatars[activeCouncilSeat] || avatarUrl : avatarUrl
+    );
+    const resolvedVoice =
+      activePreset?.gender && activePreset.gender !== 'neutral'
+        ? (MAYA_VOICES.find((v) => v.id === voiceName && v.gender === activePreset.gender)?.id ||
+          activePreset.defaultVoice ||
+          voiceName)
+        : voiceName;
+    const { id: _prevId, createdAt: _prevCreated, ...restPrev } = clipProjectRef.current;
+    const freshProj = opts?.preserveChoreography
+      ? createClipProject({
+          ...restPrev,
+          title: restPrev.title || `${activePreset?.name?.split('—')[0]?.trim() || 'Maya'} Clip`,
+          senderName: restPrev.senderName || passport?.name || 'sentAIent Visitor',
+          avatarUrl,
+          avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya',
+          voiceName: resolvedVoice,
+          subtitles: [],
+          audioSegments: [],
+        })
+      : createClipProject({
+          title: `${activePreset?.name?.split('—')[0]?.trim() || 'Maya'} Clip`,
+          senderName: passport?.name || 'sentAIent Visitor',
+          avatarUrl,
+          avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya',
+          voiceName: resolvedVoice,
+          durationSec: 6,
+        });
+    updateClipProject(freshProj);
+
+    try {
+      const recorder = new CompositedClipRecorder(
+        canvas,
+        () => clipProjectRef.current,
+        sharedMayaVoicePlayer.getRecordingAudioStream(),
+        { burnOverlaysDuringCapture: origin !== 'clip-studio' }
+      );
+      recorder.start();
+      compositedRecorderRef.current = recorder;
+      setIsRecordingClip(true);
+      setRecordingElapsedSec(0);
+      notify('Recording avatar + choreography + subtitles!', 'info');
+    } catch (err) {
+      compositedRecorderRef.current = null;
+      setIsRecordingClip(false);
+      if (origin === 'clip-studio') {
+        setShowClipStudioModal(true);
+      }
+      notify(err?.message || 'Unable to start video capture on this browser.', 'warning');
+    }
+  };
+
+  const handleSpeakScriptAndRecord = async (scriptText, scheduledActions, opts = {}) => {
+    if (!requireClipStudioAccess()) return;
+    const clean = stripScriptActionTags(String(scriptText || '').trim());
+    if (!clean) return;
+    const actionsList = Array.isArray(scheduledActions)
+      ? scheduledActions
+      : clipProjectRef.current.actions || [];
+    updateClipProject(
+      createClipProject({
+        ...clipProjectRef.current,
+        script: scriptText,
+        actions: actionsList,
+      })
+    );
+    setShowClipStudioModal(false);
+
+    let actionTimer = null;
+    let didStartRecording = false;
+    const startRecordingAndChoreography = async () => {
+      if (didStartRecording) return;
+      didStartRecording = true;
+      if (!compositedRecorderRef.current) {
+        await handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' });
+      }
+      let lastCueKey = '';
+      actionTimer = window.setInterval(() => {
+        if (!compositedRecorderRef.current) return;
+        const elapsed = compositedRecorderRef.current.getElapsedSec();
+        const activeCue = getActiveActionAtTime(clipProjectRef.current.actions || actionsList, elapsed);
+        const cueKey = activeCue ? `${activeCue.id}:${activeCue.expression}:${activeCue.movement}` : 'idle';
+        if (cueKey !== lastCueKey) {
+          lastCueKey = cueKey;
+          setEmotion(activeCue?.expression || 'neutral');
+          setGesture(activeCue?.movement || 'idle');
+        }
+      }, 60);
+    };
+
+    try {
+      if (opts?.instantVoice) {
+        await startRecordingAndChoreography();
+      }
+      await speakText(clean, true, {
+        fastStart: true,
+        preferInstantVoice: Boolean(opts?.instantVoice),
+        voiceStylePromptOverride: CONVERSATIONAL_VOICE_STYLE_PROMPT,
+        onPlaybackStart: startRecordingAndChoreography,
+      });
+      if (compositedRecorderRef.current) {
+        await new Promise((r) => setTimeout(r, 250));
+        await handleToggleRecordClip({ action: 'stop', preserveChoreography: true, origin: 'clip-studio' });
+      } else {
+        setShowClipStudioModal(true);
+      }
+    } finally {
+      if (actionTimer) window.clearInterval(actionTimer);
+      setEmotion('neutral');
+      setGesture('idle');
+    }
+  };
+
+  const handleOpenClipStudio = () => {
+    setShowRecordModeMenu(false);
+    if (!hasClipAccess) {
+      setShowClipStudioModal(true);
+      return;
+    }
+    setCapturedClipBanner(false);
+    if (!isRecordingClip && clipProject.subtitles.length === 0) {
+      const activePreset = getMayaAvatarPreset(
+      workflowMode === 'council' ? councilAvatars[activeCouncilSeat] || avatarUrl : avatarUrl
+    );
+      const lastAi = [...messages].reverse().find((m) => m.role === 'maya')?.text || '';
+      const cues = lastAi ? buildSubtitleCuesFromSpeech(lastAi, 0, Math.max(4, lastAi.length / 14.5)) : [];
+      updateClipProject(
+        createClipProject({
+          ...clipProject,
+          avatarUrl,
+          avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya',
+          voiceName,
+          subtitles: cues,
+          durationSec: cues.length ? Math.max(4, cues[cues.length - 1].endSec + 0.5) : 6,
+        })
+      );
+    }
+    setShowClipStudioModal(true);
+  };
+
+  const speakSingleTurn = async (
+    textToSpeak,
+    presetOverride = null,
+    forceSpeak = false,
+    turnNonce = null,
+    speechOpts = {}
+  ) => {
+    if (!textToSpeak || !features.voice) return { voiceSource: 'skipped' };
+    if (turnNonce !== null && turnNonce !== speakTurnNonceRef.current) {
+      return { voiceSource: 'cancelled' };
+    }
+    const activePreset =
+      presetOverride ||
+      getMayaAvatarPreset(
+        workflowMode === 'council' ? councilAvatars[activeCouncilSeat] || avatarUrl : avatarUrl
+      );
+    const candidateVoice = presetOverride?.defaultVoice || voiceName;
+    const resolvedVoice =
+      activePreset?.gender && activePreset.gender !== 'neutral'
+        ? (MAYA_VOICES.find((v) => v.id === candidateVoice && v.gender === activePreset.gender)?.id ||
+          activePreset.defaultVoice ||
+          candidateVoice)
+        : candidateVoice;
+    if (resolvedVoice && resolvedVoice !== voiceName) {
+      setVoiceName(resolvedVoice);
+    }
+    const mergedStylePrompt = [activePreset?.voiceStylePrompt || '', speechOpts?.voiceStylePromptOverride || '']
+      .filter(Boolean)
+      .join(' ');
     const res = await sharedMayaVoicePlayer.speak(textToSpeak, {
-      voiceName,
+      voiceName: resolvedVoice,
+      voiceStylePrompt: mergedStylePrompt,
+      gender: activePreset?.gender || 'female',
+      lang: language || 'en-US',
       pronunciations,
-      allowBrowserFallback,
+      knowledgeBase,
+      allowBrowserFallback: allowBrowserFallback || Boolean(speechOpts?.fastStart),
       forceStudio: forceSpeak,
+      fastStart: Boolean(speechOpts?.fastStart),
+      preferInstantVoice: Boolean(speechOpts?.preferInstantVoice),
       onStatus: (st) => {
         if (st === 'synthesizing') {
           setIsSynthesizingVoice(true);
@@ -878,35 +1546,95 @@ export default function AskMayaConcierge({
         }
       },
       onAnalyser: (an) => setAudioAnalyser(an),
-      onStart: ({ voiceSource, analyser }) => {
+      onStart: async ({ voiceSource, analyser, quotaExceeded }) => {
+        if (speechOpts?.onPlaybackStart) {
+          await speechOpts.onPlaybackStart();
+        }
         setIsSynthesizingVoice(false);
         setAudioPlaybackPaused(false);
         setIsSpeaking(true);
         if (analyser) setAudioAnalyser(analyser);
         setVoiceBadge(
-          voiceSource === 'gemini' ? `GEMINI TTS (${voiceName.toUpperCase()})` : 'BROWSER FALLBACK'
+          voiceSource === 'gemini'
+            ? `GEMINI TTS (${resolvedVoice.toUpperCase()})`
+            : quotaExceeded
+            ? 'BROWSER VOICE (GEMINI QUOTA)'
+            : 'BROWSER VOICE'
         );
+        if (compositedRecorderRef.current) {
+          const recStart = compositedRecorderRef.current.getElapsedSec();
+          const clean = String(textToSpeak || '').replace(/[*_#>~`]/g, '').trim();
+          const estDur = Math.max(1.2, clean.length / 14.5);
+          const cues = buildSubtitleCuesFromSpeech(clean, recStart, recStart + estDur);
+          const nextDur = Math.max(clipProjectRef.current.durationSec, recStart + estDur + 0.3);
+          const prev = clipProjectRef.current;
+          updateClipProject({
+            ...prev,
+            durationSec: nextDur,
+            trimStartSec: 0,
+            trimEndSec: nextDur,
+            subtitles: [...prev.subtitles, ...cues],
+            audioSegments: [
+              ...prev.audioSegments,
+              {
+                id: `aud_${Date.now().toString(36)}`,
+                label: activePreset?.name || prev.avatarName,
+                startSec: recStart,
+                endSec: Math.round((recStart + estDur) * 100) / 100,
+                text: clean,
+              },
+            ],
+          });
+          setActiveLiveSubtitle(clean);
+        }
       },
       onError: () => {
         setIsSynthesizingVoice(false);
         setAudioPlaybackPaused(false);
         setIsSpeaking(false);
+        setActiveLiveSubtitle('');
         setVoiceBadge('VOICE BUSY • RETRY');
       },
       onEnd: () => {
         setIsSynthesizingVoice(false);
         setAudioPlaybackPaused(false);
         setIsSpeaking(false);
+        setActiveLiveSubtitle('');
       },
     });
     if (res?.voiceSource === 'browser') {
-      setVoiceBadge('BROWSER FALLBACK');
+      setVoiceBadge(res?.quotaExceeded ? 'BROWSER VOICE (GEMINI QUOTA)' : 'BROWSER VOICE');
     } else if (res?.voiceSource === 'unavailable') {
       setIsSynthesizingVoice(false);
       setAudioPlaybackPaused(false);
       setIsSpeaking(false);
-      setVoiceBadge('VOICE BUSY • RETRY');
+      setVoiceBadge(res?.quotaExceeded ? 'GEMINI QUOTA EXCEEDED' : 'VOICE BUSY • RETRY');
     }
+    return res;
+  };
+
+  const speakText = async (textToSpeak, forceSpeak = false, speechOpts = {}) => {
+    if (!textToSpeak || !features.voice) return;
+    if (voicePaused && !forceSpeak) {
+      setTtsCallsSaved((n) => n + 1);
+      setVoiceBadge('AUDIO PAUSED • TEXT ONLY');
+      return;
+    }
+    const turnNonce = ++speakTurnNonceRef.current;
+    if (workflowMode === 'council') {
+      const segments = parseCouncilSpeechSegments(textToSpeak);
+      if (segments.length >= 2) {
+        for (const seg of segments) {
+          if (turnNonce !== speakTurnNonceRef.current) break;
+          setActiveCouncilSeat(seg.seatIdx);
+          const seatPreset = getMayaAvatarPreset(councilAvatars[seg.seatIdx] || avatarUrl);
+          const res = await speakSingleTurn(seg.text, seatPreset, forceSpeak, turnNonce, speechOpts);
+          if (res?.voiceSource === 'cancelled') break;
+        }
+        return;
+      }
+    }
+    await speakSingleTurn(textToSpeak, null, forceSpeak, turnNonce, speechOpts);
   };
 
   const handleExplainApp = (appId) => {
@@ -1511,9 +2239,14 @@ export default function AskMayaConcierge({
     setFraming((prev) => FRAMING_ORDER[(FRAMING_ORDER.indexOf(prev) + 1) % FRAMING_ORDER.length]);
   };
 
-  const visibleWorkflows = MAYA_WORKFLOWS.filter(
-    (wf) => features.languageLearning || wf.id !== 'language_tutor'
-  );
+  const visibleWorkflows = MAYA_WORKFLOWS.filter((wf) => {
+    if (!features.languageLearning && wf.id === 'language_tutor') return false;
+    if (features.fourVoiceCouncil === false && wf.id === 'council') return false;
+    if (!features.workflows) {
+      return features.fourVoiceCouncil && (wf.id === 'concierge' || wf.id === 'council');
+    }
+    return true;
+  });
   const visiblePersonas = MAYA_PERSONAS.filter(
     (p) => features.languageLearning || p.id !== 'language_tutor'
   );
@@ -1538,7 +2271,13 @@ export default function AskMayaConcierge({
   const handleCloseWidget = () => {
     onClose?.();
     if (embedded && typeof window !== 'undefined' && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'maya:close' }, '*');
+      const refCandidate = parentOrigin || document.referrer || '';
+      if (refCandidate && /^https?:\/\//i.test(refCandidate)) {
+        try {
+          const targetOrigin = new URL(refCandidate).origin;
+          window.parent.postMessage({ type: 'maya:close', channelToken }, targetOrigin);
+        } catch {}
+      }
     }
   };
 
@@ -1569,8 +2308,29 @@ export default function AskMayaConcierge({
           borderColor: hexToRgba(theme.primary, 0.45),
           color: isLightTheme ? '#0f172a' : '#ffffff',
         }}
-        className={`flex flex-col ${embedded ? 'rounded-xl' : 'rounded-2xl'} border shadow-2xl overflow-hidden transition-[width,height] duration-150`}
+        className={`relative flex flex-col ${embedded ? 'rounded-xl' : 'rounded-2xl'} border shadow-2xl overflow-hidden ${
+          isResizing ? 'select-none transition-none' : 'transition-[width,height] duration-150'
+        }`}
       >
+        {!embedded && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Drag horizontally to widen avatar and chat window"
+            title="Drag horizontally to widen avatar & chat (double-click to reset)"
+            onPointerDown={startModalHorizontalResize}
+            onDoubleClick={resetHorizontalResize}
+            className="hidden sm:flex items-center justify-center absolute top-0 bottom-0 left-0 w-2.5 z-30 cursor-ew-resize group touch-none hover:bg-cyan-400/10 transition-colors"
+          >
+            <div
+              className={`w-1 rounded-full transition-all ${
+                isResizing
+                  ? 'h-24 bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.8)]'
+                  : 'h-12 bg-white/25 group-hover:h-20 group-hover:bg-cyan-400'
+              }`}
+            />
+          </div>
+        )}
         {/* Top Bar */}
         <div
           style={{
@@ -1599,9 +2359,9 @@ export default function AskMayaConcierge({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {isExternalClient && features.leadCapture && effectiveConfig.calendlyUrl && (
+            {isExternalClient && features.leadCapture && sanitizeUrl(effectiveConfig.calendlyUrl, { allowRelative: false, allowHttpLocalhost: false }) && (
               <a
-                href={effectiveConfig.calendlyUrl}
+                href={sanitizeUrl(effectiveConfig.calendlyUrl, { allowRelative: false, allowHttpLocalhost: false })}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ backgroundColor: theme.primary, color: getContrastText(theme.primary) }}
@@ -1743,6 +2503,51 @@ export default function AskMayaConcierge({
             </button>
             )}
 
+            {(features.contentStudio !== false || features.conversationHistory !== false) && (
+            <button
+              type="button"
+              data-testid="widget-content-studio-btn"
+              onClick={() => togglePanel('studio')}
+              title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
+              style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
+              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                activePanel === 'studio' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              {promisingContentCount > 0 && (
+                <span
+                  data-testid="widget-content-studio-badge"
+                  className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
+                >
+                  {promisingContentCount}
+                </span>
+              )}
+            </button>
+            )}
+
+            {features.clipRecorder && (
+            <button
+              type="button"
+              onClick={handleOpenClipStudio}
+              title={
+                hasClipAccess
+                  ? 'Avatar Clip Studio (Subtitles, Clickable Emojis & Shareable Clips)'
+                  : 'Clip Studio (Maya Premium, Enterprise & Admin only)'
+              }
+              className={`relative p-1.5 rounded-lg cursor-pointer transition ${
+                isRecordingClip
+                  ? 'bg-rose-600 text-white animate-pulse'
+                  : inactiveNavBtnCls
+              }`}
+            >
+              <Clapperboard className={`w-3.5 h-3.5 ${hasClipAccess ? 'text-pink-400' : 'text-amber-300/80'}`} />
+              {!hasClipAccess && (
+                <Lock className="w-2 h-2 text-amber-300 absolute bottom-0.5 right-0.5" />
+              )}
+            </button>
+            )}
+
             {(features.avatarPicker || features.livePhotorealistic || features.personas || features.translation || features.languageLearning || features.voice) && (
             <button
               type="button"
@@ -1785,17 +2590,18 @@ export default function AskMayaConcierge({
                   : 'border-white/10 bg-black/30 text-cyan-200'
               }`}
             >
-              <span>3D Stage paused to fit drawer on compact height</span>
+              <span>Avatar Stage paused to fit drawer on compact height</span>
               <button
                 type="button"
                 onClick={() => setActivePanel('none')}
                 className="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 text-white cursor-pointer shrink-0"
               >
-                Show Chat & 3D
+                Show Chat & Avatar
               </button>
             </div>
           ) : (
             <div
+              ref={stageContainerRef}
               style={
                 layout.useSplitLayout
                   ? { width: `${layout.stageWidth}px` }
@@ -1807,8 +2613,26 @@ export default function AskMayaConcierge({
                   : `w-full border-b ${isLightTheme ? 'border-slate-200' : 'border-white/10'}`
               }`}
             >
-              {avatarRenderMode === 'photorealistic' ? (() => {
-                const activePreset = getMayaAvatarPreset(avatarUrl);
+              {workflowMode === 'council' ? (
+                <FourVoiceCouncilStage
+                  councilAvatars={councilAvatars}
+                  activeSeat={activeCouncilSeat}
+                  onSelectSeat={handleSelectCouncilSeat}
+                  onChangeAvatar={handleChangeCouncilAvatar}
+                  avatarRenderMode={avatarRenderMode}
+                  framing={framing}
+                  theme={theme}
+                  isSpeaking={isSpeaking && !audioPlaybackPaused}
+                  isListening={isListening}
+                  isThinking={isThinking}
+                  emotion={emotion}
+                  gesture={gesture}
+                  audioAnalyser={audioAnalyser}
+                />
+              ) : avatarRenderMode === 'photorealistic' ? (() => {
+                const activePreset = getMayaAvatarPreset(
+      workflowMode === 'council' ? councilAvatars[activeCouncilSeat] || avatarUrl : avatarUrl
+    );
                 if (liveSession?.mode === 'live_stream' && liveSession.sessionUrl) {
                   return (
                     <iframe
@@ -1853,22 +2677,243 @@ export default function AskMayaConcierge({
                 avatarUrl={avatarUrl}
                 framing={framing}
                 theme={theme}
+                customization={avatarCustomization}
                 isSpeaking={isSpeaking && !audioPlaybackPaused}
                 isListening={isListening}
                 isThinking={isThinking}
                 emotion={emotion}
                 onEmotionChange={setEmotion}
+                showExpressionBar={features.expressionControls !== false}
+                onExpressionClick={(exprId) => {
+                  if (!compositedRecorderRef.current) return;
+                  const hit = CLIP_EMOJI_PALETTE.find((e) => e.expressionId === exprId);
+                  if (hit) handleStampClipEmoji(hit);
+                }}
                 gesture={gesture}
                 audioAnalyser={audioAnalyser}
                 className="w-full h-full"
               />
               )}
 
+              {/* Live Clip Recording Badge + Floating Emojis + Subtitles + Reaction Strip */}
+              {isRecordingClip && (
+                <>
+                  <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/60 text-white text-[10px] font-mono font-bold shadow-lg">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                    <span>REC {recordingElapsedSec.toFixed(1)}s</span>
+                  </div>
+                  <div className="absolute top-9 right-2 z-20 flex items-center gap-0.5 p-1 rounded-xl bg-black/75 border border-pink-400/40 backdrop-blur-md">
+                    {['🔥', '✨', '💡', '🚀', '👏', '❤️'].map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => handleStampClipEmoji({ emoji: em, label: em })}
+                        title={`Stamp ${em} on Clip Timeline`}
+                        className="w-6 h-6 rounded hover:bg-pink-500/35 text-xs flex items-center justify-center cursor-pointer"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                  {liveFloatingEmojis.map((pop) => (
+                    <div
+                      key={pop.id}
+                      style={{ left: `${pop.xPct}%`, top: `${pop.yPct}%` }}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-20 text-3xl animate-bounce drop-shadow"
+                    >
+                      {pop.emoji}
+                    </div>
+                  ))}
+                  {activeLiveSubtitle && (
+                    <div className="pointer-events-none absolute bottom-16 left-2 right-2 z-20 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-400/40 text-white text-[11px] font-bold text-center backdrop-blur-md">
+                      {activeLiveSubtitle}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {capturedClipBanner && !isRecordingClip && (
+                <div className="pointer-events-auto absolute bottom-14 left-2 right-2 z-30 px-2.5 py-1.5 rounded-xl bg-slate-950/95 border border-emerald-400/50 text-white text-[10px] flex flex-wrap items-center justify-between gap-1.5 shadow-xl backdrop-blur-md">
+                  <span className="font-mono font-bold text-emerald-300">Live Clip Saved</span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={handleOpenClipStudio}
+                      className="px-2 py-0.5 rounded bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/50 text-pink-200 font-bold cursor-pointer"
+                    >
+                      Edit in Clip Studio
+                    </button>
+                    {clipRawVideoBlob && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!requireClipStudioAccess()) return;
+                          triggerBlobDownload(clipRawVideoBlob, `${clipProject.id || 'maya_live_clip'}.webm`);
+                        }}
+                        className="px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-400/50 text-emerald-100 font-bold cursor-pointer"
+                      >
+                        Download .WEBM
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!requireClipStudioAccess()) return;
+                        exportClipToSocialPlatform({
+                          platformId: 'icebreaker',
+                          project: clipProject,
+                          videoBlob: clipRawVideoBlob,
+                        });
+                      }}
+                      className="px-2 py-0.5 rounded bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/50 text-cyan-200 font-bold cursor-pointer"
+                    >
+                      ❄️ Icebreaker
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss captured clip bar"
+                      onClick={() => setCapturedClipBanner(false)}
+                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {showRecordModeMenu && !isRecordingClip && features.clipRecorder && (
+                <div className="pointer-events-auto absolute bottom-14 right-2 z-40 w-52 rounded-xl bg-slate-950/95 border border-cyan-400/40 p-1.5 shadow-2xl backdrop-blur-xl space-y-1">
+                  <div className="text-[9px] font-mono uppercase text-slate-400 px-1.5">
+                    Recorder Mode
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRecordClip({ origin: 'live-stage' })}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-rose-600/25 hover:bg-rose-600/45 border border-rose-400/50 text-left text-[11px] font-bold text-rose-100 cursor-pointer flex items-center justify-between"
+                  >
+                    <span>🔴 Record Live Now</span>
+                    <span className="text-[9px] font-mono text-rose-300">Stage</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleOpenClipStudio}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-pink-600/25 hover:bg-pink-600/45 border border-pink-400/50 text-left text-[11px] font-bold text-pink-100 cursor-pointer flex items-center justify-between"
+                  >
+                    <span>🎬 Open Clip Studio</span>
+                    <span className="text-[9px] font-mono text-pink-300">Editor</span>
+                  </button>
+                </div>
+              )}
+
               {/* Overlay Controls inside Stage */}
+              {workflowMode === 'council' ? (
+                <div className="absolute bottom-1.5 right-1.5 z-10 flex items-center gap-1 pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={() => setShowCouncilPicker((v) => !v)}
+                    title="Choose the 4 Council Avatars"
+                    className={`pointer-events-auto px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer transition ${
+                      showCouncilPicker
+                        ? 'bg-cyan-400 text-slate-950 border-white shadow'
+                        : 'bg-black/75 hover:bg-black/90 border-white/20 text-cyan-200'
+                    }`}
+                  >
+                    <Users className="w-2.5 h-2.5" /> Choose 4 Avatars
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cycleFraming}
+                    title="Cycle Camera Framing (Face / Portrait / Full)"
+                    className="pointer-events-auto px-2 py-0.5 rounded-full bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-mono text-cyan-200 backdrop-blur-md cursor-pointer"
+                  >
+                    {framing.toUpperCase()}
+                  </button>
+                  {(features.contentStudio !== false || features.conversationHistory !== false) && (
+            <button
+              type="button"
+              data-testid="widget-content-studio-btn"
+              onClick={() => togglePanel('studio')}
+              title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
+              style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
+              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                activePanel === 'studio' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              {promisingContentCount > 0 && (
+                <span
+                  data-testid="widget-content-studio-badge"
+                  className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
+                >
+                  {promisingContentCount}
+                </span>
+              )}
+            </button>
+            )}
+
+            {features.clipRecorder && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isRecordingClip) {
+                          handleToggleRecordClip({ origin: 'live-stage' });
+                        } else if (!hasClipAccess) {
+                          requireClipStudioAccess();
+                        } else {
+                          setShowRecordModeMenu((v) => !v);
+                        }
+                      }}
+                      title={
+                        isRecordingClip
+                          ? 'Stop live recording'
+                          : hasClipAccess
+                          ? 'Choose Record Live or Open Clip Studio'
+                          : 'Clip Recording requires Maya Premium, Enterprise, or Admin'
+                      }
+                      className={`pointer-events-auto px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                        isRecordingClip
+                          ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
+                          : hasClipAccess
+                          ? 'bg-black/75 hover:bg-black/90 border-rose-400/40 text-rose-300'
+                          : 'bg-black/75 hover:bg-black/90 border-amber-400/35 text-amber-200/85'
+                      }`}
+                    >
+                      {hasClipAccess || isRecordingClip ? <Video className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                      {isRecordingClip ? 'STOP REC' : 'REC'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenClipStudio}
+                      title={
+                        hasClipAccess
+                          ? 'Open Clip Studio full timeline & choreography editor'
+                          : 'Clip Studio requires Maya Premium, Enterprise, or Admin'
+                      }
+                      className={`pointer-events-auto px-2 py-0.5 rounded-full bg-black/75 hover:bg-black/90 border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                        hasClipAccess ? 'border-pink-400/40 text-pink-200' : 'border-amber-400/35 text-amber-200/85'
+                      }`}
+                    >
+                      {hasClipAccess ? <Clapperboard className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                      STUDIO
+                    </button>
+                  </>
+                  )}
+                  {features.studioLink && (
+                    <a
+                      href="/maya/index.html"
+                      className="pointer-events-auto px-2 py-0.5 rounded-full border border-indigo-400/50 bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md shrink-0 transition"
+                      title="Open Full Maya Studio"
+                    >
+                      STUDIO <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </div>
+              ) : (
               <div className="absolute bottom-2 left-2 right-2 flex flex-col gap-1.5 pointer-events-none">
                 {features.avatarPicker && (() => {
                   const selectedPreset = getMayaAvatarPreset(avatarUrl);
-                  const selectedLabel = selectedPreset?.name || 'Custom 3D Avatar';
+                  const selectedLabel = selectedPreset?.name || 'Custom Avatar';
                   return (
                     <div
                       title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : selectedLabel}
@@ -1883,9 +2928,9 @@ export default function AskMayaConcierge({
                       </div>
                       <select
                         value={avatarUrl}
-                        aria-label="Select 3D Avatar Model"
+                        aria-label="Select Avatar Model"
                         onChange={(e) => handleAvatarChange(e.target.value)}
-                        title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Select 3D Avatar Model'}
+                        title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Select Avatar Model'}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-slate-100 text-xs"
                       >
                         <optgroup label="Professional & Enterprise Suite" className="bg-[#070d1b] text-amber-300">
@@ -1895,8 +2940,15 @@ export default function AskMayaConcierge({
                             </option>
                           ))}
                         </optgroup>
+                        <optgroup label="Everyday, Sports & Lifestyle Humans (20)" className="bg-[#070d1b] text-emerald-300">
+                          {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'lifestyle').map((av) => (
+                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                              {av.name}
+                            </option>
+                          ))}
+                        </optgroup>
                         <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
-                          {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional').map((av) => (
+                          {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional' && av.category !== 'lifestyle').map((av) => (
                             <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
                               {av.name}
                             </option>
@@ -1913,14 +2965,14 @@ export default function AskMayaConcierge({
                     <button
                       type="button"
                       onClick={handleToggleLiveRenderMode}
-                      title="Switch between Interactive 3D WebGL and Enterprise Live Portrait / Video"
+                      title="Switch between Interactive Avatar and Enterprise Live Portrait / Video"
                       className={`px-2 py-0.5 rounded-full border text-[10px] font-mono backdrop-blur-md cursor-pointer ${
                         avatarRenderMode === 'photorealistic'
                           ? 'bg-amber-400 text-slate-950 border-amber-200 font-bold'
                           : 'bg-black/65 hover:bg-black/85 border-white/15 text-amber-200'
                       }`}
                     >
-                      {avatarRenderMode === 'photorealistic' ? 'LIVE PORTRAIT' : '3D / LIVE'}
+                      {avatarRenderMode === 'photorealistic' ? 'LIVE PORTRAIT' : 'AVATAR / LIVE'}
                     </button>
                     )}
                     <button
@@ -1931,6 +2983,90 @@ export default function AskMayaConcierge({
                     >
                       {framing.toUpperCase()}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => togglePanel('wardrobe')}
+                      title="Customize Body, Face, Hair, Outfits & Seasonal/Sports Gear"
+                      className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                        activePanel === 'wardrobe'
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                          : 'bg-black/65 hover:bg-black/85 border-cyan-400/40 text-cyan-200'
+                      }`}
+                    >
+                      <Palette className="w-2.5 h-2.5" />
+                      WARDROBE
+                    </button>
+                    {(features.contentStudio !== false || features.conversationHistory !== false) && (
+            <button
+              type="button"
+              data-testid="widget-content-studio-btn"
+              onClick={() => togglePanel('studio')}
+              title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
+              style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
+              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                activePanel === 'studio' ? '' : inactiveNavBtnCls
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              {promisingContentCount > 0 && (
+                <span
+                  data-testid="widget-content-studio-badge"
+                  className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
+                >
+                  {promisingContentCount}
+                </span>
+              )}
+            </button>
+            )}
+
+            {features.clipRecorder && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isRecordingClip) {
+                            handleToggleRecordClip({ origin: 'live-stage' });
+                          } else if (!hasClipAccess) {
+                            requireClipStudioAccess();
+                          } else {
+                            setShowRecordModeMenu((v) => !v);
+                          }
+                        }}
+                        title={
+                          isRecordingClip
+                            ? 'Stop live recording'
+                            : hasClipAccess
+                            ? 'Choose Record Live or Open Clip Studio'
+                            : 'Clip Recording requires Maya Premium, Enterprise, or Admin'
+                        }
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                          isRecordingClip
+                            ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
+                            : hasClipAccess
+                            ? 'bg-black/65 hover:bg-black/85 border-rose-400/40 text-rose-300'
+                            : 'bg-black/65 hover:bg-black/85 border-amber-400/35 text-amber-200/85'
+                        }`}
+                      >
+                        {hasClipAccess || isRecordingClip ? <Video className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                        {isRecordingClip ? 'STOP REC' : 'REC'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenClipStudio}
+                        title={
+                          hasClipAccess
+                            ? 'Open Clip Studio full timeline & choreography editor'
+                            : 'Clip Studio requires Maya Premium, Enterprise, or Admin'
+                        }
+                        className={`px-2 py-0.5 rounded-full bg-black/65 hover:bg-black/85 border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                          hasClipAccess ? 'border-pink-400/40 text-pink-200' : 'border-amber-400/35 text-amber-200/85'
+                        }`}
+                      >
+                        {hasClipAccess ? <Clapperboard className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                        STUDIO
+                      </button>
+                    </>
+                    )}
                     <span className="px-2 py-0.5 rounded-full bg-black/65 border border-white/10 text-[10px] font-mono text-emerald-300 backdrop-blur-md">
                       {voicePaused && textPaused
                         ? 'STANDBY • PAUSED'
@@ -1958,13 +3094,14 @@ export default function AskMayaConcierge({
                         ? 'bg-indigo-700 hover:bg-indigo-800 border-indigo-800 text-white shadow-md'
                         : 'bg-indigo-600/80 hover:bg-indigo-500 border-indigo-400/50 text-white shadow-sm'
                     }`}
-                    title="Open Full Maya 3D Studio"
+                    title="Open Full Maya Studio"
                   >
                     STUDIO <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                   )}
                 </div>
               </div>
+              )}
 
               {/* Live Camera PIP */}
               {features.vision && visionActive && (
@@ -1972,6 +3109,26 @@ export default function AskMayaConcierge({
                   <video ref={visionVideoRef} muted playsInline className="w-full h-full object-cover" />
                 </div>
               )}
+            </div>
+          )}
+
+          {layout.useSplitLayout && !layout.hideStageForTinyHeight && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Drag horizontally to resize avatar width"
+              title="Drag to widen or narrow avatar window (double-click to reset)"
+              onPointerDown={startStageSplitterResize}
+              onDoubleClick={resetHorizontalResize}
+              className="hidden sm:flex w-2 shrink-0 cursor-ew-resize group items-center justify-center hover:bg-cyan-400/15 transition-colors touch-none"
+            >
+              <div
+                className={`w-1 rounded-full transition-all ${
+                  isResizing
+                    ? 'h-20 bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]'
+                    : 'h-10 bg-white/25 group-hover:h-16 group-hover:bg-cyan-400'
+                }`}
+              />
             </div>
           )}
 
@@ -1998,17 +3155,23 @@ export default function AskMayaConcierge({
             )}
 
         {/* Agentic Workflow Pills + Multilingual Translation Switcher */}
-        {(features.workflows || features.translation) && (
+        {(features.workflows || features.fourVoiceCouncil || features.translation) && (
         <div
           className={`shrink-0 px-3 py-1.5 border-b flex items-center gap-1.5 overflow-x-auto no-scrollbar ${
             isLightTheme ? 'border-slate-900/10 bg-slate-900/[0.04]' : 'border-white/10 bg-black/25'
           }`}
         >
-          {features.workflows && visibleWorkflows.map((wf) => (
+          {(features.workflows || features.fourVoiceCouncil) && visibleWorkflows.map((wf) => (
             <button
               key={wf.id}
               type="button"
-              onClick={() => setWorkflowMode(wf.id)}
+              onClick={() => {
+                setWorkflowMode(wf.id);
+                if (wf.id === 'council') {
+                  const p = getMayaAvatarPreset(councilAvatars[activeCouncilSeat]);
+                  if (p?.defaultVoice) setVoiceName(p.defaultVoice);
+                }
+              }}
               title={wf.hint}
               style={
                 workflowMode === wf.id
@@ -2049,6 +3212,76 @@ export default function AskMayaConcierge({
             </div>
           )}
         </div>
+        )}
+
+        {/* Inline 4-Voice Council Roster Strip & 4-Avatar Picker */}
+        {workflowMode === 'council' && (
+          <>
+            <div
+              className={`shrink-0 px-3 py-1.5 border-b flex items-center justify-between gap-2 overflow-x-auto no-scrollbar ${
+                isLightTheme ? 'border-slate-200 bg-cyan-50/75' : 'border-white/10 bg-[#0b1530]/80'
+              }`}
+            >
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {COUNCIL_SEATS.map((seat, idx) => {
+                  const preset = getMayaAvatarPreset(councilAvatars[idx]);
+                  const shortName = (preset?.name || 'Avatar').split('—')[0].split('(')[0].trim();
+                  const isAct = activeCouncilSeat === idx;
+                  return (
+                    <button
+                      key={seat.id}
+                      type="button"
+                      onClick={() => handleSelectCouncilSeat(idx)}
+                      title={`${seat.role}: ${preset?.name || 'Avatar'}`}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] whitespace-nowrap border transition cursor-pointer ${
+                        isAct
+                          ? isLightTheme
+                            ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                            : 'bg-white/15 text-white border-cyan-400/70 font-semibold'
+                          : isLightTheme
+                          ? 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          : 'bg-black/30 text-slate-300 border-white/10 hover:bg-white/10'
+                      }`}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: seat.accent }}
+                      />
+                      <span className="font-mono uppercase opacity-75">{seat.role}:</span>
+                      <span>{shortName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCouncilPicker((v) => !v)}
+                className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold cursor-pointer transition ${
+                  showCouncilPicker
+                    ? 'bg-cyan-400 text-slate-950 border-white shadow-sm'
+                    : isLightTheme
+                    ? 'bg-white border-slate-300 text-indigo-700 hover:bg-indigo-50'
+                    : 'bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/40 text-cyan-200'
+                }`}
+              >
+                <Users className="w-3 h-3" />
+                {showCouncilPicker ? 'Hide Picker' : 'Choose 4 Avatars'}
+              </button>
+            </div>
+            {showCouncilPicker && (
+              <CouncilRosterPicker
+                councilAvatars={councilAvatars}
+                activeSeat={activeCouncilSeat}
+                onSelectSeat={handleSelectCouncilSeat}
+                onChangeAvatar={handleChangeCouncilAvatar}
+                onRandomize={handleRandomizeCouncil}
+                onReset={handleResetCouncil}
+                onClose={() => setShowCouncilPicker(false)}
+                isLightTheme={isLightTheme}
+                compact={layout.singleColDrawer}
+              />
+            )}
+          </>
         )}
 
         {/* Inline 13-Language CEFR Tutor Controls ONLY when languageLearning is explicitly enabled */}
@@ -2129,6 +3362,88 @@ export default function AskMayaConcierge({
             onClearQueue={() => setQueuedMessages([])}
             onClose={() => setActivePanel('none')}
           />
+        ) : activePanel === 'studio' ? (
+          <MayaContentStudioPanel
+            activeConversationId={activeWidgetConvId}
+            activeMessages={messages}
+            siteName={effectiveConfig.siteName || 'sentAIent'}
+            avatarName={getMayaAvatarPreset(avatarUrl)?.name?.split('—')[0]?.trim() || 'Maya AI'}
+            avatarUrl={avatarUrl}
+            siteHistoryAllowed={features.conversationHistory !== false}
+            historyEnabled={historyEnabled}
+            onToggleHistoryEnabled={(next) => {
+              setWidgetConversationHistoryEnabled(next);
+              setHistoryEnabled(next);
+            }}
+            onSelectConversation={(convId) => {
+              const target = getWidgetConversation(convId);
+              if (target) {
+                setActiveWidgetConvId(target.id);
+                setActiveWidgetConversationId(target.id);
+                setMessages(
+                  (target.messages || []).map((m) => ({
+                    role: m.role === 'user' ? 'user' : 'maya',
+                    text: m.content || m.text || '',
+                    timestamp: m.timestamp,
+                    actions: [],
+                  }))
+                );
+              }
+            }}
+            onNewConversation={() => {
+              setActiveWidgetConvId(`wconv_${Date.now()}`);
+              setMessages([
+                {
+                  role: 'maya',
+                  text: effectiveConfig.welcomeGreeting,
+                  actions: [],
+                },
+              ]);
+            }}
+            onOpenClipStudioWithScript={
+              features.clipRecorder
+                ? (script, title) => {
+                    const preset = getMayaAvatarPreset(avatarUrl);
+                    updateClipProject(
+                      createClipProject({
+                        ...clipProject,
+                        title,
+                        script,
+                        baseScript: script,
+                        avatarUrl,
+                        avatarName: preset?.name?.split('—')[0]?.trim() || 'Maya',
+                      })
+                    );
+                    setShowClipStudioModal(true);
+                  }
+                : undefined
+            }
+            onClose={() => setActivePanel('none')}
+          />
+        ) : activePanel === 'wardrobe' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-mono uppercase text-cyan-300">
+                Body, Face &amp; Wardrobe Customizer
+              </span>
+              <button
+                type="button"
+                onClick={() => setActivePanel('none')}
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold cursor-pointer"
+              >
+                <Check className="w-3 h-3" /> Done
+              </button>
+            </div>
+            <MayaWardrobeCustomizerPanel
+              value={avatarCustomization}
+              defaultProfile={getMayaAvatarPreset(avatarUrl)?.defaultCustomization}
+              onChange={(nextCust) => {
+                setAvatarCustomization(nextCust);
+                saveAvatarCustomizationForId(avatarUrl, nextCust);
+              }}
+              compact
+            />
+          </div>
         ) : activePanel === 'theme' ? (
           <MayaThemePickerPanel
             theme={theme}
@@ -2404,10 +3719,10 @@ export default function AskMayaConcierge({
             {features.avatarPicker && (
             <>
             <div className="space-y-1 block">
-              <span className="text-[10px] font-mono uppercase text-slate-400">3D Avatar Model</span>
+              <span className="text-[10px] font-mono uppercase text-slate-400">Avatar Model</span>
               {(() => {
                 const selectedPreset = getMayaAvatarPreset(avatarUrl);
-                const fullText = selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Custom 3D Avatar';
+                const fullText = selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Custom Avatar';
                 return (
                   <div className="relative w-full bg-black/50 hover:bg-black/65 border border-white/15 rounded-lg transition">
                     <div
@@ -2419,7 +3734,7 @@ export default function AskMayaConcierge({
                     </div>
                     <select
                       value={avatarUrl}
-                      aria-label="3D Avatar Model"
+                      aria-label="Avatar Model"
                       onChange={(e) => handleAvatarChange(e.target.value)}
                       title={fullText}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-xs text-white"
@@ -2431,8 +3746,15 @@ export default function AskMayaConcierge({
                           </option>
                         ))}
                       </optgroup>
+                      <optgroup label="Everyday, Sports & Lifestyle Humans (20)" className="bg-[#070d1b] text-emerald-300">
+                        {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'lifestyle').map((av) => (
+                          <option key={av.id} value={av.id}>
+                            {av.name} — {av.subtitle}
+                          </option>
+                        ))}
+                      </optgroup>
                       <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
-                        {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional').map((av) => (
+                        {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional' && av.category !== 'lifestyle').map((av) => (
                           <option key={av.id} value={av.id}>
                             {av.name} — {av.subtitle}
                           </option>
@@ -2444,12 +3766,29 @@ export default function AskMayaConcierge({
               })()}
             </div>
 
-            {/* Visual Executive Portrait Gallery + Custom Twin Upload */}
+            {/* Visual Avatar Gallery (Executives, Lifestyle & Creative) + Custom Twin Upload */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono uppercase text-amber-300">
-                  Enterprise Executive Roster (MIT 3D Business Suits)
-                </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1">
+                  {[
+                    { id: 'pro', label: 'Executives (11)' },
+                    { id: 'lifestyle', label: 'Lifestyle & Sports (20)' },
+                    { id: 'standard', label: 'Creative & AI (13)' },
+                  ].map((rt) => (
+                    <button
+                      key={rt.id}
+                      type="button"
+                      onClick={() => setRosterGalleryTab(rt.id)}
+                      className={`px-2 py-0.5 rounded text-[9px] font-bold border cursor-pointer ${
+                        rosterGalleryTab === rt.id
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                          : 'bg-white/[0.04] border-white/15 text-slate-300 hover:border-cyan-400/40'
+                      }`}
+                    >
+                      {rt.label}
+                    </button>
+                  ))}
+                </div>
                 <label className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-cyan-200 font-semibold cursor-pointer inline-flex items-center gap-1">
                   <Upload className="w-2.5 h-2.5" />
                   <span>Load Custom .GLB/.VRM</span>
@@ -2462,7 +3801,12 @@ export default function AskMayaConcierge({
                 </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
-                {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
+                {MAYA_AVATAR_PRESETS.filter((av) => {
+                  const isPro = av.category === 'professional' || av.enterpriseRecommended;
+                  if (rosterGalleryTab === 'pro') return isPro;
+                  if (rosterGalleryTab === 'lifestyle') return av.category === 'lifestyle';
+                  return !isPro && av.category !== 'lifestyle';
+                }).map((av) => (
                   <button
                     key={av.id}
                     type="button"
@@ -2484,7 +3828,9 @@ export default function AskMayaConcierge({
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="text-[11px] font-bold leading-snug break-words">{av.name}</div>
-                      <div className="text-[9px] text-amber-300/85 leading-snug break-words">{av.enterpriseDomain}</div>
+                      <div className="text-[9px] text-amber-300/85 leading-snug break-words">
+                        {av.enterpriseDomain || av.badge || av.subtitle}
+                      </div>
                     </div>
                   </button>
                 ))}
@@ -2505,7 +3851,7 @@ export default function AskMayaConcierge({
                   onClick={handleToggleLiveRenderMode}
                   className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[10px] cursor-pointer"
                 >
-                  {avatarRenderMode === 'photorealistic' ? 'Switch to 3D' : 'Open Live Stage'}
+                  {avatarRenderMode === 'photorealistic' ? 'Switch to Avatar' : 'Open Live Stage'}
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -2569,11 +3915,20 @@ export default function AskMayaConcierge({
                   onChange={(e) => setVoiceName(e.target.value)}
                   className="w-full bg-black/50 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white"
                 >
-                  {MAYA_VOICES.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label} — {v.tone.split('(')[0].trim()}
-                    </option>
-                  ))}
+                  <optgroup label="Female Voices" className="bg-[#070d1b] text-pink-300">
+                    {MAYA_VOICES.filter((v) => v.gender === 'female').map((v) => (
+                      <option key={v.id} value={v.id} className="bg-[#070d1b] text-white">
+                        {v.label} — {v.tone.split('(')[0].trim()}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Male Voices" className="bg-[#070d1b] text-cyan-300">
+                    {MAYA_VOICES.filter((v) => v.gender === 'male').map((v) => (
+                      <option key={v.id} value={v.id} className="bg-[#070d1b] text-white">
+                        {v.label} — {v.tone.split('(')[0].trim()}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>
               )}
@@ -2732,7 +4087,7 @@ export default function AskMayaConcierge({
               Text transcript paused &amp; hidden
             </div>
             <p className={`text-[11px] max-w-xs ${isLightTheme ? 'text-slate-600' : 'text-slate-400'}`}>
-              Focusing on voice &amp; 3D avatar. {voicePaused ? 'Audio is also paused.' : 'Audio responses remain active.'}
+              Focusing on voice &amp; avatar. {voicePaused ? 'Audio is also paused.' : 'Audio responses remain active.'}
             </p>
             <button
               type="button"
@@ -3262,6 +4617,40 @@ export default function AskMayaConcierge({
           </div>
         </div>
       </div>
+
+      {features.clipRecorder && (
+        <MayaClipStudioModal
+          isOpen={showClipStudioModal}
+          onClose={() => setShowClipStudioModal(false)}
+          canUseClipStudio={hasClipAccess}
+          userTier={passport?.tier || 'Explorer'}
+          onOpenPassport={() => {
+            setShowClipStudioModal(false);
+            onOpenPassport?.();
+          }}
+          project={clipProject}
+          onChangeProject={updateClipProject}
+          rawVideoUrl={clipRawVideoUrl}
+          rawVideoBlob={clipRawVideoBlob}
+          isRecordingLive={isRecordingClip}
+          recordingElapsedSec={recordingElapsedSec}
+          onStartLiveRecord={() => handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' })}
+          onStopLiveRecord={() => handleToggleRecordClip({ action: 'stop', origin: 'clip-studio' })}
+          onSpeakScriptAndRecord={handleSpeakScriptAndRecord}
+          onTriggerExpression={(exprId) => {
+            setEmotion(exprId);
+            window.setTimeout(() => setEmotion('neutral'), 2200);
+          }}
+          onTriggerMovement={(movId) => {
+            setGesture(movId);
+            window.setTimeout(() => setGesture('idle'), 2400);
+          }}
+          defaultScript={
+            [...messages].reverse().find((m) => m.role === 'maya')?.text ||
+            "Hey, quick one for you — just wanted to hop on here real fast and share what I've been up to. Let me know what you think!"
+          }
+        />
+      )}
     </div>
   );
 }

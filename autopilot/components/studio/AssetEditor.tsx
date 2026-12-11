@@ -3,6 +3,10 @@ import { FiSave, FiUploadCloud, FiClock, FiPlus, FiTrash2 } from 'react-icons/fi
 import { secureStorage } from '../../utils/secureStorage';
 import toast from 'react-hot-toast';
 import { useWorkspace } from '@/components/providers/WorkspaceProvider';
+import {
+  enqueueAutopilotAvatarCampaign,
+  stageClipForAutopilot,
+} from '@/lib/clip-studio-library';
 import AVSelector from './AVSelector';
 
 export default function AssetEditor({ assetData, isEditing = false }: { assetData: any, isEditing?: boolean }) {
@@ -464,7 +468,48 @@ export default function AssetEditor({ assetData, isEditing = false }: { assetDat
             />
           </div>
 
-          <div className="flex justify-end gap-4 pt-4">
+          <div className="flex flex-wrap justify-end gap-4 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                const projPayload = {
+                  title: `${activeWorkspace} AI Avatar Campaign`,
+                  script,
+                  avatarRole: assetData.avatar_role || 'spokesperson',
+                  channelId: assetData.channel_id || 'social_short',
+                  brandName: activeWorkspace,
+                  showLowerThird: true,
+                  showCtaBanner: true,
+                  showProgressBar: true,
+                };
+                stageClipForAutopilot({
+                  project: projPayload,
+                  roleId: (assetData.avatar_role || 'spokesperson') as any,
+                  channelId: (assetData.channel_id || 'social_short') as any,
+                  brand: activeWorkspace,
+                  campaignTitle: projPayload.title,
+                });
+                enqueueAutopilotAvatarCampaign({
+                  status: 'draft',
+                  title: projPayload.title,
+                  brand: activeWorkspace,
+                  avatarName: 'Maya',
+                  avatarUrl: '/avatars/vrm1-sample.vrm',
+                  roleId: (assetData.avatar_role || 'spokesperson') as any,
+                  channelId: (assetData.channel_id || 'social_short') as any,
+                  aspectRatio: '9:16',
+                  script,
+                  emailSubject: projPayload.title,
+                  shareUrl: 'https://sentaient.com/clip',
+                  hasVideoBlob: false,
+                  projectSnapshot: projPayload,
+                });
+                window.location.href = '/avatar-studio';
+              }}
+              className="px-6 py-2.5 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:brightness-110 text-white font-bold rounded-xl transition-all shadow-lg tracking-wide"
+            >
+              🎬 Open in AI Avatar Clip Studio
+            </button>
             <button className="px-6 py-2.5 text-gray-300 bg-white/5 border border-white/10 hover:bg-white/10 font-medium rounded-xl transition-all">
               Request Revision
             </button>

@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Check, Star, Sparkles, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
+import type { MayaUserTier } from '@/lib/types';
+
 export type PricingModalProps = {
   isOpen: boolean;
   onClose: () => void;
-  currentTier: 'free' | 'pro' | 'ultra';
+  currentTier: MayaUserTier;
 };
 
 export function PricingModal({ isOpen, onClose, currentTier }: PricingModalProps) {

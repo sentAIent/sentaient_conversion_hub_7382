@@ -1,25 +1,61 @@
 /**
  * Intent Survey UI
- * Captures user goal (Focus, Sleep, Relax) to personalize the experience.
+ * Captures user daily goal/focus (Focus, Sleep, Relax) to personalize the experience.
+ * Skipped on the first day so new users can explore freely; shown once per day thereafter.
  */
 
 const INTENT_KEY = 'mindwave_user_intent';
+const FIRST_VISIT_DATE_KEY = 'mindwave_first_visit_date';
+const DAILY_PROMPT_DATE_KEY = 'mindwave_intent_prompt_date';
 
-export function initIntentSurvey(onComplete) {
-    // Don't show if already completed
-    if (localStorage.getItem(INTENT_KEY)) {
-        return;
+export function getLocalDateKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+export function shouldShowDailyIntentSurvey(now = new Date()) {
+    const today = getLocalDateKey(now);
+    let firstVisitDate = localStorage.getItem(FIRST_VISIT_DATE_KEY);
+
+    if (!firstVisitDate) {
+        const compliantTs = localStorage.getItem('mindwave_compliant');
+        if (compliantTs && /^\d+$/.test(compliantTs)) {
+            firstVisitDate = getLocalDateKey(new Date(parseInt(compliantTs, 10)));
+        } else {
+            firstVisitDate = today;
+        }
+        localStorage.setItem(FIRST_VISIT_DATE_KEY, firstVisitDate);
+    }
+
+    // Never show on the user's first day — let them explore the app
+    if (today <= firstVisitDate) {
+        return false;
+    }
+
+    // On every day after the first day, show at most once per calendar day
+    const lastPromptDate = localStorage.getItem(DAILY_PROMPT_DATE_KEY);
+    return lastPromptDate !== today;
+}
+
+export function initIntentSurvey(onComplete, options = {}) {
+    if (!options.force && !shouldShowDailyIntentSurvey()) {
+        const existingIntent = localStorage.getItem(INTENT_KEY) || 'explore';
+        if (onComplete) onComplete(existingIntent, { skipped: true });
+        return false;
     }
 
     createSurveyUI(onComplete);
+    return true;
 }
 
 function createSurveyUI(onComplete) {
     const modal = document.createElement('div');
     modal.id = 'intentSurveyModal';
-    // Overlay with dimming to focus attention
-    modal.className = 'fixed inset-0 z-[2000000] flex items-center justify-center animate-[fade-in_0.3s_ease] bg-black/60 backdrop-blur-sm pointer-events-auto';
-    modal.style.zIndex = '2000000';
+    // Overlay with dimming to focus attention (below complianceModal z-10050)
+    modal.className = 'fixed inset-0 z-[10010] flex items-center justify-center animate-[fade-in_0.3s_ease] bg-black/60 backdrop-blur-sm pointer-events-auto';
+    modal.style.zIndex = '10010';
 
     modal.innerHTML = `
         <style>
@@ -145,13 +181,17 @@ function updatePopupPosition(popup) {
 
 function selectIntent(intent, onComplete) {
     localStorage.setItem(INTENT_KEY, intent);
+    localStorage.setItem('mindwave_last_intent', intent);
+    localStorage.setItem(DAILY_PROMPT_DATE_KEY, getLocalDateKey());
 
     const modal = document.getElementById('intentSurveyModal');
     if (modal) {
         modal.style.opacity = '0';
         setTimeout(() => {
             modal.remove();
-            if (onComplete) onComplete(intent);
+            if (onComplete) onComplete(intent, { skipped: false });
         }, 300);
+    } else if (onComplete) {
+        onComplete(intent, { skipped: false });
     }
 }

@@ -1,11 +1,17 @@
 import { useState, useEffect } from 'react';
 import { PY_API_BASE } from '../config/api';
+import { useTradeTicket } from './TradeTicketProvider';
 
-const DarkPoolTape = () => {
-  const [symbol, setSymbol] = useState('SPY');
+const DarkPoolTape = ({ symbol: propSymbol }) => {
+  const { openTicket } = useTradeTicket();
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [tapeData, setTapeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [mirroredPrint, setMirroredPrint] = useState(null);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
 
   const fetchTape = async (sym) => {
     try {
@@ -27,6 +33,14 @@ const DarkPoolTape = () => {
 
   const handleMirror = (p) => {
     setMirroredPrint(p);
+    openTicket({
+      symbol: p.symbol || symbol,
+      side: p.nbbo_class?.includes('ASK') ? 'BUY' : 'SELL',
+      orderType: 'LIMIT',
+      limitPrice: p.price,
+      quantity: Math.max(10, Math.min(500, Math.round((p.shares || 1000) / 100))),
+      sourceEngine: 'DARK_POOL_TAPE',
+    });
     setTimeout(() => setMirroredPrint(null), 4000);
   };
 

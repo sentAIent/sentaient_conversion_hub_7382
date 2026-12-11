@@ -4,6 +4,7 @@
 
 import { localDB } from '../services/local-db.js';
 import { showToast } from '../utils/helpers.js';
+import { deleteUserAccount, getCurrentUser } from '../services/firebase.js';
 
 export function openAccountDeletionModal() {
     let modal = document.getElementById('accountDeletionModal');
@@ -84,6 +85,9 @@ function createDeletionModalDOM() {
         }
 
         try {
+            if (getCurrentUser()) {
+                await deleteUserAccount();
+            }
             await localDB.clearAll();
             localStorage.clear();
             showToast('Account and local vaults permanently erased.', 'success');
@@ -92,8 +96,10 @@ function createDeletionModalDOM() {
             }, 1000);
         } catch (err) {
             console.error('[AccountDeletion] Purge error:', err);
-            showToast('Local vaults wiped. Redirecting...', 'info');
-            window.location.reload();
+            const errMsg = err?.code === 'auth/requires-recent-login' || err?.message?.includes('requires-recent-login')
+                ? 'For security, please sign out and sign back in to verify your identity before deleting your account.'
+                : (err?.message || 'Failed to delete account. Please sign in again and retry.');
+            showToast(errMsg, 'error');
         }
     };
 

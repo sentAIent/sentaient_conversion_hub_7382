@@ -224,7 +224,7 @@ test('E2E Flow 8: Production Crons, RevenueCat Max Mapping & MV3 Extension Bundl
   const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
 
   const vercelJson = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
-  assert.equal(vercelJson.crons.length, 5, 'All 5 production crons must be scheduled in vercel.json');
+  assert.equal(vercelJson.crons.length, 19, 'All 19 production crons (including dual-window pre-kickoff crons) must be scheduled in vercel.json');
   for (const cron of vercelJson.crons) {
     const cleanPath = cron.path.split('?')[0];
     const routeFile = path.join(rootDir, 'src', 'app', cleanPath, 'route.ts');
@@ -463,4 +463,291 @@ test('E2E Flow 11: Advanced Football Performance Analytics (YAC, YACo, O-Line YB
 
   const sitemapTxt = fs.readFileSync(path.join(rootDir, 'src/app/sitemap.ts'), 'utf8');
   assert.ok(sitemapTxt.includes("'/football-analytics'"), 'sitemap.ts must include /football-analytics');
+});
+
+test('E2E Flow 12: Multi-Season & Weekly Historical Analytics Workbench, Signals & Dictionary', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const histEnginePath = path.join(rootDir, 'src/lib/quant/footballHistoricalEngine.ts');
+  const sparklinePath = path.join(rootDir, 'src/components/football-analytics/HistoricalSparkline.tsx');
+  const signalsPath = path.join(rootDir, 'src/components/football-analytics/RecommendedSignalsPanel.tsx');
+  const workbenchPath = path.join(rootDir, 'src/components/football-analytics/HistoricalAnalyticsWorkbench.tsx');
+
+  for (const p of [histEnginePath, sparklinePath, signalsPath, workbenchPath]) {
+    assert.ok(fs.existsSync(p), `Missing historical analytics file: ${path.relative(rootDir, p)}`);
+  }
+
+  const wbTxt = fs.readFileSync(workbenchPath, 'utf8');
+  for (const symbol of ['ComposedChart', 'LineChart', 'AreaChart', 'RadarChart', '2023–2026', 'handleExportHistoryCsv']) {
+    assert.ok(wbTxt.includes(symbol), `HistoricalAnalyticsWorkbench must include ${symbol}`);
+  }
+
+  const dictTxt = fs.readFileSync(path.join(rootDir, 'src/data/quantDictionary.ts'), 'utf8');
+  for (const key of ['man_zone_yprr', 'rush_success_rate', 'true_pass_set_pbwr', 'btt_twp_ratio', 'rolling_4w_slope', 'yoy_stickiness_r2']) {
+    assert.ok(dictTxt.includes(`id: '${key}'`), `quantDictionary.ts must define '${key}'`);
+  }
+
+  const apiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/football-analytics/route.ts'), 'utf8');
+  assert.ok(
+    apiTxt.includes('buildHistoricalAnalyticsBundle') && apiTxt.includes('historical'),
+    '/api/football-analytics must include historical bundle in response'
+  );
+});
+
+test('E2E Flow 13: NFL Week 14 Bet Ledger, Fantasy Projections, Post-Game Crons & 6-Gate Model Governance', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'supabase/migrations/20261209000001_quant_ledger_and_model_governance.sql',
+    'src/lib/quant/modelGovernanceEngine.ts',
+    'src/lib/quant/nflSlateLedgerEngine.ts',
+    'src/lib/quant/quantLedgerStore.ts',
+    'src/app/api/quant-ledger/route.ts',
+    'src/app/api/quant-ledger/grade/route.ts',
+    'src/app/api/quant-ledger/governance/route.ts',
+    'src/app/api/cron/slate-formulate/route.ts',
+    'src/app/api/cron/post-game-review/route.ts',
+    'src/app/quant-ledger/page.tsx',
+    'src/components/quant-ledger/GameLinesBoard.tsx',
+    'src/components/quant-ledger/PlayerPropsBoard.tsx',
+    'src/components/quant-ledger/FantasyScoringBoard.tsx',
+    'src/components/quant-ledger/PostGameReviewPanel.tsx',
+    'src/components/quant-ledger/ModelGovernancePanel.tsx',
+  ];
+
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing Quant Ledger artifact: ${rel}`);
+  }
+
+  const sqlTxt = fs.readFileSync(
+    path.join(rootDir, 'supabase/migrations/20261209000001_quant_ledger_and_model_governance.sql'),
+    'utf8'
+  );
+  for (const tbl of [
+    'quant_model_versions',
+    'quant_model_change_logs',
+    'quant_bet_predictions',
+    'quant_fantasy_projections',
+    'quant_postgame_reviews',
+  ]) {
+    assert.ok(sqlTxt.includes(tbl), `Migration must define ${tbl}`);
+  }
+
+  const vercelTxt = fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8');
+  assert.ok(
+    vercelTxt.includes('/api/cron/slate-formulate') && vercelTxt.includes('/api/cron/post-game-review'),
+    'vercel.json must schedule pre-game formulate & post-game review crons'
+  );
+
+  const gradeApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/grade/route.ts'), 'utf8');
+  const govApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/governance/route.ts'), 'utf8');
+  assert.ok(gradeApiTxt.includes('requireAdminSession'), '/api/quant-ledger/grade must enforce requireAdminSession on persisted writes');
+  assert.ok(govApiTxt.includes('requireAdminSession'), '/api/quant-ledger/governance must enforce requireAdminSession on persisted writes');
+
+  const dictTxt = fs.readFileSync(path.join(rootDir, 'src/data/quantDictionary.ts'), 'utf8');
+  for (const key of ['clv_pct', 'model_cooldown_gate', 'challenger_shadow_test', 'feature_residual_attribution', 'te_premium_scoring']) {
+    assert.ok(dictTxt.includes(`id: '${key}'`), `quantDictionary.ts must define '${key}'`);
+  }
+
+  const navTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CategorizedMegaNavbar.tsx'), 'utf8');
+  const cmdTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CommandPalette.tsx'), 'utf8');
+  const sitemapTxt = fs.readFileSync(path.join(rootDir, 'src/app/sitemap.ts'), 'utf8');
+  assert.ok(navTxt.includes('/quant-ledger'), 'CategorizedMegaNavbar must link to /quant-ledger');
+  assert.ok(cmdTxt.includes('/quant-ledger'), 'CommandPalette must index /quant-ledger');
+  assert.ok(sitemapTxt.includes("'/quant-ledger'"), 'sitemap.ts must include /quant-ledger');
+});
+
+test('E2E Flow 14: Role-Tiered Prediction Explainability (Basic -> Enterprise -> Admin Nth-Degree)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredExplainFiles = [
+    'src/lib/quant/predictionExplainabilityEngine.ts',
+    'src/app/api/quant-ledger/explain/route.ts',
+    'src/components/quant-ledger/PredictionExplainDrawer.tsx',
+    'src/components/quant-ledger/AdminPredictionsInspector.tsx',
+    'src/app/admin/predictions/page.tsx',
+  ];
+
+  for (const rel of requiredExplainFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing explainability artifact: ${rel}`);
+  }
+
+  const explainApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/explain/route.ts'), 'utf8');
+  assert.ok(explainApiTxt.includes('requireAdminSession'), '/api/quant-ledger/explain must enforce requireAdminSession');
+  assert.ok(explainApiTxt.includes('status: 403'), '/api/quant-ledger/explain must reject non-admin admin/escalation requests with 403');
+
+  const adminPredPageTxt = fs.readFileSync(path.join(rootDir, 'src/app/admin/predictions/page.tsx'), 'utf8');
+  assert.ok(adminPredPageTxt.includes('ADMIN_EMAILS'), '/admin/predictions must verify admin privileges');
+
+  const adminHomeTxt = fs.readFileSync(path.join(rootDir, 'src/app/admin/page.tsx'), 'utf8');
+  assert.ok(adminHomeTxt.includes('/admin/predictions'), '/admin dashboard must link to /admin/predictions');
+
+  const ledgerPageTxt = fs.readFileSync(path.join(rootDir, 'src/app/quant-ledger/page.tsx'), 'utf8');
+  assert.ok(ledgerPageTxt.includes('PredictionExplainDrawer'), '/quant-ledger must mount PredictionExplainDrawer');
+  assert.ok(ledgerPageTxt.includes('useSubscription'), '/quant-ledger must resolve client tier via SubscriptionContext');
+
+  for (const boardRel of [
+    'src/components/quant-ledger/GameLinesBoard.tsx',
+    'src/components/quant-ledger/PlayerPropsBoard.tsx',
+    'src/components/quant-ledger/FantasyScoringBoard.tsx',
+  ]) {
+    const txt = fs.readFileSync(path.join(rootDir, boardRel), 'utf8');
+    assert.ok(txt.includes('onExplainPrediction'), `${boardRel} must wire Explain action callbacks`);
+  }
+});
+
+test('E2E Flow 15: 5-Pass Pre-Game Quintuple-Check Verification Gate & Off/Def Injury Cascades', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'supabase/migrations/20261209000002_pregame_quintuple_verification.sql',
+    'src/lib/quant/preGameVerificationEngine.ts',
+    'src/app/api/quant-ledger/verify/route.ts',
+    'src/components/quant-ledger/PreGameVerificationPanel.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing quintuple-check artifact: ${rel}`);
+  }
+
+  const cronTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/cron/slate-formulate/route.ts'), 'utf8');
+  assert.ok(
+    cronTxt.includes('rerunPreGameVerification') && cronTxt.includes('BLOCKED') && cronTxt.includes('409'),
+    '/api/cron/slate-formulate must enforce 5-pass verification gate and block publish on failures'
+  );
+
+  const verifyApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/verify/route.ts'), 'utf8');
+  assert.ok(
+    verifyApiTxt.includes('requireAdminSession'),
+    '/api/quant-ledger/verify must requireAdminSession for persisted non-dryRun mutations'
+  );
+
+  const dictTxt = fs.readFileSync(path.join(rootDir, 'src/data/quantDictionary.ts'), 'utf8');
+  for (const key of ['quintuple_check_gate', 'teammate_injury_cascade', 'defensive_injury_exploitation']) {
+    assert.ok(dictTxt.includes(`id: '${key}'`), `quantDictionary.ts must define '${key}'`);
+  }
+
+  const pageTxt = fs.readFileSync(path.join(rootDir, 'src/app/quant-ledger/page.tsx'), 'utf8');
+  assert.ok(
+    pageTxt.includes('PreGameVerificationPanel') && pageTxt.includes('5-PASS PRE-GAME GATE'),
+    '/quant-ledger must display the 5-Pass Pre-Game Gate Strip and Verification tab'
+  );
+});
+
+test('E2E Flow 16: Zero-Lookahead Blind Walk-Forward Replay (Weeks 1–13) & Model Calibration', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/blindWalkForwardEngine.ts',
+    'src/app/api/quant-ledger/walkforward/route.ts',
+    'src/components/quant-ledger/BlindWalkForwardPanel.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing walk-forward artifact: ${rel}`);
+  }
+
+  const wfApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/walkforward/route.ts'), 'utf8');
+  assert.ok(
+    wfApiTxt.includes('requireAdminSession'),
+    '/api/quant-ledger/walkforward must enforce requireAdminSession on persisted calibration POSTs'
+  );
+
+  const pageTxt = fs.readFileSync(path.join(rootDir, 'src/app/quant-ledger/page.tsx'), 'utf8');
+  assert.ok(
+    pageTxt.includes('BlindWalkForwardPanel') && pageTxt.includes('Blind Replay Wks 1–13'),
+    '/quant-ledger must integrate BlindWalkForwardPanel tab'
+  );
+
+  const dictTxt = fs.readFileSync(path.join(rootDir, 'src/data/quantDictionary.ts'), 'utf8');
+  for (const key of ['blind_walkforward_replay', 'feature_residual_calibration']) {
+    assert.ok(dictTxt.includes(`id: '${key}'`), `quantDictionary.ts must define '${key}'`);
+  }
+});
+
+test('E2E Flow 17: Maya Interactive Multi-Avatar Quant Popup (Pro/Enterprise Gated, Charts & Tables)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/mayaQuantBrain.ts',
+    'src/app/api/maya/quant-concierge/route.ts',
+    'src/components/maya/MayaQuantAvatarStage.tsx',
+    'src/components/maya/MayaVisualRenderer.tsx',
+    'src/components/maya/MayaQuantPopup.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing Maya Quant artifact: ${rel}`);
+  }
+
+  const mayaApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/maya/quant-concierge/route.ts'), 'utf8');
+  assert.ok(
+    mayaApiTxt.includes('status: 403') && mayaApiTxt.includes('upgradeRequired: true'),
+    '/api/maya/quant-concierge must return 403 upgradeRequired for Free tier users'
+  );
+  assert.ok(
+    mayaApiTxt.includes('requireAdminSession'),
+    '/api/maya/quant-concierge must use requireAdminSession for admin verification'
+  );
+
+  const popupTxt = fs.readFileSync(path.join(rootDir, 'src/components/maya/MayaQuantPopup.tsx'), 'utf8');
+  assert.ok(
+    popupTxt.includes('useSubscription') && popupTxt.includes('fq_maya_launcher_hidden') && popupTxt.includes('fq:toggle-maya'),
+    'MayaQuantPopup must be optional/hideable and gated via SubscriptionContext'
+  );
+
+  const layoutTxt = fs.readFileSync(path.join(rootDir, 'src/app/layout.tsx'), 'utf8');
+  const navTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CategorizedMegaNavbar.tsx'), 'utf8');
+  assert.ok(layoutTxt.includes('MayaQuantPopup'), 'layout.tsx must mount MayaQuantPopup');
+  assert.ok(navTxt.includes('fq:toggle-maya'), 'CategorizedMegaNavbar must dispatch fq:toggle-maya event');
+});
+
+test('E2E Flow 18: Real 15-Game Week 14 Slate & Dual-Window Pre-Kickoff Refresh Automation', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/preKickoffRefreshEngine.ts',
+    'src/app/api/cron/pre-kickoff-refresh/route.ts',
+    'vercel.json',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing pre-kickoff refresh artifact: ${rel}`);
+  }
+
+  const refreshCronTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/cron/pre-kickoff-refresh/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    refreshCronTxt.includes('requireAdminSession') &&
+      refreshCronTxt.includes('rerunPreGameVerification') &&
+      refreshCronTxt.includes('recordPreKickoffRefreshLog'),
+    '/api/cron/pre-kickoff-refresh must enforce requireAdminSession, rerun 5-pass verification, and log refresh runs'
+  );
+
+  const vercelTxt = fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8');
+  assert.ok(
+    vercelTxt.includes('/api/cron/pre-kickoff-refresh?window=inactives') &&
+      vercelTxt.includes('/api/cron/pre-kickoff-refresh?window=warmups'),
+    'vercel.json must schedule both T-90m Official Inactives and T-30m Warmups pre-kickoff refresh crons'
+  );
+
+  const ledgerTxt = fs.readFileSync(path.join(rootDir, 'src/lib/quant/nflSlateLedgerEngine.ts'), 'utf8');
+  assert.ok(
+    ledgerTxt.includes('2026_14_MIN_NE') &&
+      !ledgerTxt.includes('2026_14_ATL_TB') &&
+      ledgerTxt.includes('Tommy DeVito'),
+    'Week 14 slate engine must reflect live-verified 15-game schedule (MIN @ NE TNF tonight) without bye teams ARI/DAL'
+  );
 });

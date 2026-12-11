@@ -8,7 +8,7 @@ export const ViralShareModal = ({ isOpen, onClose, agentName = "Autonomous Quant
   const noticeTimerRef = useRef(null);
   const [referralCode] = useState(() => "AGENT-" + Math.random().toString(36).substring(2, 8).toUpperCase());
   const shareUrl = `https://sentaient.com?ref=${referralCode}`;
-  const shareText = `🚀 Deploying autonomous cognitive agents with 3D generative UI on Sentaient! Use my code ${referralCode} to claim ${computeCreditsBonus} free compute credits: ${shareUrl}`;
+  const shareText = `🚀 Exploring sentAIent's Autonomous AI App Ecosystem! Use my code ${referralCode} to claim ${computeCreditsBonus} free compute credits: ${shareUrl}`;
 
   useEffect(() => {
     return () => {

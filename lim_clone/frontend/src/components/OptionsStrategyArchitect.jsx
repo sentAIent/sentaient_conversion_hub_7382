@@ -2,14 +2,31 @@ import { useState, useEffect } from 'react';
 import { PY_API_BASE, GO_API_BASE } from '../config/api';
 import { useToast } from './ToastProvider';
 
-const OptionsStrategyArchitect = () => {
+const OptionsStrategyArchitect = ({ symbol: propSymbol }) => {
   const { addToast } = useToast();
-  const [symbol, setSymbol] = useState('SPY');
+  const [symbol, setSymbol] = useState(propSymbol || 'SPY');
   const [strategy, setStrategy] = useState('IRON_CONDOR');
   const [analysis, setAnalysis] = useState(null);
+  const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [executing, setExecuting] = useState(false);
   const [execReceipt, setExecReceipt] = useState(null);
+
+  useEffect(() => {
+    if (propSymbol) setSymbol(propSymbol);
+  }, [propSymbol]);
+
+  const fetchOrders = async () => {
+    try {
+      const res = await fetch(`${GO_API_BASE}/api/options-strategy/orders`);
+      if (res.ok) {
+        const list = await res.json();
+        setOrders(Array.isArray(list) ? list : list.orders || []);
+      }
+    } catch {
+      // ignore offline
+    }
+  };
 
   const fetchAnalysis = async (strat) => {
     setLoading(true);
@@ -30,6 +47,7 @@ const OptionsStrategyArchitect = () => {
 
   useEffect(() => {
     fetchAnalysis(strategy);
+    fetchOrders();
   }, [strategy, symbol]);
 
   const handleAtomicExecution = async () => {
@@ -46,6 +64,7 @@ const OptionsStrategyArchitect = () => {
       });
       const receipt = await res.json();
       setExecReceipt(receipt);
+      fetchOrders();
       setTimeout(() => setExecReceipt(null), 6000);
     } catch (err) {
       addToast('Atomic execution failed: ' + err.message, 'error');
@@ -249,6 +268,28 @@ const OptionsStrategyArchitect = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Live Multi-Leg OMS Order Blotter */}
+          <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '16px' }}>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>📜 Live Multi-Leg OMS Order Blotter ({orders.length})</span>
+              <button onClick={fetchOrders} style={{ padding: '4px 10px', borderRadius: '5px', border: '1px solid #334155', background: '#0f172a', color: '#94a3b8', fontSize: '0.75rem', cursor: 'pointer' }}>
+                ↻ Refresh Blotter
+              </button>
+            </div>
+            {orders.length === 0 ? (
+              <div style={{ fontSize: '0.8rem', color: '#64748b' }}>No multi-leg options spreads routed yet this session.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {orders.slice(0, 6).map((o, idx) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '6px', background: '#090d16', fontSize: '0.78rem' }}>
+                    <span><strong>{o.strategy_name || o.strategy}</strong> • {o.symbol} ({o.legs?.length || 0} legs)</span>
+                    <span style={{ color: '#10b981', fontWeight: 700 }}>{o.status || 'ROUTED_ATOMIC'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </>
       ) : null}

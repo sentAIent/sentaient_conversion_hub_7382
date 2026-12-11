@@ -17,22 +17,48 @@ if (!GA_MEASUREMENT_ID && typeof window !== 'undefined') {
     } catch (e) {}
 }
 
+let analyticsInitialized = false;
+
+export function isAnalyticsAllowed() {
+    try {
+        if (typeof localStorage === 'undefined') return false;
+        if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('mindwave_underage_blocked') === 'true') {
+            return false;
+        }
+        if (typeof window !== 'undefined' && window.analyticsDisabled) {
+            return false;
+        }
+        return Boolean(localStorage.getItem('mindwave_compliant')) && localStorage.getItem('mindwave_analytics_consent') === 'true';
+    } catch (e) {
+        return false;
+    }
+}
+
 /**
  * Initialize Google Analytics
  * Call this once in your main.js
  */
 export function initAnalytics() {
     try {
+        if (!isAnalyticsAllowed()) {
+            console.log('[Analytics] Consent or Age Verification missing - analytics disabled');
+            return;
+        }
+        if (analyticsInitialized) return;
         if (!GA_MEASUREMENT_ID) {
             console.warn('[Analytics] No GA_MEASUREMENT_ID found - analytics disabled');
             return;
         }
 
+        analyticsInitialized = true;
+
         // Load Google Analytics script
-        const script1 = document.createElement('script');
-        script1.async = true;
-        script1.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
-        document.head.appendChild(script1);
+        if (typeof document !== 'undefined' && document.head) {
+            const script1 = document.createElement('script');
+            script1.async = true;
+            script1.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
+            document.head.appendChild(script1);
+        }
 
         // Initialize gtag
         window.dataLayer = window.dataLayer || [];
@@ -54,6 +80,7 @@ export function initAnalytics() {
  * Track custom event
  */
 export function trackEvent(eventName, eventParams = {}) {
+    if (!isAnalyticsAllowed()) return;
     if (!window.gtag) {
         console.warn('[Analytics] gtag not initialized');
         return;
@@ -67,6 +94,7 @@ export function trackEvent(eventName, eventParams = {}) {
  * Track page view
  */
 export function trackPageView(pagePath, pageTitle) {
+    if (!isAnalyticsAllowed()) return;
     if (!window.gtag) return;
 
     window.gtag('event', 'page_view', {
