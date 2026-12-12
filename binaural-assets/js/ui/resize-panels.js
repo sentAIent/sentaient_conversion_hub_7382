@@ -13,6 +13,23 @@ let currentPanel = null;
 let startX = 0;
 let startWidth = 0;
 
+let layoutResizeRaf = null;
+let panelLayoutObserver = null;
+let panelResizeObserver = null;
+let layoutTransitionTimer = null;
+
+function getPanelTargetWidth(panel, closedClass, defaultWidth) {
+    if (!panel || !panel.classList) return 0;
+    if (panel.classList.contains(closedClass) || panel.classList.contains('idle-hidden') || panel.classList.contains('hidden')) {
+        return 0;
+    }
+    const inlineW = parseFloat(panel.style?.width);
+    const measuredW = Number.isFinite(inlineW) && inlineW > 0
+        ? inlineW
+        : (panel.offsetWidth || defaultWidth);
+    return Math.max(0, measuredW);
+}
+
 /**
  * Initialize resizable panel handles
  */
@@ -25,26 +42,38 @@ export function initResizablePanels() {
         return;
     }
 
-    // Create resize handles
-    createResizeHandle(leftPanel, 'right');
-    createResizeHandle(rightPanel, 'left');
+    // Create resize handles if not already attached
+    if (!leftPanel.querySelector('.panel-resize-handle')) {
+        createResizeHandle(leftPanel, 'right');
+    }
+    if (!rightPanel.querySelector('.panel-resize-handle')) {
+        createResizeHandle(rightPanel, 'left');
+    }
 
     // Mindwave UI specific layout change event (custom)
     window.addEventListener('mindwave:layout-change', () => {
-        // Small delay to allow CSS transition to start
-        setTimeout(() => {
+        // Update immediately from target panel state to avoid 500ms CSS-transform lag
+        updateTopBarWidth();
+        updateBottomBarWidth();
+        // Final sync after sidebar transition finishes (max transition 500ms)
+        if (layoutTransitionTimer) clearTimeout(layoutTransitionTimer);
+        layoutTransitionTimer = setTimeout(() => {
             updateTopBarWidth();
             updateBottomBarWidth();
-        }, 50);
-        // Final sync after transition finishes (max sidebar transition is 500ms)
-        setTimeout(() => {
-            updateTopBarWidth();
-            updateBottomBarWidth();
-        }, 550);
+        }, 520);
     });
 
     window.addEventListener('resize', () => {
-        // Debounced: only run layout recalc after user stops dragging
+        if (!layoutResizeRaf && typeof requestAnimationFrame === 'function') {
+            layoutResizeRaf = requestAnimationFrame(() => {
+                layoutResizeRaf = null;
+                updateTopBarWidth();
+                updateBottomBarWidth();
+            });
+        } else if (typeof requestAnimationFrame !== 'function') {
+            updateTopBarWidth();
+            updateBottomBarWidth();
+        }
         clearTimeout(window._rpResizeTimer);
         window._rpResizeTimer = setTimeout(() => {
             updateTopBarWidth();
@@ -52,6 +81,30 @@ export function initResizablePanels() {
             updateAtmosphereColumns();
         }, 80);
     });
+
+    // Observe direct class toggles (e.g., idle-hidden, translate-x-full, -translate-x-full)
+    if (typeof MutationObserver !== 'undefined') {
+        if (panelLayoutObserver) panelLayoutObserver.disconnect();
+        panelLayoutObserver = new MutationObserver(() => {
+            updateTopBarWidth();
+            updateBottomBarWidth();
+        });
+        panelLayoutObserver.observe(leftPanel, { attributes: true, attributeFilter: ['class'] });
+        panelLayoutObserver.observe(rightPanel, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // Observe geometry changes on sidebars & header
+    if (typeof ResizeObserver !== 'undefined') {
+        if (panelResizeObserver) panelResizeObserver.disconnect();
+        panelResizeObserver = new ResizeObserver(() => {
+            updateTopBarWidth();
+            updateBottomBarWidth();
+        });
+        panelResizeObserver.observe(leftPanel);
+        panelResizeObserver.observe(rightPanel);
+        const topHeader = document.getElementById('topHeader');
+        if (topHeader) panelResizeObserver.observe(topHeader);
+    }
 
     // Restore saved widths - this will now trigger the layout-change listener
     restorePanelWidths();
@@ -217,13 +270,18 @@ export function updateTopBarWidth() {
         if (topHeader) {
             topHeader.style.left = '';
             topHeader.style.right = '';
+            topHeader.style.paddingLeft = '';
+            topHeader.style.paddingRight = '';
         }
         if (tapZone) {
             tapZone.style.marginLeft = '';
             tapZone.style.marginRight = '';
             tapZone.style.width = '';
         }
-        if (topBar) topBar.style.maxWidth = '';
+        if (topBar) {
+            topBar.style.maxWidth = '';
+            topBar.classList.remove('control-bar-medium', 'control-bar-narrow', 'control-bar-compact', 'control-bar-wrap', 'is-overflowing');
+        }
         return;
     }
 
@@ -232,19 +290,18 @@ export function updateTopBarWidth() {
     const leftPanel = document.getElementById('leftPanel');
     const rightPanel = document.getElementById('rightPanel');
 
-    // Check if panels are open using their actual position on screen
-    const leftRect = leftPanel ? leftPanel.getBoundingClientRect() : null;
-    const rightRect = rightPanel ? rightPanel.getBoundingClientRect() : null;
+    // Compute target widths from class state immediately rather than mid-transition rects
+    const rawLeft = getPanelTargetWidth(leftPanel, '-translate-x-full', DEFAULT_LEFT_WIDTH);
+    const rawRight = getPanelTargetWidth(rightPanel, 'translate-x-full', DEFAULT_RIGHT_WIDTH);
 
-    // Left panel is open if its right edge is > 0 (visible)
-    const leftOpen = leftRect && leftRect.right > 0;
-    // Right panel is open if its left edge is < window width (visible)  
-    const rightOpen = rightRect && rightRect.left < window.innerWidth;
-
-    // Get the right edge of left panel (or 0 if closed)
-    const leftWidth = leftOpen ? Math.max(0, leftRect.right) : 0;
-    // Get the left edge of right panel (or window width if closed)
-    const rightWidth = rightOpen ? Math.max(0, window.innerWidth - rightRect.left) : 0;
+    const maxTotalPanels = Math.max(0, window.innerWidth - 280);
+    let leftWidth = rawLeft;
+    let rightWidth = rawRight;
+    if (leftWidth + rightWidth > maxTotalPanels && (leftWidth + rightWidth) > 0) {
+        const scale = maxTotalPanels / (leftWidth + rightWidth);
+        leftWidth = Math.floor(leftWidth * scale);
+        rightWidth = Math.floor(rightWidth * scale);
+    }
 
     // Update the header container's left/right bounds to match the gap
     if (topHeader) {
@@ -259,34 +316,52 @@ export function updateTopBarWidth() {
         tapZone.style.width = `calc(100% - ${leftWidth + rightWidth}px)`;
     }
 
-    // Available width for the control bar itself
-    const gap = window.innerWidth - leftWidth - rightWidth;
-    const margin = 32;
-    const availableWidth = gap - margin;
+    // Reserve space for floating HUB back link so topControlBar never collides with it
+    const hubBackLink = document.getElementById('hubBackLink');
+    const hubVisible = Boolean(hubBackLink && !hubBackLink.classList?.contains('hidden') && hubBackLink.style?.display !== 'none');
+    const hubReserve = hubVisible ? ((hubBackLink.offsetWidth || 76) + 24) : 0;
 
-    // Set max-width (minimum 260px)
-    const maxWidth = Math.max(260, availableWidth);
+    // Available width for the control bar itself
+    const gap = Math.max(0, window.innerWidth - leftWidth - rightWidth);
+    let availableWidth;
+    if (gap >= 1240) {
+        if (topHeader) {
+            topHeader.style.paddingLeft = '16px';
+            topHeader.style.paddingRight = '16px';
+        }
+        availableWidth = gap - 32;
+    } else {
+        if (topHeader) {
+            topHeader.style.paddingLeft = `${hubReserve}px`;
+            topHeader.style.paddingRight = '12px';
+        }
+        availableWidth = Math.max(240, gap - hubReserve - 16);
+    }
+
+    const maxWidth = Math.max(240, availableWidth);
     topBar.style.maxWidth = `${maxWidth}px`;
 
-    // DEBUG: console.log(`[TopBar] Gap: ${gap}px, Left: ${leftWidth}px, Right: ${rightWidth}px, MaxWidth: ${maxWidth}px`);
-
-    // Add responsive class toggling based on available width
-    // This allows CSS to progressively hide less critical elements
-    if (availableWidth < 500) {
-        // Very narrow - most compact mode
-        topBar.classList.add('control-bar-compact');
+    // 5 density tiers matching exact width budgets of the 4 organized menu groups
+    if (availableWidth < 420) {
+        topBar.classList.add('control-bar-compact', 'control-bar-wrap');
         topBar.classList.remove('control-bar-narrow', 'control-bar-medium');
-    } else if (availableWidth < 700) {
-        // Narrow - hide labels on sliders
+    } else if (availableWidth < 540) {
+        topBar.classList.add('control-bar-compact');
+        topBar.classList.remove('control-bar-narrow', 'control-bar-medium', 'control-bar-wrap');
+    } else if (availableWidth < 760) {
         topBar.classList.add('control-bar-narrow');
-        topBar.classList.remove('control-bar-compact', 'control-bar-medium');
-    } else if (availableWidth < 900) {
-        // Medium - hide some dividers
+        topBar.classList.remove('control-bar-compact', 'control-bar-medium', 'control-bar-wrap');
+    } else if (availableWidth < 1100) {
         topBar.classList.add('control-bar-medium');
-        topBar.classList.remove('control-bar-compact', 'control-bar-narrow');
+        topBar.classList.remove('control-bar-compact', 'control-bar-narrow', 'control-bar-wrap');
     } else {
-        // Full width - show everything
-        topBar.classList.remove('control-bar-compact', 'control-bar-narrow', 'control-bar-medium');
+        topBar.classList.remove('control-bar-compact', 'control-bar-narrow', 'control-bar-medium', 'control-bar-wrap');
+    }
+
+    if (topBar.clientWidth > 0 && topBar.scrollWidth > topBar.clientWidth + 2) {
+        topBar.classList.add('is-overflowing');
+    } else {
+        topBar.classList.remove('is-overflowing');
     }
 }
 
@@ -314,16 +389,18 @@ export function updateBottomBarWidth() {
     const leftPanel = document.getElementById('leftPanel');
     const rightPanel = document.getElementById('rightPanel');
 
-    const leftRect = leftPanel ? leftPanel.getBoundingClientRect() : null;
-    const rightRect = rightPanel ? rightPanel.getBoundingClientRect() : null;
-
-    const leftOpen = leftRect && leftRect.right > 10;
-    const rightOpen = rightRect && rightRect.left < (window.innerWidth - 10);
-
     const windowWidth = window.innerWidth;
-    const leftWidth = leftOpen ? Math.max(0, leftRect.right) : 0;
-    const rightWidth = rightOpen ? Math.max(0, windowWidth - rightRect.left) : 0;
-    const availableWidth = windowWidth - leftWidth - rightWidth;
+    const rawLeft = getPanelTargetWidth(leftPanel, '-translate-x-full', DEFAULT_LEFT_WIDTH);
+    const rawRight = getPanelTargetWidth(rightPanel, 'translate-x-full', DEFAULT_RIGHT_WIDTH);
+    const maxTotalPanels = Math.max(0, windowWidth - 280);
+    let leftWidth = rawLeft;
+    let rightWidth = rawRight;
+    if (leftWidth + rightWidth > maxTotalPanels && (leftWidth + rightWidth) > 0) {
+        const scale = maxTotalPanels / (leftWidth + rightWidth);
+        leftWidth = Math.floor(leftWidth * scale);
+        rightWidth = Math.floor(rightWidth * scale);
+    }
+    const availableWidth = Math.max(0, windowWidth - leftWidth - rightWidth);
 
     // Keep footer at full viewport width BUT push its internal padding to avoid sidebars
     // This allows the centered UI container to organically flex-wrap when space shrinks

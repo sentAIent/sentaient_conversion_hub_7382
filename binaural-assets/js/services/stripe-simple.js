@@ -223,7 +223,7 @@ export async function isPremiumUser() {
     if (!user) return false;
 
     // MOCK OVERRIDE (for testing without DB or 100% promo codes)
-    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true') {
+    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true' || localStorage.getItem('mindwave_premium') === 'true') {
         console.log('[Stripe] Premium override active');
         return true;
     }
@@ -258,7 +258,7 @@ export async function hasPurchasedApp() {
     if (!user) return false;
 
     // Promo Code Bypass
-    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true') {
+    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true' || localStorage.getItem('mindwave_premium') === 'true') {
         return true;
     }
 
@@ -281,11 +281,11 @@ export async function getSubscription() {
     if (!user) return null;
 
     // Promo Code Bypass fake subscription
-    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true') {
+    if (window.__MOCK_PREMIUM === true || localStorage.getItem('mindwave_premium_unlocked') === 'true' || localStorage.getItem('mindwave_premium') === 'true') {
         return {
             status: 'active',
-            plan: 'lifetime',
-            tier: 'nirvana'
+            plan: localStorage.getItem('mindwave_lifetime') === 'true' ? 'lifetime' : 'nirvana',
+            tier: localStorage.getItem('mindwave_tier') || 'nirvana'
         };
     }
 

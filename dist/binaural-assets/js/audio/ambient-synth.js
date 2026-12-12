@@ -7,8 +7,7 @@ export class AmbientSynth {
         this.masterGain = null;
         this.reverb = null;
         this.lfo = null;
-        this.isPlaying = false;
-        this.lfo = null;
+        this.stopTimer = null;
         this.isPlaying = false;
         
         // Base frequencies (Default: 432Hz)
@@ -58,24 +57,27 @@ export class AmbientSynth {
 
     async init(audioCtx) {
         if (!audioCtx) return;
+        const targetDest = state.masterGain || state.masterCompressor || audioCtx.destination;
+
+        // Reuse existing nodes if context matches, just ensure output routes through state.masterGain
+        if (this.ctx === audioCtx && this.masterGain && this.reverb) {
+            try { this.masterGain.disconnect(); } catch (e) {}
+            this.masterGain.connect(targetDest);
+            return;
+        }
+
         this.ctx = audioCtx;
-        
+
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 0; // Start silent
 
         // Create Reverb
         this.reverb = this.ctx.createConvolver();
         await this._createReverbImpulse();
-        
-        // Master routing: Synth -> Reverb -> MasterGain -> Destination
+
+        // Master routing: Synth -> Reverb -> Ambient MasterGain -> App MasterGain (Master Vol & L/R Balance)
         this.reverb.connect(this.masterGain);
-        
-        // Connect to the app's main compressor if available, else destination
-        if (state.masterCompressor) {
-            this.masterGain.connect(state.masterCompressor);
-        } else {
-            this.masterGain.connect(this.ctx.destination);
-        }
+        this.masterGain.connect(targetDest);
     }
 
     async _createReverbImpulse() {
@@ -95,6 +97,11 @@ export class AmbientSynth {
 
     start() {
         if (!this.ctx || this.isPlaying) return;
+        if (this.stopTimer) {
+            clearTimeout(this.stopTimer);
+            this.stopTimer = null;
+            this._cleanupNodes();
+        }
         this.isPlaying = true;
         
         const now = this.ctx.currentTime;
@@ -143,29 +150,57 @@ export class AmbientSynth {
         this.lfo.start();
     }
 
-    stop() {
-        if (!this.ctx || !this.isPlaying) return;
-        
-        const now = this.ctx.currentTime;
-        // Fade out slowly
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-        this.masterGain.gain.linearRampToValueAtTime(0, now + 3);
-        
-        setTimeout(() => {
-            this.nodes.forEach(node => {
-                node.osc.stop();
+    _cleanupNodes() {
+        this.nodes.forEach(node => {
+            try { node.osc.stop(); } catch (e) {}
+            try {
                 node.osc.disconnect();
                 node.filter.disconnect();
                 node.gain.disconnect();
                 node.lfoGain.disconnect();
-            });
-            if (this.lfo) {
-                this.lfo.stop();
-                this.lfo.disconnect();
+            } catch (e) {}
+        });
+        if (this.lfo) {
+            try { this.lfo.stop(); this.lfo.disconnect(); } catch (e) {}
+            this.lfo = null;
+        }
+        this.nodes = [];
+    }
+
+    stop(immediate = false) {
+        const wasPlaying = this.isPlaying;
+        // Mark stopped synchronously so UI play/pause state never stays stuck during fade-out
+        this.isPlaying = false;
+        if (this.stopTimer) {
+            clearTimeout(this.stopTimer);
+            this.stopTimer = null;
+        }
+        if (!this.ctx || !wasPlaying) return;
+
+        const now = this.ctx.currentTime;
+        if (immediate) {
+            if (this.masterGain) {
+                try {
+                    this.masterGain.gain.cancelScheduledValues(now);
+                    this.masterGain.gain.setValueAtTime(0, now);
+                } catch (e) {}
             }
-            this.nodes = [];
-            this.isPlaying = false;
+            this._cleanupNodes();
+            return;
+        }
+
+        // Fade out slowly
+        if (this.masterGain) {
+            try {
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+                this.masterGain.gain.linearRampToValueAtTime(0, now + 3);
+            } catch (e) {}
+        }
+
+        this.stopTimer = setTimeout(() => {
+            this.stopTimer = null;
+            this._cleanupNodes();
         }, 3100);
     }
 }

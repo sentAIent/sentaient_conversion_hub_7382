@@ -166,6 +166,7 @@ export let storyState = {
     isPlaying: false,
     isTransitioning: false, // NEW: Tracks loading state to prevent gaps in protection
     volume: 0.7,
+    masterScale: 1.0,
     customAudioTracks: {} // Map of storyId -> audioDataUrl
 };
 
@@ -281,6 +282,12 @@ export async function playStory(storyId, intentOnly = false) {
     if (storyState.isPlaying) {
         stopStory();
     }
+    // Stop conflicting external audio sources
+    if (typeof window !== 'undefined') {
+        try { if (window.stopClassical) window.stopClassical(); } catch (e) { }
+        try { if (window.stopCustomAudio) window.stopCustomAudio(); } catch (e) { }
+        try { if (window.stopAllLoops) window.stopAllLoops(); } catch (e) { }
+    }
 
     // Set sliders immediately after stopStory to ensure correct Hz is displayed
     if (story.recommendedFreq) {
@@ -367,8 +374,11 @@ export async function playStory(storyId, intentOnly = false) {
 
         // Play the actual narration audio
         storyState.audioElement = new Audio(audioUrl);
-        storyState.audioElement.volume = storyState.volume;
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
         storyState.audioElement.loop = false;
+        if (window.connectCustomAudio) {
+            window.connectCustomAudio(storyState.audioElement);
+        }
 
         // NEW: Graceful error handling for missing/broken audio assets
         storyState.audioElement.addEventListener('error', (e) => {
@@ -433,6 +443,9 @@ export function stopStory() {
     if (storyState.audioElement) {
         storyState.audioElement.pause();
         storyState.audioElement.currentTime = 0;
+        if (storyState.audioElement.src && storyState.audioElement.src.startsWith('blob:')) {
+            try { URL.revokeObjectURL(storyState.audioElement.src); } catch (e) {}
+        }
         storyState.audioElement = null;
     }
 
@@ -451,9 +464,19 @@ export function stopStory() {
 
 // Set story volume (0-1)
 export function setStoryVolume(volume) {
-    storyState.volume = Math.max(0, Math.min(1, volume));
+    const parsed = Number(volume);
+    storyState.volume = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0.7;
     if (storyState.audioElement) {
-        storyState.audioElement.volume = storyState.volume;
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
+    }
+}
+
+// Scale story output by Master Volume without overwriting track volume preference
+export function setStoryMasterScale(scale) {
+    const parsed = Number(scale);
+    storyState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (storyState.audioElement) {
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
     }
 }
 
@@ -464,7 +487,12 @@ export function getStoryVolume() {
 
 // Check if story is playing
 export function isStoryPlaying() {
-    return storyState.isPlaying;
+    return !!(storyState.isPlaying || (storyState.audioElement && !storyState.audioElement.paused));
+}
+
+if (typeof window !== 'undefined') {
+    window.isStoryPlaying = isStoryPlaying;
+    window.stopStory = stopStory;
 }
 
 // Get current story

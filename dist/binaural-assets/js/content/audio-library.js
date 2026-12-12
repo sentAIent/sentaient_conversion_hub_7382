@@ -27,6 +27,7 @@ let audioLibraryState = {
     audioElement: null,
     isPlaying: false,
     volume: 0.7,
+    masterScale: 1.0,
     tracks: [],
     unsubscribeCloud: null // Function to stop listening to cloud updates
 };
@@ -221,8 +222,10 @@ export async function playCustomAudio(trackId) {
     if (audioLibraryState.audioElement) {
         stopCustomAudio();
     }
-    // Also stop Classical Music if playing
+    // Also stop conflicting audio from other modules
     if (window.stopClassical) window.stopClassical();
+    if (window.stopStory) window.stopStory();
+    if (window.stopAllLoops) window.stopAllLoops();
 
     audioLibraryState.currentTrack = track;
 
@@ -258,10 +261,12 @@ export async function playCustomAudio(trackId) {
     }
 
     audioLibraryState.audioElement = new Audio(src);
-    audioLibraryState.audioElement.volume = audioLibraryState.volume;
+    audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
     audioLibraryState.audioElement.loop = true;
-    // Essential for Cloud CORS if needed (usually fine with public download URLs, but good practice)
     audioLibraryState.audioElement.crossOrigin = "anonymous";
+    if (window.connectCustomAudio) {
+        window.connectCustomAudio(audioLibraryState.audioElement);
+    }
 
     audioLibraryState.audioElement.addEventListener('ended', () => {
         // Loop is true, so this rarely fires unless loop=false
@@ -304,6 +309,9 @@ export function stopCustomAudio() {
     if (audioLibraryState.audioElement) {
         audioLibraryState.audioElement.pause();
         audioLibraryState.audioElement.currentTime = 0;
+        if (audioLibraryState.audioElement.src && audioLibraryState.audioElement.src.startsWith('blob:')) {
+            try { URL.revokeObjectURL(audioLibraryState.audioElement.src); } catch (e) {}
+        }
         audioLibraryState.audioElement = null;
     }
     audioLibraryState.isPlaying = false;
@@ -314,9 +322,19 @@ export function stopCustomAudio() {
 
 // Set volume (0-1)
 export function setCustomAudioVolume(volume) {
-    audioLibraryState.volume = Math.max(0, Math.min(1, volume));
+    const parsed = Number(volume);
+    audioLibraryState.volume = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0.7;
     if (audioLibraryState.audioElement) {
-        audioLibraryState.audioElement.volume = audioLibraryState.volume;
+        audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
+    }
+}
+
+// Scale custom audio by Master Volume without overwriting track volume preference
+export function setCustomAudioMasterScale(scale) {
+    const parsed = Number(scale);
+    audioLibraryState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (audioLibraryState.audioElement) {
+        audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
     }
 }
 
@@ -327,6 +345,15 @@ export function getAudioLibraryState() {
         currentTrack: audioLibraryState.currentTrack,
         trackCount: audioLibraryState.tracks.length
     };
+}
+
+export function isCustomAudioPlaying() {
+    return !!(audioLibraryState.isPlaying || (audioLibraryState.audioElement && !audioLibraryState.audioElement.paused));
+}
+
+if (typeof window !== 'undefined') {
+    window.isCustomAudioPlaying = isCustomAudioPlaying;
+    window.stopCustomAudio = stopCustomAudio;
 }
 
 // Format file size

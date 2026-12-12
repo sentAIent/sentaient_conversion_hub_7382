@@ -100,6 +100,7 @@ let classicalState = {
     isPlaying: false,
     isPaused: false,
     volume: 0.7,
+    masterScale: 1.0,
     db: null,
     userTracks: [],
     hiddenBuiltInIds: [] // Built-in tracks the user has "deleted" (hidden)
@@ -434,9 +435,11 @@ export async function initClassical() {
         }
         volSlider.addEventListener('input', (e) => {
             const v = parseFloat(e.target.value);
-            classicalState.volume = v;
-            if (classicalState.audio) classicalState.audio.volume = v;
-            if (volValue) volValue.textContent = Math.round(v * 100) + '%';
+            classicalState.volume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+            if (classicalState.audio) {
+                classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
+            }
+            if (volValue) volValue.textContent = Math.round(classicalState.volume * 100) + '%';
         });
     }
 
@@ -513,6 +516,14 @@ export async function initClassical() {
     console.log('[Main] Classical initialized successfully');
 }
 
+export function setClassicalMasterScale(scale) {
+    const parsed = Number(scale);
+    classicalState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (classicalState.audio) {
+        classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
+    }
+}
+
 export async function playClassical(id) {
     // Search in both built-in and user tracks
     let piece = BUILTIN_CLASSICAL_PIECES.find(p => p.id === id);
@@ -548,7 +559,7 @@ export async function playClassical(id) {
     }
 
     classicalState.audio = new Audio(srcUrl);
-    classicalState.audio.volume = classicalState.volume;
+    classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
     classicalState.audio.loop = true;
 
     // Connect to the Master WebAudio Chain

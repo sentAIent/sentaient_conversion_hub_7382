@@ -105,6 +105,16 @@
   status = 200
 
 [[redirects]]
+  from = "/mindwave/"
+  to = "/mindwave"
+  status = 301
+
+[[redirects]]
+  from = "/mindwave"
+  to = "/mindwave.html"
+  status = 200
+
+[[redirects]]
   from = "/api/matrix/stripe/*"
   to = "/.netlify/functions/stripe-checkout"
   status = 200

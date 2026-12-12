@@ -80,7 +80,7 @@ function createSurveyUI(onComplete) {
                 max-width: 90vw;
                 max-height: 90vh;
             }
-            .intent-card { cursor: pointer !important; pointer-events: auto !important; }
+            .intent-card { cursor: pointer; pointer-events: auto !important; }
             .survey-popup::-webkit-scrollbar { width: 4px; }
             .survey-popup::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
             @media (max-height: 600px) {

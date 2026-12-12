@@ -100,6 +100,7 @@ let classicalState = {
     isPlaying: false,
     isPaused: false,
     volume: 0.7,
+    masterScale: 1.0,
     db: null,
     userTracks: [],
     hiddenBuiltInIds: [] // Built-in tracks the user has "deleted" (hidden)
@@ -427,11 +428,18 @@ export async function initClassical() {
 
     // Volume Control
     if (volSlider) {
+        const initVol = parseFloat(volSlider.value);
+        if (!isNaN(initVol)) {
+            classicalState.volume = initVol;
+            if (volValue) volValue.textContent = Math.round(initVol * 100) + '%';
+        }
         volSlider.addEventListener('input', (e) => {
             const v = parseFloat(e.target.value);
-            classicalState.volume = v;
-            if (classicalState.audio) classicalState.audio.volume = v;
-            if (volValue) volValue.textContent = Math.round(v * 100) + '%';
+            classicalState.volume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+            if (classicalState.audio) {
+                classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
+            }
+            if (volValue) volValue.textContent = Math.round(classicalState.volume * 100) + '%';
         });
     }
 
@@ -508,6 +516,14 @@ export async function initClassical() {
     console.log('[Main] Classical initialized successfully');
 }
 
+export function setClassicalMasterScale(scale) {
+    const parsed = Number(scale);
+    classicalState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (classicalState.audio) {
+        classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
+    }
+}
+
 export async function playClassical(id) {
     // Search in both built-in and user tracks
     let piece = BUILTIN_CLASSICAL_PIECES.find(p => p.id === id);
@@ -524,7 +540,9 @@ export async function playClassical(id) {
 
     // Stop conflicts
     stopClassical(); // Stop self
+    if (window.stopStory) window.stopStory(); // Stop active stories
     if (window.stopCustomAudio) window.stopCustomAudio(); // Stop other custom audio
+    if (window.stopAllLoops) window.stopAllLoops(); // Stop DJ loops
 
     // Phase 4: Offline Audio Intercept
     let srcUrl = piece.url;
@@ -541,11 +559,11 @@ export async function playClassical(id) {
     }
 
     classicalState.audio = new Audio(srcUrl);
-    classicalState.audio.volume = classicalState.volume;
+    classicalState.audio.volume = Math.max(0, Math.min(1, classicalState.volume * classicalState.masterScale));
     classicalState.audio.loop = true;
 
-    // Connect ephemeral tracks to the Master WebAudio Chain
-    if (piece.isEphemeral && window.connectCustomAudio) {
+    // Connect to the Master WebAudio Chain
+    if (window.connectCustomAudio) {
         window.connectCustomAudio(classicalState.audio);
     }
 
@@ -610,6 +628,9 @@ export function stopClassical() {
     if (classicalState.audio) {
         classicalState.audio.pause();
         classicalState.audio.removeEventListener('timeupdate', updateTimeDisplay);
+        if (classicalState.audio.src && classicalState.audio.src.startsWith('blob:')) {
+            try { URL.revokeObjectURL(classicalState.audio.src); } catch (e) {}
+        }
         classicalState.audio = null;
     }
     classicalState.isPlaying = false;
@@ -678,7 +699,12 @@ function updateUI() {
 
 // External Observability
 export function isClassicalPlaying() {
-    return classicalState.isPlaying;
+    return !!(classicalState.isPlaying || (classicalState.audio && !classicalState.audio.paused));
+}
+
+if (typeof window !== 'undefined') {
+    window.isClassicalPlaying = isClassicalPlaying;
+    window.stopClassical = stopClassical;
 }
 
 export function onClassicalStateChange(callback) {

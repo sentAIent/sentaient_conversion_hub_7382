@@ -5,6 +5,7 @@
  */
 
 import { state, els } from '../state.js';
+import { ensureMasterAudioChain, getSafeMasterVolume } from './engine.js';
 
 // Active sound instances for loop management
 const activeLoops = {};
@@ -40,8 +41,20 @@ export function initDJAudio() {
     }
     if (!state.audioCtx) return false;
 
-    // Always recreate if context changed or not connected
+    ensureMasterAudioChain();
+    if (!state.isPlaying && state.masterGain && state.audioCtx) {
+        const masterTarget = getSafeMasterVolume();
+        const now = state.audioCtx.currentTime;
+        state.masterGain.gain.cancelScheduledValues(now);
+        state.masterGain.gain.setTargetAtTime(masterTarget, now, 0.03);
+    }
+
+    // Re-route if masterGain initialized after DJ synth
     if (djMasterGain && djMasterGain.context === state.audioCtx) {
+        if (djMasterFilter && state.masterGain) {
+            try { djMasterFilter.disconnect(); } catch (e) {}
+            djMasterFilter.connect(state.masterGain);
+        }
         return true; // Already initialized for this context
     }
 
@@ -86,8 +99,12 @@ export function initDJAudio() {
  * Set DJ master volume
  */
 export function setDJVolume(vol) {
-    if (djMasterGain) {
-        djMasterGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.05);
+    if (djMasterGain && state.audioCtx) {
+        const now = state.audioCtx.currentTime;
+        const safeVol = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.8;
+        djMasterGain.gain.cancelScheduledValues(now);
+        djMasterGain.gain.setValueAtTime(djMasterGain.gain.value, now);
+        djMasterGain.gain.setTargetAtTime(safeVol, now, 0.03);
     }
 }
 
@@ -105,7 +122,10 @@ export function setDJPitch(semitones) {
 export function setDJTone(freq) {
     djSoundControls.tone = Math.max(200, Math.min(8000, freq));
     if (djMasterFilter && state.audioCtx) {
-        djMasterFilter.frequency.setTargetAtTime(djSoundControls.tone, state.audioCtx.currentTime, 0.05);
+        const now = state.audioCtx.currentTime;
+        djMasterFilter.frequency.cancelScheduledValues(now);
+        djMasterFilter.frequency.setValueAtTime(djMasterFilter.frequency.value, now);
+        djMasterFilter.frequency.setTargetAtTime(djSoundControls.tone, now, 0.03);
     }
     console.log('[DJ Synth] Tone set to:', djSoundControls.tone, 'Hz');
 }

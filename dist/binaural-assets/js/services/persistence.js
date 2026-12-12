@@ -36,19 +36,42 @@ const DEFAULTS = {
  * Load preferences from LocalStorage and apply them to the state/engine.
  * Returns the loaded preferences object for UI synchronization.
  */
+function readFiniteNumber(val, fallback) {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function loadUserPreferences() {
     try {
+        if (typeof localStorage === 'undefined') return DEFAULTS;
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return DEFAULTS;
 
-        const prefs = { ...DEFAULTS, ...JSON.parse(raw) };
+        const parsed = JSON.parse(raw) || {};
+        const prefs = {
+            ...DEFAULTS,
+            ...parsed,
+            volumes: {
+                master: readFiniteNumber(parsed?.volumes?.master, DEFAULTS.volumes.master),
+                binaural: readFiniteNumber(parsed?.volumes?.binaural, DEFAULTS.volumes.binaural),
+                atmos: readFiniteNumber(parsed?.volumes?.atmos, DEFAULTS.volumes.atmos)
+            },
+            visuals: {
+                ...DEFAULTS.visuals,
+                ...(parsed?.visuals || {}),
+                speed: readFiniteNumber(parsed?.visuals?.speed, DEFAULTS.visuals.speed),
+                brightness: readFiniteNumber(parsed?.visuals?.brightness, DEFAULTS.visuals.brightness)
+            },
+            ui: {
+                ...DEFAULTS.ui,
+                ...(parsed?.ui || {})
+            }
+        };
 
         // 1. Apply State
-        state.aiVisualsLocked = prefs.visuals.aiLocked;
+        state.aiVisualsLocked = Boolean(prefs.visuals.aiLocked);
 
-        // 2. Return for UI to handle slider Application
-        // (Audio engine might not be ready yet, so we return values for controls.js to apply)
-        console.log('[Persistence] Loaded preferences:', prefs);
+        // 2. Return for UI to handle slider application
         return prefs;
 
     } catch (e) {
@@ -70,27 +93,31 @@ export function saveUserPreferences() {
 
     saveTimeout = setTimeout(() => {
         try {
-            // Gatrer current state
+            const masterEl = typeof document !== 'undefined' ? document.getElementById('masterVolSlider') : null;
+            const binauralEl = typeof document !== 'undefined' ? document.getElementById('volSlider') : null;
+            const atmosEl = typeof document !== 'undefined' ? document.getElementById('atmosMasterSlider') : null;
+
             const prefs = {
-                theme: document.body.dataset.theme || DEFAULTS.theme,
+                theme: (typeof document !== 'undefined' && document.body?.dataset?.theme) || DEFAULTS.theme,
                 volumes: {
-                    master: state.masterVolume, // Assuming state tracks this or we get from sliders
-                    binaural: state.binauralVolume,
-                    atmos: state.atmosVolume
+                    master: readFiniteNumber(masterEl?.value ?? state.masterVolume, DEFAULTS.volumes.master),
+                    binaural: readFiniteNumber(binauralEl?.value ?? state.binauralVolume, DEFAULTS.volumes.binaural),
+                    atmos: readFiniteNumber(atmosEl?.value ?? state.atmosVolume, DEFAULTS.volumes.atmos)
                 },
                 visuals: {
-                    aiLocked: state.aiVisualsLocked,
-                    speed: state.visualSpeed || 1.0,
-                    brightness: state.visualBrightness || 1.0,
-                    // activeMode: ... (We might need to ask visualizer for this)
+                    aiLocked: Boolean(state.aiVisualsLocked),
+                    speed: readFiniteNumber(state.visualSpeed, DEFAULTS.visuals.speed),
+                    brightness: readFiniteNumber(state.visualBrightness, DEFAULTS.visuals.brightness)
                 },
                 ui: {
-                    sidebarLeftOpen: document.getElementById('leftPanel')?.classList.contains('open') || false,
-                    sidebarRightOpen: document.getElementById('rightPanel')?.classList.contains('open') || false
+                    sidebarLeftOpen: (typeof document !== 'undefined' && document.getElementById('leftPanel')?.classList.contains('open')) || false,
+                    sidebarRightOpen: (typeof document !== 'undefined' && document.getElementById('rightPanel')?.classList.contains('open')) || false
                 }
             };
 
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+            }
             console.log('[Persistence] Saved preferences');
         } catch (e) {
             console.warn('[Persistence] Save failed:', e);

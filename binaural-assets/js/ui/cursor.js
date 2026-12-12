@@ -182,11 +182,86 @@ function getComplementaryColor(colorStr) {
     return '#' + toHex(compR) + toHex(compG) + toHex(compB);
 }
 
+export const INTERACTIVE_CURSOR_SELECTOR = [
+    'a', 'a *',
+    'button', 'button *',
+    '[role="button"]', '[role="button"] *',
+    '[role="tab"]', '[role="tab"] *',
+    '[role="switch"]', '[role="switch"] *',
+    'select', 'select *',
+    'label', 'label *',
+    'summary', 'summary *',
+    '[onclick]', '[onclick] *',
+    'input[type="checkbox"]', 'input[type="radio"]', 'input[type="range"]', 'input[type="color"]',
+    'input[type="file"]', 'input[type="submit"]', 'input[type="button"]', 'input[type="reset"]',
+    'input[type="range"]::-webkit-slider-thumb', 'input[type="range"]::-moz-range-thumb',
+    '.mw-slider', '.mw-slider::-webkit-slider-thumb', '.mw-slider::-moz-range-thumb',
+    '.premium-slider', '.premium-slider::-webkit-slider-thumb', '.premium-slider::-moz-range-thumb',
+    '.cursor-pointer', '.cursor-pointer *',
+    '[style*="cursor: pointer"]', '[style*="cursor: pointer"] *',
+    '[style*="cursor:pointer"]', '[style*="cursor:pointer"] *',
+    '.theme-card', '.theme-card *',
+    '.theme-option', '.theme-option *',
+    '.cursor-option', '.cursor-option *',
+    '.preset-btn', '.preset-btn *',
+    '.combo-preset-btn', '.combo-preset-btn *',
+    '.mode-btn', '.mode-btn *',
+    '.visual-btn', '.visual-btn *',
+    '.tab-btn', '.tab-btn *',
+    '.hub-tab-btn', '.hub-tab-btn *',
+    '.tab-pill', '.tab-pill *',
+    '.glass-pill', '.glass-pill *',
+    '.glass-btn', '.glass-btn *',
+    '.sweep-btn', '.sweep-btn *',
+    '.dj-pad', '.dj-pad *',
+    '.ucc-item', '.ucc-item *',
+    '.interactive', '.interactive *',
+    '.section-header', '.section-header *',
+    '.tutorial-step', '.tutorial-step *',
+    '.tutorial-btn', '.tutorial-btn *',
+    '.tutorial-close-btn', '.tutorial-close-btn *',
+    '.pricing-card', '.pricing-card *',
+    '.gallery-item', '.gallery-item *',
+    '.intent-card', '.intent-card *',
+    '.leantime-task-item', '.leantime-task-item *'
+].join(', ');
+
+export const TEXT_INPUT_CURSOR_SELECTOR = [
+    'input[type="text"]',
+    'input[type="email"]',
+    'input[type="password"]',
+    'input[type="search"]',
+    'input[type="number"]',
+    'input[type="url"]',
+    'textarea',
+    '.editable-value'
+].join(', ');
+
+/**
+ * Builds the global MindWave cursor stylesheet so interactive controls, cards, sliders,
+ * text fields, and resize handles keep consistent cursors everywhere in the app.
+ * @param {string} normalCursor
+ * @param {string} hoverCursor
+ * @returns {string}
+ */
+export function buildCursorCss(normalCursor, hoverCursor) {
+    return `
+        html, body { cursor: ${normalCursor} !important; }
+        ${INTERACTIVE_CURSOR_SELECTOR} { cursor: ${hoverCursor} !important; }
+        ${TEXT_INPUT_CURSOR_SELECTOR} { cursor: text !important; }
+        #dockResizeHandle { cursor: ns-resize !important; }
+        .panel-resize-handle { cursor: ew-resize !important; }
+    `;
+}
+
 function updateCursorStyle() {
     let styleTag = document.getElementById('dynamic-cursor-styles');
     if (!styleTag) {
         styleTag = document.createElement('style');
         styleTag.id = 'dynamic-cursor-styles';
+    }
+    // Always keep at the end of <head> so later dynamic theme styles never override cursor rules
+    if (document.head && styleTag !== document.head.lastElementChild) {
         document.head.appendChild(styleTag);
     }
 
@@ -196,19 +271,13 @@ function updateCursorStyle() {
     const svg = CURSOR_SHAPES[currentShape].create(color, secondary);
     if (!svg) {
         if (currentShape === 'mindwave') {
-            styleTag.textContent = `
-                body { cursor: url('./mindwave-cursor.png') 16 16, auto !important; }
-                a, a *, button, button *, [role="button"], [role="button"] *, [role="tab"], [role="tab"] *, [role="switch"], [role="switch"] *, input, select, textarea, label, label *, summary, summary *, [onclick], [onclick] *, .cursor-pointer, .cursor-pointer *, .tab-btn, .tab-btn *, .hub-tab-btn, .hub-tab-btn *, .cursor-option, .cursor-option *, .theme-option, .theme-option *, .interactive, .interactive *, .section-header, .section-header * { 
-                    cursor: url('./mindwave-cursor-hover.png') 16 16, auto !important; 
-                }
-            `;
+            styleTag.textContent = buildCursorCss(
+                `url('./mindwave-cursor.png') 16 16, auto`,
+                `url('./mindwave-cursor-hover.png') 16 16, auto`
+            );
             return;
         }
-        styleTag.textContent = `
-            a, a *, button, button *, [role="button"], [role="button"] *, input, select, textarea, .cursor-pointer, .cursor-pointer * { 
-                cursor: default !important; 
-            }
-        `;
+        styleTag.textContent = buildCursorCss('auto', 'default');
         return;
     }
 
@@ -234,12 +303,7 @@ function updateCursorStyle() {
                        .replace(/height="(\d+)"/g, (m, h) => `height="${Math.round(parseInt(h)*0.7)}"`);
     const hoverDataUri = `url("data:image/svg+xml;utf8,${encodeURIComponent(hoverSvg)}") ${hoverHotspot}, auto`;
 
-    styleTag.textContent = `
-        body { cursor: ${dataUri} !important; }
-        a, a *, button, button *, [role="button"], [role="button"] *, [role="tab"], [role="tab"] *, [role="switch"], [role="switch"] *, input, select, textarea, label, label *, summary, summary *, [onclick], [onclick] *, .cursor-pointer, .cursor-pointer *, .tab-btn, .tab-btn *, .hub-tab-btn, .hub-tab-btn *, .cursor-option, .cursor-option *, .theme-option, .theme-option *, .interactive, .interactive *, .section-header, .section-header * { 
-            cursor: ${hoverDataUri} !important; 
-        }
-    `;
+    styleTag.textContent = buildCursorCss(dataUri, hoverDataUri);
 }
 
 export function setCursorShape(shape) {
@@ -310,7 +374,7 @@ export function createCursorUIInThemeModal() {
         </div>
         <div class="grid grid-cols-3 sm:grid-cols-5 gap-2" id="cursorShapeGrid">
             ${Object.entries(CURSOR_SHAPES).map(([key, shape]) => {
-        const icon = { sun: '☀️', moon: '🌙', heart: '❤️', mindwave: '<img src="./mindwave-cursor.png" width="24" height="24" style="display:inline-block;">', sun2: '🌞', default: '🖱️' }[key] || '🖱️';
+        const icon = { sun: '☀️', moon: '🌙', heart: '❤️', lotus: '🪷', mindwave: '<img src="./mindwave-cursor.png" width="24" height="24" style="display:inline-block;">', sun2: '🌞', default: '🖱️' }[key] || '🖱️';
         return `<button class="cursor-option p-3 rounded-xl text-center transition-all border ${key === currentShape ? 'active bg-[var(--accent)]/20 border-[var(--accent)]' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}" data-shape="${key}" title="${shape.name}"><span class="text-2xl block">${icon}</span><div class="text-[10px] mt-1 font-semibold" style="color: var(--text-main);">${shape.name}</div></button>`;
     }).join('')}
         </div>`;

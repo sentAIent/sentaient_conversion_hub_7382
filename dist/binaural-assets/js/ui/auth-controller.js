@@ -9,12 +9,17 @@ import {
     subscribeToLibrary,
     saveMixToCloud,
     deleteMixFromCloud,
+    updateProfile,
+    OAuthProvider,
+    signInWithPopup,
     auth as firebaseAuth
 } from '../services/firebase.js';
 import { showToast, applyMixState } from '../utils/helpers.js';
 import { trackReferralSignup } from '../services/referral.js';
 import { trackGlobalEvent } from '../services/analytics-service.js';
 import { publishPreset } from '../services/presets-service.js';
+import { flowManager } from '../utils/modal-manager.js';
+import { recordRegisteredEmail } from './email-capture.js';
 
 let isLoginMode = true;
 
@@ -97,12 +102,20 @@ export function initAuthUI() {
             try {
                 if (isLoginMode) {
                     await loginUser(email, password);
+                    await recordRegisteredEmail(email);
                     showToast("Welcome back!", "success");
                     closeAuthModal();
                 } else {
-                    const user = await registerUser(email, password, name);
-                    await trackReferralSignup(user);
-                    await trackGlobalEvent('sign_up', { method: 'email', userId: user.uid });
+                    if (!flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+                        throw new Error("Please complete Age Verification (16+) before creating an account.");
+                    }
+                    const cred = await registerUser(email, password, name);
+                    const user = cred?.user || cred;
+                    await recordRegisteredEmail(user?.email || email);
+                    if (user?.uid) {
+                        await trackReferralSignup(user);
+                        await trackGlobalEvent('sign_up', { method: 'email', userId: user.uid });
+                    }
                     localStorage.setItem('mindwave_account_created', Date.now().toString());
                     showToast("Account created!", "success");
                     closeAuthModal();
@@ -154,10 +167,50 @@ export function initAuthUI() {
         };
     }
 
+    // 4b. Sign in with Apple (Guideline 4.8)
+    const appleSignInBtn = document.getElementById('appleSignInBtn');
+    if (appleSignInBtn) {
+        appleSignInBtn.onclick = async () => {
+            if (!flowManager.isComplianceComplete() || flowManager.isUnderageBlocked()) {
+                const msg = "Please complete Age Verification (16+) before signing in.";
+                if (authError) {
+                    authError.textContent = msg;
+                    authError.classList.remove('hidden');
+                }
+                showToast(msg, 'warning');
+                return;
+            }
+            try {
+                if (window.Capacitor?.isNativePlatform?.()) {
+                    showToast('Connecting to Apple ID...', 'info');
+                    return;
+                }
+                if (!firebaseAuth) {
+                    throw new Error('Authentication service is still initializing.');
+                }
+                const provider = new OAuthProvider('apple.com');
+                provider.addScope('email');
+                provider.addScope('name');
+                const cred = await signInWithPopup(firebaseAuth, provider);
+                if (cred?.user?.email) {
+                    await recordRegisteredEmail(cred.user.email);
+                }
+                showToast('Signed in with Apple!', 'success');
+                closeAuthModal();
+            } catch (err) {
+                console.warn('[Auth] Apple Sign-In fallback:', err);
+                showToast(err?.message || 'Apple Sign-In requires native iOS or configured Apple OAuth.', 'info');
+            }
+        };
+    }
+
     // 5. Auth State Observer Actions
     registerAuthCallback((user) => {
         updateProfileUI(user);
         if (user) {
+            if (user.email) {
+                recordRegisteredEmail(user.email);
+            }
             // Logged in: Subscribe to library
             subscribeToLibrary(renderLibraryList);
             // Hide auth modal if open
@@ -170,6 +223,15 @@ export function initAuthUI() {
     });
 
     // Global listeners exposed at top now
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._mwTierUpdatedBound) {
+        window._mwTierUpdatedBound = true;
+        window.addEventListener('mindwave:tier-updated', () => {
+            updateProfileUI(state.currentUser || firebaseAuth?.currentUser || null);
+            document.querySelectorAll('.preset-btn span').forEach((el) => {
+                if (el.textContent && el.textContent.trim() === '🔒') el.style.display = 'none';
+            });
+        });
+    }
 }
 
 function updateProfileUI(user) {
@@ -190,10 +252,15 @@ function updateProfileUI(user) {
         if (nameInput) nameInput.value = user.displayName || '';
 
         // Check tier
-        const isPremium = localStorage.getItem('mindwave_premium') === 'true';
+        const isPremium = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
+        const specialTier = localStorage.getItem('mindwave_special_tier');
+        const storedTier = localStorage.getItem('mindwave_tier');
         if (tierEl) {
             if (isPremium) {
-                tierEl.textContent = 'PRO';
+                let tierLabel = 'PRO';
+                if (specialTier === 'NirvanaPeace') tierLabel = 'PEACE';
+                else if (specialTier === 'Yogananda' || storedTier === 'nirvana') tierLabel = 'NIRVANA';
+                tierEl.textContent = tierLabel;
                 tierEl.className = 'inline-block mt-1 text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400';
             } else {
                 tierEl.textContent = 'Free';
@@ -230,6 +297,11 @@ function updateProfileUI(user) {
             upgradeBtn.style.color = '';
             upgradeBtn.style.backgroundColor = '';
             upgradeBtn.onclick = () => {
+                const profileModal = document.getElementById('profileModal');
+                if (profileModal) {
+                    profileModal.classList.add('hidden');
+                    profileModal.classList.remove('active');
+                }
                 if (window.showPricingModal) window.showPricingModal();
             };
         } else {
@@ -335,7 +407,7 @@ async function updateDailyUsageDisplay() {
         const remaining = Math.max(0, limitMinutes - usageMinutes);
 
         // Check if premium
-        const isPremium = localStorage.getItem('mindwave_premium') === 'true';
+        const isPremium = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
 
         // Find or create daily usage element
         let usageEl = document.getElementById('dailyUsageDisplay');
@@ -422,14 +494,11 @@ export function setupProfileHandlers() {
                 return;
             }
             try {
-                // Import firebase to update profile
-                const { auth } = await import('../services/firebase.js');
-                const { updateProfile } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js');
-                if (auth.currentUser) {
-                    await updateProfile(auth.currentUser, { displayName: newName });
-                    // ✅ FIX Issue #8: Reload user to get fresh data
-                    await auth.currentUser.reload();
-                    updateProfileUI(auth.currentUser);
+                // Use unified Firebase 10.13.0 export from services/firebase.js
+                if (firebaseAuth?.currentUser) {
+                    await updateProfile(firebaseAuth.currentUser, { displayName: newName });
+                    await firebaseAuth.currentUser.reload();
+                    updateProfileUI(firebaseAuth.currentUser);
                     showToast('Profile updated!', 'success');
                 }
             } catch (err) {
@@ -464,7 +533,7 @@ export function setupProfileHandlers() {
     }
 }
 
-export function openAuthModal() {
+export function openAuthModal(prefillEmail = null) {
     // ✅ PROFESSIONAL FIX: If user is already logged in, show account management instead
     if (state.currentUser) {
         console.log('[Auth] User already logged in, showing account management');
@@ -513,9 +582,20 @@ export function openAuthModal() {
     isLoginMode = true; // Reset to login
     document.getElementById('authTitle').textContent = "Sign In";
     document.getElementById('authSubmitBtn').textContent = "Sign In";
-    document.getElementById('toggleAuthModeBtn').textContent = "Don't have an account? Sign Up";
-    document.getElementById('authNameField').classList.add('hidden');
+    document.getElementById('toggleAuthModeBtn').innerHTML = 'Don\'t have an account? <span style="color: rgb(96, 169, 255); font-weight: 600;">Sign Up</span>';
+    const nameField = document.getElementById('authNameField');
+    if (nameField) {
+        nameField.classList.add('hidden');
+        nameField.style.display = 'none';
+    }
     document.getElementById('authError').classList.add('hidden');
+
+    if (typeof prefillEmail === 'string' && prefillEmail.trim()) {
+        const emailInput = document.getElementById('authEmail');
+        const passwordInput = document.getElementById('authPassword');
+        if (emailInput) emailInput.value = prefillEmail.trim();
+        if (passwordInput) setTimeout(() => passwordInput.focus(), 50);
+    }
 
     // Remove required from name fields when opening in Sign In mode
     const firstNameInput = document.getElementById('authFirstName');

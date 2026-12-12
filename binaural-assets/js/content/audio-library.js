@@ -27,6 +27,7 @@ let audioLibraryState = {
     audioElement: null,
     isPlaying: false,
     volume: 0.7,
+    masterScale: 1.0,
     tracks: [],
     unsubscribeCloud: null // Function to stop listening to cloud updates
 };
@@ -260,7 +261,7 @@ export async function playCustomAudio(trackId) {
     }
 
     audioLibraryState.audioElement = new Audio(src);
-    audioLibraryState.audioElement.volume = audioLibraryState.volume;
+    audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
     audioLibraryState.audioElement.loop = true;
     audioLibraryState.audioElement.crossOrigin = "anonymous";
     if (window.connectCustomAudio) {
@@ -321,9 +322,19 @@ export function stopCustomAudio() {
 
 // Set volume (0-1)
 export function setCustomAudioVolume(volume) {
-    audioLibraryState.volume = Math.max(0, Math.min(1, volume));
+    const parsed = Number(volume);
+    audioLibraryState.volume = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0.7;
     if (audioLibraryState.audioElement) {
-        audioLibraryState.audioElement.volume = audioLibraryState.volume;
+        audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
+    }
+}
+
+// Scale custom audio by Master Volume without overwriting track volume preference
+export function setCustomAudioMasterScale(scale) {
+    const parsed = Number(scale);
+    audioLibraryState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (audioLibraryState.audioElement) {
+        audioLibraryState.audioElement.volume = Math.max(0, Math.min(1, audioLibraryState.volume * audioLibraryState.masterScale));
     }
 }
 

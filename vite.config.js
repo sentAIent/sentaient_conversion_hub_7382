@@ -90,7 +90,18 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const rawUrl = req.url || '';
-          const urlPath = rawUrl.split('?')[0];
+          const qIndex = rawUrl.indexOf('?');
+          const urlPath = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
+          const query = qIndex === -1 ? '' : rawUrl.slice(qIndex);
+          if (urlPath === '/mindwave/') {
+            res.statusCode = 301;
+            res.setHeader('Location', `/mindwave${query}`);
+            return res.end();
+          }
+          if (urlPath === '/mindwave') {
+            req.url = `/mindwave.html${query}`;
+            return next();
+          }
           if (urlPath.startsWith('/avatars/') || urlPath.startsWith('/maya/')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
           }

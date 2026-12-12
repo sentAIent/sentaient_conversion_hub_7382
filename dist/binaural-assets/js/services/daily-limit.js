@@ -9,7 +9,8 @@ const KEY_USAGE = 'mindwave_daily_usage';
 const KEY_DATE = 'mindwave_daily_date';
 
 const LIMITS_SECONDS = {
-    free: 15 * 60,       // 15 minutes
+    free: 15 * 60,       // 15 minutes free tier
+    pro: Infinity,       // Unlimited
     zen: 120 * 60,       // 2 hours
     nirvana: Infinity,   // Unlimited
     lifetime: Infinity   // Unlimited
@@ -35,7 +36,23 @@ export const DailyLimitService = {
      * Get current usage in seconds
      */
     getUsage() {
-        return parseInt(localStorage.getItem(KEY_USAGE) || '0');
+        const raw = localStorage.getItem(KEY_USAGE);
+        if (!raw) return 0;
+        if (raw.trim().startsWith('{')) {
+            try {
+                const parsed = JSON.parse(raw);
+                const today = new Date().toISOString().split('T')[0];
+                if (parsed && (!parsed.date || parsed.date === today)) {
+                    const secs = Number(parsed.seconds);
+                    return Number.isFinite(secs) && secs >= 0 ? secs : 0;
+                }
+                return 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+        const secs = parseInt(raw, 10);
+        return Number.isFinite(secs) && secs >= 0 ? secs : 0;
     },
 
     /**
@@ -50,7 +67,7 @@ export const DailyLimitService = {
         const verifiedNew = current + seconds;
         localStorage.setItem(KEY_USAGE, verifiedNew);
 
-        const limit = LIMITS_SECONDS[tier] || LIMITS_SECONDS.free;
+        const limit = LIMITS_SECONDS[tier] ?? LIMITS_SECONDS.free;
 
         // If unlimited tier, never return true (limit reached)
         if (limit === Infinity) return false;
@@ -69,7 +86,7 @@ export const DailyLimitService = {
         }
 
         const tier = await getUserTier();
-        const limit = LIMITS_SECONDS[tier] || LIMITS_SECONDS.free;
+        const limit = LIMITS_SECONDS[tier] ?? LIMITS_SECONDS.free;
 
         if (limit === Infinity) {
             return { allowed: true, remaining: Infinity };

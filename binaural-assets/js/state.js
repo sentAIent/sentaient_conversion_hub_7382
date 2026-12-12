@@ -325,6 +325,8 @@ export const state = {
     oscLeft: null, oscRight: null, panLeft: null, panRight: null,
     beatsGain: null, masterAtmosGain: null, masterGain: null, masterPanner: null,
     masterCompressor: null, analyserLeft: null, analyserRight: null,
+    baseFrequency: 200, beatFrequency: 10,
+    masterVolume: 1.0, binauralVolume: 0.5, atmosVolume: 0.8,
     isPlaying: false, isRecording: false, isStopping: false, isAudioStopping: false, videoEnabled: false,
     animationId: null, visualMode: 'cyber',
     mediaRecorder: null, recordedChunks: [], destStreamNode: null,

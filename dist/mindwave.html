@@ -194,50 +194,50 @@ window.resetGalaxySettings = function() {
 
         // Resilient audio button proxies ensuring immediate reactivity
         window.applyPreset = window.applyPreset || function(presetKey, btn) {
-            import('/assets/controls_v3-BaJf-feu.js').then(m => {
+            import('/assets/controls_v3-CQidOI_M.js').then(m => {
                 if (m.applyPreset) m.applyPreset(presetKey, btn);
             }).catch(e => console.error('[Proxy] applyPreset error:', e));
         };
         window.applyComboPreset = window.applyComboPreset || function(comboId, btn) {
-            import('/assets/controls_v3-BaJf-feu.js').then(m => {
+            import('/assets/controls_v3-CQidOI_M.js').then(m => {
                 if (m.applyComboPreset) m.applyComboPreset(comboId, btn);
             }).catch(e => console.error('[Proxy] applyComboPreset error:', e));
         };
         window.handlePlayClick = window.handlePlayClick || function(btn) {
-            import('/assets/controls_v3-BaJf-feu.js').then(m => {
+            import('/assets/controls_v3-CQidOI_M.js').then(m => {
                 if (m.handlePlayClick) m.handlePlayClick(btn);
             }).catch(e => console.error('[Proxy] handlePlayClick error:', e));
         };
         window.handleHyperGammaClick = window.handleHyperGammaClick || function(btn) {
-            import('/assets/controls_v3-BaJf-feu.js').then(m => {
+            import('/assets/controls_v3-CQidOI_M.js').then(m => {
                 if (m.handleHyperGammaClick) m.handleHyperGammaClick(btn);
             }).catch(e => console.error('[Proxy] handleHyperGammaClick error:', e));
         };
         window.startSweepPreset = window.startSweepPreset || function(key) {
-            import('/assets/controls_v3-BaJf-feu.js').then(m => {
+            import('/assets/controls_v3-CQidOI_M.js').then(m => {
                 if (m.startSweepPreset) m.startSweepPreset(key);
             }).catch(e => console.error('[Proxy] startSweepPreset error:', e));
         };
         window.stopSweep = window.stopSweep || function() {
-            import('/assets/engine-BjiOMmQi.js').then(m => {
+            import('/assets/engine-BxrEoSVC.js').then(m => {
                 if (m.stopSweep) m.stopSweep();
             }).catch(e => console.error('[Proxy] stopSweep error:', e));
         };
         window.playMeditationStory = window.playMeditationStory || function(storyId, element) {
-            import('/assets/stories-Bwo9B3bm.js').then(m => {
+            import('/assets/stories-C-acjX9p.js').then(m => {
                 if (m.playStory) m.playStory(storyId, false);
             }).catch(e => console.error('[Proxy] playMeditationStory error:', e));
         };
         window.triggerDjSound = window.triggerDjSound || function(padIndex) {
             const padMap = { 0: 'pad', 1: 'drone', 2: 'crystal', 3: 'choir', 4: 'shimmer', 5: 'subbass', 6: 'heartbeat', 7: 'tibetan' };
             const soundId = padMap[padIndex] || padIndex;
-            import('/assets/dj-synth-CsXWJw0H.js').then(m => {
+            import('/assets/dj-synth-CXWoYqyz.js').then(m => {
                 if (m.triggerOneShot) m.triggerOneShot(soundId);
             }).catch(e => console.error('[Proxy] triggerDjSound error:', e));
         };
         if (!window.showInfoModal) {
             const proxyShowInfoModal = function(key) {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.showInfoModal && window.showInfoModal !== proxyShowInfoModal) {
                         window.showInfoModal(key);
                     }
@@ -247,7 +247,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.saveCurrentScenePrompt) {
             const proxySaveScene = function() {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.saveCurrentScenePrompt && window.saveCurrentScenePrompt !== proxySaveScene) {
                         window.saveCurrentScenePrompt();
                     }
@@ -257,7 +257,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.favoriteActiveBeat) {
             const proxyFavBeat = function() {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.favoriteActiveBeat && window.favoriteActiveBeat !== proxyFavBeat) {
                         window.favoriteActiveBeat();
                     }
@@ -267,7 +267,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.favoriteCurrentCymatics) {
             const proxyFavCym = function(classId) {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.favoriteCurrentCymatics && window.favoriteCurrentCymatics !== proxyFavCym) {
                         window.favoriteCurrentCymatics(classId);
                     }
@@ -277,7 +277,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.filterFavorites) {
             const proxyFilterFav = function(cat) {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.filterFavorites && window.filterFavorites !== proxyFilterFav) {
                         window.filterFavorites(cat);
                     }
@@ -287,7 +287,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.saveActiveColorFavorite) {
             const proxySaveColor = function(color) {
-                import('/assets/controls_v3-BaJf-feu.js').then(m => {
+                import('/assets/controls_v3-CQidOI_M.js').then(m => {
                     if (window.saveActiveColorFavorite && window.saveActiveColorFavorite !== proxySaveColor) {
                         window.saveActiveColorFavorite(color);
                     }
@@ -525,7 +525,7 @@ window.resetGalaxySettings = function() {
 <meta content="MindWave" name="apple-mobile-web-app-title"/>
 <!-- Service Worker Registration for PWA -->
 <script>
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('./sw.js', { scope: '/' })
                     .then(function (registration) {
@@ -538,11 +538,11 @@ window.resetGalaxySettings = function() {
         }
     </script>
 <!-- Firebase SDKs removed to prevent blocking. Logic is in js/services/firebase.js -->
-  <script type="module" crossorigin src="/assets/mindwave-Clcs2fi-.js"></script>
+  <script type="module" crossorigin src="/assets/mindwave-CuIN7_iy.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-CS1eXPs2.js">
-  <link rel="modulepreload" crossorigin href="/assets/bootloader-BrqZNF-6.js">
+  <link rel="modulepreload" crossorigin href="/assets/bootloader-OXMPUk8C.js">
   <link rel="stylesheet" crossorigin href="/assets/bootloader-D8gydro4.css">
-  <link rel="stylesheet" crossorigin href="/assets/style-CkmXg907.css">
+  <link rel="stylesheet" crossorigin href="/assets/mindwave-B2oT635v.css">
 <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
 <body class="w-full relative min-h-screen bg-slate-900 text-slate-200 antialiased selection:bg-cyan-500 selection:text-white">
 <!-- UNIFIED COMMAND CENTER (Moved to root for z-index) -->
@@ -563,19 +563,19 @@ window.resetGalaxySettings = function() {
 <!-- IMMERSIVE OVERLAY CONTAINER -->
 <!-- FIX: relative positioning allows natural scrolling -->
 <main class="relative w-full min-h-screen z-10 flex flex-col pointer-events-none" id="appOverlay" role="main" aria-label="MindWave Neuro-Acoustic Workstation">
-<header class="fixed top-0 left-0 right-0 z-[100] p-2 pointer-events-none flex justify-center" role="banner">
+<header id="topHeader" class="fixed top-0 left-0 right-0 z-[100] p-2 pointer-events-none flex justify-center" role="banner">
 <a href="/" id="hubBackLink" class="absolute left-4 top-4 pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 hover:border-[var(--accent)] text-white/70 hover:text-white transition-all text-xs font-mono tracking-wider shadow-lg backdrop-blur-md no-underline" data-tooltip-title="Return to sentAIent Hub" data-tooltip-desc="Exit MindWave studio and navigate back to the sentAIent ecosystem hub." title="Return to SentAIent Hub">
   <span class="text-sm leading-none">←</span>
   <span class="font-bold text-[11px]">HUB</span>
 </a>
 <!-- Main Control Panel - Organized Menu Groups -->
-<div class="glass-lux rounded-2xl px-4 py-2.5 pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 w-full max-w-full md:max-w-[calc(100vw-280px)] opacity-0 no-transition ui-fade-target shadow-2xl" id="topControlBar">
+<div class="glass-lux rounded-2xl px-4 py-2.5 pointer-events-auto flex flex-nowrap items-center justify-center gap-2 w-auto max-w-full opacity-0 no-transition ui-fade-target shadow-2xl" id="topControlBar">
 <!-- Status Indicator -->
 <div class="h-3 w-3 rounded-full bg-slate-600 shadow-[0_0_12px_currentColor] shrink-0" id="statusIndicator" title="Engine Status"></div>
 
 <!-- Group 1: AI & Wellness -->
 <div class="top-menu-group" data-menu-group="ai-wellness">
-<span class="top-menu-label hidden xl:inline">AI &amp; Wellness</span>
+<span class="top-menu-label">AI &amp; Wellness</span>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="aiCoachBtn" style="color: var(--accent);" data-tooltip-title="Maya 3D AI Avatar" data-tooltip-desc="Open Maya, your live conversational 3D avatar guide, to design frequencies, breathing, and wellness routines." title="Talk with Maya — 3D AI Avatar Agent">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
 </button>
@@ -608,7 +608,7 @@ window.resetGalaxySettings = function() {
 
 <!-- Group 2: Focus & Team -->
 <div class="top-menu-group" data-menu-group="focus-team">
-<span class="top-menu-label hidden xl:inline">Focus &amp; Team</span>
+<span class="top-menu-label">Focus &amp; Team</span>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all relative group" id="leantimeBtn" style="color: var(--accent);" data-tooltip-title="Leantime Focus Tasks" data-tooltip-desc="Link Leantime tasks and launch 25-minute Pomodoro sprints synced with focus frequencies." title="Leantime Tasks">
 <svg class="w-[18px] h-[18px] transform group-hover:scale-110 transition-transform" fill="none" height="18" stroke="currentColor" viewBox="0 0 24 24" width="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
 </button>
@@ -622,7 +622,7 @@ window.resetGalaxySettings = function() {
 
 <!-- Group 3: Create & Share -->
 <div class="top-menu-group" data-menu-group="create-share">
-<span class="top-menu-label hidden xl:inline">Create &amp; Share</span>
+<span class="top-menu-label">Create &amp; Share</span>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="snapshotBtn" style="color: var(--accent);" data-tooltip-title="Capture Snapshot" data-tooltip-desc="Save a high-resolution image of the current live visualizer canvas." title="Capture Snapshot">
 <svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
@@ -642,7 +642,7 @@ window.resetGalaxySettings = function() {
 
 <!-- Group 4: Studio -->
 <div class="top-menu-group" data-menu-group="studio">
-<span class="top-menu-label hidden xl:inline">Studio</span>
+<span class="top-menu-label">Studio</span>
 <button class="p-2 rounded-full bg-transparent text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-all" id="themeBtn" style="color: var(--accent);" data-tooltip-title="Studio Theme" data-tooltip-desc="Switch MindWave workspace palettes across dark, neon, and soft daylight themes." title="Theme">
 <svg fill="none" height="18" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="18" xmlns="http://www.w3.org/2000/svg">
 <circle cx="12" cy="12" r="5"></circle>
@@ -807,7 +807,7 @@ window.resetGalaxySettings = function() {
     }
 </style>
 <!-- Volume, Balance, Beat Sync -->
-<div class="order-[1.5] flex items-center gap-2 mt-2 max-w-full overflow-x-auto no-scrollbar-firefox hide-scroll">
+<div class="order-[1.5] flex items-center gap-2 mt-2 py-1 max-w-full overflow-x-auto no-scrollbar-firefox hide-scroll">
     <!-- Master Volume -->
     <div class="flex items-center gap-3 bg-white/5 backdrop-blur-2xl px-5 py-1.5 rounded-full border border-white/10 shadow-lg shrink-0 h-full">
         <span class="text-[9px] uppercase tracking-widest text-white/60">Master Volume</span>
@@ -981,8 +981,9 @@ window.resetGalaxySettings = function() {
 <!-- LEFT SIDEBAR: PRESETS -->
 <aside class="fixed top-0 left-0 h-full w-80 glass-lux border-r border-white/10 translate-x-0 transition-transform duration-500 z-40 flex flex-col pointer-events-auto ui-fade-target" id="leftPanel">
 <div class="relative w-full px-6 pt-5 pb-4 border-b border-white/5 flex flex-col justify-center items-center shrink-0">
-<a class="hover:opacity-80 transition-opacity block py-2" href="#" onclick="window.location.reload()">
+<a class="hover:opacity-85 transition-opacity flex flex-col items-center py-1.5 no-underline" href="#" onclick="window.location.reload()" data-tooltip-title="MindWave Studio" data-tooltip-desc="Reload MindWave neuro-acoustic studio.">
 <img alt="MindWave Logo" class="h-20 max-h-[80px] w-auto object-contain drop-shadow-[0_0_12px_rgba(45,212,191,0.2)] relative z-10 block" src="/assets/mindwave-logo-BPvssvmr.png"/>
+<span id="mindwaveBrandTitle" class="mt-1.5 text-sm font-bold tracking-[0.26em] uppercase text-[var(--accent)]">MindWave</span>
 </a>
 <div class="mt-0.5 flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-[9px] font-medium tracking-wide" title="Binaural beats require stereo headphones for distinct left/right channel entrainment"><span>🎧</span> Stereo Headphones Recommended</div>
 <!-- AI GOAL INPUT SECTION -->
@@ -5208,7 +5209,7 @@ window.resetGalaxySettings = function() {
                     alert('Loading purchase verification... Please try again in a moment.');
                     return;
                 }
-                const isPremium = (await import('/assets/stripe-simple-lbnaObyd.js')).isPremiumUser;
+                const isPremium = (await import('/assets/stripe-simple-CU9m02XW.js')).isPremiumUser;
                 const hasAccess = await isPremium().catch(() => false);
                 if (!hasAccess) {
                     if (window.showToast) window.showToast('App download requires a Premium membership.', 'info');

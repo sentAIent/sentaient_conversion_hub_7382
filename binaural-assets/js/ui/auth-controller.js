@@ -223,6 +223,15 @@ export function initAuthUI() {
     });
 
     // Global listeners exposed at top now
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._mwTierUpdatedBound) {
+        window._mwTierUpdatedBound = true;
+        window.addEventListener('mindwave:tier-updated', () => {
+            updateProfileUI(state.currentUser || firebaseAuth?.currentUser || null);
+            document.querySelectorAll('.preset-btn span').forEach((el) => {
+                if (el.textContent && el.textContent.trim() === '🔒') el.style.display = 'none';
+            });
+        });
+    }
 }
 
 function updateProfileUI(user) {
@@ -243,10 +252,15 @@ function updateProfileUI(user) {
         if (nameInput) nameInput.value = user.displayName || '';
 
         // Check tier
-        const isPremium = localStorage.getItem('mindwave_premium') === 'true';
+        const isPremium = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
+        const specialTier = localStorage.getItem('mindwave_special_tier');
+        const storedTier = localStorage.getItem('mindwave_tier');
         if (tierEl) {
             if (isPremium) {
-                tierEl.textContent = 'PRO';
+                let tierLabel = 'PRO';
+                if (specialTier === 'NirvanaPeace') tierLabel = 'PEACE';
+                else if (specialTier === 'Yogananda' || storedTier === 'nirvana') tierLabel = 'NIRVANA';
+                tierEl.textContent = tierLabel;
                 tierEl.className = 'inline-block mt-1 text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400';
             } else {
                 tierEl.textContent = 'Free';
@@ -283,6 +297,11 @@ function updateProfileUI(user) {
             upgradeBtn.style.color = '';
             upgradeBtn.style.backgroundColor = '';
             upgradeBtn.onclick = () => {
+                const profileModal = document.getElementById('profileModal');
+                if (profileModal) {
+                    profileModal.classList.add('hidden');
+                    profileModal.classList.remove('active');
+                }
                 if (window.showPricingModal) window.showPricingModal();
             };
         } else {
@@ -388,7 +407,7 @@ async function updateDailyUsageDisplay() {
         const remaining = Math.max(0, limitMinutes - usageMinutes);
 
         // Check if premium
-        const isPremium = localStorage.getItem('mindwave_premium') === 'true';
+        const isPremium = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
 
         // Find or create daily usage element
         let usageEl = document.getElementById('dailyUsageDisplay');

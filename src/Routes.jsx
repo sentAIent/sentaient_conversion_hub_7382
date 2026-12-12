@@ -50,7 +50,34 @@ const PageLoader = () => (
 
 const MayaRedirect = () => {
   React.useEffect(() => {
-    window.location.replace('/maya/index.html');
+    const query = window.location.search || '';
+    window.location.replace(`/maya/index.html${query}`);
+  }, []);
+  return <PageLoader />;
+};
+
+const MindWaveRedirect = () => {
+  React.useEffect(() => {
+    const query = window.location.search || '';
+    const healAndRedirect = async () => {
+      try {
+        if (!sessionStorage.getItem('mw_sw_heal_attempted')) {
+          sessionStorage.setItem('mw_sw_heal_attempted', '1');
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
+          }
+          if ('caches' in window) {
+            const names = await caches.keys();
+            await Promise.all(names.map((n) => caches.delete(n)));
+          }
+        }
+      } catch {
+        // ignore storage/SW cleanup errors
+      }
+      window.location.replace(`/mindwave${query}`);
+    };
+    healAndRedirect();
   }, []);
   return <PageLoader />;
 };
@@ -58,8 +85,37 @@ const MayaRedirect = () => {
 const GlobalMayaConciergeHost = () => {
   const location = useLocation();
   const [mayaOpen, setMayaOpen] = useState(false);
+  const [pendingAppBriefing, setPendingAppBriefing] = useState(null);
   const [sandboxApp, setSandboxApp] = useState(null);
   const path = (location?.pathname || '/').toLowerCase();
+
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(location?.search || '');
+      const mayaApp = params.get('mayaApp');
+      const shouldOpen = params.get('mayaOpen') === '1' || Boolean(mayaApp);
+      if (shouldOpen) {
+        setMayaOpen(true);
+        if (mayaApp) setPendingAppBriefing(mayaApp);
+        fetch('/.netlify/functions/analytics-ingest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'maya_handoff',
+            payload: {
+              appName: mayaApp || 'sentaient',
+              mayaAvatar: params.get('mayaAvatar') || null,
+              mayaTopic: params.get('mayaTopic') || null,
+              utm_source: params.get('utm_source') || 'social',
+              path: location?.pathname || '/',
+            },
+          }),
+        }).catch(() => {});
+      }
+    } catch {
+      // Non-blocking URL handoff check
+    }
+  }, [location?.pathname, location?.search]);
 
   const excludedPrefixes = [
     '/landing',
@@ -90,6 +146,8 @@ const GlobalMayaConciergeHost = () => {
       <AskMayaConcierge
         isOpen={mayaOpen}
         onClose={() => setMayaOpen(false)}
+        pendingAppBriefing={pendingAppBriefing}
+        onConsumedAppBriefing={() => setPendingAppBriefing(null)}
         onOpenSandbox={(id) => setSandboxApp(id)}
       />
       <MiniSandboxDrawer
@@ -151,6 +209,8 @@ const ProjectRoutes = () => {
               <Route path="/sentaient" element={<Navigate to="/matrix" replace />} />
               <Route path="/maya" element={<MayaRedirect />} />
               <Route path="/maya/*" element={<MayaRedirect />} />
+              <Route path="/mindwave" element={<MindWaveRedirect />} />
+              <Route path="/mindwave.html" element={<MindWaveRedirect />} />
               <Route path="/embed/maya" element={<MayaEmbedPage />} />
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />

@@ -18,13 +18,25 @@ export function registerUICallback(cb) {
 const AudioContext = window.AudioContext || window.webkitAudioContext;
 
 // Multi-tab audio coordination to prevent acoustic phasing
+export function handleCrossTabAudioStarted() {
+    stopAudio(true);
+    try {
+        pauseVisuals();
+    } catch (e) { }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('mindwave:external-audio-stop', {
+            detail: { reason: 'another-tab' }
+        }));
+    }
+}
+
 const audioSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mindwave_audio_sync') : null;
 if (audioSyncChannel) {
     if (typeof audioSyncChannel.unref === 'function') audioSyncChannel.unref();
     audioSyncChannel.onmessage = (event) => {
-        if (event.data?.type === 'audio-started' && state.isPlaying) {
+        if (event.data?.type === 'audio-started' && isAudioPlaying()) {
             console.log('[AudioSync] Another tab started playback. Pausing to avoid collision.');
-            stopAudio();
+            handleCrossTabAudioStarted();
         }
     };
 }
@@ -59,12 +71,16 @@ class BinauralProcessor extends AudioWorkletProcessor {
         this.mode = 'binaural';
         this.baseFreq = 200;
         this.beatFreq = 10;
+        this.currentBaseFreq = 200;
+        this.currentBeatFreq = 10;
         this.port.onmessage = (event) => {
             if (event.data.type === 'setFrequencies') {
-                this.baseFreq = event.data.baseFreq;
-                this.beatFreq = event.data.beatFreq;
+                const b = Number(event.data.baseFreq);
+                const bt = Number(event.data.beatFreq);
+                if (Number.isFinite(b)) this.baseFreq = Math.max(20, Math.min(20000, b));
+                if (Number.isFinite(bt)) this.beatFreq = Math.max(0, Math.min(200, bt));
             } else if (event.data.type === 'setMode') {
-                this.mode = event.data.mode;
+                this.mode = event.data.mode || 'binaural';
             }
         };
     }
@@ -75,9 +91,12 @@ class BinauralProcessor extends AudioWorkletProcessor {
         if (!channelLeft || !channelRight) return true;
         const sampleRate = globalThis.sampleRate || 44100;
         const TWO_PI = Math.PI * 2;
+        const smoothCoeff = 0.002;
         for (let i = 0; i < channelLeft.length; i++) {
-            const freqLeft = this.baseFreq;
-            const freqRight = this.mode === 'isochronic' ? this.baseFreq : this.baseFreq + this.beatFreq;
+            this.currentBaseFreq += (this.baseFreq - this.currentBaseFreq) * smoothCoeff;
+            this.currentBeatFreq += (this.beatFreq - this.currentBeatFreq) * smoothCoeff;
+            const freqLeft = this.currentBaseFreq;
+            const freqRight = this.mode === 'isochronic' ? this.currentBaseFreq : this.currentBaseFreq + this.currentBeatFreq;
             const phaseIncLeft = (freqLeft * TWO_PI) / sampleRate;
             const phaseIncRight = (freqRight * TWO_PI) / sampleRate;
             this.phaseLeft += phaseIncLeft;
@@ -94,7 +113,7 @@ class BinauralProcessor extends AudioWorkletProcessor {
                 channelLeft[i] = mix;
                 channelRight[i] = mix;
             } else if (this.mode === 'isochronic') {
-                const isoPhaseInc = (this.beatFreq * TWO_PI) / sampleRate;
+                const isoPhaseInc = (this.currentBeatFreq * TWO_PI) / sampleRate;
                 this.isoPhase += isoPhaseInc;
                 if (this.isoPhase > TWO_PI) this.isoPhase -= TWO_PI;
                 const pulse = 0.5 * (1 + Math.sin(this.isoPhase));
@@ -244,6 +263,28 @@ export async function startAudio() {
         // Ensure master audio bus is initialized and ready
         ensureMasterAudioChain();
 
+        // Clean up any leftover tone generator nodes before allocating fresh ones
+        if (state.binauralNode) {
+            try { state.binauralNode.disconnect(); } catch (e) {}
+            state.binauralNode = null;
+        }
+        if (state.oscLeft) {
+            try { state.oscLeft.stop(); state.oscLeft.disconnect(); } catch (e) {}
+            state.oscLeft = null;
+        }
+        if (state.oscRight) {
+            try { state.oscRight.stop(); state.oscRight.disconnect(); } catch (e) {}
+            state.oscRight = null;
+        }
+        if (state.isochronicLFO) {
+            try { state.isochronicLFO.stop(); state.isochronicLFO.disconnect(); } catch (e) {}
+            state.isochronicLFO = null;
+        }
+        if (state.isochronicGain) {
+            try { state.isochronicGain.disconnect(); } catch (e) {}
+            state.isochronicGain = null;
+        }
+
         if (state.workletInitialized) {
             try {
                 state.binauralNode = new AudioWorkletNode(state.audioCtx, 'binaural-processor', {
@@ -271,11 +312,6 @@ export async function startAudio() {
             }
         }
 
-
-
-
-
-
         // Connections
         if (state.binauralNode) {
             state.binauralNode.connect(state.beatsGain);
@@ -298,15 +334,24 @@ export async function startAudio() {
         }
 
         // Initialize Frequencies & Volumes with Safe Defaults
-        const baseFreq = parseFloat(els.baseSlider ? els.baseSlider.value : 200) || 200;
-        const beatFreq = parseFloat(els.beatSlider ? els.beatSlider.value : 10) || 10;
+        const parsedBase = parseFloat(els.baseSlider ? els.baseSlider.value : 200);
+        const parsedBeat = parseFloat(els.beatSlider ? els.beatSlider.value : 10);
+        const baseFreq = Number.isFinite(parsedBase) ? Math.max(20, Math.min(20000, parsedBase)) : 200;
+        const beatFreq = Number.isFinite(parsedBeat) ? Math.max(0, Math.min(200, parsedBeat)) : 10;
         console.log(`[Audio] startAudio reading sliders: Base=${baseFreq}Hz, Beat=${beatFreq}Hz`);
 
         const safeVol = getSafeBeatsVolume();
         const safeMaster = getSafeMasterVolume();
         const safeAtmos = getSafeAtmosVolume();
+        state.masterVolume = safeMaster;
+        state.binauralVolume = safeVol;
+        state.atmosVolume = safeAtmos;
 
         state.isPlaying = true;
+        if (state.binauralNode && state.binauralNode.port) {
+            state.binauralNode.port.postMessage({ type: 'setFrequencies', baseFreq, beatFreq });
+            state.binauralNode.port.postMessage({ type: 'setMode', mode: state.audioMode || 'binaural' });
+        }
         updateFrequencies();
         applyAudioMode();
         
@@ -514,7 +559,7 @@ export function stopAudio(immediate = false) {
     if (state.brownNoiseNode) { try { state.brownNoiseNode.stop(); } catch (e) { } state.brownNoiseNode.disconnect(); state.brownNoiseNode = null; }
     if (state.brownNoiseGain) { state.brownNoiseGain.disconnect(); state.brownNoiseGain = null; }
     if (state.customAudioSource) { try { state.customAudioSource.disconnect(); } catch (e) { } state.customAudioSource = null; }
-    try { ambientSynth.stop(); } catch (e) { }
+    try { ambientSynth.stop(immediate); } catch (e) { }
 
     const now = state.audioCtx ? state.audioCtx.currentTime : 0;
 
@@ -542,8 +587,13 @@ export function stopAudio(immediate = false) {
         if (state.brownNoiseGain) { state.brownNoiseGain.disconnect(); state.brownNoiseGain = null; }
         if (state.pinkNoiseGain) { state.pinkNoiseGain.disconnect(); state.pinkNoiseGain = null; }
 
-        Object.keys(state.activeSoundscapes).forEach(id => stopSingleSoundscape(id));
+        Object.keys(state.activeSoundscapes).forEach(id => stopSingleSoundscape(id, true));
     } else {
+        // Mark active soundscapes as stopping immediately so isAudioPlaying() reflects stopped state for synchronous UI sync
+        Object.values(state.activeSoundscapes).forEach(sc => {
+            if (sc) sc.stopping = true;
+        });
+
         // NORMAL STOP: Fade out gracefully
         if (state.masterGain && state.audioCtx) {
             try {
@@ -571,8 +621,9 @@ export function stopAudio(immediate = false) {
             if (state.brownNoiseGain) { state.brownNoiseGain.disconnect(); state.brownNoiseGain = null; }
             if (state.pinkNoiseGain) { state.pinkNoiseGain.disconnect(); state.pinkNoiseGain = null; }
 
-            Object.keys(state.activeSoundscapes).forEach(id => stopSingleSoundscape(id));
+            Object.keys(state.activeSoundscapes).forEach(id => stopSingleSoundscape(id, true));
             state.stopTimeout = null;
+            if (uiCallback) uiCallback(false);
         }, 60);
     }
 
@@ -850,7 +901,8 @@ export function isSweepActive() {
 
 // Check if audio is currently playing across any engine or subsystem
 export function isAudioPlaying() {
-    const hasCoreAudio = state.isPlaying || (state.activeSoundscapes && Object.keys(state.activeSoundscapes).length > 0) || (ambientSynth && ambientSynth.isPlaying);
+    const hasActiveSoundscapes = !!(state.activeSoundscapes && Object.values(state.activeSoundscapes).some(sc => sc && !sc.stopTimer && !sc.stopping));
+    const hasCoreAudio = state.isPlaying || hasActiveSoundscapes || (ambientSynth && ambientSynth.isPlaying);
     const hasClassical = typeof window !== 'undefined' && typeof window.isClassicalPlaying === 'function' && window.isClassicalPlaying();
     const hasStory = typeof window !== 'undefined' && typeof window.isStoryPlaying === 'function' && window.isStoryPlaying();
     const hasCustom = typeof window !== 'undefined' && typeof window.isCustomAudioPlaying === 'function' && window.isCustomAudioPlaying();
@@ -1070,33 +1122,42 @@ export function updateHarmonicsLevel(val) {
 
 export function updateFrequencies() {
     if (!els.baseSlider || !els.beatSlider) return;
-    const base = parseFloat(els.baseSlider.value);
-    const beat = parseFloat(els.beatSlider.value);
+    const rawBase = parseFloat(els.baseSlider.value);
+    const rawBeat = parseFloat(els.beatSlider.value);
+    const fallbackBase = Number.isFinite(state.baseFrequency) ? state.baseFrequency : 200;
+    const fallbackBeat = Number.isFinite(state.beatFrequency) ? state.beatFrequency : 10;
+    const base = Number.isFinite(rawBase) ? Math.max(20, Math.min(20000, rawBase)) : fallbackBase;
+    const beat = Number.isFinite(rawBeat) ? Math.max(0, Math.min(200, rawBeat)) : fallbackBeat;
 
     // Store in global state for visualizer access
     state.baseFrequency = base;
     state.beatFrequency = beat;
 
     console.log(`[Freq] Update: Base=${base}Hz, Beat=${beat}Hz`);
-    if (els.baseValue && !els.baseValue.classList.contains('is-editing')) {
+    if (els.baseValue && !els.baseValue.classList?.contains('is-editing')) {
         els.baseValue.textContent = `${base % 1 === 0 ? base.toFixed(0) : base.toFixed(1)} Hz`;
     }
-    if (els.beatValue && !els.beatValue.classList.contains('is-editing')) {
+    if (els.beatValue && !els.beatValue.classList?.contains('is-editing')) {
         const decimals = (beat.toString().split('.')[1] || '').length;
         const precision = Math.min(Math.max(decimals, 1), 2);
         els.beatValue.textContent = `${beat.toFixed(precision)} Hz`;
     }
-    
-    if (state.binauralNode && state.isPlaying) {
+
+    if (state.binauralNode && state.binauralNode.port) {
         state.binauralNode.port.postMessage({
             type: 'setFrequencies',
             baseFreq: base,
             beatFreq: beat
         });
-    } else if (state.oscLeft && state.oscRight && state.isPlaying && state.audioCtx) {
+    } else if (state.oscLeft && state.oscRight && state.audioCtx) {
         const now = state.audioCtx.currentTime;
-        state.oscLeft.frequency.setTargetAtTime(base, now, 0.05);
-        state.oscRight.frequency.setTargetAtTime(base + beat, now, 0.05);
+        const rightFreq = state.audioMode === 'isochronic' ? base : base + beat;
+        state.oscLeft.frequency.cancelScheduledValues(now);
+        state.oscLeft.frequency.setValueAtTime(state.oscLeft.frequency.value || base, now);
+        state.oscLeft.frequency.setTargetAtTime(base, now, 0.03);
+        state.oscRight.frequency.cancelScheduledValues(now);
+        state.oscRight.frequency.setValueAtTime(state.oscRight.frequency.value || rightFreq, now);
+        state.oscRight.frequency.setTargetAtTime(rightFreq, now, 0.03);
     }
 
     // Auto Visual Speed Calculation
@@ -1192,64 +1253,96 @@ export function updateFrequencies() {
     updateAIContext();
 }
 
-export function updateBeatsVolume() {
-    if (!els.volSlider) return;
-    const vol = getSafeBeatsVolume();
-    if (els.volValue && !els.volValue.classList.contains('is-editing')) els.volValue.textContent = `${Math.round(vol * 100)}%`;
-    if (state.beatsGain) {
-        if (state.isPlaying && state.audioCtx) state.beatsGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.05);
-        else state.beatsGain.gain.value = vol;
+function applySmoothGainTarget(gainParam, targetVol, timeConstant = 0.03) {
+    if (!gainParam) return;
+    if (state.audioCtx) {
+        const now = state.audioCtx.currentTime;
+        gainParam.cancelScheduledValues(now);
+        gainParam.setValueAtTime(gainParam.value, now);
+        gainParam.setTargetAtTime(targetVol, now, timeConstant);
+    } else {
+        gainParam.value = targetVol;
     }
 }
 
-export function updateMasterVolume() {
-    if (!els.masterVolSlider) return;
-    const vol = getSafeMasterVolume();
-    if (els.masterVolValue && !els.masterVolValue.classList.contains('is-editing')) els.masterVolValue.textContent = `${Math.round(vol * 100)}%`;
+export function updateBeatsVolume(optionalVal) {
+    let vol;
+    if (optionalVal !== undefined && Number.isFinite(Number(optionalVal))) {
+        vol = Math.max(0, Math.min(1, Number(optionalVal)));
+        if (els.volSlider) els.volSlider.value = vol;
+    } else {
+        if (!els.volSlider) return;
+        vol = getSafeBeatsVolume();
+    }
+    state.binauralVolume = vol;
+    if (els.volValue && !els.volValue.classList?.contains('is-editing')) els.volValue.textContent = `${Math.round(vol * 100)}%`;
+    if (state.beatsGain) {
+        applySmoothGainTarget(state.beatsGain.gain, vol, 0.03);
+    }
+}
+
+export function updateMasterVolume(optionalVal) {
+    let vol;
+    if (optionalVal !== undefined && Number.isFinite(Number(optionalVal))) {
+        vol = Math.max(0, Math.min(1, Number(optionalVal)));
+        if (els.masterVolSlider) els.masterVolSlider.value = vol;
+    } else {
+        if (!els.masterVolSlider) return;
+        vol = getSafeMasterVolume();
+    }
+    state.masterVolume = vol;
+    if (els.masterVolValue && !els.masterVolValue.classList?.contains('is-editing')) els.masterVolValue.textContent = `${Math.round(vol * 100)}%`;
     if (state.masterGain) {
-        if (state.isPlaying && state.audioCtx) state.masterGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.05);
-        else state.masterGain.gain.value = vol;
+        applySmoothGainTarget(state.masterGain.gain, vol, 0.03);
     }
 }
 
 // ---- New Programmatic Volume Control Setters ----
 export function setMasterVolume(vol) {
-    if (state.masterGain && state.isPlaying) {
-        state.masterGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.1);
-    }
+    updateMasterVolume(vol);
 }
 
 export function setBeatsVolume(vol) {
-    if (state.beatsGain && state.isPlaying) {
-        state.beatsGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.1);
-    }
+    updateBeatsVolume(vol);
 }
 
 export function setAtmosVolume(vol) {
-    if (state.masterAtmosGain && state.isPlaying) {
-        state.masterAtmosGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.1);
-    }
+    updateAtmosMaster(vol);
 }
 
-export function updateMasterBalance() {
-    const val = parseFloat(els.balanceSlider.value); // -1 to 1
-    if (els.balanceValue) {
+export function updateMasterBalance(optionalVal) {
+    let val;
+    if (optionalVal !== undefined && Number.isFinite(Number(optionalVal))) {
+        val = Math.max(-1, Math.min(1, Number(optionalVal)));
+        if (els.balanceSlider) els.balanceSlider.value = val;
+    } else {
+        if (!els.balanceSlider) return;
+        const parsed = parseFloat(els.balanceSlider.value);
+        val = Number.isFinite(parsed) ? Math.max(-1, Math.min(1, parsed)) : 0;
+    }
+    if (els.balanceValue && !els.balanceValue.classList?.contains('is-editing')) {
         const percent = Math.round(val * 100);
         const text = percent === 0 ? "0" : percent < 0 ? `L ${Math.abs(percent)}` : `R ${percent}`;
         els.balanceValue.textContent = text;
     }
-    if (state.masterPanner && state.masterPanner.pan && state.isPlaying) {
-        state.masterPanner.pan.setTargetAtTime(val, state.audioCtx.currentTime, 0.1);
+    if (state.masterPanner && state.masterPanner.pan) {
+        applySmoothGainTarget(state.masterPanner.pan, val, 0.03);
     }
 }
 
-export function updateAtmosMaster() {
-    if (!els.atmosMasterSlider) return;
-    const vol = getSafeAtmosVolume();
-    if (els.atmosMasterValue) els.atmosMasterValue.textContent = `${Math.round(vol * 100)}%`;
+export function updateAtmosMaster(optionalVal) {
+    let vol;
+    if (optionalVal !== undefined && Number.isFinite(Number(optionalVal))) {
+        vol = Math.max(0, Math.min(1, Number(optionalVal)));
+        if (els.atmosMasterSlider) els.atmosMasterSlider.value = vol;
+    } else {
+        if (!els.atmosMasterSlider) return;
+        vol = getSafeAtmosVolume();
+    }
+    state.atmosVolume = vol;
+    if (els.atmosMasterValue && !els.atmosMasterValue.classList?.contains('is-editing')) els.atmosMasterValue.textContent = `${Math.round(vol * 100)}%`;
     if (state.masterAtmosGain) {
-        if (state.isPlaying && state.audioCtx) state.masterAtmosGain.gain.setTargetAtTime(vol, state.audioCtx.currentTime, 0.05);
-        else state.masterAtmosGain.gain.value = vol;
+        applySmoothGainTarget(state.masterAtmosGain.gain, vol, 0.03);
     }
 }
 
@@ -1302,9 +1395,10 @@ export function updateSoundscape(id, type, val) {
 }
 
 function updateAIContext() {
-    const beatFreq = parseFloat(els.beatSlider.value);
+    const rawBeat = parseFloat(els.beatSlider ? els.beatSlider.value : state.beatFrequency);
+    const beatFreq = Number.isFinite(rawBeat) ? rawBeat : 10;
     let cat = beatFreq < 4 ? 'delta' : beatFreq < 8 ? 'theta' : beatFreq < 14 ? 'alpha' : beatFreq < 30 ? 'beta' : 'gamma';
-    let text = STATE_INSIGHTS[cat][Math.floor(beatFreq * 10) % STATE_INSIGHTS[cat].length];
+    let text = STATE_INSIGHTS[cat][Math.floor(Math.max(0, beatFreq) * 10) % STATE_INSIGHTS[cat].length];
     const activeIds = Object.keys(state.soundscapeSettings).filter(id => state.soundscapeSettings[id].vol > 0.1);
     if (activeIds.length > 0) {
         const dominantId = activeIds.sort((a, b) => state.soundscapeSettings[b].vol - state.soundscapeSettings[a].vol)[0];
@@ -1359,6 +1453,17 @@ function startSingleSoundscape(id, vol, tone, speed) {
 
     // Lazy initialization of atmos chain through the canonical master chain
     ensureMasterAudioChain();
+    if (!state.isPlaying && state.audioCtx) {
+        const scWakeNow = state.audioCtx.currentTime;
+        if (state.masterGain) {
+            state.masterGain.gain.cancelScheduledValues(scWakeNow);
+            state.masterGain.gain.setTargetAtTime(getSafeMasterVolume(), scWakeNow, 0.03);
+        }
+        if (state.masterAtmosGain) {
+            state.masterAtmosGain.gain.cancelScheduledValues(scWakeNow);
+            state.masterAtmosGain.gain.setTargetAtTime(getSafeAtmosVolume(), scWakeNow, 0.03);
+        }
+    }
     if (!state.spatialEngine && state.masterAtmosGain) {
         state.spatialEngine = new SpatialEngine(state.audioCtx, state.masterAtmosGain);
         if (state.spatialOrbitActive) state.spatialEngine.setOrbitActive(true);
@@ -1779,6 +1884,17 @@ export function resetAllSoundscapes() {
 export function connectCustomAudio(audioElement) {
     if (!state.audioCtx) initAudio();
     ensureMasterAudioChain();
+    if (!state.isPlaying && state.audioCtx) {
+        const wakeNow = state.audioCtx.currentTime;
+        if (state.masterGain) {
+            state.masterGain.gain.cancelScheduledValues(wakeNow);
+            state.masterGain.gain.setTargetAtTime(getSafeMasterVolume(), wakeNow, 0.03);
+        }
+        if (state.masterAtmosGain) {
+            state.masterAtmosGain.gain.cancelScheduledValues(wakeNow);
+            state.masterAtmosGain.gain.setTargetAtTime(getSafeAtmosVolume(), wakeNow, 0.03);
+        }
+    }
 
     // Disconnect previous if exists
     if (state.customAudioSource) {
@@ -1807,7 +1923,7 @@ export function startSleepTimer(minutes, onTick, onComplete) {
     if (!minutes || minutes <= 0) return;
     const durationMs = minutes * 60 * 1000;
     sleepTimerEndTime = Date.now() + durationMs;
-    sleepTimerOriginalVolume = (state && state.masterVolume !== undefined) ? state.masterVolume : 0.8;
+    sleepTimerOriginalVolume = getSafeMasterVolume();
     console.log(`[SleepTimer] Started for ${minutes} min (ends at ${new Date(sleepTimerEndTime).toLocaleTimeString()})`);
     
     sleepTimerId = setInterval(() => {
@@ -1818,9 +1934,11 @@ export function startSleepTimer(minutes, onTick, onComplete) {
         
         if (remainingSeconds <= 30 && remainingSeconds > 0) {
             const fadeFactor = remainingSeconds / 30;
-            const targetVol = (sleepTimerOriginalVolume || 0.8) * fadeFactor;
+            const targetVol = sleepTimerOriginalVolume * fadeFactor;
             if (state.masterGain && state.audioCtx) {
-                state.masterGain.gain.setValueAtTime(Math.max(0.001, targetVol), state.audioCtx.currentTime);
+                const now = state.audioCtx.currentTime;
+                state.masterGain.gain.cancelScheduledValues(now);
+                state.masterGain.gain.setValueAtTime(Math.max(0.001, targetVol), now);
             }
         }
         if (remainingMs <= 0) {
@@ -1839,7 +1957,9 @@ export function cancelSleepTimer() {
         sleepTimerId = null;
     }
     if (sleepTimerOriginalVolume !== null && state.masterGain && state.audioCtx) {
-        state.masterGain.gain.setValueAtTime(sleepTimerOriginalVolume, state.audioCtx.currentTime);
+        const now = state.audioCtx.currentTime;
+        state.masterGain.gain.cancelScheduledValues(now);
+        state.masterGain.gain.setValueAtTime(sleepTimerOriginalVolume, now);
     }
     sleepTimerEndTime = null;
     sleepTimerOriginalVolume = null;

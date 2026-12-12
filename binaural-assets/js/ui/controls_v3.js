@@ -1,6 +1,6 @@
 console.log("CONTROLS V3 LOADED - ID: NUCLEAR_CHECK_777");
 import { state, els, THEMES, SOUNDSCAPES, PRESET_COMBOS } from '../state.js';
-import { initAudio, startAudio, stopAudio, updateFrequencies, updateBeatsVolume, updateMasterVolume, updateMasterBalance, updateAtmosMaster, updateSoundscape, registerUICallback, fadeIn, fadeOut, cancelFadeOut, cancelStopAudio, resetAllSoundscapes, isVolumeHigh, playCompletionChime, setAudioMode, getAudioMode, startSweep, stopSweep, startSweepPreset, isSweepActive, isAudioPlaying, SWEEP_PRESETS, updateHarmonicsLevel, toggleSpatialOrbit } from '../audio/engine.js';
+import { initAudio, startAudio, stopAudio, updateFrequencies, updateBeatsVolume, updateMasterVolume, updateMasterBalance, updateAtmosMaster, updateSoundscape, registerUICallback, fadeIn, fadeOut, cancelFadeOut, cancelStopAudio, resetAllSoundscapes, isVolumeHigh, playCompletionChime, setAudioMode, getAudioMode, startSweep, stopSweep, startSweepPreset, isSweepActive, isAudioPlaying, SWEEP_PRESETS, updateHarmonicsLevel, toggleSpatialOrbit, updateHapticSync } from '../audio/engine.js';
 import { initVisualizer, toggleVisual, setVisualSpeed, setVisualColor, setVisualBrightness, setVisualLogoOpacity, pauseVisuals, resumeVisuals, getVisualizer, isVisualsPaused, preloadVisualizer } from '../visuals/visualizer_lazy.js';
 import { startRecording, stopRecording, startExport, cancelExport, updateExportPreview } from '../export/recorder.js';
 import { openAuthModal, renderLibraryList } from './auth-controller.js';
@@ -8,9 +8,11 @@ import { saveMixToCloud } from '../services/firebase.js';
 import { auth, db, registerAuthCallback } from '../services/firebase.js';
 import { startSession, stopSession, pauseSession, resumeSession, isSessionPaused, formatTime, getProgress, isSessionActive, DURATION_PRESETS } from '../audio/session-timer.js';
 import { startSessionTracking, endSessionTracking, getStats, getWeeklyData, getImpactStats } from '../services/analytics.js';
-import { setStoryVolume, playStory, stopStory as stopCurrentStory, storyState } from '../content/stories.js';
-import { setCustomAudioVolume } from '../content/audio-library.js';
-import { initClassical, isClassicalPlaying, stopClassical, onClassicalStateChange } from '../content/classical.js';
+import { setStoryVolume, setStoryMasterScale, playStory, stopStory as stopCurrentStory, storyState } from '../content/stories.js';
+import { setCustomAudioVolume, setCustomAudioMasterScale } from '../content/audio-library.js';
+import { initClassical, isClassicalPlaying, stopClassical, onClassicalStateChange, setClassicalMasterScale } from '../content/classical.js';
+import { showReflectionPrompt } from './reflection-journal.js';
+import { DailyLimitService } from '../services/daily-limit.js';
 import { initDJAudio, setDJVolume, setDJPitch, setDJTone, setDJSpeed, triggerOneShot, startLoop, stopLoop, isLoopActive, stopAllLoops, getActiveLoopCount, DJ_SOUNDS } from '../audio/dj-synth.js';
 import { goToCheckout, hasPurchasedApp } from '../services/stripe-simple.js';
 import { initGallery } from './gallery-modal.js';
@@ -62,7 +64,10 @@ window.controls = {
     syncSidebar: function(panelId) {
         // Open Right Sidebar
         const rightPanel = document.getElementById('rightPanel');
-        if (rightPanel) rightPanel.classList.remove('translate-x-full');
+        if (rightPanel) {
+            rightPanel.classList.remove('translate-x-full');
+            window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
+        }
 
         // Switch to correct Tab depending on the panel requested
         if (panelId === 'cymaticsPanel') {
@@ -730,17 +735,21 @@ export function setupUI() {
     // --- PERSISTENCE RESTORATION ---
     restoredPrefs = loadUserPreferences();
     if (restoredPrefs) {
-        // 1. Apply Volumes to State & UI
+        // 1. Apply Volumes to State & UI with NaN guards
         if (restoredPrefs.volumes) {
-            state.masterVolume = restoredPrefs.volumes.master;
-            state.binauralVolume = restoredPrefs.volumes.binaural;
-            state.atmosVolume = restoredPrefs.volumes.atmos;
+            const rawMaster = Number(restoredPrefs.volumes.master);
+            const rawBinaural = Number(restoredPrefs.volumes.binaural);
+            const rawAtmos = Number(restoredPrefs.volumes.atmos);
+
+            state.masterVolume = Number.isFinite(rawMaster) ? Math.max(0, Math.min(1, rawMaster)) : 1.0;
+            state.binauralVolume = Number.isFinite(rawBinaural) ? Math.max(0, Math.min(1, rawBinaural)) : 0.5;
+            state.atmosVolume = Number.isFinite(rawAtmos) ? Math.max(0, Math.min(1, rawAtmos)) : 0.8;
 
             if (els.masterVolSlider) els.masterVolSlider.value = state.masterVolume;
             if (els.volSlider) els.volSlider.value = state.binauralVolume;
             if (els.atmosMasterSlider) els.atmosMasterSlider.value = state.atmosVolume;
 
-            // Trigger updates to engine
+            // Trigger updates to engine & badges
             updateMasterVolume(state.masterVolume);
             updateBeatsVolume(state.binauralVolume);
             updateAtmosMaster(state.atmosVolume);
@@ -1115,26 +1124,48 @@ export function setupUI() {
         });
     }
 
-    // Sliders
-    if (els.baseSlider) els.baseSlider.addEventListener('input', () => { updateFrequencies(); saveStateToLocal(); });
-    if (els.beatSlider) els.beatSlider.addEventListener('input', () => {
+    // Sliders (bind both input and change for cross-browser / keyboard / programmatic responsiveness)
+    const bindRangeControl = (el, handler) => {
+        if (!el) return;
+        el.addEventListener('input', handler);
+        el.addEventListener('change', handler);
+    };
+
+    bindRangeControl(els.baseSlider, () => {
         updateFrequencies();
         saveStateToLocal();
-        // Sync binaural beat Hz to cymatics shader
+    });
+    bindRangeControl(els.beatSlider, () => {
+        updateFrequencies();
+        saveStateToLocal();
         const viz = getVisualizer();
         if (viz?.setCymaticFreq) viz.setCymaticFreq(parseFloat(els.beatSlider.value));
     });
-    if (els.volSlider) els.volSlider.addEventListener('input', () => { updateBeatsVolume(); saveStateToLocal(); });
-    if (els.masterVolSlider) els.masterVolSlider.addEventListener('input', () => {
+    bindRangeControl(els.volSlider, () => {
+        updateBeatsVolume();
+        saveStateToLocal();
+        saveUserPreferences();
+    });
+    bindRangeControl(els.masterVolSlider, () => {
         updateMasterVolume();
-        // Also apply master volume to stories and custom audio
         const masterVol = parseFloat(els.masterVolSlider.value);
-        setStoryVolume(masterVol);
-        setCustomAudioVolume(masterVol);
+        if (Number.isFinite(masterVol)) {
+            setStoryMasterScale(masterVol);
+            setCustomAudioMasterScale(masterVol);
+            setClassicalMasterScale(masterVol);
+        }
+        saveStateToLocal();
+        saveUserPreferences();
+    });
+    bindRangeControl(els.atmosMasterSlider, () => {
+        updateAtmosMaster();
+        saveStateToLocal();
+        saveUserPreferences();
+    });
+    bindRangeControl(els.balanceSlider, () => {
+        updateMasterBalance();
         saveStateToLocal();
     });
-    if (els.atmosMasterSlider) els.atmosMasterSlider.addEventListener('input', () => { updateAtmosMaster(); saveStateToLocal(); });
-    if (els.balanceSlider) els.balanceSlider.addEventListener('input', () => { updateMasterBalance(); saveStateToLocal(); });
     if (els.mouseInfluenceSlider) {
         els.mouseInfluenceSlider.addEventListener('input', () => {
             const val = parseFloat(els.mouseInfluenceSlider.value);
@@ -1568,7 +1599,7 @@ export function setupUI() {
         }
         
         // Persistence
-        if (window.savePreferences) savePreferences();
+        saveUserPreferences();
     };
 
     window.resetCymaticLab = function() {
@@ -1867,6 +1898,7 @@ export function setupUI() {
         els.mobilePresetsBtn.addEventListener('click', () => {
             if (els.leftPanel) {
                 els.leftPanel.classList.toggle('-translate-x-full');
+                window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
             }
         });
     }
@@ -1879,6 +1911,7 @@ export function setupUI() {
         els.mobileMixerBtn.addEventListener('click', () => {
             if (els.rightPanel) {
                 els.rightPanel.classList.toggle('translate-x-full');
+                window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
             }
         });
     }
@@ -2017,6 +2050,12 @@ export function setupUI() {
     onClassicalStateChange((isPlaying) => {
         updateUIState(isPlaying || state.isPlaying);
     });
+
+    // Listen for cross-tab audio stop events so yielded tabs reset audio, visuals, timer, and play/pause icons
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._mwExternalAudioStopBound) {
+        window._mwExternalAudioStopBound = true;
+        window.addEventListener('mindwave:external-audio-stop', handleExternalAudioStop);
+    }
 
     // Listen for custom load event from auth-controller
     window.addEventListener('load-mix', (e) => {
@@ -2319,35 +2358,7 @@ export function setupUI() {
         }
     }, 10000);
 
-    // NUCLEAR OPTION: Hijack beatSlider value setter to catch the 5.5Hz culprit
-    try {
-        const beatSlider = els.beatSlider;
-        if (beatSlider) {
-            const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-            Object.defineProperty(beatSlider, 'value', {
-                set: function (val) {
-                    // Check if we are trying to set 5.5Hz (or close) while protected
-                    // AND if we are not actively setting it ourselves via story (which sets 2.0, 3.0 etc)
-                    if (Math.abs(parseFloat(val) - 5.5) < 0.1) {
-                        if (storyState && (storyState.isPlaying || storyState.isTransitioning)) {
-                            console.warn('[Controls] BLOCKED 5.5Hz Setting Attempt! Source Blocked.');
-                            return; // BLOCK IT
-                        }
-                    }
-                    // Otherwise allow
-                    descriptor.set.call(this, val);
-                },
-                get: function () {
-                    return descriptor.get.call(this); // Pass through getter
-                }
-            });
-            console.log('[Controls] 5.5Hz Protection System Active');
-        }
-    } catch (e) {
-        console.error("Failed to install protection:", e);
-        // Pre-initialize modals for speed
-        initThemeModal();
-    }
+    // Sync slider displays & badge state without intercepting HTMLInputElement.prototype.value
 
     // Initialize UI State
     updateSyncUI();
@@ -2382,7 +2393,9 @@ export function initEditableValueDisplays() {
                 'masterVolValue': 'masterVolSlider',
                 'atmosMasterValue': 'atmosMasterSlider',
                 'balanceValue': 'balanceSlider',
+                'dimmerValue': 'globalDimmerSlider',
                 'dimmerVal': 'globalDimmerSlider',
+                'speedValue': 'visualSpeedSlider',
                 'visualSpeedVal': 'visualSpeedSlider',
                 'audioSensitivityVal': 'audioSensitivitySlider',
                 'geoComplexityVal': 'geoComplexitySlider',
@@ -2701,6 +2714,22 @@ async function handleAudioToggle() {
 
     const audioPlaying = isAudioPlaying() || isClassicalPlaying();
 
+    if (state.isAudioStopping) {
+        console.log('[Controls] Fast resume triggered during audio fade-out!');
+        cancelStopAudio();
+        cancelFadeOut();
+        state.isAudioStopping = false;
+        state.isPlaying = true;
+        document.querySelectorAll('audio, video').forEach(media => {
+            if (media.dataset.wasPlaying === 'true') {
+                media.play().catch(e => console.warn('Media resume failed:', e));
+            }
+        });
+        fadeIn(1.5);
+        syncAllButtons();
+        return;
+    }
+
     if (audioPlaying) {
         // Stop audio only
         console.log('[Controls] Audio Toggle -> Stopping audio...');
@@ -2995,7 +3024,7 @@ export async function applyAIPreset(result) {
     // 5. Enable soundscapes with intensity mapping
     result.soundscapes.forEach(id => {
         const scVol = 0.5 * (result.intensity || 1.0);
-        updateSoundscape(id, true, Math.min(1.0, scVol));
+        updateSoundscape(id, 'vol', Math.min(1.0, scVol));
     });
 
     // 6. Enable visuals if suggested (Total Immersion)
@@ -3793,10 +3822,15 @@ function showToast(message, type = 'info') {
     document.body.appendChild(toast);
 
     // Animate in
-    requestAnimationFrame(() => {
+    const revealToast = () => {
         toast.style.opacity = '1';
         toast.style.transform = 'translateX(-50%) translateY(0)';
-    });
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(revealToast);
+    } else {
+        revealToast();
+    }
 
     // Remove after 3s
     setTimeout(() => {
@@ -3816,16 +3850,36 @@ export function updateUIState(isPlaying) {
 
     // Non-button UI updates
     if (isAnyActive) {
-        els.recordBtn.disabled = false;
+        if (els.recordBtn) els.recordBtn.disabled = false;
         resetImmersiveTimer();
     } else {
-        els.recordBtn.disabled = true;
+        if (els.recordBtn) els.recordBtn.disabled = true;
         clearTimeout(state.immersiveTimeout);
         if (els.appOverlay) els.appOverlay.classList.remove('immersive-hidden');
 
         // Reset active preset type so next click starts fresh
         state.activePresetType = null;
         if (typeof updatePresetButtons === 'function') updatePresetButtons(null);
+    }
+}
+
+/**
+ * Syncs controls, timer, visuals, preset state, and play/pause buttons when another tab takes over audio.
+ */
+export function handleExternalAudioStop() {
+    state.isStopping = false;
+    state.isAudioStopping = false;
+    stopSession();
+    hideTimerUI();
+    try {
+        pauseVisuals();
+    } catch (e) { }
+    state.activePresetType = null;
+    state.activeComboPreset = null;
+    if (typeof updatePresetButtons === 'function') updatePresetButtons(null);
+    updateUIState(false);
+    if (typeof showToast === 'function') {
+        showToast('Paused — playback started in another MindWave tab.', 'info');
     }
 }
 
@@ -4267,8 +4321,8 @@ function enforceLightThemeStyles() {
 export function initMixer() {
     els.soundscapeContainer.innerHTML = '';
     SOUNDSCAPES.forEach(s => {
-        // Force Bells to 0 volume per user request, or init missing
-        if (!state.soundscapeSettings[s.id] || s.id === 'bells') {
+        // Initialize missing soundscape settings without resetting active channels
+        if (!state.soundscapeSettings[s.id]) {
             state.soundscapeSettings[s.id] = { vol: 0, tone: 0.5, speed: 0.5 };
         }
         const settings = state.soundscapeSettings[s.id];
@@ -4310,8 +4364,8 @@ export function initMixer() {
 
                     console.log('[Controls] Ambience slider to 0, all soundscapes off?', allSoundscapesOff, state.soundscapeSettings);
 
-                    if (allSoundscapesOff) {
-                        console.log('[Controls] All ambience off - pausing visuals');
+                    if (allSoundscapesOff && !state.isPlaying) {
+                        console.log('[Controls] All ambience off & no beats active - pausing visuals');
                         // Pause visuals
                         if (!isVisualsPaused()) {
                             pauseVisuals();
@@ -4321,6 +4375,8 @@ export function initMixer() {
                             stopAudio();
                             syncAllButtons();
                         });
+                    } else if (allSoundscapesOff) {
+                        syncAllButtons();
                     }
                 }, 50); // Small delay to ensure state is fully updated
             }
@@ -4389,16 +4445,16 @@ function syncSliderDisplays() {
         els.masterVolValue.textContent = `${Math.round(els.masterVolSlider.value * 100)}% `;
     }
     // LR Balance slider
-    if (els.masterBalanceSlider && els.masterBalanceValue) {
-        const val = parseFloat(els.masterBalanceSlider.value);
+    if (els.balanceSlider && els.balanceValue) {
+        const val = parseFloat(els.balanceSlider.value) || 0;
         if (val === 0) {
-            els.masterBalanceValue.textContent = '0';
+            els.balanceValue.textContent = '0';
         } else if (Math.abs(val) < 0.05) {
-            els.masterBalanceValue.textContent = 'C';
+            els.balanceValue.textContent = 'C';
         } else if (val < 0) {
-            els.masterBalanceValue.textContent = `L ${Math.round(Math.abs(val) * 100)}% `;
+            els.balanceValue.textContent = `L ${Math.round(Math.abs(val) * 100)}% `;
         } else {
-            els.masterBalanceValue.textContent = `R ${Math.round(val * 100)}% `;
+            els.balanceValue.textContent = `R ${Math.round(val * 100)}% `;
         }
     }
     // Atmos Master slider
@@ -4432,16 +4488,16 @@ function restoreStateFromLocal() {
 export function loadSettings(payload) {
     if (!payload || !payload.settings) return;
     const settings = payload.settings;
-    if (settings.base) {
+    if (settings.base !== undefined && settings.base !== null && els.baseSlider) {
         // Block frequency overwrite if story is playing or transitioning
         if (!storyState.isPlaying && !storyState.isTransitioning) els.baseSlider.value = settings.base;
     }
-    if (settings.beat) {
+    if (settings.beat !== undefined && settings.beat !== null && els.beatSlider) {
         if (!storyState.isPlaying && !storyState.isTransitioning) els.beatSlider.value = settings.beat;
     }
-    if (settings.beatsVol) els.volSlider.value = settings.beatsVol;
-    if (settings.masterVol) els.masterVolSlider.value = settings.masterVol;
-    if (settings.atmosMaster) els.atmosMasterSlider.value = settings.atmosMaster;
+    if (settings.beatsVol !== undefined && settings.beatsVol !== null && els.volSlider) els.volSlider.value = settings.beatsVol;
+    if (settings.masterVol !== undefined && settings.masterVol !== null && els.masterVolSlider) els.masterVolSlider.value = settings.masterVol;
+    if (settings.atmosMaster !== undefined && settings.atmosMaster !== null && els.atmosMasterSlider) els.atmosMasterSlider.value = settings.atmosMaster;
 
     // Update Frequencies immediately
     updateFrequencies();
@@ -4545,11 +4601,16 @@ export function openProfile() {
     if (els.profileUid) els.profileUid.textContent = `ID: ${user.uid.slice(0, 6)}...`;
     if (els.profileAvatarBig) els.profileAvatarBig.textContent = (user.displayName || "A")[0].toUpperCase();
 
-    // Fetch and display referral count
+    // Fetch and display referral count without overwriting paid/promo plan badges
     getReferralCount(user.uid).then(count => {
         const tierBadge = document.getElementById('profileUserTier');
         if (tierBadge) {
-            if (count >= 10) tierBadge.innerHTML = '🌟 Grand Ambassador';
+            const promoTier = typeof localStorage !== 'undefined' ? localStorage.getItem('mindwave_promo_tier') : null;
+            const activeTier = state.userTier || promoTier || 'free';
+            if (activeTier === 'nirvana' || activeTier === 'peace') tierBadge.innerHTML = '🌌 Nirvana Peace';
+            else if (activeTier === 'lifetime' || activeTier === 'pro' || hasPurchasedApp()) tierBadge.innerHTML = '💎 MindWave Pro';
+            else if (activeTier === 'zen') tierBadge.innerHTML = '🧘 Zen Plan';
+            else if (count >= 10) tierBadge.innerHTML = '🌟 Grand Ambassador';
             else if (count >= 5) tierBadge.innerHTML = '💎 Elite Ambassador';
             else if (count >= 3) tierBadge.innerHTML = '🥈 Ambassador';
             else tierBadge.innerHTML = 'Free Plan';
@@ -4697,7 +4758,14 @@ window.loadPublicPreset = (preset) => {
     // Apply Soundscapes
     if (preset.settings.soundscapes) {
         Object.keys(preset.settings.soundscapes).forEach(id => {
-            updateSoundscape(id, preset.settings.soundscapes[id], false);
+            const scVal = preset.settings.soundscapes[id];
+            if (scVal && typeof scVal === 'object') {
+                if (scVal.vol !== undefined) updateSoundscape(id, 'vol', scVal.vol);
+                if (scVal.tone !== undefined) updateSoundscape(id, 'tone', scVal.tone);
+                if (scVal.speed !== undefined) updateSoundscape(id, 'speed', scVal.speed);
+            } else {
+                updateSoundscape(id, 'vol', scVal);
+            }
         });
     }
 
@@ -4734,8 +4802,9 @@ export async function applyPreset(type, btnElement, autoStart = true, skipPaywal
     const freePresets = ['delta', 'beta'];
 
     if (!skipPaywall && !freePresets.includes(type)) {
-        const presetOrder = ['focus', 'sleep', 'meditation', 'creativity', 'relax'];
-        const presetIndex = presetOrder.indexOf(type);
+        const presetOrder = ['beta', 'delta', 'theta', 'alpha', 'gamma', 'mu', 'hyper-gamma'];
+        const normalizedType = type === 'focus' ? 'beta' : type === 'sleep' ? 'delta' : type;
+        const presetIndex = presetOrder.indexOf(normalizedType);
 
         if (presetIndex >= 0 && window.canAccessFeature) {
             const access = await window.canAccessFeature('preset', presetIndex);
@@ -5268,10 +5337,18 @@ export function initThemeModal() {
             card.className = `theme-card group ${currentTheme === key ? 'active' : ''} ${isLocked ? 'locked opacity-60' : ''} `;
             card.style.setProperty('--theme-bg', theme.bg);
             if (card.dataset) card.dataset.themeId = key;
-            if (card.setAttribute) card.setAttribute('data-theme-id', key);
+            const displayName = key === 'default' ? 'Emerald' : key;
+            const prettyName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
+            const themeDesc = isLocked ? `Refer ${theme.threshold} friends to unlock this Ambassador theme.` : getThemeDesc(key);
+            if (card.setAttribute) {
+                card.setAttribute('data-theme-id', key);
+                card.setAttribute('role', 'button');
+                card.setAttribute('tabindex', '0');
+                card.setAttribute('data-tooltip-title', `${prettyName} Theme`);
+                card.setAttribute('data-tooltip-desc', themeDesc);
+            }
 
             // Card HTML
-            const displayName = key === 'default' ? 'Emerald' : key;
             card.innerHTML = `
                 <div class="theme-preview">
                     <div class="absolute inset-0 opacity-50" style="background: radial-gradient(circle at 50% 50%, ${theme.accent}, transparent 70%);"></div>
@@ -5290,7 +5367,7 @@ export function initThemeModal() {
                         ${isLocked ? `<span class="text-[9px] font-bold text-amber-500">REF: ${refCount}/${theme.threshold}</span>` : ''}
                     </div>
                     <div class="theme-card-desc text-[10px] opacity-70">
-                        ${isLocked ? `Refer ${theme.threshold} friends to unlock this Ambassador theme.` : getThemeDesc(key)}
+                        ${themeDesc}
                     </div>
                 </div>
             `;
@@ -5304,6 +5381,12 @@ export function initThemeModal() {
                 document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
                 card.classList.add('active');
                 setTimeout(closeThemeModal, 300);
+            };
+            card.onkeydown = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    card.onclick();
+                }
             };
 
             grid.appendChild(card);
@@ -7875,52 +7958,7 @@ const USAGE_LIMITS = {
 };
 
 function initUsageTracker() {
-    let trackerInterval;
-    
-    function getToday() {
-        return new Date().toISOString().split('T')[0];
-    }
-    
-    function getUsage() {
-        const today = getToday();
-        const data = JSON.parse(localStorage.getItem('mindwave_daily_usage') || '{}');
-        if (data.date !== today) {
-            return { date: today, seconds: 0 };
-        }
-        return data;
-    }
-    
-    function saveUsage(data) {
-        localStorage.setItem('mindwave_daily_usage', JSON.stringify(data));
-    }
-    
-    function checkLimit() {
-        if (!window.state || !window.state.isPlaying) return;
-        
-        // If they unlocked premium locally (e.g. promo code), bypass limit
-        if (window.__MOCK_PREMIUM || localStorage.getItem('mindwave_premium_unlocked') === 'true') return;
-        
-        const usage = getUsage();
-        usage.seconds += 1;
-        
-        const tier = window.state.userTier || 'free';
-        let limit = USAGE_LIMITS[tier] || USAGE_LIMITS['free'];
-        
-        // Once limit is hit, stop playback and show paywall
-        if (usage.seconds >= limit) {
-            if (window.togglePlay && window.state.isPlaying) {
-                window.togglePlay(); // Stop audio
-            }
-            if (window.showPricingModal) {
-                window.showPricingModal();
-                if (window.showToast) window.showToast("You've reached your daily limit. Upgrade to continue listening.", "warning");
-            }
-        }
-        
-        saveUsage(usage);
-    }
-    
-    trackerInterval = setInterval(checkLimit, 1000);
+    DailyLimitService.init();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

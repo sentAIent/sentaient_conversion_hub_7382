@@ -71,7 +71,7 @@ export async function runMarketingEngine(options) {
         const interval = setInterval(() => {
             elapsed++;
             const pct = 30 + ((elapsed / duration) * 40); // Progress from 30% to 70%
-            updateProgress('Recording in Progress', \`\${elapsed}s / \${duration}s captured...\`, pct);
+            updateProgress('Recording in Progress', `${elapsed}s / ${duration}s captured...`, pct);
             
             if (elapsed >= duration) {
                 clearInterval(interval);
@@ -89,7 +89,7 @@ async function dispatchToN8N(videoBlob, options) {
     // 3. Pushing the final video to TikTok/IG/LinkedIn APIs at the scheduled time.
     
     const formData = new FormData();
-    formData.append('video', videoBlob, \`mindwave_marketing_\${Date.now()}.webm\`);
+    formData.append('video', videoBlob, `mindwave_marketing_${Date.now()}.webm`);
     formData.append('metadata', JSON.stringify({
         duration: options.duration,
         hook: options.hook,
@@ -129,7 +129,7 @@ function triggerLocalDownload(blob) {
     const a = document.createElement('a');
     a.style.display = 'none';
     a.href = url;
-    a.download = \`mindwave_marketing_raw_\${Date.now()}.webm\`;
+    a.download = `mindwave_marketing_raw_${Date.now()}.webm`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {

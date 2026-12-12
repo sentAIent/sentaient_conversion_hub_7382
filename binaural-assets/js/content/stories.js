@@ -166,6 +166,7 @@ export let storyState = {
     isPlaying: false,
     isTransitioning: false, // NEW: Tracks loading state to prevent gaps in protection
     volume: 0.7,
+    masterScale: 1.0,
     customAudioTracks: {} // Map of storyId -> audioDataUrl
 };
 
@@ -373,7 +374,7 @@ export async function playStory(storyId, intentOnly = false) {
 
         // Play the actual narration audio
         storyState.audioElement = new Audio(audioUrl);
-        storyState.audioElement.volume = storyState.volume;
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
         storyState.audioElement.loop = false;
         if (window.connectCustomAudio) {
             window.connectCustomAudio(storyState.audioElement);
@@ -463,9 +464,19 @@ export function stopStory() {
 
 // Set story volume (0-1)
 export function setStoryVolume(volume) {
-    storyState.volume = Math.max(0, Math.min(1, volume));
+    const parsed = Number(volume);
+    storyState.volume = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0.7;
     if (storyState.audioElement) {
-        storyState.audioElement.volume = storyState.volume;
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
+    }
+}
+
+// Scale story output by Master Volume without overwriting track volume preference
+export function setStoryMasterScale(scale) {
+    const parsed = Number(scale);
+    storyState.masterScale = Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 1.0;
+    if (storyState.audioElement) {
+        storyState.audioElement.volume = Math.max(0, Math.min(1, storyState.volume * storyState.masterScale));
     }
 }
 

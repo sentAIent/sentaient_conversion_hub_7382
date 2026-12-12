@@ -352,11 +352,11 @@
     </script>
     <!-- Firebase SDKs removed to prevent blocking. Logic is in js/services/firebase.js -->
   <script src="/sentaient-tracker.js" defer></script>
-  <script type="module" crossorigin src="/assets/mindwave-friday-dv-Z14HA.js"></script>
+  <script type="module" crossorigin src="/assets/mindwave-friday-CR48Tv_1.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-CS1eXPs2.js">
-  <link rel="modulepreload" crossorigin href="/assets/bootloader-BrqZNF-6.js">
+  <link rel="modulepreload" crossorigin href="/assets/bootloader-OXMPUk8C.js">
   <link rel="stylesheet" crossorigin href="/assets/bootloader-D8gydro4.css">
-  <link rel="stylesheet" crossorigin href="/assets/style-CkmXg907.css">
+  <link rel="stylesheet" crossorigin href="/assets/mindwave-B2oT635v.css">
   <link rel="stylesheet" crossorigin href="/assets/sophisticated-ui-CPbQeSmY.css">
 <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
 
@@ -3025,7 +3025,7 @@
                     alert('Loading purchase verification... Please try again in a moment.');
                     return;
                 }
-                const isPremium = (await import('/assets/stripe-simple-lbnaObyd.js')).isPremiumUser;
+                const isPremium = (await import('/assets/stripe-simple-CU9m02XW.js')).isPremiumUser;
                 const hasAccess = await isPremium().catch(() => false);
                 if (!hasAccess) {
                     if (window.showToast) window.showToast('App download requires a Premium membership.', 'info');
@@ -3058,7 +3058,7 @@
 
         if (installAccept) {
             installAccept.addEventListener('click', async () => {
-                const isPremium = (await import('/assets/stripe-simple-lbnaObyd.js')).isPremiumUser;
+                const isPremium = (await import('/assets/stripe-simple-CU9m02XW.js')).isPremiumUser;
                 const hasAccess = await isPremium().catch(() => false);
                 if (!hasAccess) {
                     if (window.showToast) window.showToast('App download requires a Premium membership.', 'info');

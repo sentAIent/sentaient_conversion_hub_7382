@@ -5,6 +5,7 @@
 
 import { goToCheckout, getUserTier, getActiveTierPricing } from '../services/stripe-simple.js';
 import { getAuth } from '../services/firebase.js';
+import { state } from '../state.js';
 import { shareReferral } from '../services/referral.js';
 import { getVariant, trackConversion } from '../utils/ab-testing.js';
 import { trackGlobalEvent } from '../services/analytics-service.js';
@@ -63,6 +64,59 @@ const TESTIMONIALS = [
 // CACHE for pricing data to avoid repeated slow Firestore calls
 let cachedPricingData = null;
 
+/**
+ * Unlocks Nirvana/Admin access immediately in local state & storage and notifies live UI listeners.
+ */
+export function applyPromoAccessUnlock(rawCode) {
+    const code = (rawCode || '').trim().toUpperCase();
+    if (code !== 'YOGANANDA' && code !== 'NIRVANAPEACE') return null;
+
+    const isAdmin = code === 'NIRVANAPEACE';
+    window.__MOCK_PREMIUM = true;
+    localStorage.setItem('mindwave_premium', 'true');
+    localStorage.setItem('mindwave_premium_unlocked', 'true');
+    localStorage.setItem('mindwave_tier', 'nirvana');
+    localStorage.setItem('mindwave_special_tier', isAdmin ? 'NirvanaPeace' : 'Yogananda');
+
+    if (isAdmin) {
+        localStorage.setItem('mindwave_admin', 'true');
+        localStorage.setItem('mindwave_lifetime', 'true');
+    } else {
+        localStorage.removeItem('mindwave_lifetime');
+    }
+
+    state.userTier = 'nirvana';
+    state.isLifetime = isAdmin;
+
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('mindwave:tier-updated', {
+            detail: { tier: 'nirvana', code }
+        }));
+    }
+
+    return { tier: 'nirvana', isLifetime: isAdmin, code };
+}
+
+function updatePricingModalInPlace(modal, currentTier, dynamicPricing) {
+    if (!modal || modal.classList.contains('hidden') || !dynamicPricing) return;
+
+    const isFull = !!dynamicPricing.isFull;
+    const offerBadge = modal.querySelector('#pricingOfferBadge');
+    if (offerBadge) {
+        offerBadge.textContent = isFull ? 'Zen Full' : 'Limited Time Offer';
+    }
+
+    const zenPriceValue = modal.querySelector('#zenPriceValue');
+    if (zenPriceValue && dynamicPricing.zen?.monthlyPrice) {
+        zenPriceValue.textContent = dynamicPricing.zen.monthlyPrice;
+    }
+
+    const zenTierWarning = modal.querySelector('#zenTierWarning');
+    if (zenTierWarning) {
+        zenTierWarning.textContent = isFull ? '⚠️ Standard Rate ACTIVE' : PRICING_CONFIG.zen.warning;
+    }
+}
+
 export async function showPricingModal() {
     // Check if user is logged in
     const auth = getAuth();
@@ -80,7 +134,7 @@ export async function showPricingModal() {
 
     let modal = document.getElementById('pricingModal');
     if (modal) {
-        modal.remove(); // Re-create to ensure fresh data/state
+        modal.remove(); // Re-create cleanly when opening
     }
 
     modal = createPricingModal(currentTier, dynamicPricing);
@@ -89,7 +143,7 @@ export async function showPricingModal() {
 
     trackGlobalEvent('pricing_modal_opened');
 
-    // 2. Fetch fresh data in the background
+    // 2. Fetch fresh data in the background without tearing down active inputs/focus
     try {
         currentTier = await getUserTier();
 
@@ -102,17 +156,10 @@ export async function showPricingModal() {
             dynamicPricing = freshDynamicPricing;
         }
 
-        // 3. Re-render the modal content silently to update spots/prices
-        if (document.getElementById('pricingModal')) {
-            const tempModal = createPricingModal(currentTier, dynamicPricing);
-            const container = document.getElementById('pricingModal');
-            container.innerHTML = tempModal.innerHTML;
-
-            // Re-attach event listeners by running the same logic that createPricingModal uses internally
-            // Since createPricingModal returns a node with listeners attached, we'll just replace the node entirely
-            // but keep the hidden state correct
-            tempModal.classList.remove('hidden');
-            document.body.replaceChild(tempModal, container);
+        // 3. Patch only the dynamic pricing labels in place while modal remains open
+        const activeModal = document.getElementById('pricingModal');
+        if (activeModal && activeModal === modal && !activeModal.classList.contains('hidden')) {
+            updatePricingModalInPlace(activeModal, currentTier, dynamicPricing);
         }
 
     } catch (err) {
@@ -172,13 +219,13 @@ function createPricingModal(currentTier, dynamicPricing = null) {
         <div style="max-width: 1100px; width: 100%; background: linear-gradient(180deg, rgba(30, 35, 50, 0.8) 0%, rgba(15, 20, 30, 0.95) 100%); border: 1px solid rgba(255, 255, 255, 0.08); border-top: 1px solid rgba(255, 255, 255, 0.15); border-radius: 32px; padding: 48px 40px; position: relative; max-height: 90vh; overflow-y: auto; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6); animation: slideInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);">
             
             <!-- Close Button -->
-            <button onclick="document.getElementById('pricingModal').classList.add('hidden');" style="position: absolute; top: 24px; right: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.05); color: rgba(255,255,255,0.6); font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='white'" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='rgba(255,255,255,0.6)'">
+            <button type="button" onclick="document.getElementById('pricingModal').classList.add('hidden');" style="position: absolute; top: 24px; right: 24px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.05); color: rgba(255,255,255,0.6); font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='white'" onmouseout="this.style.background='rgba(255,255,255,0.05)'; this.style.color='rgba(255,255,255,0.6)'">
                 ×
             </button>
 
             <!-- Header -->
             <div style="text-align: center; margin-bottom: 48px;">
-                <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #facc15; letter-spacing: 2px; margin-bottom: 16px; border: 1px solid rgba(250, 204, 21, 0.3); display: inline-block; padding: 6px 16px; border-radius: 20px; background: rgba(250, 204, 21, 0.1);">
+                <div id="pricingOfferBadge" style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: #facc15; letter-spacing: 2px; margin-bottom: 16px; border: 1px solid rgba(250, 204, 21, 0.3); display: inline-block; padding: 6px 16px; border-radius: 20px; background: rgba(250, 204, 21, 0.1);">
                     ${isFull ? 'Zen Full' : 'Limited Time Offer'}
                 </div>
                 <h2 style="font-size: 42px; font-weight: 800; color: white; margin-bottom: 16px; letter-spacing: -1px;">Upgrade Your Frequency</h2>
@@ -207,8 +254,8 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                             <span style="color: #64748b;">✓</span> 15 Minutes / Day
                         </li>
                     </ul>
-                    <button disabled style="width: 100%; padding: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; color: rgba(255, 255, 255, 0.4); font-weight: 700; margin-bottom: 12px;">Currently Active</button>
-                    <button id="referralBtn" style="width: 100%; padding: 16px; background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 16px; color: #38bdf8; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; transition: all 0.2s;" onmouseover="this.style.background='rgba(56,189,248,0.1)'" onmouseout="this.style.background='rgba(56,189,248,0.05)'">
+                    <button type="button" disabled style="width: 100%; padding: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; color: rgba(255, 255, 255, 0.4); font-weight: 700; margin-bottom: 12px;">Currently Active</button>
+                    <button type="button" id="referralBtn" style="width: 100%; padding: 16px; background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 16px; color: #38bdf8; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; transition: all 0.2s;" onmouseover="this.style.background='rgba(56,189,248,0.1)'" onmouseout="this.style.background='rgba(56,189,248,0.05)'">
                         <span>🎁</span> Give 1 Month, Get 1 Month
                     </button>
                 </div>
@@ -221,10 +268,10 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                         <h3 style="font-size: 24px; font-weight: 700; color: white; margin-bottom: 8px;">${PRICING_CONFIG.zen.name}</h3>
                         <p style="font-size: 14px; color: #6ee7b7;">${PRICING_CONFIG.zen.description}</p>
                         <div style="margin-top: 20px;">
-                            <span style="font-size: 48px; font-weight: 800; color: white; letter-spacing: -1px;">${currentZenPrice}</span>
+                            <span id="zenPriceValue" style="font-size: 48px; font-weight: 800; color: white; letter-spacing: -1px;">${currentZenPrice}</span>
                             <span style="color: #6ee7b7; font-weight: 500;">${PRICING_CONFIG.zen.period}</span>
                         </div>
-                        <div style="font-size: 12px; color: #fbbf24; margin-top: 12px; font-weight: 600; background: rgba(251,191,36,0.1); display: inline-block; padding: 4px 12px; border-radius: 8px;">${isFull ? '⚠️ Standard Rate ACTIVE' : PRICING_CONFIG.zen.warning}</div>
+                        <div id="zenTierWarning" style="font-size: 12px; color: #fbbf24; margin-top: 12px; font-weight: 600; background: rgba(251,191,36,0.1); display: inline-block; padding: 4px 12px; border-radius: 8px;">${isFull ? '⚠️ Standard Rate ACTIVE' : PRICING_CONFIG.zen.warning}</div>
                     </div>
 
                     <ul style="list-style: none; padding: 0; margin-bottom: 32px; flex-grow: 1;">
@@ -248,7 +295,7 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                         </li>
                     </ul>
 
-                    <button id="upgradeBtnFounders" style="width: 100%; padding: 18px; background: linear-gradient(135deg, #10b981, #059669); border: none; border-radius: 16px; color: white; font-size: 16px; font-weight: 800; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);">
+                    <button type="button" id="upgradeBtnFounders" style="width: 100%; padding: 18px; background: linear-gradient(135deg, #10b981, #059669); border: none; border-radius: 16px; color: white; font-size: 16px; font-weight: 800; cursor: pointer; transition: all 0.2s; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);">
                         Join Zen
                     </button>
                 </div>
@@ -284,7 +331,7 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                             <span style="color: #f472b6;">✓</span> AI Custom Frequencies <span style="font-size: 10px; background: rgba(236,72,153,0.3); padding: 2px 6px; border-radius: 4px;">BETA</span>
                         </li>
                     </ul>
-                    <button id="upgradeBtnThrive" style="width: 100%; padding: 18px; background: rgba(236, 72, 153, 0.15); border: 1px solid rgba(236, 72, 153, 0.5); border-radius: 16px; color: white; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(236,72,153,0.25)'" onmouseout="this.style.background='rgba(236,72,153,0.15)'">
+                    <button type="button" id="upgradeBtnThrive" style="width: 100%; padding: 18px; background: rgba(236, 72, 153, 0.15); border: 1px solid rgba(236, 72, 153, 0.5); border-radius: 16px; color: white; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(236,72,153,0.25)'" onmouseout="this.style.background='rgba(236,72,153,0.15)'">
                         Go Thrive
                     </button>
                 </div>
@@ -304,7 +351,7 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                     <div style="font-size: 32px; margin-bottom: 12px;">🤝</div>
                     <h4 style="color: white; font-size: 18px; font-weight: 700; margin-bottom: 12px;">Group Discounts</h4>
                     <p style="color: #94a3b8; font-size: 14px; margin-bottom: 24px; line-height: 1.6;">Special rates for corporations, organizations, and families to help everyone access their best mental state.</p>
-                    <button id="inquiryBtn" style="padding: 12px 24px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: white; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                    <button type="button" id="inquiryBtn" style="padding: 12px 24px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: white; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
                        Inquire About Groups
                     </button>
                 </div>
@@ -312,11 +359,11 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                 <!-- Coupon Code Section -->
                 <div style="flex: 1; min-width: 300px; padding: 32px; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 24px; text-align: center; display: flex; flex-direction: column; justify-content: center;">
                     <div style="font-size: 32px; margin-bottom: 12px;">🎟️</div>
-                    <button id="toggleCouponBtn" style="background: none; border: none; color: #38bdf8; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 0; transition: color 0.2s;" onmouseover="this.style.color='#7dd3fc'" onmouseout="this.style.color='#38bdf8'">I have a promo code</button>
+                    <button type="button" id="toggleCouponBtn" style="background: none; border: none; color: #38bdf8; font-size: 16px; font-weight: 700; cursor: pointer; margin-bottom: 0; transition: color 0.2s;" onmouseover="this.style.color='#7dd3fc'" onmouseout="this.style.color='#38bdf8'">I have a promo code</button>
                     
-                    <div id="couponInputCont" class="hidden coupon-input-wrapper" style="margin-top: 16px; display: flex; gap: 12px;">
+                    <div id="couponInputCont" class="coupon-input-wrapper" style="margin-top: 16px; display: none; gap: 12px;">
                         <input type="text" id="couponCodeInput" placeholder="Enter VIP code" style="flex: 1; min-width: 0; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px 16px; color: white; font-size: 15px; outline: none; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;">
-                        <button id="applyCouponBtn" style="padding: 12px 24px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; color: #38bdf8; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(56,189,248,0.2)'" onmouseout="this.style.background='rgba(56,189,248,0.1)'">Apply</button>
+                        <button type="button" id="applyCouponBtn" style="padding: 12px 24px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; color: #38bdf8; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(56,189,248,0.2)'" onmouseout="this.style.background='rgba(56,189,248,0.1)'">Apply</button>
                     </div>
                     <div id="couponStatus" style="font-size: 13px; font-weight: 600; margin-top: 16px; display: none;"></div>
                 </div>
@@ -324,7 +371,7 @@ function createPricingModal(currentTier, dynamicPricing = null) {
             
             <!-- Footer -->
             <div style="text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.05); padding-top: 24px; margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 12px;">
-                <button id="pricingLoginBtn" style="background: none; border: none; color: rgba(255, 255, 255, 0.7); font-size: 13px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255, 255, 255, 0.7)'">
+                <button type="button" id="pricingLoginBtn" style="background: none; border: none; color: rgba(255, 255, 255, 0.7); font-size: 13px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255, 255, 255, 0.7)'">
                     Already subscribed? <strong style="color: #38bdf8;">Log in to restore access</strong>
                 </button>
                 <p style="font-size: 13px; color: rgba(255, 255, 255, 0.4); font-weight: 500; margin: 0;">Questions? Contact founders@mindwave.com</p>
@@ -364,14 +411,25 @@ function createPricingModal(currentTier, dynamicPricing = null) {
     const couponInput = modal.querySelector('#couponCodeInput');
     const statusDiv = modal.querySelector('#couponStatus');
 
-    if (toggleBtn && inputCont) {
+    if (toggleBtn && inputCont && couponInput) {
         toggleBtn.onclick = () => {
-            inputCont.classList.toggle('hidden');
-            if (!inputCont.classList.contains('hidden')) {
-                couponInput.focus();
+            const isHidden = inputCont.style.display === 'none';
+            inputCont.style.display = isHidden ? 'flex' : 'none';
+            if (isHidden) {
                 toggleBtn.style.display = 'none';
+                couponInput.focus();
             }
         };
+    }
+
+    if (couponInput && applyBtn) {
+        couponInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+                applyBtn.click();
+            }
+        });
     }
 
     if (applyBtn && couponInput) {
@@ -381,11 +439,7 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                 // Admin Mode Bypass
                 if (code === 'NIRVANAPEACE') {
                     console.log(`[Admin] Admin Mode Unlocked via code.`);
-                    window.__MOCK_PREMIUM = true;
-                    localStorage.setItem('mindwave_admin', 'true');
-                    localStorage.setItem('mindwave_premium', 'true');
-                    localStorage.setItem('mindwave_lifetime', 'true');
-                    localStorage.setItem('mindwave_special_tier', 'NirvanaPeace');
+                    applyPromoAccessUnlock(code);
                     
                     statusDiv.textContent = `Admin Access Granted. Unlocking Studio...`;
                     statusDiv.style.color = '#f59e0b'; // Amber
@@ -399,19 +453,15 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                     if (window.showToast) window.showToast('Admin Mode Active. Welcome.', 'success');
                     
                     setTimeout(() => {
-                        window.location.reload();
-                    }, 1500);
+                        hidePricingModal();
+                    }, 1200);
                     return;
                 }
 
                 // Yogananda Nirvana Bypass
                 if (code === 'YOGANANDA') {
                     console.log(`[Bypass] Nirvana Access Unlocked via YOGANANDA.`);
-                    window.__MOCK_PREMIUM = true;
-                    localStorage.setItem('mindwave_premium', 'true');
-                    localStorage.removeItem('mindwave_lifetime'); // Specifically not lifetime
-                    localStorage.setItem('mindwave_tier', 'nirvana');
-                    localStorage.setItem('mindwave_special_tier', 'Yogananda');
+                    applyPromoAccessUnlock(code);
                     
                     statusDiv.textContent = `Nirvana Access Granted. Welcome to Bliss.`;
                     statusDiv.style.color = '#10b981'; // Green
@@ -425,8 +475,8 @@ function createPricingModal(currentTier, dynamicPricing = null) {
                     if (window.showToast) window.showToast('Nirvana Access Active.', 'success');
                     
                     setTimeout(() => {
-                        window.location.reload();
-                    }, 1500);
+                        hidePricingModal();
+                    }, 1200);
                     return;
                 }
 
@@ -457,14 +507,17 @@ function createPricingModal(currentTier, dynamicPricing = null) {
         // Auto-apply stored discount code if present (e.g. from Exit Intent 50% off)
         try {
             const storedDiscount = localStorage.getItem('mindwave_discount_code');
-            if (storedDiscount) {
-                inputCont.classList.remove('hidden');
+            const normalizedStored = storedDiscount ? storedDiscount.trim().toUpperCase() : '';
+            if (normalizedStored) {
+                inputCont.style.display = 'flex';
                 if (toggleBtn) toggleBtn.style.display = 'none';
-                couponInput.value = storedDiscount.trim().toUpperCase();
-                // Trigger auto-apply
-                setTimeout(() => {
-                    if (applyBtn) applyBtn.click();
-                }, 100);
+                couponInput.value = normalizedStored;
+                // Only auto-apply standard percentage discount codes (not bypass codes)
+                if (normalizedStored !== 'YOGANANDA' && normalizedStored !== 'NIRVANAPEACE') {
+                    setTimeout(() => {
+                        if (applyBtn) applyBtn.click();
+                    }, 100);
+                }
             }
         } catch (e) {
             console.warn('[Pricing] Error loading stored discount:', e);
@@ -546,26 +599,23 @@ async function handleUpgrade(productId, billingPeriod = 'monthly', couponCode = 
         // --- 100% Promo Code Bypass ---
         // If the user has a 100% off code, completely bypass Stripe checkout 
         // and instantly unlock premium locally for friends & family testing.
-        if (couponCode && couponCode.trim().toUpperCase() === 'YOGANANDA') {
-            console.log(`[Pricing] 100% Promo Code (${couponCode}) applied. Bypassing Stripe checkout.`);
+        if (couponCode && (couponCode.trim().toUpperCase() === 'YOGANANDA' || couponCode.trim().toUpperCase() === 'NIRVANAPEACE')) {
+            const code = couponCode.trim().toUpperCase();
+            console.log(`[Pricing] 100% Promo Code (${code}) applied. Bypassing Stripe checkout.`);
 
-            // Activate local app overrides directly
-            window.__MOCK_PREMIUM = true;
-            localStorage.setItem('mindwave_premium', 'true');
-            localStorage.setItem('mindwave_lifetime', 'true');
-            localStorage.setItem('mindwave_tier', 'lifetime');
+            const unlocked = applyPromoAccessUnlock(code);
 
             if (window.showToast) {
-                window.showToast('Premium Unlocked! 🚀 Welcome to MindWave.', 'success');
+                window.showToast('Nirvana Access Unlocked! 🚀 Welcome to MindWave.', 'success');
             } else {
-                alert('Premium Unlocked! 🚀 Welcome to MindWave.');
+                alert('Nirvana Access Unlocked! 🚀 Welcome to MindWave.');
             }
 
             // Sync with Firestore in the background without blocking the UI
             setTimeout(async () => {
                 try {
                     const { trackDiscountUsage } = await import('../utils/discount-codes.js');
-                    if (trackDiscountUsage) trackDiscountUsage(couponCode, productId);
+                    if (trackDiscountUsage) trackDiscountUsage(code, productId);
                     
                     const { getAuth } = await import('https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js');
                     const authInstance = getAuth();
@@ -573,9 +623,9 @@ async function handleUpgrade(productId, billingPeriod = 'monthly', couponCode = 
                         const { updateUserProfile } = await import('../services/firebase.js');
                         await updateUserProfile(authInstance.currentUser.uid, {
                             isPremium: true,
-                            isLifetime: true,
-                            tier: 'lifetime',
-                            usedPromoCodes: [couponCode],
+                            isLifetime: !!unlocked?.isLifetime,
+                            tier: 'nirvana',
+                            usedPromoCodes: [code],
                             unlockedAt: Date.now()
                         });
                     }
@@ -584,12 +634,7 @@ async function handleUpgrade(productId, billingPeriod = 'monthly', couponCode = 
                 }
             }, 100);
 
-            if (window.hidePricingModal) {
-                window.hidePricingModal();
-            }
-
-            // Reload to ensure all components recognize premium status
-            setTimeout(() => window.location.reload(), 1500);
+            setTimeout(() => hidePricingModal(), 1200);
             return; // Short-circuit, don't run Stripe checkout
         }
         // ------------------------------
