@@ -396,7 +396,7 @@ function showEmailCaptureModal(onClose = null) {
             -webkit-backdrop-filter: blur(24px);
         ">
             <!-- Close Button -->
-            <button id="emailCaptureClose" style="
+            <button type="button" id="emailCaptureClose" style="
                 position: absolute;
                 top: 20px;
                 right: 20px;
@@ -461,13 +461,12 @@ function showEmailCaptureModal(onClose = null) {
             "></div>
             
             <!-- Form -->
-            <form id="emailCaptureForm">
+            <form id="emailCaptureForm" novalidate>
                 <div class="email-input-wrapper">
                     <input 
                         type="email" 
                         id="emailCaptureInput"
                         placeholder=" "
-                        required
                     >
                     <label for="emailCaptureInput">Your best email address</label>
                 </div>
@@ -568,8 +567,13 @@ async function handleEmailSubmit(e) {
 
     const rawEmail = input?.value || '';
     const email = normalizeEmail(rawEmail);
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-    if (!email) return;
+    if (!email || !emailRegex.test(email)) {
+        renderEmailCaptureAlert('Please enter a valid email address.', '', false);
+        input?.focus();
+        return;
+    }
 
     // Show checking state
     button.textContent = 'Checking eligibility...';
@@ -607,15 +611,36 @@ async function handleEmailSubmit(e) {
         button.textContent = 'Saving...';
 
         if (db && typeof setDoc === 'function') {
-            await setDoc(doc(db, 'email_subscribers', emailToDocId(email)), {
-                email,
-                passType: '7_day_zen_pass',
-                source: 'email_capture_modal',
-                complianceVerifiedAt: localStorage.getItem('mindwave_compliant') || null,
-                createdAt: serverTimestamp(),
-                userAgent: navigator.userAgent,
-                url: window.location.href
-            });
+            try {
+                await setDoc(doc(db, 'email_subscribers', emailToDocId(email)), {
+                    email,
+                    passType: '7_day_zen_pass',
+                    source: 'email_capture_modal',
+                    complianceVerifiedAt: localStorage.getItem('mindwave_compliant') || null,
+                    createdAt: serverTimestamp(),
+                    userAgent: navigator.userAgent,
+                    url: window.location.href
+                });
+            } catch (dbErr) {
+                console.warn('[Email Capture] Firestore subscriber save skipped:', dbErr?.message || dbErr);
+            }
+        }
+
+        if (typeof fetch === 'function') {
+            fetch('/api/analytics', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: 'signup_conversion',
+                    payload: {
+                        appName: 'MindWave',
+                        path: (typeof window !== 'undefined' && window.location?.pathname) || '/mindwave',
+                        email,
+                        passType: '7_day_zen_pass',
+                        source: 'email_capture_modal'
+                    }
+                })
+            }).catch(() => {});
         }
 
         console.log('[Email Capture] Email saved:', email);

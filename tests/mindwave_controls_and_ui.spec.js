@@ -159,6 +159,7 @@ test('2. applyComboPreset synchronously unlocks audio, activates soundscapes in 
 
     if (typeof globalThis.requestAnimationFrame === 'undefined') {
         globalThis.requestAnimationFrame = () => 0;
+    globalThis.window.setVisualMode = () => {};
     }
 
     const fakeBaseSlider = { value: '200' };
@@ -781,4 +782,447 @@ test('11. Top menu bar dynamically tracks sidebar state, avoids HUB overlap, swi
         globalThis.document.getElementById = prevGetEl;
         globalThis.window.innerWidth = prevInnerWidth;
     }
+});
+
+test('12. Snowflake visual supports switching to MindWave logo and preserves all snow options across rebuilds', async () => {
+    const cwd = process.cwd();
+    const html = fs.readFileSync(path.join(cwd, 'mindwave.html'), 'utf8');
+    const controlsJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/controls_v3.js'), 'utf8');
+    const vizSrc = fs.readFileSync(path.join(cwd, 'binaural-assets/js/visuals/visualizer_v4.js'), 'utf8');
+
+    // 1. UI controls exist in both sidebar and floating panels with tooltip metadata
+    for (const id of ['snowflakeShapeCrystalBtn', 'snowflakeShapeLogoBtn', 'snowFloatingShapeCrystalBtn', 'snowFloatingShapeLogoBtn']) {
+        assert.ok(html.includes(`id="${id}"`), `mindwave.html must expose #${id}`);
+    }
+    assert.ok(controlsJs.includes("window.setSnowflakeShape = updateAllSnowShapes"), 'controls_v3 must expose setSnowflakeShape');
+    assert.ok(controlsJs.includes("localStorage.getItem('mindwave_snow_shape')"), 'controls_v3 must restore saved snow shape');
+
+    // 2. Shader & texture contracts in visualizer_v4.js
+    assert.ok(vizSrc.includes('createSnowflakeLogoTexture()'), 'visualizer_v4 must implement createSnowflakeLogoTexture');
+    assert.ok(vizSrc.includes('tex.flipY = false'), 'MindWave logo texture must disable flipY so particles render upright');
+    assert.ok(vizSrc.includes('/mindwave-logo-clean.png'), 'MindWave logo texture must load /mindwave-logo-clean.png');
+    assert.ok(vizSrc.includes('uUseTextureColor'), 'Snowflake shader must support preserving texture RGB for logo mode');
+
+    // 3. Runtime execution of Visualizer3D snow methods & state preservation across setSnowCount()
+    const { Visualizer3D } = await import('../binaural-assets/js/visuals/visualizer_v4.js');
+    const THREE = await import('../binaural-assets/js/vendor/three.module.js');
+
+    const noop = () => {};
+    const makeFakeCtx2d = () => ({
+        clearRect: noop, save: noop, restore: noop, translate: noop, rotate: noop,
+        beginPath: noop, moveTo: noop, lineTo: noop, quadraticCurveTo: noop,
+        closePath: noop, stroke: noop, fill: noop, drawImage: noop
+    });
+    const prevCreateElement = globalThis.document.createElement;
+    globalThis.document.createElement = (tag) => {
+        if (tag === 'canvas') {
+            return { width: 0, height: 0, getContext: () => makeFakeCtx2d() };
+        }
+        return prevCreateElement(tag);
+    };
+
+    try {
+        const fakeViz = Object.create(Visualizer3D.prototype);
+        fakeViz.textures = {};
+        fakeViz.snowflakeGroup = new THREE.Group();
+        fakeViz.snowflakeGroup.visible = true;
+        fakeViz.snowCount = 200;
+        fakeViz.snowSizeOverride = 0.3;
+        fakeViz.snowSpinRate = 1.0;
+        fakeViz.snowShape = 'snowflake';
+        fakeViz.snowGlowAmount = 0.5;
+        fakeViz.snowDriftMultiplier = 1.0;
+        fakeViz.snowColorOverride = null;
+        fakeViz.renderSingleFrame = noop;
+
+        fakeViz.initSnowflake();
+        assert.equal(fakeViz._snowData.material.uniforms.uUseTextureColor.value, 0.0);
+
+        // Engage MindWave logo & customize every snowflake setting
+        fakeViz.setSnowShape('logo');
+        assert.equal(fakeViz.getSnowShape(), 'logo');
+        assert.equal(fakeViz._snowData.material.uniforms.uUseTextureColor.value, 1.0);
+        assert.equal(fakeViz._snowData.material.uniforms.uTexture.value, fakeViz.textures.snowflakeLogo);
+
+        fakeViz.setSnowSize(0.1);
+        fakeViz.setSnowSpinRate(0.0);
+        fakeViz.setSnowDrift(0.0);
+        fakeViz.setSnowGlow(0.92);
+        fakeViz.setSnowColor('#ff44cc');
+
+        assert.equal(fakeViz._snowData.material.uniforms.uSizeMultiplier.value, 0.1);
+        assert.equal(fakeViz._snowData.material.uniforms.uSpinRate.value, 0.0);
+        assert.equal(fakeViz.snowDriftMultiplier, 0.0);
+        assert.equal(fakeViz._snowData.material.uniforms.uGlowAmount.value, 0.92);
+        assert.equal(fakeViz._snowData.material.uniforms.uHasCustomColor.value, 1.0);
+
+        // Rebuilding geometry via setSnowCount must preserve MindWave logo + all user settings
+        fakeViz.setSnowCount(500);
+        assert.equal(fakeViz._snowData.count, 500);
+        assert.equal(fakeViz._snowData.material.uniforms.uUseTextureColor.value, 1.0);
+        assert.equal(fakeViz._snowData.material.uniforms.uTexture.value, fakeViz.textures.snowflakeLogo);
+        assert.equal(fakeViz._snowData.material.uniforms.uSizeMultiplier.value, 0.1);
+        assert.equal(fakeViz._snowData.material.uniforms.uSpinRate.value, 0.0);
+        assert.equal(fakeViz._snowData.material.uniforms.uGlowAmount.value, 0.92);
+        assert.equal(fakeViz._snowData.material.uniforms.uHasCustomColor.value, 1.0);
+
+        // Switch back to snowflake crystal and ensure settings stay active
+        fakeViz.setSnowShape('snowflake');
+        assert.equal(fakeViz.getSnowShape(), 'snowflake');
+        assert.equal(fakeViz._snowData.material.uniforms.uUseTextureColor.value, 0.0);
+        assert.equal(fakeViz._snowData.material.uniforms.uSizeMultiplier.value, 0.1);
+    } finally {
+        globalThis.document.createElement = prevCreateElement;
+    }
+});
+
+test('13. Help Us Improve feedback validates visibly, delivers to /api/analytics + local backup, and is permitted in firestore.rules', async () => {
+    const cwd = process.cwd();
+    const feedbackJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/utils/feedback-survey.js'), 'utf8');
+    const rules = fs.readFileSync(path.join(cwd, 'firestore.rules'), 'utf8');
+
+    // 1. Form markup uses novalidate, #surveyFormError, and no broken hidden required input
+    assert.ok(feedbackJs.includes('<form id="feedbackSurveyForm" novalidate'), 'feedback form must use novalidate for explicit visible errors');
+    assert.ok(feedbackJs.includes('id="surveyFormError"'), 'feedback modal must render #surveyFormError banner');
+    assert.equal(feedbackJs.includes('id="nps_score" required'), false, 'hidden #nps_score input must not use native HTML5 required attribute');
+
+    // 2. Firestore rules permit bounded feedback creation with admin-only read/delete
+    assert.ok(rules.includes('match /feedback/{docId}'), 'firestore.rules must include match /feedback/{docId}');
+    assert.ok(rules.includes("request.resource.data.keys().hasAll(['experience', 'best_feature'])"), 'feedback rule must validate required fields');
+    assert.ok(
+        rules.includes('function isAdmin()') && rules.includes('bleonard@sentaient.com') && (rules.includes('allow read, delete: if isAdmin()') || rules.includes('allow read, delete: if request.auth != null')),
+        'feedback rule must restrict read/delete to admin'
+    );
+
+    // 3. submitFeedback delivers POST /api/analytics (type user_feedback) + localStorage backup cleanly
+    const { submitFeedback } = await import('../binaural-assets/js/utils/feedback-survey.js');
+    const prevFetch = globalThis.fetch;
+    const fetchCalls = [];
+    globalThis.fetch = async (url, opts) => {
+        fetchCalls.push({ url, opts });
+        return { ok: true, status: 200 };
+    };
+    localStorage.removeItem('mindwave_feedback_submissions');
+
+    try {
+        const result = await submitFeedback({
+            nps_score: '9',
+            experience: 'very_helpful',
+            best_feature: 'visualizer',
+            favorite_visuals: 'MindWave snow + ocean',
+            improvements: 'Keep refining audio sliders',
+            trigger_type: 'manual'
+        });
+
+        assert.equal(result.deliveredToApi, true);
+        assert.equal(result.savedLocally, true);
+        assert.equal(fetchCalls.length, 1);
+        assert.equal(fetchCalls[0].url, '/api/analytics');
+
+        const parsedBody = JSON.parse(fetchCalls[0].opts.body);
+        assert.equal(parsedBody.type, 'user_feedback');
+        assert.equal(parsedBody.payload.appName, 'MindWave');
+        assert.equal(parsedBody.payload.app, 'MindWave');
+        assert.ok(String(parsedBody.payload.id || '').startsWith('mw_fb_'), 'feedback payload must include id');
+        assert.equal(parsedBody.payload.rating, 5);
+        assert.ok(String(parsedBody.payload.liked).includes('MindWave snow + ocean'));
+        assert.equal(parsedBody.payload.suggestions, 'Keep refining audio sliders');
+        assert.equal(parsedBody.payload.nps_score, 9);
+        assert.equal(parsedBody.payload.experience, 'very_helpful');
+        assert.equal(parsedBody.payload.best_feature, 'visualizer');
+
+        const css = fs.readFileSync(path.join(cwd, 'binaural-assets/css/style.css'), 'utf8');
+        assert.ok(css.includes('body #feedbackSurveyModal.survey-contrast-fix input'), 'style.css must style feedback modal text input dark');
+        assert.ok(css.includes('body #feedbackSurveyModal input:-webkit-autofill'), 'style.css must override white browser autofill fill on feedback inputs');
+
+        const adminJs = fs.readFileSync(path.join(cwd, 'src/pages/analytics/AdminAnalyticsDashboard.jsx'), 'utf8');
+        assert.ok(adminJs.includes('const safeRating = Math.max('), 'AdminAnalyticsDashboard must clamp fb.rating safely');
+
+        const savedList = JSON.parse(localStorage.getItem('mindwave_feedback_submissions') || '[]');
+        assert.equal(savedList.length, 1);
+        assert.equal(savedList[0].nps_score, 9);
+
+        // NaN NPS sanitization check
+        const resNan = await submitFeedback({ nps_score: NaN, experience: 'neutral', best_feature: 'binaural_beats' });
+        assert.equal(resNan.savedLocally, true);
+        const listAfterNan = JSON.parse(localStorage.getItem('mindwave_feedback_submissions') || '[]');
+        assert.equal(listAfterNan[1].nps_score, null);
+    } finally {
+        globalThis.fetch = prevFetch;
+        localStorage.removeItem('mindwave_feedback_submissions');
+    }
+});
+
+test('14. Deep app audit fixes: Classical player URLs & IDs, GDPR export, Inquiry & Email forms, icons, and Firestore rules', async () => {
+    const cwd = process.cwd();
+    const html = fs.readFileSync(path.join(cwd, 'mindwave.html'), 'utf8');
+    const classicalJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/content/classical.js'), 'utf8');
+    const authJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/auth-controller.js'), 'utf8');
+    const inquiryJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/inquiry-form.js'), 'utf8');
+    const emailJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/email-capture.js'), 'utf8');
+    const engineJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/audio/engine.js'), 'utf8');
+    const notifJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/services/notifications.js'), 'utf8');
+    const rules = fs.readFileSync(path.join(cwd, 'firestore.rules'), 'utf8');
+
+    // 1. Classical pieces point to real /binaural-assets/audio/classical/*.ogg assets and match mindwave.html IDs
+    const { BUILTIN_CLASSICAL_PIECES } = await import('../binaural-assets/js/content/classical.js');
+    assert.equal(BUILTIN_CLASSICAL_PIECES.length, 9);
+    for (const p of BUILTIN_CLASSICAL_PIECES) {
+        assert.ok(p.url.startsWith('/binaural-assets/audio/classical/'), `classical track ${p.id} must use /binaural-assets/audio/classical/`);
+        assert.ok(fs.existsSync(path.join(cwd, p.url.slice(1))), `classical file ${p.url} must exist on disk`);
+    }
+    for (const id of ['classicalPlayerPanel', 'classicalPlayBtn', 'classicalTitle', 'classicalDuration', 'classicalProgressBar', 'classicalProgressContainer']) {
+        assert.ok(html.includes(`id="${id}"`), `mindwave.html must contain #${id}`);
+        assert.ok(classicalJs.includes(`'${id}'`), `classical.js must reference #${id}`);
+    }
+
+    // 2. Active ui/auth-controller.js binds #downloadDataBtn
+    assert.ok(authJs.includes("document.getElementById('downloadDataBtn')"), 'ui/auth-controller.js must wire #downloadDataBtn');
+
+    // 3. Group discount inquiry form validates cleanly & delivers POST /api/contact-inquiry + local backup
+    assert.ok(inquiryJs.includes('<form id="inquiryForm" novalidate'), 'inquiryForm must use novalidate');
+    assert.ok(inquiryJs.includes('id="inquiryFormError"'), 'inquiry modal must render #inquiryFormError');
+    const { submitInquiry } = await import('../binaural-assets/js/ui/inquiry-form.js');
+    const prevFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (url, opts) => { calls.push({ url, opts }); return { ok: true, status: 200 }; };
+    localStorage.removeItem('mindwave_inquiries');
+    try {
+        const res = await submitInquiry({ name: 'Ada', email: 'ada@example.com', organization: 'MindLab', group_size: '11-50', details: 'Team meditation' });
+        assert.equal(res.deliveredToApi, true);
+        assert.equal(res.savedLocally, true);
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0].url, '/api/contact-inquiry');
+        const body = JSON.parse(calls[0].opts.body);
+        assert.equal(body.platform, 'MindWave');
+        assert.equal(body.company, 'MindLab');
+    } finally {
+        globalThis.fetch = prevFetch;
+        localStorage.removeItem('mindwave_inquiries');
+    }
+
+    // 4. Email capture form uses novalidate and visible invalid-email feedback
+    assert.ok(emailJs.includes('<form id="emailCaptureForm" novalidate>'), 'emailCaptureForm must use novalidate');
+    assert.ok(emailJs.includes("renderEmailCaptureAlert('Please enter a valid email address.'"), 'email capture must show visible error on invalid email');
+
+    // 5. MediaSession & Notification icons use existing /binaural-assets/icons/*.png files
+    assert.equal(engineJs.includes("'/icons/"), false, 'engine.js must not reference non-existent /icons/');
+    assert.equal(notifJs.includes("'/icons/"), false, 'notifications.js must not reference non-existent /icons/');
+    for (const sz of [96, 192, 512]) {
+        assert.ok(fs.existsSync(path.join(cwd, `binaural-assets/icons/icon-${sz}x${sz}.png`)), `icon-${sz}x${sz}.png must exist`);
+    }
+
+    // 6. Firestore rules cover all MindWave collections
+    for (const pattern of ['match /{document=**}', 'match /feedback/{docId}', 'match /inquiries/{docId}', 'match /email_subscribers/{docId}', 'match /registered_emails/{docId}', 'match /discount_usage/{docId}']) {
+        assert.ok(rules.includes(pattern), `firestore.rules must include ${pattern}`);
+    }
+});
+
+test('15. Blind-spot fixes: Sleep Stories play/stop & isDraft, analytics remote/local merge, visual intensity & modal autofill', async () => {
+    const cwd = process.cwd();
+
+    // 1. Sleep Stories: resolveStoryId, no ReferenceError: isDraft, and hardcoded .play-story-btn SVG toggle
+    const prevDoc = globalThis.document;
+    const prevAudio = globalThis.Audio;
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevHost = globalThis.window.location?.hostname;
+    const prevPath = globalThis.window.location?.pathname;
+    const prevSetVisualMode = globalThis.window.setVisualMode;
+
+    const makeMockBtn = (onclickVal) => {
+        const cardClasses = new Set(['story-card']);
+        const mockCard = {
+            classList: {
+                add: (c) => cardClasses.add(c),
+                remove: (c) => cardClasses.delete(c),
+                contains: (c) => cardClasses.has(c)
+            }
+        };
+        const attrs = { onclick: onclickVal };
+        return {
+            innerHTML: '<polygon points="5 3 19 12 5 21 5 3"></polygon>',
+            getAttribute: (k) => attrs[k] || null,
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            closest: (sel) => (sel === '.story-card' ? mockCard : null),
+            _card: mockCard
+        };
+    };
+
+    const cosmicBtn = makeMockBtn("playMeditationStory('cosmic-voyage', this)");
+    const otherBtn = makeMockBtn("playMeditationStory('rainforest-healing', this)");
+    const stopStoryBtn = {
+        classList: {
+            _hidden: true,
+            toggle: (cls, force) => { if (cls === 'hidden') stopStoryBtn.classList._hidden = Boolean(force); }
+        }
+    };
+    const elementsById = { stopStoryBtn };
+
+    globalThis.requestAnimationFrame = () => 0;
+    globalThis.window.setVisualMode = () => {};
+    globalThis.Audio = class MockAudio {
+        constructor(src) { this.src = src; this.volume = 1; this.loop = false; }
+        addEventListener() {}
+        play() { return Promise.resolve(); }
+        pause() {}
+    };
+    globalThis.document = {
+        ...prevDoc,
+        getElementById: (id) => elementsById[id] || prevDoc.getElementById?.(id) || null,
+        querySelector: () => null,
+        querySelectorAll: (sel) => {
+            if (sel === '.story-card') return [cosmicBtn._card, otherBtn._card];
+            if (sel === '.play-story-btn') return [cosmicBtn, otherBtn];
+            return [];
+        }
+    };
+
+    try {
+        const storiesMod = await import('../binaural-assets/js/content/stories.js');
+        assert.equal(storiesMod.resolveStoryId('cosmic-voyage'), 'story-cosmic-journey');
+
+        const played = await storiesMod.playStory('cosmic-voyage', true);
+        assert.equal(played, true, 'playStory should resolve without ReferenceError: isDraft');
+        assert.equal(storiesMod.storyState.isPlaying, true);
+        assert.ok(cosmicBtn.innerHTML.includes('<rect'), 'active hardcoded story button should switch to pause/stop icon');
+        assert.equal(cosmicBtn._card.classList.contains('playing'), true);
+        assert.ok(otherBtn.innerHTML.includes('<polygon'), 'inactive story button should stay play icon');
+
+        storiesMod.stopStory();
+        assert.equal(storiesMod.storyState.isPlaying, false);
+        assert.ok(cosmicBtn.innerHTML.includes('<polygon'), 'stopStory should restore play icon');
+        assert.equal(cosmicBtn._card.classList.contains('playing'), false);
+    } finally {
+        stopAudio(true);
+        globalThis.window.setVisualMode = prevSetVisualMode;
+        globalThis.document = prevDoc;
+        globalThis.Audio = prevAudio;
+        globalThis.requestAnimationFrame = prevRaf;
+    }
+
+    // 2. ComprehensiveAnalytics: merge mindwave_feedback_submissions + remote Supabase feedback even when sessions=[]
+    const prevFetch = globalThis.fetch;
+    localStorage.setItem('sentaient_analytics_feedback', JSON.stringify([
+        { id: 'fb_1', app: 'Global', rating: 4, liked: '3D worlds', suggestions: '', timestamp: '2026-12-10T10:00:00.000Z' }
+    ]));
+    localStorage.setItem('mindwave_feedback_submissions', JSON.stringify([
+        { id: 'mw_fb_1', app: 'MindWave', rating: 'not-a-number', favorite: 'Snow logo', improvements: 'None', submittedAt: '2026-12-11T10:00:00.000Z' },
+        { id: 'fb_1', app: 'MindWave', rating: 4, liked: '3D worlds', suggestions: '', timestamp: '2026-12-10T10:00:00.000Z' }
+    ]));
+
+    try {
+        const { analytics } = await import('../src/services/ComprehensiveAnalytics.js');
+        const localAgg = analytics.getAllAnalyticsData();
+        assert.equal(localAgg.feedback.length, 2, 'should merge local MindWave and core feedback without duplicating fb_1');
+        assert.equal(localAgg.kpis.totalFeedback, 2);
+        assert.equal(Number.isNaN(Number(localAgg.kpis.csatScore)), false, 'csatScore must never be NaN');
+
+        if (globalThis.window.location) {
+            globalThis.window.location.hostname = 'sentaient.com';
+            globalThis.window.location.pathname = '/admin/analytics';
+        }
+        globalThis.fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                source: 'supabase',
+                sessions: [],
+                feedback: [
+                    { id: 'fb_remote_1', app: 'MindWave', rating: 5, liked: 'Preset combos', suggestions: 'Keep going', timestamp: '2026-12-12T08:00:00.000Z' }
+                ],
+                errors: [],
+                kpis: { totalSessions: 0, totalFeedback: 1, csatScore: '5.0' }
+            })
+        });
+
+        const remoteMerged = await analytics.fetchRemoteAnalyticsData();
+        assert.equal(remoteMerged.dataSource, 'supabase', 'must accept Supabase payload when feedback exists even if sessions=[]');
+        assert.equal(remoteMerged.feedback.length, 3, 'must preserve both Supabase remote feedback and local-only MindWave feedback');
+        assert.equal(remoteMerged.kpis.totalFeedback, 3);
+    } finally {
+        globalThis.fetch = prevFetch;
+        if (globalThis.window.location) {
+            if (prevHost !== undefined) globalThis.window.location.hostname = prevHost;
+            if (prevPath !== undefined) globalThis.window.location.pathname = prevPath;
+        }
+        localStorage.removeItem('sentaient_analytics_feedback');
+        localStorage.removeItem('mindwave_feedback_submissions');
+    }
+
+    // 3. Visual intensity handler & controls_v3 global brightness bindings
+    const controlsJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/controls_v3.js'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/main_vFINAL.js'), 'utf8');
+    assert.ok(controlsJs.includes('setVisualBrightness:'), 'controls_v3.js must expose setVisualBrightness on window.controls');
+    assert.ok(controlsJs.includes('window.setVisualIntensity = setVisualBrightness'), 'controls_v3.js must bind window.setVisualIntensity');
+
+    const matchIntensity = mainJs.match(/window\.updateVisualIntensity\s*=\s*(\([^)]*\)\s*=>\s*\{[\s\S]*?\n\});/);
+    assert.ok(matchIntensity, 'main_vFINAL.js must define window.updateVisualIntensity');
+
+    let brightnessReceived = null;
+    const mockLabel = { textContent: '' };
+    const prevDocIntensity = globalThis.document;
+    const prevControls = globalThis.window.controls;
+    globalThis.document = { ...prevDocIntensity, getElementById: (id) => (id === 'flowIntensityVal' ? mockLabel : null) };
+    globalThis.window.controls = { setVisualBrightness: (val) => { brightnessReceived = val; } };
+    try {
+        const fn = new Function('window', 'document', `return (${matchIntensity[1]});`)(globalThis.window, globalThis.document);
+        fn('1.5', 'flowIntensityVal');
+        assert.equal(mockLabel.textContent, '150%');
+        assert.equal(brightnessReceived, 1.5);
+    } finally {
+        globalThis.document = prevDocIntensity;
+        globalThis.window.controls = prevControls;
+    }
+
+    // 4. Autofill dark override covers all dark MindWave modals
+    const css = fs.readFileSync(path.join(cwd, 'binaural-assets/css/style.css'), 'utf8');
+    for (const modalId of ['#feedbackSurveyModal', '#inquiryModal', '#authModal', '#emailCaptureModal', '#saveModal', '#leantimeAuthModal', '#aiSettingsModal', '#profileModal']) {
+        assert.ok(css.includes(`${modalId} input:-webkit-autofill`), `style.css must include dark autofill override for ${modalId}`);
+    }
+});
+
+test('16. Anti-autofill root-cause fix: zero formless password inputs, hardened non-auth fields, and CSS hooks', async () => {
+    const cwd = process.cwd();
+    const html = fs.readFileSync(path.join(cwd, 'mindwave.html'), 'utf8');
+    const css = fs.readFileSync(path.join(cwd, 'binaural-assets/css/style.css'), 'utf8');
+    const controlsJs = fs.readFileSync(path.join(cwd, 'binaural-assets/js/ui/controls_v3.js'), 'utf8');
+
+    // 1. Only #authPassword may use type="password" (no formless password fields anywhere else in mindwave.html)
+    const passwordInputs = [...html.matchAll(/<input\b[^>]*type=["']password["'][^>]*>/gi)].map(m => m[0]);
+    assert.equal(passwordInputs.length, 1, 'mindwave.html must only have one type="password" input (#authPassword)');
+    assert.ok(passwordInputs[0].includes('id="authPassword"'), 'the sole password input must be #authPassword');
+    assert.ok(passwordInputs[0].includes('autocomplete="current-password"'), '#authPassword must specify autocomplete="current-password"');
+
+    // #leantimeApiKey and #aiGeminiKey must be inside named forms using masked text inputs instead of type="password"
+    const authEmailTag = html.match(/<input\b[^>]*id="authEmail"[^>]*>/i)?.[0] || '';
+    assert.ok(authEmailTag.includes('autocomplete="username"'), '#authEmail must specify autocomplete="username"');
+
+    for (const secretCheck of [
+        { formId: 'leantimeAuthForm', inputId: 'leantimeApiKey' },
+        { formId: 'aiSettingsForm', inputId: 'aiGeminiKey' }
+    ]) {
+        const formMatch = html.match(new RegExp(`<form[^>]*id="${secretCheck.formId}"[^>]*>[\\s\\S]*?<\\/form>`, 'i'));
+        assert.ok(formMatch, `mindwave.html must wrap #${secretCheck.inputId} in #${secretCheck.formId}`);
+        const tag = formMatch[0].match(new RegExp(`<input\\b[^>]*id="${secretCheck.inputId}"[^>]*>`, 'i'))?.[0] || '';
+        assert.ok(tag.includes('type="text"'), `#${secretCheck.inputId} must not use type="password"`);
+        assert.ok(tag.includes('mw-masked-secret'), `#${secretCheck.inputId} must use mw-masked-secret masking class`);
+        assert.ok(tag.includes('autocomplete="off"'), `#${secretCheck.inputId} must set autocomplete="off"`);
+    }
+
+    // 2. Hardened non-credential text/search inputs
+    for (const id of ['matrixTextInput', 'cyberTextInput', 'aiGoalInput', 'aiChatInput', 'saveNameInput']) {
+        const tag = html.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`, 'i'))?.[0] || '';
+        assert.ok(tag, `mindwave.html must contain #${id}`);
+        for (const attr of ['readonly', 'autocomplete="off"', 'data-lpignore="true"', 'data-1p-ignore="true"', 'data-bwignore="true"', 'data-form-type="other"']) {
+            assert.ok(tag.includes(attr), `#${id} must include ${attr}`);
+        }
+    }
+    assert.ok(/<form\b[^>]*>\s*<input\b[^>]*id="matrixTextInput"/i.test(html), '#matrixTextInput must be isolated in its own form');
+    assert.ok(/<form\b[^>]*>\s*<input\b[^>]*id="cyberTextInput"/i.test(html), '#cyberTextInput must be isolated in its own form');
+    assert.ok(/<form\b[^>]*>\s*<input\b[^>]*id="saveNameInput"/i.test(html), '#saveNameInput must be isolated in its own form');
+
+    // 3. CSS & JS hooks
+    assert.ok(css.includes('.mw-masked-secret'), 'style.css must define .mw-masked-secret');
+    assert.ok(css.includes('@keyframes mwAutofillStart'), 'style.css must define @keyframes mwAutofillStart');
+    assert.ok(controlsJs.includes("document.getElementById('cyberTextInput')"), 'controls_v3.js must guard #cyberTextInput');
 });

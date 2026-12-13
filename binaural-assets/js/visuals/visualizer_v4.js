@@ -53,6 +53,10 @@ static CYMATIC_PATTERNS = [
         this.cymaticColors = initialState.cymaticColors || ['#EEA0EB', '#FFB1A3'];
         this.snowSizeOverride = initialState.snowSizeOverride !== undefined ? initialState.snowSizeOverride : 0.3;
         this.snowSpinRate = initialState.snowSpinRate !== undefined ? initialState.snowSpinRate : 1.0;
+        this.snowShape = initialState.snowShape === 'logo' ? 'logo' : 'snowflake';
+        this.snowGlowAmount = initialState.snowGlowAmount !== undefined ? initialState.snowGlowAmount : 0.5;
+        this.snowDriftMultiplier = initialState.snowDriftMultiplier !== undefined ? initialState.snowDriftMultiplier : 1.0;
+        this.snowColorOverride = initialState.snowColorOverride ? new THREE.Color(initialState.snowColorOverride) : null;
         this.currentCymaticData = { name: "Fractal Heart", n: 1, m: 1, energy: 0.2 };
         this.cymaticsHistory = [];
         this.cymaticsHistoryIndex = -1;
@@ -1477,6 +1481,84 @@ static CYMATIC_PATTERNS = [
         return this.textures.snowflake;
     }
 
+    createSnowflakeLogoTexture() {
+        if (this.textures.snowflakeLogo) return this.textures.snowflakeLogo;
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Immediate fallback MindWave lotus/MW glyph while high-res PNG loads
+        ctx.clearRect(0, 0, size, size);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = '#53a6ff';
+        ctx.lineWidth = 8;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // Outer lotus petals
+        [-0.75, 0, 0.75].forEach((rot) => {
+            ctx.save();
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(0, 42);
+            ctx.quadraticCurveTo(-36, -10, 0, -82);
+            ctx.quadraticCurveTo(36, -10, 0, 42);
+            ctx.stroke();
+            ctx.restore();
+        });
+        // Inner white MW accent
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-46, 36);
+        ctx.lineTo(-22, -16);
+        ctx.lineTo(0, 18);
+        ctx.lineTo(22, -16);
+        ctx.lineTo(46, 36);
+        ctx.stroke();
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.flipY = false; // gl_PointCoord.y = 0 is top, keep logo upright
+        tex.generateMipmaps = false;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        this.textures.snowflakeLogo = tex;
+
+        if (typeof Image !== 'undefined') {
+            let triedFallback = false;
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                const maxBox = 232;
+                const iw = img.naturalWidth || img.width || maxBox;
+                const ih = img.naturalHeight || img.height || maxBox;
+                const scale = Math.min(maxBox / iw, maxBox / ih);
+                const dw = iw * scale;
+                const dh = ih * scale;
+                const dx = (size - dw) / 2;
+                const dy = (size - dh) / 2;
+                ctx.clearRect(0, 0, size, size);
+                ctx.drawImage(img, dx, dy, dw, dh);
+                tex.needsUpdate = true;
+                this.renderSingleFrame();
+            };
+            img.onerror = () => {
+                if (!triedFallback) {
+                    triedFallback = true;
+                    img.src = './mindwave-logo-clean.png';
+                }
+            };
+            img.src = '/mindwave-logo-clean.png';
+        }
+
+        return this.textures.snowflakeLogo;
+    }
+
     
     // --- Tsunami Controls ---
     setTsunamiKanagawa(val) {
@@ -2177,16 +2259,22 @@ static CYMATIC_PATTERNS = [
         geo.setAttribute('aSpinSpeed', new THREE.BufferAttribute(spinSpeeds, 1));
         geo.setAttribute('aSpinPhase', new THREE.BufferAttribute(spinPhases, 1));
 
-        const sfTex = this.createSnowflakeTexture();
+        const useLogo = this.snowShape === 'logo';
+        const sfTex = useLogo ? this.createSnowflakeLogoTexture() : this.createSnowflakeTexture();
+        const initialSnowColor = this.snowColorOverride
+            ? this.snowColorOverride.clone()
+            : (this.customColor ? this.customColor.clone() : new THREE.Color(0xa5f3eb));
 
         const mat = new THREE.ShaderMaterial({
             uniforms: {
                 uTexture:        { value: sfTex },
-                uColor:          { value: this.customColor ? this.customColor.clone() : new THREE.Color(0xa5f3eb) }, // Respect custom color
+                uColor:          { value: initialSnowColor },
                 uIntensity:      { value: 0 },
-                uSizeMultiplier: { value: this.snowSizeOverride },
+                uSizeMultiplier: { value: this.snowSizeOverride !== undefined ? this.snowSizeOverride : 0.3 },
                 uSpinRate:       { value: this.snowSpinRate !== undefined ? this.snowSpinRate : 1.0 },
-                uGlowAmount:     { value: 0.5 },
+                uGlowAmount:     { value: this.snowGlowAmount !== undefined ? this.snowGlowAmount : 0.5 },
+                uUseTextureColor:{ value: useLogo ? 1.0 : 0.0 },
+                uHasCustomColor: { value: this.snowColorOverride ? 1.0 : 0.0 },
                 uTime:           { value: 0 },
             },
             vertexShader: `
@@ -2212,6 +2300,8 @@ static CYMATIC_PATTERNS = [
                 uniform vec3 uColor;
                 uniform float uIntensity;
                 uniform float uGlowAmount;
+                uniform float uUseTextureColor;
+                uniform float uHasCustomColor;
                 varying float vOpacity;
                 varying float vSpinAngle;
                 void main() {
@@ -2222,8 +2312,11 @@ static CYMATIC_PATTERNS = [
                     if (abs(uv.x) > 0.5) discard;
                     vec4 tex = texture2D(uTexture, uv + vec2(0.5));
                     if (tex.a < 0.02) discard;
-                    // Luminous ice crystal base color with cyan rim resonance
-                    vec3 baseCol = mix(vec3(1.0), uColor, 0.25);
+                    vec3 crystalCol = mix(vec3(1.0), uColor, 0.25);
+                    vec3 logoTint = uHasCustomColor > 0.5
+                        ? mix(tex.rgb, tex.rgb * uColor * 1.15, 0.65)
+                        : mix(tex.rgb, tex.rgb * uColor, 0.12);
+                    vec3 baseCol = mix(crystalCol, logoTint, uUseTextureColor);
                     float glowAlpha = tex.a * vOpacity * (0.85 + uGlowAmount * 0.4);
                     vec3 finalCol = baseCol * (1.0 + uGlowAmount * uIntensity * 0.8);
                     gl_FragColor = vec4(finalCol, clamp(glowAlpha, 0.0, 1.0));
@@ -2246,19 +2339,41 @@ static CYMATIC_PATTERNS = [
             spinMeshes: [], spinSpeeds: []
         };
 
-        console.log('[Viz] ❄️ Real snowfall initialized —', count, 'crystals');
+        console.log(`[Viz] ${useLogo ? '🪷 MindWave logo' : '❄️ Real snowfall'} initialized —`, count, 'particles');
+    }
+
+    setSnowShape(shape) {
+        const normalized = (shape === 'logo' || shape === 'mindwave') ? 'logo' : 'snowflake';
+        this.snowShape = normalized;
+        if (this._snowData?.material?.uniforms) {
+            const useLogo = normalized === 'logo';
+            const nextTex = useLogo ? this.createSnowflakeLogoTexture() : this.createSnowflakeTexture();
+            this._snowData.material.uniforms.uTexture.value = nextTex;
+            if (this._snowData.material.uniforms.uUseTextureColor) {
+                this._snowData.material.uniforms.uUseTextureColor.value = useLogo ? 1.0 : 0.0;
+            }
+            this._snowData.material.needsUpdate = true;
+            this.renderSingleFrame();
+        }
+        console.log('[Viz] Snow Shape Override:', this.snowShape);
+    }
+
+    getSnowShape() {
+        return this.snowShape || 'snowflake';
     }
 
     setSnowSize(mult) {
-        this.snowSizeOverride = Math.max(0.2, Math.min(4.0, mult));
+        const parsed = Number(mult);
+        this.snowSizeOverride = Number.isFinite(parsed) ? Math.max(0.1, Math.min(4.0, parsed)) : 0.3;
         if (this._snowData?.material) {
             this._snowData.material.uniforms.uSizeMultiplier.value = this.snowSizeOverride;
-            console.log('[Viz] Snow Size Override:', mult);
+            console.log('[Viz] Snow Size Override:', this.snowSizeOverride);
         }
     }
 
     setSnowSpinRate(rate) {
-        this.snowSpinRate = Math.max(0.0, Math.min(10.0, parseFloat(rate) !== undefined ? parseFloat(rate) : 1.0));
+        const parsed = Number(rate);
+        this.snowSpinRate = Number.isFinite(parsed) ? Math.max(0.0, Math.min(10.0, parsed)) : 1.0;
         if (this._snowData?.material?.uniforms?.uSpinRate) {
             this._snowData.material.uniforms.uSpinRate.value = this.snowSpinRate;
         }
@@ -2266,7 +2381,7 @@ static CYMATIC_PATTERNS = [
     }
 
     setSnowCount(count) {
-        this.snowCount = parseInt(count) || 200;
+        this.snowCount = parseInt(count, 10) || 200;
         if (this.snowflakeGroup && this.snowflakeGroup.visible) {
             this.initSnowflake();
         }
@@ -2274,20 +2389,27 @@ static CYMATIC_PATTERNS = [
     }
 
     setSnowDrift(mult) {
-        this.snowDriftMultiplier = parseFloat(mult) || 1.0;
+        const parsed = Number(mult);
+        this.snowDriftMultiplier = Number.isFinite(parsed) ? Math.max(0.0, parsed) : 1.0;
         console.log('[Viz] Snow Drift Override:', this.snowDriftMultiplier);
     }
 
     setSnowGlow(amount) {
-        if (this._snowData?.material) {
-            this._snowData.material.uniforms.uGlowAmount.value = Math.max(0.0, Math.min(1.0, amount));
-            console.log('[Viz] Snow Glow Override:', amount);
+        const parsed = Number(amount);
+        this.snowGlowAmount = Number.isFinite(parsed) ? Math.max(0.0, Math.min(1.0, parsed)) : 0.5;
+        if (this._snowData?.material?.uniforms?.uGlowAmount) {
+            this._snowData.material.uniforms.uGlowAmount.value = this.snowGlowAmount;
+            console.log('[Viz] Snow Glow Override:', this.snowGlowAmount);
         }
     }
 
     setSnowColor(hex) {
+        this.snowColorOverride = new THREE.Color(hex);
         if (this._snowData?.material?.uniforms?.uColor) {
             this._snowData.material.uniforms.uColor.value.set(hex);
+            if (this._snowData.material.uniforms.uHasCustomColor) {
+                this._snowData.material.uniforms.uHasCustomColor.value = 1.0;
+            }
             console.log('[Viz] Snow Color Override:', hex);
         }
     }

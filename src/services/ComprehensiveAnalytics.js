@@ -85,11 +85,11 @@ class ComprehensiveAnalytics {
       startTime: this.sessionStartTime,
       lastSeen: Date.now(),
       totalDurationSeconds: 0,
-      entryPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+      entryPath: typeof window !== 'undefined' ? (window.location?.pathname || '/') : '/',
       referrer: typeof document !== 'undefined' ? document.referrer || 'Direct' : 'Direct',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       deviceType: this._getDeviceType(),
-      screenResolution: typeof window !== 'undefined' ? `${window.screen.width}x${window.screen.height}` : 'unknown',
+      screenResolution: (typeof window !== 'undefined' && window.screen) ? `${window.screen.width}x${window.screen.height}` : 'unknown',
       demographics: signals.demographics,
       technographics: signals.technographics,
       firmographics: {
@@ -128,7 +128,7 @@ class ComprehensiveAnalytics {
     const tz = (() => {
       try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
     })();
-    const params = new URLSearchParams(window.location.search || '');
+    const params = new URLSearchParams(window?.location?.search || '');
     const utm = {
       source: params.get('utm_source') || null,
       medium: params.get('utm_medium') || null,
@@ -136,7 +136,7 @@ class ComprehensiveAnalytics {
       term: params.get('utm_term') || null,
       content: params.get('utm_content') || null,
     };
-    const ref = (document.referrer || '').toLowerCase();
+    const ref = ((typeof document !== 'undefined' ? document.referrer : '') || '').toLowerCase();
     let acquisitionChannel = 'Direct';
     if (utm.source || utm.campaign) acquisitionChannel = 'Paid / Campaign';
     else if (/perplexity|chatgpt|openai|claude|anthropic|copilot|you\.com/.test(ref)) acquisitionChannel = 'AI Search (GEO)';
@@ -273,9 +273,10 @@ class ComprehensiveAnalytics {
 
   _startHeartbeat() {
     if (typeof window === 'undefined') return;
-    setInterval(() => {
+    const timer = setInterval(() => {
       this._heartbeat();
     }, 5000); // every 5 seconds
+    if (typeof timer?.unref === 'function') timer.unref();
   }
 
   _heartbeat() {
@@ -697,6 +698,59 @@ class ComprehensiveAnalytics {
     });
   }
 
+  _normalizeFeedbackEntry(item, defaultApp = 'Global') {
+    if (!item || typeof item !== 'object') return null;
+    const parsedRating = Number(item.rating);
+    const rating = Number.isFinite(parsedRating)
+      ? Math.max(1, Math.min(5, parsedRating))
+      : 5;
+    const liked = item.liked ?? item.favorite ?? '';
+    const suggestions = item.suggestions ?? item.improvements ?? '';
+    const timestamp = item.timestamp || item.submittedAt || new Date().toISOString();
+    const id = item.id || `${timestamp}|${liked}|${suggestions}`;
+    return {
+      ...item,
+      id,
+      app: item.app || defaultApp,
+      rating,
+      liked,
+      suggestions,
+      timestamp,
+    };
+  }
+
+  _mergeFeedbackLists(primary = [], secondary = []) {
+    const merged = [];
+    const seen = new Set();
+    for (const raw of [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]) {
+      const normalized = this._normalizeFeedbackEntry(raw, raw?.app || 'Global');
+      if (!normalized) continue;
+      const dedupeKey = normalized.id || `${normalized.timestamp}|${normalized.liked}|${normalized.suggestions}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      merged.push(normalized);
+    }
+    return merged.sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+  }
+
+  _getMergedLocalFeedback() {
+    let coreFeedback = [];
+    let mindwaveFeedback = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.FEEDBACK) || '[]');
+      if (Array.isArray(parsed)) {
+        coreFeedback = parsed.map((item) => this._normalizeFeedbackEntry(item, 'Global')).filter(Boolean);
+      }
+    } catch {}
+    try {
+      const parsedMw = JSON.parse(localStorage.getItem('mindwave_feedback_submissions') || '[]');
+      if (Array.isArray(parsedMw)) {
+        mindwaveFeedback = parsedMw.map((item) => this._normalizeFeedbackEntry(item, 'MindWave')).filter(Boolean);
+      }
+    } catch {}
+    return this._mergeFeedbackLists(coreFeedback, mindwaveFeedback);
+  }
+
   async fetchRemoteAnalyticsData() {
     const localData = this.getAllAnalyticsData();
     if (typeof fetch === 'undefined' || this._isLocalDev()) {
@@ -706,10 +760,27 @@ class ComprehensiveAnalytics {
       const res = await fetch('/.netlify/functions/analytics-ingest', { method: 'GET' });
       if (!res.ok) return { ...localData, dataSource: 'local' };
       const remote = await res.json();
-      if (remote && remote.source === 'supabase' && Array.isArray(remote.sessions) && remote.sessions.length > 0) {
+      const hasRemoteData =
+        remote &&
+        remote.source === 'supabase' &&
+        ((Array.isArray(remote.sessions) && remote.sessions.length > 0) ||
+          (Array.isArray(remote.feedback) && remote.feedback.length > 0) ||
+          (Array.isArray(remote.errors) && remote.errors.length > 0));
+      if (hasRemoteData) {
+        const mergedFeedback = this._mergeFeedbackLists(remote.feedback || [], localData.feedback || []);
+        const mergedCsat = mergedFeedback.length > 0
+          ? (mergedFeedback.reduce((acc, f) => acc + (Number(f.rating) || 5), 0) / mergedFeedback.length).toFixed(1)
+          : (remote.kpis?.csatScore || localData.kpis?.csatScore || '5.0');
         return {
           ...localData,
           ...remote,
+          feedback: mergedFeedback,
+          kpis: {
+            ...(localData.kpis || {}),
+            ...(remote.kpis || {}),
+            totalFeedback: mergedFeedback.length,
+            csatScore: mergedCsat,
+          },
           settings: localData.settings,
           dataSource: 'supabase',
         };
@@ -726,7 +797,7 @@ class ComprehensiveAnalytics {
       const apps = JSON.parse(localStorage.getItem(STORAGE_KEYS.APP_DWELL) || '{}');
       const features = JSON.parse(localStorage.getItem(STORAGE_KEYS.FEATURE_USAGE) || '{}');
       const errors = JSON.parse(localStorage.getItem(STORAGE_KEYS.ERRORS) || '[]');
-      const feedback = JSON.parse(localStorage.getItem(STORAGE_KEYS.FEEDBACK) || '[]');
+      const feedback = this._getMergedLocalFeedback();
       const settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || JSON.stringify({ recipientEmail: DEFAULT_RECIPIENT }));
 
       // Compute aggregated KPIs
@@ -739,7 +810,7 @@ class ComprehensiveAnalytics {
 
       // CSAT from feedback
       const avgCsat = feedback.length > 0 
-        ? (feedback.reduce((acc, f) => acc + f.rating, 0) / feedback.length).toFixed(1) 
+        ? (feedback.reduce((acc, f) => acc + (Number(f.rating) || 5), 0) / feedback.length).toFixed(1) 
         : '5.0';
 
       const countBy = (arr, fn) => {

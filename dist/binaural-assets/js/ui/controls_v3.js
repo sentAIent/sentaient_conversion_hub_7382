@@ -251,6 +251,14 @@ window.controls = {
         window.dispatchEvent(new CustomEvent('mw-tab-switched', { detail: { side: 'left', tabId: targetId } }));
         if (typeof initEditableValueDisplays === 'function') initEditableValueDisplays();
         console.log(`[Left Panel] Switched to ${targetId.toUpperCase()}`);
+    },
+    setVisualBrightness: (val) => {
+        const num = parseFloat(val);
+        if (Number.isFinite(num)) setVisualBrightness(num);
+    },
+    setIntensity: (val) => {
+        const num = parseFloat(val);
+        if (Number.isFinite(num)) setVisualBrightness(num);
     }
 };
 
@@ -266,6 +274,8 @@ window.toggleSnowflakeSettings = window.controls.toggleSnowflakeSettings;
 window.toggleTsunamiSettings = window.controls.toggleTsunamiSettings;
 window.toggleCymaticsSettings = window.controls.toggleCymaticsSettings;
 window.setMatrixMode = window.controls.setMatrixMode;
+window.setVisualBrightness = setVisualBrightness;
+window.setVisualIntensity = setVisualBrightness;
 
 // Activate any pending tabs queued before controls loaded
 setTimeout(() => {
@@ -1836,6 +1846,36 @@ export function setupUI() {
         });
     }
 
+    const updateAllSnowShapes = (shape, persist = true) => {
+        const normalized = (shape === 'logo' || shape === 'mindwave') ? 'logo' : 'snowflake';
+        const shapeBtnIds = [
+            'snowflakeShapeCrystalBtn',
+            'snowflakeShapeLogoBtn',
+            'snowFloatingShapeCrystalBtn',
+            'snowFloatingShapeLogoBtn'
+        ];
+        shapeBtnIds.forEach((id) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            const isActive = btn.dataset.snowShape === normalized;
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            btn.classList.toggle('bg-sky-400/25', isActive);
+            btn.classList.toggle('text-white', isActive);
+            btn.classList.toggle('border-sky-400/60', isActive);
+            btn.classList.toggle('bg-white/5', !isActive);
+            btn.classList.toggle('text-white/60', !isActive);
+            btn.classList.toggle('border-white/10', !isActive);
+        });
+        if (persist && typeof localStorage !== 'undefined') {
+            localStorage.setItem('mindwave_snow_shape', normalized);
+        }
+        const viz = getVisualizer();
+        if (viz?.setSnowShape) viz.setSnowShape(normalized);
+    };
+    window.setSnowflakeShape = updateAllSnowShapes;
+    const savedSnowShape = (typeof localStorage !== 'undefined' && localStorage.getItem('mindwave_snow_shape') === 'logo') ? 'logo' : 'snowflake';
+    updateAllSnowShapes(savedSnowShape, false);
+
     // Environmental intensity sliders (gallery + sidebar bidirectional sync)
     if (!window.MindWaveState) window.MindWaveState = {};
     if (!window.MindWaveState.envIntensities) window.MindWaveState.envIntensities = { flow: 1.0, lava: 1.0, rain: 1.0, zen: 1.0, ocean: 1.0 };
@@ -2211,7 +2251,12 @@ export function setupUI() {
             } 
             
             // Set Matrix to MindWave mode by default per user specification
-            const cText = document.getElementById('cyberTextInput')?.value || "";
+            let cText = document.getElementById('cyberTextInput')?.value || "";
+            if (cText.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cText.trim())) {
+                cText = "";
+                const cEl = document.getElementById('cyberTextInput');
+                if (cEl) cEl.value = "";
+            }
             let mText = document.getElementById('matrixTextInput')?.value || "";
             if (mText.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mText.trim())) {
                 mText = "";
@@ -2282,6 +2327,12 @@ export function setupUI() {
 
             // Sync all visual button states and contextual settings panels
             syncActiveModePanels(viz.activeModes || defaultLoadout);
+            const persistedSnowShape = (typeof localStorage !== 'undefined' && localStorage.getItem('mindwave_snow_shape') === 'logo') ? 'logo' : 'snowflake';
+            if (typeof window.setSnowflakeShape === 'function') {
+                window.setSnowflakeShape(persistedSnowShape, false);
+            } else if (viz.setSnowShape) {
+                viz.setSnowShape(persistedSnowShape);
+            }
 
             // Reveal canvas and controls — everything is ready
             const canvas = document.getElementById('visualizer');
@@ -7117,7 +7168,14 @@ function setupCyberControls() {
     // Custom Text
     const textInput = document.getElementById('cyberTextInput');
     if (textInput) {
+        if (textInput.value.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(textInput.value.trim())) {
+            textInput.value = '';
+        }
         textInput.addEventListener('input', (e) => {
+            if (e.target.value.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.target.value.trim())) {
+                e.target.value = '';
+                return;
+            }
             const viz = getVisualizer();
             if (viz && viz.setCyberLogicMode) {
                 viz.setCyberLogicMode(viz.cyberLogicMode || 'custom', e.target.value);

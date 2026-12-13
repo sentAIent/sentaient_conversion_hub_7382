@@ -508,6 +508,44 @@ export function setupProfileHandlers() {
         });
     }
 
+    const downloadDataBtn = document.getElementById('downloadDataBtn');
+    if (downloadDataBtn) {
+        downloadDataBtn.addEventListener('click', async () => {
+            if (window.clinicalAssessment && typeof window.clinicalAssessment.exportUserData === 'function') {
+                await window.clinicalAssessment.exportUserData('json');
+                showToast('Clinical & session data exported successfully', 'success');
+                return;
+            }
+            const exportedStorage = {};
+            if (typeof localStorage !== 'undefined') {
+                for (let i = 0; i < localStorage.length; i += 1) {
+                    const key = localStorage.key(i);
+                    if (!key || /token|secret|password/i.test(key)) continue;
+                    exportedStorage[key] = localStorage.getItem(key);
+                }
+            }
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                user: state.currentUser ? {
+                    uid: state.currentUser.uid,
+                    displayName: state.currentUser.displayName || null,
+                    email: state.currentUser.email || null
+                } : null,
+                storage: exportedStorage
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `mindwave_data_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+            showToast('Data exported successfully', 'success');
+        });
+    }
+
     const referralBtn = document.getElementById('profileReferralBtn');
     if (referralBtn) {
         referralBtn.addEventListener('click', () => {

@@ -159,9 +159,20 @@ export const SLEEP_STORIES = [
     }
 ];
 
+const STORY_ALIAS = {
+    'cosmic-voyage': 'story-cosmic-journey',
+    'rainforest-healing': 'story-forest-meditation',
+    'ancient-monasteries': 'story-mountain-temple'
+};
+
+export function resolveStoryId(storyId) {
+    return STORY_ALIAS[storyId] || storyId;
+}
+
 // Story player state
 export let storyState = {
     currentStory: null,
+    activeAliasId: null,
     audioElement: null,
     isPlaying: false,
     isTransitioning: false, // NEW: Tracks loading state to prevent gaps in protection
@@ -254,12 +265,7 @@ async function saveStoriesToCloud() {
 
 // Play a story layered with frequencies and soundscapes
 export async function playStory(storyId, intentOnly = false) {
-    const storyAlias = {
-        'cosmic-voyage': 'story-cosmic-journey',
-        'rainforest-healing': 'story-forest-meditation',
-        'ancient-monasteries': 'story-mountain-temple'
-    };
-    const resolvedId = storyAlias[storyId] || storyId;
+    const resolvedId = resolveStoryId(storyId);
     const story = SLEEP_STORIES.find(s => s.id === resolvedId || s.id === storyId);
     if (!story) {
         console.error('[Stories] Story not found:', storyId);
@@ -268,7 +274,7 @@ export async function playStory(storyId, intentOnly = false) {
 
     // Check premium status
     const isPremium = await isPremiumUser();
-    if (story.premium && !isPremium && !intentOnly && !storyAlias[storyId]) {
+    if (story.premium && !isPremium && !intentOnly && !STORY_ALIAS[storyId]) {
         showPricingModal();
         return false;
     }
@@ -315,6 +321,7 @@ export async function playStory(storyId, intentOnly = false) {
     setTimeout(enforceFreq, 50);
 
     storyState.currentStory = story;
+    storyState.activeAliasId = storyId;
     storyState.isPlaying = true;
 
     // Import engine module for direct function calls
@@ -355,7 +362,7 @@ export async function playStory(storyId, intentOnly = false) {
     }
 
     // 4. Check for custom audio (uploaded by user)
-    const customAudioUrl = storyState.customAudioTracks[storyId];
+    const customAudioUrl = storyState.customAudioTracks[resolvedId] || storyState.customAudioTracks[storyId];
     let audioUrl = customAudioUrl || story.audioUrl;
 
     if (audioUrl && (!story.premium || isPremium || !intentOnly)) {
@@ -412,6 +419,7 @@ export async function playStory(storyId, intentOnly = false) {
     const soundscapeName = story.recommendedSoundscape
         ? story.recommendedSoundscape.charAt(0).toUpperCase() + story.recommendedSoundscape.slice(1)
         : 'ambient';
+    const isDraft = !audioUrl;
 
     if (story.premium && !isPremium && intentOnly) {
         showToast(`✨ Intent Match: ${story.recommendedFreq.beat}Hz + ${soundscapeName}`);
@@ -456,6 +464,7 @@ export function stopStory() {
 
     storyState.isPlaying = false;
     storyState.currentStory = null;
+    storyState.activeAliasId = null;
 
     updateStoryUI(false);
     showStopButton(false);
@@ -635,6 +644,9 @@ function deactivateSoundscape(soundscapeId) {
     console.log('[Stories] Deactivated soundscape:', soundscapeId);
 }
 
+const PLAY_STORY_ICON_SVG = '<svg fill="currentColor" height="14" viewBox="0 0 24 24" width="14"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+const STOP_STORY_ICON_SVG = '<svg fill="currentColor" height="14" viewBox="0 0 24 24" width="14"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+
 // Update UI to reflect story state
 function updateStoryUI(playing) {
     const storyCards = document.querySelectorAll('.story-card');
@@ -642,11 +654,34 @@ function updateStoryUI(playing) {
         card.classList.remove('playing');
     });
 
+    const storyBtns = document.querySelectorAll('.play-story-btn');
+    storyBtns.forEach(btn => {
+        btn.innerHTML = PLAY_STORY_ICON_SVG;
+        btn.setAttribute?.('aria-pressed', 'false');
+    });
+
     if (playing && storyState.currentStory) {
-        const activeCard = document.querySelector(`[data-story-id="${storyState.currentStory.id}"]`);
+        const currentId = storyState.currentStory.id;
+        const activeCard = document.querySelector(`[data-story-id="${currentId}"]`);
         if (activeCard) {
             activeCard.classList.add('playing');
         }
+
+        const matchingAliases = Object.entries(STORY_ALIAS)
+            .filter(([, targetId]) => targetId === currentId)
+            .map(([aliasId]) => aliasId);
+        const matchIds = new Set([currentId, storyState.activeAliasId, ...matchingAliases].filter(Boolean));
+
+        storyBtns.forEach(btn => {
+            const onclickAttr = btn.getAttribute?.('onclick') || '';
+            const matches = [...matchIds].some(id => onclickAttr.includes(id));
+            if (matches) {
+                btn.innerHTML = STOP_STORY_ICON_SVG;
+                btn.setAttribute?.('aria-pressed', 'true');
+                const parentCard = btn.closest?.('.story-card');
+                if (parentCard) parentCard.classList.add('playing');
+            }
+        });
     }
 }
 

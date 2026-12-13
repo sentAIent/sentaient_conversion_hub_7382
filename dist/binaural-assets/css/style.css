@@ -3627,6 +3627,7 @@ body #feedbackSurveyModal.survey-contrast-fix .glass-card {
     border-color: rgba(255, 255, 255, 0.2) !important;
     backdrop-filter: blur(40px) saturate(180%) !important;
     -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
+    color-scheme: dark;
 }
 
 body #feedbackSurveyModal.survey-contrast-fix .text-white,
@@ -3648,16 +3649,77 @@ body #feedbackSurveyModal.survey-contrast-fix .text-\[var\(--text-muted\)\] {
     color: rgba(255, 255, 255, 0.7) !important;
 }
 
+body #feedbackSurveyModal.survey-contrast-fix input,
 body #feedbackSurveyModal.survey-contrast-fix select,
 body #feedbackSurveyModal.survey-contrast-fix textarea {
-    background-color: rgba(255, 255, 255, 0.1) !important;
+    background-color: rgba(15, 23, 42, 0.85) !important;
     border-color: rgba(255, 255, 255, 0.2) !important;
     color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    caret-color: #ffffff !important;
+    color-scheme: dark;
+}
+
+body #feedbackSurveyModal input:-webkit-autofill,
+body #feedbackSurveyModal input:-webkit-autofill:hover,
+body #feedbackSurveyModal input:-webkit-autofill:focus,
+body #feedbackSurveyModal input:-webkit-autofill:active,
+body #feedbackSurveyModal textarea:-webkit-autofill,
+body #feedbackSurveyModal textarea:-webkit-autofill:hover,
+body #feedbackSurveyModal textarea:-webkit-autofill:focus,
+body #inquiryModal input:-webkit-autofill,
+body #inquiryModal input:-webkit-autofill:hover,
+body #inquiryModal input:-webkit-autofill:focus,
+body #authModal input:-webkit-autofill,
+body #authModal input:-webkit-autofill:hover,
+body #authModal input:-webkit-autofill:focus,
+body #emailCaptureModal input:-webkit-autofill,
+body #emailCaptureModal input:-webkit-autofill:hover,
+body #emailCaptureModal input:-webkit-autofill:focus,
+body #saveModal input:-webkit-autofill,
+body #saveModal input:-webkit-autofill:hover,
+body #saveModal input:-webkit-autofill:focus,
+body #saveModal textarea:-webkit-autofill,
+body #saveModal textarea:-webkit-autofill:hover,
+body #saveModal textarea:-webkit-autofill:focus,
+body #leantimeAuthModal input:-webkit-autofill,
+body #leantimeAuthModal input:-webkit-autofill:hover,
+body #leantimeAuthModal input:-webkit-autofill:focus,
+body #aiSettingsModal input:-webkit-autofill,
+body #aiSettingsModal input:-webkit-autofill:hover,
+body #aiSettingsModal input:-webkit-autofill:focus,
+body #profileModal input:-webkit-autofill,
+body #profileModal input:-webkit-autofill:hover,
+body #profileModal input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
+    box-shadow: 0 0 0 1000px #0f172a inset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    color: #ffffff !important;
+    caret-color: #ffffff !important;
+    transition: background-color 9999s ease-out 0s;
 }
 
 body #feedbackSurveyModal.survey-contrast-fix select option {
     background-color: #0f172a !important;
     color: #ffffff !important;
+}
+
+.mw-masked-secret {
+    -webkit-text-security: disc;
+    text-security: disc;
+}
+
+@keyframes mwAutofillStart {
+    from {}
+    to {}
+}
+
+#matrixTextInput:-webkit-autofill,
+#cyberTextInput:-webkit-autofill,
+#aiGoalInput:-webkit-autofill,
+#aiChatInput:-webkit-autofill,
+#saveNameInput:-webkit-autofill {
+    animation-name: mwAutofillStart;
 }
 
 /* --- RESPONSIVE FOOTER STYLES (DYNAMISM) --- */

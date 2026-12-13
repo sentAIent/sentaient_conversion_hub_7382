@@ -24,10 +24,12 @@ function getSupabaseConfig() {
     process.env.SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY ||
     '';
+  const cleanUrl = url.replace(/\/+$/, '');
+  const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(cleanUrl);
   return {
-    url: url.replace(/\/+$/, ''),
+    url: cleanUrl,
     key,
-    enabled: Boolean(url && key),
+    enabled: Boolean(cleanUrl && key && !isPlaceholder),
   };
 }
 
@@ -126,6 +128,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
   const features = {};
   const errors = [];
   const feedback = [];
+  const mayaByApp = {};
 
   for (const ev of eventRows) {
     const p = ev.payload || {};
@@ -139,6 +142,23 @@ function aggregateRemoteData(sessionRows, eventRows) {
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
+
+      if (fName === 'maya_turn_completed' || fName === 'maya_query' || fName === 'maya_handoff') {
+        const mApp = String(p.appId || p.appName || fApp || 'sentaient').toLowerCase();
+        if (!mayaByApp[mApp]) {
+          mayaByApp[mApp] = { turns: 0, totalLatencyMs: 0, avgLatencyMs: 0, topics: [] };
+        }
+        mayaByApp[mApp].turns += 1;
+        const lat = Number(p.latencyMs) || 0;
+        if (lat > 0) {
+          mayaByApp[mApp].totalLatencyMs += lat;
+          mayaByApp[mApp].avgLatencyMs = Math.round(mayaByApp[mApp].totalLatencyMs / mayaByApp[mApp].turns);
+        }
+        const topicHint = p.query || p.mayaTopic || '';
+        if (topicHint && mayaByApp[mApp].topics.length < 10) {
+          mayaByApp[mApp].topics.push(String(topicHint).slice(0, 90));
+        }
+      }
     }
   }
 
@@ -187,6 +207,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
     worlds,
     apps,
     features,
+    mayaByApp,
     errors,
     feedback,
   };
@@ -291,6 +312,8 @@ exports.handler = async (event) => {
         'world_dwell',
         'app_dwell',
         'feature_usage',
+        'signup_conversion',
+        'maya_handoff',
       ]);
 
       if (eventTypes.has(type)) {

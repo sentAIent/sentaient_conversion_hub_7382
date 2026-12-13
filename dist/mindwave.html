@@ -194,37 +194,37 @@ window.resetGalaxySettings = function() {
 
         // Resilient audio button proxies ensuring immediate reactivity
         window.applyPreset = window.applyPreset || function(presetKey, btn) {
-            import('/assets/controls_v3-CQidOI_M.js').then(m => {
+            import('/assets/controls_v3-BUXauDnC.js').then(m => {
                 if (m.applyPreset) m.applyPreset(presetKey, btn);
             }).catch(e => console.error('[Proxy] applyPreset error:', e));
         };
         window.applyComboPreset = window.applyComboPreset || function(comboId, btn) {
-            import('/assets/controls_v3-CQidOI_M.js').then(m => {
+            import('/assets/controls_v3-BUXauDnC.js').then(m => {
                 if (m.applyComboPreset) m.applyComboPreset(comboId, btn);
             }).catch(e => console.error('[Proxy] applyComboPreset error:', e));
         };
         window.handlePlayClick = window.handlePlayClick || function(btn) {
-            import('/assets/controls_v3-CQidOI_M.js').then(m => {
+            import('/assets/controls_v3-BUXauDnC.js').then(m => {
                 if (m.handlePlayClick) m.handlePlayClick(btn);
             }).catch(e => console.error('[Proxy] handlePlayClick error:', e));
         };
         window.handleHyperGammaClick = window.handleHyperGammaClick || function(btn) {
-            import('/assets/controls_v3-CQidOI_M.js').then(m => {
+            import('/assets/controls_v3-BUXauDnC.js').then(m => {
                 if (m.handleHyperGammaClick) m.handleHyperGammaClick(btn);
             }).catch(e => console.error('[Proxy] handleHyperGammaClick error:', e));
         };
         window.startSweepPreset = window.startSweepPreset || function(key) {
-            import('/assets/controls_v3-CQidOI_M.js').then(m => {
+            import('/assets/controls_v3-BUXauDnC.js').then(m => {
                 if (m.startSweepPreset) m.startSweepPreset(key);
             }).catch(e => console.error('[Proxy] startSweepPreset error:', e));
         };
         window.stopSweep = window.stopSweep || function() {
-            import('/assets/engine-BxrEoSVC.js').then(m => {
+            import('/assets/engine-hZmCfRbt.js').then(m => {
                 if (m.stopSweep) m.stopSweep();
             }).catch(e => console.error('[Proxy] stopSweep error:', e));
         };
         window.playMeditationStory = window.playMeditationStory || function(storyId, element) {
-            import('/assets/stories-C-acjX9p.js').then(m => {
+            import('/assets/stories-DkHWBZXm.js').then(m => {
                 if (m.playStory) m.playStory(storyId, false);
             }).catch(e => console.error('[Proxy] playMeditationStory error:', e));
         };
@@ -237,7 +237,7 @@ window.resetGalaxySettings = function() {
         };
         if (!window.showInfoModal) {
             const proxyShowInfoModal = function(key) {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.showInfoModal && window.showInfoModal !== proxyShowInfoModal) {
                         window.showInfoModal(key);
                     }
@@ -247,7 +247,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.saveCurrentScenePrompt) {
             const proxySaveScene = function() {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.saveCurrentScenePrompt && window.saveCurrentScenePrompt !== proxySaveScene) {
                         window.saveCurrentScenePrompt();
                     }
@@ -257,7 +257,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.favoriteActiveBeat) {
             const proxyFavBeat = function() {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.favoriteActiveBeat && window.favoriteActiveBeat !== proxyFavBeat) {
                         window.favoriteActiveBeat();
                     }
@@ -267,7 +267,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.favoriteCurrentCymatics) {
             const proxyFavCym = function(classId) {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.favoriteCurrentCymatics && window.favoriteCurrentCymatics !== proxyFavCym) {
                         window.favoriteCurrentCymatics(classId);
                     }
@@ -277,7 +277,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.filterFavorites) {
             const proxyFilterFav = function(cat) {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.filterFavorites && window.filterFavorites !== proxyFilterFav) {
                         window.filterFavorites(cat);
                     }
@@ -287,7 +287,7 @@ window.resetGalaxySettings = function() {
         }
         if (!window.saveActiveColorFavorite) {
             const proxySaveColor = function(color) {
-                import('/assets/controls_v3-CQidOI_M.js').then(m => {
+                import('/assets/controls_v3-BUXauDnC.js').then(m => {
                     if (window.saveActiveColorFavorite && window.saveActiveColorFavorite !== proxySaveColor) {
                         window.saveActiveColorFavorite(color);
                     }
@@ -369,7 +369,7 @@ window.resetGalaxySettings = function() {
 </script>
 <!-- Compiled Tailwind utilities instead of CDN (300KB+ → ~20KB) -->
 <!-- Preload critical resources -->
-<link href="/assets/main_vFINAL-B-q_iHrP.js" rel="modulepreload"/>
+<link href="/assets/main_vFINAL-DusVzYyc.js" rel="modulepreload"/>
 <!-- Visualizer modulepreload removed to unblock critical path -->
 <!-- AUDIO VISUALIZER SCRIPTS -->
 <!-- ========================================== -->
@@ -538,11 +538,11 @@ window.resetGalaxySettings = function() {
         }
     </script>
 <!-- Firebase SDKs removed to prevent blocking. Logic is in js/services/firebase.js -->
-  <script type="module" crossorigin src="/assets/mindwave-CuIN7_iy.js"></script>
+  <script type="module" crossorigin src="/assets/mindwave-Ct61pRuo.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/preload-helper-CS1eXPs2.js">
-  <link rel="modulepreload" crossorigin href="/assets/bootloader-OXMPUk8C.js">
+  <link rel="modulepreload" crossorigin href="/assets/bootloader-B799PRYJ.js">
   <link rel="stylesheet" crossorigin href="/assets/bootloader-D8gydro4.css">
-  <link rel="stylesheet" crossorigin href="/assets/mindwave-B2oT635v.css">
+  <link rel="stylesheet" crossorigin href="/assets/mindwave-Ck56IFw-.css">
 <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
 <body class="w-full relative min-h-screen bg-slate-900 text-slate-200 antialiased selection:bg-cyan-500 selection:text-white">
 <!-- UNIFIED COMMAND CENTER (Moved to root for z-index) -->
@@ -912,6 +912,10 @@ window.resetGalaxySettings = function() {
                     Back
                 </button>
 <span class="text-[10px] font-bold text-sky-300 uppercase tracking-wider shrink-0">❄️ Snow</span>
+<div class="flex items-center gap-1" role="group" aria-label="Snowflake Particle Style">
+<button type="button" id="snowFloatingShapeCrystalBtn" data-snow-shape="snowflake" aria-pressed="true" onclick="window.setSnowflakeShape && window.setSnowflakeShape('snowflake')" data-tooltip-title="Snowflake Crystal" data-tooltip-desc="Display falling 6-point crystalline snowflakes." class="px-2 py-1 rounded text-[10px] font-semibold border border-sky-400/60 bg-sky-400/25 text-white transition-all cursor-pointer">❄️ Crystal</button>
+<button type="button" id="snowFloatingShapeLogoBtn" data-snow-shape="logo" aria-pressed="false" onclick="window.setSnowflakeShape && window.setSnowflakeShape('logo')" data-tooltip-title="MindWave Logo" data-tooltip-desc="Switch falling snowflakes to spinning MindWave lotus logos using all snow settings." class="px-2 py-1 rounded text-[10px] font-semibold border border-white/10 bg-white/5 text-white/60 hover:text-white transition-all cursor-pointer">🪷 MindWave</button>
+</div>
 <div class="w-px h-6 bg-white/10"></div>
 <!-- Size -->
 <div class="flex flex-col gap-0.5 w-24">
@@ -995,7 +999,7 @@ window.resetGalaxySettings = function() {
     <button class="mode-btn toggle-inactive py-2 px-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all duration-300 text-center" data-mode="monaural"><span class="mode-text-full">Monaural</span><span class="mode-text-short hidden">Mono</span></button>
 </div>
 <form role="search" onsubmit="event.preventDefault();" autocomplete="off" class="w-full relative animate-[fade-in_0.5s_ease]">
-<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" class="w-full bg-black/40 border border-white/10 rounded-xl pl-3 pr-20 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--accent)] transition-all [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none" id="aiGoalInput" name="mindwave_ai_query" placeholder="Try 'Focus for 20 mins'..." type="search" value=""/>
+<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-autocomplete="none" readonly class="w-full bg-black/40 border border-white/10 rounded-xl pl-3 pr-20 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--accent)] transition-all [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none" id="aiGoalInput" name="mindwave_ai_query" placeholder="Try 'Focus for 20 mins'..." type="search" value=""/>
 <button type="button" class="absolute right-1 top-1 bottom-1 px-3 bg-[var(--accent)] text-[var(--bg-main)] rounded-lg text-[10px] font-bold uppercase tracking-wide hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-1.5" id="aiGenerateBtn">
 <span id="aiBtnText">ASK</span>
 <div class="hidden w-2.5 h-2.5 border-2 border-[var(--bg-main)] border-t-transparent rounded-full animate-spin" id="aiBtnSpinner">
@@ -2005,7 +2009,9 @@ window.resetGalaxySettings = function() {
 <button class="px-2 py-0.5 rounded text-[9px] font-mono text-[var(--text-muted)] hover:text-white transition-all uppercase" data-matrix-mode="custom" id="matrixModeCustom" title="Custom Text">Custom</button>
 </div>
 </div>
-<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" name="matrix_custom_phrase_no_autofill" class="w-full bg-black/40 border border-white/10 rounded text-[10px] text-white px-2 py-1.5 outline-none focus:border-[var(--accent)] uppercase font-mono [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none" id="matrixTextInput" maxlength="32" placeholder="CUSTOM TEXT" type="search" value=""/>
+<form role="presentation" autocomplete="off" onsubmit="event.preventDefault();" class="w-full m-0">
+<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-autocomplete="none" readonly name="mw_matrix_glyphs" class="w-full bg-black/40 border border-white/10 rounded text-[10px] text-white px-2 py-1.5 outline-none focus:border-[var(--accent)] uppercase font-mono [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none" id="matrixTextInput" maxlength="32" placeholder="CUSTOM TEXT" type="search" value=""/>
+</form>
 <div class="flex items-center justify-between">
 <div class="flex items-center gap-4">
 <input class="w-6 h-6 rounded cursor-pointer bg-transparent border-none p-0" id="matrixColorPicker" type="color" value="#00FF41"/>
@@ -2030,7 +2036,9 @@ window.resetGalaxySettings = function() {
 <button class="px-2 py-0.5 rounded text-[9px] font-mono text-[var(--text-muted)] hover:text-white transition-all uppercase" data-cyber-mode="custom" id="cyberModeCustom" title="Custom Grid Text">Custom</button>
 </div>
 </div>
-<input class="w-full bg-black/40 border border-white/10 rounded text-[10px] text-white px-2 py-1.5 outline-none focus:border-[var(--accent)] uppercase font-mono" id="cyberTextInput" maxlength="32" placeholder="ENCRYPTED MESSAGE" type="text"/>
+<form role="presentation" autocomplete="off" onsubmit="event.preventDefault();" class="w-full m-0">
+<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-autocomplete="none" readonly name="mw_cyber_glyphs" class="w-full bg-black/40 border border-white/10 rounded text-[10px] text-white px-2 py-1.5 outline-none focus:border-[var(--accent)] uppercase font-mono [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none" id="cyberTextInput" maxlength="32" placeholder="ENCRYPTED MESSAGE" type="search" value=""/>
+</form>
 <div class="flex items-center justify-between">
 <div class="flex items-center gap-4">
 <input class="w-6 h-6 rounded cursor-pointer bg-transparent border-none p-0" id="cyberColorPicker" type="color" value="#00FF41"/>
@@ -2049,6 +2057,13 @@ window.resetGalaxySettings = function() {
 <!-- Snowflake Settings -->
 <div class="flex flex-col gap-5 p-3 rounded-xl bg-white/5 border border-white/10" id="snowflakeSettingsPanel">
 <span class="text-[10px] font-bold text-sky-300 uppercase tracking-wider px-0.5">Snowflakes</span>
+<div class="flex flex-col gap-1.5">
+<label class="premium-label px-0.5">STYLE</label>
+<div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Snowflake Style">
+<button type="button" id="snowflakeShapeCrystalBtn" data-snow-shape="snowflake" aria-pressed="true" onclick="window.setSnowflakeShape && window.setSnowflakeShape('snowflake')" data-tooltip-title="Snowflake Crystal" data-tooltip-desc="Display falling 6-point crystalline snowflakes." class="py-1.5 px-2 rounded-lg text-[10px] font-semibold border border-sky-400/60 bg-sky-400/25 text-white transition-all cursor-pointer">❄️ Crystal</button>
+<button type="button" id="snowflakeShapeLogoBtn" data-snow-shape="logo" aria-pressed="false" onclick="window.setSnowflakeShape && window.setSnowflakeShape('logo')" data-tooltip-title="MindWave Logo" data-tooltip-desc="Switch falling snowflakes to spinning MindWave lotus logos using all snow settings." class="py-1.5 px-2 rounded-lg text-[10px] font-semibold border border-white/10 bg-white/5 text-white/60 hover:text-white transition-all cursor-pointer">🪷 MindWave</button>
+</div>
+</div>
 <div class="space-y-3">
 <div class="flex flex-col gap-0.5">
 <div class="flex justify-between items-center px-0.5">
@@ -5036,7 +5051,9 @@ window.resetGalaxySettings = function() {
 <div class="modal fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 hidden" id="saveModal">
 <div class="panel p-4 rounded-xl shadow-2xl max-w-sm w-full border border-[var(--border)] flex flex-col gap-4">
 <h3 class="text-sm font-bold" style="color: var(--accent);">Save Custom Mix</h3>
-<input class="w-full bg-[var(--bg-main)] border border-[var(--border)] rounded p-2 text-sm text-[var(--text-main)] focus:border-[var(--accent)] outline-none" id="saveNameInput" placeholder="Enter mix name..." type="text"/>
+<form role="presentation" autocomplete="off" onsubmit="event.preventDefault();" class="w-full m-0">
+<input autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-autocomplete="none" readonly class="w-full bg-[var(--bg-main)] border border-[var(--border)] rounded p-2 text-sm text-[var(--text-main)] focus:border-[var(--accent)] outline-none" id="saveNameInput" name="mw_saved_mix_title" placeholder="Enter mix name..." type="text" value=""/>
+</form>
 <div class="flex justify-end gap-4">
 <button class="px-3 py-1.5 rounded text-xs font-bold text-[var(--text-muted)] hover:text-white transition-colors border border-[var(--border)]" id="cancelSaveBtn">Cancel</button>
 <button class="px-3 py-1.5 rounded text-xs font-bold transition-colors" id="confirmSaveBtn" style="background-color: var(--accent); color: var(--bg-main);">Save</button>
@@ -5437,24 +5454,24 @@ window.resetGalaxySettings = function() {
 <div>
 <label style="display: block; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.8); margin-bottom: 8px;">First
                                     Name</label>
-<input id="authFirstName" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="John" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="text"/>
+<input id="authFirstName" autocomplete="given-name" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="John" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="text"/>
 </div>
 <div>
 <label style="display: block; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.8); margin-bottom: 8px;">Last
                                     Name</label>
-<input id="authLastName" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="Doe" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="text"/>
+<input id="authLastName" autocomplete="family-name" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="Doe" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="text"/>
 </div>
 </div>
 <!-- Email Field -->
 <div>
 <label style="display: block; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.8); margin-bottom: 8px;">Email
                                 Address</label>
-<input id="authEmail" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="hello@mindwave.com" required="" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="email"/>
+<input id="authEmail" autocomplete="username" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="hello@mindwave.com" required="" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="email"/>
 </div>
 <!-- Password Field -->
 <div>
 <label style="display: block; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.8); margin-bottom: 8px;">Password</label>
-<input id="authPassword" minlength="6" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="Enter your password" required="" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="password"/>
+<input id="authPassword" autocomplete="current-password" minlength="6" onblur="this.style.background='rgba(255,255,255,0.05)'; this.style.borderColor='rgba(255,255,255,0.15)'" onfocus="this.style.background='rgba(255,255,255,0.08)'; this.style.borderColor='rgb(96, 169, 255)'" placeholder="Enter your password" required="" style="width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1.5px solid rgba(255, 255, 255, 0.15); border-radius: 12px; color: white; font-size: 15px; outline: none; transition: all 0.2s;" type="password"/>
 </div>
 <!-- Submit Button -->
 <button id="authSubmitBtn" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 16px rgba(96, 169, 255, 0.3)'" onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 20px rgba(96, 169, 255, 0.4)'" style="width: 100%; padding: 16px; margin-top: 8px; background: linear-gradient(135deg, rgb(96, 169, 255) 0%, rgb(96, 169, 255) 100%); border: none; border-radius: 12px; color: white; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 16px rgba(96, 169, 255, 0.3);" type="submit">
@@ -5608,16 +5625,16 @@ window.resetGalaxySettings = function() {
             <h2 class="text-2xl font-light mb-2">Connect Leantime</h2>
             <p class="text-[var(--text-secondary)] mb-6 text-sm">Sync your tasks and enter flow state automatically.</p>
             
-            <div class="space-y-4">
+            <form id="leantimeAuthForm" autocomplete="off" onsubmit="event.preventDefault();" class="space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Domain</label>
-                    <input type="url" id="leantimeDomain" placeholder="https://yourdomain.leantime.io" class="w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
+                    <input type="url" id="leantimeDomain" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="https://yourdomain.leantime.io" class="w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1">API Key</label>
-                    <input type="password" id="leantimeApiKey" placeholder="Your Leantime API Key" class="w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
+                    <input type="text" id="leantimeApiKey" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Your Leantime API Key" class="mw-masked-secret w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
                 </div>
-            </div>
+            </form>
 
             <div class="flex gap-4 mt-8">
                 <button id="leantimeCancelAuth" class="flex-1 px-4 py-3 rounded-xl border border-[var(--border-color)] hover:bg-white/5 transition-colors font-medium">Cancel</button>
@@ -5660,12 +5677,12 @@ window.resetGalaxySettings = function() {
             <h2 class="text-2xl font-light mb-2">AI Settings</h2>
             <p class="text-[var(--text-secondary)] mb-6 text-sm">Bring your own key to unlock RAG Insights.</p>
             
-            <div class="space-y-4">
+            <form id="aiSettingsForm" autocomplete="off" onsubmit="event.preventDefault();" class="space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Gemini API Key</label>
-                    <input type="password" id="aiGeminiKey" placeholder="AIzaSy..." class="w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
+                    <input type="text" id="aiGeminiKey" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="AIzaSy..." class="mw-masked-secret w-full bg-black/30 border border-[var(--border-color)] rounded-lg p-3 text-white focus:border-[var(--accent)] focus:outline-none transition-colors">
                 </div>
-            </div>
+            </form>
 
             <div class="flex gap-4 mt-8">
                 <button id="aiCancelSettings" class="flex-1 px-4 py-3 rounded-xl border border-[var(--border-color)] hover:bg-white/5 transition-colors font-medium">Close</button>
@@ -5689,7 +5706,7 @@ window.resetGalaxySettings = function() {
             </div>
         </div>
         <div class="p-3 border-t border-[var(--border-color)] bg-black/20 rounded-b-2xl flex gap-2">
-            <input type="search" id="aiChatInput" name="mindwave_chat_query" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Ask about your productivity..." class="flex-1 bg-black/40 border border-[var(--border-color)] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[var(--accent)] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none">
+            <input type="search" id="aiChatInput" name="mindwave_chat_query" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-autocomplete="none" readonly placeholder="Ask about your productivity..." class="flex-1 bg-black/40 border border-[var(--border-color)] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[var(--accent)] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none">
             <button id="aiChatSend" class="p-2 bg-[var(--accent)] text-black rounded-lg hover:brightness-110 transition-all">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
             </button>
@@ -5698,32 +5715,59 @@ window.resetGalaxySettings = function() {
 
 <script>
         document.addEventListener("DOMContentLoaded", () => {
+            const protectedIds = ['aiGoalInput', 'aiChatInput', 'matrixTextInput', 'cyberTextInput', 'saveNameInput'];
+            const looksLikeEmail = (v) => {
+                const s = (v || '').trim();
+                return s.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+            };
             const wipeEmail = (id) => {
                 const el = document.getElementById(id);
                 if (!el) return;
-                const v = (el.value || '').trim();
-                if (v.includes('@') || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+                if (looksLikeEmail(el.value)) {
                     el.value = '';
                 }
             };
 
-            const aiInput = document.getElementById('aiGoalInput');
-            if (aiInput) aiInput.value = '';
+            protectedIds.forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                wipeEmail(id);
+                const unlock = () => {
+                    el.removeAttribute('readonly');
+                    wipeEmail(id);
+                };
+                el.addEventListener('pointerdown', unlock);
+                el.addEventListener('focus', unlock);
+                el.addEventListener('keydown', () => { el.dataset.userTyped = '1'; });
+                el.addEventListener('blur', () => {
+                    if (!el.value.trim()) el.setAttribute('readonly', '');
+                });
+                el.addEventListener('animationstart', (e) => {
+                    if (e.animationName === 'mwAutofillStart') {
+                        el.value = '';
+                        delete el.dataset.userTyped;
+                        el.setAttribute('readonly', '');
+                    }
+                });
+                ['input', 'change'].forEach((evtName) => {
+                    el.addEventListener(evtName, () => {
+                        if ((!el.dataset.userTyped || looksLikeEmail(el.value)) && looksLikeEmail(el.value)) {
+                            el.value = '';
+                        }
+                    });
+                });
+            });
 
-            // Clean immediately and watch for delayed browser autofill injections
+            // Clean immediately and watch for delayed browser/password-manager autofill injections
             let ticks = 0;
             const cleaner = setInterval(() => {
-                wipeEmail('aiGoalInput');
-                wipeEmail('aiChatInput');
-                wipeEmail('matrixTextInput');
+                protectedIds.forEach(wipeEmail);
                 ticks++;
                 if (ticks > 40) clearInterval(cleaner);
             }, 100);
 
             setTimeout(() => {
-                wipeEmail('aiGoalInput');
-                wipeEmail('aiChatInput');
-                wipeEmail('matrixTextInput');
+                protectedIds.forEach(wipeEmail);
                 if (window.switchRightTab) {
                     const visBtn = document.getElementById('tour-visuals-tab');
                     if (visBtn) window.switchRightTab('visuals', visBtn);
@@ -5749,5 +5793,6 @@ window.resetGalaxySettings = function() {
     </div>
 </div>
 
+<script src="/maya-concierge.js" data-maya-app="mindwave" async></script>
 </body>
 </html>

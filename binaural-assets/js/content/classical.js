@@ -7,7 +7,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'satie_gymnopedie',
         title: 'Gymnopédie No. 1',
         composer: 'Erik Satie',
-        url: 'audio/classical/satie_gymnopedie.ogg',
+        url: '/binaural-assets/audio/classical/satie_gymnopedie.ogg',
         duration: '3:30',
         bpm: 70,
         isBuiltIn: true
@@ -16,7 +16,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'debussy_clair',
         title: 'Clair de Lune',
         composer: 'Claude Debussy',
-        url: 'audio/classical/debussy_clair.ogg',
+        url: '/binaural-assets/audio/classical/debussy_clair.ogg',
         duration: '5:05',
         bpm: 66,
         isBuiltIn: true
@@ -25,7 +25,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'beethoven_moonlight',
         title: 'Moonlight Sonata (Mvt 1)',
         composer: 'Ludwig van Beethoven',
-        url: 'audio/classical/beethoven_moonlight.ogg',
+        url: '/binaural-assets/audio/classical/beethoven_moonlight.ogg',
         duration: '5:24',
         bpm: 56,
         isBuiltIn: true
@@ -34,7 +34,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'bach_cello',
         title: 'Cello Suite No. 1 (Prelude)',
         composer: 'J.S. Bach',
-        url: 'audio/classical/bach_cello.ogg',
+        url: '/binaural-assets/audio/classical/bach_cello.ogg',
         duration: '2:56',
         bpm: 72,
         isBuiltIn: true
@@ -43,7 +43,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'vivaldi_spring',
         title: 'The Four Seasons: Spring',
         composer: 'Antonio Vivaldi',
-        url: 'audio/classical/vivaldi_spring.ogg',
+        url: '/binaural-assets/audio/classical/vivaldi_spring.ogg',
         duration: '3:30',
         bpm: 110,
         isBuiltIn: true
@@ -52,7 +52,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'mozart_eine',
         title: 'Eine kleine Nachtmusik',
         composer: 'W.A. Mozart',
-        url: 'audio/classical/mozart_eine.ogg',
+        url: '/binaural-assets/audio/classical/mozart_eine.ogg',
         duration: '5:50',
         bpm: 128,
         isBuiltIn: true
@@ -61,7 +61,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'chopin_nocturne',
         title: 'Nocturne Op. 9 No. 2',
         composer: 'Frédéric Chopin',
-        url: 'audio/classical/chopin_nocturne.ogg',
+        url: '/binaural-assets/audio/classical/chopin_nocturne.ogg',
         duration: '4:30',
         bpm: 48,
         isBuiltIn: true
@@ -70,7 +70,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'tchaikovsky_nutcracker',
         title: 'Nutcracker Suite (Overture)',
         composer: 'P.I. Tchaikovsky',
-        url: 'audio/classical/tchaikovsky_nutcracker.ogg',
+        url: '/binaural-assets/audio/classical/tchaikovsky_nutcracker.ogg',
         duration: '3:20',
         bpm: 150,
         isBuiltIn: true
@@ -79,7 +79,7 @@ export const BUILTIN_CLASSICAL_PIECES = [
         id: 'bach_air',
         title: 'Air on the G String',
         composer: 'J.S. Bach',
-        url: 'audio/classical/bach_air.ogg',
+        url: '/binaural-assets/audio/classical/bach_air.ogg',
         duration: '5:21',
         bpm: 60,
         isBuiltIn: true
@@ -122,8 +122,8 @@ function updateTimeDisplay() {
     const duration = classicalState.audio.duration;
 
     const currentTimeEl = document.getElementById('classicalCurrentTime');
-    const totalTimeEl = document.getElementById('classicalTotalTime');
-    const progressFill = document.getElementById('classicalProgressFill');
+    const totalTimeEl = document.getElementById('classicalDuration') || document.getElementById('classicalTotalTime');
+    const progressFill = document.getElementById('classicalProgressBar') || document.getElementById('classicalProgressFill');
 
     if (currentTimeEl) currentTimeEl.textContent = formatTime(currentTime);
     if (totalTimeEl && duration) totalTimeEl.textContent = formatTime(duration);
@@ -394,10 +394,10 @@ export async function initClassical() {
     const volSlider = document.getElementById('classicalVolumeSlider');
     const volValue = document.getElementById('classicalVolumeValue');
     const stopBtn = document.getElementById('stopClassicalBtn');
-    const playPauseBtn = document.getElementById('classicalPlayPauseBtn');
+    const playPauseBtn = document.getElementById('classicalPlayBtn') || document.getElementById('classicalPlayPauseBtn');
     const rewindBtn = document.getElementById('classicalRewindBtn');
     const forwardBtn = document.getElementById('classicalForwardBtn');
-    const progressBar = document.getElementById('classicalProgressBar');
+    const progressContainer = document.getElementById('classicalProgressContainer') || document.getElementById('classicalProgressBar');
     const uploadInput = document.getElementById('classicalUploadInput');
 
     if (!container) return;
@@ -463,46 +463,34 @@ export async function initClassical() {
         forwardBtn.onclick = () => seekClassical(10);
     }
 
-    // Progress Bar Drag to Seek
-    if (progressBar) {
+    // Progress Bar Drag / Click to Seek
+    if (progressContainer) {
         let isDragging = false;
 
-        const seekToPosition = (e) => {
-            if (!classicalState.audio || !classicalState.audio.duration) return;
-            const rect = progressBar.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width));
-            const percent = clickX / rect.width;
-            classicalState.audio.currentTime = percent * classicalState.audio.duration;
-            updateTimeDisplay();
-        };
-
-        // Mouse events
-        progressBar.addEventListener('mousedown', (e) => {
+        progressContainer.addEventListener('mousedown', (e) => {
             isDragging = true;
-            seekToPosition(e);
+            seekClassicalToEvent(e);
             e.preventDefault();
         });
 
         document.addEventListener('mousemove', (e) => {
-            if (isDragging) seekToPosition(e);
+            if (isDragging) seekClassicalToEvent(e);
         });
 
         document.addEventListener('mouseup', () => {
             isDragging = false;
         });
 
-        // Touch events for mobile
-        progressBar.addEventListener('touchstart', (e) => {
+        progressContainer.addEventListener('touchstart', (e) => {
             isDragging = true;
-            seekToPosition(e);
+            seekClassicalToEvent(e);
         }, { passive: true });
 
-        progressBar.addEventListener('touchmove', (e) => {
-            if (isDragging) seekToPosition(e);
+        progressContainer.addEventListener('touchmove', (e) => {
+            if (isDragging) seekClassicalToEvent(e);
         }, { passive: true });
 
-        progressBar.addEventListener('touchend', () => {
+        progressContainer.addEventListener('touchend', () => {
             isDragging = false;
         });
     }
@@ -511,6 +499,7 @@ export async function initClassical() {
     window.playClassicalPiece = playClassical;
     window.stopClassical = stopClassical;
     window.seekClassical = seekClassical;
+    window.seekClassicalAudio = seekClassicalToEvent;
     window.toggleClassicalPlayPause = togglePlayPause;
 
     console.log('[Main] Classical initialized successfully');
@@ -573,8 +562,7 @@ export async function playClassical(id) {
     // Metadata loaded - update total time
     classicalState.audio.addEventListener('loadedmetadata', () => {
         updateTimeDisplay();
-        // Update now playing
-        const nowPlayingEl = document.getElementById('classicalNowPlaying');
+        const nowPlayingEl = document.getElementById('classicalTitle') || document.getElementById('classicalNowPlaying');
         if (nowPlayingEl) nowPlayingEl.textContent = `${piece.title} — ${piece.composer}`;
     });
 
@@ -583,6 +571,8 @@ export async function playClassical(id) {
             classicalState.isPlaying = true;
             classicalState.isPaused = false;
             classicalState.currentId = id;
+            const nowPlayingEl = document.getElementById('classicalTitle') || document.getElementById('classicalNowPlaying');
+            if (nowPlayingEl) nowPlayingEl.textContent = `${piece.title} — ${piece.composer}`;
             updateUI();
         })
         .catch(e => {
@@ -624,6 +614,27 @@ export function seekClassical(amount) {
     updateTimeDisplay();
 }
 
+export function seekClassicalToEvent(eOrSeconds) {
+    if (!classicalState.audio) return;
+    if (typeof eOrSeconds === 'number' && Number.isFinite(eOrSeconds)) {
+        const dur = classicalState.audio.duration;
+        const clamped = Number.isFinite(dur) ? Math.max(0, Math.min(eOrSeconds, dur)) : Math.max(0, eOrSeconds);
+        classicalState.audio.currentTime = clamped;
+        updateTimeDisplay();
+        return;
+    }
+    const container = document.getElementById('classicalProgressContainer') || document.getElementById('classicalProgressBar');
+    if (!container || !classicalState.audio.duration || !eOrSeconds) return;
+    const rect = container.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const clientX = eOrSeconds.touches ? eOrSeconds.touches[0].clientX : eOrSeconds.clientX;
+    if (!Number.isFinite(clientX)) return;
+    const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width));
+    const percent = clickX / rect.width;
+    classicalState.audio.currentTime = percent * classicalState.audio.duration;
+    updateTimeDisplay();
+}
+
 export function stopClassical() {
     if (classicalState.audio) {
         classicalState.audio.pause();
@@ -639,14 +650,14 @@ export function stopClassical() {
 
     // Reset time display
     const currentTimeEl = document.getElementById('classicalCurrentTime');
-    const totalTimeEl = document.getElementById('classicalTotalTime');
-    const progressFill = document.getElementById('classicalProgressFill');
-    const nowPlayingEl = document.getElementById('classicalNowPlaying');
+    const totalTimeEl = document.getElementById('classicalDuration') || document.getElementById('classicalTotalTime');
+    const progressFill = document.getElementById('classicalProgressBar') || document.getElementById('classicalProgressFill');
+    const nowPlayingEl = document.getElementById('classicalTitle') || document.getElementById('classicalNowPlaying');
 
     if (currentTimeEl) currentTimeEl.textContent = '0:00';
     if (totalTimeEl) totalTimeEl.textContent = '0:00';
     if (progressFill) progressFill.style.width = '0%';
-    if (nowPlayingEl) nowPlayingEl.textContent = '—';
+    if (nowPlayingEl) nowPlayingEl.textContent = 'Playing: Classical';
 
     updateUI();
 }
@@ -669,7 +680,7 @@ function updateUI() {
     });
 
     // Update Controls Container visibility
-    const controls = document.getElementById('classicalControls');
+    const controls = document.getElementById('classicalPlayerPanel') || document.getElementById('classicalControls');
     if (controls) {
         if (classicalState.isPlaying || classicalState.isPaused) {
             controls.classList.remove('hidden');
@@ -689,6 +700,10 @@ function updateUI() {
             playIcon.classList.remove('hidden');
             pauseIcon.classList.add('hidden');
         }
+    } else if (playIcon) {
+        playIcon.innerHTML = classicalState.isPlaying
+            ? '<rect height="16" width="4" x="6" y="4"></rect><rect height="16" width="4" x="14" y="4"></rect>'
+            : '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
     }
 
     // NEW: Notify external listeners (Controls.js)

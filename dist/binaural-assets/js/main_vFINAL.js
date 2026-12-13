@@ -9,6 +9,8 @@ import { setMasterVolume, setBeatsVolume, setAtmosVolume } from './audio/engine.
 window.setMasterVolume = setMasterVolume;
 window.setBeatsVolume = setBeatsVolume;
 window.setAtmosVolume = setAtmosVolume;
+import { nativeIAP } from './services/native-iap.js';
+window.nativeIAP = nativeIAP;
 
 // Global Error Handlers (must be before anything else)
 window.onerror = (message, source, lineno, colno, error) => {
@@ -30,6 +32,12 @@ window.playMeditationStory = async (storyId, element) => {
     try {
         console.log(`[Legacy API] playMeditationStory called for: ${storyId}`);
         const storiesModule = await import('./content/stories.js');
+        const resolvedId = storiesModule.resolveStoryId ? storiesModule.resolveStoryId(storyId) : storyId;
+        const current = storiesModule.getCurrentStory ? storiesModule.getCurrentStory() : null;
+        if (storiesModule.isStoryPlaying && storiesModule.isStoryPlaying() && current && (current.id === resolvedId || current.id === storyId)) {
+            if (storiesModule.stopStory) storiesModule.stopStory();
+            return;
+        }
         if (storiesModule.playStory) {
             storiesModule.playStory(storyId, false);
         } else {
@@ -91,24 +99,36 @@ window.toggleDjHold = async (padIndex) => {
     }
 };
 
-window.seekClassicalAudio = (time) => {
-    console.log(`[Legacy API] seekClassicalAudio to: ${time}`);
-    const audioEl = document.getElementById('classicalAudioPlayer') || document.querySelector('audio.classical');
-    if (audioEl) {
-        audioEl.currentTime = time;
-    }
+window.seekClassicalAudio = (arg) => {
+    import('./content/classical.js')
+        .then((m) => {
+            if (typeof m.seekClassicalToEvent === 'function') {
+                m.seekClassicalToEvent(arg);
+            } else if (typeof arg === 'number' && typeof m.seekClassical === 'function') {
+                m.seekClassical(arg);
+            }
+        })
+        .catch(() => {});
 };
 
 window.updateVisualIntensity = (value, elementId) => {
-    console.log(`[Legacy API] updateVisualIntensity value: ${value}`);
-    const el = document.getElementById(elementId);
-    if (el) el.textContent = value + '%';
-    
-    // Attempt to route to visualizer engines
-    if (window.controls && window.controls.setIntensity) {
-        window.controls.setIntensity(value);
-    } else if (window.setVisualIntensity) {
-        window.setVisualIntensity(value);
+    const num = parseFloat(value);
+    if (!Number.isFinite(num)) return;
+    console.log(`[Legacy API] updateVisualIntensity value: ${num}`);
+    const el = elementId ? document.getElementById(elementId) : null;
+    if (el) el.textContent = Math.round(num * 100) + '%';
+
+    // Route normalized 0..2 slider value to visualizer brightness
+    if (window.controls && typeof window.controls.setVisualBrightness === 'function') {
+        window.controls.setVisualBrightness(num);
+    } else if (typeof window.setVisualBrightness === 'function') {
+        window.setVisualBrightness(num);
+    } else if (window.controls && typeof window.controls.setIntensity === 'function') {
+        window.controls.setIntensity(num);
+    } else if (typeof window.setVisualIntensity === 'function') {
+        window.setVisualIntensity(num);
+    } else if (typeof window.getVisualizer === 'function') {
+        window.getVisualizer()?.setGlobalBrightness?.(num);
     }
 };
 
@@ -154,10 +174,14 @@ import { deleteUserAccount } from './services/firebase.js';
 
 // Setup Compliance & Viral Features
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Delete Account
+    // 1. Delete Account (route through unified 2-step deletion modal when available)
     const deleteBtn = document.getElementById('deleteAccountBtn');
     if (deleteBtn) {
         deleteBtn.addEventListener('click', async () => {
+            if (typeof window.openAccountDeletionModal === 'function') {
+                window.openAccountDeletionModal();
+                return;
+            }
             if (confirm("Are you sure you want to delete your account? This action is permanent and cannot be undone.")) {
                 if (confirm("FINAL WARNING: All your data, presets, and purchases will be lost forever. Proceed?")) {
                     try {

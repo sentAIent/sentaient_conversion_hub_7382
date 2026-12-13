@@ -67,8 +67,8 @@ export function showNotification(title, body, options = {}) {
 
     const notification = new Notification(title, {
         body,
-        icon: '/icons/icon-192x192.png',
-        badge: '/icons/icon-192x192.png',
+        icon: '/binaural-assets/icons/icon-192x192.png',
+        badge: '/binaural-assets/icons/icon-192x192.png',
         tag: options.tag || 'mindwave-notification',
         requireInteraction: options.requireInteraction || false,
         ...options

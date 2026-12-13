@@ -555,26 +555,53 @@ export default function AdminAnalyticsDashboard() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {feedback.length > 0 ? (
-                feedback.map((fb) => (
-                  <div key={fb.id} className="p-4 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+                feedback.map((fb, idx) => {
+                  const safeRating = Math.max(
+                    0,
+                    Math.min(
+                      5,
+                      Math.round(
+                        Number(fb.rating ?? (fb.nps_score != null ? (Number(fb.nps_score) / 10) * 4 + 1 : 5)) || 0
+                      )
+                    )
+                  );
+                  const displayApp = fb.app || fb.appName || 'Global';
+                  const likedText = fb.liked || [
+                    fb.experience ? `Experience: ${fb.experience}` : '',
+                    fb.best_feature ? `Best feature: ${fb.best_feature}` : ''
+                  ].filter(Boolean).join(' • ');
+                  const suggestionText = fb.suggestions || fb.improvements || '';
+                  return (
+                  <div key={fb.id || `${fb.timestamp || 'fb'}-${idx}`} className="p-4 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1 text-yellow-400 font-bold">
-                        {'★'.repeat(fb.rating)}{'☆'.repeat(5 - fb.rating)}
-                        <span className="text-xs text-slate-400 font-normal ml-1">({fb.app || 'Global'})</span>
+                      <div className="flex items-center gap-1.5 text-yellow-400 font-bold">
+                        <span>{'★'.repeat(safeRating)}{'☆'.repeat(5 - safeRating)}</span>
+                        <span className="text-xs text-slate-400 font-normal ml-1">({displayApp})</span>
+                        {fb.nps_score != null && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                            NPS {fb.nps_score}/10
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-slate-500 font-mono">{new Date(fb.timestamp).toLocaleDateString()}</span>
+                      <span className="text-xs text-slate-500 font-mono">{fb.timestamp ? new Date(fb.timestamp).toLocaleDateString() : '—'}</span>
                     </div>
 
-                    {fb.liked && (
+                    {likedText && (
                       <div className="text-xs text-slate-300">
-                        <strong className="text-cyan-400">Liked:</strong> {fb.liked}
+                        <strong className="text-cyan-400">Liked:</strong> {likedText}
                       </div>
                     )}
 
-                    {fb.suggestions && (
+                    {fb.favorite_visuals && (
+                      <div className="text-xs text-slate-300">
+                        <strong className="text-purple-400">Favorite Visuals:</strong> {fb.favorite_visuals}
+                      </div>
+                    )}
+
+                    {suggestionText && (
                       <div className="text-xs text-slate-300 bg-slate-900 p-2.5 rounded border border-slate-800">
                         <strong className="text-emerald-400">Suggestion for Improvement:</strong>
-                        <p className="mt-1 text-slate-200">{fb.suggestions}</p>
+                        <p className="mt-1 text-slate-200">{suggestionText}</p>
                       </div>
                     )}
 
@@ -584,7 +611,8 @@ export default function AdminAnalyticsDashboard() {
                       </div>
                     )}
                   </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="col-span-2 p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">
                   No explicit feedback submitted yet. Users will be invited to share their thoughts via the floating widget.
