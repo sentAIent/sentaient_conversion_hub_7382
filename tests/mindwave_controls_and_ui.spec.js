@@ -1226,3 +1226,182 @@ test('16. Anti-autofill root-cause fix: zero formless password inputs, hardened 
     assert.ok(css.includes('@keyframes mwAutofillStart'), 'style.css must define @keyframes mwAutofillStart');
     assert.ok(controlsJs.includes("document.getElementById('cyberTextInput')"), 'controls_v3.js must guard #cyberTextInput');
 });
+
+test('17. Mouse-wheel slider opt-in (off by default), reorganized top bar + dropdown, right quick strip, and user context adaptation', async () => {
+    const cwd = process.cwd();
+    const html = fs.readFileSync(path.join(cwd, 'mindwave.html'), 'utf8');
+
+    // 1. HTML structure: wheel toggle inside #profileModal, 5 labeled header pills, sibling #topMoreDropdown, right quick strip
+    const profileSectionIdx = html.indexOf('id="profileModal"');
+    const wheelToggleIdx = html.indexOf('id="wheelSliderToggle"');
+    assert.ok(wheelToggleIdx > profileSectionIdx, '#wheelSliderToggle must live inside #profileModal');
+    const wheelTag = html.match(/<input\b[^>]*id="wheelSliderToggle"[^>]*>/i)?.[0] || '';
+    assert.equal(/\bchecked\b/i.test(wheelTag), false, '#wheelSliderToggle must be OFF (unchecked) by default');
+
+    const topBarMatch = html.match(/id="topControlBar"[\s\S]*?<\/header>/i)?.[0] || '';
+    const beforeDropdown = topBarMatch.split('id="topMoreDropdown"')[0] || '';
+    for (const primaryId of ['aiCoachBtn', 'coachBtn', 'themeBtn', 'topMoreMenuBtn', 'profileBtn']) {
+        assert.ok(beforeDropdown.includes(`id="${primaryId}"`), `#topControlBar must include primary pill #${primaryId}`);
+    }
+    const dropdownBlock = html.match(/id="topMoreDropdown"[\s\S]*?<!-- CENTER/i)?.[0] || '';
+    for (const toolId of ['bioBtn', 'solarBtn', 'leantimeBtn', 'assessmentBtn', 'enterpriseBtn', 'snapshotBtn', 'vibeBtn', 'socialShareBtn', 'emailMarketingBtn']) {
+        assert.ok(dropdownBlock.includes(`id="${toolId}"`), `#topMoreDropdown must include #${toolId}`);
+    }
+    assert.ok(dropdownBlock.includes('top-dropdown-title') && dropdownBlock.includes('top-dropdown-desc'), '#topMoreDropdown must render visible title and description per tool');
+
+    const rightPanelHead = html.match(/id="rightPanel"[\s\S]*?id="tour-visuals-tab"/i)?.[0] || '';
+    assert.ok(rightPanelHead.includes('id="rightPanelTierTitle"'), '#rightPanel header must expose #rightPanelTierTitle');
+    assert.ok(rightPanelHead.includes('id="rightPanelQuickActions"'), '#rightPanel must place #rightPanelQuickActions above tabs');
+    for (const studioId of ['tutorialBtn', 'lockUIBtn', 'feedbackBtn', 'installBtn']) {
+        assert.ok(rightPanelHead.includes(`id="${studioId}"`), `#rightPanelQuickActions must include #${studioId}`);
+    }
+
+    // 2. Runtime behavior: wheel slider guard + user context adaptation
+    const controls = await import('../binaural-assets/js/ui/controls_v3.js');
+    localStorage.removeItem('mindwave_wheel_sliders');
+    localStorage.removeItem('mindwave_onboarding_complete');
+    localStorage.removeItem('mindwave_premium');
+    localStorage.removeItem('mindwave_tier');
+    localStorage.removeItem('mindwave_special_tier');
+
+    const wheelListeners = {};
+    const fakeSlider = {
+        id: 'wheelTestSlider',
+        tagName: 'INPUT',
+        type: 'range',
+        value: '0.5',
+        min: '0',
+        max: '1',
+        step: '0.1',
+        dataset: {},
+        addEventListener: (ev, fn) => { (wheelListeners[ev] ||= []).push(fn); },
+        dispatchEvent: () => true
+    };
+    const fakeValEl = {
+        id: 'wheelTestValue',
+        textContent: '50%',
+        dataset: {},
+        classList: { add: () => {}, remove: () => {}, contains: () => false },
+        closest: () => null,
+        setAttribute: () => {},
+        addEventListener: (ev, fn) => { (wheelListeners[`val_${ev}`] ||= []).push(fn); }
+    };
+
+    const makeClassList = (initial = []) => {
+        const set = new Set(initial);
+        return {
+            add: (c) => set.add(c),
+            remove: (c) => set.delete(c),
+            toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+            contains: (c) => set.has(c)
+        };
+    };
+
+    const mockTutorialBtn = { classList: makeClassList() };
+    const mockProfileLabel = { textContent: '' };
+    const mockTierTitle = { textContent: '' };
+    const mockWheelToggle = { checked: true, dataset: {}, addEventListener: () => {} };
+    const mockDropdown = { classList: makeClassList(['hidden']), style: {}, querySelectorAll: () => [] };
+    const mockMenuBtn = { setAttribute: () => {}, contains: () => false, getBoundingClientRect: () => ({ left: 400, bottom: 56, width: 80 }) };
+    const mockChevron = { style: {} };
+
+    const prevDoc = globalThis.document;
+    const prevTier = state.userTier;
+    const prevLifetime = state.isLifetime;
+    globalThis.document = {
+        ...prevDoc,
+        activeElement: null,
+        addEventListener: () => {},
+        getElementById: (id) => {
+            if (id === 'wheelTestSlider') return fakeSlider;
+            if (id === 'wheelSliderToggle') return mockWheelToggle;
+            if (id === 'tutorialBtn') return mockTutorialBtn;
+            if (id === 'profileBtnLabel') return mockProfileLabel;
+            if (id === 'rightPanelTierTitle') return mockTierTitle;
+            if (id === 'topMoreDropdown') return mockDropdown;
+            if (id === 'topMoreMenuBtn') return mockMenuBtn;
+            if (id === 'topMoreMenuChevron') return mockChevron;
+            return prevDoc.getElementById?.(id) || null;
+        },
+        querySelectorAll: (sel) => (String(sel).includes('Value') ? [fakeValEl] : [])
+    };
+
+    try {
+        assert.equal(controls.isWheelSliderEnabled(), false, 'Mouse wheel over sliders must default to OFF');
+        controls.initWheelSliderSetting();
+        assert.equal(mockWheelToggle.checked, false, 'Toggle UI must reflect OFF default');
+        controls.initEditableValueDisplays();
+
+        // Dispatch wheel while disabled -> must NOT preventDefault and must NOT mutate value
+        let prevented = false;
+        wheelListeners.wheel[0]({ deltaY: -100, preventDefault: () => { prevented = true; } });
+        assert.equal(prevented, false, 'Wheel event must not call preventDefault when slider wheel is disabled');
+        assert.equal(fakeSlider.value, '0.5', 'Slider value must stay unchanged when wheel control is disabled');
+
+        // Enable wheel setting -> persists & increments slider value
+        controls.setWheelSliderEnabled(true);
+        assert.equal(localStorage.getItem('mindwave_wheel_sliders'), 'true');
+        wheelListeners.wheel[0]({ deltaY: -100, preventDefault: () => { prevented = true; } });
+        assert.equal(prevented, true, 'Wheel event should preventDefault when explicitly enabled');
+        assert.equal(Number(fakeSlider.value), 0.6, 'Enabled wheel scroll up should step slider from 0.5 to 0.6');
+
+        // New vs Existing user adaptation + Subscription label
+        state.userTier = 'free';
+        state.isLifetime = false;
+        controls.syncHeaderUserContext();
+        assert.equal(mockTutorialBtn.classList.contains('mw-new-user-highlight'), true, 'New user should see Guide highlighted');
+        assert.equal(mockProfileLabel.textContent, 'Account', 'New guest user should see Account label');
+        assert.equal(mockTierTitle.textContent, 'MindWave Free');
+
+        localStorage.setItem('mindwave_onboarding_complete', 'true');
+        localStorage.setItem('mindwave_premium', 'true');
+        localStorage.setItem('mindwave_tier', 'nirvana');
+        controls.syncHeaderUserContext();
+        assert.equal(mockTutorialBtn.classList.contains('mw-new-user-highlight'), false, 'Returning user should not see Guide highlighted');
+        assert.equal(mockProfileLabel.textContent, 'Settings', 'Returning user should see Settings label');
+        assert.equal(mockTierTitle.textContent, 'MindWave Nirvana');
+
+        // Tools dropdown open/close
+        controls.toggleTopToolsMenu();
+        assert.equal(mockDropdown.classList.contains('hidden'), false, 'toggleTopToolsMenu should open dropdown');
+        controls.closeTopToolsMenu();
+        assert.equal(mockDropdown.classList.contains('hidden'), true, 'closeTopToolsMenu should hide dropdown');
+    } finally {
+        localStorage.removeItem('mindwave_wheel_sliders');
+        localStorage.removeItem('mindwave_onboarding_complete');
+        localStorage.removeItem('mindwave_premium');
+        localStorage.removeItem('mindwave_tier');
+        localStorage.removeItem('mindwave_special_tier');
+        state.userTier = prevTier;
+        state.isLifetime = prevLifetime;
+        globalThis.document = prevDoc;
+    }
+});
+
+test('18. Official React AskMayaConcierge & MayaLauncherButton mounted natively in MindWave', () => {
+    const cwd = process.cwd();
+    const html = fs.readFileSync(path.join(cwd, 'mindwave.html'), 'utf8');
+    const mountSrc = fs.readFileSync(path.join(cwd, 'src/mindwave/mountOfficialMaya.jsx'), 'utf8');
+    const mountCss = fs.readFileSync(path.join(cwd, 'src/mindwave/maya-mount.css'), 'utf8');
+    const mayaAgentSrc = fs.readFileSync(path.join(cwd, 'binaural-assets/js/services/maya-avatar-agent.js'), 'utf8');
+
+    assert.equal(html.includes('/maya-concierge.js'), false, 'mindwave.html must not load legacy /maya-concierge.js wrapper');
+    assert.ok(html.includes('/src/mindwave/mountOfficialMaya.jsx'), 'mindwave.html must mount official React Maya module');
+    const aiCoachBtnMatch = html.match(/id="aiCoachBtn"[\s\S]*?<\/button>/i)?.[0] || '';
+    assert.ok(aiCoachBtnMatch.includes('/maya_logo_final.png'), '#aiCoachBtn must use official /maya_logo_final.png emblem');
+    assert.ok(aiCoachBtnMatch.includes('Ask Maya'), '#aiCoachBtn must display Ask Maya');
+
+    assert.ok(mountSrc.includes("from '../components/ecosystem/AskMayaConcierge'"), 'mountOfficialMaya must import official AskMayaConcierge & MayaLauncherButton');
+    assert.ok(mountSrc.includes('<MayaLauncherButton') && mountSrc.includes('<AskMayaConcierge'), 'mountOfficialMaya must render official Maya components');
+    assert.ok(mountSrc.includes("resolveFirstPartyAppConfig('mindwave')"), 'mountOfficialMaya must use first-party mindwave preset');
+    assert.ok(mountSrc.includes('PassportProvider'), 'mountOfficialMaya must wrap with PassportProvider');
+    assert.ok(mountSrc.includes('maya:speaking-start') && mountSrc.includes('maya:speaking-end'), 'mountOfficialMaya must duck MindWave audio while Maya speaks');
+    assert.ok(mountSrc.includes('mindwave-official-maya-root'), 'mountOfficialMaya must mount into #mindwave-official-maya-root');
+    assert.equal(mountSrc.includes('whenIdle'), false, 'mountOfficialMaya must not stall Ask Maya button on flowManager.whenIdle()');
+
+    assert.ok(mountCss.includes('@tailwind utilities;'), 'maya-mount.css must include Tailwind utilities');
+    assert.equal(mountCss.includes('@tailwind base;'), false, 'maya-mount.css must NOT inject Tailwind base resets into MindWave');
+
+    assert.ok(mayaAgentSrc.includes("appId: 'mindwave'"), 'maya-avatar-agent.js must declare appId: mindwave');
+    assert.ok(mayaAgentSrc.includes('__mindwaveOfficialMaya'), 'maya-avatar-agent.js must delegate cleanly to window.__mindwaveOfficialMaya');
+});

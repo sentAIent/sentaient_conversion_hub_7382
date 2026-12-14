@@ -4860,6 +4860,142 @@ body.resizing #bottomControlBar {
     display: none;
 }
 
+/* Reorganized Top Bar Primary Pills & Tools Dropdown */
+#topControlBar .top-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.72rem;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+#topControlBar .top-pill-btn:hover {
+    background: rgba(var(--accent-rgb, 45, 212, 191), 0.16);
+    border-color: rgba(var(--accent-rgb, 45, 212, 191), 0.45);
+}
+
+#topControlBar .top-pill-btn.top-pill-hero {
+    background: rgba(var(--accent-rgb, 45, 212, 191), 0.14);
+    border-color: rgba(var(--accent-rgb, 45, 212, 191), 0.42);
+    box-shadow: 0 0 14px rgba(var(--accent-rgb, 45, 212, 191), 0.18);
+}
+
+#topControlBar.control-bar-medium .top-pill-btn {
+    padding: 0.36rem 0.56rem;
+    gap: 0.3rem;
+}
+
+#topControlBar.control-bar-narrow .top-pill-btn {
+    padding: 0.32rem 0.48rem;
+    gap: 0.25rem;
+    font-size: 10px;
+}
+
+#topControlBar.control-bar-compact .top-pill-btn:not(#aiCoachBtn):not(#topMoreMenuBtn) .top-pill-label {
+    display: none;
+}
+
+#topMoreDropdown .top-dropdown-section + .top-dropdown-section {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#topMoreDropdown .top-dropdown-heading {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(226, 232, 240, 0.55);
+    padding: 0.15rem 0.45rem 0.35rem;
+}
+
+#topMoreDropdown .top-dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.5rem 0.55rem;
+    border-radius: 0.75rem;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+#topMoreDropdown .top-dropdown-item:hover {
+    background: rgba(var(--accent-rgb, 45, 212, 191), 0.12);
+    border-color: rgba(var(--accent-rgb, 45, 212, 191), 0.28);
+}
+
+#topMoreDropdown .top-dropdown-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#topMoreDropdown .top-dropdown-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+#topMoreDropdown .top-dropdown-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f8fafc;
+    line-height: 1.2;
+}
+
+#topMoreDropdown .top-dropdown-desc {
+    font-size: 10px;
+    color: rgba(203, 213, 225, 0.72);
+    line-height: 1.3;
+    margin-top: 2px;
+}
+
+/* Right Sidebar Quick Utility Strip (Below Subscription Title) */
+#rightPanelQuickActions .right-quick-btn {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.38rem 0.45rem;
+    border-radius: 0.6rem;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+#rightPanelQuickActions .right-quick-btn:hover {
+    background: rgba(var(--accent-rgb, 45, 212, 191), 0.14);
+    border-color: rgba(var(--accent-rgb, 45, 212, 191), 0.4);
+}
+
+.mw-new-user-highlight {
+    background: rgba(var(--accent-rgb, 45, 212, 191), 0.18) !important;
+    border-color: rgba(var(--accent-rgb, 45, 212, 191), 0.65) !important;
+    box-shadow: 0 0 12px rgba(var(--accent-rgb, 45, 212, 191), 0.25);
+}
+
 /* Crisp High-Contrast Timer & Duration Readout */
 .timer-container {
     background: rgba(8, 12, 24, 0.78);
@@ -4897,6 +5033,35 @@ body.resizing #bottomControlBar {
 
 [data-theme-type="light"] #topControlBar .top-menu-label {
     color: rgba(15, 23, 42, 0.62);
+}
+
+[data-theme-type="light"] #topControlBar .top-pill-btn,
+[data-theme-type="light"] #rightPanelQuickActions .right-quick-btn {
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.14);
+    color: #0f172a !important;
+}
+
+[data-theme-type="light"] #topMoreDropdown {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(15, 23, 42, 0.14);
+}
+
+[data-theme-type="light"] #topMoreDropdown .top-dropdown-heading {
+    color: rgba(15, 23, 42, 0.58);
+}
+
+[data-theme-type="light"] #topMoreDropdown .top-dropdown-title {
+    color: #0f172a;
+}
+
+[data-theme-type="light"] #topMoreDropdown .top-dropdown-desc {
+    color: #475569;
+}
+
+[data-theme-type="light"] #topMoreDropdown .top-dropdown-icon {
+    background: rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.1);
 }
 
 [data-theme-type="light"] .timer-container {

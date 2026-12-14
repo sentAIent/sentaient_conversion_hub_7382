@@ -12,6 +12,7 @@ export const MAYA_ROOT_ID = 'sentaient-maya-embed-root';
 
 export const MINDWAVE_MAYA_CONFIG = {
     isExternalClient: false,
+    appId: 'mindwave',
     siteId: 'mindwave_studio',
     siteName: 'Maya',
     specializedRole: 'custom',
@@ -103,6 +104,11 @@ export function loadMayaConciergeScript(deps = {}) {
         return Promise.resolve(false);
     }
 
+    if (win.__mindwaveOfficialMaya || win.MayaConcierge?.isOfficialReactMount) {
+        win.__mindwaveOfficialMaya?.syncCompliance?.();
+        return Promise.resolve(true);
+    }
+
     if (win.MayaConcierge) {
         positionMayaWidget(doc);
         return Promise.resolve(true);
@@ -120,7 +126,12 @@ export function loadMayaConciergeScript(deps = {}) {
     const existingScript = doc.getElementById?.(MAYA_SCRIPT_ID);
     if (existingScript) {
         positionMayaWidget(doc);
-        if (win.MayaConcierge) {
+        if (win.__mindwaveOfficialMaya || win.MayaConcierge?.isOfficialReactMount) {
+        win.__mindwaveOfficialMaya?.syncCompliance?.();
+        return Promise.resolve(true);
+    }
+
+    if (win.MayaConcierge) {
             return Promise.resolve(true);
         }
         if (typeof existingScript.addEventListener === 'function' && existingScript.dataset?.loadFailed !== 'true') {
@@ -146,6 +157,7 @@ export function loadMayaConciergeScript(deps = {}) {
         const script = doc.createElement('script');
         script.id = MAYA_SCRIPT_ID;
         script.src = resolveMayaScriptUrl(win.location);
+        script.setAttribute?.('data-maya-app', 'mindwave');
         script.async = true;
 
         script.onload = () => {
@@ -202,10 +214,12 @@ export function initMayaAvatarAgent(deps = {}) {
         return;
     }
 
-    Promise.resolve(fm.whenIdle?.()).then(() => {
-        if (!fm.isComplianceComplete?.() || fm.isUnderageBlocked?.()) return;
-        loadMayaConciergeScript(deps);
-    });
+    if (win?.__mindwaveOfficialMaya || win?.MayaConcierge?.isOfficialReactMount) {
+        win.__mindwaveOfficialMaya?.syncCompliance?.();
+        return;
+    }
+
+    loadMayaConciergeScript(deps);
 }
 
 /**
@@ -231,6 +245,10 @@ export async function openMayaAvatarAgent(deps = {}) {
         return false;
     }
 
+    if (win?.__mindwaveOfficialMaya && typeof win.__mindwaveOfficialMaya.openDirect === 'function') {
+        return Boolean(win.__mindwaveOfficialMaya.openDirect());
+    }
+
     const loaded = await loadMayaConciergeScript({ ...deps, flowManager: fm, document: doc, window: win });
     if (!loaded) return false;
 
@@ -248,6 +266,10 @@ export async function openMayaAvatarAgent(deps = {}) {
  */
 export function closeMayaAvatarAgent(deps = {}) {
     const win = deps.window ?? (typeof window !== 'undefined' ? window : null);
+    if (win?.__mindwaveOfficialMaya && typeof win.__mindwaveOfficialMaya.close === 'function') {
+        win.__mindwaveOfficialMaya.close();
+        return;
+    }
     if (win?.MayaConcierge && typeof win.MayaConcierge.close === 'function') {
         win.MayaConcierge.close();
     }
@@ -259,6 +281,17 @@ export function closeMayaAvatarAgent(deps = {}) {
  */
 export function toggleMayaAvatarAgent(deps = {}) {
     const win = deps.window ?? (typeof window !== 'undefined' ? window : null);
+    if (win?.__mindwaveOfficialMaya && typeof win.__mindwaveOfficialMaya.toggle === 'function') {
+        const fm = deps.flowManager ?? flowManager;
+        const checkAIConsent = deps.hasAIConsent ?? hasAIConsent;
+        const promptAIConsent = deps.openAIConsentModal ?? openAIConsentModal;
+        if (!fm?.isComplianceComplete?.() || fm?.isUnderageBlocked?.()) return false;
+        if (!checkAIConsent()) {
+            promptAIConsent(() => toggleMayaAvatarAgent(deps));
+            return false;
+        }
+        return Boolean(win.__mindwaveOfficialMaya.toggle());
+    }
     if (win?.MayaConcierge && typeof win.MayaConcierge.toggle === 'function') {
         const fm = deps.flowManager ?? flowManager;
         const checkAIConsent = deps.hasAIConsent ?? hasAIConsent;

@@ -341,6 +341,22 @@ function updateProfileUI(user) {
 
     // Populate stats from analytics
     populateProfileStats();
+
+    if (typeof window !== 'undefined' && typeof window.syncHeaderUserContext === 'function') {
+        window.syncHeaderUserContext();
+    } else {
+        const rightTierTitle = document.getElementById('rightPanelTierTitle');
+        if (rightTierTitle) {
+            const isPrem = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
+            const specTier = localStorage.getItem('mindwave_special_tier') || '';
+            const stTier = (localStorage.getItem('mindwave_tier') || '').toLowerCase();
+            let title = 'MindWave Free';
+            if (specTier === 'NirvanaPeace') title = 'MindWave Peace';
+            else if (specTier === 'Yogananda' || stTier === 'nirvana') title = 'MindWave Nirvana';
+            else if (isPrem) title = 'MindWave Pro';
+            rightTierTitle.textContent = title;
+        }
+    }
 }
 
 function populateProfileStats() {

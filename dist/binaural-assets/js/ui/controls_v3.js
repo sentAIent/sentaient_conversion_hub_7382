@@ -2419,8 +2419,183 @@ export function setupUI() {
 
     // Initialize Click-to-Edit Parameter Values & High-Sensitivity Controls
     initEditableValueDisplays();
+    initWheelSliderSetting();
+    syncHeaderUserContext();
 }
 window.setupUI = setupUI; // EXPOSE GLOBALLY FOR DEBUGGING
+
+const WHEEL_SLIDER_STORAGE_KEY = 'mindwave_wheel_sliders';
+
+export function isWheelSliderEnabled() {
+    try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(WHEEL_SLIDER_STORAGE_KEY) === 'true';
+    } catch (e) {
+        return false;
+    }
+}
+
+export function setWheelSliderEnabled(enabled) {
+    const next = Boolean(enabled);
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(WHEEL_SLIDER_STORAGE_KEY, next ? 'true' : 'false');
+        }
+    } catch (e) {}
+    const toggle = typeof document !== 'undefined' ? document.getElementById('wheelSliderToggle') : null;
+    if (toggle && toggle.checked !== next) {
+        toggle.checked = next;
+    }
+    return next;
+}
+
+function bindWheelRangeGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || window._mwWheelRangeGuardBound) return;
+    window._mwWheelRangeGuardBound = true;
+    document.addEventListener('wheel', (e) => {
+        if (isWheelSliderEnabled()) return;
+        const active = document.activeElement;
+        if (active && active.tagName === 'INPUT' && active.type === 'range' && typeof active.blur === 'function') {
+            active.blur();
+        }
+        const target = e.target;
+        if (target && target.tagName === 'INPUT' && target.type === 'range' && typeof target.blur === 'function') {
+            target.blur();
+        }
+    }, { capture: true, passive: true });
+}
+
+export function initWheelSliderSetting() {
+    bindWheelRangeGuard();
+    const toggle = typeof document !== 'undefined' ? document.getElementById('wheelSliderToggle') : null;
+    if (!toggle) return;
+    toggle.checked = isWheelSliderEnabled();
+    if (!toggle.dataset.wheelToggleBound) {
+        toggle.dataset.wheelToggleBound = 'true';
+        toggle.addEventListener('change', (e) => {
+            const enabled = setWheelSliderEnabled(Boolean(e.target?.checked));
+            if (typeof showToast === 'function') {
+                showToast(
+                    enabled
+                        ? 'Mouse wheel slider adjustment enabled'
+                        : 'Mouse wheel slider adjustment turned off for smooth scrolling',
+                    'info'
+                );
+            }
+        });
+    }
+}
+
+export function closeTopToolsMenu() {
+    if (typeof document === 'undefined') return;
+    const dropdown = document.getElementById('topMoreDropdown');
+    const btn = document.getElementById('topMoreMenuBtn');
+    const chevron = document.getElementById('topMoreMenuChevron');
+    if (dropdown) dropdown.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (chevron) chevron.style.transform = '';
+}
+
+export function toggleTopToolsMenu(e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (typeof document === 'undefined') return;
+    const dropdown = document.getElementById('topMoreDropdown');
+    const btn = document.getElementById('topMoreMenuBtn');
+    const chevron = document.getElementById('topMoreMenuChevron');
+    if (!dropdown || !btn) return;
+
+    const willOpen = dropdown.classList.contains('hidden');
+    if (!willOpen) {
+        closeTopToolsMenu();
+        return;
+    }
+
+    dropdown.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    if (chevron) chevron.style.transform = 'rotate(180deg)';
+
+    if (typeof btn.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+        const rect = btn.getBoundingClientRect();
+        const dropW = Math.min(340, Math.max(240, window.innerWidth - 24));
+        const desiredLeft = rect.left + (rect.width / 2) - (dropW / 2);
+        const clampedLeft = Math.max(12, Math.min(desiredLeft, window.innerWidth - dropW - 12));
+        dropdown.style.top = `${Math.round(rect.bottom + 8)}px`;
+        dropdown.style.left = `${Math.round(clampedLeft)}px`;
+    }
+
+    if (!window._mwTopToolsListenersBound) {
+        window._mwTopToolsListenersBound = true;
+        document.addEventListener('click', (evt) => {
+            const d = document.getElementById('topMoreDropdown');
+            const b = document.getElementById('topMoreMenuBtn');
+            if (!d || d.classList.contains('hidden')) return;
+            if (d.contains(evt.target) || (b && b.contains(evt.target))) return;
+            closeTopToolsMenu();
+        });
+        document.addEventListener('keydown', (evt) => {
+            if (evt.key === 'Escape') closeTopToolsMenu();
+        });
+        dropdown.querySelectorAll('.top-dropdown-item').forEach((item) => {
+            item.addEventListener('click', () => {
+                closeTopToolsMenu();
+            });
+        });
+    }
+}
+
+export function syncHeaderUserContext() {
+    if (typeof document === 'undefined') return;
+    let isReturning = false;
+    let isPremium = false;
+    let storedTier = '';
+    let specialTier = '';
+    try {
+        if (typeof localStorage !== 'undefined') {
+            isReturning = localStorage.getItem('mindwave_onboarding_complete') === 'true';
+            isPremium = localStorage.getItem('mindwave_premium') === 'true' || localStorage.getItem('mindwave_premium_unlocked') === 'true';
+            storedTier = (localStorage.getItem('mindwave_tier') || '').toLowerCase();
+            specialTier = localStorage.getItem('mindwave_special_tier') || '';
+        }
+    } catch (e) {}
+
+    const signedIn = Boolean(state?.currentUser && !state.currentUser.isAnonymous);
+
+    // Subtle new-user highlight on Guide button until onboarding completes
+    const tutorialBtn = document.getElementById('tutorialBtn');
+    if (tutorialBtn && tutorialBtn.classList) {
+        tutorialBtn.classList.toggle('mw-new-user-highlight', !isReturning);
+    }
+
+    // Update top Profile/Settings pill label for new vs existing users
+    const profileBtnLabel = document.getElementById('profileBtnLabel');
+    if (profileBtnLabel) {
+        profileBtnLabel.textContent = (signedIn || isReturning) ? 'Settings' : 'Account';
+    }
+
+    // Sync right sidebar header subscription name directly above the quick studio strip
+    const rightTierTitle = document.getElementById('rightPanelTierTitle');
+    if (rightTierTitle) {
+        let label = 'MindWave Free';
+        if (specialTier === 'NirvanaPeace') {
+            label = 'MindWave Peace';
+        } else if (specialTier === 'Yogananda' || storedTier === 'nirvana' || state?.userTier === 'nirvana') {
+            label = 'MindWave Nirvana';
+        } else if (isPremium || state?.isLifetime || (state?.userTier && state.userTier !== 'free')) {
+            label = 'MindWave Pro';
+        }
+        rightTierTitle.textContent = label;
+    }
+}
+
+window.isWheelSliderEnabled = isWheelSliderEnabled;
+window.setWheelSliderEnabled = setWheelSliderEnabled;
+window.toggleTopToolsMenu = toggleTopToolsMenu;
+window.closeTopToolsMenu = closeTopToolsMenu;
+window.syncHeaderUserContext = syncHeaderUserContext;
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._mwHeaderCtxBound) {
+    window._mwHeaderCtxBound = true;
+    window.addEventListener('mindwave:tier-updated', () => syncHeaderUserContext());
+}
 
 /**
  * Click-to-Edit Parameter Values & High-Sensitivity Controls
@@ -2588,6 +2763,7 @@ export function initEditableValueDisplays() {
         });
 
         const handleWheel = (e) => {
+            if (!isWheelSliderEnabled()) return;
             e.preventDefault();
             const step = parseFloat(slider.step) || 0.1;
             const dir = e.deltaY < 0 ? 1 : -1;
@@ -2605,6 +2781,7 @@ export function initEditableValueDisplays() {
             }
         };
 
+        bindWheelRangeGuard();
         valEl.addEventListener('wheel', handleWheel, { passive: false });
         if (!slider.dataset.wheelBound) {
             slider.dataset.wheelBound = 'true';
