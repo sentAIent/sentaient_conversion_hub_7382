@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { PassportProvider } from '../context/PassportContext';
 import AskMayaConcierge, { MayaLauncherButton } from '../components/ecosystem/AskMayaConcierge';
 import { resolveFirstPartyAppConfig } from '../services/sentaientAppPresets';
+import { measureMindWaveLayoutObstacles } from './mayaLauncherLayout';
 import './maya-mount.css';
 
 export const OFFICIAL_MAYA_ROOT_ID = 'mindwave-official-maya-root';
@@ -101,7 +102,9 @@ export function MindWaveOfficialMayaHost() {
   const [configOverrides, setConfigOverrides] = useState(null);
   const [hostContext, setHostContext] = useState(DEFAULT_MINDWAVE_CONTEXT);
   const [extraActions, setExtraActions] = useState([]);
+  const [launcherPos, setLauncherPos] = useState({ right: 16, bottom: 88, visible: true });
 
+  const launcherBtnRef = useRef(null);
   const customActionHandlerRef = useRef(null);
   const preDuckVolumeRef = useRef(null);
   const isDuckedRef = useRef(false);
@@ -213,6 +216,8 @@ export function MindWaveOfficialMayaHost() {
 
     window.addEventListener('mindwave:compliance-accepted', onComplianceAccepted);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onComplianceAccepted);
+    document.addEventListener('visibilitychange', onComplianceAccepted);
 
     let ticks = 0;
     const poll = window.setInterval(() => {
@@ -225,6 +230,8 @@ export function MindWaveOfficialMayaHost() {
     return () => {
       window.removeEventListener('mindwave:compliance-accepted', onComplianceAccepted);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onComplianceAccepted);
+      document.removeEventListener('visibilitychange', onComplianceAccepted);
       window.clearInterval(poll);
     };
   }, [syncCompliance]);
@@ -271,14 +278,116 @@ export function MindWaveOfficialMayaHost() {
       },
     };
 
+    document.getElementById('sentaient-maya-embed-root')?.remove?.();
+    document.getElementById('mindwave-maya-concierge-script')?.remove?.();
+
     window.__mindwaveOfficialMaya = api;
     window.MayaConcierge = api;
+    window.dispatchEvent(new CustomEvent('mindwave:official-maya-ready'));
     emitConciergeEvent('ready', { appId: 'mindwave' });
 
     return () => {
       restoreDuckedVolume();
     };
   }, [handleClose, openDirect, requestOpenMaya, restoreDuckedVolume, syncCompliance, toggleMaya]);
+
+  useEffect(() => {
+    if (!complianceReady || isOpen || typeof window === 'undefined' || typeof document === 'undefined') {
+      return undefined;
+    }
+
+    let rafId = 0;
+    let settleTimer = 0;
+
+    const updatePositionNow = () => {
+      const next = measureMindWaveLayoutObstacles(document, window, launcherBtnRef.current);
+      setLauncherPos((prev) =>
+        prev.right === next.right && prev.bottom === next.bottom && prev.visible === next.visible
+          ? prev
+          : next
+      );
+    };
+
+    const scheduleSync = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updatePositionNow();
+      });
+    };
+
+    const onLayoutTransition = () => {
+      scheduleSync();
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(updatePositionNow, 520);
+    };
+
+    scheduleSync();
+    const initTimer1 = window.setTimeout(updatePositionNow, 150);
+    const initTimer2 = window.setTimeout(updatePositionNow, 550);
+
+    window.addEventListener('resize', onLayoutTransition);
+    window.addEventListener('mindwave:layout-change', onLayoutTransition);
+    const vv = window.visualViewport;
+    if (vv && typeof vv.addEventListener === 'function') {
+      vv.addEventListener('resize', onLayoutTransition);
+    }
+
+    const transitionEls = [];
+    for (const id of ['leftPanel', 'rightPanel', 'topControlBar', 'bottomControlBar']) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('transitionend', scheduleSync);
+        transitionEls.push(el);
+      }
+    }
+
+    let mutationObserver = null;
+    if (typeof MutationObserver !== 'undefined') {
+      mutationObserver = new MutationObserver(onLayoutTransition);
+      for (const id of ['leftPanel', 'rightPanel', 'topHeader', 'cookieConsentBanner', 'pomodoroOverlay']) {
+        const el = document.getElementById(id);
+        if (el) mutationObserver.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+      const bottomBar = document.getElementById('bottomControlBar');
+      if (bottomBar) {
+        mutationObserver.observe(bottomBar, {
+          attributes: true,
+          attributeFilter: ['class', 'style'],
+          subtree: true,
+        });
+      }
+    }
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleSync);
+      for (const id of ['leftPanel', 'rightPanel', 'bottomControlBar', 'topHeader']) {
+        const el = document.getElementById(id);
+        if (el) resizeObserver.observe(el);
+      }
+      if (launcherBtnRef.current) {
+        resizeObserver.observe(launcherBtnRef.current);
+      }
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      window.clearTimeout(initTimer1);
+      window.clearTimeout(initTimer2);
+      window.removeEventListener('resize', onLayoutTransition);
+      window.removeEventListener('mindwave:layout-change', onLayoutTransition);
+      if (vv && typeof vv.removeEventListener === 'function') {
+        vv.removeEventListener('resize', onLayoutTransition);
+      }
+      for (const el of transitionEls) {
+        el.removeEventListener('transitionend', scheduleSync);
+      }
+      if (mutationObserver) mutationObserver.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+    };
+  }, [complianceReady, isOpen]);
 
   const handleBridgeEvent = useCallback(
     (eventType, payload) => {
@@ -359,9 +468,15 @@ export function MindWaveOfficialMayaHost() {
   return (
     <>
       <MayaLauncherButton
+        buttonRef={launcherBtnRef}
         isOpen={isOpen}
         onClick={requestOpenMaya}
-        className="fixed bottom-[88px] right-4 sm:bottom-24 sm:right-6 max-w-[calc(100vw-24px)] z-[9990] pointer-events-auto"
+        className="fixed max-w-[calc(100vw-24px)] z-[9990] pointer-events-auto mw-maya-launcher-dynamic"
+        style={{
+          right: `${launcherPos.right}px`,
+          bottom: `${launcherPos.bottom}px`,
+          ...(launcherPos.visible ? {} : { opacity: 0, pointerEvents: 'none' }),
+        }}
       />
       <AskMayaConcierge
         isOpen={isOpen}

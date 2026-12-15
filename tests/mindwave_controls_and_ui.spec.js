@@ -1405,3 +1405,153 @@ test('18. Official React AskMayaConcierge & MayaLauncherButton mounted natively 
     assert.ok(mayaAgentSrc.includes("appId: 'mindwave'"), 'maya-avatar-agent.js must declare appId: mindwave');
     assert.ok(mayaAgentSrc.includes('__mindwaveOfficialMaya'), 'maya-avatar-agent.js must delegate cleanly to window.__mindwaveOfficialMaya');
 });
+
+test('19. Ask Maya launcher dynamically avoids sidebars, bottom dock, toggles, top bar, and mobile drawers', async () => {
+    const { computeMindWaveMayaLauncherPosition, measureMindWaveLayoutObstacles } = await import('../src/mindwave/mayaLauncherLayout.js');
+
+    // 1. Wide desktop (1600x900) with both 320px sidebars open + center dock + #rightToggle
+    const wide = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 1600,
+        viewportHeight: 900,
+        buttonWidth: 196,
+        buttonHeight: 58,
+        leftPanelWidth: 320,
+        rightPanelWidth: 320,
+        topObstacleBottom: 60,
+        bottomObstacles: [
+            { left: 336, right: 384, top: 820, bottom: 868 }, // #leftToggle
+            { left: 560, right: 1040, top: 710, bottom: 868 }, // center play/volume dock
+            { left: 1216, right: 1264, top: 820, bottom: 868 }, // #rightToggle
+        ],
+    });
+    assert.equal(wide.visible, true);
+    assert.equal(wide.right, 336);
+    const wideBtnRight = 1600 - wide.right;
+    const wideBtnLeft = wideBtnRight - 196;
+    const wideBtnBottom = 900 - wide.bottom;
+    assert.ok(wideBtnRight <= 1600 - 320 - 16, 'Must stay strictly left of #rightPanel');
+    assert.ok(wideBtnLeft >= 320 + 16, 'Must stay strictly right of #leftPanel');
+    assert.ok(wideBtnBottom <= 820 - 14, 'Must stay strictly above #rightToggle');
+
+    // 2. Medium desktop (1148x800) with both 320px sidebars open + center play/volume dock spanning center
+    const medium = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 1148,
+        viewportHeight: 800,
+        buttonWidth: 196,
+        buttonHeight: 58,
+        leftPanelWidth: 320,
+        rightPanelWidth: 320,
+        topObstacleBottom: 56,
+        bottomObstacles: [
+            { left: 336, right: 812, top: 550, bottom: 768 },
+        ],
+    });
+    assert.equal(medium.visible, true);
+    assert.equal(medium.right, 336);
+    const medBtnBottom = 800 - medium.bottom;
+    const medBtnTop = medBtnBottom - 58;
+    assert.ok(medBtnBottom <= 550 - 14, 'Medium viewport button must lift cleanly above Play/Volume dock');
+    assert.ok(medBtnTop >= 56 + 14, 'Medium viewport button must remain strictly below #topHeader');
+
+    // 3. Drag-resized #rightPanel (440px wide on 1440x900)
+    const resized = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 1440,
+        viewportHeight: 900,
+        buttonWidth: 196,
+        buttonHeight: 58,
+        leftPanelWidth: 320,
+        rightPanelWidth: 440,
+        topObstacleBottom: 60,
+        bottomObstacles: [],
+    });
+    assert.equal(resized.visible, true);
+    assert.equal(resized.right, 456);
+
+    // 4. Collapsed #rightPanel (0px)
+    const collapsedRight = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 1440,
+        viewportHeight: 900,
+        buttonWidth: 196,
+        buttonHeight: 58,
+        leftPanelWidth: 320,
+        rightPanelWidth: 0,
+        topObstacleBottom: 60,
+        bottomObstacles: [{ left: 1380, right: 1424, top: 820, bottom: 868 }],
+    });
+    assert.equal(collapsedRight.visible, true);
+    assert.equal(collapsedRight.right, 16);
+    assert.ok(900 - collapsedRight.bottom <= 820 - 14);
+
+    // 5. Idle-hidden UI (0 panels, 0 bottom obstacles, ignores high top-right pomodoro overlay)
+    const idleHidden = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 1440,
+        viewportHeight: 900,
+        buttonWidth: 196,
+        buttonHeight: 58,
+        leftPanelWidth: 0,
+        rightPanelWidth: 0,
+        topObstacleBottom: 0,
+        bottomObstacles: [],
+        sideObstacles: [{ left: 1120, right: 1408, top: 96, bottom: 260 }],
+    });
+    assert.equal(idleHidden.visible, true);
+    assert.equal(idleHidden.right, 16);
+    assert.equal(idleHidden.bottom, 16);
+
+    // 6. Mobile (375x812): closed drawers vs open right drawer (320px)
+    const mobileClosed = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 375,
+        viewportHeight: 812,
+        buttonWidth: 140,
+        buttonHeight: 50,
+        leftPanelWidth: 0,
+        rightPanelWidth: 0,
+        topObstacleBottom: 54,
+        bottomObstacles: [{ left: 16, right: 359, top: 650, bottom: 790 }],
+    });
+    assert.equal(mobileClosed.visible, true);
+    assert.equal(mobileClosed.right, 12);
+    assert.ok(812 - mobileClosed.bottom <= 650 - 14);
+
+    const mobileDrawerOpen = computeMindWaveMayaLauncherPosition({
+        viewportWidth: 375,
+        viewportHeight: 812,
+        buttonWidth: 140,
+        buttonHeight: 50,
+        leftPanelWidth: 0,
+        rightPanelWidth: 320,
+        topObstacleBottom: 54,
+        bottomObstacles: [],
+    });
+    assert.equal(mobileDrawerOpen.visible, false);
+
+    // 7. Ground-truth rect measurement ignores stale translate-x-full class when desktop CSS shows #rightPanel
+    const makeClassList = (classes = []) => ({
+        contains: (c) => classes.includes(c),
+    });
+    const fakeRightPanelWithStaleClass = {
+        classList: makeClassList(['translate-x-full']),
+        style: {},
+        offsetWidth: 320,
+        getBoundingClientRect: () => ({ left: 1280, right: 1600, top: 0, bottom: 900, width: 320, height: 900 }),
+    };
+    const fakeLeftPanelOpen = {
+        classList: makeClassList(['translate-x-0']),
+        style: {},
+        offsetWidth: 320,
+        getBoundingClientRect: () => ({ left: 0, right: 320, top: 0, bottom: 900, width: 320, height: 900 }),
+    };
+    const measuredWithStaleClass = measureMindWaveLayoutObstacles(
+        {
+            getElementById: (id) => {
+                if (id === 'leftPanel') return fakeLeftPanelOpen;
+                if (id === 'rightPanel') return fakeRightPanelWithStaleClass;
+                return null;
+            },
+        },
+        { innerWidth: 1600, innerHeight: 900 },
+        { offsetWidth: 196, offsetHeight: 58, getBoundingClientRect: () => ({ width: 196, height: 58 }) }
+    );
+    assert.equal(measuredWithStaleClass.visible, true);
+    assert.equal(measuredWithStaleClass.right, 336, 'Must rely on rendered rect so stale translate-x-full never puts Ask Maya over #rightPanel');
+});

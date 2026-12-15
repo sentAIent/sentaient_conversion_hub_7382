@@ -60,3 +60,7 @@
 #mindwave-official-maya-root .animate-fadeIn {
   animation: mwMayaFadeIn 0.2s ease-out both;
 }
+
+#mindwave-official-maya-root .mw-maya-launcher-dynamic {
+  transition: right 120ms ease-out, bottom 120ms ease-out, opacity 150ms ease, transform 150ms ease;
+}

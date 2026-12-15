@@ -1358,17 +1358,22 @@ export function setupUI() {
     if (els.leftToggle) els.leftToggle.addEventListener('click', () => {
         const isOpen = els.leftPanel && !els.leftPanel.classList.contains('-translate-x-full');
         if (isOpen) {
+            els.leftPanel.classList.remove('translate-x-0');
             els.leftPanel.classList.add('-translate-x-full');
             els.leftToggle.classList.remove('toggle-active');
         } else if (els.leftPanel) {
             els.leftPanel.classList.remove('-translate-x-full');
+            els.leftPanel.classList.add('translate-x-0');
             els.leftToggle.classList.add('toggle-active');
         }
         updateVisualizerScale();
         window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
     });
     if (els.closeLeftBtn) els.closeLeftBtn.addEventListener('click', () => {
-        if (els.leftPanel) els.leftPanel.classList.add('-translate-x-full');
+        if (els.leftPanel) {
+            els.leftPanel.classList.remove('translate-x-0');
+            els.leftPanel.classList.add('-translate-x-full');
+        }
         if (els.leftToggle) els.leftToggle.classList.remove('toggle-active');
         updateVisualizerScale();
         window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
@@ -1377,10 +1382,12 @@ export function setupUI() {
     if (els.rightToggle) els.rightToggle.addEventListener('click', () => {
         const isOpen = els.rightPanel && !els.rightPanel.classList.contains('translate-x-full');
         if (isOpen) {
+            els.rightPanel.classList.remove('translate-x-0');
             els.rightPanel.classList.add('translate-x-full');
             els.rightToggle.classList.remove('toggle-active');
         } else if (els.rightPanel) {
             els.rightPanel.classList.remove('translate-x-full');
+            els.rightPanel.classList.add('translate-x-0');
             els.rightToggle.classList.add('toggle-active');
             enforceLightThemeStyles();
         }
@@ -1388,7 +1395,10 @@ export function setupUI() {
         window.dispatchEvent(new CustomEvent('mindwave:layout-change'));
     });
     if (els.closeRightBtn) els.closeRightBtn.addEventListener('click', () => {
-        if (els.rightPanel) els.rightPanel.classList.add('translate-x-full');
+        if (els.rightPanel) {
+            els.rightPanel.classList.remove('translate-x-0');
+            els.rightPanel.classList.add('translate-x-full');
+        }
         if (els.rightToggle) els.rightToggle.classList.remove('toggle-active');
         updateVisualizerScale();
         window.dispatchEvent(new CustomEvent('mindwave:layout-change'));

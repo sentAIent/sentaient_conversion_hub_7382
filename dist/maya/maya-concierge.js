@@ -157,22 +157,171 @@
   proactiveBubble.style.cursor = 'pointer';
   proactiveBubble.textContent = greetingText;
 
+  function hexToRgba(hex, alpha) {
+    var clean = String(hex || '').replace('#', '').trim();
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 'rgba(45, 212, 191, ' + alpha + ')';
+    var n = parseInt(clean, 16);
+    var r = (n >> 16) & 255;
+    var g = (n >> 8) & 255;
+    var b = n & 255;
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+  }
+
+  function getLauncherDisplayName(name) {
+    var clean = cleanText(name, 80, 'Maya');
+    if (/^maya\b/i.test(clean) || /^ai concierge$/i.test(clean)) return 'Maya';
+    return clean;
+  }
+
+  function ensureLauncherStyles() {
+    if (document.getElementById('sentaient-maya-launcher-styles')) return;
+    var styleEl = document.createElement('style');
+    styleEl.id = 'sentaient-maya-launcher-styles';
+    styleEl.textContent =
+      '@keyframes sentaientMayaPing{75%,100%{transform:scale(2);opacity:0;}}' +
+      '#sentaient-maya-launcher{transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease;}' +
+      '#sentaient-maya-launcher:hover{transform:scale(1.03);}' +
+      '#sentaient-maya-launcher:active{transform:scale(0.98);}' +
+      '#sentaient-maya-launcher:hover .sentaient-maya-avatar-img{transform:scale(1.05);}';
+    (document.head || document.documentElement).appendChild(styleEl);
+  }
+  ensureLauncherStyles();
+
   var launcher = document.createElement('button');
+  launcher.id = 'sentaient-maya-launcher';
   launcher.type = 'button';
-  launcher.setAttribute('aria-label', 'Open ' + siteName + ' AI Concierge');
+  launcher.setAttribute('aria-label', 'Ask Maya sentAIent 4D AI Concierge');
   launcher.style.display = 'inline-flex';
   launcher.style.alignItems = 'center';
-  launcher.style.gap = '8px';
-  launcher.style.padding = '11px 18px';
+  launcher.style.gap = '10px';
+  launcher.style.padding = '7px 16px 7px 8px';
   launcher.style.borderRadius = '9999px';
-  launcher.style.border = '1px solid rgba(255,255,255,0.22)';
-  launcher.style.background = color;
+  launcher.style.border = '1px solid ' + hexToRgba(color, 0.7);
+  launcher.style.background = 'linear-gradient(135deg, #0b132b, #131d42)';
+  launcher.style.backdropFilter = 'blur(16px)';
+  launcher.style.webkitBackdropFilter = 'blur(16px)';
   launcher.style.color = '#ffffff';
-  launcher.style.fontWeight = '700';
-  launcher.style.fontSize = '13px';
   launcher.style.cursor = 'pointer';
-  launcher.style.boxShadow = '0 12px 28px rgba(2, 6, 23, 0.38)';
-  launcher.textContent = 'Ask ' + siteName;
+  launcher.style.boxShadow = '0 8px 32px ' + hexToRgba(color, 0.3) + ', 0 4px 16px rgba(15, 23, 42, 0.35)';
+
+  var avatarWrap = document.createElement('div');
+  avatarWrap.style.position = 'relative';
+  avatarWrap.style.width = '38px';
+  avatarWrap.style.height = '38px';
+  avatarWrap.style.flexShrink = '0';
+
+  var avatarRing = document.createElement('div');
+  avatarRing.style.width = '100%';
+  avatarRing.style.height = '100%';
+  avatarRing.style.borderRadius = '9999px';
+  avatarRing.style.overflow = 'hidden';
+  avatarRing.style.border = '1px solid ' + hexToRgba(color, 0.75);
+  avatarRing.style.background = 'rgba(30, 27, 75, 0.9)';
+  avatarRing.style.boxShadow = 'inset 0 2px 4px rgba(0, 0, 0, 0.45)';
+  avatarRing.style.display = 'flex';
+  avatarRing.style.alignItems = 'center';
+  avatarRing.style.justifyContent = 'center';
+  avatarRing.style.padding = '3.5px';
+  avatarRing.style.boxSizing = 'border-box';
+
+  var avatarImg = document.createElement('img');
+  avatarImg.className = 'sentaient-maya-avatar-img';
+  avatarImg.src = hostOrigin + '/maya_logo_final.png';
+  avatarImg.alt = 'Maya AI';
+  avatarImg.style.width = '100%';
+  avatarImg.style.height = '100%';
+  avatarImg.style.objectFit = 'contain';
+  avatarImg.style.transition = 'transform 0.2s ease';
+  avatarRing.appendChild(avatarImg);
+
+  var pulseOuter = document.createElement('span');
+  pulseOuter.style.position = 'absolute';
+  pulseOuter.style.bottom = '-2px';
+  pulseOuter.style.right = '-2px';
+  pulseOuter.style.width = '10px';
+  pulseOuter.style.height = '10px';
+  pulseOuter.style.display = 'flex';
+
+  var pulsePing = document.createElement('span');
+  pulsePing.style.position = 'absolute';
+  pulsePing.style.inset = '0';
+  pulsePing.style.borderRadius = '9999px';
+  pulsePing.style.background = '#D8B4FE';
+  pulsePing.style.opacity = '0.75';
+  pulsePing.style.animation = 'sentaientMayaPing 1.2s cubic-bezier(0, 0, 0.2, 1) infinite';
+
+  var pulseDot = document.createElement('span');
+  pulseDot.style.position = 'relative';
+  pulseDot.style.display = 'inline-flex';
+  pulseDot.style.width = '10px';
+  pulseDot.style.height = '10px';
+  pulseDot.style.borderRadius = '9999px';
+  pulseDot.style.background = '#D8B4FE';
+  pulseDot.style.border = '1px solid #0b132b';
+  pulseDot.style.boxShadow = '0 0 8px #D8B4FE';
+
+  pulseOuter.appendChild(pulsePing);
+  pulseOuter.appendChild(pulseDot);
+  avatarWrap.appendChild(avatarRing);
+  avatarWrap.appendChild(pulseOuter);
+
+  var labelWrap = document.createElement('div');
+  labelWrap.style.textAlign = 'left';
+  labelWrap.style.lineHeight = '1.2';
+
+  var titleRow = document.createElement('div');
+  titleRow.style.display = 'flex';
+  titleRow.style.alignItems = 'center';
+  titleRow.style.gap = '6px';
+  titleRow.style.fontSize = '13px';
+  titleRow.style.fontWeight = '700';
+  titleRow.style.letterSpacing = '-0.01em';
+
+  var launcherTitle = document.createElement('span');
+  launcherTitle.setAttribute('data-maya-launcher-title', 'true');
+  launcherTitle.textContent = 'Ask ' + getLauncherDisplayName(siteName);
+
+  var svgNs = 'http://www.w3.org/2000/svg';
+  var sparklesSvg = document.createElementNS(svgNs, 'svg');
+  sparklesSvg.setAttribute('width', '14');
+  sparklesSvg.setAttribute('height', '14');
+  sparklesSvg.setAttribute('viewBox', '0 0 24 24');
+  sparklesSvg.setAttribute('fill', 'none');
+  sparklesSvg.setAttribute('stroke', color);
+  sparklesSvg.setAttribute('stroke-width', '2');
+  sparklesSvg.setAttribute('stroke-linecap', 'round');
+  sparklesSvg.setAttribute('stroke-linejoin', 'round');
+  sparklesSvg.style.flexShrink = '0';
+  [
+    { tag: 'path', attrs: { d: 'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z' } },
+    { tag: 'path', attrs: { d: 'M20 3v4' } },
+    { tag: 'path', attrs: { d: 'M22 5h-4' } },
+    { tag: 'path', attrs: { d: 'M4 17v2' } },
+    { tag: 'path', attrs: { d: 'M5 18H3' } },
+  ].forEach(function (spec) {
+    var node = document.createElementNS(svgNs, spec.tag);
+    Object.keys(spec.attrs).forEach(function (k) { node.setAttribute(k, spec.attrs[k]); });
+    sparklesSvg.appendChild(node);
+  });
+
+  titleRow.appendChild(launcherTitle);
+  titleRow.appendChild(sparklesSvg);
+
+  var subtitleRow = document.createElement('div');
+  subtitleRow.style.fontSize = '10px';
+  subtitleRow.style.fontFamily = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+  subtitleRow.style.color = hexToRgba(color, 0.9);
+  subtitleRow.textContent = 'sentAIent 4D \u2022 Voice';
+
+  labelWrap.appendChild(titleRow);
+  labelWrap.appendChild(subtitleRow);
+  launcher.appendChild(avatarWrap);
+  launcher.appendChild(labelWrap);
+
+  function updateLauncherStateText() {
+    var disp = getLauncherDisplayName(siteName);
+    launcherTitle.textContent = (isOpen ? 'Close ' : 'Ask ') + disp;
+  }
 
   function postToIframe(message) {
     if (!iframe.contentWindow) return false;
@@ -203,14 +352,18 @@
   function applyThemeVisuals(nextColor, nextSiteName, nextGreeting) {
     if (/^#[0-9a-fA-F]{6}$/.test(String(nextColor || ''))) {
       color = String(nextColor);
-      launcher.style.background = color;
+      launcher.style.border = '1px solid ' + hexToRgba(color, 0.7);
+      launcher.style.boxShadow = '0 8px 32px ' + hexToRgba(color, 0.3) + ', 0 4px 16px rgba(15, 23, 42, 0.35)';
+      avatarRing.style.border = '1px solid ' + hexToRgba(color, 0.75);
+      sparklesSvg.setAttribute('stroke', color);
+      subtitleRow.style.color = hexToRgba(color, 0.9);
       proactiveBubble.style.border = '1px solid ' + color;
     }
     if (nextSiteName) {
       siteName = cleanText(nextSiteName, 80, siteName);
-      launcher.textContent = (isOpen ? 'Close ' : 'Ask ') + siteName;
+      updateLauncherStateText();
       iframe.title = siteName + ' 3D AI Concierge';
-      launcher.setAttribute('aria-label', 'Open ' + siteName + ' AI Concierge');
+      launcher.setAttribute('aria-label', 'Ask ' + getLauncherDisplayName(siteName) + ' sentAIent 4D AI Concierge');
     }
     if (nextGreeting) {
       greetingText = cleanText(nextGreeting, 400, greetingText);
@@ -270,7 +423,7 @@
     isOpen = true;
     proactiveBubble.style.display = 'none';
     panel.style.display = 'block';
-    launcher.textContent = 'Close ' + siteName;
+    updateLauncherStateText();
     if (pendingNudgeContext) {
       setContext(pendingNudgeContext);
       pendingNudgeContext = null;
@@ -281,7 +434,7 @@
   function closeWidget() {
     isOpen = false;
     panel.style.display = 'none';
-    launcher.textContent = 'Ask ' + siteName;
+    updateLauncherStateText();
     emitBridge('close', { appId: appId || null });
     emitBridge('stage-visible', { visible: false, appId: appId || null });
   }
@@ -366,8 +519,8 @@
       closeWidget();
     } else if (ev.data.type === 'maya:resize') {
       if (ev.data.expanded) {
-        panel.style.width = 'min(760px, calc(100vw - 24px))';
-        panel.style.height = 'min(680px, ' + maxHCalc + ')';
+        panel.style.width = 'min(1040px, calc(100vw - 24px))';
+        panel.style.height = 'min(740px, ' + maxHCalc + ')';
       } else {
         panel.style.width = 'min(420px, calc(100vw - 24px))';
         panel.style.height = 'min(620px, ' + maxHCalc + ')';
