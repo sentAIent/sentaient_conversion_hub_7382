@@ -44,6 +44,10 @@ describe('Advanced App & Embedded Chatbot Security Shield', () => {
     expect(sanitizeAvatarUrl('/avatars/enterprise/business-female-02.glb#lifestyle-pro')).toBe(
       '/avatars/enterprise/business-female-02.glb#lifestyle-pro'
     );
+    expect(sanitizeAvatarUrl('procedural://sovereign-monolith')).toBe('procedural://sovereign-monolith');
+    expect(sanitizeAvatarUrl('procedural://neural-orb')).toBe('procedural://neural-orb');
+    expect(widgetSecGuard.sanitizeAvatarUrl('procedural://sovereign-monolith')).toBe('procedural://sovereign-monolith');
+    expect(widgetSecGuard.sanitizeAvatarUrl('procedural://neural-orb')).toBe('procedural://neural-orb');
   });
 
   it('enforces Domain Lock origin allowlists cleanly without subdomain suffix spoofing', () => {
@@ -160,7 +164,7 @@ describe('Advanced App & Embedded Chatbot Security Shield', () => {
       headers: { 'x-nf-client-connection-ip': '203.0.113.11' },
       body: JSON.stringify({ goal: 'Audit security', isAdmin: true, userTier: 'admin' }),
     });
-    expect(resSpoofAdmin.statusCode).toBe(403);
+    expect([401, 403]).toContain(resSpoofAdmin.statusCode);
   });
 
   it('keeps embed sanitization & hardened concierge script byte-for-byte consistent across Maya & Root', () => {

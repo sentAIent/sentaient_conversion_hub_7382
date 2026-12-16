@@ -641,6 +641,7 @@ export const AVATAR_PRESET_OPTIONS: AvatarPresetOption[] = [
     styleCategory: 'lifestyle',
     lifestyleGroup: 'seasonal',
     rigType: 'mixamo',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-04.webp',
     gender: 'male',
     defaultVoice: 'Puck',
     voiceStylePrompt: 'Speak easy-going, sunny, and upbeat like coastal surfer Kai Mercer.',

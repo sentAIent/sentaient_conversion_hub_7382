@@ -80,7 +80,7 @@ import { Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AvatarGesture } from "./vrm-maya";
 import { parseNaturalCommand } from "@/lib/voice-commands";
-import { hasClipStudioAccess } from "@/lib/ecosystem-orchestrator";
+import { hasClipStudioAccess, hasPhotorealisticAccess } from "@/lib/ecosystem-orchestrator";
 import {
   analyzeConversationTurn,
   buildAvatarProgressBriefing,
@@ -132,7 +132,42 @@ const MayaCore = () => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showSettingsPanel, setShowSettingsPanel] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const canUseClipStudio = hasClipStudioAccess(settings.userTier || 'free', user?.email);
+  const [localAdminQa, setLocalAdminQa] = useState(false);
+  const [isLocalhostOrigin, setIsLocalhostOrigin] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const host = String(window.location?.hostname || '').toLowerCase();
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    setIsLocalhostOrigin(isLocal);
+    if (isLocal) {
+      try {
+        if (window.localStorage.getItem('maya_local_admin_test_v1') === '1') {
+          setLocalAdminQa(true);
+        }
+      } catch {}
+    }
+  }, []);
+  const staffEmail = String(user?.email || '').trim().toLowerCase();
+  const isStaffEmail = staffEmail.endsWith('@sentaient.com') || staffEmail.endsWith('@sentaient.ai');
+  const isStudioAdmin = isStaffEmail || (isLocalhostOrigin && localAdminQa) || settings.userTier === 'admin';
+  const enableLocalAdminQa = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const host = String(window.location?.hostname || '').toLowerCase();
+    if (host !== 'localhost' && host !== '127.0.0.1') return;
+    setLocalAdminQa(true);
+    try {
+      window.localStorage.setItem('maya_local_admin_test_v1', '1');
+    } catch {}
+    handleUpdateSettings({ ...settings, userTier: 'admin' });
+  }, [settings]);
+  const canUseClipStudio = hasClipStudioAccess(settings.userTier || 'free', user?.email, isStudioAdmin);
+  const canUsePhotorealistic = hasPhotorealisticAccess(settings.userTier || 'free', user?.email, isStudioAdmin);
+
+  useEffect(() => {
+    if (!canUsePhotorealistic && settings.avatarRenderMode === 'photorealistic') {
+      handleUpdateSettings({ ...settings, avatarRenderMode: '3d' });
+    }
+  }, [canUsePhotorealistic, settings]);
   const compositedRecorderRef = useRef<CompositedClipRecorder | null>(null);
   const [clipProject, setClipProject] = useState<AvatarClipProject>(() =>
     createClipProject({
@@ -188,6 +223,7 @@ const MayaCore = () => {
   const [isContentStudioOpen, setIsContentStudioOpen] = useState(false);
   const [contentStudioInitialTab, setContentStudioInitialTab] = useState<ContentStudioTab>('notifications');
   const [contentStudioInitialConvId, setContentStudioInitialConvId] = useState<string | null>(null);
+  const [contentStudioInitialIndices, setContentStudioInitialIndices] = useState<number[] | null>(null);
   const [historyEnabled, setHistoryEnabled] = useState<boolean>(() => isConversationHistoryEnabled());
   const [promisingContentCount, setPromisingContentCount] = useState<number>(0);
   const notifiedPromisingIdsRef = useRef<Set<string>>(new Set());
@@ -278,9 +314,10 @@ const MayaCore = () => {
   }, []);
 
   const handleOpenContentStudio = useCallback(
-    (convId?: string, tab: ContentStudioTab = 'notifications') => {
+    (convId?: string, tab: ContentStudioTab = 'notifications', selectedIndices?: number[]) => {
       setContentStudioInitialConvId(convId || null);
       setContentStudioInitialTab(tab);
+      setContentStudioInitialIndices(Array.isArray(selectedIndices) && selectedIndices.length > 0 ? selectedIndices : null);
       setIsContentStudioOpen(true);
     },
     []
@@ -402,14 +439,22 @@ const MayaCore = () => {
         resolve();
         return;
       }
+      let decodedBuffer: AudioBuffer | null = null;
+      let routedCtx: AudioContext | null = null;
       try {
         const routing = getOrCreateAudioRouting(audioRef.current);
+        routedCtx = routing?.audioContext || null;
         if (routing?.audioContext?.state === 'suspended') {
           await routing.audioContext.resume().catch(() => {});
         }
         setAudioAnalyser(routing.analyser);
+        if (routedCtx && audioDataUri) {
+          const resp = await fetch(audioDataUri);
+          const arr = await resp.arrayBuffer();
+          decodedBuffer = await routedCtx.decodeAudioData(arr.slice(0));
+        }
       } catch (e) {
-        // Ignore routing errors
+        // Ignore routing or decode errors — falls back cleanly to duration timeline
       }
       audioRef.current.muted = false;
       audioRef.current.src = audioDataUri;
@@ -444,7 +489,9 @@ const MayaCore = () => {
         setMayaMood("talking");
       }
       if (spokenText) {
-        sharedLipSyncController.startAudioClip(spokenText, audioRef.current.duration, audioRef.current);
+        sharedLipSyncController.startAudioClip(spokenText, audioRef.current.duration, audioRef.current, {
+          audioBuffer: decodedBuffer,
+        });
         if (compositedRecorderRef.current) {
           const recStart = compositedRecorderRef.current.getElapsedSec();
           const estDur =
@@ -504,7 +551,7 @@ const MayaCore = () => {
             targetVoice,
             mergedStylePrompt,
             storedRules,
-            { timeoutMs: opts?.fastStart ? 2600 : 4500 }
+            { timeoutMs: opts?.fastStart ? 6000 : 12000 }
           );
       if (nonce !== speakNonceRef.current) return null;
 
@@ -586,6 +633,7 @@ const MayaCore = () => {
               startWatchdog = null;
             }
             opts?.onPlaybackStart?.();
+            setAudioAnalyser(null);
             sharedLipSyncController.startBrowserUtterance(cleanText, picked.rate);
             setIsSpeaking(true);
             if (!opts?.preserveChoreographedMood) {
@@ -637,7 +685,7 @@ const MayaCore = () => {
               triggerStarted(true);
               return;
             }
-            if (simulatedPlayback || performance.now() - startedAtMs < Math.min(800, estMs * 0.4)) {
+            if (simulatedPlayback || performance.now() - startedAtMs < 120) {
               return;
             }
             finish();
@@ -988,6 +1036,7 @@ const MayaCore = () => {
     const userMessage: Message = { 
       role: "user", 
       content: textToSend, 
+      ...(cameraImageUri ? { imageDataUri: cameraImageUri } : {}),
       timestamp: new Date().toISOString(),
       workflowMode: activeMode,
       responseStyle: activeStyle,
@@ -1046,7 +1095,7 @@ const MayaCore = () => {
         const insightsPayload = insights.map((i) => i.content);
         const aiResponse = cameraImageUri || kbPayload.length > 0
           ? await getAiResponse(
-              currentConversation,
+              conversation,
               textToSend,
               settings.modelId,
               settings.customOllamaModel,
@@ -1064,7 +1113,7 @@ const MayaCore = () => {
               activeStyle
             )
           : await streamAiResponse({
-              history: currentConversation,
+              history: conversation,
               message: textToSend,
               provider: (settings.modelId as 'gemini' | 'openai' | 'grok' | 'groq' | 'local') || 'gemini',
               personaId: settings.personaId,
@@ -1073,6 +1122,8 @@ const MayaCore = () => {
               userTier: settings.userTier || 'free',
               workflowMode: activeMode,
               responseStyle: activeStyle,
+              insights: insightsPayload,
+              userId: user?.id,
               onDelta: (partial) => {
                 setConversation([
                   ...currentConversation,
@@ -1857,8 +1908,15 @@ const MayaCore = () => {
           isSpeaking={isSpeaking}
           onStopSpeaking={stopSpeaking}
           userTier={settings.userTier || 'free'}
+          canUsePhotorealistic={canUsePhotorealistic}
+          isStudioAdmin={isStudioAdmin}
+          isLocalhostOrigin={isLocalhostOrigin}
+          onEnableLocalAdmin={enableLocalAdminQa}
+          onSwitchUserTier={(tier) => handleUpdateSettings({ ...settings, userTier: tier })}
           showWatermarkForTiers={settings.showWatermarkForTiers || ['free']}
           audioAnalyser={audioAnalyser}
+          lipSyncEnabled={settings.lipSyncEnabled !== false}
+          lipSyncIntensity={settings.lipSyncIntensity || 'balanced'}
           isCouncilMode={settings.activeWorkflowMode === 'brainstorm'}
           councilAvatars={councilAvatars}
           activeCouncilSeat={activeCouncilSeat}
@@ -1934,6 +1992,7 @@ const MayaCore = () => {
           recordingElapsedSec={recordingElapsedSec}
           onStampLiveEmoji={handleStampClipEmoji}
           onOpenExportModal={() => setShowExportModal(true)}
+          onOpenDailyRitual={() => setIsDailyRitualOpen(true)}
           backdropId={settings.backdropId}
           smileStrength={settings.smileStrength}
           blinkFrequency={settings.blinkFrequency}
@@ -1953,6 +2012,8 @@ const MayaCore = () => {
           facialHairColor={settings.facialHairColor}
           avatarCustomization={settings.avatarCustomization}
           lowPowerMode={settings.lowPowerMode}
+          lightingPreset={settings.lightingPreset || 'studio'}
+          cameraShot={settings.cameraShot || 'portrait'}
           conversationTurnCount={conversation.length}
           onSelectAvatar={(newMayaUrl, newBackdropId) => {
             const targetPreset = getAvatarPresetById(newMayaUrl);
@@ -2120,6 +2181,7 @@ const MayaCore = () => {
         onClose={() => setIsContentStudioOpen(false)}
         initialTab={contentStudioInitialTab}
         initialConversationId={contentStudioInitialConvId}
+        initialSelectedIndices={contentStudioInitialIndices}
         activeConversation={
           conversation.length > 0
             ? {
@@ -2153,9 +2215,41 @@ const MayaCore = () => {
           );
           setShowClipStudioModal(true);
         }}
+        onOpenClipStudioProject={(proj, blob, url) => {
+          const preset = getAvatarPresetById(settings.mayaUrl);
+          updateClipProject(
+            createClipProject({
+              ...clipProject,
+              ...proj,
+              avatarUrl: proj.avatarUrl || settings.mayaUrl,
+              avatarName: proj.avatarName || preset?.name?.split('—')[0]?.trim() || 'Maya',
+              voiceName: proj.voiceName || resolveVoiceForAvatar(preset, settings.voiceName),
+            })
+          );
+          if (blob) setClipRawVideoBlob(blob);
+          if (url) setClipRawVideoUrl(url);
+          setIsContentStudioOpen(false);
+          setShowClipStudioModal(true);
+        }}
         onOpenBasicExportModal={() => setShowExportModal(true)}
         avatarName={getAvatarPresetById(settings.mayaUrl)?.name?.split('—')[0]?.trim() || 'Maya AI'}
         avatarUrl={settings.mayaUrl}
+        avatarCustomization={settings.avatarCustomization}
+        onChangeAvatarUrl={(nextUrl) =>
+          handleUpdateSettings({
+            ...settings,
+            mayaUrl: nextUrl,
+          })
+        }
+        onChangeAvatarCustomization={(nextCust) =>
+          handleUpdateSettings({
+            ...settings,
+            avatarCustomization: nextCust,
+          })
+        }
+        onTriggerExpression={(exp) => setMayaMood(exp as MayaMood)}
+        onTriggerMovement={(mov) => triggerGesture(mov as AvatarGesture)}
+        onPreviewSpeak={(txt) => speak(txt)}
       />
 
       <TheatreStudio
@@ -2207,14 +2301,6 @@ const MayaCore = () => {
         onClose={() => setIsVisionMirrorOpen(false)}
         onFrameUpdate={(frame) => setVisionFrame(frame)}
       />
-
-      <button
-        type="button"
-        onClick={() => setIsDailyRitualOpen(true)}
-        className="fixed bottom-24 left-4 z-30 px-3 py-1.5 rounded-full bg-slate-900/85 border border-cyan-400/30 text-cyan-200 text-xs font-semibold shadow-lg backdrop-blur-md hover:bg-slate-800 transition-colors cursor-pointer"
-      >
-        ✨ Daily Check-In
-      </button>
 
       <DailyRitualModal
         isOpen={isDailyRitualOpen}
@@ -2376,6 +2462,7 @@ const MayaCore = () => {
         <SettingsPanel
           settings={settings}
           setSettings={handleUpdateSettings}
+          canUsePhotorealistic={canUsePhotorealistic}
           closePanel={() => setShowSettingsPanel(false)}
         />
       )}

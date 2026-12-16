@@ -38,6 +38,13 @@ export default function GlobalFooter() {
           <Link href="/login" className="hover:text-cyan-400 transition-colors font-semibold">
             {t.navSignIn}
           </Link>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('fq:open-feedback'))}
+            className="text-emerald-400 hover:text-emerald-300 transition-colors font-semibold"
+          >
+            Report Data Discrepancy
+          </button>
         </div>
 
         <p className="text-[11px] text-slate-500 text-center md:text-right max-w-md leading-relaxed">

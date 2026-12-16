@@ -24,7 +24,11 @@ const isLightHexColor = (hex) => {
   return 0.299 * r + 0.587 * g + 0.114 * b > 170;
 };
 
-const LogoMesh = ({ url, scaleX, scaleY }) => {
+const _maskVC = new THREE.Vector3();
+const _maskVR = new THREE.Vector3();
+const _maskVB = new THREE.Vector3();
+
+const LogoMesh = ({ url, scaleX, scaleY, logoMeshRef }) => {
   const { gl } = useThree();
   const texture = useTexture(url);
 
@@ -38,7 +42,7 @@ const LogoMesh = ({ url, scaleX, scaleY }) => {
   }, [texture, gl]);
 
   return (
-    <mesh scale={[70 * scaleX, 70 * scaleY, 1]} position={[0, 0, 2]} renderOrder={100}>
+    <mesh ref={logoMeshRef} scale={[70 * scaleX, 70 * scaleY, 1]} position={[0, 0, 2]} renderOrder={100}>
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial map={texture} transparent={true} alphaTest={0.05} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
@@ -65,8 +69,10 @@ const getHolographicGlowTexture = () => {
   return _sharedGlowTex;
 };
 
-const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, scrollEl, logoUrl, logoScale = 1.578, summary, description, appUrl, hoveredWorld, onHoverStart, onHoverEnd, itemScale = 1.0, safeMaxCardX = 260, safeMaxCardY = 145, safeMinCardY = -185, glowMultiplier = 1.0, hoverGlowMultiplier, coreGlowColor, glowColor, spinPhaseRef, phaseOffset = 0 }) => {
+const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, scrollEl, logoUrl, logoScale = 1.578, summary, description, appUrl, hoveredWorld, onHoverStart, onHoverEnd, itemScale = 1.0, safeMaxCardX = 260, safeMaxCardY = 145, safeMinCardY = -185, glowMultiplier = 1.0, hoverGlowMultiplier, coreGlowColor, glowColor, spinPhaseRef, ringDirRef, phaseOffset = 0, shouldShowRef, canvasRectRef }) => {
+  const { camera } = useThree();
   const meshRef = useRef();
+  const logoMeshRef = useRef();
   const glowGroupRef = useRef();
   const containerRef = useRef();
   const isHovered = hoveredWorld === name;
@@ -107,15 +113,43 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
 
   useLayoutEffect(() => {
     if (meshRef.current) {
-      meshRef.current.rotation.y = (spinPhaseRef?.current ?? 0) + phaseOffset;
+      if (ringDirRef?.current === 'paused') {
+        meshRef.current.rotation.y = 0;
+        meshRef.current.position.y = 0;
+      } else {
+        meshRef.current.rotation.y = (spinPhaseRef?.current ?? 0) + phaseOffset;
+      }
     }
-  }, [spinPhaseRef, phaseOffset]);
+  }, [spinPhaseRef, ringDirRef, phaseOffset]);
 
   useFrame((_, delta) => {
     const sharedPhase = spinPhaseRef?.current ?? 0;
+    const isPaused = ringDirRef?.current === 'paused';
+    const ease = Math.min(1, delta * 7.5);
     if (meshRef.current) {
-      meshRef.current.rotation.y = sharedPhase + phaseOffset;
-      meshRef.current.position.y = Math.sin(sharedPhase * 2 + phaseOffset) * 5;
+      if (isPaused) {
+        const cur =
+          ((((meshRef.current.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) %
+            (Math.PI * 2)) -
+          Math.PI;
+        meshRef.current.rotation.y = Math.abs(cur) < 0.002 ? 0 : cur * (1 - ease);
+        const curY = meshRef.current.position.y;
+        meshRef.current.position.y = Math.abs(curY) < 0.02 ? 0 : curY * (1 - ease);
+      } else {
+        const targetRot = sharedPhase + phaseOffset;
+        const diff =
+          ((((targetRot - meshRef.current.rotation.y + Math.PI) % (Math.PI * 2)) +
+            Math.PI * 2) %
+            (Math.PI * 2)) -
+          Math.PI;
+        meshRef.current.rotation.y =
+          Math.abs(diff) > 0.004 ? meshRef.current.rotation.y + diff * ease : targetRot;
+
+        const targetY = Math.sin(sharedPhase * 2 + phaseOffset) * 5;
+        const curY = meshRef.current.position.y;
+        meshRef.current.position.y =
+          Math.abs(targetY - curY) > 0.05 ? curY + (targetY - curY) * ease : targetY;
+      }
 
       const targetScale = isHovered ? 1.5 : 1.0;
       const nextScale =
@@ -126,6 +160,59 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
       if (glowGroupRef.current) {
         glowGroupRef.current.position.y = meshRef.current.position.y;
         glowGroupRef.current.scale.copy(meshRef.current.scale);
+      }
+    }
+
+    const tintState = typeof window !== 'undefined' ? window.__sentaientTintState : null;
+    if (
+      shouldShowRef?.current &&
+      logoMeshRef.current &&
+      tintState?.active &&
+      tintState.logoTransforms
+    ) {
+      const store = tintState.logoTransforms;
+      const entry =
+        store[name] ||
+        (store[name] = { a: 0, b: 0, c: 0, d: 0, cx: 0, cy: 0, visible: false });
+
+      logoMeshRef.current.updateWorldMatrix(true, false);
+      const mat = logoMeshRef.current.matrixWorld;
+      const rect = canvasRectRef?.current || {
+        left: 0,
+        top: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+      _maskVC.set(0, 0, 0).applyMatrix4(mat).project(camera);
+      _maskVR.set(0.5, 0, 0).applyMatrix4(mat).project(camera);
+      _maskVB.set(0, -0.5, 0).applyMatrix4(mat).project(camera);
+
+      const cx = rect.left + (_maskVC.x + 1) * 0.5 * rect.width;
+      const cy = rect.top + (1 - _maskVC.y) * 0.5 * rect.height;
+      const rx = rect.left + (_maskVR.x + 1) * 0.5 * rect.width;
+      const ry = rect.top + (1 - _maskVR.y) * 0.5 * rect.height;
+      const bx = rect.left + (_maskVB.x + 1) * 0.5 * rect.width;
+      const by = rect.top + (1 - _maskVB.y) * 0.5 * rect.height;
+
+      const a = (rx - cx) * 2;
+      const b = (ry - cy) * 2;
+      const c = (bx - cx) * 2;
+      const d = (by - cy) * 2;
+
+      const isValid =
+        Math.hypot(a, b) >= 0.75 &&
+        Math.hypot(c, d) >= 0.75 &&
+        Number.isFinite(a) &&
+        Number.isFinite(d);
+
+      entry.visible = isValid;
+      if (isValid) {
+        entry.a = a;
+        entry.b = b;
+        entry.c = c;
+        entry.d = d;
+        entry.cx = cx;
+        entry.cy = cy;
       }
     }
   });
@@ -158,7 +245,7 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
       
       return (
         <group scale={1.2 * itemScale}>
-          <LogoMesh url={logoUrl} scaleX={scaleX} scaleY={scaleY} />
+          <LogoMesh url={logoUrl} scaleX={scaleX} scaleY={scaleY} logoMeshRef={logoMeshRef} />
         </group>
       );
     }
@@ -449,7 +536,7 @@ export const getPrimitiveLogo = (name, color, hovered) => {
 export const WORLDS_DATA = [
   { name: 'Sentaient', startP: 0.960, p: 0.979, endP: 0.992, color: '#60A9FF', ringColor: '#FF8800', logoUrl: '/sentaient_logo_final.png', logoScale: [1.692, 0.315], summary: 'Autonomous AI Venture Studio & Multi-Industry Revenue Engines', description: 'The foundational intelligence nexus engineering proprietary autonomous platforms across FinTech, LegalTech, Health & BioTech, Defense, and Enterprise Cloud.', appUrl: '/agent-studio' },
   { name: 'CloveH2O', startP: 0.925, p: 0.939, endP: 0.955, color: '#00D2FF', ringColor: '#FF4081', logoUrl: '/cloveh2o_logo.png', logoScale: [1.584, 1.584], glowMultiplier: 1.265, summary: 'Antioxidant-Rich Clove-Infused Functional Beverage', description: 'Experience the restorative power of pure botanical hydration. Naturally infused with whole organic cloves and bioactive eugenol to supercharge digestive vitality, reduce inflammation, and enhance cellular recovery.', appUrl: 'https://cloveh2o.com' },
-  { name: 'MindWave', startP: 0.02, p: 0.038, endP: 0.06, color: '#FFFFFF', ringColor: '#FF2A6D', logoUrl: '/mindwave-ring-logo.png', logoScale: [1.555, 1.555], coreGlowColor: '#38BDF8', glowMultiplier: 1.265, summary: 'Brainwave Entrainment & Sound Healing Studio', description: 'Harmonize mental states with scientifically engineered binaural frequencies, theta soundscapes, and immersive sensory visualizations.', appUrl: '/mindwave.html' },
+  { name: 'MindWave', startP: 0.02, p: 0.038, endP: 0.06, color: '#FFFFFF', ringColor: '#FF2A6D', logoUrl: '/mindwave-ring-logo.png', logoScale: [1.555, 1.555], coreGlowColor: '#38BDF8', glowMultiplier: 0.62, hoverGlowMultiplier: 0.65, summary: 'Brainwave Entrainment & Sound Healing Studio', description: 'Harmonize mental states with scientifically engineered binaural frequencies, theta soundscapes, and immersive sensory visualizations.', appUrl: '/mindwave.html' },
   { name: 'Icebreaker', startP: 0.10, p: 0.135, endP: 0.16, color: '#A5F3FC', glowColor: '#FF6600', coreGlowColor: '#FFAA33', glowMultiplier: 1.265, ringColor: '#FF6600', logoUrl: '/icebreaker_logo.png', logoScale: [1.0, 1.0], summary: 'Real Content. Real Human Connections.', description: 'Thaw the social ice. Transform superficial online interactions into vibrant, authentic real-world connections and spontaneous events.', appUrl: '/icebreaker' },
   { name: 'Interstellar', startP: 0.16, p: 0.21, endP: 0.22, color: '#00D2FF', glowColor: '#00D2FF', coreGlowColor: '#38BDF8', glowMultiplier: 1.10, ringColor: '#00FFFF', logoUrl: '/interstellar_logo_final.png', logoScale: [1.287, 1.287], summary: 'Galactic Strategy & Space Conquest', description: 'Command deep-space starfleets, conquer uncharted solar systems, extract stellar resources, and build an invincible galactic empire.', appUrl: '/interstellar-game/' },
   { name: 'Elevate', startP: 0.500, p: 0.518, endP: 0.538, color: '#FFFFFF', ringColor: '#FF8000', logoUrl: '/elevate_logo_final.png', logoScale: [1.365, 0.81], glowMultiplier: 0.759, hoverGlowMultiplier: 0.6667, summary: '3D Freeride Snowboard Action with Live Mountain Weather, Snow Conditions & Gear Intelligence', description: 'Drop into high-stakes mountain freeriding with thrilling 3D snowboarding action, paired with a complete mountain companion that delivers real-time weather, live snowpack conditions, avalanche safety radar, and personalized gear optimization.' },
@@ -471,15 +558,21 @@ export default function MiniWorldsHub({ visible = true }) {
   const [hoveredWorld, setHoveredWorld] = useState(null);
   const hoverTimeoutRef = useRef(null);
   const initialPrefs = useMemo(() => loadUserPreferences(), []);
-  const ringDirRef = useRef(initialPrefs.ringRotationDirection || 'cw');
+  const normalizeRingDir = (val) => (val === 'ccw' || val === 'paused' ? val : 'cw');
+  const ringDirRef = useRef(normalizeRingDir(initialPrefs.ringRotationDirection));
   const reducedMotionRef = useRef(Boolean(initialPrefs.reducedMotion));
   const spinPhaseRef = useRef(0);
-  const angularVelRef = useRef((ringDirRef.current === 'ccw' ? -1 : 1) * RING_BASE_SPIN_SPEED);
+  const angularVelRef = useRef(
+    ringDirRef.current === 'paused'
+      ? 0
+      : (ringDirRef.current === 'ccw' ? -1 : 1) * RING_BASE_SPIN_SPEED
+  );
+  const lastRingMaskKeyRef = useRef('');
 
   useEffect(() => {
     const syncPrefs = (nextPrefs) => {
       const prefs = nextPrefs || loadUserPreferences();
-      ringDirRef.current = prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw';
+      ringDirRef.current = normalizeRingDir(prefs.ringRotationDirection);
       reducedMotionRef.current = Boolean(prefs.reducedMotion);
     };
     const onPrefsChanged = (ev) => syncPrefs(ev?.detail);
@@ -504,8 +597,14 @@ export default function MiniWorldsHub({ visible = true }) {
     }, 600);
   };
   
-  const { size } = useThree();
+  const { size, gl } = useThree();
   const worlds = useMemo(() => WORLDS_DATA.filter(w => w.name !== 'Sentaient'), []);
+  const ringLogos = useMemo(
+    () => worlds.filter((w) => w.logoUrl).map((w) => ({ name: w.name, logoUrl: w.logoUrl })),
+    [worlds]
+  );
+  const shouldShowRef = useRef(visible);
+  const canvasRectRef = useRef({ left: 0, top: 0, width: size.width || 1280, height: size.height || 900 });
 
   // Canonical Hub camera frustum viewport at Z = -500 (home camera at Z = 10, FOV = 75)
   // Computing directly from screen aspect and canonical distance guarantees rock-solid stability
@@ -530,6 +629,38 @@ export default function MiniWorldsHub({ visible = true }) {
   // Center ring vertically in safe zone between header and bottom launcher
   const hubCenterY = (safePadBottom - safePadTop) / 2;
 
+  const ringBandWidth = 50 * itemScale;
+  const ringInnerR = Math.max(10, dynamicRadius - ringBandWidth);
+  const ringOuterR = dynamicRadius + ringBandWidth;
+
+  const publishRingMask = (isMaskVisible) => {
+    if (typeof window === 'undefined') return;
+    const key = isMaskVisible ? `1:${ringLogos.length}` : '0';
+    if (lastRingMaskKeyRef.current === key) return;
+    lastRingMaskKeyRef.current = key;
+    const detail = isMaskVisible
+      ? { visible: true, logos: ringLogos }
+      : { visible: false, logos: [] };
+    window.__sentaientRingMask = detail;
+    window.dispatchEvent(new CustomEvent('sentaient:ring-mask-change', { detail }));
+  };
+
+  useEffect(() => {
+    shouldShowRef.current = visible;
+    publishRingMask(visible);
+  }, [visible, ringLogos]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window === 'undefined') return;
+      shouldShowRef.current = false;
+      lastRingMaskKeyRef.current = '0';
+      const detail = { visible: false, logos: [] };
+      window.__sentaientRingMask = detail;
+      window.dispatchEvent(new CustomEvent('sentaient:ring-mask-change', { detail }));
+    };
+  }, []);
+
   // Safe horizontal & vertical bounds in 3D units so popup cards never clip off left/right/top/bottom edges
   const screenW = size.width || 1280;
   const screenH = size.height || 900;
@@ -540,16 +671,53 @@ export default function MiniWorldsHub({ visible = true }) {
   const safeMaxCardY = visibleH * (0.5 - safeTopPx / screenH);
   const safeMinCardY = visibleH * (safeBottomPx / screenH - 0.5);
 
+  useEffect(() => {
+    const syncRect = () => {
+      if (gl?.domElement) {
+        const r = gl.domElement.getBoundingClientRect();
+        canvasRectRef.current = {
+          left: r.left,
+          top: r.top,
+          width: r.width || size.width || window.innerWidth || 1280,
+          height: r.height || size.height || window.innerHeight || 900,
+        };
+      } else {
+        canvasRectRef.current = {
+          left: 0,
+          top: 0,
+          width: size.width || 1280,
+          height: size.height || 900,
+        };
+      }
+    };
+    const onVis = () => {
+      if (!document.hidden) syncRect();
+    };
+    syncRect();
+    window.addEventListener('resize', syncRect);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('resize', syncRect);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [gl, size.width, size.height]);
+
   useFrame((_, delta) => {
     const p = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : (scroll ? scroll.offset : 0);
     const shouldShow = visible && p < 0.025;
+    shouldShowRef.current = shouldShow;
+    publishRingMask(shouldShow);
     if (shouldShow) {
-      const dt = Math.min(delta, 0.05);
-      const dirSign = ringDirRef.current === 'ccw' ? -1 : 1;
-      const baseSpeed = reducedMotionRef.current ? RING_BASE_SPIN_SPEED * 0.35 : RING_BASE_SPIN_SPEED;
-      const targetVel = dirSign * baseSpeed;
-      angularVelRef.current += (targetVel - angularVelRef.current) * Math.min(1, dt * 5.0);
-      spinPhaseRef.current += angularVelRef.current * dt;
+      if (ringDirRef.current === 'paused') {
+        angularVelRef.current = 0;
+      } else {
+        const dt = Math.min(delta, 0.05);
+        const dirSign = ringDirRef.current === 'ccw' ? -1 : 1;
+        const baseSpeed = reducedMotionRef.current ? RING_BASE_SPIN_SPEED * 0.35 : RING_BASE_SPIN_SPEED;
+        const targetVel = dirSign * baseSpeed;
+        angularVelRef.current += (targetVel - angularVelRef.current) * Math.min(1, dt * 5.0);
+        spinPhaseRef.current += angularVelRef.current * dt;
+      }
     }
     if (groupRef.current) {
       groupRef.current.visible = shouldShow;
@@ -572,10 +740,6 @@ export default function MiniWorldsHub({ visible = true }) {
     };
   });
 
-  const ringBandWidth = 50 * itemScale;
-  const ringInnerR = Math.max(10, dynamicRadius - ringBandWidth);
-  const ringOuterR = dynamicRadius + ringBandWidth;
-
   return (
     // Group centered dynamically in available safe vertical space below header
     <group ref={groupRef} position={[0, hubCenterY, -500]}>
@@ -588,6 +752,8 @@ export default function MiniWorldsHub({ visible = true }) {
         itemScale={itemScale}
         appPositions={appPositions}
         hoveredWorld={hoveredWorld}
+        shouldShowRef={shouldShowRef}
+        canvasRectRef={canvasRectRef}
         onClick={() => {
           let targetIdx = window.STATIONS ? window.STATIONS.findIndex(s => s.id === 'sentaient' || s.name.toLowerCase() === 'sentaient') : -1;
           if (targetIdx === -1 && window.STATIONS) {
@@ -711,7 +877,10 @@ export default function MiniWorldsHub({ visible = true }) {
             glowMultiplier={w.glowMultiplier !== undefined ? w.glowMultiplier : 1.0}
             hoverGlowMultiplier={w.hoverGlowMultiplier}
             spinPhaseRef={spinPhaseRef}
+            ringDirRef={ringDirRef}
             phaseOffset={computeLogoWavePhaseOffset(idx, numWorlds)}
+            shouldShowRef={shouldShowRef}
+            canvasRectRef={canvasRectRef}
             onHoverStart={() => handleHoverStart(w.name)}
             onHoverEnd={() => handleHoverEnd(w.name)}
           />

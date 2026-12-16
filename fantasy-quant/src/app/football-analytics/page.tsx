@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import { useLiveComparisonPreferences } from '@/hooks/useLiveComparisonPreferences';
+import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import {
   Activity,
   ArrowUpDown,
@@ -100,6 +103,9 @@ function downloadCsv(filename: string, headers: string[], rows: Array<Array<stri
 }
 
 export default function FootballAnalyticsHubPage() {
+  const comparisonPrefs = useLiveComparisonPreferences();
+  const [liveComparison, setLiveComparison] = useState<LiveModelComparisonPayload | null>(null);
+  const [syncingLive, setSyncingLive] = useState(false);
   const [payload, setPayload] = useState<
     (FootballAnalyticsPayload & { dataSource?: string; historical?: HistoricalAnalyticsBundle }) | null
   >(null);
@@ -139,6 +145,19 @@ export default function FootballAnalyticsHubPage() {
   });
   const [selectedQbId, setSelectedQbId] = useState<string>('qb-burrow');
 
+  const fetchLiveComparison = useCallback(async () => {
+    setSyncingLive(true);
+    try {
+      const res = await fetch('/api/live/model-comparison', { cache: 'no-store' });
+      const json = (await res.json()) as LiveModelComparisonPayload;
+      if (json?.ok) setLiveComparison(json);
+    } catch {
+      // Non-blocking background sync
+    } finally {
+      setSyncingLive(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetch('/api/football-analytics')
       .then((res) => res.json())
@@ -152,7 +171,22 @@ export default function FootballAnalyticsHubPage() {
       })
       .catch((err) => console.error('Failed loading football analytics:', err))
       .finally(() => setLoading(false));
-  }, []);
+    fetchLiveComparison();
+  }, [fetchLiveComparison]);
+
+  useEffect(() => {
+    if (!comparisonPrefs.autoRefreshSec) return;
+    const id = window.setInterval(() => {
+      fetchLiveComparison();
+    }, comparisonPrefs.autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [comparisonPrefs.autoRefreshSec, fetchLiveComparison]);
+
+  const showStatCol = (id: string) => {
+    if (!comparisonPrefs.isColumnVisible('football_stats', id)) return false;
+    if (comparisonPrefs.viewMode === 'model_only' && id.startsWith('live_')) return false;
+    return true;
+  };
 
   const allTeams = useMemo(() => {
     if (!payload) return ['ALL'];
@@ -494,6 +528,17 @@ export default function FootballAnalyticsHubPage() {
               </select>
             </div>
           </div>
+
+          <LiveComparisonToolbar
+            domain="football_stats"
+            prefs={comparisonPrefs}
+            syncedAtIso={liveComparison?.syncedAtIso}
+            liveSourceSummary={liveComparison?.liveSourceSummary}
+            liveGamesCount={liveComparison?.summaryStats.liveGamesCount ?? 0}
+            finalGamesCount={liveComparison?.summaryStats.finalGamesCount ?? 1}
+            syncing={syncingLive}
+            onSyncNow={fetchLiveComparison}
+          />
         </section>
 
         {loading || !payload ? (
@@ -575,22 +620,41 @@ export default function FootballAnalyticsHubPage() {
                         <SortHeader label="Tgt" onClick={() => handleToggleSort(recSort, setRecSort, 'targets')} active={recSort.key === 'targets'} />
                         <SortHeader label="Rec" onClick={() => handleToggleSort(recSort, setRecSort, 'receptions')} active={recSort.key === 'receptions'} />
                         <SortHeader label="Yds" onClick={() => handleToggleSort(recSort, setRecSort, 'receivingYards')} active={recSort.key === 'receivingYards'} />
-                        <SortHeader label="YAC" onClick={() => handleToggleSort(recSort, setRecSort, 'yac')} active={recSort.key === 'yac'} />
-                        <SortHeader label="YAC/Rec" onClick={() => handleToggleSort(recSort, setRecSort, 'yacPerReception')} active={recSort.key === 'yacPerReception'} />
-                        <SortHeader label="xYAC" onClick={() => handleToggleSort(recSort, setRecSort, 'expectedYac')} active={recSort.key === 'expectedYac'} />
-                        <SortHeader label="YACOE" tooltipKey="yac_oe" onClick={() => handleToggleSort(recSort, setRecSort, 'yacOverExpected')} active={recSort.key === 'yacOverExpected'} />
-                        <SortHeader label="YPRR" tooltipKey="yprr" onClick={() => handleToggleSort(recSort, setRecSort, 'yprr')} active={recSort.key === 'yprr'} />
-                        <SortHeader label="aDOT" tooltipKey="adot" onClick={() => handleToggleSort(recSort, setRecSort, 'adot')} active={recSort.key === 'adot'} />
-                        <SortHeader label="RACR" tooltipKey="racr" onClick={() => handleToggleSort(recSort, setRecSort, 'racr')} active={recSort.key === 'racr'} />
-                        <SortHeader label="MTF" onClick={() => handleToggleSort(recSort, setRecSort, 'missedTacklesForced')} active={recSort.key === 'missedTacklesForced'} />
-                        <SortHeader label="Sep" tooltipKey="separation_catch" onClick={() => handleToggleSort(recSort, setRecSort, 'avgSeparationYds')} active={recSort.key === 'avgSeparationYds'} />
-                        <SortHeader label="EPA/Tgt" tooltipKey="epa" onClick={() => handleToggleSort(recSort, setRecSort, 'epaPerTarget')} active={recSort.key === 'epaPerTarget'} />
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YPRR</th>
+                        {showStatCol('actual_season') && (
+                          <>
+                            <SortHeader label="YAC" onClick={() => handleToggleSort(recSort, setRecSort, 'yac')} active={recSort.key === 'yac'} />
+                            <SortHeader label="YAC/Rec" onClick={() => handleToggleSort(recSort, setRecSort, 'yacPerReception')} active={recSort.key === 'yacPerReception'} />
+                          </>
+                        )}
+                        {showStatCol('model_expected') && (
+                          <SortHeader label="xYAC" onClick={() => handleToggleSort(recSort, setRecSort, 'expectedYac')} active={recSort.key === 'expectedYac'} />
+                        )}
+                        {showStatCol('delta_over_expected') && (
+                          <SortHeader label="YACOE" tooltipKey="yac_oe" onClick={() => handleToggleSort(recSort, setRecSort, 'yacOverExpected')} active={recSort.key === 'yacOverExpected'} />
+                        )}
+                        {showStatCol('efficiency_rate') && (
+                          <>
+                            <SortHeader label="YPRR" tooltipKey="yprr" onClick={() => handleToggleSort(recSort, setRecSort, 'yprr')} active={recSort.key === 'yprr'} />
+                            <SortHeader label="aDOT" tooltipKey="adot" onClick={() => handleToggleSort(recSort, setRecSort, 'adot')} active={recSort.key === 'adot'} />
+                            <SortHeader label="RACR" tooltipKey="racr" onClick={() => handleToggleSort(recSort, setRecSort, 'racr')} active={recSort.key === 'racr'} />
+                            <SortHeader label="MTF" onClick={() => handleToggleSort(recSort, setRecSort, 'missedTacklesForced')} active={recSort.key === 'missedTacklesForced'} />
+                            <SortHeader label="Sep" tooltipKey="separation_catch" onClick={() => handleToggleSort(recSort, setRecSort, 'avgSeparationYds')} active={recSort.key === 'avgSeparationYds'} />
+                            <SortHeader label="EPA/Tgt" tooltipKey="epa" onClick={() => handleToggleSort(recSort, setRecSort, 'epaPerTarget')} active={recSort.key === 'epaPerTarget'} />
+                          </>
+                        )}
+                        {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
+                        {showStatCol('live_week14_pace') && <th className="pb-3 px-2.5 text-right text-[10px] text-purple-300 uppercase whitespace-nowrap">Wk 14 Pace vs Model</th>}
+                        {showStatCol('live_clock_status') && <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase whitespace-nowrap">Clock</th>}
+                        {showStatCol('trend_sparkline') && <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YPRR</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredReceiving.map((r) => {
                         const hist = payload.historical?.profilesById?.[r.playerId];
+                        const liveP = liveComparison?.playersByKey?.[r.name.toLowerCase()];
+                        const fantComp = Object.values(liveComparison?.fantasyComparisons || {}).find(
+                          (f) => f.playerName.toLowerCase() === r.name.toLowerCase()
+                        );
                         return (
                         <tr
                           key={r.playerId}
@@ -604,22 +668,55 @@ export default function FootballAnalyticsHubPage() {
                           <td className="py-3 px-2.5 text-right text-slate-300">{r.targets}</td>
                           <td className="py-3 px-2.5 text-right text-slate-300">{r.receptions}</td>
                           <td className="py-3 px-2.5 text-right text-white font-bold">{r.receivingYards}</td>
-                          <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{r.yac}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.yacPerReception.toFixed(1)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-400">{r.expectedYac}</td>
-                          <td className="py-3 px-2.5 text-right font-bold text-emerald-400">+{r.yacOverExpected}</td>
-                          <td className="py-3 px-2.5 text-right text-amber-300 font-bold">{r.yprr.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.adot.toFixed(1)}</td>
-                          <td className="py-3 px-2.5 text-right text-purple-300">{r.racr.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.missedTacklesForced}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.avgSeparationYds.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerTarget.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right">
-                            <HistoricalSparkline
-                              values={hist ? hist.weekly.map((w) => w.metrics.yprr) : []}
-                              slope={hist?.slopePrimary}
-                            />
-                          </td>
+                          {showStatCol('actual_season') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{r.yac}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{r.yacPerReception.toFixed(1)}</td>
+                            </>
+                          )}
+                          {showStatCol('model_expected') && (
+                            <td className="py-3 px-2.5 text-right text-slate-400">{r.expectedYac}</td>
+                          )}
+                          {showStatCol('delta_over_expected') && (
+                            <td className="py-3 px-2.5 text-right font-bold text-emerald-400">+{r.yacOverExpected}</td>
+                          )}
+                          {showStatCol('efficiency_rate') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-amber-300 font-bold">{r.yprr.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{r.adot.toFixed(1)}</td>
+                              <td className="py-3 px-2.5 text-right text-purple-300">{r.racr.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{r.missedTacklesForced}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{r.avgSeparationYds.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerTarget.toFixed(2)}</td>
+                            </>
+                          )}
+                          {showStatCol('live_week14_actual') && (
+                            <td className="py-3 px-2.5 text-right text-emerald-300 font-bold whitespace-nowrap">
+                              {liveP ? `${liveP.fantasyActual.ppr.toFixed(1)} PPR (${liveP.statLine.recYds}y)` : '—'}
+                            </td>
+                          )}
+                          {showStatCol('live_week14_pace') && (
+                            <td className="py-3 px-2.5 text-right text-purple-300 whitespace-nowrap">
+                              {fantComp && fantComp.clockState !== 'PRE_GAME'
+                                ? `${fantComp.pacePpr.toFixed(1)} vs ${fantComp.modelPpr.toFixed(1)} (${fantComp.pacePprDeltaVsModel >= 0 ? '+' : ''}${fantComp.pacePprDeltaVsModel})`
+                                : fantComp
+                                  ? `Mod ${fantComp.modelPpr.toFixed(1)}`
+                                  : '—'}
+                            </td>
+                          )}
+                          {showStatCol('live_clock_status') && (
+                            <td className="py-3 px-2.5 text-center text-[10px] text-slate-400 whitespace-nowrap">
+                              {fantComp?.clockLabel || 'Pre-Kick'}
+                            </td>
+                          )}
+                          {showStatCol('trend_sparkline') && (
+                            <td className="py-3 px-2.5 text-right">
+                              <HistoricalSparkline
+                                values={hist ? hist.weekly.map((w) => w.metrics.yprr) : []}
+                                slope={hist?.slopePrimary}
+                              />
+                            </td>
+                          )}
                         </tr>
                         );
                       })}
@@ -695,22 +792,41 @@ export default function FootballAnalyticsHubPage() {
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Runner</th>
                         <SortHeader label="Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'carries')} active={rushSort.key === 'carries'} />
                         <SortHeader label="Yds" onClick={() => handleToggleSort(rushSort, setRushSort, 'rushingYards')} active={rushSort.key === 'rushingYards'} />
-                        <SortHeader label="YBC/Att" tooltipKey="ybc_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ybcPerAtt')} active={rushSort.key === 'ybcPerAtt'} />
-                        <SortHeader label="YACo/Att" tooltipKey="yaco_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'yacoPerAtt')} active={rushSort.key === 'yacoPerAtt'} />
-                        <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase">OL / RB Split</th>
-                        <SortHeader label="RYOE" tooltipKey="ryoe" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoe')} active={rushSort.key === 'ryoe'} />
-                        <SortHeader label="RYOE/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoePerAtt')} active={rushSort.key === 'ryoePerAtt'} />
-                        <SortHeader label="MTF/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'missedTacklesForcedPerAtt')} active={rushSort.key === 'missedTacklesForcedPerAtt'} />
-                        <SortHeader label="Expl%" onClick={() => handleToggleSort(rushSort, setRushSort, 'explosiveRunRatePct')} active={rushSort.key === 'explosiveRunRatePct'} />
-                        <SortHeader label="Stuff%" onClick={() => handleToggleSort(rushSort, setRushSort, 'stuffRatePct')} active={rushSort.key === 'stuffRatePct'} />
-                        <SortHeader label="8+Box%" onClick={() => handleToggleSort(rushSort, setRushSort, 'loadedBoxRatePct')} active={rushSort.key === 'loadedBoxRatePct'} />
-                        <SortHeader label="EPA/Rush" tooltipKey="epa" onClick={() => handleToggleSort(rushSort, setRushSort, 'epaPerRush')} active={rushSort.key === 'epaPerRush'} />
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YACo</th>
+                        {showStatCol('actual_season') && (
+                          <>
+                            <SortHeader label="YBC/Att" tooltipKey="ybc_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ybcPerAtt')} active={rushSort.key === 'ybcPerAtt'} />
+                            <SortHeader label="YACo/Att" tooltipKey="yaco_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'yacoPerAtt')} active={rushSort.key === 'yacoPerAtt'} />
+                            <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase">OL / RB Split</th>
+                          </>
+                        )}
+                        {showStatCol('delta_over_expected') && (
+                          <>
+                            <SortHeader label="RYOE" tooltipKey="ryoe" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoe')} active={rushSort.key === 'ryoe'} />
+                            <SortHeader label="RYOE/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoePerAtt')} active={rushSort.key === 'ryoePerAtt'} />
+                          </>
+                        )}
+                        {showStatCol('efficiency_rate') && (
+                          <>
+                            <SortHeader label="MTF/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'missedTacklesForcedPerAtt')} active={rushSort.key === 'missedTacklesForcedPerAtt'} />
+                            <SortHeader label="Expl%" onClick={() => handleToggleSort(rushSort, setRushSort, 'explosiveRunRatePct')} active={rushSort.key === 'explosiveRunRatePct'} />
+                            <SortHeader label="Stuff%" onClick={() => handleToggleSort(rushSort, setRushSort, 'stuffRatePct')} active={rushSort.key === 'stuffRatePct'} />
+                            <SortHeader label="8+Box%" onClick={() => handleToggleSort(rushSort, setRushSort, 'loadedBoxRatePct')} active={rushSort.key === 'loadedBoxRatePct'} />
+                            <SortHeader label="EPA/Rush" tooltipKey="epa" onClick={() => handleToggleSort(rushSort, setRushSort, 'epaPerRush')} active={rushSort.key === 'epaPerRush'} />
+                          </>
+                        )}
+                        {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
+                        {showStatCol('live_week14_pace') && <th className="pb-3 px-2.5 text-right text-[10px] text-purple-300 uppercase whitespace-nowrap">Wk 14 Pace vs Model</th>}
+                        {showStatCol('live_clock_status') && <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase whitespace-nowrap">Clock</th>}
+                        {showStatCol('trend_sparkline') && <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YACo</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredRushing.map((r) => {
                         const hist = payload.historical?.profilesById?.[r.playerId];
+                        const liveP = liveComparison?.playersByKey?.[r.name.toLowerCase()];
+                        const fantComp = Object.values(liveComparison?.fantasyComparisons || {}).find(
+                          (f) => f.playerName.toLowerCase() === r.name.toLowerCase()
+                        );
                         return (
                         <tr
                           key={r.playerId}
@@ -723,31 +839,64 @@ export default function FootballAnalyticsHubPage() {
                           </td>
                           <td className="py-3 px-2.5 text-right text-slate-300">{r.carries}</td>
                           <td className="py-3 px-2.5 text-right text-white font-bold">{r.rushingYards}</td>
-                          <td className="py-3 px-2.5 text-right text-sky-400 font-bold">{r.ybcPerAtt.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-amber-400 font-bold">{r.yacoPerAtt.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 min-w-[120px]">
-                            <div className="flex h-2 w-full rounded-full overflow-hidden bg-slate-800">
-                              <div className="bg-sky-500" style={{ width: `${r.olCreationSharePct}%` }} />
-                              <div className="bg-amber-500" style={{ width: `${r.rbCreationSharePct}%` }} />
-                            </div>
-                            <div className="flex justify-between text-[9px] text-slate-400 mt-1">
-                              <span>{r.olCreationSharePct}% OL</span>
-                              <span>{r.rbCreationSharePct}% RB</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{r.ryoe}</td>
-                          <td className="py-3 px-2.5 text-right text-emerald-300">+{r.ryoePerAtt.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">{r.missedTacklesForcedPerAtt.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.explosiveRunRatePct}%</td>
-                          <td className="py-3 px-2.5 text-right text-rose-300">{r.stuffRatePct}%</td>
-                          <td className="py-3 px-2.5 text-right text-slate-400">{r.loadedBoxRatePct}%</td>
-                          <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerRush.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right">
-                            <HistoricalSparkline
-                              values={hist ? hist.weekly.map((w) => w.metrics.yacoPerAtt) : []}
-                              slope={hist?.slopePrimary}
-                            />
-                          </td>
+                          {showStatCol('actual_season') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-sky-400 font-bold">{r.ybcPerAtt.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-amber-400 font-bold">{r.yacoPerAtt.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 min-w-[120px]">
+                                <div className="flex h-2 w-full rounded-full overflow-hidden bg-slate-800">
+                                  <div className="bg-sky-500" style={{ width: `${r.olCreationSharePct}%` }} />
+                                  <div className="bg-amber-500" style={{ width: `${r.rbCreationSharePct}%` }} />
+                                </div>
+                                <div className="flex justify-between text-[9px] text-slate-400 mt-1">
+                                  <span>{r.olCreationSharePct}% OL</span>
+                                  <span>{r.rbCreationSharePct}% RB</span>
+                                </div>
+                              </td>
+                            </>
+                          )}
+                          {showStatCol('delta_over_expected') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{r.ryoe}</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.ryoePerAtt.toFixed(2)}</td>
+                            </>
+                          )}
+                          {showStatCol('efficiency_rate') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-slate-200">{r.missedTacklesForcedPerAtt.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{r.explosiveRunRatePct}%</td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">{r.stuffRatePct}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-400">{r.loadedBoxRatePct}%</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerRush.toFixed(2)}</td>
+                            </>
+                          )}
+                          {showStatCol('live_week14_actual') && (
+                            <td className="py-3 px-2.5 text-right text-emerald-300 font-bold whitespace-nowrap">
+                              {liveP ? `${liveP.fantasyActual.ppr.toFixed(1)} PPR (${liveP.statLine.rushYds}ru)` : '—'}
+                            </td>
+                          )}
+                          {showStatCol('live_week14_pace') && (
+                            <td className="py-3 px-2.5 text-right text-purple-300 whitespace-nowrap">
+                              {fantComp && fantComp.clockState !== 'PRE_GAME'
+                                ? `${fantComp.pacePpr.toFixed(1)} vs ${fantComp.modelPpr.toFixed(1)} (${fantComp.pacePprDeltaVsModel >= 0 ? '+' : ''}${fantComp.pacePprDeltaVsModel})`
+                                : fantComp
+                                  ? `Mod ${fantComp.modelPpr.toFixed(1)}`
+                                  : '—'}
+                            </td>
+                          )}
+                          {showStatCol('live_clock_status') && (
+                            <td className="py-3 px-2.5 text-center text-[10px] text-slate-400 whitespace-nowrap">
+                              {fantComp?.clockLabel || 'Pre-Kick'}
+                            </td>
+                          )}
+                          {showStatCol('trend_sparkline') && (
+                            <td className="py-3 px-2.5 text-right">
+                              <HistoricalSparkline
+                                values={hist ? hist.weekly.map((w) => w.metrics.yacoPerAtt) : []}
+                                slope={hist?.slopePrimary}
+                              />
+                            </td>
+                          )}
                         </tr>
                         );
                       })}
@@ -822,22 +971,45 @@ export default function FootballAnalyticsHubPage() {
                     <thead>
                       <tr className="border-b border-slate-800">
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Team &amp; Five</th>
-                        <SortHeader label="Avg YBC" tooltipKey="ybc_att" onClick={() => handleToggleSort(olSort, setOlSort, 'avgYardsBeforeContact')} active={olSort.key === 'avgYardsBeforeContact'} />
-                        <SortHeader label="ALY" tooltipKey="aly" onClick={() => handleToggleSort(olSort, setOlSort, 'adjustedLineYards')} active={olSort.key === 'adjustedLineYards'} />
-                        <SortHeader label="RBWR%" tooltipKey="rbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'runBlockWinRatePct')} active={olSort.key === 'runBlockWinRatePct'} />
-                        <SortHeader label="PBWR%" tooltipKey="pbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'passBlockWinRatePct')} active={olSort.key === 'passBlockWinRatePct'} />
-                        <SortHeader label="Press%" onClick={() => handleToggleSort(olSort, setOlSort, 'pressureRateAllowedPct')} active={olSort.key === 'pressureRateAllowedPct'} />
-                        <SortHeader label="<2.5s%" onClick={() => handleToggleSort(olSort, setOlSort, 'quickPressureAllowedPct')} active={olSort.key === 'quickPressureAllowedPct'} />
-                        <SortHeader label="TTP(s)" onClick={() => handleToggleSort(olSort, setOlSort, 'avgTimeToPressureSec')} active={olSort.key === 'avgTimeToPressureSec'} />
-                        <SortHeader label="Stuff%" onClick={() => handleToggleSort(olSort, setOlSort, 'stuffedRunRatePct')} active={olSort.key === 'stuffedRunRatePct'} />
-                        <SortHeader label="2ndLvl" onClick={() => handleToggleSort(olSort, setOlSort, 'secondLevelYardsPerAtt')} active={olSort.key === 'secondLevelYardsPerAtt'} />
+                        {showStatCol('actual_season') && (
+                          <>
+                            <SortHeader label="Avg YBC" tooltipKey="ybc_att" onClick={() => handleToggleSort(olSort, setOlSort, 'avgYardsBeforeContact')} active={olSort.key === 'avgYardsBeforeContact'} />
+                            <SortHeader label="ALY" tooltipKey="aly" onClick={() => handleToggleSort(olSort, setOlSort, 'adjustedLineYards')} active={olSort.key === 'adjustedLineYards'} />
+                          </>
+                        )}
+                        {showStatCol('efficiency_rate') && (
+                          <>
+                            <SortHeader label="RBWR%" tooltipKey="rbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'runBlockWinRatePct')} active={olSort.key === 'runBlockWinRatePct'} />
+                            <SortHeader label="PBWR%" tooltipKey="pbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'passBlockWinRatePct')} active={olSort.key === 'passBlockWinRatePct'} />
+                            <SortHeader label="Press%" onClick={() => handleToggleSort(olSort, setOlSort, 'pressureRateAllowedPct')} active={olSort.key === 'pressureRateAllowedPct'} />
+                            <SortHeader label="<2.5s%" onClick={() => handleToggleSort(olSort, setOlSort, 'quickPressureAllowedPct')} active={olSort.key === 'quickPressureAllowedPct'} />
+                            <SortHeader label="TTP(s)" onClick={() => handleToggleSort(olSort, setOlSort, 'avgTimeToPressureSec')} active={olSort.key === 'avgTimeToPressureSec'} />
+                            <SortHeader label="Stuff%" onClick={() => handleToggleSort(olSort, setOlSort, 'stuffedRunRatePct')} active={olSort.key === 'stuffedRunRatePct'} />
+                            <SortHeader label="2ndLvl" onClick={() => handleToggleSort(olSort, setOlSort, 'secondLevelYardsPerAtt')} active={olSort.key === 'secondLevelYardsPerAtt'} />
+                          </>
+                        )}
                         <SortHeader label="OL Grade" onClick={() => handleToggleSort(olSort, setOlSort, 'overallOlGrade')} active={olSort.key === 'overallOlGrade'} />
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YBC</th>
+                        {showStatCol('live_week14_pace') && <th className="pb-3 px-2.5 text-right text-[10px] text-purple-300 uppercase whitespace-nowrap">Wk 14 Team Pace</th>}
+                        {showStatCol('live_clock_status') && <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase whitespace-nowrap">Wk 14 Game</th>}
+                        {showStatCol('trend_sparkline') && <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YBC</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredOline.map((o) => {
                         const hist = payload.historical?.profilesById?.[`ol-${o.team}`];
+                        const teamGame = Object.values(liveComparison?.gamesById || {}).find(
+                          (g) => g.awayTeam === o.team || g.homeTeam === o.team
+                        );
+                        const teamLiveScore = teamGame
+                          ? teamGame.homeTeam === o.team
+                            ? teamGame.liveHomeScore
+                            : teamGame.liveAwayScore
+                          : null;
+                        const teamPaceScore = teamGame
+                          ? teamGame.homeTeam === o.team
+                            ? teamGame.paceHomeScore
+                            : teamGame.paceAwayScore
+                          : null;
                         return (
                         <tr
                           key={o.team}
@@ -851,22 +1023,42 @@ export default function FootballAnalyticsHubPage() {
                             </div>
                             <div className="text-[10px] text-slate-400 mt-0.5">Weakness: {o.weakestLinkPosition}</div>
                           </td>
-                          <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">{o.avgYardsBeforeContact.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{o.adjustedLineYards.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">{o.runBlockWinRatePct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">{o.passBlockWinRatePct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-amber-300">{o.pressureRateAllowedPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-rose-300">{o.quickPressureAllowedPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{o.avgTimeToPressureSec.toFixed(2)}s</td>
-                          <td className="py-3 px-2.5 text-right text-rose-300">{o.stuffedRunRatePct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{o.secondLevelYardsPerAtt.toFixed(2)}</td>
+                          {showStatCol('actual_season') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">{o.avgYardsBeforeContact.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{o.adjustedLineYards.toFixed(2)}</td>
+                            </>
+                          )}
+                          {showStatCol('efficiency_rate') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-slate-200">{o.runBlockWinRatePct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">{o.passBlockWinRatePct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-amber-300">{o.pressureRateAllowedPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">{o.quickPressureAllowedPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{o.avgTimeToPressureSec.toFixed(2)}s</td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">{o.stuffedRunRatePct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{o.secondLevelYardsPerAtt.toFixed(2)}</td>
+                            </>
+                          )}
                           <td className="py-3 px-2.5 text-right font-bold text-white">{o.overallOlGrade.toFixed(1)}</td>
-                          <td className="py-3 px-2.5 text-right">
-                            <HistoricalSparkline
-                              values={hist ? hist.weekly.map((w) => w.metrics.avgYardsBeforeContact) : []}
-                              slope={hist?.slopePrimary}
-                            />
-                          </td>
+                          {showStatCol('live_week14_pace') && (
+                            <td className="py-3 px-2.5 text-right text-purple-300 whitespace-nowrap">
+                              {teamGame ? `${teamLiveScore} live · ${teamPaceScore} pace` : 'BYE'}
+                            </td>
+                          )}
+                          {showStatCol('live_clock_status') && (
+                            <td className="py-3 px-2.5 text-center text-[10px] text-slate-400 whitespace-nowrap">
+                              {teamGame ? `${teamGame.awayTeam}@${teamGame.homeTeam} (${teamGame.clockLabel})` : 'BYE'}
+                            </td>
+                          )}
+                          {showStatCol('trend_sparkline') && (
+                            <td className="py-3 px-2.5 text-right">
+                              <HistoricalSparkline
+                                values={hist ? hist.weekly.map((w) => w.metrics.avgYardsBeforeContact) : []}
+                                slope={hist?.slopePrimary}
+                              />
+                            </td>
+                          )}
                         </tr>
                         );
                       })}
@@ -1040,22 +1232,39 @@ export default function FootballAnalyticsHubPage() {
                       <tr className="border-b border-slate-800">
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Quarterback</th>
                         <SortHeader label="Att" onClick={() => handleToggleSort(qbSort, setQbSort, 'attempts')} active={qbSort.key === 'attempts'} />
-                        <SortHeader label="Comp%" onClick={() => handleToggleSort(qbSort, setQbSort, 'completionPct')} active={qbSort.key === 'completionPct'} />
-                        <SortHeader label="CPOE" tooltipKey="cpoe" onClick={() => handleToggleSort(qbSort, setQbSort, 'cpoe')} active={qbSort.key === 'cpoe'} />
-                        <SortHeader label="On-Tgt%" tooltipKey="on_target_pct" onClick={() => handleToggleSort(qbSort, setQbSort, 'onTargetPct')} active={qbSort.key === 'onTargetPct'} />
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">WR Comp / CPOE</th>
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">TE Comp / CPOE</th>
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">RB Comp / CPOE</th>
-                        <SortHeader label="Clean%" onClick={() => handleToggleSort(qbSort, setQbSort, 'cleanPocketCompPct')} active={qbSort.key === 'cleanPocketCompPct'} />
-                        <SortHeader label="Press%" onClick={() => handleToggleSort(qbSort, setQbSort, 'underPressureCompPct')} active={qbSort.key === 'underPressureCompPct'} />
-                        <SortHeader label="Deep%" onClick={() => handleToggleSort(qbSort, setQbSort, 'deepBallCompPct')} active={qbSort.key === 'deepBallCompPct'} />
-                        <SortHeader label="EPA/DB" tooltipKey="epa" onClick={() => handleToggleSort(qbSort, setQbSort, 'epaPerDropback')} active={qbSort.key === 'epaPerDropback'} />
-                        <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk CPOE</th>
+                        {showStatCol('model_expected') && (
+                          <SortHeader label="xComp%" onClick={() => handleToggleSort(qbSort, setQbSort, 'expectedCompletionPct')} active={qbSort.key === 'expectedCompletionPct'} />
+                        )}
+                        {showStatCol('actual_season') && (
+                          <SortHeader label="Comp%" onClick={() => handleToggleSort(qbSort, setQbSort, 'completionPct')} active={qbSort.key === 'completionPct'} />
+                        )}
+                        {showStatCol('delta_over_expected') && (
+                          <SortHeader label="CPOE" tooltipKey="cpoe" onClick={() => handleToggleSort(qbSort, setQbSort, 'cpoe')} active={qbSort.key === 'cpoe'} />
+                        )}
+                        {showStatCol('efficiency_rate') && (
+                          <>
+                            <SortHeader label="On-Tgt%" tooltipKey="on_target_pct" onClick={() => handleToggleSort(qbSort, setQbSort, 'onTargetPct')} active={qbSort.key === 'onTargetPct'} />
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">WR Comp / CPOE</th>
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">TE Comp / CPOE</th>
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">RB Comp / CPOE</th>
+                            <SortHeader label="Clean%" onClick={() => handleToggleSort(qbSort, setQbSort, 'cleanPocketCompPct')} active={qbSort.key === 'cleanPocketCompPct'} />
+                            <SortHeader label="Press%" onClick={() => handleToggleSort(qbSort, setQbSort, 'underPressureCompPct')} active={qbSort.key === 'underPressureCompPct'} />
+                            <SortHeader label="Deep%" onClick={() => handleToggleSort(qbSort, setQbSort, 'deepBallCompPct')} active={qbSort.key === 'deepBallCompPct'} />
+                            <SortHeader label="EPA/DB" tooltipKey="epa" onClick={() => handleToggleSort(qbSort, setQbSort, 'epaPerDropback')} active={qbSort.key === 'epaPerDropback'} />
+                          </>
+                        )}
+                        {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
+                        {showStatCol('live_week14_pace') && <th className="pb-3 px-2.5 text-right text-[10px] text-purple-300 uppercase whitespace-nowrap">Wk 14 Pace vs Model</th>}
+                        {showStatCol('trend_sparkline') && <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk CPOE</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredQb.map((q) => {
                         const hist = payload.historical?.profilesById?.[q.playerId];
+                        const liveP = liveComparison?.playersByKey?.[q.name.toLowerCase()];
+                        const fantComp = Object.values(liveComparison?.fantasyComparisons || {}).find(
+                          (f) => f.playerName.toLowerCase() === q.name.toLowerCase()
+                        );
                         return (
                         <tr
                           key={q.playerId}
@@ -1072,31 +1281,58 @@ export default function FootballAnalyticsHubPage() {
                             <div className="text-[10px] text-slate-400">{q.team} · TTT {q.timeToThrowSec}s · BadThrow {q.badThrowPct}%</div>
                           </td>
                           <td className="py-3 px-2.5 text-right text-slate-300">{q.attempts}</td>
-                          <td className="py-3 px-2.5 text-right text-white font-bold">{q.completionPct.toFixed(1)}%</td>
-                          <td className={`py-3 px-2.5 text-right font-bold ${DELTA_COLOR(q.cpoe)}`}>{FORMAT_SIGNED(q.cpoe, '%')}</td>
-                          <td className="py-3 px-2.5 text-right text-emerald-300">{q.onTargetPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">
-                            {q.byTargetGroup.WR.completionPct.toFixed(1)}%{' '}
-                            <span className={DELTA_COLOR(q.byTargetGroup.WR.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.WR.cpoe)})</span>
-                          </td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">
-                            {q.byTargetGroup.TE.completionPct.toFixed(1)}%{' '}
-                            <span className={DELTA_COLOR(q.byTargetGroup.TE.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.TE.cpoe)})</span>
-                          </td>
-                          <td className="py-3 px-2.5 text-right text-slate-200">
-                            {q.byTargetGroup.RB.completionPct.toFixed(1)}%{' '}
-                            <span className={DELTA_COLOR(q.byTargetGroup.RB.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.RB.cpoe)})</span>
-                          </td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{q.cleanPocketCompPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-amber-300">{q.underPressureCompPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-cyan-300">{q.deepBallCompPct.toFixed(1)}%</td>
-                          <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{q.epaPerDropback.toFixed(2)}</td>
-                          <td className="py-3 px-2.5 text-right">
+                          {showStatCol('model_expected') && (
+                            <td className="py-3 px-2.5 text-right text-slate-400">{q.expectedCompletionPct.toFixed(1)}%</td>
+                          )}
+                          {showStatCol('actual_season') && (
+                            <td className="py-3 px-2.5 text-right text-white font-bold">{q.completionPct.toFixed(1)}%</td>
+                          )}
+                          {showStatCol('delta_over_expected') && (
+                            <td className={`py-3 px-2.5 text-right font-bold ${DELTA_COLOR(q.cpoe)}`}>{FORMAT_SIGNED(q.cpoe, '%')}</td>
+                          )}
+                          {showStatCol('efficiency_rate') && (
+                            <>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">{q.onTargetPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                {q.byTargetGroup.WR.completionPct.toFixed(1)}%{' '}
+                                <span className={DELTA_COLOR(q.byTargetGroup.WR.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.WR.cpoe)})</span>
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                {q.byTargetGroup.TE.completionPct.toFixed(1)}%{' '}
+                                <span className={DELTA_COLOR(q.byTargetGroup.TE.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.TE.cpoe)})</span>
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                {q.byTargetGroup.RB.completionPct.toFixed(1)}%{' '}
+                                <span className={DELTA_COLOR(q.byTargetGroup.RB.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.RB.cpoe)})</span>
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">{q.cleanPocketCompPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-amber-300">{q.underPressureCompPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-cyan-300">{q.deepBallCompPct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{q.epaPerDropback.toFixed(2)}</td>
+                            </>
+                          )}
+                          {showStatCol('live_week14_actual') && (
+                            <td className="py-3 px-2.5 text-right text-emerald-300 font-bold whitespace-nowrap">
+                              {liveP ? `${liveP.fantasyActual.ppr.toFixed(1)} PPR (${liveP.statLine.passYds}p)` : '—'}
+                            </td>
+                          )}
+                          {showStatCol('live_week14_pace') && (
+                            <td className="py-3 px-2.5 text-right text-purple-300 whitespace-nowrap">
+                              {fantComp && fantComp.clockState !== 'PRE_GAME'
+                                ? `${fantComp.pacePpr.toFixed(1)} vs ${fantComp.modelPpr.toFixed(1)} (${fantComp.pacePprDeltaVsModel >= 0 ? '+' : ''}${fantComp.pacePprDeltaVsModel})`
+                                : fantComp
+                                  ? `Mod ${fantComp.modelPpr.toFixed(1)}`
+                                  : '—'}
+                            </td>
+                          )}
+                          {showStatCol('trend_sparkline') && (
+                            <td className="py-3 px-2.5 text-right">
                             <HistoricalSparkline
                               values={hist ? hist.weekly.map((w) => w.metrics.cpoe) : []}
                               slope={hist?.slopePrimary}
                             />
-                          </td>
+                            </td>
+                          )}
                         </tr>
                         );
                       })}

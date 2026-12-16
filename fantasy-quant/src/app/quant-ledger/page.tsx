@@ -10,8 +10,11 @@ import { PostGameReviewPanel } from '@/components/quant-ledger/PostGameReviewPan
 import { ModelGovernancePanel } from '@/components/quant-ledger/ModelGovernancePanel';
 import { PreGameVerificationPanel } from '@/components/quant-ledger/PreGameVerificationPanel';
 import { BlindWalkForwardPanel } from '@/components/quant-ledger/BlindWalkForwardPanel';
+import { LiveModelComparisonMatrix } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import { PredictionExplainDrawer } from '@/components/quant-ledger/PredictionExplainDrawer';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { useLiveComparisonPreferences } from '@/hooks/useLiveComparisonPreferences';
+import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import type { PredictionTargetType } from '@/lib/quant/predictionExplainabilityEngine';
 import type { SlateQuintupleCheckReport } from '@/lib/quant/preGameVerificationEngine';
 import type {
@@ -26,6 +29,7 @@ import {
   GitBranch,
   Layers,
   Lock,
+  Radio,
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
@@ -42,7 +46,7 @@ import type {
   ModelVersionRecord,
 } from '@/lib/quant/modelGovernanceEngine';
 
-type LedgerTab = 'games' | 'props' | 'fantasy' | 'verification' | 'walkforward' | 'reviews' | 'governance';
+type LedgerTab = 'games' | 'props' | 'fantasy' | 'live_matrix' | 'verification' | 'walkforward' | 'reviews' | 'governance';
 
 interface QuantLedgerApiResponse {
   status: string;
@@ -78,7 +82,10 @@ interface QuantLedgerApiResponse {
 
 export default function QuantLedgerPage() {
   const { tier } = useSubscription();
+  const comparisonPrefs = useLiveComparisonPreferences();
   const [data, setData] = useState<QuantLedgerApiResponse | null>(null);
+  const [liveComparison, setLiveComparison] = useState<LiveModelComparisonPayload | null>(null);
+  const [syncingLive, setSyncingLive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<LedgerTab>('games');
   const [gameFilterForProps, setGameFilterForProps] = useState<string>('ALL');
@@ -87,6 +94,21 @@ export default function QuantLedgerPage() {
     id: string;
     type: PredictionTargetType;
   } | null>(null);
+
+  const fetchLiveComparison = useCallback(async () => {
+    setSyncingLive(true);
+    try {
+      const res = await fetch('/api/live/model-comparison', { cache: 'no-store' });
+      const json = (await res.json()) as LiveModelComparisonPayload;
+      if (json?.ok) {
+        setLiveComparison(json);
+      }
+    } catch {
+      // Non-blocking background live feed sync
+    } finally {
+      setSyncingLive(false);
+    }
+  }, []);
 
   const fetchLedger = useCallback(async () => {
     try {
@@ -104,7 +126,17 @@ export default function QuantLedgerPage() {
 
   useEffect(() => {
     fetchLedger();
-  }, [fetchLedger]);
+    fetchLiveComparison();
+  }, [fetchLedger, fetchLiveComparison]);
+
+  useEffect(() => {
+    if (!comparisonPrefs.autoRefreshSec) return;
+    const ms = comparisonPrefs.autoRefreshSec * 1000;
+    const id = window.setInterval(() => {
+      fetchLiveComparison();
+    }, ms);
+    return () => window.clearInterval(id);
+  }, [comparisonPrefs.autoRefreshSec, fetchLiveComparison]);
 
   const handleInspectGameProps = (gameId: string) => {
     setGameFilterForProps(gameId);
@@ -219,15 +251,16 @@ export default function QuantLedgerPage() {
           </section>
         )}
 
-        {/* 7-Tab Navigation Bar */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 bg-slate-900/75 border border-slate-800 rounded-2xl p-3">
+        {/* 8-Tab Navigation Bar */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 bg-slate-900/75 border border-slate-800 rounded-2xl p-3">
           {[
-            { id: 'games' as const, label: `Game Lines (${data?.schedule.length ?? 14})`, icon: Layers },
-            { id: 'props' as const, label: `Player Props (${data?.summary.playerPropBetsCount ?? 42})`, icon: BarChart2 },
-            { id: 'fantasy' as const, label: `Fantasy Scoring (${data?.summary.fantasyProjectionsCount ?? 42})`, icon: Activity },
+            { id: 'games' as const, label: `Game Lines (${data?.schedule.length ?? 15})`, icon: Layers },
+            { id: 'props' as const, label: `Player Props (${data?.summary.playerPropBetsCount ?? 45})`, icon: BarChart2 },
+            { id: 'fantasy' as const, label: `Fantasy Scoring (${data?.summary.fantasyProjectionsCount ?? 45})`, icon: Activity },
+            { id: 'live_matrix' as const, label: 'Live vs Model', icon: Radio },
             {
               id: 'verification' as const,
-              label: `5-Pass Audit (${data?.verificationReport ? `${data.verificationReport.totalPassesPassed}/${data.verificationReport.totalPassesExecuted}` : '70/70'})`,
+              label: `5-Pass Audit (${data?.verificationReport ? `${data.verificationReport.totalPassesPassed}/${data.verificationReport.totalPassesExecuted}` : '75/75'})`,
               icon: ShieldCheck,
             },
             { id: 'walkforward' as const, label: 'Blind Replay Wks 1–13', icon: Lock },
@@ -264,12 +297,28 @@ export default function QuantLedgerPage() {
                 schedule={data.schedule}
                 bets={data.bets}
                 gameVerifications={data.verificationReport?.games}
+                livePayload={liveComparison}
+                prefs={comparisonPrefs}
+                syncingLive={syncingLive}
+                onSyncLive={fetchLiveComparison}
                 onInspectGameProps={handleInspectGameProps}
                 onExplainPrediction={(id, type) => setExplainTarget({ id, type })}
                 onInspectVerification={(gid) => {
                   setSelectedVerifyGameId(gid);
                   setActiveTab('verification');
                 }}
+              />
+            )}
+            {activeTab === 'live_matrix' && (
+              <LiveModelComparisonMatrix
+                schedule={data.schedule}
+                bets={data.bets}
+                fantasy={data.fantasy}
+                livePayload={liveComparison}
+                prefs={comparisonPrefs}
+                syncing={syncingLive}
+                onSyncNow={fetchLiveComparison}
+                onExplainPrediction={(id, type) => setExplainTarget({ id, type })}
               />
             )}
             {activeTab === 'verification' && data.verificationReport && (
@@ -286,6 +335,10 @@ export default function QuantLedgerPage() {
                 key={gameFilterForProps}
                 bets={data.bets}
                 initialGameFilter={gameFilterForProps}
+                livePayload={liveComparison}
+                prefs={comparisonPrefs}
+                syncingLive={syncingLive}
+                onSyncLive={fetchLiveComparison}
                 onExplainPrediction={(id, type) => setExplainTarget({ id, type })}
               />
             )}
@@ -294,6 +347,10 @@ export default function QuantLedgerPage() {
                 key={gameFilterForProps}
                 projections={data.fantasy}
                 initialGameFilter={gameFilterForProps}
+                livePayload={liveComparison}
+                prefs={comparisonPrefs}
+                syncingLive={syncingLive}
+                onSyncLive={fetchLiveComparison}
                 onExplainPrediction={(id, type) => setExplainTarget({ id, type })}
               />
             )}

@@ -38,6 +38,14 @@
       "weight": 2,
       "accentHex": "#00D4FF",
       "bgHex": "#05070E",
+      "musicMood": "cinematic",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["ai agent", "web app", "browser ai", "multi-agent", "voice ai", "saas"],
       "heroAssets": [
         "public/hero_apps_montage.jpg",
         "public/human_centered_apps_hero.jpg",
@@ -68,6 +76,14 @@
       "weight": 2,
       "accentHex": "#FF6B35",
       "bgHex": "#0B0D18",
+      "musicMood": "pulse",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["social", "dating", "networking", "events", "community", "loneliness"],
       "heroAssets": [
         "public/hero_slide_icebreaker.jpg",
         "public/icebreaker_feed_mockup.jpg",
@@ -99,6 +115,14 @@
       "weight": 1,
       "accentHex": "#8B5CF6",
       "bgHex": "#090814",
+      "musicMood": "gamma",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["focus", "neuroscience", "sleep", "meditation", "adhd", "productivity"],
       "heroAssets": [
         "public/hero_slide_mindwave.jpg"
       ],
@@ -127,6 +151,14 @@
       "weight": 1,
       "accentHex": "#22D3EE",
       "bgHex": "#060C16",
+      "musicMood": "warm",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["avatar", "voice ai", "concierge", "realtime", "gemini", "webrtc"],
       "heroAssets": [
         "public/emotional_ai_hero.jpg"
       ],
@@ -155,6 +187,14 @@
       "weight": 1,
       "accentHex": "#6366F1",
       "bgHex": "#04050F",
+      "musicMood": "cinematic",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["space", "webgl", "threejs", "gaming", "simulation", "nasa"],
       "heroAssets": [
         "public/hero_slide_interstellar.jpg"
       ],
@@ -183,6 +223,14 @@
       "weight": 1,
       "accentHex": "#10B981",
       "bgHex": "#050C0B",
+      "musicMood": "executive",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["geospatial", "osint", "satellite", "real estate", "market", "analytics"],
       "heroAssets": [
         "public/autopilot_command_center.jpg"
       ],
@@ -211,6 +259,14 @@
       "weight": 1,
       "accentHex": "#F59E0B",
       "bgHex": "#0E0B06",
+      "musicMood": "executive",
+      "mobileStoreStatus": {
+        "ios": "pending",
+        "android": "pending",
+        "appStoreUrl": "",
+        "playStoreUrl": ""
+      },
+      "trendKeywords": ["contract", "legal", "nda", "terms", "compliance", "lawsuit"],
       "heroAssets": [
         "public/hero_slide_legaleagle.jpg",
         "public/legal_eagle_courtroom_bg.jpg"

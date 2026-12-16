@@ -64,6 +64,7 @@ import { evaluateConversationForContent } from "@/lib/content-creation-studio";
 
 import { MemoryGraph } from "./memory-graph";
 import { useTextAI } from "@/hooks/useTextAI";
+import RichMessageContent from "./rich-message-content";
 
 function formatMessageTimestamp(timestamp?: string): string {
   if (!timestamp) {
@@ -240,7 +241,11 @@ type ChatPanelProps = {
   onOpenBreathwork?: () => void;
   historyEnabled?: boolean;
   onToggleHistoryEnabled?: (enabled: boolean) => void;
-  onOpenContentStudio?: (convId?: string, tab?: 'notifications' | 'catalog' | 'publisher') => void;
+  onOpenContentStudio?: (
+    convId?: string,
+    tab?: 'notifications' | 'catalog' | 'vault' | 'publisher' | 'video_studio',
+    selectedIndices?: number[]
+  ) => void;
   promisingContentCount?: number;
 };
 
@@ -889,8 +894,22 @@ const ChatPanel = ({
                   )}
                   {(() => {
                     const parsed = msg.role === "assistant" ? parseMessageWithChecklist(msg.content) : null;
+                    const handleClipTurn = onOpenContentStudio
+                      ? () => {
+                          const pair = idx > 0 && conversation[idx - 1]?.role === "user" ? [idx - 1, idx] : [idx];
+                          onOpenContentStudio(currentConversationId || undefined, 'video_studio', pair);
+                        }
+                      : undefined;
                     if (!parsed) {
-                      return <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>;
+                      return (
+                        <RichMessageContent
+                          text={msg.content}
+                          attachments={msg.attachments}
+                          imageDataUri={msg.imageDataUri}
+                          isLightTheme={false}
+                          onClipVisual={handleClipTurn}
+                        />
+                      );
                     }
 
                     const completedCount = parsed.items.reduce((acc, item, itemIdx) => {
@@ -1005,6 +1024,21 @@ const ChatPanel = ({
                         <Share2 className="w-2.5 h-2.5" />
                         <span>Share</span>
                       </button>
+
+                      {onOpenContentStudio && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const pair = idx > 0 && conversation[idx - 1]?.role === "user" ? [idx - 1, idx] : [idx];
+                            onOpenContentStudio(currentConversationId || undefined, 'video_studio', pair);
+                          }}
+                          className="flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:bg-cyan-500/20 opacity-85 hover:opacity-100 active:scale-95 text-cyan-300"
+                          title="Auto-edit this exchange & visuals into a social video"
+                        >
+                          <Film className="w-2.5 h-2.5" />
+                          <span>Video</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"

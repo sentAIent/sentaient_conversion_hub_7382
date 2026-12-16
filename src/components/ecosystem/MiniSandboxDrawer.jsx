@@ -82,10 +82,10 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
   const [auditResult, setAuditResult] = useState(null);
   const [parcelQuery, setParcelQuery] = useState('Austin, TX 78701 — Commercial Mixed-Use');
   const [parcelReport, setParcelReport] = useState(null);
-  const [syncedToLiquid, setSyncedToLiquid] = useState(false);
   const [archPrompt, setArchPrompt] = useState('B2B SaaS API with Stripe billing and multi-tenant auth');
   const [archPlan, setArchPlan] = useState(null);
-  const [campaignRuns, setCampaignRuns] = useState(0);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -93,8 +93,8 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
     fetchEcosystemTelemetry().then(setTelemetry);
     setAuditResult(null);
     setParcelReport(null);
-    setSyncedToLiquid(false);
     setArchPlan(null);
+    setActionError('');
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
@@ -107,47 +107,63 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
   const launchUrl = getAppLaunchUrl(app.appUrl);
 
   const runLegalAudit = async () => {
-    spendCredits(5, 'Legal Eagle Quick-Audit');
-    const result = await runEcosystemBridgeAction('legal-audit', { clause: clauseText }, ({ clause }) => {
-      const flags = [];
-      const lower = String(clause || '').toLowerCase();
-      if (lower.includes('without cap') || lower.includes('indemnify')) {
-        flags.push('HIGH RISK: Uncapped indemnification exposure — cap liability at 12 months of fees.');
+    if (passport.credits < 5) {
+      setActionError('Insufficient Passport credits (5 CR required).');
+      return;
+    }
+    setActionError('');
+    setActionBusy(true);
+    try {
+      const result = await runEcosystemBridgeAction('legal-audit', { clause: clauseText });
+      if (!result?.ok) {
+        setActionError(result?.error || 'Live Legal Eagle analysis is temporarily unavailable.');
+        return;
       }
-      if (lower.includes('5 days') || lower.includes('terminate')) {
-        flags.push('MEDIUM RISK: Asymmetric 5-day termination notice — counter with 30-day cure period.');
-      }
-      if (lower.includes('environmental')) {
-        flags.push('REAL ESTATE FLAG: Carve out pre-existing environmental conditions (Bouvier / CERCLA baseline).');
-      }
-      if (flags.length === 0) {
-        flags.push('LOW RISK: No uncapped indemnity or asymmetric termination triggers detected.');
-      }
-      return { flags };
-    });
-    setAuditResult(result.flags || []);
+      await spendCredits(5, 'Legal Eagle Quick-Audit');
+      setAuditResult(result);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const runSphinxParcel = async () => {
-    spendCredits(5, 'Sphinx Parcel Recon');
-    const result = await runEcosystemBridgeAction('sphinx-recon', { query: parcelQuery }, ({ query }) => ({
-      parcel: query,
-      estCapRate: '7.6%',
-      zoning: 'CBD-MU (Commercial Mixed-Use)',
-      floodZone: 'Zone X (Minimal Flood Hazard)',
-      noiUpside: '+14.2% via AI Dynamic Lease Optimization',
-    }));
-    setParcelReport(result);
+    if (passport.credits < 5) {
+      setActionError('Insufficient Passport credits (5 CR required).');
+      return;
+    }
+    setActionError('');
+    setActionBusy(true);
+    try {
+      const result = await runEcosystemBridgeAction('sphinx-recon', { query: parcelQuery });
+      if (!result?.ok) {
+        setActionError(result?.error || 'Live Sphinx underwriting is temporarily unavailable.');
+        return;
+      }
+      await spendCredits(5, 'Sphinx Parcel Recon');
+      setParcelReport(result);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const runMatrixPlan = async () => {
-    spendCredits(5, 'Matrix + LightSpeed Blueprint');
-    const result = await runEcosystemBridgeAction('matrix-blueprint', { prompt: archPrompt }, () => ({
-      stack: 'React 19 + Edge Functions + Postgres RLS + Stripe Webhooks',
-      endpoints: ['/api/auth/passport', '/api/billing/checkout', '/api/webhooks/stripe'],
-      edgeSla: '99.999% SLA · Zero-Trust WAF + Rate Limit (8.4ms p95)',
-    }));
-    setArchPlan(result);
+    if (passport.credits < 5) {
+      setActionError('Insufficient Passport credits (5 CR required).');
+      return;
+    }
+    setActionError('');
+    setActionBusy(true);
+    try {
+      const result = await runEcosystemBridgeAction('matrix-blueprint', { prompt: archPrompt });
+      if (!result?.ok) {
+        setActionError(result?.error || 'Live Matrix blueprint generation is temporarily unavailable.');
+        return;
+      }
+      await spendCredits(5, 'Matrix + LightSpeed Blueprint');
+      setArchPlan(result);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   return (
@@ -188,6 +204,12 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
           </span>
           <span className="font-mono font-bold text-emerald-400">{passport.credits} CR</span>
         </div>
+
+        {actionError && (
+          <div className="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs text-rose-200">
+            {actionError}
+          </div>
+        )}
 
         {/* Sandbox Body by App Type */}
         {app.sandboxType === 'mindwave-audio' && (
@@ -239,10 +261,11 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
               placeholder="Enter property address or ZIP..."
             />
             <button
+              disabled={actionBusy}
               onClick={runSphinxParcel}
-              className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-xs cursor-pointer"
             >
-              RUN PARCEL RECON (-5 CR)
+              {actionBusy ? 'ANALYZING PARCEL...' : 'RUN PARCEL RECON (-5 CR)'}
             </button>
             {parcelReport && (
               <div className="p-3 rounded-lg bg-black/50 border border-amber-400/20 text-xs space-y-1">
@@ -270,25 +293,23 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
           >
             <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: app.color }}>
               <TrendingUp className="w-4 h-4" />
-              <span>Contango ↔ Liquid Auto-Ledger Bridge</span>
+              <span>Contango ↔ Liquid Financial Suite</span>
             </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Open {app.name} directly with your Universal Passport to connect Plaid accounts, inspect GAAP ledgers, or run live quantitative desk models.
+            </p>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
-                <div className="text-slate-400 text-[10px]">24H FILLS</div>
-                <div className="font-bold text-white text-sm">{telemetry?.contangoLiquidSync?.fillsBridged24h || 142}</div>
+                <div className="text-slate-400 text-[10px]">ACTIVE APPS</div>
+                <div className="font-bold text-white text-sm">{telemetry?.activeAppsCount ?? 14}</div>
               </div>
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
-                <div className="text-slate-400 text-[10px]">REALIZED P&L</div>
-                <div className="font-bold text-emerald-400 text-sm">{telemetry?.contangoLiquidSync?.netRealizedPnl || '+$18,420.50'}</div>
+                <div className="text-slate-400 text-[10px]">TELEMETRY</div>
+                <div className="font-bold text-emerald-400 text-sm">
+                  {telemetry?.supabaseConnected ? 'LIVE DB' : 'STANDBY'}
+                </div>
               </div>
             </div>
-            <button
-              onClick={() => setSyncedToLiquid(true)}
-              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
-              style={{ backgroundColor: app.color, color: '#050a18' }}
-            >
-              {syncedToLiquid ? '✓ SYNCED TO LIQUID GAAP & TAX LEDGER' : 'SYNC FILLS TO LIQUID GAAP LEDGER'}
-            </button>
           </div>
         )}
 
@@ -296,7 +317,7 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
           <div className="rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/45 p-3.5 flex flex-col gap-2.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#C4B5FD]">
               <Scale className="w-4 h-4" />
-              <span>Instant Clause Red-Flag Scanner</span>
+              <span>Live AI Clause Red-Flag Scanner</span>
             </div>
             <textarea
               rows={3}
@@ -305,17 +326,25 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
               className="w-full p-2.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
             />
             <button
+              disabled={actionBusy}
               onClick={runLegalAudit}
-              className="w-full py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs cursor-pointer"
+              className="w-full py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
             >
-              SCAN CLAUSE (-5 CR)
+              {actionBusy ? 'AUDITING CLAUSE...' : 'SCAN CLAUSE (-5 CR)'}
             </button>
-            {auditResult && (
-              <ul className="space-y-1.5 text-xs bg-black/50 p-2.5 rounded-lg border border-white/10">
-                {auditResult.map((item, i) => (
-                  <li key={i} className="text-[#DDD6FE]">• {item}</li>
-                ))}
-              </ul>
+            {auditResult?.flags && (
+              <div className="space-y-2 text-xs bg-black/50 p-2.5 rounded-lg border border-white/10">
+                <ul className="space-y-1.5">
+                  {auditResult.flags.map((item, i) => (
+                    <li key={i} className="text-[#DDD6FE]">• {item}</li>
+                  ))}
+                </ul>
+                {auditResult.recommendedRedline && (
+                  <div className="pt-1.5 border-t border-white/10 text-emerald-300 text-[11px]">
+                    <strong>Suggested Redline:</strong> {auditResult.recommendedRedline}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -335,19 +364,20 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
               className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white"
             />
             <button
+              disabled={actionBusy}
               onClick={runMatrixPlan}
-              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
+              className="w-full py-2 rounded-xl hover:brightness-110 disabled:opacity-60 font-bold text-xs cursor-pointer transition"
               style={{
                 backgroundColor: app.color,
                 color: isLightHexColor(app.color) ? '#050a18' : '#ffffff',
               }}
             >
-              GENERATE BLUEPRINT (-5 CR)
+              {actionBusy ? 'ARCHITECTING...' : 'GENERATE BLUEPRINT (-5 CR)'}
             </button>
             {archPlan && (
               <div className="p-2.5 rounded-lg bg-black/50 border border-white/10 text-xs space-y-1">
                 <div className="text-emerald-400 font-semibold">{archPlan.stack}</div>
-                <div className="text-slate-300 font-mono text-[11px]">{archPlan.endpoints.join(' · ')}</div>
+                <div className="text-slate-300 font-mono text-[11px]">{(archPlan.endpoints || []).join(' · ')}</div>
                 <div className="text-sky-300 flex items-center gap-1 pt-1">
                   <Shield className="w-3.5 h-3.5" /> {archPlan.edgeSla}
                 </div>
@@ -363,30 +393,28 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
           >
             <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: app.color }}>
               <Sparkles className="w-4 h-4" />
-              <span>Live Ecosystem Telemetry & Loop Preview</span>
+              <span>Live Ecosystem Telemetry</span>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
-                <div className="text-slate-400 text-[10px]">PYRAMID PROFIT</div>
+                <div className="text-slate-400 text-[10px]">ACTIVE PASSPORTS</div>
                 <div className="font-bold text-[#A855F7]">
-                  ${((telemetry?.pyramidProfit || 40058.19) + campaignRuns * 412.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {typeof telemetry?.counts?.passports === 'number' ? telemetry.counts.passports.toLocaleString() : '—'}
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-black/40 border border-white/10">
-                <div className="text-slate-400 text-[10px]">LIGHTSPEED SLA</div>
-                <div className="font-bold text-[#0080FF]">{telemetry?.edgeDefense?.slaUptime || '99.999%'}</div>
+                <div className="text-slate-400 text-[10px]">TRACKED SESSIONS</div>
+                <div className="font-bold text-[#0080FF]">
+                  {typeof telemetry?.counts?.sessions === 'number' ? telemetry.counts.sessions.toLocaleString() : '—'}
+                </div>
               </div>
             </div>
-            <button
-              onClick={() => setCampaignRuns((c) => c + 1)}
-              className="w-full py-2 rounded-xl hover:brightness-110 font-bold text-xs cursor-pointer transition"
-              style={{
-                backgroundColor: app.color,
-                color: isLightHexColor(app.color) ? '#050a18' : '#ffffff',
-              }}
-            >
-              SIMULATE AUTONOMOUS CYCLE (+1)
-            </button>
+            {typeof telemetry?.pyramidProfit === 'number' && (
+              <div className="p-2.5 rounded-lg bg-black/40 border border-white/10 text-xs flex justify-between">
+                <span className="text-slate-400">Pyramid Treasury Delta</span>
+                <strong className="text-emerald-400">${telemetry.pyramidProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+              </div>
+            )}
           </div>
         )}
 

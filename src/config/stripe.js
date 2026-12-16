@@ -11,11 +11,11 @@ export const STRIPE_PRODUCTS = {
   aiImplementationMonthly: { name: 'AI Implementation Retainer', price: 1497, mode: 'subscription', interval: 'month' },
   enterpriseMonthly: { name: 'Enterprise AI Partnership', price: 2997, mode: 'subscription', interval: 'month' },
 
-  stack_real_estate: { name: 'Real Estate & Geospatial Stack', price: 1497, mode: 'subscription', interval: 'month', credits: 1000 },
-  stack_quant_finance: { name: 'Quant & Financial Intelligence Stack', price: 1997, mode: 'subscription', interval: 'month', credits: 1000 },
-  stack_autonomous_founder: { name: 'Autonomous Revenue & Growth Stack', price: 1497, mode: 'subscription', interval: 'month', credits: 1000 },
-  stack_enterprise_infra: { name: 'AI CTO & Zero-Trust Stack', price: 2497, mode: 'subscription', interval: 'month', credits: 1000 },
-  stack_peak_human: { name: 'Peak Performance & Network Stack', price: 497, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_real_estate: { name: 'Real Estate & Asset Suite (4 Apps)', price: 185, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_quant_finance: { name: 'Alpha, Quant & Treasury Suite (3 Apps)', price: 149, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_autonomous_founder: { name: 'Autonomous Revenue & Ops Suite (4 Apps)', price: 219, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_enterprise_infra: { name: 'AI CTO & Zero-Trust DevSecOps Suite (4 Apps)', price: 259, mode: 'subscription', interval: 'month', credits: 1000 },
+  stack_peak_human: { name: 'Peak Human, Social & Play Suite (4 Apps)', price: 32.99, mode: 'subscription', interval: 'month', credits: 1500 },
 
   thruster: { name: 'Thruster — 500 Aether Credits', price: 2.99, mode: 'payment', credits: 500 },
   antigravity: { name: 'Antigravity — 1,200 Aether Credits', price: 5.99, mode: 'payment', credits: 1200 },

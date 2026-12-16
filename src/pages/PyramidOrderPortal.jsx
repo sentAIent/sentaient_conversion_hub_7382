@@ -41,11 +41,11 @@ export default function PyramidOrderPortal() {
   const [customBasePrice, setCustomBasePrice] = useState(95);
 
   const [telemetry, setTelemetry] = useState({
-    treasury_balance: 14890.50,
-    daily_revenue: 2150.00,
-    active_obelisks: 10,
-    solvency_score: 99.8,
-    margin_pct: 99.7
+    treasury_balance: null,
+    daily_revenue: null,
+    active_obelisks: 9,
+    solvency_score: null,
+    margin_pct: null,
   });
 
   // SaaS Waste Calculator state for Enterprise Mode
@@ -64,7 +64,7 @@ export default function PyramidOrderPortal() {
     { id: 'agent_studio', name: 'Agent Studio', category: 'Autonomous Coding', icon: 'Code', color: 'from-purple-600 to-indigo-600', badge: 'agent_studio/', desc: 'AST code patches, syntax verification, isolated test harnesses' },
     { id: 'comprehensive_analytics', name: 'Analytics Hub', category: 'Intelligence', icon: 'BarChart3', color: 'from-blue-500 to-cyan-600', badge: 'analytics/', desc: 'Real-time telemetry, attribution modeling, customer lifetime value' },
     { id: 'mindwave', name: 'MindWave', category: 'Health & Wellness', icon: 'Activity', color: 'from-teal-500 to-emerald-600', badge: 'mindwave/', desc: 'Binaural neuroacoustics, cymatics frequencies, wellness protocols' },
-    { id: 'sphinx', name: 'Sphinx Core', category: 'Cybersecurity', icon: 'Shield', color: 'from-red-600 to-rose-700', badge: 'sphinx/', desc: 'Zero-day vulnerability auditing, firewall intrusion sentry' }
+    { id: 'sphinx', name: 'Sphinx', category: 'Real Estate & Geospatial', icon: 'Building2', color: 'from-amber-500 to-orange-600', badge: 'sphinx/', desc: 'Parcel recon, zoning envelopes, cap-rate & geospatial underwriting' }
   ];
 
   // 10 Built-In Production Verticals
@@ -628,26 +628,37 @@ export default function PyramidOrderPortal() {
         // Fallback remains the pre-seeded 10 built-ins
       });
 
-    // Load telemetry (prefer live /api/telemetry, fall back to static /pyramid_telemetry.json)
+    // Load telemetry from live /api/ecosystem/telemetry (or static /pyramid_telemetry.json if present)
     const loadTelemetry = async () => {
       try {
-        let res = await fetch('/api/telemetry');
-        if (!res.ok) {
-          res = await fetch('/pyramid_telemetry.json');
+        let res = await fetch('/api/ecosystem/telemetry', { cache: 'no-store' });
+        if (res.ok) {
+          const eco = await res.json();
+          if (eco?.ok) {
+            setTelemetry({
+              treasury_balance: eco.treasuryBalanceDollars ?? null,
+              daily_revenue: eco.pyramidProfit ?? null,
+              active_obelisks: eco.activeAppsCount ?? 9,
+              solvency_score: eco.solvencyScore ?? null,
+              margin_pct: eco.marginPct ?? null,
+            });
+            return;
+          }
         }
+        res = await fetch('/pyramid_telemetry.json');
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.treasury) {
           setTelemetry({
-            treasury_balance: (data.treasury.balance_cents || 0) / 100.0,
-            daily_revenue: (data.financials && data.financials.gross_revenue_dollars) || 0,
-            active_obelisks: (data.app_mesh && data.app_mesh.available_apps_count) || 9,
-            solvency_score: data.solvency_health_score || 99.8,
-            margin_pct: (data.financials && data.financials.estimated_margin_pct) || 99.7
+            treasury_balance: typeof data.treasury.balance_cents === 'number' ? data.treasury.balance_cents / 100.0 : null,
+            daily_revenue: data.financials?.gross_revenue_dollars ?? null,
+            active_obelisks: data.app_mesh?.available_apps_count || 9,
+            solvency_score: data.solvency_health_score ?? null,
+            margin_pct: data.financials?.estimated_margin_pct ?? null,
           });
         }
       } catch {
-        // Retain defaults if offline
+        // Leave unavailable metrics cleanly blank when offline
       }
     };
     loadTelemetry();
@@ -1014,16 +1025,22 @@ export default function PyramidOrderPortal() {
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Fleet Treasury</span>
               <span className="font-mono font-bold text-amber-400">
-                ${telemetry.treasury_balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {typeof telemetry.treasury_balance === 'number'
+                  ? `$${telemetry.treasury_balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : '—'}
               </span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Fleet Margin</span>
-              <span className="font-mono font-bold text-cyan-400">{telemetry.margin_pct}%</span>
+              <span className="font-mono font-bold text-cyan-400">
+                {typeof telemetry.margin_pct === 'number' ? `${telemetry.margin_pct}%` : '—'}
+              </span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Solvency Index</span>
-              <span className="font-mono font-bold text-emerald-400">{telemetry.solvency_score}%</span>
+              <span className="font-mono font-bold text-emerald-400">
+                {typeof telemetry.solvency_score === 'number' ? `${telemetry.solvency_score}%` : '—'}
+              </span>
             </div>
           </div>
         </div>

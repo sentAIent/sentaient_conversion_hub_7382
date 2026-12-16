@@ -700,7 +700,11 @@ export function gradeCompletedGameInState(
     reviews: PostGameReviewRecord[];
   },
   gameId: string,
-  actualOverride?: { awayScore?: number; homeScore?: number }
+  actualOverride?: {
+    awayScore?: number;
+    homeScore?: number;
+    playerActuals?: Record<string, { propValue?: number; ppr?: number }>;
+  }
 ): GradeGameResult | null {
   const game = state.schedule.find((g) => g.gameId === gameId);
   if (!game) return null;
@@ -729,8 +733,15 @@ export function gradeCompletedGameInState(
     } else if (bet.betId.endsWith(':TOTAL')) {
       actualVal = finalAwayScore + finalHomeScore;
     } else {
-      const jit = deterministicJitter(bet.betId);
-      actualVal = round1(Math.max(0, bet.modelProjection + jit * (bet.modelStdDev * 0.45)));
+      const providedProp = bet.playerName
+        ? actualOverride?.playerActuals?.[bet.playerName]?.propValue
+        : undefined;
+      if (providedProp !== undefined) {
+        actualVal = providedProp;
+      } else {
+        const jit = deterministicJitter(bet.betId);
+        actualVal = round1(Math.max(0, bet.modelProjection + jit * (bet.modelStdDev * 0.45)));
+      }
     }
 
     let won = false;
@@ -786,8 +797,12 @@ export function gradeCompletedGameInState(
   const gameFantasy = state.fantasy.filter((f) => f.gameId === gameId);
   let maeSum = 0;
   for (const fp of gameFantasy) {
+    const providedPpr = actualOverride?.playerActuals?.[fp.playerName]?.ppr;
     const jitter = deterministicJitter(`${fp.projId}:ppr`);
-    const actualPpr = round1(Math.max(1.2, fp.pprProj + jitter * 3.8));
+    const actualPpr =
+      providedPpr !== undefined
+        ? round1(providedPpr)
+        : round1(Math.max(1.2, fp.pprProj + jitter * 3.8));
     const recDiff = fp.pprProj - fp.stdProj;
     const actualHalfPpr = round1(Math.max(1.0, actualPpr - recDiff * 0.5));
     const actualStd = round1(Math.max(0.5, actualPpr - recDiff));

@@ -712,6 +712,35 @@ async function handleBusinessSoftware(connectorId, operation, params, credential
   return { ok: false, status: 'error', summary: `Unknown connectorId: ${connectorId}` };
 }
 
+function usesServerEnvCredentials(connectorId, credentials = {}) {
+  const hasToken = (v) => typeof v === 'string' && v.trim().length > 0;
+  switch (connectorId) {
+    case 'google_calendar':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.GOOGLE_CALENDAR_ACCESS_TOKEN);
+    case 'microsoft_calendar':
+    case 'outlook_mail':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.MS_GRAPH_ACCESS_TOKEN);
+    case 'gmail':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.GMAIL_ACCESS_TOKEN);
+    case 'transactional_email':
+      return !hasToken(credentials.apiKey) && Boolean(process.env.RESEND_API_KEY || process.env.SENDGRID_API_KEY);
+    case 'liquid_banking':
+      return !hasToken(credentials.plaidAccessToken) && Boolean(process.env.PLAID_CLIENT_ID && process.env.PLAID_SECRET);
+    case 'stripe_billing':
+      return !hasToken(credentials.apiKey) && Boolean(process.env.STRIPE_SECRET_KEY);
+    case 'slack':
+      return !hasToken(credentials.webhookUrl) && !hasToken(credentials.accessToken) && Boolean(process.env.SLACK_WEBHOOK_URL || process.env.SLACK_BOT_TOKEN);
+    case 'hubspot':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.HUBSPOT_ACCESS_TOKEN);
+    case 'notion':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.NOTION_API_KEY);
+    case 'linear_jira':
+      return !hasToken(credentials.apiKey) && Boolean(process.env.LINEAR_API_KEY);
+    default:
+      return false;
+  }
+}
+
 exports.handler = async (event) => {
   const headers = getSecurityHeaders(event, { methods: 'GET, POST, OPTIONS' });
 
@@ -728,7 +757,16 @@ exports.handler = async (event) => {
     };
   }
 
+  const auth = await verifyBearerAuth(event);
+
   if (event.httpMethod === 'GET') {
+    if (!auth.authenticated || !auth.uid) {
+      return {
+        statusCode: 401,
+        headers,
+        body: JSON.stringify({ ok: false, error: 'Authentication required to view integration provider status.' }),
+      };
+    }
     return {
       statusCode: 200,
       headers,
@@ -745,6 +783,14 @@ exports.handler = async (event) => {
     return { statusCode: parsed.statusCode, headers, body: JSON.stringify({ ok: false, error: parsed.error }) };
   }
   const body = parsed.data;
+
+  if (!auth.authenticated || !auth.uid) {
+    return {
+      statusCode: 401,
+      headers,
+      body: JSON.stringify({ ok: false, status: 'error', error: 'Authenticated Bearer session required for Digital Admin integrations.' }),
+    };
+  }
 
   if (body.action === 'status') {
     return {
@@ -769,26 +815,19 @@ exports.handler = async (event) => {
     };
   }
 
-  const riskLevel = getOperationRiskLevel(connectorId, operation);
-
-  if (riskLevel !== 'read' && approved) {
-    const hasAuthProviders = Boolean(
-      process.env.SUPABASE_URL ||
-      process.env.VITE_SUPABASE_URL ||
-      process.env.FIREBASE_WEB_API_KEY ||
-      process.env.VITE_FIREBASE_API_KEY
-    );
-    if (hasAuthProviders) {
-      const auth = await verifyBearerAuth(event);
-      if (!auth.authenticated) {
-        return {
-          statusCode: 401,
-          headers,
-          body: JSON.stringify({ ok: false, status: 'error', error: 'Authenticated session required for approved write/financial actions.' }),
-        };
-      }
-    }
+  if (usesServerEnvCredentials(connectorId, credentials) && !auth.isAdmin) {
+    return {
+      statusCode: 403,
+      headers,
+      body: JSON.stringify({
+        ok: false,
+        status: 'error',
+        error: 'Forbidden: @sentaient.com Admin privileges are required to invoke server-level credentials. Supply your own BYOK credential to run in personal scope.',
+      }),
+    };
   }
+
+  const riskLevel = getOperationRiskLevel(connectorId, operation);
 
   if (riskLevel !== 'read' && !approved) {
     const artifacts = {};

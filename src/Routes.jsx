@@ -4,14 +4,17 @@ import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import NotFound from './pages/NotFound';
 import { AuthProvider } from './contexts/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
+import AdminRoute from './components/AdminRoute';
 import AskMayaConcierge, { MayaLauncherButton } from './components/ecosystem/AskMayaConcierge';
 import MiniSandboxDrawer from './components/ecosystem/MiniSandboxDrawer';
+import GlobalPageTint from './components/ui/GlobalPageTint';
+import {
+  detectAppIdFromPathname,
+  resolveFirstPartyAppConfig,
+} from './services/sentaientAppPresets';
 
 const Home = React.lazy(() => import('./pages/home'));
-const DemoHome = React.lazy(() => import('./pages/demo'));
 const Demo3DHome = React.lazy(() => import('./pages/demo3d'));
-const Demo3DBackupHome = React.lazy(() => import('./pages/demo3d-backup'));
 const KnowledgeNexusResourceLibrary = React.lazy(() => import('./pages/knowledge-nexus-resource-library'));
 const FreeAIAssessmentPortal = React.lazy(() => import('./pages/free-ai-assessment-portal'));
 const HomepageAIConsultancyHub = React.lazy(() => import('./pages/homepage-ai-consultancy-hub'));
@@ -20,17 +23,14 @@ const TrustTransparencyHub = React.lazy(() => import('./pages/trust-transparency
 const AboutOurApproachIntelligenceCenter = React.lazy(() => import('./pages/about-our-approach-intelligence-center'));
 const Pricing = React.lazy(() => import('./pages/pricing'));
 const CheckoutSuccess = React.lazy(() => import('./pages/checkout-success'));
-const ITravel = React.lazy(() => import('./pages/iTravel'));
 const ScenerySimulator = React.lazy(() => import('./components/ScenerySimulator'));
 const IntegrationsDemo = React.lazy(() => import('./components/IntegrationsDemo'));
 const PrivacyTerms = React.lazy(() => import('./pages/PrivacyTerms'));
 const AccountDeletion = React.lazy(() => import('./pages/AccountDeletion'));
 const Login = React.lazy(() => import('./pages/Login'));
 const Register = React.lazy(() => import('./pages/Register'));
-const HomeAlt = React.lazy(() => import('./pages/home-alt'));
 const AutopilotPrivacy = React.lazy(() => import('./pages/AutopilotPrivacy'));
 const AutopilotTerms = React.lazy(() => import('./pages/AutopilotTerms'));
-const ContangoOldPage = React.lazy(() => import('./pages/ContangoOldPage'));
 const AgentStudio = React.lazy(() => import('../matrix/src/pages/AgentStudio'));
 const AdminAnalyticsDashboard = React.lazy(() => import('./pages/analytics/AdminAnalyticsDashboard'));
 const SportsAnalytics = React.lazy(() => import('./pages/SportsAnalytics'));
@@ -126,9 +126,6 @@ const GlobalMayaConciergeHost = () => {
     '/clip',
     '/admin',
     '/analytics',
-    '/matrix',
-    '/agent-studio',
-    '/interstellar',
     '/account-deletion',
     '/privacy',
     '/tos',
@@ -140,12 +137,18 @@ const GlobalMayaConciergeHost = () => {
     return null;
   }
 
+  const activeAppId = detectAppIdFromPathname(path);
+  const firstPartyAppConfig = activeAppId !== 'sentaient' ? resolveFirstPartyAppConfig(activeAppId) : null;
+
   return (
     <>
       <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
       <AskMayaConcierge
         isOpen={mayaOpen}
         onClose={() => setMayaOpen(false)}
+        appId={activeAppId}
+        siteConfig={firstPartyAppConfig}
+        hostContext={{ route: path, entityType: activeAppId }}
         pendingAppBriefing={pendingAppBriefing}
         onConsumedAppBriefing={() => setPendingAppBriefing(null)}
         onOpenSandbox={(id) => setSandboxApp(id)}
@@ -166,6 +169,7 @@ const ProjectRoutes = () => {
           <ErrorBoundary>
             <ScrollToTop />
             <GlobalMayaConciergeHost />
+            <GlobalPageTint />
             <React.Suspense fallback={<PageLoader />}>
             <RouterRoutes>
               <Route path="/" element={<Demo3DHome />} />
@@ -178,23 +182,29 @@ const ProjectRoutes = () => {
               <Route path="/ai" element={<AboutOurApproachIntelligenceCenter />} />
               <Route path="/knowledge-nexus-resource-library" element={<KnowledgeNexusResourceLibrary />} />
               <Route path="/free-ai-assessment-portal" element={<FreeAIAssessmentPortal />} />
-              <Route path="/home-alt" element={<HomeAlt />} />
+              <Route path="/home-alt" element={<Navigate to="/landing" replace />} />
               <Route path="/homepage-ai-consultancy-hub" element={<HomepageAIConsultancyHub />} />
-              <Route path="/demo" element={<DemoHome />} />
+              <Route path="/demo" element={<Navigate to="/" replace />} />
               <Route path="/landing3d" element={<Navigate to="/" replace />} />
               <Route path="/demo3d" element={<Navigate to="/" replace />} />
-              <Route path="/demo3d-backup" element={<Demo3DBackupHome />} />
+              <Route path="/demo3d-backup" element={<Navigate to="/" replace />} />
               <Route path="/ai-solutions-experience-center" element={<AISolutionsExperienceCenter />} />
-              <Route path="/trust-transparency-hub" element={<TrustTransparencyHub />} />
               <Route path="/about-our-approach-intelligence-center" element={<AboutOurApproachIntelligenceCenter />} />
               <Route path="/pricing" element={<Pricing />} />
-              <Route path="/contango-old" element={<ContangoOldPage />} />
+              <Route path="/contango-old" element={<Navigate to="/contango/" replace />} />
               <Route path="/agent-studio" element={<AgentStudio />} />
               <Route path="/checkout-success" element={<CheckoutSuccess />} />
-              <Route path="/itravel" element={<ITravel />} />
+              <Route path="/itravel" element={<Navigate to="/" replace />} />
               
               {/* Admin & Telemetry Analytics */}
-              <Route path="/admin/analytics" element={<AdminAnalyticsDashboard />} />
+              <Route
+                path="/admin/analytics"
+                element={
+                  <AdminRoute>
+                    <AdminAnalyticsDashboard />
+                  </AdminRoute>
+                }
+              />
               <Route path="/admin" element={<Navigate to="/admin/analytics" replace />} />
               <Route path="/analytics" element={<Navigate to="/admin/analytics" replace />} />
               
@@ -215,7 +225,7 @@ const ProjectRoutes = () => {
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
               <Route path="/autopilot/studio" element={<AutopilotAvatarStudioPage />} />
-              <Route path="/pyramid" element={<AdminAnalyticsDashboard />} />
+              <Route path="/pyramid" element={<PyramidOrderPortal />} />
               <Route path="/pyramid/order" element={<PyramidOrderPortal />} />
               <Route path="/pyramid-order" element={<PyramidOrderPortal />} />
               <Route path="/interstellar" element={<Interstellar />} />

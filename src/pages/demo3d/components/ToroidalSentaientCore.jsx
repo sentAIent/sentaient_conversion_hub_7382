@@ -17,14 +17,21 @@ import * as THREE from 'three';
 // 6. Circulating Plasma Flux Particles (accelerating through the core funnel)
 // ============================================================================
 
+const _coreVC = new THREE.Vector3();
+const _coreVR = new THREE.Vector3();
+const _coreVB = new THREE.Vector3();
+
 export default function ToroidalSentaientCore({
   visible = true,
   dynamicRadius = 300,
   itemScale = 1.0,
   appPositions = [],
   hoveredWorld = null,
-  onClick
+  onClick,
+  shouldShowRef,
+  canvasRectRef
 }) {
+  const coreGroupRef = useRef();
   const tiltedGroupRef = useRef();
   const fieldAssemblyRef = useRef();
   const spiralsGroupRef = useRef();
@@ -35,7 +42,9 @@ export default function ToroidalSentaientCore({
   const circleParticlesRef = useRef();
   const diamondParticlesRef = useRef();
   const emblemRef = useRef();
+  const emblemMeshRef = useRef();
   const taglineRef = useRef();
+  const taglineTextRef = useRef();
   const lotusRef = useRef();
   const lotusScaleRef = useRef(1);
   const [lotusHovered, setLotusHovered] = useState(false);
@@ -153,6 +162,8 @@ export default function ToroidalSentaientCore({
   const taglineBaseY = -(maxOuterR * 0.62 + 6);
   const lotusBaseY = 0;
   const lotusZ = maxOuterR + 12;
+  const torusTilt = 0.20;
+  const torusMaxY = R0 * Math.sin(torusTilt) + Math.hypot(r0 * Math.sin(torusTilt), H0 * Math.cos(torusTilt));
 
   // Parametric evaluation function: returns [x, y, z] for any poloidal (u) and azimuthal (v)
   const evalFieldPoint = (u, v) => {
@@ -619,6 +630,131 @@ export default function ToroidalSentaientCore({
     };
     updatePlasmaFlux(circleParticlesRef.current, circleParticles);
     updatePlasmaFlux(diamondParticlesRef.current, diamondParticles);
+
+    const tintState = typeof window !== 'undefined' ? window.__sentaientTintState : null;
+    if (
+      shouldShowRef?.current &&
+      tintState?.active &&
+      tintState.coreCutouts
+    ) {
+      const cutouts = tintState.coreCutouts;
+      const rect = canvasRectRef?.current || {
+        left: 0,
+        top: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+
+      if (coreGroupRef.current) {
+        coreGroupRef.current.updateWorldMatrix(true, false);
+        const cMat = coreGroupRef.current.matrixWorld;
+        _coreVC.set(0, 0, 0).applyMatrix4(cMat).project(camera);
+        _coreVR.set(maxOuterR * 1.03, 0, 0).applyMatrix4(cMat).project(camera);
+        _coreVB.set(0, torusMaxY * 1.06, 0).applyMatrix4(cMat).project(camera);
+
+        const cx = rect.left + (_coreVC.x + 1) * 0.5 * rect.width;
+        const cy = rect.top + (1 - _coreVC.y) * 0.5 * rect.height;
+        const rxPx = rect.left + (_coreVR.x + 1) * 0.5 * rect.width;
+        const topPx = rect.top + (1 - _coreVB.y) * 0.5 * rect.height;
+        const rx = Math.abs(rxPx - cx);
+        const ry = Math.abs(cy - topPx);
+
+        const tEntry = cutouts.torus || (cutouts.torus = { cx: 0, cy: 0, rx: 0, ry: 0, visible: false });
+        const validTorus = Number.isFinite(cx) && Number.isFinite(cy) && rx > 4 && ry > 4;
+        tEntry.visible = validTorus;
+        if (validTorus) {
+          tEntry.cx = cx;
+          tEntry.cy = cy;
+          tEntry.rx = rx;
+          tEntry.ry = ry;
+        }
+      }
+
+      if (emblemMeshRef.current) {
+        emblemMeshRef.current.updateWorldMatrix(true, false);
+        const eMat = emblemMeshRef.current.matrixWorld;
+        _coreVC.set(0, 0, 0).applyMatrix4(eMat).project(camera);
+        _coreVR.set(0.5, 0, 0).applyMatrix4(eMat).project(camera);
+        _coreVB.set(0, -0.5, 0).applyMatrix4(eMat).project(camera);
+
+        const cx = rect.left + (_coreVC.x + 1) * 0.5 * rect.width;
+        const cy = rect.top + (1 - _coreVC.y) * 0.5 * rect.height;
+        const rx = rect.left + (_coreVR.x + 1) * 0.5 * rect.width;
+        const ry = rect.top + (1 - _coreVR.y) * 0.5 * rect.height;
+        const bx = rect.left + (_coreVB.x + 1) * 0.5 * rect.width;
+        const by = rect.top + (1 - _coreVB.y) * 0.5 * rect.height;
+
+        const a = (rx - cx) * 2;
+        const b = (ry - cy) * 2;
+        const c = (bx - cx) * 2;
+        const d = (by - cy) * 2;
+
+        const eEntry = cutouts.emblem || (cutouts.emblem = { a: 0, b: 0, c: 0, d: 0, cx: 0, cy: 0, logoUrl: '/sentaient_logo_final.png', visible: false });
+        const validEmblem = Math.hypot(a, b) >= 0.75 && Math.hypot(c, d) >= 0.75 && Number.isFinite(a) && Number.isFinite(d);
+        eEntry.visible = validEmblem;
+        if (validEmblem) {
+          eEntry.a = a;
+          eEntry.b = b;
+          eEntry.c = c;
+          eEntry.d = d;
+          eEntry.cx = cx;
+          eEntry.cy = cy;
+          eEntry.logoUrl = '/sentaient_logo_final.png';
+        }
+      }
+
+      const tagTextObj = taglineTextRef.current;
+      const bb = tagTextObj?.geometry?.boundingBox;
+      if (tagTextObj && bb && bb.max.x > bb.min.x && bb.max.y > bb.min.y) {
+        tagTextObj.updateWorldMatrix(true, false);
+        const tMat = tagTextObj.matrixWorld;
+        const midX = (bb.min.x + bb.max.x) * 0.5;
+        const midY = (bb.min.y + bb.max.y) * 0.5;
+        _coreVC.set(midX, midY, 0).applyMatrix4(tMat).project(camera);
+        _coreVR.set(bb.max.x, midY, 0).applyMatrix4(tMat).project(camera);
+        _coreVB.set(midX, bb.max.y, 0).applyMatrix4(tMat).project(camera);
+
+        const cx = rect.left + (_coreVC.x + 1) * 0.5 * rect.width;
+        const cy = rect.top + (1 - _coreVC.y) * 0.5 * rect.height;
+        const rxPx = rect.left + (_coreVR.x + 1) * 0.5 * rect.width;
+        const topPx = rect.top + (1 - _coreVB.y) * 0.5 * rect.height;
+        const width = Math.abs(rxPx - cx) * 2;
+        const height = Math.abs(cy - topPx) * 2;
+
+        const tagEntry = cutouts.tagline || (cutouts.tagline = { cx: 0, cy: 0, width: 0, height: 0, visible: false });
+        const validTag = Number.isFinite(cx) && Number.isFinite(cy) && width > 10 && height > 4;
+        tagEntry.visible = validTag;
+        if (validTag) {
+          tagEntry.cx = cx;
+          tagEntry.cy = cy;
+          tagEntry.width = width;
+          tagEntry.height = height;
+        }
+      } else if (taglineRef.current) {
+        taglineRef.current.updateWorldMatrix(true, false);
+        const tMat = taglineRef.current.matrixWorld;
+        _coreVC.set(0, 0, 0).applyMatrix4(tMat).project(camera);
+        _coreVR.set(emblemW * 0.72, 0, 0).applyMatrix4(tMat).project(camera);
+        _coreVB.set(0, emblemW * 0.052, 0).applyMatrix4(tMat).project(camera);
+
+        const cx = rect.left + (_coreVC.x + 1) * 0.5 * rect.width;
+        const cy = rect.top + (1 - _coreVC.y) * 0.5 * rect.height;
+        const rxPx = rect.left + (_coreVR.x + 1) * 0.5 * rect.width;
+        const topPx = rect.top + (1 - _coreVB.y) * 0.5 * rect.height;
+        const width = Math.abs(rxPx - cx) * 2;
+        const height = Math.abs(cy - topPx) * 2;
+
+        const tagEntry = cutouts.tagline || (cutouts.tagline = { cx: 0, cy: 0, width: 0, height: 0, visible: false });
+        const validTag = Number.isFinite(cx) && Number.isFinite(cy) && width > 10 && height > 4;
+        tagEntry.visible = validTag;
+        if (validTag) {
+          tagEntry.cx = cx;
+          tagEntry.cy = cy;
+          tagEntry.width = width;
+          tagEntry.height = height;
+        }
+      }
+    }
   });
 
   // Native aspect ratio of /sentaient_logo_final.png (840 x 156 = 5.385 : 1)
@@ -636,7 +772,7 @@ export default function ToroidalSentaientCore({
   const lotusW = lotusH * (599 / 490);
 
   return (
-    <group position={[0, -18, 30]} scale={itemScale}>
+    <group ref={coreGroupRef} position={[0, -18, 30]} scale={itemScale}>
 
       {/* ------------------------------------------------------------------ */}
       {/* A. SENTAIENT LOGO (Floating gracefully ABOVE the Toroidal Field)   */}
@@ -676,6 +812,7 @@ export default function ToroidalSentaientCore({
         )}
 
         <mesh
+          ref={emblemMeshRef}
           position={[0, 0, 0]}
           scale={[emblemW, emblemH, 1]}
           onClick={onClick}
@@ -881,6 +1018,7 @@ export default function ToroidalSentaientCore({
           </mesh>
         )}
         <Text
+          ref={taglineTextRef}
           font="/fonts/Roboto.woff"
           fallbackFonts={[]}
           position={[0, 0, 0]}

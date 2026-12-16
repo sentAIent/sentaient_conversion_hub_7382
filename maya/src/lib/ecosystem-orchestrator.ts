@@ -206,7 +206,9 @@ const HISTORY_STORAGE_KEY = 'maya_orchestration_history_v1';
 export function hasPaidTier(userTier?: MayaUserTier): boolean {
   return (
     userTier === 'pro' ||
+    userTier === 'premium' ||
     userTier === 'ultra' ||
+    userTier === 'enterprise' ||
     userTier === 'institutional' ||
     userTier === 'admin'
   );
@@ -227,14 +229,39 @@ const CLIP_STUDIO_ALLOWED_TIERS = new Set([
   'admin',
 ]);
 
+const PHOTOREALISTIC_ALLOWED_TIERS = new Set([
+  'pro',
+  'premium',
+  'ultra',
+  'pro stack',
+  'enterprise',
+  'institutional',
+  'admin',
+]);
+
 export function hasClipStudioAccess(
   userTier?: MayaUserTier | string,
-  userEmail?: string | null
+  userEmail?: string | null,
+  strictTier = false
 ): boolean {
   const tier = String(userTier || '').trim().toLowerCase();
   if (CLIP_STUDIO_ALLOWED_TIERS.has(tier)) return true;
+  if (strictTier) return false;
   const email = String(userEmail || '').trim().toLowerCase();
-  if (email.endsWith('@sentaient.com')) return true;
+  if (email.endsWith('@sentaient.com') || email.endsWith('@sentaient.ai')) return true;
+  return false;
+}
+
+export function hasPhotorealisticAccess(
+  userTier?: MayaUserTier | string,
+  userEmail?: string | null,
+  strictTier = false
+): boolean {
+  const tier = String(userTier || '').trim().toLowerCase();
+  if (PHOTOREALISTIC_ALLOWED_TIERS.has(tier)) return true;
+  if (strictTier) return false;
+  const email = String(userEmail || '').trim().toLowerCase();
+  if (email.endsWith('@sentaient.com') || email.endsWith('@sentaient.ai')) return true;
   return false;
 }
 

@@ -3,12 +3,23 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, Download, Search, Sparkles } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import {
+  type LiveComparisonPrefsApi,
+  useLiveComparisonPreferences,
+} from '@/hooks/useLiveComparisonPreferences';
+import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
+import { PACE_BADGE_STYLES } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import type { MultiFormatFantasyProjection } from '@/lib/quant/nflSlateLedgerEngine';
 import type { PredictionTargetType } from '@/lib/quant/predictionExplainabilityEngine';
 
 interface FantasyScoringBoardProps {
   projections: MultiFormatFantasyProjection[];
   initialGameFilter?: string;
+  livePayload?: LiveModelComparisonPayload | null;
+  prefs?: LiveComparisonPrefsApi;
+  syncingLive?: boolean;
+  onSyncLive?: () => void;
   onExplainPrediction?: (targetId: string, targetType: PredictionTargetType) => void;
 }
 
@@ -17,8 +28,22 @@ type ScoringFormatKey = 'pprProj' | 'halfPprProj' | 'stdProj' | 'tepProj' | 'pas
 export function FantasyScoringBoard({
   projections,
   initialGameFilter = 'ALL',
+  livePayload,
+  prefs,
+  syncingLive,
+  onSyncLive,
   onExplainPrediction,
 }: FantasyScoringBoardProps) {
+  const fallbackPrefs = useLiveComparisonPreferences();
+  const activePrefs = prefs || fallbackPrefs;
+  const showLiveColumns = activePrefs.viewMode !== 'model_only';
+  const showCol = (id: string) => {
+    if (!activePrefs.isColumnVisible('fantasy_projections', id)) return false;
+    if (!showLiveColumns && (id.startsWith('live_') || id.startsWith('delta_'))) {
+      return false;
+    }
+    return true;
+  };
   const [posFilter, setPosFilter] = useState<'ALL' | 'QB' | 'RB' | 'WR' | 'TE'>('ALL');
   const [gameFilter, setGameFilter] = useState(initialGameFilter);
   const [search, setSearch] = useState('');
@@ -141,83 +166,156 @@ export function FantasyScoringBoard({
         </button>
       </div>
 
+      <LiveComparisonToolbar
+        domain="fantasy_projections"
+        prefs={activePrefs}
+        syncedAtIso={livePayload?.syncedAtIso}
+        liveSourceSummary={livePayload?.liveSourceSummary}
+        liveGamesCount={livePayload?.summaryStats.liveGamesCount ?? 0}
+        finalGamesCount={livePayload?.summaryStats.finalGamesCount ?? 1}
+        syncing={syncingLive}
+        onSyncNow={onSyncLive}
+        compact
+      />
+
       <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 overflow-x-auto">
         <table className="w-full text-xs font-mono">
           <thead>
             <tr className="border-b border-slate-800 text-[10px] text-slate-400 uppercase">
               <th className="pb-3 px-2 text-left">Player &amp; Projected Stat Line</th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('pprProj')} className="inline-flex items-center gap-1 hover:text-white">
-                  Full PPR <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('halfPprProj')} className="inline-flex items-center gap-1 hover:text-white">
-                  Half-PPR <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('stdProj')} className="inline-flex items-center gap-1 hover:text-white">
-                  Standard <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <span className="inline-flex items-center gap-1">
-                  <button type="button" onClick={() => toggleSort('tepProj')} className="inline-flex items-center gap-1 hover:text-white">
-                    TE-Prem <ArrowUpDown size={10} />
+              {showCol('ppr') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('pprProj')} className="inline-flex items-center gap-1 hover:text-white">
+                    Full PPR <ArrowUpDown size={10} />
                   </button>
-                  <QuantTooltip termKey="te_premium_scoring" />
-                </span>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('pass6Proj')} className="inline-flex items-center gap-1 hover:text-white">
-                  6pt PassTD <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('ceilingP90')} className="inline-flex items-center gap-1 hover:text-white">
-                  P10 – P90 <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">
-                <button type="button" onClick={() => toggleSort('dkValuePer1k')} className="inline-flex items-center gap-1 hover:text-white">
-                  DK / FD Val <ArrowUpDown size={10} />
-                </button>
-              </th>
-              <th className="pb-3 px-2 text-right">Actual / MAE</th>
+                </th>
+              )}
+              {showCol('half_ppr') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('halfPprProj')} className="inline-flex items-center gap-1 hover:text-white">
+                    Half-PPR <ArrowUpDown size={10} />
+                  </button>
+                </th>
+              )}
+              {showCol('std') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('stdProj')} className="inline-flex items-center gap-1 hover:text-white">
+                    Standard <ArrowUpDown size={10} />
+                  </button>
+                </th>
+              )}
+              {showCol('tep') && (
+                <th className="pb-3 px-2 text-right">
+                  <span className="inline-flex items-center gap-1">
+                    <button type="button" onClick={() => toggleSort('tepProj')} className="inline-flex items-center gap-1 hover:text-white">
+                      TE-Prem <ArrowUpDown size={10} />
+                    </button>
+                    <QuantTooltip termKey="te_premium_scoring" />
+                  </span>
+                </th>
+              )}
+              {showCol('pass6') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('pass6Proj')} className="inline-flex items-center gap-1 hover:text-white">
+                    6pt PassTD <ArrowUpDown size={10} />
+                  </button>
+                </th>
+              )}
+              {showCol('p10_p90') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('ceilingP90')} className="inline-flex items-center gap-1 hover:text-white">
+                    P10 – P90 <ArrowUpDown size={10} />
+                  </button>
+                </th>
+              )}
+              {showCol('dfs_value') && (
+                <th className="pb-3 px-2 text-right">
+                  <button type="button" onClick={() => toggleSort('dkValuePer1k')} className="inline-flex items-center gap-1 hover:text-white">
+                    DK / FD Val <ArrowUpDown size={10} />
+                  </button>
+                </th>
+              )}
+              {showCol('live_fantasy_pts') && <th className="pb-3 px-2 text-right text-emerald-300">Live PPR</th>}
+              {showCol('live_fantasy_pace') && <th className="pb-3 px-2 text-right text-purple-300">Live Pace</th>}
+              {showCol('live_stat_line') && <th className="pb-3 px-2 text-right">Live Box</th>}
+              {showCol('delta_vs_model') && <th className="pb-3 px-2 text-right">Δ vs Model</th>}
+              {showCol('live_clock_status') && <th className="pb-3 px-2 text-right">Actual / Status</th>}
               {onExplainPrediction && <th className="pb-3 px-2 text-right">Why</th>}
             </tr>
           </thead>
           <tbody>
-            {filtered.map((p) => (
+            {filtered.map((p) => {
+              const comp = livePayload?.fantasyComparisons?.[p.projId];
+              const ls = comp?.liveStatLine;
+              return (
               <tr key={p.projId} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
                 <td className="py-3 px-2 text-left">
                   <div className="font-sans font-bold text-white">
                     {p.playerName} <span className="text-[10px] font-mono text-cyan-300">({p.position} · {p.team})</span>
                   </div>
-                  <div className="text-[10px] text-slate-400">{fmtStats(p)}</div>
+                  {showCol('model_stat_line') && <div className="text-[10px] text-slate-400">{fmtStats(p)}</div>}
                 </td>
-                <td className="py-3 px-2 text-right text-white font-black">{p.pprProj.toFixed(1)}</td>
-                <td className="py-3 px-2 text-right text-cyan-300 font-bold">{p.halfPprProj.toFixed(1)}</td>
-                <td className="py-3 px-2 text-right text-slate-300">{p.stdProj.toFixed(1)}</td>
-                <td className="py-3 px-2 text-right text-purple-300 font-bold">{p.tepProj.toFixed(1)}</td>
-                <td className="py-3 px-2 text-right text-amber-300">{p.pass6Proj.toFixed(1)}</td>
-                <td className="py-3 px-2 text-right text-slate-300">
-                  {p.floorP10.toFixed(1)} – <span className="text-emerald-400 font-bold">{p.ceilingP90.toFixed(1)}</span>
-                </td>
-                <td className="py-3 px-2 text-right text-[11px]">
-                  <div className="text-slate-200">${p.dkSalary} ({p.dkValuePer1k}x)</div>
-                  <div className="text-slate-500">${p.fdSalary} ({p.fdValuePer1k}x)</div>
-                </td>
-                <td className="py-3 px-2 text-right">
-                  {p.actualPpr != null ? (
-                    <span className="text-emerald-300 font-bold">
-                      {p.actualPpr.toFixed(1)} <span className="text-slate-400">(±{p.absErrorPpr})</span>
-                    </span>
-                  ) : (
-                    <span className="text-slate-500">PRE-KICK</span>
-                  )}
-                </td>
+                {showCol('ppr') && <td className="py-3 px-2 text-right text-white font-black">{p.pprProj.toFixed(1)}</td>}
+                {showCol('half_ppr') && <td className="py-3 px-2 text-right text-cyan-300 font-bold">{p.halfPprProj.toFixed(1)}</td>}
+                {showCol('std') && <td className="py-3 px-2 text-right text-slate-300">{p.stdProj.toFixed(1)}</td>}
+                {showCol('tep') && <td className="py-3 px-2 text-right text-purple-300 font-bold">{p.tepProj.toFixed(1)}</td>}
+                {showCol('pass6') && <td className="py-3 px-2 text-right text-amber-300">{p.pass6Proj.toFixed(1)}</td>}
+                {showCol('p10_p90') && (
+                  <td className="py-3 px-2 text-right text-slate-300">
+                    {p.floorP10.toFixed(1)} – <span className="text-emerald-400 font-bold">{p.ceilingP90.toFixed(1)}</span>
+                  </td>
+                )}
+                {showCol('dfs_value') && (
+                  <td className="py-3 px-2 text-right text-[11px]">
+                    <div className="text-slate-200">${p.dkSalary} ({p.dkValuePer1k}x)</div>
+                    <div className="text-slate-500">${p.fdSalary} ({p.fdValuePer1k}x)</div>
+                  </td>
+                )}
+                {showCol('live_fantasy_pts') && (
+                  <td className="py-3 px-2 text-right text-emerald-300 font-bold">
+                    {comp && comp.clockState !== 'PRE_GAME' ? comp.livePpr.toFixed(1) : '—'}
+                  </td>
+                )}
+                {showCol('live_fantasy_pace') && (
+                  <td className="py-3 px-2 text-right text-purple-300 font-bold">
+                    {comp ? comp.pacePpr.toFixed(1) : p.pprProj.toFixed(1)}
+                  </td>
+                )}
+                {showCol('live_stat_line') && (
+                  <td className="py-3 px-2 text-right text-slate-300">
+                    {ls ? `${ls.passYds > 0 ? `${ls.passYds}p ` : ''}${ls.rushYds > 0 ? `${ls.rushYds}ru ` : ''}${ls.rec > 0 ? `${ls.rec}r/${ls.recYds}y` : ''}` || '—' : '—'}
+                  </td>
+                )}
+                {showCol('delta_vs_model') && (
+                  <td
+                    className={`py-3 px-2 text-right font-bold ${
+                      !comp || comp.clockState === 'PRE_GAME'
+                        ? 'text-slate-500'
+                        : comp.pacePprDeltaVsModel >= 0
+                          ? 'text-emerald-400'
+                          : 'text-rose-400'
+                    }`}
+                  >
+                    {comp && comp.clockState !== 'PRE_GAME'
+                      ? `${comp.pacePprDeltaVsModel >= 0 ? '+' : ''}${comp.pacePprDeltaVsModel}`
+                      : '—'}
+                  </td>
+                )}
+                {showCol('live_clock_status') && (
+                  <td className="py-3 px-2 text-right">
+                    {p.actualPpr != null ? (
+                      <span className="text-emerald-300 font-bold">
+                        {p.actualPpr.toFixed(1)} <span className="text-slate-400">(±{p.absErrorPpr})</span>
+                      </span>
+                    ) : comp && comp.clockState !== 'PRE_GAME' ? (
+                      <span className={`rounded border px-2 py-0.5 text-[9px] font-bold ${PACE_BADGE_STYLES[comp.liveStatus]}`}>
+                        {comp.liveStatus} ({comp.clockLabel})
+                      </span>
+                    ) : (
+                      <span className="text-slate-500">PRE-KICK</span>
+                    )}
+                  </td>
+                )}
                 {onExplainPrediction && (
                   <td className="py-3 px-2 text-right">
                     <button
@@ -230,7 +328,8 @@ export function FantasyScoringBoard({
                   </td>
                 )}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -2,8 +2,18 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Pause, Video, Square, Film, Users, Check, Upload, Volume2, X, Palette, Mic, Eye, Globe2, Layers, Activity, Clapperboard, Lock } from "lucide-react";
+import { Pause, Video, Square, Film, Users, Check, Upload, Volume2, X, Palette, Mic, Eye, Globe2, Layers, Activity, Clapperboard, Lock, Smile, Sparkles, SlidersHorizontal, MoreHorizontal } from "lucide-react";
 import type { AvatarBodyPose, MayaMood, MayaSettings, MayaUserTier } from "@/lib/types";
+import {
+  AVATAR_CAMERA_ORDER,
+  AVATAR_CAMERA_SHOTS,
+  AVATAR_LIGHTING_ORDER,
+  AVATAR_STAGE_LIGHTING_PRESETS,
+  normalizeCameraShotId,
+  normalizeLightingPresetId,
+  type AvatarCameraShotId,
+  type AvatarLightingPresetId,
+} from "@/lib/avatar-presence";
 import { AVATAR_FACIAL_EXPRESSIONS } from "@/lib/avatar-expressions";
 import { cn } from "@/lib/utils";
 import VrmMaya, { AvatarGesture } from "./vrm-maya";
@@ -44,6 +54,8 @@ type MayaDisplayProps = {
   userTier?: MayaUserTier;
   showWatermarkForTiers?: MayaUserTier[];
   audioAnalyser?: AnalyserNode | null;
+  lipSyncEnabled?: boolean;
+  lipSyncIntensity?: 'subtle' | 'balanced' | 'expressive';
   isRecordingClip?: boolean;
   onToggleRecordClip?: () => void;
   hasCapturedClip?: boolean;
@@ -52,6 +64,7 @@ type MayaDisplayProps = {
   onDismissCapturedClip?: () => void;
   onOpenClipStudio?: () => void;
   onOpenExportModal?: () => void;
+  onOpenDailyRitual?: () => void;
   onExpressionClick?: (exprId: string) => void;
   activeLiveSubtitle?: string;
   liveFloatingEmojis?: Array<{ id: string; emoji: string; xPct: number; yPct: number }>;
@@ -76,10 +89,17 @@ type MayaDisplayProps = {
   facialHairColor?: string;
   avatarCustomization?: Partial<AvatarCustomizationProfile>;
   lowPowerMode?: boolean;
+  lightingPreset?: AvatarLightingPresetId;
+  cameraShot?: AvatarCameraShotId;
   conversationTurnCount?: number;
   onSelectAvatar?: (mayaUrl: string, backdropId?: 'boardroom' | 'hologram' | 'zen' | 'cyberpunk' | 'library') => void;
   avatarRenderMode?: '3d' | 'photorealistic';
   onChangeAvatarRenderMode?: (mode: '3d' | 'photorealistic') => void;
+  canUsePhotorealistic?: boolean;
+  isStudioAdmin?: boolean;
+  isLocalhostOrigin?: boolean;
+  onEnableLocalAdmin?: () => void;
+  onSwitchUserTier?: (tier: MayaSettings['userTier']) => void;
   onOpenSettings?: () => void;
   activeGesture?: AvatarGesture;
   onTriggerGesture?: (gesture: AvatarGesture) => void;
@@ -104,6 +124,8 @@ const MayaDisplay = ({
   userTier = 'free',
   showWatermarkForTiers = ['free'],
   audioAnalyser,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   isRecordingClip = false,
   onToggleRecordClip,
   hasCapturedClip = false,
@@ -112,6 +134,7 @@ const MayaDisplay = ({
   onDismissCapturedClip,
   onOpenClipStudio,
   onOpenExportModal,
+  onOpenDailyRitual,
   onExpressionClick,
   activeLiveSubtitle = '',
   liveFloatingEmojis = [],
@@ -136,10 +159,17 @@ const MayaDisplay = ({
   facialHairColor,
   avatarCustomization,
   lowPowerMode,
+  lightingPreset = 'studio',
+  cameraShot = 'portrait',
   conversationTurnCount,
   onSelectAvatar,
   avatarRenderMode = '3d',
   onChangeAvatarRenderMode,
+  canUsePhotorealistic = false,
+  isStudioAdmin = false,
+  isLocalhostOrigin = false,
+  onEnableLocalAdmin,
+  onSwitchUserTier,
   onOpenSettings,
   activeGesture = 'idle',
   onTriggerGesture,
@@ -157,6 +187,10 @@ const MayaDisplay = ({
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [showCouncilPicker, setShowCouncilPicker] = useState(false);
   const [showRecordChoiceMenu, setShowRecordChoiceMenu] = useState(false);
+  const [showPosesFaceTray, setShowPosesFaceTray] = useState(false);
+  const [showMoreToolsMenu, setShowMoreToolsMenu] = useState(false);
+  const enterARRef = useRef<(() => void) | null>(null);
+  const connectionLevel = Math.floor((120 + (conversationTurnCount || 0) * 15) / 100) + 1;
   useEffect(() => {
     if (isRecordingClip) setShowRecordChoiceMenu(false);
   }, [isRecordingClip]);
@@ -207,6 +241,10 @@ const MayaDisplay = ({
   const [pinnedExpr, setPinnedExpr] = useState<string | null>(null);
   const [tempExpr, setTempExpr] = useState<string | null>(null);
   const tempExprTimerRef = useRef<number | null>(null);
+  const [studioResetNonce, setStudioResetNonce] = useState(0);
+  const activeShotId = normalizeCameraShotId(cameraShot);
+  const activeLightingId = normalizeLightingPresetId(lightingPreset);
+  const activeLightingObj = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];
   const currentPreset = getAvatarPresetById(mayaUrl);
 
   const clearTempExprTimer = () => {
@@ -339,8 +377,290 @@ const MayaDisplay = ({
   };
 
   return (
-    <div className="flex-1 w-full h-full min-h-[55vh] md:min-h-0 relative flex flex-col overflow-hidden">
-      <div className="relative w-full h-full flex-1 flex flex-col overflow-hidden">
+    <div className="flex-1 w-full h-full min-h-[55vh] md:min-h-0 relative flex flex-col overflow-hidden bg-slate-950">
+      {/* Zone 1: Docked Top Stage Utility Bar (outside 3D viewport) */}
+      <div className="shrink-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-white/10 px-2.5 py-1 flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900/90 border border-white/10 text-[10px] font-mono text-slate-200 select-none">
+              <span className={cn("w-2 h-2 rounded-full", isSpeaking ? "bg-emerald-400 animate-ping" : "bg-cyan-400")} />
+              <span className="font-semibold uppercase tracking-wider">{isSpeaking ? "Speaking" : "Active"}</span>
+              <span className="text-cyan-300 font-bold" title="Affection Matrix active — grows with conversation">
+                • LVL {connectionLevel}
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Camera Shots"
+              className="flex items-center gap-0.5 p-0.5 rounded-full bg-slate-900/90 border border-white/10"
+            >
+              {AVATAR_CAMERA_ORDER.map((shotId) => {
+                const shot = AVATAR_CAMERA_SHOTS[shotId];
+                const isShot = activeShotId === shotId;
+                return (
+                  <button
+                    key={shotId}
+                    type="button"
+                    data-testid={`maya-studio-shot-${shotId}`}
+                    onClick={() => onUpdateAppearance?.({ cameraShot: shotId })}
+                    className={cn(
+                      "px-2 py-0.5 rounded-full text-[10px] font-mono font-bold transition-all cursor-pointer",
+                      isShot
+                        ? "bg-cyan-400 text-slate-950 shadow"
+                        : "text-slate-300 hover:text-white hover:bg-slate-800/80"
+                    )}
+                    title={`Camera framing: ${shot.label}`}
+                  >
+                    {shot.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              data-testid="maya-studio-lighting-btn"
+              onClick={() => {
+                const idx = AVATAR_LIGHTING_ORDER.indexOf(activeLightingId);
+                const next = AVATAR_LIGHTING_ORDER[(idx + 1) % AVATAR_LIGHTING_ORDER.length];
+                onUpdateAppearance?.({ lightingPreset: next });
+              }}
+              className="px-2.5 py-0.5 rounded-full text-[10px] font-mono text-amber-200 bg-slate-900/90 hover:bg-slate-800 border border-white/15 cursor-pointer"
+              title={`Cycle studio lighting (${activeLightingObj.label})`}
+            >
+              ☀ {activeLightingObj.label}
+            </button>
+
+            <button
+              type="button"
+              data-testid="maya-studio-reset-view-btn"
+              onClick={() => {
+                setStudioResetNonce((n) => n + 1);
+                onTriggerGesture?.('idle');
+              }}
+              className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold text-slate-200 bg-slate-900/90 hover:bg-slate-800 border border-white/15 cursor-pointer"
+              title="Reset camera angle, pose, and manual limb drags"
+            >
+              ↺ Reset
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              data-testid="maya-studio-lipsync-toggle"
+              aria-pressed={lipSyncEnabled}
+              onClick={() => onUpdateAppearance?.({ lipSyncEnabled: !lipSyncEnabled })}
+              className={cn(
+                "px-2 py-0.5 rounded-full text-[10px] font-mono transition-all flex items-center gap-1 select-none cursor-pointer border",
+                lipSyncEnabled
+                  ? "bg-cyan-500/15 text-cyan-200 border-cyan-400/40 hover:bg-cyan-500/25"
+                  : "bg-slate-900/90 text-amber-200 border-amber-400/45 hover:bg-slate-800"
+              )}
+              title={
+                lipSyncEnabled
+                  ? "Turn off avatar mouth lip-sync (voice keeps playing)"
+                  : "Turn on avatar mouth lip-sync"
+              }
+            >
+              <Smile className="w-3 h-3" />
+              <span>Lip Sync: {lipSyncEnabled ? "ON" : "OFF"}</span>
+            </button>
+
+            {lipSyncEnabled && (() => {
+              const nextIntensity =
+                lipSyncIntensity === "subtle"
+                  ? "balanced"
+                  : lipSyncIntensity === "balanced"
+                  ? "expressive"
+                  : "subtle";
+              const intensityLabel =
+                lipSyncIntensity === "subtle"
+                  ? "Subtle"
+                  : lipSyncIntensity === "expressive"
+                  ? "Expressive"
+                  : "Balanced";
+              return (
+                <button
+                  type="button"
+                  data-testid="maya-studio-lipsync-intensity"
+                  onClick={() => onUpdateAppearance?.({ lipSyncIntensity: nextIntensity })}
+                  className="px-2 py-0.5 rounded-full text-[10px] font-mono transition-all select-none cursor-pointer border bg-slate-900/90 text-slate-200 border-white/15 hover:bg-slate-800"
+                  title={`Lip-sync mouth motion intensity: ${intensityLabel} (click to cycle)`}
+                >
+                  {intensityLabel}
+                </button>
+              );
+            })()}
+
+            <button
+              type="button"
+              data-testid="maya-studio-poses-toggle"
+              aria-expanded={showPosesFaceTray}
+              onClick={() => setShowPosesFaceTray((v) => !v)}
+              className={cn(
+                "px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold transition-all flex items-center gap-1 cursor-pointer border",
+                showPosesFaceTray || activeGesture !== 'idle' || pinnedExpr || tempExpr
+                  ? "bg-indigo-500/25 text-indigo-200 border-indigo-400/50"
+                  : "bg-slate-900/90 text-slate-200 border-white/15 hover:bg-slate-800"
+              )}
+              title="Toggle Poses & Facial Expression Reactions"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              <span>Poses &amp; Face</span>
+            </button>
+
+            {onChangeAvatarRenderMode && (
+              <button
+                type="button"
+                data-testid="maya-studio-render-mode-toggle"
+                onClick={() => {
+                  if (avatarRenderMode === 'photorealistic') {
+                    onChangeAvatarRenderMode?.('3d');
+                    return;
+                  }
+                  if (!canUsePhotorealistic) {
+                    onOpenSettings?.();
+                    return;
+                  }
+                  onChangeAvatarRenderMode?.('photorealistic');
+                }}
+                className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border transition-all flex items-center gap-1 cursor-pointer",
+                  avatarRenderMode === 'photorealistic'
+                    ? "bg-amber-400 text-slate-950 border-amber-200"
+                    : canUsePhotorealistic
+                    ? "bg-slate-900/90 hover:bg-slate-800 text-amber-200 border-amber-400/40"
+                    : "bg-slate-900/90 hover:bg-slate-800 text-slate-300 border-white/15"
+                )}
+                title={
+                  canUsePhotorealistic
+                    ? 'Toggle Option 2 (Enhanced 3D Default) vs Option 1 (Live Photorealistic Streaming)'
+                    : 'Option 1 Live Streaming requires Premium or Enterprise tier'
+                }
+              >
+                {!canUsePhotorealistic && <Lock className="w-2.5 h-2.5 text-amber-300" />}
+                <span>{avatarRenderMode === 'photorealistic' ? 'LIVE HD' : '3D • LIVE'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => enterARRef.current?.()}
+              className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 cursor-pointer"
+              title="Enter Augmented Reality Session"
+            >
+              AR
+            </button>
+
+            {isStudioAdmin ? (
+              <select
+                data-testid="maya-studio-admin-tier-switcher"
+                aria-label="Admin Subscription Tier Switcher"
+                value={userTier}
+                onChange={(e) => onSwitchUserTier?.(e.target.value as MayaSettings['userTier'])}
+                className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-400/45 outline-none cursor-pointer"
+                title="Admin QA Tier Switcher — test Free, Pro, Premium, Enterprise, Admin"
+              >
+                <option value="free" className="bg-slate-950 text-white">FREE</option>
+                <option value="pro" className="bg-slate-950 text-white">PRO</option>
+                <option value="premium" className="bg-slate-950 text-white">PREMIUM</option>
+                <option value="enterprise" className="bg-slate-950 text-white">ENTERPRISE</option>
+                <option value="admin" className="bg-slate-950 text-white">ADMIN</option>
+              </select>
+            ) : (
+              isLocalhostOrigin && (
+                <button
+                  type="button"
+                  data-testid="maya-studio-local-admin-btn"
+                  onClick={() => onEnableLocalAdmin?.()}
+                  className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 cursor-pointer"
+                  title="Enable Admin QA rights on localhost to switch subscription tiers"
+                >
+                  Admin QA
+                </button>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Docked Poses & Facial Expressions Sub-Strip (pushes stage down cleanly, never overlaps face) */}
+        {showPosesFaceTray && (
+          <div className="pt-1.5 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center flex-wrap gap-1">
+              <span className="text-[10px] font-mono text-cyan-400/75 uppercase pr-1 font-bold select-none">
+                Poses:
+              </span>
+              {GESTURE_OPTIONS.map((g) => {
+                const isAct = activeGesture === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => onTriggerGesture?.(isAct ? 'idle' : g.id)}
+                    className={cn(
+                      "px-2 py-0.5 rounded-full text-xs transition-all flex items-center gap-1 select-none cursor-pointer",
+                      isAct
+                        ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-bold shadow"
+                        : "text-slate-300 hover:text-cyan-200 hover:bg-slate-800/80"
+                    )}
+                    title={`Trigger 3D Avatar Pose: ${g.label}`}
+                  >
+                    <span>{g.icon}</span>
+                    <span className="text-[11px] font-medium">{g.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Avatar Facial Expressions"
+              className="flex items-center flex-wrap gap-1"
+            >
+              <span className="text-[10px] font-mono text-indigo-300/80 uppercase pr-1 font-bold select-none">
+                Face:
+              </span>
+              {AVATAR_FACIAL_EXPRESSIONS.map((expr) => {
+                const isPinned = pinnedExpr === expr.id;
+                const isTemp = !isPinned && tempExpr === expr.id;
+                return (
+                  <button
+                    key={expr.id}
+                    type="button"
+                    onClick={() => handleLeftClickExpr(expr.id)}
+                    onContextMenu={(e) => handleRightClickExpr(e, expr.id)}
+                    aria-label={`${expr.label} expression`}
+                    aria-pressed={isPinned}
+                    title={
+                      isPinned
+                        ? `${expr.label} engaged (right-click to release, left-click for temporary)`
+                        : `${expr.label} — left-click: temporary · right-click: hold`
+                    }
+                    className={cn(
+                      "relative px-1.5 py-0.5 rounded-full text-xs transition-all flex items-center gap-1 select-none cursor-pointer",
+                      isPinned
+                        ? "bg-gradient-to-r from-indigo-500 to-cyan-400 text-slate-950 font-bold ring-1 ring-white shadow"
+                        : isTemp
+                        ? "bg-indigo-500/40 text-white font-semibold ring-1 ring-cyan-300/80"
+                        : "text-slate-200 hover:bg-slate-800/85"
+                    )}
+                  >
+                    <span className="text-sm leading-none">{expr.emoji}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[10px] font-mono text-slate-400 select-none hidden xl:inline">
+              Right-click drag head/limbs on stage
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Zone 2: Unobstructed 3D Avatar Stage Viewport */}
+      <div className="relative flex-1 min-h-0 w-full flex flex-col overflow-hidden">
         {isCouncilMode && councilAvatars.length === 4 ? (
           <FourVoiceCouncilStage
             councilAvatars={councilAvatars}
@@ -352,6 +672,8 @@ const MayaDisplay = ({
             mayaMood={mayaMood}
             isSpeaking={isSpeaking}
             audioAnalyser={audioAnalyser}
+            lipSyncEnabled={lipSyncEnabled}
+            lipSyncIntensity={lipSyncIntensity}
             activeGesture={activeGesture}
             conversationTurnCount={conversationTurnCount}
             onOpenSettings={onOpenSettings}
@@ -370,6 +692,8 @@ const MayaDisplay = ({
           emotion={(pinnedExpr || tempExpr || mayaMood) as any}
           isSpeaking={isSpeaking}
           audioAnalyser={audioAnalyser}
+          lipSyncEnabled={lipSyncEnabled}
+          lipSyncIntensity={lipSyncIntensity}
           userTier={userTier}
           showWatermarkForTiers={showWatermarkForTiers}
           backdropId={backdropId}
@@ -392,6 +716,11 @@ const MayaDisplay = ({
           facialHairColor={facialHairColor}
           avatarCustomization={avatarCustomization}
           lowPowerMode={lowPowerMode}
+          lightingPreset={activeLightingId}
+          cameraShot={activeShotId}
+          resetViewNonce={studioResetNonce}
+          hideBuiltInOverlays={true}
+          enterARRef={enterARRef}
           conversationTurnCount={conversationTurnCount}
           activeGesture={activeGesture}
           onSelectAvatar={onSelectAvatar}
@@ -399,110 +728,36 @@ const MayaDisplay = ({
         />
         )}
 
-        {/* Floating Quick 3D Poses & Emoji Facial Expressions Bars */}
-        <div className="absolute top-4 left-4 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100%-12.5rem)] pointer-events-none">
-          <div className="pointer-events-auto flex items-center flex-wrap gap-1 p-1 bg-slate-950/85 backdrop-blur-md border border-cyan-400/25 rounded-2xl shadow-lg shadow-black/40">
-            <span className="text-[10px] font-mono text-cyan-400/70 uppercase px-2 font-bold select-none hidden md:inline">
-              Poses:
+        {isRecordingClip && onStampLiveEmoji && (
+          <div className="pointer-events-auto absolute top-3 left-3 z-20 flex items-center flex-wrap gap-1 px-2 py-1 bg-rose-950/85 backdrop-blur-md border border-rose-400/45 rounded-2xl shadow-lg">
+            <span className="text-[10px] font-mono text-rose-200 font-bold uppercase pr-1">
+              REC Stamp:
             </span>
-            {GESTURE_OPTIONS.map((g) => {
-              const isAct = activeGesture === g.id;
-              return (
-                <button
-                  key={g.id}
-                  onClick={() => onTriggerGesture?.(isAct ? 'idle' : g.id)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-full text-xs transition-all flex items-center gap-1 select-none cursor-pointer",
-                    isAct
-                      ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-bold shadow-md shadow-cyan-500/40 scale-105"
-                      : "text-slate-300 hover:text-cyan-200 hover:bg-slate-800/80"
-                  )}
-                  title={`Trigger 3D Avatar Pose: ${g.label}`}
-                >
-                  <span>{g.icon}</span>
-                  <span className="text-[11px] font-medium hidden sm:inline">{g.label}</span>
-                </button>
-              );
-            })}
+            {[
+              { emoji: '🔥', label: 'Fire' },
+              { emoji: '✨', label: 'Sparkles' },
+              { emoji: '💡', label: 'Idea' },
+              { emoji: '🚀', label: 'Launch' },
+              { emoji: '👏', label: 'Clap' },
+              { emoji: '❤️', label: 'Heart' },
+              { emoji: '💯', label: '100' },
+              { emoji: '🎉', label: 'Celebrate' },
+            ].map((re) => (
+              <button
+                key={re.label}
+                type="button"
+                onClick={() => onStampLiveEmoji(re)}
+                title={`Stamp ${re.emoji} onto Clip Emoji timeline while talking`}
+                className="w-7 h-7 rounded-lg bg-black/35 hover:bg-pink-500/35 border border-white/10 text-sm flex items-center justify-center transition hover:scale-110 cursor-pointer"
+              >
+                {re.emoji}
+              </button>
+            ))}
           </div>
-
-          <div
-            role="group"
-            aria-label="Avatar Facial Expressions"
-            className="pointer-events-auto flex items-center flex-wrap gap-1 p-1 bg-slate-950/85 backdrop-blur-md border border-indigo-400/25 rounded-2xl shadow-lg shadow-black/40"
-          >
-            <span className="text-[10px] font-mono text-indigo-300/80 uppercase px-2 font-bold select-none hidden md:inline">
-              Face:
-            </span>
-            {AVATAR_FACIAL_EXPRESSIONS.map((expr) => {
-              const isPinned = pinnedExpr === expr.id;
-              const isTemp = !isPinned && tempExpr === expr.id;
-              return (
-                <button
-                  key={expr.id}
-                  type="button"
-                  onClick={() => handleLeftClickExpr(expr.id)}
-                  onContextMenu={(e) => handleRightClickExpr(e, expr.id)}
-                  aria-label={`${expr.label} expression`}
-                  aria-pressed={isPinned}
-                  title={
-                    isPinned
-                      ? `${expr.label} engaged (right-click to release, left-click for temporary)`
-                      : `${expr.label} — left-click: temporary · right-click: hold`
-                  }
-                  className={cn(
-                    "relative px-2 py-0.5 rounded-full text-xs transition-all flex items-center gap-1 select-none cursor-pointer",
-                    isPinned
-                      ? "bg-gradient-to-r from-indigo-500 to-cyan-400 text-slate-950 font-bold ring-2 ring-white shadow-md shadow-cyan-500/45 scale-105"
-                      : isTemp
-                      ? "bg-indigo-500/40 text-white font-semibold ring-1 ring-cyan-300/80 scale-105"
-                      : "text-slate-200 hover:bg-slate-800/85 hover:scale-105"
-                  )}
-                >
-                  <span className="text-sm leading-none">{expr.emoji}</span>
-                  <span className="text-[10px] font-medium hidden xl:inline">{expr.label}</span>
-                  {isPinned && (
-                    <span
-                      aria-hidden="true"
-                      className="w-1.5 h-1.5 rounded-full bg-white shadow ml-0.5"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {isRecordingClip && onStampLiveEmoji && (
-            <div className="pointer-events-auto flex items-center flex-wrap gap-1 px-2 py-1 bg-rose-950/85 backdrop-blur-md border border-rose-400/45 rounded-2xl shadow-lg">
-              <span className="text-[10px] font-mono text-rose-200 font-bold uppercase pr-1">
-                REC Stamp:
-              </span>
-              {[
-                { emoji: '🔥', label: 'Fire' },
-                { emoji: '✨', label: 'Sparkles' },
-                { emoji: '💡', label: 'Idea' },
-                { emoji: '🚀', label: 'Launch' },
-                { emoji: '👏', label: 'Clap' },
-                { emoji: '❤️', label: 'Heart' },
-                { emoji: '💯', label: '100' },
-                { emoji: '🎉', label: 'Celebrate' },
-              ].map((re) => (
-                <button
-                  key={re.label}
-                  type="button"
-                  onClick={() => onStampLiveEmoji(re)}
-                  title={`Stamp ${re.emoji} onto Clip Emoji timeline while talking`}
-                  className="w-7 h-7 rounded-lg bg-black/35 hover:bg-pink-500/35 border border-white/10 text-sm flex items-center justify-center transition hover:scale-110 cursor-pointer"
-                >
-                  {re.emoji}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
 
         {hasCapturedClip && !isRecordingClip && (
-          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/95 border border-emerald-400/50 text-white text-xs shadow-2xl backdrop-blur-xl">
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/95 border border-emerald-400/50 text-white text-xs shadow-2xl backdrop-blur-xl">
             <span className="font-mono font-bold text-emerald-300">Live Clip Ready</span>
             {onOpenClipStudio && (
               <button
@@ -561,7 +816,7 @@ const MayaDisplay = ({
               </div>
             ))}
             {activeLiveSubtitle && (
-              <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 max-w-lg px-4 py-1.5 rounded-xl bg-slate-950/85 border border-cyan-400/40 text-white text-sm font-bold text-center shadow-2xl backdrop-blur-md">
+              <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-lg px-4 py-1.5 rounded-xl bg-slate-950/85 border border-cyan-400/40 text-white text-sm font-bold text-center shadow-2xl backdrop-blur-md">
                 {activeLiveSubtitle}
               </div>
             )}
@@ -576,7 +831,7 @@ const MayaDisplay = ({
               onClick={() => setShowAvatarPicker(false)}
               aria-hidden="true"
             />
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-lg bg-slate-950/90 backdrop-blur-xl border border-cyan-400/30 rounded-2xl p-3.5 shadow-2xl shadow-cyan-500/20">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-lg bg-slate-950/90 backdrop-blur-xl border border-cyan-400/30 rounded-2xl p-3.5 shadow-2xl shadow-cyan-500/20">
               <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-cyan-400/15">
                 <span className="text-xs font-bold uppercase tracking-wider text-cyan-300 font-mono flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-cyan-400" />
@@ -725,7 +980,7 @@ const MayaDisplay = ({
               onClick={() => setShowCustomizeDrawer(false)}
               aria-hidden="true"
             />
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl max-h-[70vh] overflow-y-auto bg-slate-950/95 backdrop-blur-xl border border-cyan-400/35 rounded-2xl p-4 shadow-2xl shadow-cyan-500/25 space-y-4">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl max-h-[70vh] overflow-y-auto bg-slate-950/95 backdrop-blur-xl border border-cyan-400/35 rounded-2xl p-4 shadow-2xl shadow-cyan-500/25 space-y-4">
               <div className="flex items-center justify-between border-b border-cyan-400/15 pb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-cyan-300 font-mono flex items-center gap-1.5">
                   <Palette className="w-3.5 h-3.5 text-cyan-400" />
@@ -1050,7 +1305,7 @@ const MayaDisplay = ({
         {showDuplexDrawer && (
           <>
             <div className="fixed inset-0 z-20" onClick={() => setShowDuplexDrawer(false)} aria-hidden="true" />
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md bg-slate-950/95 backdrop-blur-xl border border-emerald-400/35 rounded-2xl p-4 shadow-2xl space-y-3 text-xs">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md bg-slate-950/95 backdrop-blur-xl border border-emerald-400/35 rounded-2xl p-4 shadow-2xl space-y-3 text-xs">
               <div className="flex items-center justify-between border-b border-emerald-400/15 pb-2">
                 <span className="font-bold uppercase tracking-wider text-emerald-300 font-mono flex items-center gap-1.5">
                   <Mic className="w-3.5 h-3.5" />
@@ -1113,7 +1368,7 @@ const MayaDisplay = ({
         {showRoomDrawer && (
           <>
             <div className="fixed inset-0 z-20" onClick={() => setShowRoomDrawer(false)} aria-hidden="true" />
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-lg bg-slate-950/95 backdrop-blur-xl border border-cyan-400/35 rounded-2xl p-4 shadow-2xl space-y-3 text-xs">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-lg bg-slate-950/95 backdrop-blur-xl border border-cyan-400/35 rounded-2xl p-4 shadow-2xl space-y-3 text-xs">
               <div className="flex items-center justify-between border-b border-cyan-400/15 pb-2">
                 <span className="font-bold uppercase tracking-wider text-cyan-300 font-mono flex items-center gap-1.5">
                   <Globe2 className="w-3.5 h-3.5" />
@@ -1251,7 +1506,7 @@ const MayaDisplay = ({
               onClick={() => setShowCouncilPicker(false)}
               aria-hidden="true"
             />
-            <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 w-full flex justify-center px-3">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-full flex justify-center px-3">
               <MayaCouncilRosterPicker
                 councilAvatars={councilAvatars}
                 activeSeat={activeCouncilSeat}
@@ -1264,18 +1519,24 @@ const MayaDisplay = ({
             </div>
           </>
         )}
+      </div>
 
-        {/* Bottom Floating Control Bar: Switch Avatar, Record Live Clip, Export Whole/Part Convo, Stop Speaking */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 flex-wrap justify-center">
+      {/* Zone 3: Sleek Docked Bottom Studio Action Bar (outside 3D viewport) */}
+      <div className="relative shrink-0 z-20 bg-slate-950/95 backdrop-blur-md border-t border-white/10 px-2.5 py-1.5 flex items-center justify-between gap-1.5 flex-wrap">
+        {/* Left: Avatar Selector + Customize */}
+        <div className="flex items-center gap-1.5 min-w-0">
           {isCouncilMode ? (
             <button
               type="button"
-              onClick={() => setShowCouncilPicker((prev) => !prev)}
+              onClick={() => {
+                setShowMoreToolsMenu(false);
+                setShowCouncilPicker((prev) => !prev);
+              }}
               className={cn(
-                "px-4 py-2 rounded-full flex items-center gap-2 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
+                "px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-bold transition-all border cursor-pointer",
                 showCouncilPicker
-                  ? "bg-cyan-500 text-slate-950 border-cyan-300 shadow-cyan-500/40"
-                  : "bg-slate-900/85 hover:bg-slate-800 text-cyan-300 border-cyan-400/30 shadow-cyan-500/10"
+                  ? "bg-cyan-500 text-slate-950 border-cyan-300 shadow"
+                  : "bg-slate-900 hover:bg-slate-800 text-cyan-300 border-cyan-400/35"
               )}
               title="Choose which 4 avatars sit in the 4 Council windows"
             >
@@ -1283,42 +1544,55 @@ const MayaDisplay = ({
               <span>{showCouncilPicker ? 'Hide 4-Avatar Picker' : 'Choose 4 Avatars'}</span>
             </button>
           ) : (
-          <button
-            onClick={() => setShowAvatarPicker((prev) => !prev)}
-            className={cn(
-              "px-4 py-2 rounded-full flex items-center gap-2 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border max-w-full",
-              showAvatarPicker
-                ? "bg-cyan-500 text-slate-950 border-cyan-300 shadow-cyan-500/40"
-                : "bg-slate-900/85 hover:bg-slate-800 text-cyan-300 border-cyan-400/30 shadow-cyan-500/10"
-            )}
-            title={currentPreset ? `${currentPreset.name} — ${currentPreset.subtitle}` : "Switch 3D Avatar Character"}
-          >
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-normal text-left leading-tight">{currentPreset?.name || 'Custom Avatar'}</span>
-          </button>
-          )}
-          {onChangeAvatarRenderMode && (
             <button
               type="button"
-              onClick={() =>
-                onChangeAvatarRenderMode(avatarRenderMode === 'photorealistic' ? '3d' : 'photorealistic')
-              }
+              onClick={() => {
+                setShowMoreToolsMenu(false);
+                setShowAvatarPicker((prev) => !prev);
+              }}
               className={cn(
-                "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
-                avatarRenderMode === 'photorealistic'
-                  ? "bg-amber-400 text-slate-950 border-amber-200"
-                  : "bg-slate-900/80 hover:bg-slate-800 text-amber-200 border-amber-400/30"
+                "px-2.5 py-1 rounded-full flex items-center gap-1.5 text-[11px] font-bold transition-all border max-w-[200px] sm:max-w-[240px] cursor-pointer",
+                showAvatarPicker
+                  ? "bg-cyan-500 text-slate-950 border-cyan-300 shadow"
+                  : "bg-slate-900 hover:bg-slate-800 text-cyan-300 border-cyan-400/35"
               )}
-              title="Toggle Interactive 3D WebGL vs Enterprise Studio Portrait / Live Video"
+              title={currentPreset ? `${currentPreset.name} — ${currentPreset.subtitle}` : "Switch 3D Avatar Character"}
             >
-              <Video className="w-3.5 h-3.5" />
-              <span>{avatarRenderMode === 'photorealistic' ? 'Live Portrait' : '3D / Live'}</span>
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{currentPreset?.name || 'Custom Avatar'}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowCustomizeDrawer((prev) => !prev);
+              setShowAvatarPicker(false);
+              setShowDuplexDrawer(false);
+              setShowRoomDrawer(false);
+              setShowDigitalAdminDrawer(false);
+              setShowPersonalityDrawer(false);
+              setShowMoreToolsMenu(false);
+            }}
+            className={cn(
+              "px-2.5 py-1 rounded-full border flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer",
+              showCustomizeDrawer
+                ? "bg-indigo-500 text-white border-indigo-300"
+                : "bg-slate-900 hover:bg-slate-800 text-indigo-300 border-indigo-400/35"
+            )}
+            title="Color Wheels, Wardrobe & Body Part Pose Studio"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>Customize</span>
+          </button>
+        </div>
+
+        {/* Center: Primary Actions */}
+        <div className="flex items-center gap-1 flex-wrap">
           {onToggleRecordClip && (
             <div className="relative">
               {showRecordChoiceMenu && !isRecordingClip && (
-                <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-40 w-56 rounded-2xl bg-slate-950/95 border border-cyan-400/40 p-2 shadow-2xl backdrop-blur-xl space-y-1.5">
+                <div className="absolute bottom-full left-0 mb-2 z-40 w-56 rounded-2xl bg-slate-950/95 border border-cyan-400/40 p-2 shadow-2xl backdrop-blur-xl space-y-1.5">
                   <div className="text-[10px] font-mono uppercase text-slate-400 px-1.5">
                     Choose Recorder Mode
                   </div>
@@ -1351,6 +1625,7 @@ const MayaDisplay = ({
               <button
                 type="button"
                 onClick={() => {
+                  setShowMoreToolsMenu(false);
                   if (isRecordingClip) {
                     onToggleRecordClip();
                   } else if (!canUseClipStudio) {
@@ -1360,12 +1635,12 @@ const MayaDisplay = ({
                   }
                 }}
                 className={cn(
-                  "px-4 py-2.5 rounded-full flex items-center gap-2 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border",
+                  "px-2.5 py-1 rounded-full flex items-center gap-1 text-[11px] font-bold transition-all border cursor-pointer",
                   isRecordingClip
-                    ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-400 animate-pulse shadow-rose-500/50"
+                    ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-400 animate-pulse"
                     : canUseClipStudio
-                    ? "bg-slate-900/80 hover:bg-slate-800 text-cyan-300 border-cyan-400/30 shadow-cyan-500/10"
-                    : "bg-slate-900/80 hover:bg-slate-800 text-amber-200/85 border-amber-400/35"
+                    ? "bg-slate-900 hover:bg-slate-800 text-cyan-300 border-cyan-400/35"
+                    : "bg-slate-900 hover:bg-slate-800 text-amber-200/85 border-amber-400/35"
                 )}
                 title={
                   isRecordingClip
@@ -1378,12 +1653,12 @@ const MayaDisplay = ({
                 {isRecordingClip ? (
                   <>
                     <Square className="w-3.5 h-3.5 fill-current" />
-                    Stop Recording
+                    Stop Rec
                   </>
                 ) : (
                   <>
                     {canUseClipStudio ? <Video className="w-3.5 h-3.5 text-rose-400" /> : <Lock className="w-3.5 h-3.5 text-amber-300" />}
-                    Record Clip
+                    Record
                   </>
                 )}
               </button>
@@ -1393,9 +1668,12 @@ const MayaDisplay = ({
           {onOpenClipStudio && (
             <button
               type="button"
-              onClick={onOpenClipStudio}
+              onClick={() => {
+                setShowMoreToolsMenu(false);
+                onOpenClipStudio();
+              }}
               className={cn(
-                "px-4 py-2.5 rounded-full bg-slate-900/80 hover:bg-slate-800 border shadow-xl backdrop-blur-md flex items-center gap-2 text-xs font-bold transition-all duration-300 cursor-pointer",
+                "px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer",
                 canUseClipStudio
                   ? "text-pink-300 border-pink-400/35"
                   : "text-amber-200/85 border-amber-400/35"
@@ -1417,32 +1695,21 @@ const MayaDisplay = ({
 
           {onOpenExportModal && (
             <button
-              onClick={onOpenExportModal}
-              className="px-4 py-2.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-teal-300 border border-teal-400/30 shadow-xl backdrop-blur-md flex items-center gap-2 text-xs font-bold transition-all duration-300"
+              type="button"
+              onClick={() => {
+                setShowMoreToolsMenu(false);
+                onOpenExportModal();
+              }}
+              className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-teal-300 border border-teal-400/35 flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer"
               title="Export whole or selected parts of conversation with Avatar Video & Audio"
             >
               <Film className="w-3.5 h-3.5 text-teal-400" />
-              Export Video/Audio
+              Export
             </button>
           )}
 
           <button
-            onClick={() => {
-              setShowCustomizeDrawer((prev) => !prev);
-              setShowAvatarPicker(false);
-              setShowDuplexDrawer(false);
-              setShowRoomDrawer(false);
-              setShowDigitalAdminDrawer(false);
-              setShowPersonalityDrawer(false);
-            }}
-            className="px-3.5 py-2.5 rounded-full bg-slate-900/80 hover:bg-slate-800 text-indigo-300 border border-indigo-400/30 hover:border-indigo-400/60 shadow-xl backdrop-blur-md flex items-center gap-1.5 text-xs font-bold transition-all duration-300 cursor-pointer"
-            title="Color Wheels & Body Part Pose Studio"
-          >
-            <Palette className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Customize</span>
-          </button>
-
-          <button
+            type="button"
             onClick={() => {
               setShowDuplexDrawer((prev) => !prev);
               setShowCustomizeDrawer(false);
@@ -1450,12 +1717,13 @@ const MayaDisplay = ({
               setShowRoomDrawer(false);
               setShowDigitalAdminDrawer(false);
               setShowPersonalityDrawer(false);
+              setShowMoreToolsMenu(false);
             }}
             className={cn(
-              "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
+              "px-2.5 py-1 rounded-full flex items-center gap-1 text-[11px] font-bold transition-all border cursor-pointer",
               duplexActive
                 ? "bg-emerald-500 text-slate-950 border-emerald-300 animate-pulse"
-                : "bg-slate-900/80 hover:bg-slate-800 text-emerald-300 border-emerald-400/30"
+                : "bg-slate-900 hover:bg-slate-800 text-emerald-300 border-emerald-400/35"
             )}
             title="Real-Time Interruptible Full-Duplex Voice & Live Vision"
           >
@@ -1463,103 +1731,144 @@ const MayaDisplay = ({
             <span>Live Duplex</span>
           </button>
 
-          <button
-            onClick={() => {
-              setShowRoomDrawer((prev) => !prev);
-              setShowCustomizeDrawer(false);
-              setShowAvatarPicker(false);
-              setShowDuplexDrawer(false);
-              setShowDigitalAdminDrawer(false);
-              setShowPersonalityDrawer(false);
-            }}
-            className={cn(
-              "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
-              mpConnected
-                ? "bg-cyan-500 text-slate-950 border-cyan-300"
-                : "bg-slate-900/80 hover:bg-slate-800 text-cyan-300 border-cyan-400/30"
-            )}
-            title="Multiplayer 3D Language Exchange & Debate Room"
-          >
-            <Globe2 className="w-3.5 h-3.5" />
-            <span>3D Room</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setShowDigitalAdminDrawer((prev) => !prev);
-              setShowCustomizeDrawer(false);
-              setShowAvatarPicker(false);
-              setShowDuplexDrawer(false);
-              setShowRoomDrawer(false);
-              setShowPersonalityDrawer(false);
-            }}
-            className={cn(
-              "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
-              showDigitalAdminDrawer
-                ? "bg-amber-400 text-slate-950 border-amber-200 shadow-amber-500/30"
-                : hasInstitutionalOrAdminAccess(userTier)
-                ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-400/50"
-                : "bg-slate-900/80 hover:bg-slate-800 text-amber-200 border-amber-400/30"
-            )}
-            title="Institutional Multi-App Orchestrator & Digital Admin (14 Apps)"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Apps / Admin</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setShowPersonalityDrawer((prev) => !prev);
-              setShowDigitalAdminDrawer(false);
-              setShowCustomizeDrawer(false);
-              setShowAvatarPicker(false);
-              setShowDuplexDrawer(false);
-              setShowRoomDrawer(false);
-            }}
-            className={cn(
-              "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border cursor-pointer",
-              showPersonalityDrawer
-                ? "bg-cyan-500 text-slate-950 border-cyan-300 shadow-cyan-500/30"
-                : "bg-slate-900/80 hover:bg-slate-800 text-cyan-200 border-cyan-400/30"
-            )}
-            title="Personality Evaluation, 8 Short-Burst Quizzes & Avatar Progress"
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Personality{personalityPercent > 0 ? ` (${personalityPercent}%)` : ""}</span>
-          </button>
-
-          <div className="relative">
+          {onOpenDailyRitual && (
             <button
-              onClick={() => setShowSoundscapeMenu((prev) => !prev)}
-              className={cn(
-                "px-3.5 py-2.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-all duration-300 shadow-xl backdrop-blur-md border",
-                currentSoundscape !== 'off'
-                  ? "bg-purple-600/90 hover:bg-purple-500 text-white border-purple-400 shadow-purple-500/30"
-                  : "bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-cyan-400/30 hover:border-purple-400/40"
-              )}
-              title="Spatial Ambient Soundscape (Rain, Zen, Space)"
+              type="button"
+              data-testid="maya-studio-daily-checkin-btn"
+              onClick={() => {
+                setShowMoreToolsMenu(false);
+                onOpenDailyRitual();
+              }}
+              className="px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-cyan-200 border border-cyan-400/35 flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer"
+              title="Open Daily Check-In Ritual & Mood Trends"
             >
-              <span>{AMBIENT_SOUNDSCAPES.find(s => s.id === currentSoundscape)?.icon || '🔇'}</span>
-              <span className="hidden sm:inline">
-                {currentSoundscape === 'off' ? 'Ambience' : AMBIENT_SOUNDSCAPES.find(s => s.id === currentSoundscape)?.label.split(' ')[0]}
+              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Daily Check-In</span>
+            </button>
+          )}
+
+          {isSpeaking && (
+            <button
+              type="button"
+              onClick={onStopSpeaking}
+              className="bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white px-3.5 py-1 rounded-full flex items-center gap-1.5 shadow-lg text-[11px] font-bold cursor-pointer"
+            >
+              <Pause className="w-3.5 h-3.5" />
+              Stop Speaking
+            </button>
+          )}
+        </div>
+
+        {/* Right: Secondary Studio Tools Trigger */}
+        <button
+          type="button"
+          data-testid="maya-studio-more-tools-btn"
+          aria-expanded={showMoreToolsMenu}
+          onClick={() => setShowMoreToolsMenu((prev) => !prev)}
+          className={cn(
+            "px-2.5 py-1 rounded-full flex items-center gap-1 text-[11px] font-bold border transition-all cursor-pointer shrink-0",
+            showMoreToolsMenu || mpConnected || currentSoundscape !== 'off' || showDigitalAdminDrawer || showPersonalityDrawer || showRoomDrawer
+              ? "bg-cyan-500/20 text-cyan-200 border-cyan-400/50"
+              : "bg-slate-900 hover:bg-slate-800 text-slate-200 border-white/15"
+          )}
+          title="3D Room, Apps / Admin, Personality Evaluation & Spatial Ambience"
+        >
+          <MoreHorizontal className="w-3.5 h-3.5" />
+          <span>Tools</span>
+        </button>
+
+        {/* Secondary Tools Popover anchored cleanly to Zone 3 container (never clips off left edge) */}
+        {showMoreToolsMenu && (
+          <div
+            data-testid="maya-studio-tools-popover"
+            className="absolute bottom-full right-2.5 mb-2 w-64 max-w-[calc(100%-1.25rem)] bg-slate-950/95 backdrop-blur-xl border border-cyan-400/35 rounded-2xl p-2.5 shadow-2xl z-40 space-y-1.5"
+          >
+            <div className="text-[10px] font-mono text-cyan-300/80 font-bold px-2 py-0.5 uppercase tracking-wider">
+              Studio Tools
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowRoomDrawer((prev) => !prev);
+                setShowCustomizeDrawer(false);
+                setShowAvatarPicker(false);
+                setShowDuplexDrawer(false);
+                setShowDigitalAdminDrawer(false);
+                setShowPersonalityDrawer(false);
+                setShowMoreToolsMenu(false);
+              }}
+              className={cn(
+                "w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors",
+                mpConnected ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/40" : "text-slate-200 hover:bg-slate-800/85"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <Globe2 className="w-3.5 h-3.5 text-cyan-400" />
+                <span>3D Exchange Room</span>
+              </span>
+              {mpConnected && <Check className="w-3.5 h-3.5 text-cyan-300" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowDigitalAdminDrawer((prev) => !prev);
+                setShowCustomizeDrawer(false);
+                setShowAvatarPicker(false);
+                setShowDuplexDrawer(false);
+                setShowRoomDrawer(false);
+                setShowPersonalityDrawer(false);
+                setShowMoreToolsMenu(false);
+              }}
+              className={cn(
+                "w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors",
+                hasInstitutionalOrAdminAccess(userTier)
+                  ? "text-amber-200 hover:bg-amber-500/15"
+                  : "text-slate-200 hover:bg-slate-800/85"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <Layers className="w-3.5 h-3.5 text-amber-400" />
+                <span>Apps / Admin (14 Apps)</span>
               </span>
             </button>
 
-            {showSoundscapeMenu && (
-              <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-48 bg-slate-950/95 backdrop-blur-xl border border-purple-400/30 rounded-xl p-2 shadow-2xl z-30 space-y-1">
-                <div className="text-[10px] font-mono text-purple-300/80 font-bold px-2 py-1 uppercase tracking-wider">
-                  Spatial Ambience
-                </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowPersonalityDrawer((prev) => !prev);
+                setShowDigitalAdminDrawer(false);
+                setShowCustomizeDrawer(false);
+                setShowAvatarPicker(false);
+                setShowDuplexDrawer(false);
+                setShowRoomDrawer(false);
+                setShowMoreToolsMenu(false);
+              }}
+              className="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-between text-cyan-200 hover:bg-slate-800/85 cursor-pointer transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <Activity className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Personality Quiz</span>
+              </span>
+              <span className="text-[10px] font-mono text-cyan-300">{personalityPercent}%</span>
+            </button>
+
+            <div className="pt-1.5 mt-1 border-t border-white/10">
+              <div className="text-[10px] font-mono text-purple-300/80 font-bold px-2 pb-1 uppercase tracking-wider">
+                Spatial Ambience
+              </div>
+              <div className="space-y-1 max-h-40 overflow-y-auto">
                 {AMBIENT_SOUNDSCAPES.map((s) => (
                   <button
                     key={s.id}
+                    type="button"
                     onClick={() => {
                       ambientSoundscapes.setSoundscape(s.id, 0.35);
                       setCurrentSoundscape(s.id);
-                      setShowSoundscapeMenu(false);
                     }}
                     className={cn(
-                      "w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors",
+                      "w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer",
                       currentSoundscape === s.id
                         ? "bg-purple-500/20 text-purple-300 font-bold border border-purple-400/40"
                         : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
@@ -1573,43 +1882,33 @@ const MayaDisplay = ({
                   </button>
                 ))}
               </div>
-            )}
+            </div>
           </div>
-
-          {isSpeaking && (
-            <button
-              onClick={onStopSpeaking}
-              className="bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white px-5 py-2.5 rounded-full flex items-center gap-2 shadow-2xl shadow-rose-500/50 transition-all duration-300 text-xs font-bold"
-            >
-              <Pause className="w-4 h-4" />
-              Stop Speaking
-            </button>
-          )}
-        </div>
-
-        <DigitalAdminDrawer
-          isOpen={showDigitalAdminDrawer}
-          onClose={() => setShowDigitalAdminDrawer(false)}
-          userTier={userTier}
-          onChangeTier={(tier) => onUpdateAppearance?.({ userTier: tier })}
-          onDispatchToChat={(summary) => {
-            setShowDigitalAdminDrawer(false);
-            onSendDuplexTurn?.(summary);
-          }}
-        />
-        <PersonalityEvaluationDrawer
-          isOpen={showPersonalityDrawer}
-          onClose={() => setShowPersonalityDrawer(false)}
-          onSpeakProgress={(catId) => {
-            setShowPersonalityDrawer(false);
-            onSharePersonalityProgress?.(catId);
-          }}
-          onContinueInConvo={(catId) => {
-            setShowPersonalityDrawer(false);
-            onAskPersonalityQuestion?.(catId);
-          }}
-        />
+        )}
       </div>
+
+      <DigitalAdminDrawer
+        isOpen={showDigitalAdminDrawer}
+        onClose={() => setShowDigitalAdminDrawer(false)}
+        userTier={userTier}
+        onChangeTier={(tier) => onUpdateAppearance?.({ userTier: tier })}
+        onDispatchToChat={(summary) => {
+          setShowDigitalAdminDrawer(false);
+          onSendDuplexTurn?.(summary);
+        }}
+      />
+      <PersonalityEvaluationDrawer
+        isOpen={showPersonalityDrawer}
+        onClose={() => setShowPersonalityDrawer(false)}
+        onSpeakProgress={(catId) => {
+          setShowPersonalityDrawer(false);
+          onSharePersonalityProgress?.(catId);
+        }}
+        onContinueInConvo={(catId) => {
+          setShowPersonalityDrawer(false);
+          onAskPersonalityQuestion?.(catId);
+        }}
+      />
     </div>
   );
 };

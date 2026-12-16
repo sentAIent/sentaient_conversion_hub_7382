@@ -3,8 +3,8 @@
   X-Content-Type-Options: nosniff
   X-XSS-Protection: 1; mode=block
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), display-capture=()
-  Content-Security-Policy: default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://*.openstreetmap.org https://*.cartocdn.com https://*.arcgisonline.com https://*.opentopography.org https://*.supabase.co https://*.sentaient.com; connect-src 'self' https: wss: data: blob:; worker-src 'self' blob:; img-src 'self' data: blob: https:;
+  Permissions-Policy: geolocation=(self), camera=(self "https://sentaient.com"), microphone=(self "https://sentaient.com"), autoplay=(self "https://sentaient.com"), display-capture=()
+  Content-Security-Policy: default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://*.openstreetmap.org https://*.cartocdn.com https://*.arcgisonline.com https://*.opentopography.org https://*.supabase.co https://sentaient.com https://www.sentaient.com https://*.sentaient.com; connect-src 'self' https: wss: data: blob:; worker-src 'self' blob:; img-src 'self' data: blob: https:; frame-src 'self' https://sentaient.com https://www.sentaient.com;
 
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable

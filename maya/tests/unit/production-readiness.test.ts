@@ -85,7 +85,7 @@ describe('Production Distribution & Store Readiness', () => {
     const entry = saveDailyCheckIn({
       ritualPeriod: 'morning',
       moodScore: 5,
-      moodLabel: 'Thriving',
+      moodLabel: 'Phenomenal',
       prompt: 'What is one thing you want to feel proud of by tonight?',
       journalText: 'Shipping Maya cleanly!',
     });

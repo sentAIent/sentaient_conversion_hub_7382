@@ -90,7 +90,8 @@ export function resolveTargetProfile(profiles, { brandId, userOverride } = {}) {
 }
 
 function buildVideoCall({ mediaPath, platforms, profileUser, brand, copy, runId, suffix, isYouTubeShorts = true }) {
-  const registerCtaComment = `Try ${brand.name} live in your browser right now (no App Store wait): ${copy.primaryWebUrl} — Free signup: ${copy.primarySignupUrl}`;
+  const mayaLink = copy.mayaHandoffUrl ? ` • Talk to Maya live: ${copy.mayaHandoffUrl}` : '';
+  const registerCtaComment = `Try ${brand.name} live right now: ${copy.primaryWebUrl} — Free signup: ${copy.primarySignupUrl}${mayaLink}`;
   return {
     method: 'upload',
     mediaPath,

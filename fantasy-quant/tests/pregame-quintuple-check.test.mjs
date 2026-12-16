@@ -21,9 +21,19 @@ async function loadModules() {
   }).outputText;
   const slateUrl = `data:text/javascript;base64,${Buffer.from(slateJs, 'utf8').toString('base64')}`;
 
+  const compSrc = fs
+    .readFileSync(path.join(rootDir, 'src/lib/quant/adminComparisonLedgerEngine.ts'), 'utf8')
+    .replace('./modelGovernanceEngine', govUrl)
+    .replace(/import type \{[^}]+\} from '\.\/nflSlateLedgerEngine';/s, '');
+  const compJs = ts.transpileModule(compSrc, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const compUrl = `data:text/javascript;base64,${Buffer.from(compJs, 'utf8').toString('base64')}`;
+
   const verifySrc = fs
     .readFileSync(path.join(rootDir, 'src/lib/quant/preGameVerificationEngine.ts'), 'utf8')
-    .replace(/import type \{[^}]+\} from '\.\/nflSlateLedgerEngine';/s, '');
+    .replace(/import type \{[^}]+\} from '\.\/nflSlateLedgerEngine';/s, '')
+    .replace('./adminComparisonLedgerEngine', compUrl);
   const verifyJs = ts.transpileModule(verifySrc, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;

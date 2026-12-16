@@ -64,10 +64,20 @@ export function sanitizeUrl(rawUrl, opts = {}) {
   return fallback;
 }
 
+const ALLOWED_PROCEDURAL_AVATAR_URLS = new Set([
+  'procedural://neural-orb',
+  'procedural://quantum-chronos',
+  'procedural://sovereign-monolith',
+]);
+
 export function sanitizeAvatarUrl(rawUrl, fallback = DEFAULT_AVATAR_FALLBACK) {
   if (typeof rawUrl !== 'string') return fallback;
   const trimmed = rawUrl.replace(INVISIBLE_CONTROL_REGEX, '').trim();
   if (!trimmed) return fallback;
+
+  if (ALLOWED_PROCEDURAL_AVATAR_URLS.has(trimmed)) {
+    return trimmed;
+  }
 
   if (trimmed.startsWith('/avatars/') || trimmed.startsWith('/maya/avatars/')) {
     return /^\/(?:maya\/)?avatars\/[A-Za-z0-9._\-\/#?=&%]+$/.test(trimmed) ? trimmed : fallback;
@@ -85,6 +95,10 @@ export function normalizeOriginPattern(raw) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim().toLowerCase().replace(/\/+$/, '');
   if (!trimmed || trimmed === 'null' || trimmed === '*') return '';
+
+  if (/^http:\/\/(?:localhost|127\.0\.0\.1):\*$/i.test(trimmed)) {
+    return trimmed;
+  }
 
   const wildcardMatch = /^(?:(https?:)\/\/)?\*\.([a-z0-9.-]+\.[a-z]{2,})(?::(\d{1,5}))?$/i.exec(trimmed);
   if (wildcardMatch) {
@@ -143,6 +157,13 @@ export function isOriginAllowed(candidateOrigin, allowedOrigins) {
   for (const rawRule of allowlist) {
     const rule = normalizeOriginPattern(rawRule);
     if (!rule) continue;
+
+    if (rule === 'http://localhost:*' || rule === 'http://127.0.0.1:*') {
+      if (candidate.protocol === 'http:' && candidateHost === rule.slice(7, -2)) {
+        return true;
+      }
+      continue;
+    }
 
     if (rule.includes('://*.')) {
       const [ruleProto, rest] = rule.split('://*.');

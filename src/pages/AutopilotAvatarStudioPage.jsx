@@ -9,12 +9,18 @@ import {
   Download,
   FileText,
   Film,
+  FolderSearch,
   Layers,
   Loader2,
+  MessageSquare,
+  Palette,
   Play,
   Rocket,
+  Search,
+  Shuffle,
   Sliders,
   Sparkles,
+  Tag,
   Trash2,
   Video,
   Wand2,
@@ -71,6 +77,31 @@ import {
   peekAutopilotPendingClip,
   updateAutopilotCampaignStatus,
 } from '../services/clipStudioLibrary';
+import {
+  DIRECTOR_STYLE_PRESETS,
+  compileBlueprintToClipProject,
+  enrichClipWithCatalogMeta,
+  generateDirectedBlueprint,
+  generateDirectedSeries,
+  saveBlueprintToClipVaultAndAutopilot,
+  saveEnrichedClipToInbox,
+  searchUnifiedContentVault,
+} from '../services/mayaClipCatalogDirector';
+import {
+  VIDEO_DESIGN_AESTHETICS,
+  VIDEO_REMIX_RECIPES,
+  compileConversationToAutoEditedProject,
+  getVideoAestheticById,
+  publishVideoToSocialPlatforms,
+  remixVideoProject,
+  renderAutoEditedVideoOffline,
+} from '../services/mayaConvoVideoDirector';
+import {
+  AUTOPILOT_DRIP_PRESETS,
+  AUTOPILOT_SYNC_CHANNEL,
+  dispatchToAutopilotEngine,
+  loadAllMayaConversationsForAutopilot,
+} from '../services/autopilotBridge';
 import { usePassport } from '../context/PassportContext';
 
 export default function AutopilotAvatarStudioPage() {
@@ -108,6 +139,12 @@ export default function AutopilotAvatarStudioPage() {
     return loadAvatarCustomizationForId(initUrl, getMayaAvatarPreset(initUrl)?.defaultCustomization);
   });
   const [exportKitTab, setExportKitTab] = useState('email');
+  const [vaultQuery, setVaultQuery] = useState('');
+  const [vaultRevision, setVaultRevision] = useState(0);
+  const [directorStyle, setDirectorStyle] = useState('friendly_explainer');
+  const [activeBlueprint, setActiveBlueprint] = useState(null);
+  const [activeSeries, setActiveSeries] = useState([]);
+  const [showDirectorWorkbench, setShowDirectorWorkbench] = useState(false);
   const [statusMessage, setStatusMessage] = useState('Ready — pick an avatar, role, or 64+ script template.');
 
   const [rawVideoUrl, setRawVideoUrl] = useState(null);
@@ -149,6 +186,35 @@ export default function AutopilotAvatarStudioPage() {
   };
 
   const [campaignQueue, setCampaignQueue] = useState(() => loadAutopilotCampaignQueue());
+  const [mayaConvos, setMayaConvos] = useState(() => loadAllMayaConversationsForAutopilot());
+  const [selectedImportConvId, setSelectedImportConvId] = useState('');
+  const [dripPresetId, setDripPresetId] = useState('flash_social_blitz');
+  const [includeAbPack, setIncludeAbPack] = useState(true);
+  const [isLaunchingDrip, setIsLaunchingDrip] = useState(false);
+  const [dripReceipt, setDripReceipt] = useState(null);
+
+  useEffect(() => {
+    const syncQueue = () => {
+      setCampaignQueue(loadAutopilotCampaignQueue());
+      setMayaConvos(loadAllMayaConversationsForAutopilot());
+    };
+    let bc = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel(AUTOPILOT_SYNC_CHANNEL);
+        bc.onmessage = syncQueue;
+      }
+    } catch {
+      // ignore BroadcastChannel errors
+    }
+    window.addEventListener('storage', syncQueue);
+    return () => {
+      window.removeEventListener('storage', syncQueue);
+      try {
+        bc?.close();
+      } catch {}
+    };
+  }, []);
 
   useEffect(() => {
     if (peekAutopilotPendingClip()) {
@@ -291,7 +357,8 @@ export default function AutopilotAvatarStudioPage() {
       finalProj = syncSubtitlesFromScript(finalProj, finalProj.script);
     }
     updateProject(finalProj);
-    saveClipToInbox(finalProj);
+    saveEnrichedClipToInbox(finalProj);
+    setVaultRevision((r) => r + 1);
     setStatusMessage(`Captured ${durationSec.toFixed(1)}s AI avatar video cleanly!`);
     return { blob, finalProj };
   };
@@ -383,9 +450,11 @@ export default function AutopilotAvatarStudioPage() {
   };
 
   const handleQueueInAutopilot = (status = 'scheduled') => {
-    const synced = syncSubtitlesFromScript(projectRef.current, projectRef.current.script || '');
+    const synced = enrichClipWithCatalogMeta(
+      syncSubtitlesFromScript(projectRef.current, projectRef.current.script || '')
+    );
     updateProject(synced);
-    saveClipToInbox(synced);
+    saveEnrichedClipToInbox(synced);
     const nextQueue = enqueueAutopilotAvatarCampaign({
       status,
       title: synced.title,
@@ -399,10 +468,40 @@ export default function AutopilotAvatarStudioPage() {
       emailSubject: channelPkg.emailSubject,
       shareUrl,
       hasVideoBlob: Boolean(rawVideoBlob),
+      keywords: synced.keywords,
+      terminology: synced.terminology,
+      oneLiner: synced.oneLiner,
+      synopsis: synced.synopsis,
+      takeaways: synced.takeaways,
       projectSnapshot: synced,
     });
     setCampaignQueue(nextQueue);
-    setStatusMessage(`Queued "${synced.title}" (${activeChannel.label}) into Autopilot!`);
+    setVaultRevision((r) => r + 1);
+    setStatusMessage(`Queued "${synced.title}" (${activeChannel.label}) into Autopilot & Clip Vault!`);
+  };
+
+  const vaultSearch = useMemo(
+    () =>
+      searchUnifiedContentVault(
+        vaultQuery,
+        { includeTemplates: true },
+        {}
+      ),
+    [vaultQuery, vaultRevision, campaignQueue]
+  );
+
+  const loadDirectedBlueprintOnStage = (bp) => {
+    const compiled = compileBlueprintToClipProject(bp, {
+      avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya',
+      avatarUrl,
+    });
+    baseScriptRef.current = compiled.script;
+    updateProject(compiled);
+    const openFrame = bp.cameraPlan?.openingFraming || 'portrait';
+    setFraming(openFrame === 'portrait' ? 'upper' : openFrame);
+    setScriptTone(bp.deliveryPlan?.toneId || 'casual');
+    setPromptTone(bp.deliveryPlan?.toneId || 'casual');
+    setStatusMessage(`Directed "${bp.title}" (${bp.stylePreset?.label || 'AI Director'}) onto 3D Stage!`);
   };
 
   return (
@@ -715,8 +814,374 @@ export default function AutopilotAvatarStudioPage() {
             </div>
           </div>
 
-          {/* Right: Channel, Script, Choreography, Broadcast Overlays, Export Kit & Autopilot Queue */}
+          {/* Right: Clip Vault + Zero-Gap Director, Channel, Script, Choreography, Export Kit & Autopilot Queue */}
           <div className="lg:col-span-7 space-y-4">
+            {/* Maya Conversation Importer, 8 Design Aesthetics & Creative Remix */}
+            <div
+              data-testid="autopilot-convo-importer"
+              className="rounded-2xl bg-gradient-to-br from-slate-900/95 via-fuchsia-950/25 to-slate-900/95 border border-fuchsia-500/35 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase text-fuchsia-300 font-bold flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Import Maya Convo, Design Aesthetics &amp; Creative Remix
+                </span>
+                <span className="text-[10px] font-mono text-cyan-300">
+                  {Array.isArray(project.visualInserts) ? `${project.visualInserts.length} Visuals` : '0 Visuals'} • v{project.remixMeta?.version || 1}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Import Maya Conversation"
+                  value={selectedImportConvId || mayaConvos[0]?.id || ''}
+                  onChange={(e) => setSelectedImportConvId(e.target.value)}
+                  className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                >
+                  {mayaConvos.length === 0 ? (
+                    <option value="">No saved Maya conversations yet — chat with Maya or use active stage</option>
+                  ) : (
+                    mayaConvos.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        [{c.sourceSurface}] {c.title || 'Session'} ({c.messages?.length || 0} msgs)
+                      </option>
+                    ))
+                  )}
+                </select>
+                <button
+                  type="button"
+                  data-testid="autopilot-import-convo-btn"
+                  disabled={mayaConvos.length === 0}
+                  onClick={() => {
+                    const targetId = selectedImportConvId || mayaConvos[0]?.id;
+                    const found = mayaConvos.find((c) => c.id === targetId);
+                    if (!found) return;
+                    const compiled = compileConversationToAutoEditedProject(found, {
+                      aestheticId: project.aestheticId || 'cyber_keynote',
+                      toneId: scriptTone || 'casual',
+                      aspectRatio: project.aspectRatio || '9:16',
+                      brandName: project.brandName || 'sentAIent',
+                      avatarUrl,
+                    });
+                    baseScriptRef.current = compiled.script;
+                    updateProject(compiled);
+                    setStatusMessage(`Imported "${compiled.title}" with ${(compiled.visualInserts || []).length} visual insert(s)!`);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold cursor-pointer"
+                >
+                  Auto-Edit Convo onto Stage
+                </button>
+              </div>
+
+              {/* 8 Design Aesthetic Cards */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-300">
+                  <span className="flex items-center gap-1 font-bold uppercase text-pink-300">
+                    <Palette className="w-3 h-3" /> Video Design Aesthetics (8)
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {['split_screen', 'pip_visual', 'avatar_full'].map((lay) => (
+                      <button
+                        key={lay}
+                        type="button"
+                        onClick={() => updateProject({ ...projectRef.current, layoutMode: lay })}
+                        className={`px-2 py-0.5 rounded border text-[9px] font-mono cursor-pointer ${
+                          (project.layoutMode || 'split_screen') === lay
+                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                            : 'bg-slate-950 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {lay === 'split_screen' ? 'Split' : lay === 'pip_visual' ? 'PiP' : 'Full'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {VIDEO_DESIGN_AESTHETICS.map((aes) => (
+                    <button
+                      key={aes.id}
+                      type="button"
+                      data-testid={`autopilot-aesthetic-${aes.id}`}
+                      onClick={() => {
+                        const toned = applyScriptTone(baseScriptRef.current || projectRef.current.script, aes.defaultTone || scriptTone);
+                        const updated = syncSubtitlesFromScript(
+                          createClipProject({
+                            ...projectRef.current,
+                            aestheticId: aes.id,
+                            sceneBackdrop: aes.sceneBackdrop,
+                            subtitleStyle: aes.subtitleStyle,
+                            layoutMode: aes.defaultLayout || projectRef.current.layoutMode,
+                            scriptTone: aes.defaultTone || scriptTone,
+                            script: toned,
+                          }),
+                          toned
+                        );
+                        updateProject(updated);
+                        setScriptTone(aes.defaultTone || scriptTone);
+                        setStatusMessage(`Applied aesthetic: ${aes.name}`);
+                      }}
+                      className={`p-1.5 rounded-lg border text-left cursor-pointer transition ${
+                        project.aestheticId === aes.id
+                          ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 mb-0.5">
+                        {aes.swatch.map((hex, i) => (
+                          <span key={i} className="w-2 h-2 rounded-full border border-white/20" style={{ backgroundColor: hex }} />
+                        ))}
+                      </div>
+                      <div className="text-[10px] font-bold truncate">{aes.name}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Creative Remix Recipes */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80">
+                <span className="text-[10px] font-mono text-fuchsia-300 font-bold flex items-center gap-1">
+                  <Shuffle className="w-3 h-3" /> Remix:
+                </span>
+                {VIDEO_REMIX_RECIPES.map((rec) => (
+                  <button
+                    key={rec.id}
+                    type="button"
+                    data-testid={`autopilot-remix-${rec.id}`}
+                    onClick={() => {
+                      const remixed = remixVideoProject(projectRef.current, rec.id, { avatarRoster: MAYA_AVATAR_PRESETS });
+                      baseScriptRef.current = remixed.baseScript || remixed.script;
+                      updateProject(remixed);
+                      if (remixed.avatarUrl && remixed.avatarUrl !== avatarUrl) {
+                        handleSelectAvatar(remixed.avatarUrl);
+                      }
+                      if (remixed.avatarCustomization) {
+                        setAvatarCustomization((prev) => ({ ...prev, ...remixed.avatarCustomization }));
+                      }
+                      setScriptTone(remixed.scriptTone || scriptTone);
+                      setStatusMessage(`Remixed: ${remixed.remixMeta?.label || rec.label}`);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-slate-950 hover:bg-fuchsia-500/25 border border-fuchsia-400/35 text-[10px] font-semibold text-fuchsia-100 cursor-pointer"
+                  >
+                    {rec.icon} {rec.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Clip Vault Search & Zero-Gap AI Director Card */}
+            <div
+              data-testid="autopilot-vault-director-card"
+              className="rounded-2xl bg-gradient-to-br from-slate-900/95 via-purple-950/35 to-slate-900/95 border border-purple-500/35 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase text-purple-300 font-bold flex items-center gap-1.5">
+                  <FolderSearch className="w-3.5 h-3.5" />
+                  Maya ↔ Autopilot Clip Vault &amp; Zero-Gap AI Director
+                </span>
+                <span className="text-[10px] font-mono text-cyan-300">
+                  {vaultSearch.items.length} indexed assets ({vaultSearch.videoItems.length} video/scripts)
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-3.5 h-3.5 text-purple-300 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    data-testid="autopilot-vault-search-input"
+                    value={vaultQuery}
+                    onChange={(e) => setVaultQuery(e.target.value)}
+                    placeholder="Search Maya clips, keywords, terminology (ROI, CAPEX, SaaS...)"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                  />
+                </div>
+                <select
+                  aria-label="Director Style"
+                  value={directorStyle}
+                  onChange={(e) => setDirectorStyle(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-purple-200"
+                >
+                  {DIRECTOR_STYLE_PRESETS.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.label} ({st.aspectRatio})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="autopilot-zero-gap-direct-btn"
+                  onClick={() => {
+                    const topic = vaultQuery.trim() || project.title || 'sentAIent Product Capabilities';
+                    const bp = generateDirectedBlueprint(topic, {
+                      stylePreset: directorStyle,
+                      toneId: scriptTone,
+                      brandName: project.brandName || 'sentAIent',
+                    });
+                    setActiveBlueprint(bp);
+                    setActiveSeries([]);
+                    setShowDirectorWorkbench(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 text-white text-xs font-mono font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Wand2 className="w-3.5 h-3.5" /> Zero-Gap Direct
+                </button>
+              </div>
+
+              {vaultSearch.allKnownTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <Tag className="w-3 h-3 text-slate-400" />
+                  {vaultSearch.allKnownTags.slice(0, 10).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setVaultQuery(tag)}
+                      className="px-2 py-0.5 rounded-full bg-slate-950 hover:bg-purple-500/20 border border-slate-800 text-[10px] font-mono text-slate-300 cursor-pointer"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {(vaultSearch.hasGap || showDirectorWorkbench || activeBlueprint) && (() => {
+                const bp =
+                  activeBlueprint ||
+                  (vaultQuery.trim().length > 1
+                    ? generateDirectedBlueprint(vaultQuery.trim(), {
+                        stylePreset: directorStyle,
+                        toneId: scriptTone,
+                        brandName: project.brandName || 'sentAIent',
+                      })
+                    : null);
+                if (!bp) return null;
+                return (
+                  <div className="p-3 rounded-xl bg-slate-950/90 border border-purple-400/40 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-purple-200">
+                        {vaultSearch.hasGap ? `No exact clip for "${vaultQuery}" — Auto-Directed Blueprint:` : `AI Director Blueprint:`}{' '}
+                        <span className="text-white">{bp.title}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const series = generateDirectedSeries(vaultQuery.trim() || project.title || 'Launch', {
+                            toneId: scriptTone,
+                            brandName: project.brandName || 'sentAIent',
+                          });
+                          setActiveSeries(series);
+                          setActiveBlueprint(series[0] || null);
+                        }}
+                        className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-mono font-bold cursor-pointer"
+                      >
+                        Draft 3-Part Series
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-cyan-200">{bp.oneLiner}</p>
+                    <p className="text-[10px] text-slate-400 font-mono">
+                      Cam: {bp.cameraPlan.shotProgression} • Wardrobe: {bp.castingPlan.recommendedOutfitLabel} • {bp.beats.length} timed beats
+                    </p>
+                    {activeSeries.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeSeries.map((part, idx) => (
+                          <button
+                            key={part.id}
+                            type="button"
+                            onClick={() => setActiveBlueprint(part)}
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                              bp.id === part.id
+                                ? 'bg-cyan-500/25 border-cyan-400 text-white font-bold'
+                                : 'bg-slate-900 border-slate-800 text-slate-400'
+                            }`}
+                          >
+                            Part {idx + 1} ({part.cameraPlan.aspectRatio})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => loadDirectedBlueprintOnStage(bp)}
+                        className="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[11px] font-mono font-bold cursor-pointer"
+                      >
+                        Load onto 3D Stage
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const list = activeSeries.length > 1 ? activeSeries : [bp];
+                          list.forEach((entry) =>
+                            saveBlueprintToClipVaultAndAutopilot(entry, {
+                              brandName: project.brandName || 'sentAIent',
+                              avatarName: activePreset?.name?.split('—')[0]?.trim() || 'Maya',
+                              avatarUrl,
+                            })
+                          );
+                          setCampaignQueue(loadAutopilotCampaignQueue());
+                          setVaultRevision((r) => r + 1);
+                          setStatusMessage(`Saved ${list.length > 1 ? `${list.length}-part series` : `"${bp.title}"`} to Clip Vault & Queue!`);
+                        }}
+                        className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono font-bold cursor-pointer"
+                      >
+                        Save to Vault &amp; Queue
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {vaultSearch.items.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
+                  {vaultSearch.items.slice(0, 6).map((item) => (
+                    <div
+                      key={item.id}
+                      data-testid="autopilot-vault-result-card"
+                      className="p-2 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col justify-between gap-1.5"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-bold text-white truncate">{item.title}</span>
+                          <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-200 text-[9px] font-mono uppercase">
+                            {item.sourceType}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">{item.oneLiner}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex flex-wrap gap-1 overflow-hidden max-h-4">
+                          {item.keywords.slice(0, 3).map((kw) => (
+                            <span key={kw} className="text-[9px] font-mono text-cyan-300">
+                              #{kw}
+                            </span>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.rawClip) {
+                              const loaded = createClipProject(item.rawClip);
+                              baseScriptRef.current = loaded.script;
+                              updateProject(loaded);
+                            } else {
+                              const synced = syncSubtitlesFromScript(
+                                { ...projectRef.current, title: item.title, script: item.script },
+                                item.script
+                              );
+                              baseScriptRef.current = synced.script;
+                              updateProject(synced);
+                            }
+                            setStatusMessage(`Loaded "${item.title}" from Clip Vault!`);
+                          }}
+                          className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-mono font-bold shrink-0 cursor-pointer"
+                        >
+                          Load Stage
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Channel & Script Composer */}
             <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -989,13 +1454,25 @@ export default function AutopilotAvatarStudioPage() {
                       key={plat.id}
                       type="button"
                       onClick={async () => {
-                        await exportClipToSocialPlatform({
-                          platformId: plat.id,
+                        setStatusMessage(`Preparing & dispatching to ${plat.name}...`);
+                        let blobToSend = rawVideoBlob;
+                        if (!blobToSend) {
+                          try {
+                            blobToSend = await renderAutoEditedVideoOffline({
+                              project: projectRef.current,
+                              sourceCanvas: stageRef.current?.querySelector('canvas') || null,
+                            });
+                            setRawVideoBlob(blobToSend);
+                          } catch {
+                            blobToSend = null;
+                          }
+                        }
+                        await publishVideoToSocialPlatforms({
+                          platforms: [plat.id],
                           project: projectRef.current,
-                          videoBlob: rawVideoBlob,
-                          shareUrl,
+                          videoBlob: blobToSend,
                         });
-                        setStatusMessage(`Exported to ${plat.name}!`);
+                        setStatusMessage(`Exported & dispatched to ${plat.name}!`);
                       }}
                       className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                         plat.id === 'icebreaker'
@@ -1032,6 +1509,79 @@ export default function AutopilotAvatarStudioPage() {
               </div>
             </div>
 
+            {/* Autopilot Omnichannel Drip & 3-Variant A/B Launcher */}
+            <div className="rounded-2xl bg-slate-900/90 border border-amber-500/35 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase text-amber-300 font-bold flex items-center gap-1.5">
+                  <Rocket className="w-4 h-4" /> 4. Launch Omnichannel Drip &amp; 3-Variant A/B Campaign
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeAbPack}
+                    onChange={(e) => setIncludeAbPack(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  Include 3 A/B Variants (9:16 + 16:9 + 1:1)
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  aria-label="Autopilot Drip Sequence Preset"
+                  value={dripPresetId}
+                  onChange={(e) => setDripPresetId(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                >
+                  {AUTOPILOT_DRIP_PRESETS.map((dp) => (
+                    <option key={dp.id} value={dp.id}>
+                      {dp.name} ({dp.badge})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="autopilot-launch-drip-btn"
+                  disabled={isLaunchingDrip}
+                  onClick={async () => {
+                    setIsLaunchingDrip(true);
+                    try {
+                      const res = await dispatchToAutopilotEngine({
+                        project: projectRef.current,
+                        roleId,
+                        channelId,
+                        platforms: ['icebreaker', 'linkedin', 'x', 'instagram', 'tiktok'],
+                        dripPresetId,
+                        includeAbVariants: includeAbPack,
+                        brandName: projectRef.current.brandName || 'sentAIent',
+                      });
+                      setCampaignQueue(loadAutopilotCampaignQueue());
+                      setDripReceipt(res);
+                      setStatusMessage(`Launched ${res.queuedVariants} A/B variant(s) & ${res.dripSchedule.steps.length}-step drip!`);
+                    } finally {
+                      setIsLaunchingDrip(false);
+                    }
+                  }}
+                  className="py-2 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isLaunchingDrip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
+                  {isLaunchingDrip ? 'Launching Drip…' : `⚡ Dispatch ${includeAbPack ? '3-Variant A/B ' : ''}Drip Campaign`}
+                </button>
+              </div>
+
+              {dripReceipt && (
+                <div
+                  data-testid="autopilot-studio-drip-receipt"
+                  className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/40 text-[11px] font-mono text-amber-100 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span>
+                    ✓ {dripReceipt.campaignId} • {dripReceipt.queuedVariants} variant(s) • {dripReceipt.dripSchedule.steps.length} drip touches
+                  </span>
+                  <span className="text-cyan-300 truncate max-w-full">{dripReceipt.utmShareUrl}</span>
+                </div>
+              )}
+            </div>
+
             {/* Autopilot Campaign Queue */}
             <div className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -1055,6 +1605,18 @@ export default function AutopilotAvatarStudioPage() {
                         <div className="text-[10px] font-mono text-slate-400 truncate">
                           {item.avatarName} • {getTalentRoleById(item.roleId).label} • {getChannelProfileById(item.channelId).label}
                         </div>
+                        {item.oneLiner && (
+                          <div className="text-[10px] text-cyan-200/85 line-clamp-1 mt-0.5">{item.oneLiner}</div>
+                        )}
+                        {Array.isArray(item.keywords) && item.keywords.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {item.keywords.slice(0, 4).map((kw) => (
+                              <span key={kw} className="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800 text-[9px] font-mono text-purple-200">
+                                #{kw}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <select

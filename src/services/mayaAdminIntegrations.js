@@ -6,6 +6,8 @@
  * Shares localStorage keys with Maya Studio (/maya) so connections stay synced.
  */
 
+import { getAuthHeaders } from '../utils/authToken';
+
 const MODE_STORAGE_KEY = 'maya_admin_workspace_mode_v1';
 const CONNECTOR_STORAGE_KEY = 'maya_admin_connectors_v1';
 const AUDIT_STORAGE_KEY = 'maya_admin_integration_audit_v1';
@@ -486,7 +488,8 @@ function buildLocalArtifacts(req) {
 
 export async function fetchServerIntegrationStatus() {
   try {
-    const res = await fetch('/api/admin/integrations', { method: 'GET' });
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/admin/integrations', { method: 'GET', headers });
     if (res.ok) {
       const data = await res.json();
       if (data?.providers && typeof data.providers === 'object') return data.providers;
@@ -544,9 +547,10 @@ export async function executeAdminIntegration(req) {
   }
 
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/admin/integrations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         connectorId: req.connectorId,
         operation: req.operation,

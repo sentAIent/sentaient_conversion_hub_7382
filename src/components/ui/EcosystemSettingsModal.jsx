@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
   Download,
   Trash2,
   RotateCcw,
+  Pause,
   RotateCw,
   Check,
   ExternalLink,
@@ -19,7 +20,11 @@ import {
   LogOut,
   LogIn,
   MousePointer2,
+  Palette,
+  Lock,
 } from 'lucide-react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePassport } from '../../context/PassportContext';
 import {
@@ -41,6 +46,14 @@ import {
   clearAnalyticsLocalData,
   nukeAllLocalData,
   DEFAULT_CURSOR_PREFS,
+  DEFAULT_PAGE_TINT,
+  PAGE_TINT_SWATCHES,
+  RAINBOW_SWATCH_BG,
+  PAGE_TINT_EVENT,
+  resolveAccountTintKey,
+  loadAccountPageTint,
+  saveAccountPageTint,
+  sanitizePageTintPrefs,
 } from '../../services/userPreferences';
 import { notify } from '../../utils/notify';
 import {
@@ -66,8 +79,9 @@ const GRAPHICS_OPTIONS = [
 ];
 
 const RING_ROTATION_OPTIONS = [
-  { id: 'cw', label: 'Clockwise', desc: 'Wave passes clockwise around ring', icon: RotateCw },
   { id: 'ccw', label: 'Counterclockwise', desc: 'Wave passes counter-clockwise', icon: RotateCcw },
+  { id: 'paused', label: 'Paused (0°)', desc: 'Centered & stationary', icon: Pause },
+  { id: 'cw', label: 'Clockwise', desc: 'Wave passes clockwise around ring', icon: RotateCw },
 ];
 
 function SettingToggleRow({ title, description, checked, onChange, badge }) {
@@ -114,9 +128,17 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
 
   const [activeTab, setActiveTab] = useState('experience');
   const [prefs, setPrefs] = useState(loadUserPreferences);
+  const lastActiveRingDirRef = useRef(prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw');
   const [modality, setModality] = useState(loadModalitySettings);
   const [mayaTheme, setMayaTheme] = useState(loadMayaTheme);
   const [memoryCount, setMemoryCount] = useState(() => loadMayaMemories().length);
+  const accountKey = resolveAccountTintKey(currentUser, passport);
+  const isLoggedInForTint = Boolean(accountKey);
+  const [pageTint, setPageTint] = useState(() => {
+    if (!accountKey) return { ...DEFAULT_PAGE_TINT };
+    if (currentUser?.preferences?.pageTint) return sanitizePageTintPrefs(currentUser.preferences.pageTint);
+    return loadAccountPageTint(accountKey) || sanitizePageTintPrefs(loadUserPreferences().pageTint);
+  });
   const [tourSeconds, setTourSeconds] = useState(() => {
     try {
       const saved = parseInt(window.localStorage.getItem('sentient_tour_seconds') || '8', 10);
@@ -144,13 +166,30 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
     setConfirmNukeOpen(false);
     setExportedFlag(false);
     setStatusNotice('Saved automatically');
+    if (accountKey) {
+      const nextTint = currentUser?.preferences?.pageTint
+        ? sanitizePageTintPrefs(currentUser.preferences.pageTint)
+        : loadAccountPageTint(accountKey) || sanitizePageTintPrefs(loadUserPreferences().pageTint);
+      setPageTint(nextTint);
+    } else {
+      setPageTint({ ...DEFAULT_PAGE_TINT });
+    }
 
+    const onTintChanged = (ev) => {
+      if (accountKey && ev?.detail?.tint) {
+        setPageTint(sanitizePageTintPrefs(ev.detail.tint));
+      }
+    };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
+    window.addEventListener(PAGE_TINT_EVENT, onTintChanged);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      window.removeEventListener(PAGE_TINT_EVENT, onTintChanged);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose, accountKey, currentUser]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -159,6 +198,18 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
     setPrefs(next);
     setStorageSummary(getLocalStorageSummary());
     setStatusNotice(message);
+  };
+
+  const updatePageTint = (patch, message = 'Page color tint updated') => {
+    if (!isLoggedInForTint) return;
+    const next = saveAccountPageTint(accountKey, sanitizePageTintPrefs({ ...pageTint, ...patch }));
+    setPageTint(next);
+    setPrefs(loadUserPreferences());
+    setStorageSummary(getLocalStorageSummary());
+    setStatusNotice(message);
+    if (currentUser?.uid && db) {
+      setDoc(doc(db, 'users', currentUser.uid), { preferences: { pageTint: next } }, { merge: true }).catch(() => {});
+    }
   };
 
   const cursorPrefs = { ...DEFAULT_CURSOR_PREFS, ...(prefs.cursor || {}) };
@@ -382,10 +433,15 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                       Ring of Logos Rotation
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      Active: {(prefs.ringRotationDirection || 'cw') === 'ccw' ? 'COUNTERCLOCKWISE' : 'CLOCKWISE'}
+                      Active:{' '}
+                      {(prefs.ringRotationDirection || 'cw') === 'paused'
+                        ? 'PAUSED (0°)'
+                        : (prefs.ringRotationDirection || 'cw') === 'ccw'
+                          ? 'COUNTERCLOCKWISE'
+                          : 'CLOCKWISE'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {RING_ROTATION_OPTIONS.map((opt) => {
                       const selected = (prefs.ringRotationDirection || 'cw') === opt.id;
                       const DirIcon = opt.icon;
@@ -393,7 +449,20 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => updatePref({ ringRotationDirection: opt.id }, `Logo ring rotation: ${opt.label}`)}
+                          onClick={() => {
+                            const currentDir = prefs.ringRotationDirection || 'cw';
+                            if (opt.id === 'paused' && currentDir === 'paused') {
+                              const resumeDir = lastActiveRingDirRef.current || 'cw';
+                              updatePref({ ringRotationDirection: resumeDir }, `Logo ring rotation: ${resumeDir === 'ccw' ? 'Counterclockwise' : 'Clockwise'}`);
+                              return;
+                            }
+                            if (opt.id === 'cw' || opt.id === 'ccw') {
+                              lastActiveRingDirRef.current = opt.id;
+                            } else if (currentDir === 'cw' || currentDir === 'ccw') {
+                              lastActiveRingDirRef.current = currentDir;
+                            }
+                            updatePref({ ringRotationDirection: opt.id }, `Logo ring rotation: ${opt.label}`);
+                          }}
                           className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
                             selected
                               ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white shadow-[0_0_14px_rgba(96,169,255,0.22)]'
@@ -417,6 +486,167 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                       );
                     })}
                   </div>
+                </div>
+
+                {/* Page Color Tint (Logged-In Setting) */}
+                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Palette className="w-4 h-4 text-[#60A9FF] shrink-0" />
+                      <div>
+                        <div className="text-sm font-semibold text-white">Page Color Tint</div>
+                        <div className="text-xs text-slate-400">
+                          Apply a custom color wash across every page in the hub.
+                        </div>
+                      </div>
+                    </div>
+                    {isLoggedInForTint && (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-label="Enable Page Color Tint"
+                        aria-checked={pageTint.enabled}
+                        onClick={() => updatePageTint({ enabled: !pageTint.enabled }, pageTint.enabled ? 'Page color tint disabled' : 'Page color tint enabled')}
+                        className={`relative shrink-0 w-11 h-6 rounded-full transition-all duration-200 cursor-pointer border ${
+                          pageTint.enabled
+                            ? 'bg-[#60A9FF]/80 border-[#60A9FF] shadow-[0_0_12px_rgba(96,169,255,0.45)]'
+                            : 'bg-slate-800 border-white/15'
+                        }`}
+                      >
+                        <span
+                          className={`block w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${
+                            pageTint.enabled ? 'translate-x-[22px]' : 'translate-x-[3px]'
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {isLoggedInForTint ? (
+                    <div className="space-y-3 pt-2 border-t border-white/10">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-xs font-medium text-slate-300">Tint Color</span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            aria-label="Settings Page Color Tint Picker"
+                            value={pageTint.color}
+                            onChange={(e) => updatePageTint({ color: e.target.value, rainbow: false, enabled: true })}
+                            className="w-7 h-7 rounded-lg border border-white/20 bg-transparent cursor-pointer p-0"
+                          />
+                          <span className="text-xs font-mono text-[#B8D9FF]">
+                            {pageTint.rainbow ? 'RAINBOW' : pageTint.color}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {PAGE_TINT_SWATCHES.map((hex) => {
+                          const active = pageTint.enabled && !pageTint.rainbow && pageTint.color.toUpperCase() === hex.toUpperCase();
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              onClick={() => updatePageTint({ color: hex, rainbow: false, enabled: true })}
+                              aria-label={`Select page tint ${hex}`}
+                              title={hex}
+                              style={{ backgroundColor: hex }}
+                              className={`w-5 h-5 rounded-full border transition-transform hover:scale-125 cursor-pointer ${
+                                active ? 'ring-2 ring-white scale-110 border-white' : 'border-white/25'
+                              }`}
+                            />
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => updatePageTint({ rainbow: true, enabled: true }, 'Page color tint: Rainbow Cycle')}
+                          aria-label="Select Rainbow cycling tint"
+                          title="Rainbow Cycle"
+                          style={{ background: RAINBOW_SWATCH_BG }}
+                          className={`w-5 h-5 rounded-full border transition-transform hover:scale-125 cursor-pointer ${
+                            pageTint.enabled && pageTint.rainbow ? 'ring-2 ring-white scale-110 border-white' : 'border-white/25'
+                          }`}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-300 font-medium">Intensity</span>
+                          <span className="px-2 py-0.5 rounded bg-[#60A9FF]/15 border border-[#60A9FF]/30 text-[11px] font-mono text-[#B8D9FF]">
+                            {Math.round(pageTint.intensity * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="Settings page tint intensity"
+                          min={0.05}
+                          max={1.0}
+                          step={0.01}
+                          value={pageTint.intensity}
+                          onChange={(e) => updatePageTint({ intensity: Number(e.target.value), enabled: true })}
+                          className="w-full accent-[#60A9FF] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          {[
+                            { id: 'ambient', label: 'Atmospheric' },
+                            { id: 'color', label: 'Color Grade' },
+                            { id: 'soft-light', label: 'Soft Glow' },
+                          ].map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => updatePageTint({ mode: m.id, enabled: true })}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                pageTint.mode === m.id
+                                  ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white'
+                                  : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25'
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updatePageTint({ ...DEFAULT_PAGE_TINT, enabled: false }, 'Page color tint reset')}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[11px] text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reset
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pt-2.5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-2 text-xs text-slate-300 leading-relaxed">
+                        <Lock className="w-3.5 h-3.5 text-[#60A9FF] shrink-0 mt-0.5" />
+                        <span>
+                          Log in or activate your Passport to save a custom Page Color Tint in Settings. Live preview is available anytime from the bottom-left palette picker on any page.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose?.();
+                            navigate('/login');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#60A9FF]/20 hover:bg-[#60A9FF]/30 border border-[#60A9FF]/50 text-xs font-semibold text-[#B8D9FF] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Sign In
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('account')}
+                          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-semibold text-slate-200 cursor-pointer transition-colors"
+                        >
+                          Passport
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <SettingToggleRow
@@ -634,6 +864,41 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                     checked={!modality.textScrollPaused}
                     onChange={(val) => updateModalityPref({ textScrollPaused: !val })}
                   />
+                  <SettingToggleRow
+                    title="Avatar Mouth Lip-Sync"
+                    description="Animate the 3D avatar mouth while speaking (turn off to keep the mouth still while voice plays)."
+                    checked={modality.lipSyncEnabled !== false}
+                    onChange={(val) => updateModalityPref({ lipSyncEnabled: val })}
+                  />
+                  <div className={`flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/10 ${modality.lipSyncEnabled === false ? 'opacity-50 pointer-events-none' : ''}`}>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white">Lip-Sync Motion Intensity</div>
+                      <div className="text-[11px] text-slate-400">
+                        Choose Subtle, Balanced, or Expressive mouth animation while speaking.
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center gap-1 shrink-0">
+                      {[
+                        { id: 'subtle', label: 'Subtle' },
+                        { id: 'balanced', label: 'Balanced' },
+                        { id: 'expressive', label: 'Expressive' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={modality.lipSyncEnabled === false}
+                          onClick={() => updateModalityPref({ lipSyncIntensity: opt.id })}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono cursor-pointer transition ${
+                            (modality.lipSyncIntensity || 'balanced') === opt.id
+                              ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100 font-bold'
+                              : 'bg-black/40 border-white/15 text-slate-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">

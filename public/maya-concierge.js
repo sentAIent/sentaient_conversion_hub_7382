@@ -519,8 +519,8 @@
       closeWidget();
     } else if (ev.data.type === 'maya:resize') {
       if (ev.data.expanded) {
-        panel.style.width = 'min(760px, calc(100vw - 24px))';
-        panel.style.height = 'min(680px, ' + maxHCalc + ')';
+        panel.style.width = 'min(1040px, calc(100vw - 24px))';
+        panel.style.height = 'min(740px, ' + maxHCalc + ')';
       } else {
         panel.style.width = 'min(420px, calc(100vw - 24px))';
         panel.style.height = 'min(620px, ' + maxHCalc + ')';

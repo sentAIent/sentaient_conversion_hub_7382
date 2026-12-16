@@ -51,6 +51,53 @@ on:
         required: false
         default: 'auto'
         type: string
+      lang:
+        description: 'Target language for localized Maya scripts and Neural TTS'
+        required: true
+        default: 'en'
+        type: choice
+        options:
+          - en
+          - es
+          - pt
+          - fr
+          - de
+          - ja
+      trend_reactive:
+        description: 'Bridge today top HN/Reddit AI news into Maya scripts'
+        required: false
+        default: false
+        type: boolean
+      with_broll:
+        description: 'Enable live browser B-roll PiP overlay walkthrough'
+        required: false
+        default: false
+        type: boolean
+      require_approval:
+        description: 'Pause before social upload & alert Slack/Discord approval webhook'
+        required: false
+        default: false
+        type: boolean
+      approved:
+        description: 'Confirm manual approval bypass when require_approval is enabled'
+        required: false
+        default: false
+        type: boolean
+      send_email:
+        description: 'Send omnichannel HTML email digest via Resend/SendGrid'
+        required: false
+        default: false
+        type: boolean
+      self_optimize:
+        description: 'Use attribution & analytics conversion weights when selecting formats/avatars'
+        required: false
+        default: true
+        type: boolean
+      enable_3d_lipsync:
+        description: 'Render free local Three.js 3D GLB talking avatar synced to PCM audio'
+        required: false
+        default: true
+        type: boolean
 
 concurrency:
   group: autopilot-publish
@@ -71,34 +118,75 @@ jobs:
           cache: 'npm'
           cache-dependency-path: autopilot/publisher/package-lock.json
 
-      - name: Install publisher dependencies
-        run: npm install --prefix autopilot/publisher
+      - name: Install publisher & 3D WebGL dependencies
+        run: |
+          npm install --prefix autopilot/publisher
+          npm install --prefix autopilot/publisher --no-save three puppeteer-core
 
       - name: Run Autopilot Publisher
         env:
           CI: 'true'
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
           UPLOAD_POST_ICEBREAKER_USER: ${{ secrets.UPLOAD_POST_ICEBREAKER_USER }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           HEYGEN_API_KEY: ${{ secrets.HEYGEN_API_KEY }}
+          HEYGEN_AVATAR_ID: ${{ secrets.HEYGEN_AVATAR_ID }}
           SIMLI_API_KEY: ${{ secrets.SIMLI_API_KEY }}
+          SIMLI_FACE_ID: ${{ secrets.SIMLI_FACE_ID }}
           TAVUS_API_KEY: ${{ secrets.TAVUS_API_KEY }}
+          TAVUS_REPLICA_ID: ${{ secrets.TAVUS_REPLICA_ID }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_EMAIL_RECIPIENTS: ${{ secrets.AUTOPILOT_EMAIL_RECIPIENTS }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           INPUT_BRAND: ${{ inputs.brand || 'auto' }}
           INPUT_FORMAT: ${{ inputs.format || 'auto' }}
           INPUT_AVATAR: ${{ inputs.avatar || 'auto' }}
+          INPUT_LANG: ${{ inputs.lang || 'en' }}
           INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
           INPUT_PLATFORMS: ${{ inputs.platforms || '' }}
+          INPUT_TREND: ${{ inputs.trend_reactive || 'false' }}
+          INPUT_BROLL: ${{ inputs.with_broll || 'false' }}
+          INPUT_REQUIRE_APPROVAL: ${{ inputs.require_approval || 'false' }}
+          INPUT_APPROVED: ${{ inputs.approved || 'false' }}
+          INPUT_SEND_EMAIL: ${{ inputs.send_email || 'false' }}
+          INPUT_OPTIMIZE: ${{ inputs.self_optimize || 'true' }}
+          INPUT_LOCAL_3D: ${{ inputs.enable_3d_lipsync || 'true' }}
         run: |
-          ARGS="--brand ${INPUT_BRAND} --format ${INPUT_FORMAT} --avatar ${INPUT_AVATAR}"
+          ARGS="--brand ${INPUT_BRAND} --format ${INPUT_FORMAT} --avatar ${INPUT_AVATAR} --lang ${INPUT_LANG} --sync-site-briefing"
+          if [ "${INPUT_LOCAL_3D}" = "false" ]; then
+            ARGS="${ARGS} --no-3d-avatar"
+          fi
           if [ "${INPUT_DRY_RUN}" = "true" ]; then
             ARGS="${ARGS} --dry-run"
           fi
           if [ -n "${INPUT_PLATFORMS}" ]; then
             ARGS="${ARGS} --platforms ${INPUT_PLATFORMS}"
+          fi
+          if [ "${INPUT_TREND}" = "true" ]; then
+            ARGS="${ARGS} --trend"
+          fi
+          if [ "${INPUT_BROLL}" = "true" ]; then
+            ARGS="${ARGS} --with-broll"
+          fi
+          if [ "${INPUT_REQUIRE_APPROVAL}" = "true" ]; then
+            ARGS="${ARGS} --require-approval"
+          fi
+          if [ "${INPUT_APPROVED}" = "true" ]; then
+            ARGS="${ARGS} --approved"
+          fi
+          if [ "${INPUT_SEND_EMAIL}" = "true" ]; then
+            ARGS="${ARGS} --send-email"
+          fi
+          if [ "${INPUT_OPTIMIZE}" = "true" ]; then
+            ARGS="${ARGS} --optimize"
           fi
           node autopilot/publisher/src/run.mjs ${ARGS}
 

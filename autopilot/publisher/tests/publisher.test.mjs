@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { REPO_ROOT } from '../src/env.mjs';
-import { buildTrackingUrl } from '../src/utm.mjs';
+import { buildTrackingUrl, buildMayaHandoffUrl, buildWebAppHandoffUrl } from '../src/utm.mjs';
 import { loadBrandCatalog, buildWeightedCycle, selectBrandAndAngle } from '../src/rotation.mjs';
 import { enforceCopyConstraints, buildFallbackCampaign } from '../src/generator.mjs';
 import { buildUploadPlan, publishCampaign, resolveTargetProfile } from '../src/upload-post-client.mjs';
@@ -16,6 +16,20 @@ import {
   detectPhotorealisticProviders,
 } from '../src/maya-avatars.mjs';
 import { exportSubtitlesToSrt, generateAbHookVariants, buildOmnichannelExportKit } from '../src/channel-kit.mjs';
+import { resolveStoreMessaging } from '../src/store-status.mjs';
+import { resolveLanguage, localizeBannerText, SUPPORTED_LANGUAGES } from '../src/localization.mjs';
+import { selectTrendForBrand } from '../src/trends.mjs';
+import { buildKineticAssSubtitles, escapeAssFilterPath } from '../src/captions-audio.mjs';
+import { classifyCommentIntent, buildCommentReply } from '../src/comment-responder.mjs';
+import { pickOptimizedChoice } from '../src/optimizer.mjs';
+import { requestApprovalWebhook } from '../src/approval-gate.mjs';
+import { dispatchOmnichannelExtras } from '../src/omnichannel-dispatch.mjs';
+import {
+  extractWordVisemes,
+  analyzePcmFrames,
+  buildAudioAlignedVisemeFrames,
+} from '../src/lipsync-engine.mjs';
+import { findChromeExecutable, computeCouncilAvatarRect, renderLocal3dLipSyncSegments } from '../src/avatar-3d-renderer.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -187,7 +201,14 @@ test('all 10 Maya enterprise avatars exist on disk and all 6 Maya content format
   assert.ok(spoken.includes('Legal Eagle'));
 
   const providerState = detectPhotorealisticProviders({});
-  assert.equal(providerState.activeProvider, 'studio_portrait');
+  assert.equal(providerState.activeProvider, 'local_3d_lipsync');
+  assert.ok(providerState.configuredProviders.includes('studio_portrait'));
+
+  for (const avatar of MAYA_AVATAR_ROSTER) {
+    assert.ok(avatar.glbAsset, `${avatar.id} missing glbAsset`);
+    const glbFull = path.join(REPO_ROOT, avatar.glbAsset);
+    assert.ok(fs.existsSync(glbFull), `Missing Maya enterprise GLB: ${avatar.glbAsset}`);
+  }
 });
 
 test('Maya omnichannel kit generates SRT subtitles, A/B hooks, and format-aware Upload-Post routing', () => {
@@ -284,4 +305,205 @@ test('Maya omnichannel kit generates SRT subtitles, A/B hooks, and format-aware 
   assert.deepEqual(carouselPlan.calls[1].platforms, ['youtube']);
   assert.equal(carouselPlan.calls[2].method, 'uploadText');
   assert.deepEqual(carouselPlan.calls[2].platforms, ['reddit']);
+});
+
+test('store cutover flags, localization, trends, kinetic ASS captions, and Maya handoff URLs work seamlessly', () => {
+  const catalog = loadBrandCatalog();
+  const icebreaker = catalog.brands.find((b) => b.id === 'icebreaker');
+
+  const pendingStore = resolveStoreMessaging(icebreaker, {});
+  assert.equal(pendingStore.mode, 'web_only_pending');
+
+  const iosLive = resolveStoreMessaging(icebreaker, {
+    AUTOPILOT_IOS_STATUS_ICEBREAKER: 'live',
+    AUTOPILOT_IOS_URL_ICEBREAKER: 'https://apps.apple.com/app/icebreaker/id123',
+  });
+  assert.equal(iosLive.mode, 'ios_live');
+  assert.ok(iosLive.storeLinks[0].includes('apps.apple.com'));
+
+  const bothLive = resolveStoreMessaging(icebreaker, {
+    AUTOPILOT_IOS_STATUS_ICEBREAKER: 'live',
+    AUTOPILOT_ANDROID_STATUS_ICEBREAKER: 'live',
+  });
+  assert.equal(bothLive.mode, 'all_live');
+
+  assert.equal(SUPPORTED_LANGUAGES.length, 6);
+  const es = resolveLanguage('es');
+  assert.equal(es.code, 'es');
+  assert.ok(localizeBannerText(es, pendingStore).includes('NAVEGADOR'));
+
+  const matchedTrend = selectTrendForBrand(icebreaker, {
+    isLive: true,
+    items: [
+      { title: 'Unrelated Kernel Patch 6.18', url: 'https://hn.example/1', source: 'hackernews', score: 200 },
+      { title: 'Local social networking apps ditch downloads', url: 'https://hn.example/2', source: 'hackernews', score: 90 },
+    ],
+  });
+  assert.ok(matchedTrend.title.includes('social networking'));
+  assert.equal(matchedTrend.isLive, true);
+
+  const ass = buildKineticAssSubtitles(
+    [
+      { startSec: 0, endSec: 2.4, text: 'Try Icebreaker live right now' },
+      { startSec: 2.4, endSec: 5.0, text: 'Sign up free at sentaient.com' },
+    ],
+    { width: 1080, height: 1920, accentHex: '#FF6B35' }
+  );
+  assert.ok(ass.includes('[Script Info]'));
+  assert.ok(ass.includes('PlayResY: 1920'));
+  assert.ok(ass.includes('{\\kf'));
+  assert.equal(escapeAssFilterPath("C:\\a:b'c.ass"), "C\\:\\\\a\\:b\\'c.ass");
+
+  const mayaUrl = new URL(
+    buildMayaHandoffUrl({ brand: icebreaker, avatar: MAYA_AVATAR_ROSTER[1], hook: 'Meet People Live', platform: 'tiktok' })
+  );
+  assert.equal(mayaUrl.pathname, '/embed/maya');
+  assert.equal(mayaUrl.searchParams.get('app'), 'icebreaker');
+  assert.equal(mayaUrl.searchParams.get('from'), 'tiktok');
+
+  const webHandoff = new URL(
+    buildWebAppHandoffUrl({ brand: icebreaker, avatar: MAYA_AVATAR_ROSTER[1], hook: 'Meet People Live', platform: 'x' })
+  );
+  assert.equal(webHandoff.searchParams.get('mayaOpen'), '1');
+  assert.equal(webHandoff.searchParams.get('mayaApp'), 'icebreaker');
+});
+
+test('comment responder, optimizer UCB1 ranking, approval gate, and omnichannel dry-run dispatch behave accurately', async () => {
+  const catalog = loadBrandCatalog();
+  const brand = catalog.brands.find((b) => b.id === 'legaleagle');
+
+  assert.equal(classifyCommentIntent('link please??'), 'link_request');
+  assert.equal(classifyCommentIntent('Is this on iOS app store yet?'), 'store_question');
+  assert.equal(classifyCommentIntent('how much does this cost?'), 'pricing_question');
+  assert.equal(classifyCommentIntent('love the 3D maya avatar!'), 'maya_interest');
+  assert.equal(classifyCommentIntent('check my whatsapp promo https://spam.invalid'), 'ignore');
+
+  const reply = buildCommentReply({
+    commentText: 'is this on iphone app store?',
+    brand,
+    platform: 'tiktok',
+    intent: 'store_question',
+  });
+  assert.ok(reply.includes('sentaient.com/legaleagle'));
+  assert.ok(reply.includes('sentaient.com/register'));
+
+  // Optimizer picks high-converting candidate when exploration isn't forced (slotIndex % 4 !== 3)
+  const bestFmt = pickOptimizedChoice(
+    MAYA_CONTENT_FORMATS,
+    {
+      vertical_avatar_reel: { runs: 10, conversions: 0, engagementPoints: 10, avgScore: 85 },
+      ugc_creator_short: { runs: 10, conversions: 6, engagementPoints: 120, avgScore: 98 },
+      landscape_spokesperson: { runs: 10, conversions: 1, engagementPoints: 20, avgScore: 85 },
+      square_carousel_kit: { runs: 10, conversions: 1, engagementPoints: 20, avgScore: 85 },
+      four_voice_council: { runs: 10, conversions: 2, engagementPoints: 40, avgScore: 90 },
+      morning_podcast_briefing: { runs: 10, conversions: 1, engagementPoints: 20, avgScore: 85 },
+    },
+    0,
+    'id'
+  );
+  assert.equal(bestFmt.id, 'ugc_creator_short');
+
+  const copy = buildFallbackCampaign(brand, catalog.angles[0]);
+  const gateRes = await requestApprovalWebhook({
+    runId: 'test_gate_1',
+    brand,
+    angle: catalog.angles[0],
+    format: MAYA_CONTENT_FORMATS[0],
+    avatar: MAYA_AVATAR_ROSTER[4],
+    copy,
+    media: null,
+    env: {},
+  });
+  try {
+    assert.equal(gateRes.overallStatus, 'awaiting_approval');
+    assert.ok(fs.existsSync(gateRes.pendingFile));
+  } finally {
+    if (gateRes.pendingFile && fs.existsSync(gateRes.pendingFile)) {
+      fs.unlinkSync(gateRes.pendingFile);
+    }
+  }
+
+  const dispatchDry = await dispatchOmnichannelExtras({
+    runId: 'test_dispatch_1',
+    brand,
+    angle: catalog.angles[0],
+    format: MAYA_CONTENT_FORMATS[0],
+    avatar: MAYA_AVATAR_ROSTER[4],
+    copy,
+    media: { durationSec: 15 },
+    channelKit: { icebreakerFeedPayload: { ctaUrl: brand.webUrl }, emailHtml: '<p>hi</p>', emailSubject: 'Test' },
+    dryRun: true,
+    sendEmail: true,
+    syncSiteBriefing: false,
+  });
+  assert.equal(dispatchDry.icebreakerFeed, 'dry_run_ready');
+  assert.equal(dispatchDry.emailDigest, 'dry_run_preview');
+});
+
+test('PCM audio-to-phoneme lip-sync engine aligns words strictly inside voiced islands and closes lips in silences', () => {
+  const words = extractWordVisemes('Try sentAIent queue voice through iOS right now!');
+  assert.ok(words.some((w) => w.word.toLowerCase().includes('queue') && w.visemes.some((v) => v.viseme === 'U')));
+  assert.ok(words.some((w) => w.word.toLowerCase().includes('ios') && w.visemes[0].viseme === 'AA'));
+
+  // Synthesize 16kHz PCM: [0.4s silence] + [0.8s 700Hz speech] + [0.4s silence] + [0.8s 2400Hz speech] + [0.4s silence]
+  const sr = 16000;
+  const totalSec = 2.8;
+  const pcm = new Float32Array(Math.round(sr * totalSec));
+  const fillTone = (startSec, endSec, hz, amp = 0.45) => {
+    const sIdx = Math.round(startSec * sr);
+    const eIdx = Math.round(endSec * sr);
+    for (let i = sIdx; i < eIdx; i += 1) {
+      pcm[i] = amp * Math.sin((2 * Math.PI * hz * i) / sr);
+    }
+  };
+  fillTone(0.4, 1.2, 700);
+  fillTone(1.6, 2.4, 2400);
+
+  const analysis = analyzePcmFrames(pcm, sr, 30);
+  assert.equal(analysis.speechIslands.length, 2);
+
+  const track = buildAudioAlignedVisemeFrames({
+    text: 'Open Maya voice browser live today!',
+    pcmFloat32: pcm,
+    sampleRate: sr,
+    durationSec: totalSec,
+    fps: 30,
+  });
+  assert.equal(track.speechIslandsCount, 2);
+  assert.equal(track.frames.length, analysis.frames.length);
+
+  // Inside initial silence (frame 2) & middle silence gap (frame 42 = 1.4s): mouth MUST be closed
+  assert.ok(track.frames[2].sil >= 0.9, `Expected closed mouth in initial silence, got sil=${track.frames[2].sil}`);
+  assert.equal(track.frames[2].jawOpen, 0);
+  assert.ok(track.frames[42].sil >= 0.9, `Expected closed mouth in mid silence, got sil=${track.frames[42].sil}`);
+  assert.equal(track.frames[42].jawOpen, 0);
+
+  // Inside speech islands (0.8s = frame 24 and 2.0s = frame 60): active lip articulation
+  assert.ok(track.frames[24].energy > 0.25, `Expected speech energy at 0.8s, got ${track.frames[24].energy}`);
+  assert.ok(track.frames[60].energy > 0.25, `Expected speech energy at 2.0s, got ${track.frames[60].energy}`);
+
+  // findChromeExecutable returns null or an existing file path safely
+  const chrome = findChromeExecutable();
+  if (chrome) assert.ok(fs.existsSync(chrome));
+
+  // Verify 2x2 AI Council 3D avatar rects stay inside quadrant boxes without overlapping labels
+  for (const [w, h] of [[1920, 1080], [1080, 1920]]) {
+    for (let seat = 0; seat < 4; seat += 1) {
+      const r = computeCouncilAvatarRect({ width: w, height: h, seatIndex: seat });
+      assert.ok(r.x >= r.boxX && r.x + r.w <= r.boxX + r.boxW, `Seat ${seat} X out of bounds for ${w}x${h}`);
+      assert.ok(r.y >= r.boxY && r.y + r.h <= r.boxY + r.boxH - 60, `Seat ${seat} Y overlaps nameplate for ${w}x${h}`);
+    }
+  }
+});
+
+test('renderLocal3dLipSyncSegments degrades gracefully to studio_portrait when GLB missing or empty', async () => {
+  const emptyRes = await renderLocal3dLipSyncSegments({ segments: [] });
+  assert.equal(emptyRes.rendered, false);
+  assert.equal(emptyRes.provider, 'studio_portrait');
+
+  const missingGlbRes = await renderLocal3dLipSyncSegments({
+    segments: [{ avatar: { glbAsset: 'public/avatars/does-not-exist.glb' }, text: 'hi', outPath: '/tmp/nope.mp4' }],
+  });
+  assert.equal(missingGlbRes.rendered, false);
+  assert.equal(missingGlbRes.provider, 'studio_portrait');
 });

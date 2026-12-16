@@ -28,6 +28,7 @@ import {
 } from "@/lib/avatar-expressions";
 import {
   createAcousticLipSyncState,
+  createSilentVisemeWeights,
   evaluateLipSyncFrame,
   sharedLipSyncController,
   type VisemeWeights,
@@ -63,6 +64,20 @@ import {
   applyAvatarWardrobe3D,
   disposeWardrobeAttachments,
 } from "@/lib/avatar-wardrobe-3d";
+import {
+  AVATAR_CAMERA_SHOTS,
+  AVATAR_STAGE_LIGHTING_PRESETS,
+  AvatarPresenceEngine,
+  normalizeCameraShotId,
+  normalizeLightingPresetId,
+  type AvatarCameraShotId,
+  type AvatarLightingPresetId,
+} from "@/lib/avatar-presence";
+import {
+  applyPhysicalPortraitMaterialPass,
+  createContactShadowTexture,
+  createStudioEnvironmentTexture,
+} from "@/lib/avatar-lighting";
 import EmotionBadge from "./emotion-badge";
 import WebGLErrorBoundary from "./webgl-error-boundary";
 import { createXRStore, XR } from "@react-three/xr";
@@ -139,10 +154,105 @@ export type AvatarGesture =
   | 'namaste_bow'
   | null;
 
+function StageLightingRig({
+  lightingPreset = 'studio',
+  fallbackRimColor,
+}: {
+  lightingPreset?: AvatarLightingPresetId;
+  fallbackRimColor?: string;
+}) {
+  const { gl, scene } = useThree();
+  const presetId = normalizeLightingPresetId(lightingPreset);
+  const preset = AVATAR_STAGE_LIGHTING_PRESETS[presetId];
+
+  useEffect(() => {
+    const envTex = createStudioEnvironmentTexture(gl, presetId);
+    if (envTex) {
+      scene.environment = envTex;
+    }
+    if (gl && Number.isFinite(preset.exposure)) {
+      gl.toneMappingExposure = preset.exposure;
+    }
+    return () => {
+      if (scene.environment === envTex) {
+        scene.environment = null;
+      }
+      envTex?.dispose?.();
+    };
+  }, [gl, scene, presetId, preset.exposure]);
+
+  return (
+    <>
+      <hemisphereLight args={[preset.hemiSky, preset.hemiGround, preset.hemiIntensity]} />
+      <directionalLight position={[1.85, 2.35, 2.5]} intensity={preset.keyIntensity} color={preset.keyColor} />
+      <directionalLight position={[-2.1, 1.35, 1.45]} intensity={preset.fillIntensity} color={preset.fillColor} />
+      <directionalLight
+        position={[-0.6, 2.2, -2.3]}
+        intensity={preset.rimIntensity}
+        color={presetId === 'studio' && fallbackRimColor ? fallbackRimColor : preset.rimColor}
+      />
+    </>
+  );
+}
+
+function GroundedStageFloor({
+  y = -0.82,
+  accentColor = '#38bdf8',
+  isSpeaking = false,
+  visible = true,
+}: {
+  y?: number;
+  accentColor?: string;
+  isSpeaking?: boolean;
+  visible?: boolean;
+}) {
+  const ringRef = useRef<THREE.Mesh | null>(null);
+  const [shadowTex, setShadowTex] = useState<THREE.CanvasTexture | null>(null);
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const tex = createContactShadowTexture();
+    setShadowTex(tex);
+    return () => {
+      tex?.dispose?.();
+    };
+  }, [visible]);
+
+  useFrame((state) => {
+    if (!visible || !ringRef.current) return;
+    const t = state.clock.getElapsedTime();
+    const pulse = isSpeaking ? 1 + Math.sin(t * 6.5) * 0.045 : 1 + Math.sin(t * 1.4) * 0.015;
+    ringRef.current.scale.set(pulse, pulse, 1);
+    const mat = ringRef.current.material as THREE.MeshBasicMaterial | undefined;
+    if (mat) {
+      mat.opacity = isSpeaking ? 0.42 : 0.16;
+    }
+  });
+
+  if (!visible) return null;
+
+  return (
+    <group position={[0, y, 0]}>
+      {shadowTex && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2}>
+          <planeGeometry args={[1.25, 1.25]} />
+          <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.85} />
+        </mesh>
+      )}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} renderOrder={-1}>
+        <ringGeometry args={[0.42, 0.455, 48]} />
+        <meshBasicMaterial color={accentColor} transparent depthWrite={false} opacity={0.16} />
+      </mesh>
+    </group>
+  );
+}
+
 type VrmMayaProps = {
   mayaUrl: string; // File path or identifier (e.g., "/avatars/companion.vrm")
   isSpeaking: boolean;
   audioAnalyser?: AnalyserNode | null;
+  lipSyncEnabled?: boolean;
+  lipSyncIntensity?: 'subtle' | 'balanced' | 'expressive';
   smileStrength?: number;
   blinkFrequency?: number;
   emotion?: MayaMood;
@@ -169,7 +279,12 @@ type VrmMayaProps = {
   showWatermarkForTiers?: import('@/lib/types').MayaUserTier[];
   compact?: boolean;
   activeGesture?: AvatarGesture;
+  lightingPreset?: AvatarLightingPresetId;
+  cameraShot?: AvatarCameraShotId;
   resetPoseNonce?: number;
+  resetViewNonce?: number;
+  hideBuiltInOverlays?: boolean;
+  enterARRef?: React.MutableRefObject<(() => void) | null>;
   onDragStateChange?: (dragState: { activeLimbLabel: string | null; hasManualPose: boolean }) => void;
   onSelectAvatar?: (mayaUrl: string, backdropId?: 'boardroom' | 'hologram' | 'zen' | 'cyberpunk' | 'library') => void;
   onOpenSettings?: () => void;
@@ -180,6 +295,8 @@ const VRMScene = ({
   mayaUrl,
   isSpeaking,
   audioAnalyser,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   smileStrength = 0.3,
   blinkFrequency = 3.0,
   emotion = 'neutral',
@@ -201,15 +318,22 @@ const VRMScene = ({
   avatarCustomization,
   lowPowerMode,
   activeGesture = 'idle',
+  lightingPreset = 'studio',
+  cameraShot = 'portrait',
   resetPoseNonce = 0,
+  resetViewNonce = 0,
   onDragStateChange,
   onLoaded,
   onError,
   onFrameFaceTarget,
+  onFrameFeetY,
+  cameraAnimCancelRef,
 }: VrmMayaProps & {
   onLoaded: () => void;
   onError: (err: string) => void;
   onFrameFaceTarget?: (faceY: number) => void;
+  onFrameFeetY?: (feetY: number) => void;
+  cameraAnimCancelRef?: React.MutableRefObject<(() => void) | null>;
 }) => {
   const { scene, gl, camera, controls } = useThree() as any;
   const [vrm, setVrm] = useState<VRM | null>(null);
@@ -254,10 +378,19 @@ const VRMScene = ({
   const orbRing2Ref = useRef<THREE.Mesh | null>(null);
   const orbRing3Ref = useRef<THREE.Mesh | null>(null);
   const smoothedPointerRef = useRef({ x: 0, y: 0 });
+  const pointerNdcRef = useRef({ x: 0, y: 0 });
+  const presenceRef = useRef<AvatarPresenceEngine>(new AvatarPresenceEngine());
+  const cameraAnimRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const lastClockTimeRef = useRef(0);
+  const hasFramedRef = useRef(false);
+  const isBustModelRef = useRef(false);
   const armSignRef = useRef<number>(1);
   const gestureWeightRef = useRef<number>(0);
   const fullViewDistRef = useRef<number>(2.5);
   const faceTargetYRef = useRef<number>(0);
+  const activeLightingId = normalizeLightingPresetId(lightingPreset);
+  const activeLightingObj = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];
+  const activeShotId = normalizeCameraShotId(cameraShot);
   const [reloadKey, setReloadKey] = useState(0);
 
   const safeSmileStrength = smileStrength ?? 0.3;
@@ -302,6 +435,92 @@ const VRMScene = ({
     manualHeadPoseRef.current = null;
     onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
   }, [resetPoseNonce, onDragStateChange]);
+
+  // Pointer hover gaze + left-click tap warm avatar acknowledgment + camera anim cancel wiring
+  useEffect(() => {
+    if (cameraAnimCancelRef) {
+      cameraAnimCancelRef.current = () => {
+        cameraAnimRef.current = null;
+      };
+    }
+    const dom = gl?.domElement as HTMLCanvasElement | undefined;
+    if (!dom || isProcedural) return undefined;
+    let tapStart: { x: number; y: number } | null = null;
+
+    const onMove = (e: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      pointerNdcRef.current = {
+        x: THREE.MathUtils.clamp(((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, -1, 1),
+        y: THREE.MathUtils.clamp(-(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1), -1, 1),
+      };
+    };
+    const onLeave = () => {
+      pointerNdcRef.current = { x: 0, y: 0 };
+    };
+    const onTapDown = (e: PointerEvent) => {
+      if (e.button !== 0 || activeDragRef.current) {
+        tapStart = null;
+        return;
+      }
+      tapStart = { x: e.clientX, y: e.clientY };
+    };
+    const onTapUp = (e: PointerEvent) => {
+      if (e.button !== 0 || !tapStart || activeDragRef.current) {
+        tapStart = null;
+        return;
+      }
+      const dist = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+      tapStart = null;
+      if (dist < 6) {
+        presenceRef.current.triggerAcknowledge(lastClockTimeRef.current, 1.45);
+      }
+    };
+
+    dom.addEventListener('pointermove', onMove);
+    dom.addEventListener('pointerleave', onLeave);
+    dom.addEventListener('pointerdown', onTapDown);
+    dom.addEventListener('pointerup', onTapUp);
+    return () => {
+      dom.removeEventListener('pointermove', onMove);
+      dom.removeEventListener('pointerleave', onLeave);
+      dom.removeEventListener('pointerdown', onTapDown);
+      dom.removeEventListener('pointerup', onTapUp);
+    };
+  }, [gl, isProcedural, cameraAnimCancelRef]);
+
+  // Smooth camera preset framing on shot change or Reset click
+  useEffect(() => {
+    if (isProcedural || !hasFramedRef.current) return;
+    const faceY = faceTargetYRef.current;
+    const fullDist = fullViewDistRef.current;
+    const isBust = isBustModelRef.current;
+    const shotCfg = AVATAR_CAMERA_SHOTS[activeShotId];
+    let dist = fullDist;
+    let targetY = faceY;
+    let posY = faceY * 0.45;
+    if (activeShotId === 'face') {
+      dist = isBust ? Math.max(0.75, fullDist * 0.58) : Math.max(0.86, fullDist * 0.42);
+      targetY = faceY;
+      posY = faceY;
+    } else if (activeShotId === 'portrait') {
+      dist = isBust ? Math.max(0.95, fullDist * 0.72) : Math.max(1.16, fullDist * 0.58);
+      targetY = isBust ? faceY : faceY * 0.85;
+      posY = targetY;
+    } else if (activeShotId === 'three_quarter') {
+      dist = isBust ? Math.max(1.08, fullDist * 0.82) : Math.max(1.38, fullDist * 0.72);
+      targetY = isBust ? faceY : faceY * 0.65;
+      posY = targetY + 0.04;
+    } else {
+      dist = fullDist;
+      targetY = faceY;
+      posY = faceY * 0.45;
+    }
+    const yaw = shotCfg.yawOffsetRad || 0;
+    const nextPos = new THREE.Vector3(Math.sin(yaw) * dist, posY, Math.cos(yaw) * dist);
+    const nextTarget = new THREE.Vector3(0, targetY, 0);
+    cameraAnimRef.current = { pos: nextPos, target: nextTarget };
+    onFrameFaceTarget?.(targetY);
+  }, [activeShotId, resetViewNonce, isProcedural, onFrameFaceTarget]);
 
   // Right-click & drag head, arms, and legs via pointer-captured physical IK
   useEffect(() => {
@@ -526,12 +745,39 @@ const VRMScene = ({
         const widthDist = (Math.max(size.x, 0.3) / 2) * padding / (Math.tan(halfFovRad) * (persp.aspect || 1));
         const dist = Math.max(1.35, Math.min(4.8, Math.max(heightDist, widthDist)));
         fullViewDistRef.current = dist;
+        isBustModelRef.current = baseVrmUrl.includes("sculpt-bust");
+        hasFramedRef.current = true;
+        cameraAnimRef.current = null;
 
-        persp.position.set(0, faceY * 0.45, dist);
-        persp.lookAt(0, faceY, 0);
-        onFrameFaceTarget?.(faceY);
+        const alignedBox = new THREE.Box3().setFromObject(obj);
+        if (!alignedBox.isEmpty()) {
+          onFrameFeetY?.(alignedBox.min.y);
+        }
+
+        const isBust = isBustModelRef.current;
+        const shotCfg = AVATAR_CAMERA_SHOTS[activeShotId];
+        let initDist = dist;
+        let initTargetY = faceY;
+        let initPosY = faceY * 0.45;
+        if (activeShotId === 'face') {
+          initDist = isBust ? Math.max(0.75, dist * 0.58) : Math.max(0.86, dist * 0.42);
+          initTargetY = faceY;
+          initPosY = faceY;
+        } else if (activeShotId === 'portrait') {
+          initDist = isBust ? Math.max(0.95, dist * 0.72) : Math.max(1.16, dist * 0.58);
+          initTargetY = isBust ? faceY : faceY * 0.85;
+          initPosY = initTargetY;
+        } else if (activeShotId === 'three_quarter') {
+          initDist = isBust ? Math.max(1.08, dist * 0.82) : Math.max(1.38, dist * 0.72);
+          initTargetY = isBust ? faceY : faceY * 0.65;
+          initPosY = initTargetY + 0.04;
+        }
+        const yaw = shotCfg.yawOffsetRad || 0;
+        persp.position.set(Math.sin(yaw) * initDist, initPosY, Math.cos(yaw) * initDist);
+        persp.lookAt(0, initTargetY, 0);
+        onFrameFaceTarget?.(initTargetY);
         if (controls && typeof controls.update === 'function') {
-          controls.target?.set(0, faceY, 0);
+          controls.target?.set(0, initTargetY, 0);
           controls.update();
         }
       }
@@ -825,6 +1071,25 @@ const VRMScene = ({
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     mats.forEach((m: any) => {
                       if (!m) return;
+                      const label = `${m.name || ''} ${child.name || ''}`.toLowerCase();
+                      const isEye = /(eye|iris|pupil|cornea)/.test(label) && !label.includes('brow') && !label.includes('lash');
+                      const isHair = /(hair|wig|brow|lash|beard|opacity)/.test(label);
+                      const isSkin = /(_body|skin|face|head|flesh|dds)/.test(label) && !isHair && !isEye;
+                      if (isEye) {
+                        if ('roughness' in m) m.roughness = Math.min(m.roughness ?? 0.2, 0.14);
+                        if ('metalness' in m) m.metalness = 0.0;
+                      } else if (isHair) {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.68, 0.72);
+                        if ('metalness' in m) m.metalness = 0.0;
+                        m.alphaTest = Math.max(m.alphaTest || 0, 0.42);
+                        m.side = THREE.DoubleSide;
+                      } else if (isSkin) {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.6, 0.65);
+                        if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.04);
+                      } else {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.7, 0.76);
+                        if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.06);
+                      }
                       if (m.transparent) {
                         m.alphaTest = Math.max(m.alphaTest || 0, 0.35);
                       }
@@ -857,6 +1122,25 @@ const VRMScene = ({
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     mats.forEach((m: any) => {
                       if (!m) return;
+                      const label = `${m.name || ''} ${child.name || ''}`.toLowerCase();
+                      const isEye = /(eye|iris|pupil|cornea)/.test(label) && !label.includes('brow') && !label.includes('lash');
+                      const isHair = /(hair|wig|brow|lash|beard|opacity)/.test(label);
+                      const isSkin = /(_body|skin|face|head|flesh|dds)/.test(label) && !isHair && !isEye;
+                      if (isEye) {
+                        if ('roughness' in m) m.roughness = Math.min(m.roughness ?? 0.2, 0.14);
+                        if ('metalness' in m) m.metalness = 0.0;
+                      } else if (isHair) {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.68, 0.72);
+                        if ('metalness' in m) m.metalness = 0.0;
+                        m.alphaTest = Math.max(m.alphaTest || 0, 0.42);
+                        m.side = THREE.DoubleSide;
+                      } else if (isSkin) {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.6, 0.65);
+                        if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.04);
+                      } else {
+                        if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.7, 0.76);
+                        if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0, 0.06);
+                      }
                       if (m.transparent) {
                         m.alphaTest = Math.max(m.alphaTest || 0, 0.35);
                       }
@@ -1021,7 +1305,11 @@ const VRMScene = ({
         );
       }
 
-      tryNextUrl(0);
+      Promise.resolve((MeshoptDecoder as any)?.ready)
+        .catch(() => {})
+        .then(() => {
+          if (active) tryNextUrl(0);
+        });
     }
 
     loadModel();
@@ -1096,6 +1384,7 @@ const VRMScene = ({
       vrm,
       baseUrl: baseVrmUrl,
     });
+    applyPhysicalPortraitMaterialPass(targetRoot, activeLightingObj.envIntensity);
 
     return () => {
       disposeWardrobeAttachments(targetRoot);
@@ -1112,6 +1401,7 @@ const VRMScene = ({
     eyeColor,
     facialHairStyle,
     facialHairColor,
+    activeLightingObj.envIntensity,
   ]);
   const startTimeRef = useRef(0);
   
@@ -1119,10 +1409,30 @@ const VRMScene = ({
     startTimeRef.current = performance.now();
   }, []);
 
-  // Animation Loop (Breathing, Blinking, Head tracking, Lip-sync for VRM, GLB, and Procedural AI Orb)
+  // Animation Loop (Breathing, Blinking, Eye Saccades, Conversational Gestures, Lip-sync)
   useFrame((state, delta) => {
     const clampedDelta = Math.min(delta, 0.05);
     const time = (performance.now() - startTimeRef.current) / 1000;
+    lastClockTimeRef.current = time;
+
+    // Smoothly interpolate camera when switching Studio framing presets or resetting view
+    if (cameraAnimRef.current && controls && !activeDragRef.current) {
+      const camAlpha = 1 - Math.exp(-8.5 * Math.max(0.008, clampedDelta));
+      camera.position.lerp(cameraAnimRef.current.pos, camAlpha);
+      if (controls.target?.lerp) {
+        controls.target.lerp(cameraAnimRef.current.target, camAlpha);
+      }
+      controls.update?.();
+      if (
+        camera.position.distanceTo(cameraAnimRef.current.pos) < 0.01 &&
+        (!controls.target || controls.target.distanceTo(cameraAnimRef.current.target) < 0.01)
+      ) {
+        camera.position.copy(cameraAnimRef.current.pos);
+        controls.target?.copy(cameraAnimRef.current.target);
+        controls.update?.();
+        cameraAnimRef.current = null;
+      }
+    }
 
     // Smooth transition weight for 3D gesture & posing system
     const targetGestureWeight = activeGesture && activeGesture !== 'idle' ? 1.0 : 0.0;
@@ -1134,41 +1444,36 @@ const VRMScene = ({
     const gWeight = gestureWeightRef.current;
 
     // Compute dual-signal coarticulated phoneme + spectral formant lip-sync frame
-    const lipSync = evaluateLipSyncFrame({
-      isSpeaking,
-      analyser: audioAnalyser,
-      acousticState: acousticStateRef.current,
-      controller: sharedLipSyncController,
-      nowMs: performance.now(),
-      prevWeights: prevLipSyncRef.current,
-      dt: clampedDelta,
-    });
+    const lipSync = lipSyncEnabled
+      ? evaluateLipSyncFrame({
+          isSpeaking,
+          analyser: audioAnalyser,
+          acousticState: acousticStateRef.current,
+          controller: sharedLipSyncController,
+          nowMs: performance.now(),
+          prevWeights: prevLipSyncRef.current,
+          dt: clampedDelta,
+        })
+      : createSilentVisemeWeights();
     prevLipSyncRef.current = lipSync;
-    let talkValue = lipSync.energy;
+    let talkValue = lipSyncEnabled ? lipSync.energy : 0;
 
-    if (talkValue < 0.05 && webrtcRmsRef.current > 0.01) {
+    if (lipSyncEnabled && talkValue < 0.05 && webrtcRmsRef.current > 0.01) {
       talkValue = Math.min(webrtcRmsRef.current * 4.5, 1.0);
       webrtcRmsRef.current = THREE.MathUtils.lerp(webrtcRmsRef.current, 0, 0.15);
     }
 
-    // Natural blinking state calculation across all avatar styles
-    let blinkVal = 0;
-    blinkTimerRef.current += clampedDelta;
-    if (!isBlinkingRef.current && blinkTimerRef.current >= nextBlinkRef.current) {
-      isBlinkingRef.current = true;
-      blinkProgressRef.current = 0;
-    }
-
-    if (isBlinkingRef.current) {
-      blinkProgressRef.current += clampedDelta / blinkDurationRef.current;
-      if (blinkProgressRef.current >= 1.0) {
-        isBlinkingRef.current = false;
-        blinkTimerRef.current = 0;
-        nextBlinkRef.current = safeBlinkFrequency + (Math.random() - 0.5) * (safeBlinkFrequency * 0.8);
-      } else {
-        blinkVal = Math.sin(blinkProgressRef.current * Math.PI);
-      }
-    }
+    // Natural eye saccades, asymmetric blinks, breathing, hip sway, and conversational arm presence
+    const presence = presenceRef.current.step({
+      time,
+      dt: clampedDelta,
+      isSpeaking: Boolean(isSpeaking),
+      talkValue,
+      pointerX: pointerNdcRef.current.x || state.pointer.x,
+      pointerY: pointerNdcRef.current.y || state.pointer.y,
+      blinkFrequency: safeBlinkFrequency,
+    });
+    const blinkVal = presence.blinkVal;
 
     // 1. PROCEDURAL AI ORB, QUANTUM TESSERACT & SOVEREIGN MONOLITH ANIMATION
     if ((isProceduralOrb || isProceduralChronos || isProceduralSovereign) && orbGroupRef.current) {
@@ -1258,13 +1563,17 @@ const VRMScene = ({
         const sp2 = (root.userData.bip01Spine2 || root.userData.validSpine2) as THREE.Object3D | undefined;
         const sp2Base = (root.userData.bip01Spine2BaseQuat || root.userData.validSpine2BaseQuat) as THREE.Quaternion | undefined;
         if (sp2 && sp2Base) {
-          const breathe = Math.sin(time * 1.45) * 0.012 + (isSpeaking ? talkValue * 0.008 : 0);
+          const breathe = presence.breathChest + (isSpeaking ? talkValue * 0.008 : 0);
           if (root.userData.isRocketbox) {
-            sp2.quaternion.copy(sp2Base).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, breathe)));
+            sp2.quaternion
+              .copy(sp2Base)
+              .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(presence.hipSwayRoll * 0.45, presence.spineCounterYaw * 0.65, breathe)));
           } else if (sp2.parent) {
             const spParentQ = new THREE.Quaternion();
             sp2.parent.getWorldQuaternion(spParentQ);
-            const worldBreathe = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), breathe);
+            const worldBreathe = new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(breathe, presence.spineCounterYaw * 0.65, presence.hipSwayRoll * 0.45)
+            );
             const localBreathe = spParentQ.clone().invert().multiply(worldBreathe).multiply(spParentQ);
             sp2.quaternion.copy(sp2Base).premultiply(localBreathe);
           }
@@ -1275,17 +1584,21 @@ const VRMScene = ({
       // Anatomically clamped head & neck rotation (supports manual right-click drag, sliders, pointer look & speech nod)
       const headRig = headRigRef.current;
       const headBone = glbHeadBoneRef.current;
-      const targetLookX = Math.max(-0.18, Math.min(0.18, state.pointer.x * 0.16));
-      const targetLookY = Math.max(-0.14, Math.min(0.14, state.pointer.y * 0.12));
+      const rawPtrX = pointerNdcRef.current.x || state.pointer.x;
+      const rawPtrY = pointerNdcRef.current.y || state.pointer.y;
+      const targetLookX = Math.max(-0.18, Math.min(0.18, rawPtrX * 0.16 + presence.eyeGazeX * 0.08));
+      const targetLookY = Math.max(-0.14, Math.min(0.14, rawPtrY * 0.12));
       smoothedPointerRef.current.x = THREE.MathUtils.lerp(smoothedPointerRef.current.x, targetLookX, 0.06);
       smoothedPointerRef.current.y = THREE.MathUtils.lerp(smoothedPointerRef.current.y, targetLookY, 0.06);
       const isDraggingHeadNow = activeDragRef.current?.chainId === 'head';
       const nodOffset =
         (isSpeaking ? Math.sin(time * 8.5) * talkValue * 0.025 : 0) +
+        presence.acknowledgeWeight * 0.11 +
         (activeGesture === 'nod' ? gWeight * (Math.sin(time * 6.5) * 0.16 + 0.05) : 0) +
         (activeGesture === 'namaste_bow' ? gWeight * 0.16 : 0);
       const tiltOffset =
         (isSpeaking ? Math.cos(time * 4.2) * talkValue * 0.012 : 0) +
+        presence.hipSwayRoll * 0.45 +
         (activeGesture === 'thinking' ? gWeight * -0.06 : 0);
       const gestureYaw = activeGesture === 'thinking' ? gWeight * 0.16 : 0;
 
@@ -1451,6 +1764,13 @@ const VRMScene = ({
           restore(leftArm, 'leftArm');
           restore(leftForeArm, 'leftForeArm');
         }
+      } else if (isSpeaking && rArmChain && lArmChain && (!bodyPose || (!bodyPose.leftArmRaise && !bodyPose.rightArmRaise))) {
+        if (presence.convoArmRight.activeWeight > 0.03 && !manualLimbPosesRef.current.has('rightArm')) {
+          applyAnatomicalArmPose(rArmChain, presence.convoArmRight, glbCollisionCtx);
+        }
+        if (presence.convoArmLeft.activeWeight > 0.03 && !manualLimbPosesRef.current.has('leftArm')) {
+          applyAnatomicalArmPose(lArmChain, presence.convoArmLeft, glbCollisionCtx);
+        }
       }
 
       // Apply custom bodyPose offsets on GLB humanoid bones (arms, hands, legs, sit/stand)
@@ -1572,10 +1892,15 @@ const VRMScene = ({
       if (glbMorphMeshesRef.current.length > 0) {
         glbMorphMeshesRef.current.forEach((mesh) => {
           applyFacialExpressionToGlbMesh(mesh, emotion, {
-            isSpeaking,
-            talkValue,
+            isSpeaking: Boolean(isSpeaking && lipSyncEnabled),
+            talkValue: lipSyncEnabled ? talkValue : 0,
             lipSync,
+            lipSyncIntensity,
             blinkVal,
+            eyeGazeX: presence.eyeGazeX,
+            eyeGazeY: presence.eyeGazeY,
+            vocalBrowBoost: presence.vocalBrowBoost,
+            cheekWarmth: presence.cheekWarmth,
             smileStrength: safeSmileStrength,
             time,
           });
@@ -1602,22 +1927,40 @@ const VRMScene = ({
       const sign = armSignRef.current;
 
       const talkGesture = isSpeaking ? Math.sin(time * 4.5) * 0.035 : 0;
-      const mouseX = state.pointer.x * 0.25;
-      const mouseY = state.pointer.y * 0.2;
+      const lConvoW = activeGesture === 'idle' && isSpeaking ? presence.convoArmLeft.activeWeight : 0;
+      const rConvoW = activeGesture === 'idle' && isSpeaking ? presence.convoArmRight.activeWeight : 0;
+      const mouseX = (pointerNdcRef.current.x || state.pointer.x) * 0.25 + presence.eyeGazeX * 0.08;
+      const mouseY = (pointerNdcRef.current.y || state.pointer.y) * 0.2 - presence.acknowledgeWeight * 0.11;
 
-      // Base idle / breathing pose targets
-      const idleLUA = { x: 0.03 + talkGesture, y: 0, z: sign * (VRM_REST_UPPER_ARM_Z + Math.sin(time * 1.5) * 0.01) };
-      const idleRUA = { x: 0.03 - talkGesture, y: 0, z: -sign * (VRM_REST_UPPER_ARM_Z + Math.sin(time * 1.5) * 0.01) };
-      const idleLLA = { x: 0, y: sign * 0.06, z: sign * (0.04 + (isSpeaking ? Math.abs(Math.sin(time * 3.2)) * 0.04 : 0)) };
-      const idleRLA = { x: 0, y: -sign * 0.06, z: -sign * (0.04 + (isSpeaking ? Math.abs(Math.cos(time * 3.2)) * 0.04 : 0)) };
+      // Base idle / breathing / conversational hand-gesture pose targets
+      const idleLUA = {
+        x: 0.03 + talkGesture + lConvoW * presence.convoArmLeft.flexionRad * 0.85,
+        y: 0,
+        z: sign * (VRM_REST_UPPER_ARM_Z - lConvoW * (presence.convoArmLeft.abductionRad * 0.8 + 0.06) + Math.sin(time * 1.5) * 0.01),
+      };
+      const idleRUA = {
+        x: 0.03 - talkGesture + rConvoW * presence.convoArmRight.flexionRad * 0.9,
+        y: 0,
+        z: -sign * (VRM_REST_UPPER_ARM_Z - rConvoW * (presence.convoArmRight.abductionRad * 0.8 + 0.08) + Math.sin(time * 1.5) * 0.01),
+      };
+      const idleLLA = {
+        x: 0,
+        y: sign * (0.06 + lConvoW * presence.convoArmLeft.elbowFlexionRad * 0.85),
+        z: sign * (0.04 + lConvoW * presence.convoArmLeft.wristPitchRad * 0.4 + (isSpeaking ? Math.abs(Math.sin(time * 3.2)) * 0.04 : 0)),
+      };
+      const idleRLA = {
+        x: 0,
+        y: -sign * (0.06 + rConvoW * presence.convoArmRight.elbowFlexionRad * 0.85),
+        z: -sign * (0.04 + rConvoW * presence.convoArmRight.wristPitchRad * 0.4 + (isSpeaking ? Math.abs(Math.cos(time * 3.2)) * 0.04 : 0)),
+      };
       const idleLH = { x: 0, y: 0, z: 0 };
       const idleRH = { x: 0, y: 0, z: 0 };
-      const idleChest = { x: Math.sin(time * 1.5) * 0.01, y: 0, z: Math.sin(time * 1.5) * 0.01 };
-      const idleSpine = { x: Math.sin(time * 1.5) * 0.015, y: 0, z: 0 };
+      const idleChest = { x: presence.breathChest, y: presence.spineCounterYaw, z: presence.hipSwayRoll * 0.45 };
+      const idleSpine = { x: presence.breathChest * 1.2, y: 0, z: presence.hipSwayRoll * 0.5 };
       const idleHead = {
         x: THREE.MathUtils.lerp(head?.rotation.x || 0, -mouseY, 0.1),
         y: THREE.MathUtils.lerp(head?.rotation.y || 0, mouseX, 0.1),
-        z: 0,
+        z: presence.hipSwayRoll * 0.45,
       };
 
       // Specific Poses & Gestures targets
@@ -1912,12 +2255,17 @@ const VRMScene = ({
       }
     }
 
-    // Dynamic VRM Facial Expressions, Blinking & Lip-sync
+    // Dynamic VRM Facial Expressions, Eye Gaze, Blinking & Lip-sync
     applyFacialExpressionToVrm(currentVrm, emotion, {
-      isSpeaking,
-      talkValue,
+      isSpeaking: Boolean(isSpeaking && lipSyncEnabled),
+      talkValue: lipSyncEnabled ? talkValue : 0,
       lipSync,
+      lipSyncIntensity,
       blinkVal,
+      eyeGazeX: presence.eyeGazeX,
+      eyeGazeY: presence.eyeGazeY,
+      vocalBrowBoost: presence.vocalBrowBoost,
+      cheekWarmth: presence.cheekWarmth,
       smileStrength: safeSmileStrength,
       gestureWeight: gWeight,
       activeGesture,
@@ -2107,9 +2455,11 @@ function RoomProps3D({
 function MultiplayerPeerScene({
   url,
   isSpeaking,
+  lipSyncEnabled = true,
 }: {
   url: string;
   isSpeaking: boolean;
+  lipSyncEnabled?: boolean;
 }) {
   const { gl } = useThree();
   const [peerRoot, setPeerRoot] = useState<THREE.Object3D | null>(null);
@@ -2191,7 +2541,10 @@ function MultiplayerPeerScene({
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
     if (peerVrmRef.current) {
-      peerVrmRef.current.expressionManager?.setValue('aa', isSpeaking ? Math.abs(Math.sin(t * 10)) * 0.7 : 0);
+      peerVrmRef.current.expressionManager?.setValue(
+        'aa',
+        lipSyncEnabled && isSpeaking ? Math.abs(Math.sin(t * 10)) * 0.45 : 0
+      );
       peerVrmRef.current.update(Math.min(delta, 0.05));
     }
     if (peerRef.current) {
@@ -2240,6 +2593,8 @@ const VrmMaya = ({
   mayaUrl,
   isSpeaking,
   audioAnalyser,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   smileStrength,
   blinkFrequency,
   emotion,
@@ -2266,6 +2621,11 @@ const VrmMaya = ({
   showWatermarkForTiers = ['free'],
   compact = false,
   activeGesture = 'idle',
+  lightingPreset = 'studio',
+  cameraShot = 'portrait',
+  resetViewNonce: externalResetViewNonce = 0,
+  hideBuiltInOverlays = false,
+  enterARRef,
   onSelectAvatar,
   onOpenSettings,
 }: VrmMayaProps) => {
@@ -2274,7 +2634,30 @@ const VrmMaya = ({
   const [vrmKey, setVrmKey] = useState<number>(0);
   const [canvasKey, setCanvasKey] = useState<number>(0);
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number]>([0, 0.55, 0]);
+  const [feetY, setFeetY] = useState<number>(-0.82);
   const [resetPoseNonce, setResetPoseNonce] = useState<number>(0);
+  const [localResetViewNonce, setLocalResetViewNonce] = useState<number>(0);
+  const cameraAnimCancelRef = useRef<(() => void) | null>(null);
+  const combinedResetViewNonce = externalResetViewNonce + localResetViewNonce;
+
+  useEffect(() => {
+    if (!enterARRef) return;
+    enterARRef.current = () => {
+      try {
+        store.enterAR();
+      } catch (err) {
+        console.warn('[XR] Unable to enter AR:', err);
+      }
+    };
+    return () => {
+      enterARRef.current = null;
+    };
+  }, [enterARRef]);
+
+  useEffect(() => {
+    if (!externalResetViewNonce) return;
+    setResetPoseNonce((n) => n + 1);
+  }, [externalResetViewNonce]);
   const [dragState, setDragState] = useState<{ activeLimbLabel: string | null; hasManualPose: boolean }>({
     activeLimbLabel: null,
     hasManualPose: false,
@@ -2284,6 +2667,8 @@ const VrmMaya = ({
     mayaUrl === "procedural://quantum-chronos" ||
     mayaUrl === "procedural://sovereign-monolith";
   const effectiveBackdropId = backdropId || getAvatarPresetById(mayaUrl)?.backdropId || 'hologram';
+  const activeLightingId = normalizeLightingPresetId(lightingPreset);
+  const activeLightingObj = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];
 
   useEffect(() => {
     setLoading(true);
@@ -2369,7 +2754,11 @@ const VrmMaya = ({
   };
 
   return (
-    <div className={`w-full h-full flex-1 relative flex items-center justify-center bg-gradient-to-b ${theme.bgGrad} overflow-hidden`}>
+    <div
+      data-lipsync={lipSyncEnabled ? 'on' : 'off'}
+      data-lipsync-intensity={lipSyncIntensity}
+      className={`w-full h-full flex-1 relative flex items-center justify-center bg-gradient-to-b ${theme.bgGrad} overflow-hidden`}
+    >
       {/* Dynamic Grid Background */}
       <div 
         className="absolute inset-0 pointer-events-none"
@@ -2487,7 +2876,7 @@ const VrmMaya = ({
           </div>
         ) : (
           <>
-            {!compact && (
+            {!compact && !hideBuiltInOverlays && (
             <div className="absolute top-4 right-4 z-50">
               <button 
                 onClick={() => store.enterAR()}
@@ -2513,9 +2902,16 @@ const VrmMaya = ({
               key={canvasKey}
               className="w-full h-full"
               style={{ width: '100%', height: '100%' }}
-              dpr={[1, 2]}
+              dpr={[1, 1.75]}
               performance={{ min: 0.5 }}
-              gl={{ powerPreference: "high-performance", antialias: true, preserveDrawingBuffer: true }}
+              gl={{
+                powerPreference: "high-performance",
+                antialias: true,
+                preserveDrawingBuffer: true,
+                toneMapping: THREE.ACESFilmicToneMapping,
+                toneMappingExposure: 1.02,
+                outputColorSpace: THREE.SRGBColorSpace,
+              }}
               onCreated={({ gl }) => {
                 const dom = gl.domElement;
                 const onContextLost = (e: Event) => {
@@ -2540,6 +2936,9 @@ const VrmMaya = ({
               makeDefault
               enablePan={false}
               enableZoom={true} 
+              onStart={() => {
+                cameraAnimCancelRef.current?.();
+              }}
               mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY }}
               maxDistance={6.0}
               minDistance={0.55}
@@ -2548,12 +2947,16 @@ const VrmMaya = ({
               target={orbitTarget}
             />
             
-            {/* Dynamic Cinematic Backdrop Lighting */}
-            <ambientLight intensity={theme.ambientIntensity} />
-            <directionalLight position={[2, 2, 2]} intensity={theme.directionalIntensity} color="#ffffff" />
-            <directionalLight position={[-2, 1, 1]} intensity={1.2} color={theme.lightColor} />
-            <directionalLight position={[0, -2, -1]} intensity={0.5} color={theme.secondLight} />
-            <pointLight position={[0, 1.5, 0.5]} intensity={1.5} color={theme.lightColor} />
+            <StageLightingRig
+              lightingPreset={activeLightingId}
+              fallbackRimColor={theme.lightColor || '#93c5fd'}
+            />
+            <GroundedStageFloor
+              y={feetY}
+              accentColor={activeLightingObj.auraAccent}
+              isSpeaking={isSpeaking}
+              visible={!isProceduralAvatar}
+            />
             <HolographicHUD color={effectiveBackdropId === 'boardroom' ? '#d4af37' : (chronosLineColor || theme.lightColor)} />
             <RoomProps3D
               stance={bodyPose?.stance}
@@ -2568,6 +2971,8 @@ const VrmMaya = ({
                 mayaUrl={mayaUrl}
                 isSpeaking={isSpeaking}
                 audioAnalyser={audioAnalyser}
+                lipSyncEnabled={lipSyncEnabled}
+                lipSyncIntensity={lipSyncIntensity}
                 smileStrength={smileStrength}
                 blinkFrequency={blinkFrequency}
                 emotion={emotion}
@@ -2583,10 +2988,15 @@ const VrmMaya = ({
                 avatarCustomization={avatarCustomization}
                 lowPowerMode={lowPowerMode}
                 activeGesture={activeGesture}
+                lightingPreset={activeLightingId}
+                cameraShot={cameraShot}
                 resetPoseNonce={resetPoseNonce}
+                resetViewNonce={combinedResetViewNonce}
                 onDragStateChange={setDragState}
                 onLoaded={() => setLoading(false)}
                 onFrameFaceTarget={(faceY) => setOrbitTarget([0, faceY, 0])}
+                onFrameFeetY={(nextFeetY) => setFeetY(nextFeetY)}
+                cameraAnimCancelRef={cameraAnimCancelRef}
                 onError={(msg) => {
                   setLoading(false);
                   setErrorMsg(msg);
@@ -2596,14 +3006,18 @@ const VrmMaya = ({
 
             {peerAvatarUrl && (
               <group position={[0.48, 0, 0]}>
-                <MultiplayerPeerScene url={peerAvatarUrl} isSpeaking={peerIsSpeaking} />
+                <MultiplayerPeerScene
+                  url={peerAvatarUrl}
+                  isSpeaking={peerIsSpeaking}
+                  lipSyncEnabled={lipSyncEnabled}
+                />
               </group>
             )}
               </XR>
             </Canvas>
             </WebGLErrorBoundary>
             {showWatermarkForTiers.includes(userTier) && (
-              <div className="absolute bottom-14 right-4 z-10 pointer-events-none select-none px-2.5 py-1 rounded-md bg-black/45 border border-cyan-400/25 backdrop-blur-sm text-[11px] font-mono tracking-wider text-cyan-300/80 shadow-sm">
+              <div className="absolute bottom-2 right-3 z-10 pointer-events-none select-none px-2 py-0.5 rounded-md bg-black/40 border border-cyan-400/20 backdrop-blur-sm text-[10px] font-mono tracking-wider text-cyan-300/75 shadow-sm">
                 Made with Maya Studio
               </div>
             )}
@@ -2613,7 +3027,7 @@ const VrmMaya = ({
         {/* Floating Hologram Indicator badge */}
         {!errorMsg && !loading && (
           <>
-            {!compact && (
+            {!compact && !hideBuiltInOverlays && (
               <>
                 <div className={`absolute top-4 left-4 bg-black/60 backdrop-blur-md rounded-xl px-4 py-2 flex items-center gap-2 border border-cyan-400/20 shadow-xl z-10`}>
                   <div className={`w-2.5 h-2.5 rounded-full ${isSpeaking ? "bg-emerald-400 animate-ping" : "bg-cyan-400"}`} />
@@ -2627,27 +3041,24 @@ const VrmMaya = ({
                 />
               </>
             )}
-            {!isProceduralAvatar && !compact && (
-              <div className="absolute bottom-4 right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto">
-                <div
-                  className={`px-3 py-1 rounded-full backdrop-blur-md border text-[11px] font-mono shadow-lg transition-colors select-none ${
-                    dragState.activeLimbLabel
-                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-semibold'
-                      : 'bg-slate-950/75 border-cyan-400/25 text-slate-300'
-                  }`}
-                >
-                  {dragState.activeLimbLabel
-                    ? `Dragging ${dragState.activeLimbLabel}`
-                    : 'Right-click drag head/limbs'}
-                </div>
+            {!isProceduralAvatar && !compact && (dragState.activeLimbLabel || dragState.hasManualPose) && (
+              <div className="absolute bottom-3 right-4 z-30 flex flex-col items-end gap-1.5 pointer-events-auto">
+                {dragState.activeLimbLabel && (
+                  <div className="px-3 py-1 rounded-full backdrop-blur-md border text-[11px] font-mono shadow-lg select-none bg-emerald-500/20 border-emerald-400/60 text-emerald-200 font-semibold">
+                    Dragging {dragState.activeLimbLabel}
+                  </div>
+                )}
                 {dragState.hasManualPose && (
                   <button
                     type="button"
-                    onClick={() => setResetPoseNonce((n) => n + 1)}
+                    onClick={() => {
+                      setResetPoseNonce((n) => n + 1);
+                      setLocalResetViewNonce((n) => n + 1);
+                    }}
                     className="px-3 py-1.5 rounded-full bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[11px] font-mono font-bold shadow-lg backdrop-blur-md transition cursor-pointer"
-                    title="Reset dragged limbs back to natural posture"
+                    title="Reset dragged limbs and camera view back to natural posture"
                   >
-                    ↺ Reset Pose
+                    ↺ Reset Pose & View
                   </button>
                 )}
               </div>

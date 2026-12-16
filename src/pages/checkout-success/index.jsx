@@ -5,11 +5,13 @@ import Icon from '../../components/AppIcon';
 import Button from '../../components/ui/Button';
 import Header from '../../components/ui/Header';
 import { verifyStripeSession } from '../../services/checkoutClient';
+import { usePassport } from '../../context/PassportContext';
 
 const CheckoutSuccess = () => {
     const [searchParams] = useSearchParams();
     const [isVisible, setIsVisible] = useState(false);
     const [verifiedReceipt, setVerifiedReceipt] = useState(null);
+    const { refreshPassport } = usePassport();
 
     // Get session_id from URL if using Stripe Sessions
     const sessionId = searchParams.get('session_id');
@@ -20,10 +22,15 @@ const CheckoutSuccess = () => {
 
         if (sessionId) {
             verifyStripeSession(sessionId).then((receipt) => {
-                if (receipt?.verified) setVerifiedReceipt(receipt);
+                if (receipt?.verified) {
+                    setVerifiedReceipt(receipt);
+                    if (receipt.paymentStatus === 'paid') {
+                        refreshPassport?.();
+                    }
+                }
             });
         }
-    }, [sessionId]);
+    }, [sessionId, refreshPassport]);
 
     return (
         <div className="min-h-screen bg-background">

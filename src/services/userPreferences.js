@@ -1,5 +1,34 @@
 const USER_PREFS_STORAGE_KEY = 'sentaient_user_prefs_v1';
+const PAGE_TINT_SESSION_STORAGE_KEY = 'sentaient_page_tint_session_v2';
+const ACCOUNT_TINT_STORAGE_PREFIX = 'sentaient_account_tint_v2:';
+const PAGE_TINT_SCHEMA_VERSION = 2;
 export const USER_PREFS_EVENT = 'sentaient:user-prefs-changed';
+export const PAGE_TINT_EVENT = 'sentaient:page-tint-changed';
+
+export const VALID_PAGE_TINT_MODES = new Set(['ambient', 'color', 'soft-light']);
+
+export const PAGE_TINT_SWATCHES = [
+  '#60A9FF',
+  '#A855F7',
+  '#D8B4FE',
+  '#00E5FF',
+  '#10B981',
+  '#EF9713',
+  '#FB7185',
+  '#F59E0B',
+];
+
+export const RAINBOW_SWATCH_BG =
+  'conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff2d55, #ff3b30)';
+
+export const DEFAULT_PAGE_TINT = Object.freeze({
+  enabled: false,
+  color: '#60A9FF',
+  rainbow: true,
+  intensity: 1.0,
+  mode: 'color',
+  version: PAGE_TINT_SCHEMA_VERSION,
+});
 
 export const VALID_CURSOR_SHAPES = new Set([
   'default',
@@ -31,14 +60,109 @@ export const DEFAULT_USER_PREFS = Object.freeze({
   telemetryEnabled: true,
   ringRotationDirection: 'cw',
   cursor: DEFAULT_CURSOR_PREFS,
+  pageTint: DEFAULT_PAGE_TINT,
 });
 
 const VALID_GRAPHICS = new Set(['auto', 'ultra', 'balanced', 'performance']);
-export const VALID_RING_ROTATION_DIRECTIONS = new Set(['cw', 'ccw']);
+export const VALID_RING_ROTATION_DIRECTIONS = new Set(['cw', 'ccw', 'paused']);
 
 function sanitizeHexColor(raw, fallback) {
   const str = typeof raw === 'string' ? raw.trim() : '';
   return /^#[0-9a-fA-F]{6}$/.test(str) ? str.toUpperCase() : fallback;
+}
+
+export function sanitizePageTintPrefs(raw) {
+  if (!raw || typeof raw !== 'object' || raw.version !== PAGE_TINT_SCHEMA_VERSION) {
+    return {
+      ...DEFAULT_PAGE_TINT,
+      enabled: Boolean(raw && typeof raw === 'object' ? raw.enabled : false),
+    };
+  }
+  const src = raw;
+  const rawIntensity = Number(src.intensity);
+  const intensity = Number.isFinite(rawIntensity)
+    ? Math.max(0.05, Math.min(1.0, Math.round(rawIntensity * 100) / 100))
+    : DEFAULT_PAGE_TINT.intensity;
+  const mode = VALID_PAGE_TINT_MODES.has(src.mode) ? src.mode : DEFAULT_PAGE_TINT.mode;
+  return {
+    enabled: Boolean(src.enabled),
+    color: sanitizeHexColor(src.color, DEFAULT_PAGE_TINT.color),
+    rainbow: Boolean(src.rainbow),
+    intensity,
+    mode,
+    version: PAGE_TINT_SCHEMA_VERSION,
+  };
+}
+
+export function resolveAccountTintKey(currentUser, passport) {
+  if (currentUser?.uid) {
+    return `uid:${String(currentUser.uid).trim()}`;
+  }
+  const userEmail = String(currentUser?.email || '').trim().toLowerCase();
+  if (userEmail) {
+    return `email:${userEmail}`;
+  }
+  if (passport?.isAuthenticated && passport?.user?.email) {
+    return `email:${String(passport.user.email).trim().toLowerCase()}`;
+  }
+  return null;
+}
+
+export function loadSessionPageTint() {
+  if (typeof window === 'undefined' || !window.sessionStorage) {
+    return { ...DEFAULT_PAGE_TINT };
+  }
+  try {
+    const raw = window.sessionStorage.getItem(PAGE_TINT_SESSION_STORAGE_KEY);
+    return raw ? sanitizePageTintPrefs(JSON.parse(raw)) : { ...DEFAULT_PAGE_TINT };
+  } catch {
+    return { ...DEFAULT_PAGE_TINT };
+  }
+}
+
+export function saveSessionPageTint(patch = {}) {
+  const current = loadSessionPageTint();
+  const next = sanitizePageTintPrefs({ ...current, ...patch });
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage?.setItem(PAGE_TINT_SESSION_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(PAGE_TINT_EVENT, { detail: { tint: next, scope: 'session' } }));
+    } catch {
+      // ignore storage quota restrictions
+    }
+  }
+  return next;
+}
+
+export function loadAccountPageTint(accountKey) {
+  if (!accountKey || typeof window === 'undefined' || !window.localStorage) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(`${ACCOUNT_TINT_STORAGE_PREFIX}${accountKey}`);
+    return raw ? sanitizePageTintPrefs(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAccountPageTint(accountKey, patch = {}) {
+  const existing = loadAccountPageTint(accountKey) || loadUserPreferences().pageTint || DEFAULT_PAGE_TINT;
+  const next = sanitizePageTintPrefs({ ...existing, ...patch });
+  if (typeof window !== 'undefined') {
+    try {
+      if (accountKey) {
+        window.localStorage?.setItem(`${ACCOUNT_TINT_STORAGE_PREFIX}${accountKey}`, JSON.stringify(next));
+      }
+      saveUserPreferences({ pageTint: next });
+      window.dispatchEvent(
+        new CustomEvent(PAGE_TINT_EVENT, { detail: { tint: next, scope: 'account', accountKey } })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return next;
 }
 
 export function sanitizeCursorPrefs(raw) {
@@ -69,6 +193,8 @@ export function applyUserPreferencesToDocument(prefs) {
     document.documentElement.dataset.graphicsQuality = prefs.graphicsQuality || 'auto';
     document.documentElement.dataset.ringRotationDirection = prefs.ringRotationDirection || 'cw';
     document.documentElement.dataset.cursorShape = prefs.cursor?.shape || 'sun2';
+    document.documentElement.dataset.pageTintColor = prefs.pageTint?.color || DEFAULT_PAGE_TINT.color;
+    document.documentElement.dataset.pageTintEnabled = prefs.pageTint?.enabled ? 'true' : 'false';
     window.__sentaientPrefs = { ...prefs };
   } catch {
     // ignore DOM write restrictions
@@ -77,11 +203,11 @@ export function applyUserPreferencesToDocument(prefs) {
 
 export function loadUserPreferences() {
   if (typeof window === 'undefined') {
-    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
+    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
   }
   try {
     const raw = window.localStorage.getItem(USER_PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
+    if (!raw) return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
     const parsed = JSON.parse(raw);
     const graphicsQuality = VALID_GRAPHICS.has(parsed?.graphicsQuality)
       ? parsed.graphicsQuality
@@ -104,9 +230,10 @@ export function loadUserPreferences() {
       telemetryEnabled: parsed?.telemetryEnabled !== false,
       ringRotationDirection,
       cursor: sanitizeCursorPrefs(parsed?.cursor),
+      pageTint: sanitizePageTintPrefs(parsed?.pageTint),
     };
   } catch {
-    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS } };
+    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
   }
 }
 
@@ -117,6 +244,9 @@ export function saveUserPreferences(patch = {}) {
     ...patch,
     cursor: sanitizeCursorPrefs(
       patch?.cursor ? { ...current.cursor, ...patch.cursor } : current.cursor
+    ),
+    pageTint: sanitizePageTintPrefs(
+      patch?.pageTint ? { ...current.pageTint, ...patch.pageTint } : current.pageTint
     ),
   };
   if (!VALID_GRAPHICS.has(next.graphicsQuality)) {
@@ -144,6 +274,7 @@ export function resetUserPreferences() {
   return saveUserPreferences({
     ...DEFAULT_USER_PREFS,
     cursor: { ...DEFAULT_CURSOR_PREFS },
+    pageTint: { ...DEFAULT_PAGE_TINT },
   });
 }
 
@@ -174,7 +305,7 @@ export function getLocalStorageSummary() {
       if (k.startsWith('sentaient_passport')) bucket = 'passport';
       else if (k.startsWith('sentaient_maya') || k.startsWith('maya_')) bucket = 'maya';
       else if (k.startsWith('sentaient_analytics') || k.startsWith('sentaient_feedback')) bucket = 'analytics';
-      else if (k === USER_PREFS_STORAGE_KEY || k === 'sentient_tour_seconds') bucket = 'preferences';
+      else if (k === USER_PREFS_STORAGE_KEY || k === 'sentient_tour_seconds' || k.startsWith(ACCOUNT_TINT_STORAGE_PREFIX)) bucket = 'preferences';
 
       emptyBuckets[bucket].keys += 1;
       rawBytes[bucket] += bytes;

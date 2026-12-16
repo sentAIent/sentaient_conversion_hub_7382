@@ -69,7 +69,7 @@ const TrustTransparencyHub = () => {
                 Trust & Transparency
               </h1>
               <p className="text-xl text-muted-foreground max-w-4xl mx-auto leading-relaxed">
-                Building confidence through through our consultative relationships with clients that focus on comprehensive security protocols, ethical AI practices, and complete transparency in our data handling procedures. Your trust is the foundation for all future success.
+                Building confidence through our consultative relationships with clients that focus on comprehensive security protocols, ethical AI practices, and complete transparency in our data handling procedures. Your trust is the foundation for all future success.
               </p>
             </div>
 

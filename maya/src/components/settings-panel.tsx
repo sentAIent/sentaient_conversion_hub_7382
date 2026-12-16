@@ -4,7 +4,7 @@ import { supabase } from '@/components/supabase-provider';
 
 import { useState, useEffect, useRef } from "react";
 import type { MayaSettings, MayaUserTier, PresetMaya } from "@/lib/types";
-import { hasPaidTier } from "@/lib/ecosystem-orchestrator";
+import { hasPaidTier, hasPhotorealisticAccess } from "@/lib/ecosystem-orchestrator";
 import {
   LIVE_AVATAR_PROVIDERS,
   loadLiveAvatarConfig,
@@ -43,6 +43,7 @@ type SettingsPanelProps = {
   settings: MayaSettings;
   setSettings: (settings: MayaSettings) => void;
   closePanel: () => void;
+  canUsePhotorealistic?: boolean;
 };
 
 const presetMayas: PresetMaya[] = [
@@ -55,6 +56,7 @@ const SettingsPanel = ({
   settings,
   setSettings,
   closePanel,
+  canUsePhotorealistic,
 }: SettingsPanelProps) => {
   const [tempSettings, setTempSettings] = useState(() => ({
     ...settings,
@@ -1217,13 +1219,21 @@ const SettingsPanel = ({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {(['free', 'pro', 'ultra', 'institutional', 'admin'] as MayaUserTier[]).map((tier) => {
+                  {(['free', 'pro', 'premium', 'enterprise', 'admin'] as MayaUserTier[]).map((tier) => {
                     const isActive = (tempSettings.userTier || 'free') === tier;
                     return (
                       <Button
                         key={tier}
                         type="button"
-                        onClick={() => setTempSettings({ ...tempSettings, userTier: tier })}
+                        onClick={() =>
+                          setTempSettings({
+                            ...tempSettings,
+                            userTier: tier,
+                            ...(!hasPhotorealisticAccess(tier, null, true) && tempSettings.avatarRenderMode === 'photorealistic'
+                              ? { avatarRenderMode: '3d' as const }
+                              : {}),
+                          })
+                        }
                         className={cn(
                           "text-xs font-bold uppercase",
                           isActive
@@ -1289,6 +1299,7 @@ const SettingsPanel = ({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={!(canUsePhotorealistic ?? hasPhotorealisticAccess(tempSettings.userTier || 'free', null, true))}
                     onClick={() =>
                       setTempSettings({
                         ...tempSettings,
@@ -1362,6 +1373,44 @@ const SettingsPanel = ({
                   />
                   <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
                 </label>
+              </div>
+              <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10">
+                <div>
+                  <h4 className="text-white font-medium">Avatar Lip-Sync</h4>
+                  <p className="text-sm text-slate-400">Animate mouth shapes while speaking (disable to keep mouth closed while voice plays)</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={tempSettings.lipSyncEnabled !== false}
+                    onChange={(e) => setTempSettings({ ...tempSettings, lipSyncEnabled: e.target.checked })}
+                  />
+                  <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+              <div className={`flex items-center justify-between mt-4 pt-4 border-t border-white/10 ${tempSettings.lipSyncEnabled === false ? 'opacity-50 pointer-events-none' : ''}`}>
+                <div>
+                  <h4 className="text-white font-medium">Lip-Sync Motion Intensity</h4>
+                  <p className="text-sm text-slate-400">Choose Subtle, Balanced, or Expressive mouth animation while speaking</p>
+                </div>
+                <div className="inline-flex items-center gap-1.5">
+                  {(['subtle', 'balanced', 'expressive'] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={tempSettings.lipSyncEnabled === false}
+                      onClick={() => setTempSettings({ ...tempSettings, lipSyncIntensity: opt })}
+                      className={`px-3 py-1 rounded-lg text-xs font-mono border cursor-pointer transition capitalize ${
+                        (tempSettings.lipSyncIntensity || 'balanced') === opt
+                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 font-bold'
+                          : 'bg-slate-800/70 border-white/15 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1571,6 +1620,7 @@ const SettingsPanel = ({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={!(canUsePhotorealistic ?? hasPhotorealisticAccess(tempSettings.userTier || 'free', null, true))}
                     onClick={() =>
                       setTempSettings({
                         ...tempSettings,

@@ -60,7 +60,7 @@ const CONSUMER_REWARDS = Object.freeze({
     headline: '50% Off 1 Month of MindWave',
     shortOffer: '50% Off 1 Month',
     prefix: 'MWV',
-    redeemUrl: 'https://sentaient.com/mindwave-friday.html',
+    redeemUrl: 'https://sentaient.com/mindwave',
   }),
   maya: Object.freeze({
     id: 'maya',
@@ -232,7 +232,7 @@ function buildRewardEmail({ reward, couponCode, expiresAt }) {
   const redeemInstructions =
     reward.rewardType === 'percent_off_1mo'
       ? `Enter coupon code ${couponCode} at checkout on Stripe to take 50% off your first month of ${reward.appName}.`
-      : `Open ${reward.appName} or reply to support@sentaient.com with coupon code ${couponCode} to credit your account with ${reward.creditsAmount} Free Credits.`;
+      : `Open sentAIent Universal Passport and enter ${couponCode} in "Redeem Credit Coupon" to add ${reward.creditsAmount} Free Credits immediately (or reply to support@sentaient.com for assistance).`;
 
   const subject = `Your sentAIent Gift: ${reward.headline} (${couponCode})`;
 

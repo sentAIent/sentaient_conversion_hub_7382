@@ -6,6 +6,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 import * as googleTTS from 'google-tts-api';
 import { applyPronunciationRules } from './maya-avatars.mjs';
+import { resolveLanguage } from './localization.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -76,7 +77,7 @@ export async function probeAudioDuration(audioPath, fallbackSec = 14) {
   return fallbackSec;
 }
 
-async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, outWavPath, apiKey }) {
+async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, language, outWavPath, apiKey }) {
   if (!apiKey) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 20000);
@@ -84,9 +85,12 @@ async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, out
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
       apiKey
     )}`;
+    const langInstruction = language?.code && language.code !== 'en'
+      ? `Speak fluently in ${language.label}. `
+      : '';
     const direction = voiceStylePrompt
-      ? `${voiceStylePrompt} Read the following text naturally without adding extra words:`
-      : 'Read the following text naturally and warmly without adding extra words:';
+      ? `${langInstruction}${voiceStylePrompt} Read the following text naturally without adding extra words:`
+      : `${langInstruction}Read the following text naturally and warmly without adding extra words:`;
 
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -165,10 +169,10 @@ async function tryOpenAiTts({ spokenText, voiceName, outMp3Path, apiKey }) {
   }
 }
 
-async function tryGoogleTranslateTts({ spokenText, outMp3Path }) {
+async function tryGoogleTranslateTts({ spokenText, language, outMp3Path }) {
   try {
     const chunks = await googleTTS.getAllAudioBase64(spokenText, {
-      lang: 'en',
+      lang: language?.googleTtsLang || 'en',
       slow: false,
       host: 'https://translate.google.com',
       timeout: 12000,
@@ -203,17 +207,20 @@ export async function synthesizeSpeechSegment({
   text,
   voiceName = 'Aoede',
   voiceStylePrompt = '',
+  lang = 'en',
   outBasePath,
   geminiApiKey = process.env.GEMINI_API_KEY,
   openAiApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY,
   fallbackDurationSec = 12,
 }) {
+  const language = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
   const spokenText = applyPronunciationRules(String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim());
 
   const geminiHit = await tryGeminiNeuralTts({
     spokenText,
     voiceName,
     voiceStylePrompt,
+    language,
     outWavPath: `${outBasePath}.wav`,
     apiKey: geminiApiKey,
   });
@@ -229,6 +236,7 @@ export async function synthesizeSpeechSegment({
 
   const googleHit = await tryGoogleTranslateTts({
     spokenText,
+    language,
     outMp3Path: `${outBasePath}.mp3`,
   });
   if (googleHit) return googleHit;
@@ -244,6 +252,7 @@ export async function synthesizeMultiVoiceSegments({
   segments,
   outDir,
   prefix = 'segment',
+  lang = 'en',
   geminiApiKey = process.env.GEMINI_API_KEY,
   openAiApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY,
 }) {
@@ -258,6 +267,7 @@ export async function synthesizeMultiVoiceSegments({
       text: seg.text,
       voiceName: seg.voiceName || 'Aoede',
       voiceStylePrompt: seg.voiceStylePrompt || '',
+      lang,
       outBasePath: base,
       geminiApiKey,
       openAiApiKey,

@@ -86,7 +86,12 @@ const ContactSection = () => {
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
-    if (!formData?.name?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(formData?.email || '').trim())) {
+    const cleanName = String(formData?.name || '').trim();
+    const cleanEmail = String(formData?.email || '').trim();
+    const cleanMessage = String(formData?.message || '').trim();
+    const combinedMessage = [formData?.subject?.trim(), cleanMessage].filter(Boolean).join('\n\n');
+
+    if (!cleanName || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
       notify({
         title: 'Check Required Fields',
         message: 'Please enter your full name and a valid email address.',
@@ -94,29 +99,60 @@ const ContactSection = () => {
       });
       return;
     }
+    if (combinedMessage.length < 5) {
+      notify({
+        title: 'Message Too Short',
+        message: 'Please describe your inquiry (at least 5 characters).',
+        tone: 'warning',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/contact-inquiry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          company: String(formData?.company || '').trim(),
+          topic: `${formData?.inquiryType || 'general'} (${formData?.urgency || 'normal'})`,
+          platform: 'Trust & Transparency Hub',
+          message: combinedMessage,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `Failed to send inquiry (HTTP ${res.status})`);
+      }
 
-    // Simulate form submission
-    await new Promise(resolve => setTimeout(resolve, 2000));
+      notify({
+        title: `Inquiry Logged (${data.referenceId})`,
+        message: data.receiptEmailed
+          ? `Sent to support@sentaient.com and a receipt copy was emailed to ${cleanEmail}.`
+          : `Reference ${data.referenceId} logged cleanly with sentAIent Trust & Compliance.`,
+        tone: 'success',
+      });
 
-    notify({
-      title: 'Inquiry Received',
-      message: 'Thank you for your inquiry. Our team will respond within the specified timeframe based on your inquiry type.',
-      tone: 'success',
-    });
-
-    // Reset form
-    setFormData({
-      name: '',
-      email: '',
-      company: '',
-      inquiryType: '',
-      subject: '',
-      message: '',
-      urgency: 'normal'
-    });
-
-    setIsSubmitting(false);
+      setFormData({
+        name: '',
+        email: '',
+        company: '',
+        inquiryType: '',
+        subject: '',
+        message: '',
+        urgency: 'normal'
+      });
+    } catch (err) {
+      notify({
+        title: 'Submission Failed',
+        message: err?.message || 'Unable to submit inquiry right now. Email legal@sentaient.com directly.',
+        tone: 'error',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const getUrgencyColor = (urgency) => {

@@ -1,4 +1,5 @@
 import { STRIPE_PRODUCTS } from '../config/stripe';
+import { getAuthHeaders } from '../utils/authToken';
 
 export async function fetchLiveCatalog() {
   try {
@@ -13,9 +14,10 @@ export async function fetchLiveCatalog() {
 
 export async function createStripeCheckoutLink(options = {}) {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com';
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
   const res = await fetch('/api/matrix/stripe/checkout', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ ...options, origin }),
   });
   const data = await res.json();

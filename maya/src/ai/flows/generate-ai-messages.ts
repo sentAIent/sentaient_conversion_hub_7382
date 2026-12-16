@@ -15,6 +15,7 @@ import {getPersonaById} from '@/lib/personas';
 import {buildLanguageTutorSystemPrompt, type CEFRLevel} from '@/lib/language-immersion';
 import {buildInstitutionalOrchestratorPrompt} from '@/lib/ecosystem-orchestrator';
 import {gatherAndScoreSources, cleanKnowledgeText, type ResearchSourceCandidate} from '@/lib/deep-research';
+import {generateNaturalCompanionFallback} from '@/lib/companion-fallback';
 
 const GenerateAiResponseInputSchema = z.object({
   conversationHistory: z.array(
@@ -118,14 +119,14 @@ You are operating in Zen Mindfulness mode.
 
     if (input.responseStyle && input.responseStyle !== 'all') {
       if (input.responseStyle === 'professional') {
-        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: PROFESSIONAL & DIRECT]\nThe user has explicitly selected "Professional & Direct" upfront on their screen. When providing communication advice or drafting replies:\n- Provide a single, authoritative, polished, boundary-affirming and business-ready draft ready to send.\n- Format the exact words in a blockquote so they can copy-paste it immediately.\n- Follow with 1-2 concise tactical notes on timing and tone execution.\n- Do NOT provide the other styles unless asked.`;
+        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: PROFESSIONAL & DIRECT]\nOnly when the user explicitly asks to draft a reply or communication to someone else: provide a single, authoritative, polished, boundary-affirming draft in a blockquote with 1-2 concise tactical notes. For Daily Check-Ins, personal goals, or normal chat, respond in natural prose without templates.`;
       } else if (input.responseStyle === 'warm') {
-        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: WARM & COLLABORATIVE]\nThe user has explicitly selected "Warm & Collaborative" upfront on their screen. When providing communication advice or drafting replies:\n- Provide a single, empathetic, diplomatic, bridge-building draft ready to send.\n- Format the exact words in a blockquote so they can copy-paste it immediately.\n- Follow with 1-2 concise tactical notes on how it defuses tension and builds goodwill.\n- Do NOT provide the other styles unless asked.`;
+        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: WARM & COLLABORATIVE]\nOnly when the user explicitly asks to draft a reply or communication to someone else: provide a single, empathetic, bridge-building draft in a blockquote with 1-2 concise tactical notes. For Daily Check-Ins, personal goals, or normal chat, respond in natural prose without templates.`;
       } else if (input.responseStyle === 'concise') {
-        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: CONCISE & MINIMAL]\nThe user has explicitly selected "Concise & Minimal" upfront on their screen. When providing communication advice or drafting replies:\n- Provide a razor-sharp, zero-fluff, polite and rapid response draft (1-2 sentences max).\n- Format the exact words in a blockquote so they can copy-paste it immediately.\n- Keep explanations to an absolute minimum.\n- Do NOT provide the other styles unless asked.`;
+        systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: CONCISE & MINIMAL]\nOnly when the user explicitly asks to draft a reply or communication to someone else: provide a razor-sharp 1-2 sentence draft in a blockquote. For Daily Check-Ins, personal goals, or normal chat, respond in natural, concise prose without templates.`;
       }
     } else if (input.responseStyle === 'all') {
-      systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: ALL 3 OPTIONS]\nThe user has explicitly selected to compare all 3 styles. Present Option 1 (Professional & Direct), Option 2 (Warm & Collaborative), and Option 3 (Concise & Minimal) side-by-side with brief tactical notes.`;
+      systemPrompt += `\n\n[UPFRONT SELECTED RESPONSE STYLE: ALL 3 OPTIONS]\nONLY when the user explicitly asks how to reply or asks you to draft a message to someone else, present Option 1 (Professional & Direct), Option 2 (Warm & Collaborative), and Option 3 (Concise & Minimal) side-by-side. For Daily Check-Ins, personal goals, casual conversation, or topic changes, respond naturally in conversational prose without templates.`;
     }
 
     if (input.insights && input.insights.length > 0) {
@@ -451,103 +452,5 @@ export function generateIntelligentCompanionResponse(
   history: any[] = [],
   responseStyle: 'professional' | 'warm' | 'concise' | 'all' = 'all'
 ): string {
-  const lower = query.toLowerCase().trim();
-
-  // 1. Responding to someone / Communication advice / Message drafting
-  const isResponseRequest =
-    lower.includes('respond') ||
-    lower.includes('reply') ||
-    lower.includes('what should i say') ||
-    lower.includes('what do i say') ||
-    lower.includes('how to say') ||
-    lower.includes('how do i tell') ||
-    lower.includes('how should i tell') ||
-    lower.includes('what to tell') ||
-    lower.includes('said to me') ||
-    lower.includes('they said') ||
-    lower.includes('he said') ||
-    lower.includes('she said') ||
-    lower.includes('message back') ||
-    lower.includes('draft an email') ||
-    lower.includes('draft a message') ||
-    lower.includes('how to answer');
-
-  if (isResponseRequest) {
-    // Extract any quote or mentioned context
-    const quoteMatch = query.match(/["'“]([^"'”]+)["'”]/) || query.match(/(?:said|wrote|messaged|told me)[:\s]+([^.?!]+)/i);
-    const contextualSubject = quoteMatch ? `regarding "${quoteMatch[1].trim()}"` : "to address their message directly";
-
-    if (responseStyle === 'professional') {
-      return [
-        `Here is a **Professional & Direct** response draft ${contextualSubject}:`,
-        "",
-        "> \"Thank you for following up and sharing this perspective. To make sure we're completely aligned, I've reviewed your note and want to be clear about where things stand. Let's focus on the concrete next steps so we can resolve this effectively.\"",
-        "",
-        "💡 **Tactical Execution:** Send this when clarity and boundary preservation are critical. It acknowledges their input without making unwarranted concessions or overcommitting."
-      ].join('\n');
-    }
-
-    if (responseStyle === 'warm') {
-      return [
-        `Here is a **Warm & Collaborative** response draft ${contextualSubject}:`,
-        "",
-        "> \"I appreciate you reaching out and being open with me. I hear where you're coming from, and I want to make sure we find a solution that works for both of us. Let's take a quick moment to connect and address the core points together.\"",
-        "",
-        "💡 **Tactical Execution:** Best for de-escalating friction or defensiveness. It validates their feelings first, opening up space for shared problem-solving."
-      ].join('\n');
-    }
-
-    if (responseStyle === 'concise') {
-      return [
-        `Here is a **Concise & Minimal** response draft ${contextualSubject}:`,
-        "",
-        "> \"Thanks for letting me know. I've noted this and will review and follow up with you shortly.\"",
-        "",
-        "💡 **Tactical Execution:** Fast, polite, and low-friction. Moves the conversation forward in one sentence without inviting debate."
-      ].join('\n');
-    }
-
-    return [
-      `Here are three tailored, high-impact ways you can respond ${contextualSubject}:`,
-      "",
-      "💼 **Option 1: Professional & Direct** *(Best for clarity, keeping boundaries, and moving forward)*",
-      "> \"Thank you for following up and sharing this perspective. To make sure we're completely aligned, I've reviewed your note and want to be clear about where things stand. Let's focus on the concrete next steps so we can resolve this effectively.\"",
-      "",
-      "🤝 **Option 2: Warm & Collaborative** *(Best for de-escalation, empathy, and relationship building)*",
-      "> \"I appreciate you reaching out and being open with me. I hear where you're coming from, and I want to make sure we find a solution that works for both of us. Let's take a quick moment to connect and address the core points together.\"",
-      "",
-      "⚡ **Option 3: Concise & Minimal** *(Best for low friction, high efficiency, and setting polite boundaries)*",
-      "> \"Thanks for letting me know. I've noted this, and I'll review it and get back to you with the finalized details shortly.\"",
-      "",
-      "💡 **Tactical Tip:** If tension is high, pick Option 2 to disarm defensiveness. If they're crossing boundaries or asking for immediate commitments, Option 1 or 3 prevents overpromising while maintaining full composure."
-    ].join('\n');
-  }
-
-  // 2. Action Planning & Goal Execution
-  if (lower.includes('plan') || lower.includes('goal') || lower.includes('steps') || lower.includes('how to start') || lower.includes('execute')) {
-    return [
-      "Here is a focused, 3-step execution framework to tackle this effectively:",
-      "",
-      "1. **Define the Immediate Milestone**: Break the overarching objective down into a single high-leverage task that takes less than 30 minutes to finish.",
-      "2. **Eliminate Friction & Decision Fatigue**: Prepare your tools, clear all unrelated browser tabs, and set a dedicated 25-minute focus sprint.",
-      "3. **Review & Iterate**: Calibrate your progress against the outcome rather than hours spent, then lock in your next step.",
-      "",
-      "Which specific part of this would you like to knock out first?"
-    ].join('\n');
-  }
-
-  // 3. Greetings & Warm Connection
-  if (/^(hi|hello|hey|good morning|good afternoon|good evening|how are you|what's up)/i.test(lower)) {
-    return "Hey! It's great to connect with you today. I'm right here with you—whether you want to strategize a project, draft a critical message, explore an idea, or just talk through what's on your mind. What's at the top of your list today?";
-  }
-
-  // 4. Default Articulate Companion Reflection
-  return [
-    `I hear you on this. When approaching "${query}", the key is to separate the immediate tactical response from the long-term objective.`,
-    "",
-    "1. **Clarify the Core Objective**: What is the single most important outcome you want to achieve here?",
-    "2. **Take the Cleanest Path**: Minimize unnecessary friction by being explicit and direct.",
-    "",
-    "Tell me the specific angle or person involved, and I'll draft the exact words or next steps for you."
-  ].join('\n');
+  return generateNaturalCompanionFallback(query, history, responseStyle);
 }

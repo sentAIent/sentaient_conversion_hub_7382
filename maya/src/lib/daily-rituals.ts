@@ -20,6 +20,14 @@ export interface MoodTrendSummary {
   recentScores: number[];
 }
 
+export const DAILY_CHECKIN_MOOD_OPTIONS: Array<{ score: 1 | 2 | 3 | 4 | 5; label: string; emoji: string }> = [
+  { score: 1, label: 'Overwhelmed', emoji: '😔' },
+  { score: 2, label: 'Low', emoji: '😕' },
+  { score: 3, label: 'Steady', emoji: '😌' },
+  { score: 4, label: 'Good', emoji: '🙂' },
+  { score: 5, label: 'Phenomenal', emoji: '✨' },
+];
+
 export const GUIDED_JOURNAL_PROMPTS = [
   'What is one thing you want to feel proud of by tonight?',
   'What drained your energy today, and what restored it?',

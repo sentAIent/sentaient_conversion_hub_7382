@@ -125,4 +125,6 @@ class MattermostClient {
   }
 }
 
-export const mattermostClient = new MattermostClient('http://localhost:8065');
+export const mattermostClient = new MattermostClient(
+  import.meta.env.VITE_MATTERMOST_URL || (import.meta.env.DEV ? 'http://localhost:8065' : '')
+);

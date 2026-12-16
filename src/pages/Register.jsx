@@ -19,6 +19,29 @@ const Register = () => {
     const { signInPassport } = usePassport();
     const navigate = useNavigate();
 
+    function trackAttributedSignup(method, cleanEmail) {
+        try {
+            const attrib = JSON.parse(sessionStorage.getItem('sentaient_utm_attribution') || '{}');
+            const domain = cleanEmail && cleanEmail.includes('@') ? cleanEmail.split('@')[1] : null;
+            fetch('/.netlify/functions/analytics-ingest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    type: 'signup_conversion',
+                    payload: {
+                        ...attrib,
+                        method,
+                        path: '/register',
+                        emailDomain: domain,
+                        appName: attrib.utm_campaign || attrib.mayaApp || 'sentaient',
+                    },
+                }),
+            }).catch(() => {});
+        } catch {
+            // Non-blocking telemetry
+        }
+    }
+
     async function handleSubmit(e) {
         e.preventDefault();
 
@@ -43,6 +66,7 @@ const Register = () => {
             setError('');
             setLoading(true);
             await signup(cleanEmail, password, username.trim());
+            trackAttributedSignup('email', cleanEmail);
             signInPassport({ email: cleanEmail, name: username.trim() });
             navigate('/interstellar');
         } catch (err) {
@@ -178,6 +202,7 @@ const Register = () => {
                                         setError('');
                                         const res = await signInWithApple();
                                         const appleEmail = res?.user?.email || 'apple-member@sentaient.com';
+                                        trackAttributedSignup('apple', appleEmail);
                                         signInPassport({ email: appleEmail, name: res?.user?.displayName || 'Apple Member' });
                                         navigate('/interstellar');
                                     } catch (e) {

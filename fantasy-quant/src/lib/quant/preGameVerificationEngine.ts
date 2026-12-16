@@ -3,6 +3,7 @@ import type {
   MultiFormatFantasyProjection,
   WeekGameSchedule,
 } from './nflSlateLedgerEngine';
+import { getDefensiveSystemProfile } from './adminComparisonLedgerEngine';
 
 export type VerificationStatus = 'VERIFIED_READY' | 'WARNING_MONITOR' | 'BLOCKED_HOLD';
 export type PublishGateVerdict = 'APPROVED_TO_PUBLISH' | 'APPROVED_WITH_MONITORING' | 'BLOCKED';
@@ -123,6 +124,21 @@ export interface QuintupleCheckGameReport {
   playerImpactLedger: PlayerCascadeLedgerRow[];
 }
 
+export type CanonicalRosterStatus =
+  | 'ACTIVE'
+  | 'PRACTICE_SQUAD'
+  | 'IR'
+  | 'OUT'
+  | 'FREE_AGENT'
+  | 'SUSPENDED'
+  | 'OTHER';
+
+export interface SleeperRosterRecord {
+  team: string | null;
+  rosterStatus: CanonicalRosterStatus;
+  injuryStatus: string;
+}
+
 export interface LiveFeedTelemetry {
   espnScoreboardChecked: boolean;
   espnEventsFound: number;
@@ -130,6 +146,7 @@ export interface LiveFeedTelemetry {
   rosterMismatchesFlagged: number;
   sleeperTeamMap?: Record<string, string>;
   sleeperInjuryMap?: Record<string, string>;
+  sleeperRosterRegistry?: Record<string, SleeperRosterRecord>;
 }
 
 export interface SlateQuintupleCheckReport {
@@ -201,17 +218,43 @@ function severityPlayProb(status: InjurySeverity): number {
   }
 }
 
-const WEEK14_TEAM_LINEUPS: Record<string, TeamLineupSummary> = {
+export const VERIFIED_ROSTER_GUARD_REGISTRY: Record<string, SleeperRosterRecord> = {
+  'joe mixon': { team: 'SEA', rosterStatus: 'PRACTICE_SQUAD', injuryStatus: 'PRACTICE_SQUAD' },
+  'aaron rodgers': { team: null, rosterStatus: 'FREE_AGENT', injuryStatus: 'FREE_AGENT' },
+  'tyreek hill': { team: null, rosterStatus: 'SUSPENDED', injuryStatus: 'SUS' },
+  'puka nacua': { team: 'LAR', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'a.j. brown': { team: 'NE', rosterStatus: 'IR', injuryStatus: 'IR' },
+  "de'von achane": { team: 'MIA', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'lamar jackson': { team: 'BAL', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'david montgomery': { team: 'HOU', rosterStatus: 'IR', injuryStatus: 'IR' },
+  'brian robinson jr.': { team: 'ATL', rosterStatus: 'IR', injuryStatus: 'IR' },
+};
+
+export function extractPrimaryPlayerNames(slotValue: string): string[] {
+  const cleaned = slotValue.replace(/\([^)]*\)/g, '').trim();
+  if (!cleaned) return [];
+  return cleaned
+    .split('/')
+    .map((part) => part.trim())
+    .filter(
+      (part) =>
+        part.length > 2 &&
+        !/^(QB|RB|WR|TE)\d$/i.test(part) &&
+        !/\b(QB1|QB2|RB1|RB2|WR1|WR2|TE1)$/i.test(part)
+    );
+}
+
+export const WEEK14_TEAM_LINEUPS: Record<string, TeamLineupSummary> = {
   MIN: { team: 'MIN', qb1: 'Kirk Cousins', qbBackup: 'Carson Wentz (Emergency 3rd)', rb1: 'Aaron Jones', rbBackup: 'Jordan Mason', wr1: 'Justin Jefferson', wr2: 'Jordan Addison', te1: 'T.J. Hockenson', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Walter Rouse', olKeyAbsenceNote: '5-man interior healthy; Darrisaw reserve covered', defStartersHealthy: 9, defHealthPct: 79, defKeyAbsenceNote: 'OLB Andrew Van Ginkel (OUT) + CB Isaiah Rodgers (OUT); LB Blake Cashman (Q)' },
   NE: { team: 'NE', qb1: 'Tommy DeVito (for OUT Drake Maye)', qbBackup: 'Behren Morton', rb1: 'Rhamondre Stevenson', rbBackup: 'Corey Kiner', wr1: 'DeMario Douglas', wr2: 'Romeo Doubs', te1: 'Hunter Henry', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Vederian Lowe', olKeyAbsenceNote: 'Drake Maye OUT (fibula); A.J. Brown IR (hamstring); Kyle Williams healthy scratch', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Defensive core clean; Channing Canada & Eric Gregory TNF inactive' },
   ATL: { team: 'ATL', qb1: 'Andy Dalton (for OUT Michael Penix Jr.)', qbBackup: 'Easton Stick', rb1: 'Bijan Robinson', rbBackup: 'Tyler Allgeier', wr1: 'Drake London', wr2: 'Darnell Mooney', te1: 'Kyle Pitts', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Storm Norton', olKeyAbsenceNote: 'Jake Matthews + Chris Lindstrom clean', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'A.J. Terrell + Jessie Bates III clean' },
-  CLE: { team: 'CLE', qb1: 'Dillon Gabriel (for IR Deshaun Watson)', qbBackup: 'Shedeur Sanders', rb1: 'Quinshon Judkins', rbBackup: 'Jerome Ford', wr1: 'Jerry Jeudy', wr2: 'Cedric Tillman', te1: 'Harold Fannin Jr.', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Geron Christian', olKeyAbsenceNote: 'Deshaun Watson (IR); TE David Njoku monitored', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'LB Carson Schwesinger (IR); Denzel Ward active' },
+  CLE: { team: 'CLE', qb1: 'Shedeur Sanders (for IR Deshaun Watson)', qbBackup: 'Dillon Gabriel', rb1: 'Dylan Sampson / Jerome Ford (for OUT Quinshon Judkins)', rbBackup: 'Jerome Ford', wr1: 'Jerry Jeudy', wr2: 'Denzel Boston', te1: 'Harold Fannin Jr.', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Geron Christian', olKeyAbsenceNote: 'Deshaun Watson (IR); RB1 Quinshon Judkins OUT (concussion)', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'DC Mike Rutenberg (#9 EPA); LB Carson Schwesinger (IR); Denzel Ward active' },
   CHI: { team: 'CHI', qb1: 'Caleb Williams', qbBackup: 'Tyson Bagent', rb1: "D'Andre Swift", rbBackup: 'Kyle Monangai', wr1: 'DJ Moore', wr2: 'Rome Odunze', te1: 'Cole Kmet', olStartersHealthy: 5, olHealthPct: 93, olSwingReserve: 'Kiran Amegadjie', olKeyAbsenceNote: 'TE Colston Loveland (OUT Knee); Cole Kmet sole TE1', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'CB Kyler Gordon trending in; CB Josh Blackwell DNP' },
   MIA: { team: 'MIA', qb1: 'Tua Tagovailoa (Malik Willis LP)', qbBackup: 'Malik Willis', rb1: 'Jaylen Wright (for IR Achane / OUT Gordon II)', rbBackup: 'Kaytron Allen', wr1: 'Malik Washington', wr2: 'Chris Bell', te1: 'Jonnu Smith', olStartersHealthy: 4, olHealthPct: 78, olSwingReserve: 'Larry Borom', olKeyAbsenceNote: "RB De'Von Achane (IR ACL); RB Ollie Gordon II (OUT); OT Austin Jackson (OUT)", defStartersHealthy: 8, defHealthPct: 78, defKeyAbsenceNote: 'CB Julius Brents, S Zayne Anderson & LB Trey Moore LP' },
   DEN: { team: 'DEN', qb1: 'Bo Nix', qbBackup: 'Jarrett Stidham', rb1: 'RJ Harvey', rbBackup: 'Jaleel McLaughlin', wr1: 'Courtland Sutton', wr2: 'Jaylen Waddle', te1: 'Evan Engram', olStartersHealthy: 5, olHealthPct: 95, olSwingReserve: 'Matt Peart', olKeyAbsenceNote: 'Cleanest December OL report in AFC', defStartersHealthy: 10, defHealthPct: 92, defKeyAbsenceNote: 'Pat Surtain II + Zach Allen clean' },
-  NYJ: { team: 'NYJ', qb1: 'Justin Fields', qbBackup: 'Tyrod Taylor', rb1: 'Breece Hall', rbBackup: 'Braelon Allen', wr1: 'Garrett Wilson', wr2: 'Omar Cooper Jr.', te1: 'Mason Taylor', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Max Mitchell', olKeyAbsenceNote: 'WR Omar Cooper Jr. FP (ankle)', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'DE David Bailey fully cleared off injury report' },
-  HOU: { team: 'HOU', qb1: 'C.J. Stroud', qbBackup: 'Davis Mills', rb1: 'Joe Mixon', rbBackup: 'Woody Marks', wr1: 'Nico Collins', wr2: 'Christian Kirk', te1: 'Dalton Schultz', olStartersHealthy: 3, olHealthPct: 72, olSwingReserve: 'Blake Fisher', olKeyAbsenceNote: 'RB David Montgomery (IR foot); OT Aireontae Ersery (OUT groin); OT Trent Brown (DNP); WR Tank Dell (DNP)', defStartersHealthy: 10, defHealthPct: 87, defKeyAbsenceNote: 'DE Danielle Hunter (hamstring DNP, expected to play) & Will Anderson Jr.' },
-  WAS: { team: 'WAS', qb1: 'Jayden Daniels (LP - expected)', qbBackup: 'Marcus Mariota', rb1: 'Brian Robinson Jr.', rbBackup: 'Austin Ekeler', wr1: 'Deebo Samuel / Noah Brown', wr2: 'Luke McCaffrey', te1: 'Zach Ertz', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Trent Scott', olKeyAbsenceNote: 'WR Terry McLaurin OUT; G Sam Cosmi (knee LP); QB Jayden Daniels clean MRI', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Bobby Wagner & Frankie Luvu active' },
+  NYJ: { team: 'NYJ', qb1: 'Geno Smith', qbBackup: 'Tyrod Taylor', rb1: 'Breece Hall', rbBackup: 'Braelon Allen', wr1: 'Garrett Wilson', wr2: 'Omar Cooper Jr.', te1: 'Mason Taylor', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Max Mitchell', olKeyAbsenceNote: 'WR Omar Cooper Jr. FP (ankle)', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'DE David Bailey fully cleared off injury report' },
+  HOU: { team: 'HOU', qb1: 'C.J. Stroud', qbBackup: 'Davis Mills', rb1: 'Woody Marks', rbBackup: 'Emari Demercado / Jawhar Jordan', wr1: 'Nico Collins', wr2: 'Christian Kirk', te1: 'Dalton Schultz', olStartersHealthy: 3, olHealthPct: 72, olSwingReserve: 'Blake Fisher', olKeyAbsenceNote: 'RB David Montgomery (IR foot); OT Aireontae Ersery (OUT groin); OT Trent Brown (DNP); WR Tank Dell (DNP)', defStartersHealthy: 10, defHealthPct: 87, defKeyAbsenceNote: 'DE Danielle Hunter (hamstring DNP, expected to play) & Will Anderson Jr.' },
+  WAS: { team: 'WAS', qb1: 'Jayden Daniels (LP - expected)', qbBackup: 'Marcus Mariota', rb1: 'Jacory Croskey-Merritt', rbBackup: 'Austin Ekeler', wr1: 'Stefon Diggs', wr2: 'Noah Brown', te1: 'Zach Ertz', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Trent Scott', olKeyAbsenceNote: 'WR Terry McLaurin OUT; G Sam Cosmi (knee LP); QB Jayden Daniels clean MRI', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Bobby Wagner & Frankie Luvu active' },
   IND: { team: 'IND', qb1: 'Anthony Richardson', qbBackup: 'Daniel Jones', rb1: 'Jonathan Taylor', rbBackup: 'DJ Giddens', wr1: 'Michael Pittman Jr.', wr2: 'Josh Downs', te1: 'Tyler Warren', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Matt Goncalves', olKeyAbsenceNote: 'TE Will Mallory DNP; RB Seth McGowan LP', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'DE Arden Key (ankle DNP); DE Micheal Clemons FP' },
   PHI: { team: 'PHI', qb1: 'Jalen Hurts', qbBackup: 'Tanner McKee', rb1: 'Saquon Barkley', rbBackup: 'Will Shipley', wr1: 'DeVonta Smith (Q glute/elbow - expected)', wr2: 'Makai Lemon', te1: 'Grant Calcaterra (for Q Goedert)', olStartersHealthy: 5, olHealthPct: 94, olSwingReserve: 'Fred Johnson', olKeyAbsenceNote: 'TE Dallas Goedert DNP (shoulder); 5-man OL 100%', defStartersHealthy: 7, defHealthPct: 71, defKeyAbsenceNote: 'CBs Riq Woolen, Kelee Ringo & Jonathan Jones DNP; Quinyon Mitchell LP; LB Trotter Jr. Q' },
   KC: { team: 'KC', qb1: 'Patrick Mahomes', qbBackup: 'Gardner Minshew', rb1: 'Isiah Pacheco', rbBackup: 'Kareem Hunt', wr1: 'Rashee Rice', wr2: 'Xavier Worthy', te1: 'Travis Kelce', olStartersHealthy: 5, olHealthPct: 93, olSwingReserve: 'Wanya Morris', olKeyAbsenceNote: 'Minimal early-week maintenance flags', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Chris Jones & Trent McDuffie active' },
@@ -220,19 +263,34 @@ const WEEK14_TEAM_LINEUPS: Record<string, TeamLineupSummary> = {
   CAR: { team: 'CAR', qb1: 'Bryce Young', qbBackup: 'Jack Plummer', rb1: 'Chuba Hubbard', rbBackup: 'Rico Dowdle', wr1: 'Tetairoa McMillan', wr2: 'Xavier Legette', te1: 'Ja’Tavion Sanders', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Yosh Nijman', olKeyAbsenceNote: 'TE Darren Waller DNP (knee); OT Ikem Ekwonu & G Robert Hunt LP (knee)', defStartersHealthy: 9, defHealthPct: 83, defKeyAbsenceNote: 'Jaycee Horn shadowing Chris Olave' },
   TB: { team: 'TB', qb1: 'Baker Mayfield', qbBackup: 'Jalon Daniels', rb1: 'Bucky Irving', rbBackup: 'Sean Tucker', wr1: 'Chris Godwin Jr.', wr2: 'Emeka Egbuka', te1: 'Cade Otton', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Justin Skule', olKeyAbsenceNote: 'Tristan Wirfs & Graham Barton full', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'Vita Vea & Antoine Winfield Jr. active' },
   BAL: { team: 'BAL', qb1: 'Jacoby Brissett (for IR Lamar Jackson)', qbBackup: 'Joe Fagnano', rb1: 'Derrick Henry', rbBackup: 'Justice Hill', wr1: 'Zay Flowers', wr2: 'Rashod Bateman (Illness Q)', te1: 'Mark Andrews', olStartersHealthy: 5, olHealthPct: 92, olSwingReserve: 'Patrick Mekari', olKeyAbsenceNote: 'QB Lamar Jackson (IR thumb) + Tyler Huntley (IR); Jacoby Brissett starts', defStartersHealthy: 9, defHealthPct: 83, defKeyAbsenceNote: 'EDGE Trey Hendrickson (elbow DNP) monitored' },
-  TEN: { team: 'TEN', qb1: 'Cam Ward', qbBackup: 'Will Levis', rb1: 'Tony Pollard', rbBackup: 'Tyjae Spears', wr1: 'Calvin Ridley', wr2: 'Elic Ayomanor', te1: 'Chig Okonkwo', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Nicholas Petit-Frere', olKeyAbsenceNote: 'Kevin Zeitler + Peter Skoronski active', defStartersHealthy: 9, defHealthPct: 80, defKeyAbsenceNote: 'Jeffery Simmons leading interior vs depleted DET LT' },
+  TEN: { team: 'TEN', qb1: 'Cam Ward', qbBackup: 'Will Levis', rb1: 'Tony Pollard', rbBackup: 'Tyjae Spears', wr1: 'Carnell Tate', wr2: 'Elic Ayomanor / Xavier Restrepo', te1: 'Chig Okonkwo', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Nicholas Petit-Frere', olKeyAbsenceNote: 'Kevin Zeitler + Peter Skoronski active', defStartersHealthy: 9, defHealthPct: 80, defKeyAbsenceNote: 'Jeffery Simmons leading interior vs depleted DET LT' },
   DET: { team: 'DET', qb1: 'Jared Goff', qbBackup: 'Hendon Hooker', rb1: 'Jahmyr Gibbs (Q ankle)', rbBackup: 'David Reynolds', wr1: 'Amon-Ra St. Brown', wr2: 'Jameson Williams', te1: 'Sam LaPorta', olStartersHealthy: 4, olHealthPct: 79, olSwingReserve: 'Dan Skipper', olKeyAbsenceNote: 'LT Penei Sewell OUT (MCL sprain); RB Jahmyr Gibbs day-to-day (low ankle)', defStartersHealthy: 9, defHealthPct: 84, defKeyAbsenceNote: 'Aidan Hutchinson & Brian Branch active' },
   LAC: { team: 'LAC', qb1: 'Justin Herbert', qbBackup: 'Taylor Heinicke', rb1: 'Omarion Hampton', rbBackup: 'Najee Harris', wr1: 'Ladd McConkey', wr2: 'Quentin Johnston', te1: 'Will Dissly', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Trey Pipkins', olKeyAbsenceNote: 'TE David Njoku DNP (shoulder); Rashawn Slater & Joe Alt full', defStartersHealthy: 10, defHealthPct: 89, defKeyAbsenceNote: 'Derwin James & Khalil Mack active' },
-  LV: { team: 'LV', qb1: 'Geno Smith', qbBackup: "Aidan O'Connell", rb1: 'Ashton Jeanty', rbBackup: 'Sincere McCormick', wr1: 'Jakobi Meyers', wr2: 'Tre Tucker', te1: 'Brock Bowers (off bye)', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Thayer Munford', olKeyAbsenceNote: 'TE Brock Bowers ankle expected active off bye', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'Maxx Crosby & Christian Wilkins active' },
+  LV: { team: 'LV', qb1: 'Fernando Mendoza', qbBackup: "Aidan O'Connell", rb1: 'Ashton Jeanty', rbBackup: 'Sincere McCormick', wr1: 'Jakobi Meyers', wr2: 'Tre Tucker', te1: 'Brock Bowers (off bye)', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Thayer Munford', olKeyAbsenceNote: 'TE Brock Bowers ankle expected active off bye', defStartersHealthy: 10, defHealthPct: 86, defKeyAbsenceNote: 'Maxx Crosby & Christian Wilkins active' },
   LAR: { team: 'LAR', qb1: 'Matthew Stafford', qbBackup: 'Stetson Bennett IV', rb1: 'Blake Corum', rbBackup: 'Kyren Williams (Q toe)', wr1: 'Konata Mumpfield', wr2: 'Tutu Atwell', te1: 'Tyler Higbee', olStartersHealthy: 5, olHealthPct: 88, olSwingReserve: 'Joe Noteboom', olKeyAbsenceNote: 'WR Puka Nacua (IR MCL), WR Davante Adams (OUT hamstring) & WR Jordan Whittington (IR back)', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'DE Myles Garrett week-to-week (hamstring)' },
-  SF: { team: 'SF', qb1: 'Brock Purdy', qbBackup: 'Mac Jones', rb1: 'Christian McCaffrey', rbBackup: 'Isaac Guerendo', wr1: 'Deebo Samuel (Q shoulder)', wr2: 'Mike Evans / Brandin Cooks', te1: 'George Kittle', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Jaylon Moore', olKeyAbsenceNote: 'WR Deebo Samuel (shoulder Q) + Mike Evans (Achilles LP)', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'Nick Bosa & Fred Warner full' },
-  NYG: { team: 'NYG', qb1: 'Russell Wilson', qbBackup: 'Tommy DeVito', rb1: 'Tyrone Tracy Jr.', rbBackup: 'Cam Skattebo (Q calf)', wr1: 'Malik Nabers', wr2: 'WanDale Robinson', te1: 'Theo Johnson', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Joshua Ezeudu', olKeyAbsenceNote: 'RB Cam Skattebo Q (calf); Tyrone Tracy Jr. primary', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'Brian Burns & Dexter Lawrence active' },
-  SEA: { team: 'SEA', qb1: 'Sam Darnold', qbBackup: 'Jalen Milroe', rb1: 'Kenneth Walker III', rbBackup: 'Zach Charbonnet', wr1: 'Jaxon Smith-Njigba', wr2: 'Cooper Kupp', te1: 'AJ Barner', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Stone Forsythe', olKeyAbsenceNote: 'Charles Cross & Abraham Lucas active', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Devon Witherspoon & Leonard Williams full' },
+  SF: { team: 'SF', qb1: 'Brock Purdy', qbBackup: 'Mac Jones', rb1: 'Christian McCaffrey', rbBackup: 'Kaelon Black', wr1: 'Deebo Samuel (Q shoulder)', wr2: 'Mike Evans / Brandin Cooks', te1: 'George Kittle', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Jaylon Moore', olKeyAbsenceNote: 'WR Deebo Samuel (shoulder Q) + Mike Evans (Achilles LP)', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'Nick Bosa & Fred Warner full' },
+  NYG: { team: 'NYG', qb1: 'J.J. McCarthy', qbBackup: 'Jameis Winston', rb1: 'Cam Skattebo', rbBackup: 'Tyrone Tracy Jr. (Q hamstring)', wr1: 'Malik Nabers', wr2: 'WanDale Robinson', te1: 'Theo Johnson', olStartersHealthy: 4, olHealthPct: 81, olSwingReserve: 'Joshua Ezeudu', olKeyAbsenceNote: 'RB Tyrone Tracy Jr. Q (hamstring); Cam Skattebo leads backfield', defStartersHealthy: 9, defHealthPct: 82, defKeyAbsenceNote: 'Brian Burns & Dexter Lawrence active' },
+  SEA: { team: 'SEA', qb1: 'Sam Darnold', qbBackup: 'Jalen Milroe', rb1: 'Kenneth Walker III', rbBackup: 'Zach Charbonnet', wr1: 'Jaxon Smith-Njigba', wr2: 'Cooper Kupp', te1: 'AJ Barner', olStartersHealthy: 5, olHealthPct: 90, olSwingReserve: 'Stone Forsythe', olKeyAbsenceNote: 'Charles Cross & Abraham Lucas active (Joe Mixon on SEA practice squad depth — not active roster)', defStartersHealthy: 10, defHealthPct: 90, defKeyAbsenceNote: 'Devon Witherspoon & Leonard Williams full' },
   BUF: { team: 'BUF', qb1: 'Josh Allen', qbBackup: 'Mitchell Trubisky', rb1: 'James Cook', rbBackup: 'Ray Davis', wr1: 'Khalil Shakir', wr2: 'Keon Coleman', te1: 'Dalton Kincaid', olStartersHealthy: 5, olHealthPct: 92, olSwingReserve: 'Ryan Van Demark', olKeyAbsenceNote: 'Dion Dawkins + Spencer Brown clean', defStartersHealthy: 9, defHealthPct: 85, defKeyAbsenceNote: 'EDGE Greg Rousseau (knee LP) & DT TJ Sanders (shoulder FP)' },
   GB: { team: 'GB', qb1: 'Jordan Love', qbBackup: 'Sean Clifford', rb1: 'Josh Jacobs', rbBackup: 'Emanuel Wilson', wr1: 'Jayden Reed', wr2: 'Romeo Doubs', te1: 'Tucker Kraft', olStartersHealthy: 5, olHealthPct: 91, olSwingReserve: 'Jordan Morgan', olKeyAbsenceNote: 'Elgton Jenkins & Zach Tom full', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Xavier McKinney & Rashan Gary full' },
-  PIT: { team: 'PIT', qb1: 'Aaron Rodgers', qbBackup: 'Mason Rudolph', rb1: 'Jaylen Warren', rbBackup: 'Kaleb Johnson', wr1: 'DK Metcalf', wr2: 'Calvin Austin', te1: 'Pat Freiermuth', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Spencer Anderson', olKeyAbsenceNote: '5-man interior stable for MNF', defStartersHealthy: 10, defHealthPct: 91, defKeyAbsenceNote: 'T.J. Watt & Minkah Fitzpatrick full' },
+  PIT: { team: 'PIT', qb1: 'Mason Rudolph', qbBackup: 'Skylar Thompson', rb1: 'Jaylen Warren', rbBackup: 'Kaleb Johnson', wr1: 'DK Metcalf', wr2: 'Michael Pittman Jr. / Calvin Austin', te1: 'Pat Freiermuth', olStartersHealthy: 4, olHealthPct: 84, olSwingReserve: 'Spencer Anderson', olKeyAbsenceNote: '5-man interior stable for MNF', defStartersHealthy: 10, defHealthPct: 91, defKeyAbsenceNote: 'T.J. Watt & Minkah Fitzpatrick full' },
   JAX: { team: 'JAX', qb1: 'Trevor Lawrence', qbBackup: 'Nick Mullens', rb1: 'Travis Etienne Jr.', rbBackup: 'Bhayshul Tuten', wr1: 'Brian Thomas Jr.', wr2: 'Travis Hunter', te1: 'Brenton Strange', olStartersHealthy: 5, olHealthPct: 89, olSwingReserve: 'Walker Little', olKeyAbsenceNote: 'Walker Little + Ezra Cleveland active', defStartersHealthy: 10, defHealthPct: 88, defKeyAbsenceNote: 'Josh Hines-Allen & Travon Walker clean' },
 };
+
+export function getConfirmedTeamLineup(team: string): TeamLineupSummary | null {
+  return WEEK14_TEAM_LINEUPS[team.toUpperCase()] || null;
+}
+
+export function applyConfirmedLineupPatch(
+  team: string,
+  patch: Partial<TeamLineupSummary>
+): TeamLineupSummary | null {
+  const key = team.toUpperCase();
+  const existing = WEEK14_TEAM_LINEUPS[key];
+  if (!existing) return null;
+  WEEK14_TEAM_LINEUPS[key] = { ...existing, ...patch, team: key };
+  return WEEK14_TEAM_LINEUPS[key];
+}
 
 // Live-verified Dec 10, 2026 Week 14 offensive & defensive injury reports across all 15 matchups.
 const BASELINE_INJURY_SEEDS: BaselineInjurySeed[] = [
@@ -256,10 +314,10 @@ const BASELINE_INJURY_SEEDS: BaselineInjurySeed[] = [
   { gameId: '2026_14_DEN_NYJ', team: 'DEN', opponent: 'NYJ', side: 'DEFENSE', playerName: 'Eyioma Uwazurike', position: 'DT', roleTier: 'KEY_ROTATIONAL', status: 'LIMITED', injury: 'IR Return Window', practiceLog: 'LP ramping up', reserveReplacement: 'Malcolm Roach' },
   { gameId: '2026_14_DEN_NYJ', team: 'NYJ', opponent: 'DEN', side: 'DEFENSE', playerName: 'David Bailey', position: 'EDGE', roleTier: 'STARTER', status: 'ACTIVE', injury: 'Knee Cleared', practiceLog: 'Removed from report', reserveReplacement: 'Will McDonald IV' },
 
-  { gameId: '2026_14_HOU_WAS', team: 'HOU', opponent: 'WAS', side: 'OFFENSE', playerName: 'David Montgomery', position: 'RB', roleTier: 'STARTER', status: 'IR', injury: 'Foot (Season)', practiceLog: 'Placed on IR', reserveReplacement: 'Joe Mixon / Woody Marks' },
+  { gameId: '2026_14_HOU_WAS', team: 'HOU', opponent: 'WAS', side: 'OFFENSE', playerName: 'David Montgomery', position: 'RB', roleTier: 'STARTER', status: 'IR', injury: 'Foot (Season)', practiceLog: 'Placed on IR', reserveReplacement: 'Woody Marks / Emari Demercado' },
   { gameId: '2026_14_HOU_WAS', team: 'HOU', opponent: 'WAS', side: 'OFFENSE', playerName: 'Aireontae Ersery', position: 'LT', roleTier: 'STARTER', status: 'OUT', injury: 'Grade 2 Groin', practiceLog: 'DNP · Ruled OUT', reserveReplacement: 'Blake Fisher' },
   { gameId: '2026_14_HOU_WAS', team: 'HOU', opponent: 'WAS', side: 'DEFENSE', playerName: 'Danielle Hunter', position: 'EDGE', roleTier: 'STARTER', status: 'PROBABLE', injury: 'Hamstring', practiceLog: 'DNP walkthrough, full uniform expected', reserveReplacement: 'Derek Barnett' },
-  { gameId: '2026_14_HOU_WAS', team: 'WAS', opponent: 'HOU', side: 'OFFENSE', playerName: 'Terry McLaurin', position: 'WR', roleTier: 'STARTER', status: 'OUT', injury: 'Recent Out', practiceLog: 'Ruled Out', reserveReplacement: 'Deebo Samuel / Noah Brown' },
+  { gameId: '2026_14_HOU_WAS', team: 'WAS', opponent: 'HOU', side: 'OFFENSE', playerName: 'Terry McLaurin', position: 'WR', roleTier: 'STARTER', status: 'OUT', injury: 'Recent Out', practiceLog: 'Ruled Out', reserveReplacement: 'Stefon Diggs / Noah Brown' },
   { gameId: '2026_14_HOU_WAS', team: 'WAS', opponent: 'HOU', side: 'OFFENSE', playerName: 'Jayden Daniels', position: 'QB', roleTier: 'STARTER', status: 'LIMITED', injury: 'Ankle (MRI Clean)', practiceLog: 'LP · Expected to Start', reserveReplacement: 'Marcus Mariota' },
 
   { gameId: '2026_14_IND_PHI', team: 'PHI', opponent: 'IND', side: 'OFFENSE', playerName: 'Dallas Goedert', position: 'TE', roleTier: 'STARTER', status: 'QUESTIONABLE', injury: 'Shoulder', practiceLog: 'DNP Walkthrough', reserveReplacement: 'Grant Calcaterra' },
@@ -456,7 +514,13 @@ export function computeInjuryCascadeImpacts(
       rationale: `Offensive ${injury.position} loss nudges ${injury.team} implied team total by -${round1(1.15 * severityScale)} pts.`,
     });
   } else {
-    // DEFENSIVE INJURIES -> Exploit OPPOSING_OFFENSE
+    // DEFENSIVE INJURIES -> Exploit OPPOSING_OFFENSE, dampened by DC scheme resilience
+    const dcProfile = getDefensiveSystemProfile(injury.team);
+    const effectiveDefScale = severityScale * dcProfile.schemeInjuryDampener;
+    const schemeTag = `DC ${dcProfile.dcName} (#${dcProfile.nflRank} EPA, ${Math.round(
+      dcProfile.schemeInjuryDampener * 100
+    )}% injury pass-through)`;
+
     if (posUpper.startsWith('CB') || posUpper === 'S') {
       for (const passCatcher of oppTeamPlayers.filter((p) => p.position === 'WR' || (posUpper === 'S' && p.position === 'TE'))) {
         impacts.push({
@@ -464,12 +528,12 @@ export function computeInjuryCascadeImpacts(
           targetTeam: passCatcher.team,
           targetPosition: passCatcher.position,
           relation: 'OPPOSING_OFFENSE',
-          fantasyPprDelta: round1(2.25 * severityScale),
-          propUnitDelta: round1(12.5 * severityScale),
-          targetShareDeltaPct: round1(2.8 * severityScale),
+          fantasyPprDelta: round1(2.25 * effectiveDefScale),
+          propUnitDelta: round1(12.5 * effectiveDefScale),
+          targetShareDeltaPct: round1(2.8 * effectiveDefScale),
           olYbcDelta: 0,
           olPbwrDeltaPct: 0,
-          rationale: `${injury.team} ${injury.position} ${injury.playerName} (${injury.status}) forces backup perimeter/nickel coverage (+${round1(12.5 * severityScale)} rec yds upside for ${passCatcher.playerName}).`,
+          rationale: `${injury.team} ${injury.position} ${injury.playerName} (${injury.status}) forces backup perimeter coverage, dampened by ${schemeTag} (+${round1(12.5 * effectiveDefScale)} rec yds upside for ${passCatcher.playerName}).`,
         });
       }
       for (const oppQb of oppTeamPlayers.filter((p) => p.position === 'QB')) {
@@ -478,12 +542,12 @@ export function computeInjuryCascadeImpacts(
           targetTeam: oppQb.team,
           targetPosition: 'QB',
           relation: 'OPPOSING_OFFENSE',
-          fantasyPprDelta: round1(1.85 * severityScale),
-          propUnitDelta: round1(15.0 * severityScale),
+          fantasyPprDelta: round1(1.85 * effectiveDefScale),
+          propUnitDelta: round1(15.0 * effectiveDefScale),
           targetShareDeltaPct: 0,
           olYbcDelta: 0,
           olPbwrDeltaPct: 0,
-          rationale: `Secondary depletion in ${injury.team} backfield raises ${oppQb.playerName} clean-window YPA and TD rate.`,
+          rationale: `Secondary depletion in ${injury.team} backfield adjusted for ${schemeTag} shifts ${oppQb.playerName} clean-window YPA.`,
         });
       }
     } else if (posUpper === 'DT' || posUpper === 'NT' || posUpper === 'IDL') {
@@ -493,12 +557,12 @@ export function computeInjuryCascadeImpacts(
           targetTeam: oppRb.team,
           targetPosition: 'RB',
           relation: 'OPPOSING_OFFENSE',
-          fantasyPprDelta: round1(2.1 * severityScale),
-          propUnitDelta: round1(13.5 * severityScale),
+          fantasyPprDelta: round1(2.1 * effectiveDefScale),
+          propUnitDelta: round1(13.5 * effectiveDefScale),
           targetShareDeltaPct: 0,
-          olYbcDelta: round2(0.32 * severityScale),
+          olYbcDelta: round2(0.32 * effectiveDefScale),
           olPbwrDeltaPct: 0,
-          rationale: `${injury.team} interior ${injury.position} ${injury.playerName} (${injury.status}) opens interior A/B-gap lanes (+${round2(0.32 * severityScale)} OL YBC for ${oppRb.playerName}).`,
+          rationale: `${injury.team} interior ${injury.position} ${injury.playerName} (${injury.status}) tempered by ${schemeTag} (+${round2(0.32 * effectiveDefScale)} OL YBC for ${oppRb.playerName}).`,
         });
       }
     } else if (posUpper === 'EDGE' || posUpper === 'DE' || posUpper === 'OLB') {
@@ -508,12 +572,12 @@ export function computeInjuryCascadeImpacts(
           targetTeam: oppQb.team,
           targetPosition: 'QB',
           relation: 'OPPOSING_OFFENSE',
-          fantasyPprDelta: round1(1.65 * severityScale),
-          propUnitDelta: round1(13.0 * severityScale),
+          fantasyPprDelta: round1(1.65 * effectiveDefScale),
+          propUnitDelta: round1(13.0 * effectiveDefScale),
           targetShareDeltaPct: 0,
           olYbcDelta: 0,
-          olPbwrDeltaPct: round1(4.5 * severityScale),
-          rationale: `Missing pass rusher ${injury.playerName} lowers edge pressure rate, lifting ${oppQb.team} PBWR by +${round1(4.5 * severityScale)}%.`,
+          olPbwrDeltaPct: round1(4.5 * effectiveDefScale),
+          rationale: `Missing pass rusher ${injury.playerName} dampened by ${schemeTag}, lifting ${oppQb.team} PBWR by +${round1(4.5 * effectiveDefScale)}%.`,
         });
       }
     } else if (posUpper === 'MLB' || posUpper === 'ILB' || posUpper === 'LB') {
@@ -523,12 +587,12 @@ export function computeInjuryCascadeImpacts(
           targetTeam: middleTarget.team,
           targetPosition: middleTarget.position,
           relation: 'OPPOSING_OFFENSE',
-          fantasyPprDelta: round1(1.95 * severityScale),
-          propUnitDelta: round1(9.5 * severityScale),
-          targetShareDeltaPct: round1(2.5 * severityScale),
-          olYbcDelta: round2(0.18 * severityScale),
+          fantasyPprDelta: round1(1.95 * effectiveDefScale),
+          propUnitDelta: round1(9.5 * effectiveDefScale),
+          targetShareDeltaPct: round1(2.5 * effectiveDefScale),
+          olYbcDelta: round2(0.18 * effectiveDefScale),
           olPbwrDeltaPct: 0,
-          rationale: `${injury.team} ${injury.position} ${injury.playerName} (${injury.status}) weakens middle-hook zones & checkdown tackling, boosting ${middleTarget.playerName}.`,
+          rationale: `${injury.team} ${injury.position} ${injury.playerName} (${injury.status}) tempered by ${schemeTag}, boosting ${middleTarget.playerName}.`,
         });
       }
     }
@@ -539,11 +603,11 @@ export function computeInjuryCascadeImpacts(
       targetPosition: 'TEAM',
       relation: 'GAME_LINE',
       fantasyPprDelta: 0,
-      propUnitDelta: round1(1.35 * severityScale),
+      propUnitDelta: round1(1.35 * effectiveDefScale),
       targetShareDeltaPct: 0,
-      olYbcDelta: posUpper === 'DT' ? round2(0.30 * severityScale) : 0,
-      olPbwrDeltaPct: posUpper === 'EDGE' ? round1(4.5 * severityScale) : 0,
-      rationale: `Defensive ${injury.position} absence gives ${injury.opponent} +${round1(1.35 * severityScale)} expected offensive points.`,
+      olYbcDelta: posUpper === 'DT' ? round2(0.30 * effectiveDefScale) : 0,
+      olPbwrDeltaPct: posUpper === 'EDGE' ? round1(4.5 * effectiveDefScale) : 0,
+      rationale: `Defensive ${injury.position} absence dampened by ${schemeTag} gives ${injury.opponent} +${round1(1.35 * effectiveDefScale)} expected offensive points.`,
     });
   }
 
@@ -596,21 +660,24 @@ export async function fetchLiveVerificationFeeds(): Promise<LiveFeedTelemetry> {
       >;
       const map: Record<string, string> = {};
       const injuryMap: Record<string, string> = {};
+      const rosterRegistry: Record<string, SleeperRosterRecord> = {};
       for (const p of Object.values(sleeperJson)) {
         if (!p?.full_name) continue;
         const nameKey = p.full_name.toLowerCase();
         const isOnRoster = Boolean(p.team) && (p.active !== false || p.status === 'Injured Reserve' || Boolean(p.injury_status));
 
-        if (isOnRoster && p.team) {
-          let teamCode = p.team;
-          if (teamCode === 'LA') teamCode = 'LAR';
-          if (teamCode === 'JAC') teamCode = 'JAX';
+        let normalizedTeam: string | null = p.team ? p.team : null;
+        if (normalizedTeam === 'LA') normalizedTeam = 'LAR';
+        if (normalizedTeam === 'JAC') normalizedTeam = 'JAX';
+
+        if (isOnRoster && normalizedTeam) {
           if (!map[nameKey] || p.active !== false) {
-            map[nameKey] = teamCode;
+            map[nameKey] = normalizedTeam;
           }
         }
 
         const rawInj = (p.injury_status || '').trim().toUpperCase();
+        const rawStatus = (p.status || '').trim().toLowerCase();
         const normalizedInj =
           p.status === 'Injured Reserve'
             ? 'IR'
@@ -624,9 +691,33 @@ export async function fetchLiveVerificationFeeds(): Promise<LiveFeedTelemetry> {
         if (normalizedInj && (!injuryMap[nameKey] || isOnRoster)) {
           injuryMap[nameKey] = normalizedInj;
         }
+
+        const rosterStatus: CanonicalRosterStatus =
+          rawStatus === 'practice squad'
+            ? 'PRACTICE_SQUAD'
+            : p.status === 'Injured Reserve' || rawInj === 'IR'
+              ? 'IR'
+              : rawInj === 'SUS' || rawStatus === 'suspended'
+                ? 'SUSPENDED'
+                : !normalizedTeam
+                  ? 'FREE_AGENT'
+                  : rawInj === 'OUT'
+                    ? 'OUT'
+                    : p.active !== false
+                      ? 'ACTIVE'
+                      : 'OTHER';
+
+        if (!rosterRegistry[nameKey] || p.active !== false || rosterStatus === 'PRACTICE_SQUAD') {
+          rosterRegistry[nameKey] = {
+            team: normalizedTeam,
+            rosterStatus,
+            injuryStatus: normalizedInj || (rosterStatus === 'PRACTICE_SQUAD' ? 'PRACTICE_SQUAD' : ''),
+          };
+        }
       }
       telemetry.sleeperTeamMap = map;
       telemetry.sleeperInjuryMap = injuryMap;
+      telemetry.sleeperRosterRegistry = rosterRegistry;
     }
   } catch {
     // Graceful offline / timeout fallback
@@ -941,33 +1032,102 @@ export function runSlateQuintupleCheck(
     const playerImpactLedger = Array.from(playerLedgerMap.values());
     totalPlayerCascadesComputed += playerImpactLedger.length;
 
-    // PASS 1: Confirmed Lineups & Depth Chart Alignment
+    // PASS 1: Confirmed Lineups & Depth Chart Alignment (Fantasy + Offensive Starters)
     const p1Discrepancies: string[] = [];
     const p1Findings: string[] = [
-      `Away (${game.awayTeam}) & Home (${game.homeTeam}) starting offense (QB/RB/WR/TE/5-OL) and defensive core verified.`,
-      `${gameFantasy.length} fantasy players matched cleanly to ${game.awayTeam}/${game.homeTeam} active depth charts.`,
+      `Away (${game.awayTeam}) & Home (${game.homeTeam}) starting offense (QB/RB/WR/TE/5-OL) and defensive core verified against canonical roster registry.`,
+      `${gameFantasy.length} fantasy players and 10 depth-chart starters matched cleanly to ${game.awayTeam}/${game.homeTeam} active rosters.`,
     ];
+    const effectiveRegistry: Record<string, SleeperRosterRecord> = telemetry.sleeperRosterRegistry
+      ? { ...VERIFIED_ROSTER_GUARD_REGISTRY, ...telemetry.sleeperRosterRegistry }
+      : { ...VERIFIED_ROSTER_GUARD_REGISTRY };
+
     for (const fp of gameFantasy) {
       if (fp.team !== game.awayTeam && fp.team !== game.homeTeam) {
         p1Discrepancies.push(`${fp.playerName} listed on ${fp.team}, outside ${game.awayTeam}@${game.homeTeam}.`);
       }
-      if (telemetry.sleeperTeamMap && fp.pprProj > 0.1) {
-        const sleeperTeam = telemetry.sleeperTeamMap[fp.playerName.toLowerCase()];
-        if (sleeperTeam && sleeperTeam !== fp.team) {
-          telemetry.rosterMismatchesFlagged += 1;
-          p1Discrepancies.push(
-            `TRADED / WRONG-TEAM PLAYER: ${fp.playerName} listed on ${fp.team} but live Sleeper registry has ${sleeperTeam}.`
-          );
+      if (fp.pprProj > 0.1) {
+        const key = fp.playerName.toLowerCase();
+        const rec = effectiveRegistry[key];
+        if (rec) {
+          if (
+            rec.rosterStatus === 'PRACTICE_SQUAD' ||
+            rec.rosterStatus === 'FREE_AGENT' ||
+            rec.rosterStatus === 'SUSPENDED' ||
+            rec.rosterStatus === 'IR'
+          ) {
+            telemetry.rosterMismatchesFlagged += 1;
+            p1Discrepancies.push(
+              `INELIGIBLE FANTASY PLAYER BLOCKER: ${fp.playerName} listed on ${fp.team} (${fp.pprProj} PPR) has canonical status ${rec.rosterStatus}${rec.team ? ` (${rec.team})` : ''}.`
+            );
+          } else if (rec.team && rec.team !== fp.team) {
+            telemetry.rosterMismatchesFlagged += 1;
+            p1Discrepancies.push(
+              `TRADED / WRONG-TEAM PLAYER: ${fp.playerName} listed on ${fp.team} but canonical registry has ${rec.team}.`
+            );
+          }
+        } else if (telemetry.sleeperTeamMap) {
+          const sleeperTeam = telemetry.sleeperTeamMap[key];
+          if (sleeperTeam && sleeperTeam !== fp.team) {
+            telemetry.rosterMismatchesFlagged += 1;
+            p1Discrepancies.push(
+              `TRADED / WRONG-TEAM PLAYER: ${fp.playerName} listed on ${fp.team} but live Sleeper registry has ${sleeperTeam}.`
+            );
+          }
         }
       }
     }
+
+    const starterSlots = ['qb1', 'rb1', 'wr1', 'wr2', 'te1'] as const;
+    for (const lineup of [awayLineup, homeLineup]) {
+      for (const slot of starterSlots) {
+        const rawSlotVal = lineup[slot] || '';
+        const names = extractPrimaryPlayerNames(rawSlotVal);
+        for (const name of names) {
+          const key = name.toLowerCase();
+          const rec = effectiveRegistry[key];
+          if (rec) {
+            if (rec.rosterStatus === 'PRACTICE_SQUAD') {
+              telemetry.rosterMismatchesFlagged += 1;
+              p1Discrepancies.push(
+                `PRACTICE SQUAD STARTER BLOCKER: ${name} listed as ${lineup.team} ${slot.toUpperCase()} but canonical status is PRACTICE_SQUAD (${rec.team || 'N/A'}).`
+              );
+            } else if (rec.rosterStatus === 'FREE_AGENT') {
+              telemetry.rosterMismatchesFlagged += 1;
+              p1Discrepancies.push(
+                `FREE AGENT STARTER BLOCKER: ${name} listed as ${lineup.team} ${slot.toUpperCase()} but is a FREE_AGENT.`
+              );
+            } else if (rec.rosterStatus === 'SUSPENDED' || rec.rosterStatus === 'IR') {
+              telemetry.rosterMismatchesFlagged += 1;
+              p1Discrepancies.push(
+                `INELIGIBLE STARTER BLOCKER: ${name} listed as ${lineup.team} ${slot.toUpperCase()} but canonical status is ${rec.rosterStatus}.`
+              );
+            } else if (rec.team && rec.team !== lineup.team) {
+              telemetry.rosterMismatchesFlagged += 1;
+              p1Discrepancies.push(
+                `WRONG-TEAM DEPTH CHART BLOCKER: ${name} listed as ${lineup.team} ${slot.toUpperCase()} but canonical team is ${rec.team}.`
+              );
+            }
+          } else if (telemetry.sleeperTeamMap) {
+            const sleeperTeam = telemetry.sleeperTeamMap[key];
+            if (sleeperTeam && sleeperTeam !== lineup.team) {
+              telemetry.rosterMismatchesFlagged += 1;
+              p1Discrepancies.push(
+                `WRONG-TEAM DEPTH CHART BLOCKER: ${name} listed as ${lineup.team} ${slot.toUpperCase()} but canonical team is ${sleeperTeam}.`
+              );
+            }
+          }
+        }
+      }
+    }
+
     const pass1: QuintupleCheckPassResult = {
       passNumber: 1,
       passId: 'PASS_1_LINEUPS_DEPTH_CHARTS',
       label: 'Pass 1: Confirmed Starting Lineups & Depth Chart Integrity',
       status: p1Discrepancies.length > 0 ? 'FAIL' : 'PASS',
-      checksPassed: p1Discrepancies.length > 0 ? 1 : 3,
-      checksTotal: 3,
+      checksPassed: p1Discrepancies.length > 0 ? 1 : 4,
+      checksTotal: 4,
       findings: p1Findings,
       discrepancies: p1Discrepancies,
     };

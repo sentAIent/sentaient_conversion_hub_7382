@@ -2,6 +2,8 @@
 // role-based stacks, and live telemetry across the Ecosystem Hub and 14+ standalone platforms.
 // Note: Sphinx is Real Estate & Geospatial Intelligence; CloveH2O is excluded until launch-ready.
 
+import { getAuthHeaders } from '../utils/authToken';
+
 export const ECOSYSTEM_CATEGORIES = [
   'All',
   'Wellness, Social, & Gaming',
@@ -159,7 +161,7 @@ export const ECOSYSTEM_APPS = [
     category: 'Wellness, Social, & Gaming',
     tagline: 'Cognitive Audio, Binaural Neuro-Acoustic Focus & Flow States',
     color: '#FFFFFF',
-    appUrl: '/mindwave-friday.html',
+    appUrl: '/mindwave',
     sandboxType: 'mindwave-audio',
     bridges: ['Elevate (Peak Performance Protocol)', 'Interstellar (Immersive Spatial Audio)'],
   },
@@ -172,7 +174,7 @@ export const ECOSYSTEM_APPS = [
     category: 'Wellness, Social, & Gaming',
     tagline: 'High-Altitude Personal Performance & Resilience Intelligence',
     color: '#FFFFFF',
-    appUrl: null,
+    appUrl: '/landing',
     sandboxType: 'mindwave-audio',
     bridges: ['MindWave (Neuro-Acoustic Recovery)', 'Icebreaker (Real-World Community)'],
   },
@@ -400,75 +402,58 @@ export function controlUniverseTour(action = 'start', startAppId = null) {
 }
 
 export async function fetchEcosystemTelemetry() {
-  let pyramidTotal = 40058.19;
-  let pyramidStreams = 4;
   try {
-    const res = await fetch('/pyramid_telemetry.json', { cache: 'no-store' });
+    const res = await fetch('/api/ecosystem/telemetry', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data?.pillars)) {
-        pyramidStreams = data.pillars.length;
-        const sum = data.pillars.reduce((acc, p) => {
-          const val = parseFloat(String(p.profit || '0').replace(/[^0-9.-]/g, ''));
-          return acc + (Number.isFinite(val) ? val : 0);
-        }, 0);
-        if (sum > 0) pyramidTotal = sum;
-      }
+      if (data?.ok) return data;
     }
-  } catch (_) {
-    // Fallback to baseline telemetry if offline
+  } catch {
+    // Telemetry endpoint unreachable
   }
-
   return {
+    ok: false,
+    source: 'unavailable',
     updatedAt: new Date().toISOString(),
-    pyramidProfit: pyramidTotal,
-    pyramidStreams,
-    contangoLiquidSync: {
-      status: 'SYNCED',
-      fillsBridged24h: 142,
-      netRealizedPnl: '+$18,420.50',
-      taxLotsReconciled: '100%',
-    },
-    realEstateIntel: {
-      app: 'Sphinx',
-      parcelsIndexed: '14,820',
-      avgCapRateAlert: '7.4%',
-      deedsAuditedViaLegalEagle: 38,
-    },
-    edgeDefense: {
-      app: 'LightSpeed',
-      slaUptime: '99.999%',
-      p95LatencyMs: 8.4,
-      threatsBlocked24h: 1294,
-    },
+    supabaseConnected: false,
+    counts: { sessions: null, events: null, passports: null, campaigns: null },
+    pyramidProfit: null,
+    pyramidStreams: null,
+    activeAppsCount: 14,
   };
 }
 
 /**
- * Executes a cross-app ecosystem action against `/api/ecosystem/:action` when available,
- * falling back cleanly to a deterministic local preview when running standalone/offline.
+ * Executes a real cross-app ecosystem action against `/api/ecosystem/:action`.
+ * Returns `{ ok: false, error }` cleanly if unavailable — never fabricates mock results.
  */
-export async function runEcosystemBridgeAction(action, payload, localFallbackFn) {
+export async function runEcosystemBridgeAction(action, payload) {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 14000);
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch(`/api/ecosystem/${encodeURIComponent(action)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload || {}),
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (res.ok) {
-      const json = await res.json();
-      if (json && typeof json === 'object') {
-        return { ...json, source: 'live-api' };
-      }
+    const json = await res.json().catch(() => null);
+    if (res.ok && json && typeof json === 'object') {
+      return { ...json, ok: true, source: 'live-api' };
     }
-  } catch (_) {
-    // Graceful offline/local fallback
+    return {
+      ok: false,
+      status: res.status,
+      error: json?.error || `Sandbox endpoint returned HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err?.name === 'AbortError' ? 'Analysis timed out.' : 'Unable to reach live ecosystem endpoint.',
+    };
   }
-  return { ...(localFallbackFn ? localFallbackFn(payload) : {}), source: 'local-preview' };
 }
 
 export const WEBSITE_ORCHESTRATION_STORAGE_KEY = 'sentaient_admin_orchestration_v1';
@@ -598,8 +583,8 @@ export async function orchestrateMultiAppGoal({
       appsUsed: [],
       steps: [],
       cohesiveBriefing:
-        'Multi-app orchestration requires Institutional or Admin access. Upgrade your Passport tier to Institutional or Admin to unlock cross-app execution.',
-      source: 'local-engine',
+        'Multi-app orchestration requires verified Institutional, Enterprise, or Admin access.',
+      source: 'auth-gate',
       createdAt: new Date().toISOString(),
     };
   }
@@ -608,10 +593,11 @@ export async function orchestrateMultiAppGoal({
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
+    const timer = setTimeout(() => controller.abort(), 14500);
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/ecosystem/orchestrate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         goal: cleanGoal,
         userTier,
@@ -622,50 +608,39 @@ export async function orchestrateMultiAppGoal({
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (res.ok) {
-      const json = await res.json();
-      if (json && Array.isArray(json.steps) && json.steps.length > 0) {
-        persistWebsiteOrchestrationResult(json);
-        return json;
-      }
+    const json = await res.json().catch(() => null);
+    if (res.ok && json && Array.isArray(json.steps) && json.steps.length > 0) {
+      persistWebsiteOrchestrationResult(json);
+      return json;
     }
-  } catch {
-    // Graceful local fallback below
-  }
-
-  const steps = selectedApps.map((app, idx) => {
-    const rule = WEBSITE_APP_KEYWORD_RULES.find((r) => r.id === app.id);
     return {
-      stepNumber: idx + 1,
-      appId: app.id,
-      appName: app.name,
-      action: rule?.action || 'Domain Execution',
-      status: 'completed',
-      summary: `${app.name} executed ${rule?.action || 'task'} for "${cleanGoal.slice(0, 72)}".`,
-      deliverable: {
-        category: app.category,
-        ...(context ? { operatorContext: String(context).slice(0, 200) } : {}),
-      },
-      latencyMs: 2,
-      appUrl: app.appUrl,
+      ok: false,
+      authorized: res.status !== 401 && res.status !== 403,
+      orchestrationId: `orch_err_${Date.now()}`,
+      goal: cleanGoal,
+      userTier,
+      appsUsed: [],
+      steps: [],
+      cohesiveBriefing:
+        json?.error || `Orchestration service returned HTTP ${res.status}. Sign in with an authorized @sentaient.com or Enterprise account.`,
+      source: 'live-api-error',
+      createdAt: new Date().toISOString(),
     };
-  });
-
-  const localResult = {
-    ok: true,
-    authorized: true,
-    orchestrationId: `orch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    goal: cleanGoal,
-    userTier,
-    appsUsed: steps.map((s) => s.appId),
-    steps,
-    cohesiveBriefing: `Executed ${steps.length}-app cohesive pipeline (${steps
-      .map((s) => s.appName)
-      .join(' -> ')}) for objective: "${cleanGoal}".`,
-    source: 'local-engine',
-    createdAt: new Date().toISOString(),
-  };
-
-  persistWebsiteOrchestrationResult(localResult);
-  return localResult;
+  } catch (err) {
+    return {
+      ok: false,
+      authorized: true,
+      orchestrationId: `orch_offline_${Date.now()}`,
+      goal: cleanGoal,
+      userTier,
+      appsUsed: [],
+      steps: [],
+      cohesiveBriefing:
+        err?.name === 'AbortError'
+          ? 'Multi-app orchestration timed out. Try narrowing the goal or selecting fewer apps.'
+          : 'Unable to reach /api/ecosystem/orchestrate. Please try again.',
+      source: 'network-error',
+      createdAt: new Date().toISOString(),
+    };
+  }
 }

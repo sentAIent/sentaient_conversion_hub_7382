@@ -6,24 +6,30 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Clapperboard,
   Copy,
   Download,
   ExternalLink,
   FileCode2,
   FileText,
   Film,
+  FolderSearch,
   Globe,
   History,
   Mail,
   MessageSquare,
   Pin,
+  Plus,
   Rocket,
   Search,
   Send,
   Share2,
   Sparkles,
+  Tag,
   Trash2,
   Video,
+  Volume2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -53,27 +59,63 @@ import {
   type ContentStudioState,
   type PublishChannelId,
 } from '@/lib/content-creation-studio';
-import { CLIP_SCRIPT_TONES, createClipProject, type ClipScriptToneId } from '@/lib/avatar-clip-studio';
+import {
+  CLIP_SCRIPT_TONES,
+  createClipProject,
+  type AvatarClipProject,
+  type ClipBodyMovement,
+  type ClipExpressionId,
+  type ClipScriptToneId,
+} from '@/lib/avatar-clip-studio';
 import { enqueueAutopilotAvatarCampaign, stageClipForAutopilot } from '@/lib/clip-studio-library';
+import {
+  DIRECTOR_STYLE_PRESETS,
+  compileBlueprintToClipProject,
+  deleteSmartPlaylist,
+  detectContentGapsFromConversations,
+  evaluateSmartPlaylist,
+  generateDirectedBlueprint,
+  generateDirectedSeries,
+  loadSmartPlaylists,
+  saveBlueprintToClipVaultAndAutopilot,
+  saveSmartPlaylist,
+  searchUnifiedContentVault,
+  syncBlueprintPronunciations,
+  updateClipCatalogMetadata,
+  type DirectedProductionBlueprint,
+  type DirectorStylePresetId,
+  type SmartLivingPlaylist,
+  type VaultSourceType,
+} from '@/lib/clip-catalog-director';
 import { recordConversationPublishedChannel } from '@/lib/conversation-store';
 import { useToast } from '@/hooks/use-toast';
+import ConvoVideoStudio from './convo-video-studio';
+import type { AvatarCustomizationProfile } from '@/lib/types';
 
-export type ContentStudioTab = 'notifications' | 'catalog' | 'publisher';
+export type ContentStudioTab = 'notifications' | 'catalog' | 'vault' | 'publisher' | 'video_studio';
 
 interface ContentCreationStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: ContentStudioTab;
   initialConversationId?: string | null;
+  initialSelectedIndices?: number[] | null;
   activeConversation?: StoredConversation | null;
   historyEnabled: boolean;
   onToggleHistoryEnabled: (enabled: boolean) => void;
   onSelectConversationInChat: (conversationId: string) => void;
   onAfterClearHistory?: () => void;
   onOpenClipStudioWithScript: (script: string, title: string) => void;
+  onOpenClipStudioProject?: (project: AvatarClipProject, blob?: Blob | null, url?: string | null) => void;
   onOpenBasicExportModal?: () => void;
   avatarName?: string;
   avatarUrl?: string;
+  avatarCustomization?: Partial<AvatarCustomizationProfile>;
+  onChangeAvatarUrl?: (nextUrl: string) => void;
+  onChangeAvatarCustomization?: (nextCust: AvatarCustomizationProfile) => void;
+  onTriggerExpression?: (exp: ClipExpressionId) => void;
+  onTriggerMovement?: (mov: ClipBodyMovement) => void;
+  onPreviewSpeak?: (text: string) => void;
 }
 
 const CHANNEL_TABS: Array<{ id: PublishChannelId; label: string; icon: React.ReactNode }> = [
@@ -90,15 +132,23 @@ export default function ContentCreationStudioModal({
   onClose,
   initialTab = 'notifications',
   initialConversationId = null,
+  initialSelectedIndices = null,
   activeConversation = null,
   historyEnabled,
   onToggleHistoryEnabled,
   onSelectConversationInChat,
   onAfterClearHistory,
   onOpenClipStudioWithScript,
+  onOpenClipStudioProject,
   onOpenBasicExportModal,
   avatarName = 'Maya AI',
   avatarUrl = '/avatars/avatar-sample-a.vrm',
+  avatarCustomization,
+  onChangeAvatarUrl,
+  onChangeAvatarCustomization,
+  onTriggerExpression,
+  onTriggerMovement,
+  onPreviewSpeak,
 }: ContentCreationStudioModalProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<ContentStudioTab>(initialTab);
@@ -109,6 +159,21 @@ export default function ContentCreationStudioModal({
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<'all' | 'promising' | 'pinned' | ContentGoalId>('all');
   const [catalogSort, setCatalogSort] = useState<'score' | 'recent'>('score');
+
+  // Smart Clip Vault & Zero-Gap AI Director state
+  const [vaultQuery, setVaultQuery] = useState('');
+  const [vaultFacet, setVaultFacet] = useState<'all' | VaultSourceType>('all');
+  const [vaultAspect, setVaultAspect] = useState<'all' | '9:16' | '16:9' | '1:1'>('all');
+  const [vaultRevision, setVaultRevision] = useState(0);
+  const [directorStyle, setDirectorStyle] = useState<DirectorStylePresetId>('friendly_explainer');
+  const [directorTone, setDirectorTone] = useState<ClipScriptToneId>('casual');
+  const [directorTopicOverride, setDirectorTopicOverride] = useState('');
+  const [activeBlueprint, setActiveBlueprint] = useState<DirectedProductionBlueprint | null>(null);
+  const [activeSeries, setActiveSeries] = useState<DirectedProductionBlueprint[]>([]);
+  const [showDirectorPanel, setShowDirectorPanel] = useState(false);
+  const [playlists, setPlaylists] = useState<SmartLivingPlaylist[]>(() => loadSmartPlaylists());
+  const [editingKwItemId, setEditingKwItemId] = useState<string | null>(null);
+  const [newKwInput, setNewKwInput] = useState('');
 
   // Publisher controls
   const [selectedConvId, setSelectedConvId] = useState<string>('');
@@ -129,6 +194,8 @@ export default function ContentCreationStudioModal({
   const refreshData = React.useCallback(() => {
     setStoredConversations(getStoredConversations());
     setStudioState(loadContentStudioState());
+    setPlaylists(loadSmartPlaylists());
+    setVaultRevision((r) => r + 1);
   }, []);
 
   useEffect(() => {
@@ -158,6 +225,82 @@ export default function ContentCreationStudioModal({
     () => catalogConversationsForStudio(allAvailableConversations, studioState),
     [allAvailableConversations, studioState]
   );
+
+  const vaultSearch = useMemo(
+    () =>
+      searchUnifiedContentVault(
+        vaultQuery,
+        {
+          conversations: allAvailableConversations,
+          includeTemplates: true,
+        },
+        {
+          sourceType: vaultFacet,
+          aspectRatio: vaultAspect,
+        }
+      ),
+    [vaultQuery, allAvailableConversations, vaultFacet, vaultAspect, vaultRevision]
+  );
+
+  const contentGaps = useMemo(
+    () => detectContentGapsFromConversations(allAvailableConversations),
+    [allAvailableConversations, vaultRevision]
+  );
+
+  const handleLaunchDirectorForTopic = (
+    topic: string,
+    opts?: { style?: DirectorStylePresetId; tone?: ClipScriptToneId; series?: boolean }
+  ) => {
+    const clean = (topic || vaultQuery || 'Product Capabilities & ROI').trim();
+    const style = opts?.style || directorStyle;
+    const tone = opts?.tone || directorTone;
+    setDirectorTopicOverride(clean);
+    setShowDirectorPanel(true);
+    if (opts?.series) {
+      const series = generateDirectedSeries(clean, { toneId: tone, brandName });
+      setActiveSeries(series);
+      setActiveBlueprint(series[0] || null);
+      toast({
+        title: `🎬 3-Part Omni-Channel Mini-Series Ready`,
+        description: `Directed Hook (9:16), Deep Dive (16:9), and Proof (1:1) for "${clean}".`,
+      });
+    } else {
+      const bp = generateDirectedBlueprint(clean, {
+        stylePreset: style,
+        toneId: tone,
+        brandName,
+      });
+      setActiveSeries([]);
+      setActiveBlueprint(bp);
+    }
+  };
+
+  const handleLoadBlueprintToClipStudio = (bp: DirectedProductionBlueprint) => {
+    const compiled = compileBlueprintToClipProject(bp, { avatarName, avatarUrl });
+    if (onOpenClipStudioProject) {
+      onOpenClipStudioProject(compiled);
+    } else {
+      onClose();
+      onOpenClipStudioWithScript(compiled.script, compiled.title);
+    }
+  };
+
+  const handleSaveBlueprintToVaultAndAutopilot = (bps: DirectedProductionBlueprint[]) => {
+    if (!bps.length) return;
+    bps.forEach((bp) => {
+      saveBlueprintToClipVaultAndAutopilot(bp, {
+        brandName,
+        websiteUrl,
+        avatarName,
+        avatarUrl,
+      });
+    });
+    setVaultRevision((r) => r + 1);
+    toast({
+      title: bps.length > 1 ? `🚀 Saved ${bps.length}-Part Series to Vault & Autopilot` : `🚀 Saved "${bps[0].title}" to Vault & Autopilot`,
+      description: 'Indexed with searchable keywords, summaries, and queued in /autopilot/studio.',
+    });
+  };
 
   // Pick a default conversation for Publisher
   useEffect(() => {
@@ -493,6 +636,39 @@ export default function ContentCreationStudioModal({
 
             <button
               type="button"
+              data-testid="studio-tab-vault"
+              onClick={() => setActiveTab('vault')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-2 border transition-all',
+                activeTab === 'vault'
+                  ? 'bg-purple-500/25 border-purple-400 text-purple-200 shadow-sm shadow-purple-500/20'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-white'
+              )}
+            >
+              <FolderSearch className="w-3.5 h-3.5 text-purple-300" />
+              Clip Vault &amp; AI Director
+              <span className="px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-200 text-[10px]">
+                {vaultSearch.items.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="studio-tab-video"
+              onClick={() => setActiveTab('video_studio')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-2 border transition-all',
+                activeTab === 'video_studio'
+                  ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200 shadow-sm shadow-fuchsia-500/20'
+                  : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-white'
+              )}
+            >
+              <Clapperboard className="w-3.5 h-3.5 text-fuchsia-300" />
+              Video &amp; Remix
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('publisher')}
               className={cn(
                 'px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-2 border transition-all',
@@ -704,6 +880,19 @@ export default function ContentCreationStudioModal({
                             </button>
                             <button
                               type="button"
+                              onClick={() => {
+                                setSelectedConvId(item.conversation.id);
+                                markContentReviewed(item.conversation.id);
+                                refreshData();
+                                setActiveTab('video_studio');
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-mono font-bold flex items-center gap-1.5"
+                            >
+                              <Clapperboard className="w-3.5 h-3.5" />
+                              Video &amp; Remix
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleSendToClipStudio(quickPkg)}
                               className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 text-xs font-mono font-bold flex items-center gap-1.5"
                             >
@@ -872,6 +1061,645 @@ export default function ContentCreationStudioModal({
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* TAB 2B: SMART CLIP VAULT, KEYWORD/TERMINOLOGY SEARCH & ZERO-GAP AI DIRECTOR */}
+          {activeTab === 'vault' && (
+            <div className="space-y-4">
+              {/* Search + Filters */}
+              <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-purple-500/25 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="w-4 h-4 text-purple-300 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      data-testid="vault-search-input"
+                      value={vaultQuery}
+                      onChange={(e) => setVaultQuery(e.target.value)}
+                      placeholder="Search any keyword, terminology (e.g. CAPEX, SaaS, HIPAA, EBITDA, ROI)..."
+                      className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-purple-400 text-xs text-white"
+                    />
+                    {vaultQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setVaultQuery('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="vault-open-director-btn"
+                    onClick={() => handleLaunchDirectorForTopic(vaultQuery || directorTopicOverride || 'Product Capabilities')}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 hover:opacity-95 text-white text-xs font-mono font-bold flex items-center gap-1.5"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    Direct Script &amp; Camera
+                  </button>
+
+                  {vaultQuery.trim().length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = saveSmartPlaylist(
+                          vaultQuery.trim().slice(0, 32),
+                          vaultQuery.trim(),
+                          `Auto-playlist tracking "${vaultQuery.trim()}" across clips & convos`
+                        );
+                        setPlaylists(updated);
+                        toast({ title: 'Smart Playlist Saved', description: `"${vaultQuery.trim()}" updates automatically as new clips arrive.` });
+                      }}
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-300 flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Save Playlist
+                    </button>
+                  )}
+                </div>
+
+                {/* Facet Filters & Aspect Filters */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'all', label: 'All Content' },
+                        { id: 'recorded_clip', label: 'Recorded Clips' },
+                        { id: 'autopilot_campaign', label: 'Autopilot Queue' },
+                        { id: 'flagged_conversation', label: 'Conversations' },
+                        { id: 'script_template', label: 'Templates' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setVaultFacet(f.id)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-all',
+                          vaultFacet === f.id
+                            ? 'bg-purple-500/25 border-purple-400 text-purple-200 font-bold'
+                            : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white'
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {(['all', '9:16', '16:9', '1:1'] as const).map((ar) => (
+                      <button
+                        key={ar}
+                        type="button"
+                        onClick={() => setVaultAspect(ar)}
+                        className={cn(
+                          'px-2 py-1 rounded-lg text-[10px] font-mono border',
+                          vaultAspect === ar
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-500 hover:text-slate-300'
+                        )}
+                      >
+                        {ar === 'all' ? 'All Ratios' : ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Synonym & Terminology Matches */}
+                {(vaultSearch.matchedTerminology.length > 0 || vaultSearch.expandedTerms.length > 1) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-400 pt-1">
+                    <span className="text-purple-300 font-bold">Expanded Query:</span>
+                    {vaultSearch.matchedTerminology.map((t) => (
+                      <span
+                        key={t.term}
+                        className="px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-200"
+                        title={t.definition}
+                      >
+                        {t.term} — {t.definition.slice(0, 46)}…
+                      </span>
+                    ))}
+                    {vaultSearch.expandedTerms.slice(0, 8).map((term) => (
+                      <span key={term} className="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
+                        #{term}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Top Keyword Cloud */}
+                {vaultSearch.allKnownTags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
+                      <Tag className="w-3 h-3" /> Top Keywords:
+                    </span>
+                    {vaultSearch.allKnownTags.slice(0, 14).map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setVaultQuery(tag)}
+                        className="px-2 py-0.5 rounded-full bg-slate-950 hover:bg-purple-500/20 border border-slate-800 hover:border-purple-400/40 text-[10px] font-mono text-slate-300 transition-colors"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Smart Living Playlists Bar */}
+              {playlists.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
+                    Smart Playlists:
+                  </span>
+                  {playlists.map((pl) => {
+                    const count = evaluateSmartPlaylist(pl, {
+                      conversations: allAvailableConversations,
+                    }).items.length;
+                    return (
+                      <div
+                        key={pl.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVaultQuery(pl.query);
+                            setVaultFacet('all');
+                          }}
+                          className="text-cyan-200 hover:text-white flex items-center gap-1.5"
+                        >
+                          <span>{pl.name}</span>
+                          <span className="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[9px]">{count}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPlaylists(deleteSmartPlaylist(pl.id))}
+                          className="text-slate-500 hover:text-rose-400"
+                          title="Delete playlist"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Conversation-to-Clip Gap Radar */}
+              {contentGaps.length > 0 && (
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/30 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-mono font-bold text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Conversation-to-Clip Gap Radar ({contentGaps.length} unfilmed topics detected)
+                    </span>
+                    <span className="text-[10px] text-amber-200/70 font-mono">
+                      Users asked about these — 0 video clips exist yet
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {contentGaps.slice(0, 4).map((gap) => (
+                      <button
+                        key={gap.topic}
+                        type="button"
+                        onClick={() => {
+                          setVaultQuery(gap.topic);
+                          handleLaunchDirectorForTopic(gap.topic);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-950/90 hover:bg-amber-500/20 border border-amber-400/30 text-[11px] font-mono text-amber-100 flex items-center gap-1.5"
+                      >
+                        <span>
+                          &ldquo;{gap.topic}&rdquo; ({gap.askCount} asks)
+                        </span>
+                        <span className="text-amber-300 font-bold">Auto-Direct →</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ZERO-GAP AI DIRECTOR WORKBENCH */}
+              {(vaultSearch.hasGap || showDirectorPanel || activeBlueprint) && (
+                <div
+                  data-testid="zero-gap-director-panel"
+                  className="p-4 rounded-2xl bg-gradient-to-br from-purple-950/60 via-slate-900 to-cyan-950/40 border border-purple-400/40 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-mono font-bold text-purple-200 flex items-center gap-2">
+                        <Clapperboard className="w-4 h-4 text-purple-300" />
+                        {vaultSearch.hasGap
+                          ? `Zero-Gap AI Director — No exact clip exists yet for "${vaultQuery}"`
+                          : `AI Film Director Studio — "${directorTopicOverride || vaultQuery || 'Product Spotlight'}"`}
+                      </div>
+                      <p className="text-[11px] text-slate-300 mt-0.5">
+                        Auto-drafts complete spoken script, camera framing, lighting, avatar casting, wardrobe mood, and timed facial/body choreography.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDirectorPanel(false);
+                        setActiveBlueprint(null);
+                        setActiveSeries([]);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[10px] font-mono"
+                    >
+                      Close Director
+                    </button>
+                  </div>
+
+                  {/* Topic + 6 Style Presets + Tone + Series Generator */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                    <div className="md:col-span-5">
+                      <label className="text-[10px] font-mono text-slate-400 block mb-1">Topic / Concept</label>
+                      <input
+                        value={directorTopicOverride || vaultQuery}
+                        onChange={(e) => setDirectorTopicOverride(e.target.value)}
+                        placeholder="e.g. Zero-Trust HIPAA Architecture or Q4 Tax Alpha"
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-4">
+                      <label className="text-[10px] font-mono text-slate-400 block mb-1">&ldquo;Shoot It Like…&rdquo; Director Style</label>
+                      <select
+                        value={directorStyle}
+                        onChange={(e) => setDirectorStyle(e.target.value as DirectorStylePresetId)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                      >
+                        {DIRECTOR_STYLE_PRESETS.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.label} ({st.aspectRatio})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="text-[10px] font-mono text-slate-400 block mb-1">Script Tone</label>
+                      <select
+                        value={directorTone}
+                        onChange={(e) => setDirectorTone(e.target.value as ClipScriptToneId)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                      >
+                        {CLIP_SCRIPT_TONES.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="director-generate-single-btn"
+                      onClick={() => handleLaunchDirectorForTopic(directorTopicOverride || vaultQuery || 'AI Automation', { style: directorStyle, tone: directorTone })}
+                      className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-mono font-bold flex items-center gap-1.5"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      Generate Directed Script
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="director-generate-series-btn"
+                      onClick={() => handleLaunchDirectorForTopic(directorTopicOverride || vaultQuery || 'AI Automation', { style: directorStyle, tone: directorTone, series: true })}
+                      className="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-bold flex items-center gap-1.5"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Generate 3-Part Mini-Series (9:16 + 16:9 + 1:1)
+                    </button>
+                  </div>
+
+                  {/* Mini-Series Tabs if generated */}
+                  {activeSeries.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {activeSeries.map((part, idx) => (
+                        <button
+                          key={part.id}
+                          type="button"
+                          onClick={() => setActiveBlueprint(part)}
+                          className={cn(
+                            'px-3 py-1 rounded-xl text-[11px] font-mono border',
+                            activeBlueprint?.id === part.id
+                              ? 'bg-cyan-500/25 border-cyan-400 text-white font-bold'
+                              : 'bg-slate-950/80 border-slate-800 text-slate-400'
+                          )}
+                        >
+                          Part {idx + 1} ({part.cameraPlan.aspectRatio}) • {part.stylePreset.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => handleSaveBlueprintToVaultAndAutopilot(activeSeries)}
+                        className="ml-auto px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono font-bold flex items-center gap-1"
+                      >
+                        <Rocket className="w-3 h-3" /> Save All 3 to Autopilot
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Active Blueprint Card */}
+                  {(activeBlueprint || (vaultSearch.hasGap && vaultQuery.trim().length > 1)) && (() => {
+                    const previewBp =
+                      activeBlueprint ||
+                      generateDirectedBlueprint(vaultQuery.trim(), {
+                        stylePreset: directorStyle,
+                        toneId: directorTone,
+                        brandName,
+                      });
+                    return (
+                      <div className="p-3.5 rounded-xl bg-slate-950/90 border border-purple-500/30 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-bold text-white">{previewBp.title}</div>
+                            <p className="text-xs text-cyan-200 mt-0.5">{previewBp.oneLiner}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 text-[10px] font-mono">
+                              {previewBp.stylePreset.label}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-mono">
+                              {previewBp.cameraPlan.aspectRatio} • {previewBp.cameraPlan.openingFraming}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Director Production Specs */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                          <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                            <span className="text-[10px] font-mono text-slate-400 block">Camera &amp; Lighting</span>
+                            <span className="text-slate-200">{previewBp.cameraPlan.shotProgression} • {previewBp.cameraPlan.lightingMood}</span>
+                          </div>
+                          <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                            <span className="text-[10px] font-mono text-slate-400 block">Avatar Casting &amp; Wardrobe</span>
+                            <span className="text-slate-200">{previewBp.castingPlan.avatarName} ({previewBp.castingPlan.avatarCategory}) • {previewBp.castingPlan.recommendedOutfitLabel}</span>
+                          </div>
+                          <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                            <span className="text-[10px] font-mono text-slate-400 block">Performance &amp; Choreography</span>
+                            <span className="text-slate-200">
+                              {previewBp.beats.length} timed beats ({previewBp.beats.map((b) => b.expression).join(' → ')})
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Beats Script Preview */}
+                        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                          {previewBp.beats.map((b, idx) => (
+                            <div key={b.label + idx} className="p-2 rounded-lg bg-slate-900/70 border border-slate-800/80 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono text-purple-300 mb-0.5">
+                                <span>
+                                  [{b.startSec}s–{b.endSec}s] {b.label} • {b.cameraFraming}
+                                </span>
+                                <span className="text-cyan-300">
+                                  expr: {b.expression} | move: {b.movement}
+                                </span>
+                              </div>
+                              <p className="text-slate-200 leading-snug">{b.spokenText}</p>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const added = syncBlueprintPronunciations(previewBp.pronunciationRules);
+                              toast({
+                                title: added > 0 ? `Synced ${added} Pronunciation Rules` : 'Pronunciation Lexicon Up to Date',
+                                description: 'All domain acronyms & brand terms from this script are registered.',
+                              });
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-mono text-emerald-300 flex items-center gap-1"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            Sync {previewBp.pronunciationRules.length} Pronunciations
+                          </button>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="director-save-autopilot-btn"
+                              onClick={() => handleSaveBlueprintToVaultAndAutopilot([previewBp])}
+                              className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-mono font-bold flex items-center gap-1.5"
+                            >
+                              <Rocket className="w-3.5 h-3.5" />
+                              Save to Vault &amp; Autopilot
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="director-load-clip-studio-btn"
+                              onClick={() => handleLoadBlueprintToClipStudio(previewBp)}
+                              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 text-white text-xs font-mono font-bold flex items-center gap-1.5"
+                            >
+                              <Film className="w-3.5 h-3.5" />
+                              Load into Clip Studio
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Matching Results List with Summaries & Keywords */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+                  <span>
+                    Showing <strong className="text-white">{vaultSearch.items.length}</strong> cataloged items (
+                    <strong className="text-cyan-300">{vaultSearch.videoItems.length}</strong> video/script assets)
+                  </span>
+                </div>
+
+                {vaultSearch.items.map((item) => (
+                  <div
+                    key={item.id}
+                    data-testid="vault-result-card"
+                    className="p-3.5 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-purple-400/40 transition-all space-y-2"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border',
+                              item.sourceType === 'recorded_clip'
+                                ? 'bg-purple-500/20 border-purple-400/40 text-purple-200'
+                                : item.sourceType === 'autopilot_campaign'
+                                ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
+                                : item.sourceType === 'flagged_conversation'
+                                ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200'
+                                : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                            )}
+                          >
+                            {item.sourceType.replace('_', ' ')}
+                          </span>
+                          <span className="text-sm font-bold text-white">{item.title}</span>
+                          {item.aspectRatio && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">
+                              {item.aspectRatio}
+                            </span>
+                          )}
+                          {item.relevanceScore !== undefined && (
+                            <span className="text-[10px] font-mono text-cyan-300">match: {item.relevanceScore}</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-cyan-100 font-medium">{item.oneLiner}</p>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">{item.synopsis}</p>
+                        {item.takeaways.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {item.takeaways.slice(0, 3).map((tk, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] text-slate-300"
+                              >
+                                • {tk}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {item.sourceType === 'recorded_clip' && item.rawClip && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingKwItemId(editingKwItemId === item.id ? null : item.id);
+                              setNewKwInput('');
+                            }}
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-200 flex items-center gap-1"
+                          >
+                            <Plus className="w-3 h-3" /> Keyword
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.rawClip && onOpenClipStudioProject) {
+                              onOpenClipStudioProject(createClipProject(item.rawClip));
+                            } else {
+                              onClose();
+                              onOpenClipStudioWithScript(item.script, item.title);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-xs font-mono font-bold text-purple-200 flex items-center gap-1"
+                        >
+                          <Film className="w-3.5 h-3.5" />
+                          Load Clip
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const proj = item.rawClip
+                              ? createClipProject(item.rawClip)
+                              : createClipProject({
+                                  title: item.title,
+                                  script: item.script,
+                                  baseScript: item.script,
+                                  keywords: item.keywords,
+                                  terminology: item.terminology,
+                                  oneLiner: item.oneLiner,
+                                  synopsis: item.synopsis,
+                                  takeaways: item.takeaways,
+                                  aspectRatio: (item.aspectRatio as '9:16' | '16:9' | '1:1') || '9:16',
+                                  avatarName,
+                                  avatarUrl,
+                                });
+                            stageClipForAutopilot({
+                              project: proj,
+                              brand: brandName,
+                              campaignTitle: item.title,
+                              channelId: 'social_short',
+                            });
+                            enqueueAutopilotAvatarCampaign({
+                              status: 'draft',
+                              title: item.title,
+                              brand: brandName,
+                              avatarName,
+                              avatarUrl,
+                              roleId: 'spokesperson',
+                              channelId: 'social_short',
+                              aspectRatio: proj.aspectRatio,
+                              script: proj.script,
+                              emailSubject: `${item.title} — ${item.oneLiner.slice(0, 56)}`,
+                              shareUrl: websiteUrl,
+                              hasVideoBlob: false,
+                              keywords: item.keywords,
+                              terminology: item.terminology,
+                              oneLiner: item.oneLiner,
+                              synopsis: item.synopsis,
+                              takeaways: item.takeaways,
+                              projectSnapshot: proj,
+                            });
+                            setVaultRevision((r) => r + 1);
+                            toast({
+                              title: 'Queued in Autopilot',
+                              description: `"${item.title}" is saved in /autopilot/studio.`,
+                            });
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-mono font-bold text-amber-200 flex items-center gap-1"
+                        >
+                          <Rocket className="w-3 h-3" /> Save to Autopilot
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Inline Keyword Addition for Saved Clips */}
+                    {editingKwItemId === item.id && item.rawClip && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          value={newKwInput}
+                          onChange={(e) => setNewKwInput(e.target.value)}
+                          placeholder="Add custom keyword or term..."
+                          className="flex-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const kw = newKwInput.trim().toLowerCase();
+                            if (!kw) return;
+                            const nextKws = Array.from(new Set([...(item.keywords || []), kw]));
+                            updateClipCatalogMetadata(item.rawClip!.id, { keywords: nextKws });
+                            setEditingKwItemId(null);
+                            setNewKwInput('');
+                            setVaultRevision((r) => r + 1);
+                            toast({ title: 'Keyword Added', description: `Added "${kw}" to "${item.title}".` });
+                          }}
+                          className="px-3 py-1 rounded-lg bg-cyan-500 text-slate-950 text-xs font-mono font-bold"
+                        >
+                          Save Tag
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Keywords & Terminology Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {item.keywords.slice(0, 8).map((kw) => (
+                        <button
+                          key={kw}
+                          type="button"
+                          onClick={() => setVaultQuery(kw)}
+                          className="px-2 py-0.5 rounded-full bg-slate-950 hover:bg-cyan-500/15 border border-slate-800 text-[10px] font-mono text-slate-300"
+                        >
+                          #{kw}
+                        </button>
+                      ))}
+                      {item.terminology.slice(0, 4).map((term) => (
+                        <span
+                          key={term}
+                          className="px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/30 text-[10px] font-mono text-purple-200"
+                        >
+                          {term}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1371,6 +2199,35 @@ export default function ContentCreationStudioModal({
               </div>
             )
           )}
+          {activeTab === 'video_studio' && (
+            <ConvoVideoStudio
+              conversations={allAvailableConversations}
+              selectedConvId={selectedConvId || initialConversationId || activeConversation?.id || ''}
+              onSelectConvId={(id) => setSelectedConvId(id)}
+              initialSelectedIndices={initialSelectedIndices}
+              brandName={brandName}
+              avatarUrl={avatarUrl}
+              avatarCustomization={avatarCustomization}
+              onChangeAvatarUrl={onChangeAvatarUrl}
+              onChangeAvatarCustomization={onChangeAvatarCustomization}
+              onTriggerExpression={onTriggerExpression}
+              onTriggerMovement={onTriggerMovement}
+              onPreviewSpeak={onPreviewSpeak}
+              onRecordedPublish={(convId, ch) => {
+                if (convId) {
+                  recordStudioPublishedChannel(convId, ch);
+                  recordConversationPublishedChannel(convId, ch, goal);
+                  refreshData();
+                }
+              }}
+              onOpenInCapCutTimeline={
+                onOpenClipStudioProject
+                  ? (proj, blob, url) => onOpenClipStudioProject(proj, blob, url)
+                  : undefined
+              }
+            />
+          )}
+
         </div>
       </DialogContent>
     </Dialog>

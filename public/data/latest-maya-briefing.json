@@ -1,0 +1,24 @@
+{
+  "id": "icebreaker_en_default",
+  "updatedAt": "2026-12-16T09:00:00.000Z",
+  "brandId": "icebreaker",
+  "brandName": "Icebreaker",
+  "angleId": "problem_solution_hook",
+  "formatId": "ugc_creator_short",
+  "formatLabel": "UGC Creator Short",
+  "avatarId": "nadia_al_mansoor",
+  "avatarName": "Nadia Al-Mansoor",
+  "avatarRole": "Director of Community & People",
+  "lang": "en",
+  "hook": "Turn cold intros into real connections in seconds",
+  "script": "Walking into a new room without knowing who to talk to slows everyone down. With Icebreaker, discover live local spots, mutual interests, and effortless conversation starters right in your mobile browser — zero waiting required.",
+  "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=icebreaker&avatar=nadia_al_mansoor&topic=Turn+cold+intros+into+real+connections&from=social&lang=en&utm_source=social&utm_medium=autopilot_maya&utm_campaign=icebreaker&utm_content=problem_solution_hook_ugc_creator_short_en",
+  "webAppHandoffUrl": "https://sentaient.com/icebreaker?utm_source=social&utm_medium=autopilot&utm_campaign=icebreaker&utm_content=problem_solution_hook_ugc_creator_short_en&mayaOpen=1&mayaApp=icebreaker&mayaAvatar=nadia_al_mansoor&lang=en",
+  "signupUrl": "https://sentaient.com/register?utm_source=social&utm_medium=autopilot&utm_campaign=icebreaker&utm_content=problem_solution_hook_ugc_creator_short_en",
+  "durationSec": 20,
+  "highlights": [
+    "Discover people, live local spots, and instant conversation prompts nearby",
+    "Runs right in your phone browser today — zero App Store wait required",
+    "Break the ice in seconds with smart social cues and local merchant perks"
+  ]
+}

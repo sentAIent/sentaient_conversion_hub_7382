@@ -5,5 +5,8 @@ if (process.env.NETLIFY) {
 }
 
 // Local fallback execution
+import os from 'os';
 import { execSync } from 'child_process';
-execSync('NODE_OPTIONS="--max-old-space-size=8192" vite build', { stdio: 'inherit' });
+const totalMemMb = Math.floor(os.totalmem() / (1024 * 1024));
+const maxOldSpaceMb = Math.min(8192, Math.max(2048, Math.floor(totalMemMb * 0.45)));
+execSync(`NODE_OPTIONS="--max-old-space-size=${maxOldSpaceMb}" vite build`, { stdio: 'inherit' });

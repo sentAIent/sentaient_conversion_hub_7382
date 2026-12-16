@@ -11,6 +11,8 @@
  * 7. Daily Rollup Generator & Email Dispatcher to bleonard@sentaient.com
  */
 
+import { getAuthHeaders } from '../utils/authToken.js';
+
 const STORAGE_KEYS = {
   SESSION_ID: 'sentaient_analytics_session_id',
   VISITOR_ID: 'sentaient_analytics_visitor_id',
@@ -757,7 +759,8 @@ class ComprehensiveAnalytics {
       return { ...localData, dataSource: 'local' };
     }
     try {
-      const res = await fetch('/.netlify/functions/analytics-ingest', { method: 'GET' });
+      const headers = await getAuthHeaders();
+      const res = await fetch('/.netlify/functions/analytics-ingest', { method: 'GET', headers });
       if (!res.ok) return { ...localData, dataSource: 'local' };
       const remote = await res.json();
       const hasRemoteData =
@@ -1026,28 +1029,26 @@ class ComprehensiveAnalytics {
   // --- Dispatch Email ---
   async sendDailyDigest(recipient = DEFAULT_RECIPIENT) {
     const html = this.generateDailyEmailHtml(recipient);
-    
-    // Save preferred recipient
+
     try {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({ recipientEmail: recipient }));
     } catch {}
 
-    try {
-      const res = await fetch('/.netlify/functions/daily-analytics-digest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recipient,
-          html,
-          subject: `sentAIent Daily Analytics Digest — ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-        })
-      });
-      const data = await res.json();
-      return { success: true, ...data };
-    } catch (e) {
-      console.warn('[Analytics] Network dispatch failed; fallback to local report preview', e);
-      return { success: true, localOnly: true, message: `Report generated for ${recipient}. Ready in dashboard preview.` };
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    const res = await fetch('/.netlify/functions/daily-analytics-digest', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        recipient,
+        html,
+        subject: `sentAIent Daily Analytics Digest — ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) {
+      throw new Error(data.error || `Digest dispatch failed (HTTP ${res.status})`);
     }
+    return { success: true, ...data };
   }
 }
 

@@ -6,13 +6,13 @@
 
 const crypto = require('crypto');
 const https = require('https');
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Content-Type': 'application/json',
-};
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  getSupabaseServiceConfig,
+  parseJsonBody,
+} = require('./_security');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -70,23 +70,18 @@ function postJsonHttps(hostname, path, headers, payload) {
 }
 
 async function logInquiryToSupabase({ referenceId, name, email, company, topic, platform, message }) {
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseKey || typeof fetch !== 'function') {
+  const cfg = getSupabaseServiceConfig();
+  if (!cfg.enabled || typeof fetch !== 'function') {
     return;
   }
 
   try {
-    await fetch(`${supabaseUrl}/rest/v1/analytics_events`, {
+    await fetch(`${cfg.url}/rest/v1/analytics_events`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
         Prefer: 'return=minimal',
       },
       body: JSON.stringify({
@@ -297,34 +292,44 @@ async function dispatchContactEmails({ referenceId, name, email, company, topic,
 exports.buildUserReceiptEmail = buildUserReceiptEmail;
 
 exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 204, headers, body: '' };
   }
 
   if (event.httpMethod !== 'POST') {
     return {
       statusCode: 405,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Method not allowed. Use POST.' }),
     };
   }
 
-  let body;
-  try {
-    body = event.body ? JSON.parse(event.body) : {};
-  } catch {
+  const rl = checkRateLimit(`contact:${getClientIp(event)}`, 5, 300_000);
+  if (!rl.allowed) {
     return {
-      statusCode: 400,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ok: false, error: 'Invalid JSON request body.' }),
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ ok: false, error: 'Too many contact requests. Please wait a few minutes before retrying.' }),
     };
   }
+
+  const parsed = parseJsonBody(event, 32_768);
+  if (!parsed.ok) {
+    return {
+      statusCode: parsed.statusCode,
+      headers,
+      body: JSON.stringify({ ok: false, error: parsed.error }),
+    };
+  }
+  const body = parsed.data;
 
   const cleanName = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
   if (!cleanName) {
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Please enter your name.' }),
     };
   }
@@ -333,7 +338,7 @@ exports.handler = async (event) => {
   if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_REGEX.test(cleanEmail)) {
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Please provide a valid email address.' }),
     };
   }
@@ -350,7 +355,7 @@ exports.handler = async (event) => {
   if (cleanMessage.length < 5) {
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers,
       body: JSON.stringify({ ok: false, error: 'Please include a message (at least 5 characters).' }),
     };
   }
@@ -380,7 +385,7 @@ exports.handler = async (event) => {
 
   return {
     statusCode: 200,
-    headers: CORS_HEADERS,
+    headers,
     body: JSON.stringify({
       ok: true,
       referenceId,

@@ -58,10 +58,12 @@ export class GraphRAG {
 
     async extractTriplesLLM(text) {
         if (!text || text.trim().length === 0) return false;
+        const ollamaEndpoint = import.meta.env.VITE_OLLAMA_URL || (import.meta.env.DEV ? 'http://localhost:11434' : '');
+        if (!ollamaEndpoint) return false;
         try {
             const prompt = `Extract entity-relationship triples from the following text. Output ONLY valid JSON array of objects with { "subject": "string", "predicate": "string", "object": "string" }.\\n\\nText: "${text}"`;
             
-            const response = await fetch('http://localhost:11434/api/generate', {
+            const response = await fetch(`${ollamaEndpoint}/api/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

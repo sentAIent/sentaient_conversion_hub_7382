@@ -2,7 +2,7 @@ import type { AvatarExpressionId } from './avatar-expressions';
 import type { AvatarCustomizationProfile } from './avatar-customization';
 export type { AvatarExpressionId, AvatarCustomizationProfile };
 
-export type MayaUserTier = 'free' | 'pro' | 'ultra' | 'institutional' | 'admin';
+export type MayaUserTier = 'free' | 'pro' | 'premium' | 'ultra' | 'enterprise' | 'institutional' | 'admin';
 
 export type AgentWorkflowMode =
   | 'standard'
@@ -75,11 +75,19 @@ export type ActionPlan = {
   createdAt: string;
 };
 
+export type MessageAttachment = {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+};
+
 export type Message = {
   role: "user" | "assistant";
   content: string;
   trace_id?: string;
   audioDataUri?: string;
+  imageDataUri?: string;
+  attachments?: MessageAttachment[];
   timestamp?: string;
   workflowMode?: AgentWorkflowMode;
   responseStyle?: ResponseStyleMode;
@@ -137,6 +145,10 @@ export type MayaSettings = {
   facialHairColor?: string;
   avatarCustomization?: AvatarCustomizationProfile;
   lowPowerMode?: boolean;
+  lipSyncEnabled?: boolean;
+  lipSyncIntensity?: 'subtle' | 'balanced' | 'expressive';
+  lightingPreset?: import('./avatar-presence').AvatarLightingPresetId;
+  cameraShot?: import('./avatar-presence').AvatarCameraShotId;
   focusModeActive?: boolean;
   voiceboxUrl?: string; // e.g. "http://localhost:1312"
   debateAvatars?: { id: string; url: string; personaId: string }[];

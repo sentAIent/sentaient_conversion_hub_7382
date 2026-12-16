@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Settings, Users, ShieldAlert, Cpu, Share2, Activity, Brain } from 'lucide-react'
+import { Settings, Users, ShieldAlert, Cpu, Share2, Activity, Brain, GitCompare } from 'lucide-react'
 
 export default async function AdminDashboard() {
   const cookieStore = await cookies()
@@ -94,7 +94,7 @@ export default async function AdminDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-white/[0.02] border border-white/[0.05] rounded-2xl p-8 text-center">
             <Brain className="mx-auto mb-3 h-8 w-8 text-indigo-400" />
             <h2 className="text-xl font-bold mb-3">Nth-Degree Prediction Autopsy Console</h2>
@@ -106,6 +106,20 @@ export default async function AdminDashboard() {
               className="inline-block px-6 py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold transition-all"
             >
               Open Glass-Box Inspector
+            </Link>
+          </div>
+
+          <div className="bg-white/[0.02] border border-rose-500/20 rounded-2xl p-8 text-center">
+            <GitCompare className="mx-auto mb-3 h-8 w-8 text-rose-400" />
+            <h2 className="text-xl font-bold mb-3">V1 vs. V2 Reanalysis &amp; Takeaways Ledger</h2>
+            <p className="text-gray-400 mb-6 text-sm">
+              Admin-only post-game V1 vs V2 comparison scorecard, 2026 DC scheme resilience matrix, and ongoing takeaways ledger (hidden from all client tiers).
+            </p>
+            <Link
+              href="/admin/analysis-ledger"
+              className="inline-block px-6 py-3 bg-rose-600 hover:bg-rose-500 rounded-xl font-bold transition-all"
+            >
+              Open Takeaways Ledger
             </Link>
           </div>
 

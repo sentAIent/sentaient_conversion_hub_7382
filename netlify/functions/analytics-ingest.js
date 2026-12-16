@@ -7,30 +7,13 @@ const {
   checkRateLimit,
   getClientIp,
   getSecurityHeaders,
+  getSupabaseServiceConfig,
   parseJsonBody,
+  verifyBearerAuth,
 } = require('./_security');
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Content-Type': 'application/json',
-};
-
 function getSupabaseConfig() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    '';
-  const cleanUrl = url.replace(/\/+$/, '');
-  const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(cleanUrl);
-  return {
-    url: cleanUrl,
-    key,
-    enabled: Boolean(cleanUrl && key && !isPlaceholder),
-  };
+  return getSupabaseServiceConfig();
 }
 
 async function supabaseRequest(cfg, path, options = {}) {
@@ -214,17 +197,35 @@ function aggregateRemoteData(sessionRows, eventRows) {
 }
 
 exports.handler = async (event) => {
+  const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'GET, POST, OPTIONS' });
+
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 204, headers: secHeaders, body: '' };
   }
 
   const cfg = getSupabaseConfig();
 
   if (event.httpMethod === 'GET') {
+    const auth = await verifyBearerAuth(event);
+    if (!auth.authenticated || !auth.uid) {
+      return {
+        statusCode: 401,
+        headers: secHeaders,
+        body: JSON.stringify({ error: 'Unauthorized: Bearer authentication required for analytics telemetry.' }),
+      };
+    }
+    if (!auth.isAdmin) {
+      return {
+        statusCode: 403,
+        headers: secHeaders,
+        body: JSON.stringify({ error: 'Forbidden: @sentaient.com Admin role required.' }),
+      };
+    }
+
     if (!cfg.enabled) {
       return {
         statusCode: 200,
-        headers: CORS_HEADERS,
+        headers: secHeaders,
         body: JSON.stringify({ source: 'local-only', sessions: [] }),
       };
     }
@@ -238,7 +239,7 @@ exports.handler = async (event) => {
       if (!sessRes.ok || !evRes.ok) {
         return {
           statusCode: 200,
-          headers: CORS_HEADERS,
+          headers: secHeaders,
           body: JSON.stringify({ source: 'local-only', sessions: [] }),
         };
       }
@@ -250,20 +251,18 @@ exports.handler = async (event) => {
       );
       return {
         statusCode: 200,
-        headers: CORS_HEADERS,
+        headers: secHeaders,
         body: JSON.stringify(aggregated),
       };
     } catch (err) {
       console.error('[Analytics Query Error]', err);
       return {
         statusCode: 200,
-        headers: CORS_HEADERS,
+        headers: secHeaders,
         body: JSON.stringify({ source: 'local-only', sessions: [] }),
       };
     }
   }
-
-  const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'GET, POST, OPTIONS' });
 
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers: secHeaders, body: JSON.stringify({ error: 'Method Not Allowed' }) };
@@ -341,7 +340,7 @@ exports.handler = async (event) => {
 
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers: secHeaders,
       body: JSON.stringify({
         success: true,
         persisted,
@@ -352,7 +351,7 @@ exports.handler = async (event) => {
     console.error('[Analytics Ingest Error]', err);
     return {
       statusCode: 400,
-      headers: CORS_HEADERS,
+      headers: secHeaders,
       body: JSON.stringify({ error: 'Invalid JSON payload' }),
     };
   }

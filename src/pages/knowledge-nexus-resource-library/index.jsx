@@ -9,26 +9,43 @@ import SearchBar from './components/SearchBar';
 import FeaturedSection from './components/FeaturedSection';
 import CategoryTabs from './components/CategoryTabs';
 import PersonalizedRecommendations from './components/PersonalizedRecommendations';
+import { usePassport } from '../../context/PassportContext';
+import { secureStorage } from '../../utils/secureStorage';
+import { notify } from '../../utils/notify';
+
+const BOOKMARK_STORAGE_KEY = 'sentaient_knowledge_bookmarks_v1';
 
 const KnowledgeNexusResourceLibrary = () => {
+  const { passport } = usePassport();
   const [filters, setFilters] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('relevance');
   const [activeCategory, setActiveCategory] = useState('all');
-  const [bookmarkedResources, setBookmarkedResources] = useState(new Set());
+  const [bookmarkedResources, setBookmarkedResources] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(BOOKMARK_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [viewMode, setViewMode] = useState('grid'); // grid or list
+  const [viewMode, setViewMode] = useState('grid');
+  const [activeResource, setActiveResource] = useState(null);
 
-  // Mock user profile for personalization
+  const savedAssessment = secureStorage.getJSON('ai-assessment-progress');
   const userProfile = {
-    industry: 'healthcare',
-    companySize: '150',
-    stage: 'implementation',
-    interests: ['compliance', 'roi-calculation', 'change-management']
+    industry: savedAssessment?.answers?.industry || 'technology',
+    companySize: savedAssessment?.answers?.['company-size'] || '51-200',
+    stage: passport?.unlockedStacks?.length ? 'production' : 'exploration',
+    interests: Array.isArray(savedAssessment?.answers?.['success-metrics']) && savedAssessment.answers['success-metrics'].length > 0
+      ? savedAssessment.answers['success-metrics']
+      : ['automation', 'roi-calculation', 'compliance'],
   };
 
-  // Mock resources data
+  // Curated resource catalog backed by downloadable Markdown playbooks
   const allResources = [
     {
       id: 1,
@@ -193,25 +210,67 @@ const KnowledgeNexusResourceLibrary = () => {
   };
 
   const handleBookmark = (resourceId) => {
-    setBookmarkedResources(prev => {
+    setBookmarkedResources((prev) => {
       const newSet = new Set(prev);
-      if (newSet?.has(resourceId)) {
-        newSet?.delete(resourceId);
+      if (newSet.has(resourceId)) {
+        newSet.delete(resourceId);
       } else {
-        newSet?.add(resourceId);
+        newSet.add(resourceId);
       }
+      try {
+        window.localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(Array.from(newSet)));
+      } catch {}
       return newSet;
     });
   };
 
   const handleResourceClick = (resource) => {
-    console.log('Resource clicked:', resource);
-    // Handle resource download/view logic
+    if (!resource) return;
+    setActiveResource(resource);
   };
 
   const handleDownload = (resource) => {
-    console.log('Downloading resource:', resource);
-    // Handle download logic
+    if (!resource) return;
+    const slug = String(resource.title || 'sentaient-resource')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const content = [
+      `# ${resource.title}`,
+      '',
+      `- Type: ${resource.type || 'Guide'}`,
+      `- Difficulty: ${resource.difficulty || 'Intermediate'}`,
+      `- Duration: ${resource.duration || 'Reference'}`,
+      `- Last Updated: ${resource.lastUpdated || '2026'}`,
+      `- Tags: ${(resource.tags || []).join(', ')}`,
+      '',
+      '## Overview',
+      resource.description || '',
+      '',
+      '## Key Implementation Checklist',
+      '1. Baseline current manual workflows, unit costs, and SLA bottlenecks.',
+      '2. Activate your sentAIent Universal Passport and connect read-only data sources first.',
+      '3. Enforce human-in-the-loop approval gates on external writes and financial actions.',
+      '4. Track CSAT, latency, and net hours saved in Admin Analytics.',
+      '',
+      '---',
+      'Published by sentAIent — https://sentaient.com',
+    ].join('\n');
+
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${slug}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify({
+      title: 'Resource Downloaded',
+      message: `${slug}.md saved to your device.`,
+      tone: 'success',
+    });
   };
 
   return (
@@ -244,6 +303,7 @@ const KnowledgeNexusResourceLibrary = () => {
                   iconName="Search"
                   iconPosition="left"
                   className="bg-primary hover:bg-primary/90"
+                  onClick={() => document.getElementById('resources-catalog')?.scrollIntoView({ behavior: 'smooth' })}
                 >
                   Explore Resources
                 </Button>
@@ -277,7 +337,7 @@ const KnowledgeNexusResourceLibrary = () => {
           </div>
         </section>
 
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
+        <div id="resources-catalog" className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
           {/* Featured Section */}
           <FeaturedSection onResourceClick={handleResourceClick} />
 
@@ -476,6 +536,48 @@ const KnowledgeNexusResourceLibrary = () => {
         </section>
       </main>
       {/* Footer */}
+      {activeResource && (
+        <div
+          onClick={() => setActiveResource(null)}
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4 text-foreground"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-border pb-3">
+              <div>
+                <div className="text-xs font-mono uppercase text-primary">{activeResource.type} · {activeResource.difficulty}</div>
+                <h2 className="text-xl font-bold mt-1">{activeResource.title}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveResource(null)}
+                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Close resource viewer"
+              >
+                <Icon name="X" size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
+              {activeResource.description}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {(activeResource.tags || []).map((t) => (
+                <span key={t} className="px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                  {t}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+              <Button variant="outline" onClick={() => setActiveResource(null)}>Close</Button>
+              <Button iconName="Download" iconPosition="left" onClick={() => handleDownload(activeResource)}>
+                Download Playbook (.md)
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
       <footer className="bg-muted py-12 mt-16">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">

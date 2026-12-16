@@ -17,6 +17,7 @@ export function getOrCreateAudioRouting(audioElement: HTMLAudioElement) {
     const destination = audioContext.createMediaStreamDestination();
     const analyser = audioContext.createAnalyser();
     analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.38;
 
     source.connect(analyser);
     analyser.connect(destination);

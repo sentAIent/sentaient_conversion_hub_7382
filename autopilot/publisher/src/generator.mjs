@@ -1,6 +1,8 @@
 import { GoogleGenAI } from '@google/genai';
-import { buildTrackingUrl } from './utm.mjs';
+import { buildMayaHandoffUrl, buildTrackingUrl, buildWebAppHandoffUrl } from './utm.mjs';
 import { getMayaAvatarById, resolveCouncilRoster } from './maya-avatars.mjs';
+import { resolveLanguage } from './localization.mjs';
+import { resolveStoreMessaging } from './store-status.mjs';
 
 const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -95,8 +97,22 @@ function buildDefaultPodcastSegments(brand, avatar) {
  * Ensures every platform post preserves sentaient.com conversion links,
  * respects length limits, and normalizes multi-format Maya structures.
  */
-export function enforceCopyConstraints(copy, brand, angle, { format = null, avatar = null, councilRoster = null } = {}) {
-  const utmAngle = format?.id ? `${angle.id}_${format.id}` : angle.id;
+export function enforceCopyConstraints(
+  copy,
+  brand,
+  angle,
+  {
+    format = null,
+    avatar = null,
+    councilRoster = null,
+    lang = 'en',
+    storeMessaging = null,
+    trendContext = null,
+  } = {}
+) {
+  const resolvedLang = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
+  const store = storeMessaging || resolveStoreMessaging(brand);
+  const utmAngle = format?.id ? `${angle.id}_${format.id}_${resolvedLang.code}` : angle.id;
   const signupUrl = buildTrackingUrl(brand.signupUrl || 'https://sentaient.com/register', {
     platform: 'social',
     brandId: brand.id,
@@ -106,6 +122,22 @@ export function enforceCopyConstraints(copy, brand, angle, { format = null, avat
     platform: 'social',
     brandId: brand.id,
     angle: utmAngle,
+  });
+  const mayaHandoffUrl = buildMayaHandoffUrl({
+    brand,
+    avatar,
+    hook: copy.hook || brand.name,
+    platform: 'social',
+    angle: utmAngle,
+    lang: resolvedLang.code,
+  });
+  const webAppHandoffUrl = buildWebAppHandoffUrl({
+    brand,
+    avatar,
+    hook: copy.hook || brand.name,
+    platform: 'social',
+    angle: utmAngle,
+    lang: resolvedLang.code,
   });
   const hashtags = (brand.hashtags || []).slice(0, 5).join(' ');
 
@@ -120,13 +152,14 @@ export function enforceCopyConstraints(copy, brand, angle, { format = null, avat
     if (base.includes('sentaient.com')) {
       return base;
     }
-    return `${base}\n\nTry ${brand.name} live in your browser (no App Store wait): ${pUrl}\nFree signup: ${pSignup}`;
+    const storeLine = store.storeLinks.length > 0 ? `\n${store.storeLinks.join(' | ')}` : '';
+    return `${base}\n\n${resolvedLang.liveBadge}: ${pUrl}${storeLine}\n${resolvedLang.signupLabel} (${pSignup})`;
   };
 
   const hook = truncateText(copy.hook || `${brand.name}: Live on Web Today`, 58);
   const voiceoverScript = String(
     copy.voiceoverScript ||
-      `${brand.tagline} You don't have to wait for mobile app store approvals. Open ${brand.name} right in your browser today and create your free account at sentaient.com.`
+      `${brand.tagline} ${store.voiceoverCta}`
   ).trim();
 
   const videoCaption = ensureWebCta(
@@ -223,12 +256,19 @@ export function enforceCopyConstraints(copy, brand, angle, { format = null, avat
     redditTitle,
     redditPost,
     emailSubject,
+    lang: resolvedLang.code,
+    storeMode: store.mode,
+    trendTitle: trendContext?.title || null,
     primaryWebUrl: webUrl,
     primarySignupUrl: signupUrl,
+    mayaHandoffUrl,
+    webAppHandoffUrl,
   };
 }
 
 export function buildFallbackCampaign(brand, angle, opts = {}) {
+  const resolvedLang = resolveLanguage(opts.lang?.code || opts.lang || 'en');
+  const store = opts.storeMessaging || resolveStoreMessaging(brand);
   const hookMap = {
     sentaient: '7 AI Web Apps. Zero App Store Wait.',
     icebreaker: 'Never Have an Awkward Silence Again',
@@ -239,21 +279,34 @@ export function buildFallbackCampaign(brand, angle, opts = {}) {
     legaleagle: 'Spot Contract Red Flags in Seconds',
   };
 
-  const hook = hookMap[brand.id] || `${brand.name} is Live on the Web`;
+  const trendPrefix = opts.trendContext?.title
+    ? `${truncateText(opts.trendContext.title, 44)} — `
+    : '';
+  const hook = opts.trendContext?.title
+    ? truncateText(`${brand.name}: ${opts.trendContext.title}`, 54)
+    : hookMap[brand.id] || `${brand.name} is Live on the Web`;
   const props = brand.valueProps || [];
   const tags = (brand.hashtags || []).slice(0, 5).join(' ');
-  const utmAngle = opts.format?.id ? `${angle.id}_${opts.format.id}` : angle.id;
+  const utmAngle = opts.format?.id ? `${angle.id}_${opts.format.id}_${resolvedLang.code}` : angle.id;
   const presenterName = opts.avatar?.shortName || 'Maya';
+  const mayaHandoff = buildMayaHandoffUrl({
+    brand,
+    avatar: opts.avatar,
+    hook,
+    platform: 'social',
+    angle: utmAngle,
+    lang: resolvedLang.code,
+  });
 
   return enforceCopyConstraints(
     {
       hook,
-      voiceoverScript: `${hook}. Hi, I'm ${presenterName} from sentAIent. ${brand.tagline} ${props[0] || ''} You don't have to wait for Apple or Google app store approvals—launch ${brand.name} right in your browser today and sign up free at sentaient.com.`,
-      videoCaption: `${hook}\n\n${brand.tagline}\n${props.slice(0, 2).map((p) => `→ ${p}`).join('\n')}\n\nLaunch ${brand.name} directly in your mobile or desktop browser while store approvals finish:\n${buildTrackingUrl(brand.webUrl, { platform: 'video', brandId: brand.id, angle: utmAngle })}\nFree account signup: ${buildTrackingUrl(brand.signupUrl, { platform: 'video', brandId: brand.id, angle: utmAngle })}\n\n${tags}`,
+      voiceoverScript: `${trendPrefix}${hook}. Hi, I'm ${presenterName} from sentAIent. ${brand.tagline} ${props[0] || ''} ${store.voiceoverCta}`,
+      videoCaption: `${hook}\n\n${brand.tagline}\n${props.slice(0, 2).map((p) => `→ ${p}`).join('\n')}\n\n${store.directive}\n${buildTrackingUrl(brand.webUrl, { platform: 'video', brandId: brand.id, angle: utmAngle })}\n${resolvedLang.signupLabel}: ${buildTrackingUrl(brand.signupUrl, { platform: 'video', brandId: brand.id, angle: utmAngle })}\nAsk Maya live: ${mayaHandoff}\n\n${tags}`,
       youtubeTitle: `${brand.name}: ${hook} #shorts`,
-      xPost: `${hook} — ${brand.tagline} Use it in your browser today (no App Store wait): ${buildTrackingUrl(brand.webUrl, { platform: 'x', brandId: brand.id, angle: utmAngle })}`,
-      linkedinPost: `${hook}\n\nWhile mobile app store reviews run in parallel, ${brand.name} is already live on the web:\n${props.map((p) => `• ${p}`).join('\n')}\n\nLaunch ${brand.name}: ${buildTrackingUrl(brand.webUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })}\nCreate a free SentAIent account: ${buildTrackingUrl(brand.signupUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })}\n\n${tags}`,
-      shortPost: `${hook}\n\n${brand.tagline} Open it right in your browser today — no download needed: ${buildTrackingUrl(brand.webUrl, { platform: 'social', brandId: brand.id, angle: utmAngle })}\nSign up free: ${buildTrackingUrl(brand.signupUrl, { platform: 'social', brandId: brand.id, angle: utmAngle })}\n\n${tags}`,
+      xPost: `${hook} — ${brand.tagline} ${buildTrackingUrl(brand.webUrl, { platform: 'x', brandId: brand.id, angle: utmAngle })}`,
+      linkedinPost: `${hook}\n\n${props.map((p) => `• ${p}`).join('\n')}\n\n${store.directive}\nLaunch ${brand.name}: ${buildTrackingUrl(brand.webUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })}\n${resolvedLang.signupLabel}: ${buildTrackingUrl(brand.signupUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })}\n\n${tags}`,
+      shortPost: `${hook}\n\n${brand.tagline} ${buildTrackingUrl(brand.webUrl, { platform: 'social', brandId: brand.id, angle: utmAngle })}\n${resolvedLang.signupLabel}: ${buildTrackingUrl(brand.signupUrl, { platform: 'social', brandId: brand.id, angle: utmAngle })}\n\n${tags}`,
     },
     brand,
     angle,
@@ -263,18 +316,40 @@ export function buildFallbackCampaign(brand, angle, opts = {}) {
 
 /**
  * Generates conversion-focused social campaign copy + Maya multi-format scripts
- * (Avatar Reels, UGC, Spokesperson, 3-Slide Carousel, 4-Voice Council, Podcast Briefing).
+ * (Avatar Reels, UGC, Spokesperson, 3-Slide Carousel, 4-Voice Council, Podcast Briefing)
+ * with Store Status cutover awareness, multi-language localization, and optional Live Trends.
  */
 export async function generateCampaignCopy(
   brand,
   angle,
-  { format = null, avatar = null, councilRoster = null, apiKey = process.env.GEMINI_API_KEY } = {}
+  {
+    format = null,
+    avatar = null,
+    councilRoster = null,
+    lang = 'en',
+    storeMessaging = null,
+    trendContext = null,
+    apiKey = process.env.GEMINI_API_KEY,
+  } = {}
 ) {
-  const utmAngle = format?.id ? `${angle.id}_${format.id}` : angle.id;
+  const resolvedLang = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
+  const store = storeMessaging || resolveStoreMessaging(brand);
+  const utmAngle = format?.id ? `${angle.id}_${format.id}_${resolvedLang.code}` : angle.id;
   const webUrlVideo = buildTrackingUrl(brand.webUrl, { platform: 'video', brandId: brand.id, angle: utmAngle });
   const signupUrl = buildTrackingUrl(brand.signupUrl, { platform: 'social', brandId: brand.id, angle: utmAngle });
+  const mayaHandoff = buildMayaHandoffUrl({
+    brand,
+    avatar,
+    hook: brand.name,
+    platform: 'video',
+    angle: utmAngle,
+    lang: resolvedLang.code,
+  });
   const presenterLabel = avatar ? `${avatar.shortName} (${avatar.roleTitle}, tone: ${format?.defaultTone || 'direct'})` : 'Maya AI Presenter';
   const formatLabel = format ? `${format.label} (${format.description})` : '9:16 Avatar Video';
+  const trendSection = trendContext?.title
+    ? `\nLive Trend Bridge (${trendContext.source}): "${trendContext.title}"\nTrend Directive: ${trendContext.anglePrompt}`
+    : '';
 
   if (apiKey) {
     const ai = new GoogleGenAI({ apiKey });
@@ -286,23 +361,26 @@ Audience: ${brand.audience}
 Value Props: ${brand.valueProps.join(' | ')}
 Maya Format: ${formatLabel}
 Maya Presenter Persona: ${presenterLabel}
+Target Output Language: ${resolvedLang.label} (${resolvedLang.code}) — ${resolvedLang.promptDirective}
+Store Cutover Mode (${store.mode}): ${store.directive}
 Live Web App URL: ${webUrlVideo}
 Signup URL: ${signupUrl}
-Creative Angle: ${angle.label} — ${angle.directive}
+Interactive Maya Handoff URL: ${mayaHandoff}
+Creative Angle: ${angle.label} — ${angle.directive}${trendSection}
 Allowed Hashtags: ${(brand.hashtags || []).join(' ')}
 
-Goal: Drive real users to sign up at sentaient.com/register and use the live web app right now in their browser while Apple App Store and Google Play developer approvals are finalizing.
+Goal: ${store.directive} Also mention that viewers can talk live with Maya or register free at sentaient.com/register.
 
 Return ONLY valid JSON (no markdown fences) with these exact keys:
 - "hook": punchy visual headline, max 52 chars, no emojis
-- "voiceoverScript": natural 15-20 second spoken script (35-55 words) in the presenter's voice, no stage directions or emojis, ending by telling listeners to open sentaient.com in their browser today
-- "videoCaption": engaging TikTok/IG/YouTube caption including ${webUrlVideo}, signup CTA for sentaient.com/register, and 4-5 hashtags
+- "voiceoverScript": natural 15-20 second spoken script (35-55 words) in ${resolvedLang.label}, no stage directions or emojis, ending by telling listeners to open sentaient.com
+- "videoCaption": engaging TikTok/IG/YouTube caption including ${webUrlVideo}, signup CTA for sentaient.com/register, ${mayaHandoff}, and 4-5 hashtags
 - "youtubeTitle": catchy title under 90 chars ending with #shorts
 - "xPost": punchy X/Twitter post strictly under 265 chars including ${buildTrackingUrl(brand.webUrl, { platform: 'x', brandId: brand.id, angle: utmAngle })}
 - "linkedinPost": high-signal builder/product post (90-140 words) with bullet takeaways and ${buildTrackingUrl(brand.webUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })} + ${signupUrl}
 - "shortPost": concise Facebook/Threads/Bluesky post including ${buildTrackingUrl(brand.webUrl, { platform: 'threads', brandId: brand.id, angle: utmAngle })}
 - "carouselSlides": array of 3 objects [{"eyebrow","headline","body"}] telling a 3-slide visual story ending with sentaient.com/register
-- "councilSegments": array of 4 objects [{"role":"Visionary"|"Realist"|"Contrarian"|"User Advocate","text":"18-26 spoken words"}] debating why users should try ${brand.name} live on sentaient.com today
+- "councilSegments": array of 4 objects [{"role":"Visionary"|"Realist"|"Contrarian"|"User Advocate","text":"18-26 spoken words"}] debating ${trendContext?.title ? `"${trendContext.title}" and ` : ''}why users should try ${brand.name} on sentaient.com today
 - "podcastSegments": array of 3 objects [{"title":"...","text":"20-30 spoken words"}] for a 3-part executive briefing ending with sentaient.com
 - "redditTitle": builder-focused Reddit title (no hype)
 - "redditPost": authentic builder Reddit Markdown post with ${buildTrackingUrl(brand.webUrl, { platform: 'reddit', brandId: brand.id, angle: utmAngle })}
@@ -317,7 +395,14 @@ Return ONLY valid JSON (no markdown fences) with these exact keys:
         if (parsed && parsed.hook && parsed.voiceoverScript) {
           return {
             source: `gemini:${model}`,
-            ...enforceCopyConstraints(parsed, brand, angle, { format, avatar, councilRoster }),
+            ...enforceCopyConstraints(parsed, brand, angle, {
+              format,
+              avatar,
+              councilRoster,
+              lang: resolvedLang,
+              storeMessaging: store,
+              trendContext,
+            }),
           };
         }
       } catch (err) {
@@ -328,6 +413,13 @@ Return ONLY valid JSON (no markdown fences) with these exact keys:
 
   return {
     source: 'curated_fallback',
-    ...buildFallbackCampaign(brand, angle, { format, avatar, councilRoster }),
+    ...buildFallbackCampaign(brand, angle, {
+      format,
+      avatar,
+      councilRoster,
+      lang: resolvedLang,
+      storeMessaging: store,
+      trendContext,
+    }),
   };
 }

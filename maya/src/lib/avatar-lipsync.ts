@@ -60,7 +60,9 @@ export interface AcousticLipSyncState {
   byteTimeData: Uint8Array<ArrayBuffer> | null;
   envelope: number;
   lowEnergy: number;
+  lowMidEnergy: number;
   midEnergy: number;
+  midHighEnergy: number;
   highEnergy: number;
   zcr: number;
 }
@@ -85,18 +87,49 @@ export const ALL_VISEME_CODES: readonly VisemeCode[] = [
 const VOWEL_JAW_OPEN: Record<VisemeCode, number> = {
   sil: 0,
   PP: 0,
-  FF: 0.08,
-  TH: 0.14,
-  DD: 0.18,
-  KK: 0.24,
-  CH: 0.22,
-  SS: 0.08,
-  RR: 0.22,
-  AA: 0.88,
-  E: 0.62,
-  I: 0.42,
-  O: 0.72,
-  U: 0.48,
+  FF: 0.05,
+  TH: 0.09,
+  DD: 0.12,
+  KK: 0.15,
+  CH: 0.13,
+  SS: 0.05,
+  RR: 0.14,
+  AA: 0.56,
+  E: 0.38,
+  I: 0.27,
+  O: 0.46,
+  U: 0.32,
+};
+
+const PHONEME_LEXICON: Record<string, VisemeCode[]> = {
+  sentaient: ['SS', 'E', 'DD', 'CH', 'AA', 'DD', 'DD'],
+  maya: ['PP', 'AA', 'I', 'AA'],
+  icebreaker: ['AA', 'I', 'SS', 'PP', 'RR', 'E', 'KK', 'RR'],
+  mindwave: ['PP', 'AA', 'I', 'DD', 'U', 'E', 'FF'],
+  legaleagle: ['DD', 'I', 'KK', 'DD', 'I', 'KK', 'DD'],
+  sphinx: ['SS', 'FF', 'I', 'KK', 'SS'],
+  interstellar: ['I', 'DD', 'DD', 'RR', 'SS', 'DD', 'E', 'DD', 'RR'],
+  ai: ['E', 'AA', 'I'],
+  ios: ['AA', 'I', 'O', 'SS'],
+  android: ['AA', 'DD', 'DD', 'RR', 'O', 'I', 'DD'],
+  you: ['I', 'U'],
+  your: ['I', 'O', 'RR'],
+  one: ['U', 'AA', 'DD'],
+  two: ['DD', 'U'],
+  queue: ['KK', 'I', 'U'],
+  phone: ['FF', 'O', 'DD'],
+  people: ['PP', 'I', 'PP', 'DD'],
+  voice: ['FF', 'O', 'I', 'SS'],
+  live: ['DD', 'AA', 'I', 'FF'],
+  through: ['TH', 'RR', 'U'],
+  right: ['RR', 'AA', 'I', 'DD'],
+  know: ['DD', 'O'],
+  should: ['CH', 'U', 'DD'],
+  would: ['U', 'U', 'DD'],
+  could: ['KK', 'U', 'DD'],
+  thought: ['TH', 'O', 'DD'],
+  enough: ['I', 'DD', 'AA', 'FF'],
+  straight: ['SS', 'DD', 'RR', 'E', 'DD'],
 };
 
 export function createSilentVisemeWeights(): VisemeWeights {
@@ -166,12 +199,54 @@ export function buildVisemeTimeline(rawText: string, durationSec?: number): Vise
       continue;
     }
     if (ch === ' ') {
-      tokens.push({ viseme: 'sil', relDur: 0.45, charIndex: i, isSilence: true });
+      tokens.push({ viseme: 'sil', relDur: 1.45, charIndex: i, isSilence: true });
       i += 1;
       continue;
     }
 
-    if (next3 === 'tch') {
+    // Check whole-word lexicon on word boundaries for irregular spellings & brand names
+    if ((i === 0 || /[^a-z]/.test(lower[i - 1])) && /[a-z]/.test(ch)) {
+      const restMatch = lower.slice(i).match(/^[a-z]+/);
+      const wordStr = restMatch ? restMatch[0] : '';
+      if (wordStr && PHONEME_LEXICON[wordStr]) {
+        for (const lexV of PHONEME_LEXICON[wordStr]) {
+          const isV = lexV === 'AA' || lexV === 'E' || lexV === 'I' || lexV === 'O' || lexV === 'U';
+          tokens.push({ viseme: lexV, relDur: isV ? 1.3 : lexV === 'PP' ? 1.05 : 0.92, charIndex: i, isSilence: false });
+        }
+        i += wordStr.length;
+        continue;
+      }
+      if (wordStr.startsWith('kn') || wordStr.startsWith('gn')) {
+        tokens.push({ viseme: 'DD', relDur: 0.9, charIndex: i, isSilence: false });
+        i += 2;
+        continue;
+      }
+      if (wordStr.startsWith('wr')) {
+        tokens.push({ viseme: 'RR', relDur: 0.95, charIndex: i, isSilence: false });
+        i += 2;
+        continue;
+      }
+    }
+
+    const next4 = lower.slice(i, i + 4);
+    if (next4 === 'tion' || next4 === 'sion') {
+      tokens.push(
+        { viseme: 'CH', relDur: 1.0, charIndex: i, isSilence: false },
+        { viseme: 'AA', relDur: 1.1, charIndex: i + 2, isSilence: false },
+        { viseme: 'DD', relDur: 0.9, charIndex: i + 3, isSilence: false }
+      );
+      i += 4;
+      continue;
+    }
+    if (next3 === 'igh') {
+      tokens.push(
+        { viseme: 'AA', relDur: 1.1, charIndex: i, isSilence: false },
+        { viseme: 'I', relDur: 1.1, charIndex: i + 1, isSilence: false }
+      );
+      i += 3;
+      continue;
+    }
+    if (next3 === 'tch' || next3 === 'dge') {
       tokens.push({ viseme: 'CH', relDur: 1.0, charIndex: i, isSilence: false });
       i += 3;
       continue;
@@ -227,7 +302,7 @@ export function buildVisemeTimeline(rawText: string, durationSec?: number): Vise
 
     if (ch === 'p' || ch === 'b' || ch === 'm') {
       viseme = 'PP';
-      relDur = 0.85;
+      relDur = 1.05;
     } else if (ch === 'f' || ch === 'v') {
       viseme = 'FF';
       relDur = 0.9;
@@ -343,22 +418,35 @@ export function sampleVisemeTimeline(timeline: VisemeTimeline, elapsedSec: numbe
   const span = Math.max(0.015, curr.endSec - curr.startSec);
   const u = clamp01((elapsedSec - curr.startSec) / span);
 
-  // Raised-cosine coarticulation crossfade: at most 2 active visemes at any instant
-  const edge = 0.28;
+  // Raised-cosine coarticulation crossfade with crisp PP / silence closure guard
+  const edge = 0.18;
   let neighbor: VisemeSegment | null = null;
   let neighborWeight = 0;
   let currWeight = 1;
 
-  if (u < edge && prev) {
-    const blend = 0.5 * (1 - Math.cos((Math.PI * (edge - u)) / edge));
-    neighbor = prev;
-    neighborWeight = blend * 0.45;
-    currWeight = 1 - neighborWeight;
-  } else if (u > 1 - edge && next) {
-    const blend = 0.5 * (1 - Math.cos((Math.PI * (u - (1 - edge))) / edge));
-    neighbor = next;
-    neighborWeight = blend * 0.45;
-    currWeight = 1 - neighborWeight;
+  const isHardClose = (curr.viseme === 'PP' || curr.viseme === 'sil') && u >= 0.15 && u <= 0.85;
+  if (!isHardClose) {
+    if (u < edge && prev) {
+      const blend = 0.5 * (1 - Math.cos((Math.PI * (edge - u)) / edge));
+      neighbor = prev;
+      neighborWeight = blend * 0.42;
+      currWeight = 1 - neighborWeight;
+    } else if (u > 1 - edge && next) {
+      const blend = 0.5 * (1 - Math.cos((Math.PI * (u - (1 - edge))) / edge));
+      neighbor = next;
+      neighborWeight = blend * 0.42;
+      currWeight = 1 - neighborWeight;
+    }
+  }
+
+  if (
+    curr.viseme === 'AA' ||
+    curr.viseme === 'O' ||
+    curr.viseme === 'E' ||
+    curr.viseme === 'U' ||
+    curr.viseme === 'I'
+  ) {
+    currWeight *= 0.72 + 0.28 * Math.sin(Math.PI * u);
   }
 
   out.sil = 0;
@@ -384,9 +472,9 @@ export function sampleVisemeTimeline(timeline: VisemeTimeline, elapsedSec: numbe
     activeSum = 1;
   }
 
-  // Bilabials strictly close lips (suppress jaw opening proportionally)
-  const closureFactor = clamp01(1 - out.PP * 1.15 - out.sil * 0.95);
-  out.jawOpen = clamp01(jawSum * closureFactor);
+  // Bilabials and word silences strictly close lips
+  const closureFactor = clamp01(1 - out.PP * 1.4 - out.sil * 1.15);
+  out.jawOpen = curr.viseme === 'PP' || curr.viseme === 'sil' ? 0 : clamp01(jawSum * closureFactor);
   out.energy = clamp01(activeSum * (1 - out.sil * 0.95));
   return out;
 }
@@ -398,14 +486,253 @@ export function createAcousticLipSyncState(): AcousticLipSyncState {
     byteTimeData: null,
     envelope: 0,
     lowEnergy: 0,
+    lowMidEnergy: 0,
     midEnergy: 0,
+    midHighEnergy: 0,
     highEnergy: 0,
     zcr: 0,
   };
 }
 
 /**
- * Computes real-time RMS speech envelope, zero-crossing rate, and 3 spectral formant bands.
+ * Builds a PCM speech-island aligned VisemeTimeline from a decoded Web AudioBuffer
+ * so real pauses lock to `sil` and spoken phonemes map inside real voiced segments.
+ */
+export function buildAudioAlignedTimelineFromBuffer(
+  rawText: string,
+  audioBuffer?: AudioBuffer | null
+): VisemeTimeline {
+  const base = buildVisemeTimeline(rawText, audioBuffer?.duration);
+  if (!audioBuffer || typeof audioBuffer.getChannelData !== 'function' || !base.segments.length) {
+    return base;
+  }
+
+  try {
+    const channel = audioBuffer.getChannelData(0);
+    const sr = audioBuffer.sampleRate || 48000;
+    const hop = Math.max(256, Math.round(sr * 0.015));
+    const frameCount = Math.max(1, Math.ceil(channel.length / hop));
+    const rmsList: number[] = [];
+    let maxRms = 0;
+
+    for (let f = 0; f < frameCount; f += 1) {
+      const start = f * hop;
+      const end = Math.min(channel.length, start + hop);
+      let sumSq = 0;
+      for (let i = start; i < end; i += 1) sumSq += channel[i] * channel[i];
+      const rms = Math.sqrt(sumSq / Math.max(1, end - start));
+      rmsList.push(rms);
+      if (rms > maxRms) maxRms = rms;
+    }
+
+    const sorted = [...rmsList].sort((a, b) => a - b);
+    const noiseFloor = sorted[Math.floor(sorted.length * 0.15)] || 0;
+    const thresh = Math.max(0.012, noiseFloor * 2.4, maxRms * 0.08);
+    const flags = rmsList.map((r) => r >= thresh);
+    for (let f = 1; f < flags.length - 1; f += 1) {
+      if (!flags[f] && flags[f - 1] && flags[f + 1]) flags[f] = true;
+    }
+
+    const islands: Array<{ startSec: number; endSec: number }> = [];
+    let startF = -1;
+    for (let f = 0; f <= flags.length; f += 1) {
+      const on = f < flags.length ? flags[f] : false;
+      if (on && startF === -1) startF = f;
+      else if (!on && startF !== -1) {
+        if (f - startF >= 3) {
+          islands.push({
+            startSec: (startF * hop) / sr,
+            endSec: Math.min(audioBuffer.duration, (f * hop) / sr),
+          });
+        }
+        startF = -1;
+      }
+    }
+
+    if (islands.length === 0) return base;
+
+    const speechSegs = base.segments.filter((s) => !s.isSilence);
+    if (speechSegs.length === 0) return base;
+
+    const totalSpeechSpan =
+      speechSegs.reduce((acc, s) => acc + Math.max(0.02, s.endSec - s.startSec), 0) || 1;
+    const totalIslandSec =
+      islands.reduce((acc, isl) => acc + Math.max(0.03, isl.endSec - isl.startSec), 0) || 1;
+
+    const aligned: VisemeSegment[] = [];
+    let cursorSec = 0;
+    let islandIdx = 0;
+    let islandCursor = islands[0].startSec;
+
+    const islandEnergies = islands.map((isl) => {
+      const sF = Math.max(0, Math.floor((isl.startSec * sr) / hop));
+      const eF = Math.min(rmsList.length, Math.ceil((isl.endSec * sr) / hop));
+      let eSum = 0;
+      for (let f = sF; f < eF; f += 1) eSum += rmsList[f];
+      return Math.max(0.01, eSum);
+    });
+    const totalIslandEnergy = islandEnergies.reduce((acc, v) => acc + v, 0) || 1;
+    const isVowelSeg = (v: VisemeCode) => v === 'AA' || v === 'O' || v === 'E' || v === 'U' || v === 'I';
+    const segWeights = speechSegs.map((s) =>
+      Math.max(0.02, (s.endSec - s.startSec) * (isVowelSeg(s.viseme) ? 1.18 : 0.9))
+    );
+    const totalSegWeight = segWeights.reduce((acc, w) => acc + w, 0) || 1;
+    void totalIslandEnergy;
+    void totalSpeechSpan;
+
+    for (let sIdx = 0; sIdx < speechSegs.length; sIdx += 1) {
+      const seg = speechSegs[sIdx];
+      const targetLen = (segWeights[sIdx] / totalSegWeight) * totalIslandSec;
+      while (islandIdx < islands.length - 1 && islandCursor >= islands[islandIdx].endSec - 0.005) {
+        islandIdx += 1;
+        islandCursor = Math.max(islandCursor, islands[islandIdx].startSec);
+      }
+      const isl = islands[islandIdx];
+      if (islandCursor > cursorSec + 0.02) {
+        aligned.push({
+          viseme: 'sil',
+          startSec: cursorSec,
+          endSec: islandCursor,
+          weight: 0,
+          charIndex: seg.charIndex,
+          isSilence: true,
+        });
+      }
+      const sStart = islandCursor;
+      const sEnd = Math.min(isl.endSec, sStart + targetLen);
+      aligned.push({ ...seg, startSec: sStart, endSec: Math.max(sStart + 0.015, sEnd) });
+      islandCursor = sEnd;
+      cursorSec = sEnd;
+    }
+
+    if (cursorSec < audioBuffer.duration - 0.02) {
+      aligned.push({
+        viseme: 'sil',
+        startSec: cursorSec,
+        endSec: audioBuffer.duration,
+        weight: 0,
+        charIndex: base.segments.length,
+        isSilence: true,
+      });
+    }
+
+    return { durationSec: audioBuffer.duration, segments: aligned };
+  } catch {
+    return base;
+  }
+}
+
+export interface CharAlignmentPayload {
+  characters?: string[];
+  character_start_times_seconds?: number[];
+  character_end_times_seconds?: number[];
+}
+
+/**
+ * Builds an exact millisecond-locked VisemeTimeline from per-character TTS timestamps
+ * (e.g., ElevenLabs /with-timestamps alignment payload).
+ */
+export function buildVisemeTimelineFromCharAlignment(
+  alignment?: CharAlignmentPayload | null
+): VisemeTimeline | null {
+  const chars = alignment?.characters;
+  const starts = alignment?.character_start_times_seconds;
+  const ends = alignment?.character_end_times_seconds;
+  if (!Array.isArray(chars) || !Array.isArray(starts) || !Array.isArray(ends) || chars.length === 0) {
+    return null;
+  }
+  const len = Math.min(chars.length, starts.length, ends.length);
+  if (len <= 0) return null;
+
+  const segments: VisemeSegment[] = [];
+  let i = 0;
+  while (i < len) {
+    const ch = String(chars[i] || '').toLowerCase();
+    const next1 = i + 1 < len ? String(chars[i + 1] || '').toLowerCase() : '';
+    const next2 = ch + next1;
+    const tStart = Math.max(0, Number(starts[i]) || 0);
+
+    let viseme: VisemeCode = 'sil';
+    let step = 1;
+    let isSilence = false;
+
+    if (!ch || /[\s.,!?;:—\-'"()[\]]/.test(ch)) {
+      viseme = 'sil';
+      isSilence = true;
+    } else if (next2 === 'ch' || next2 === 'sh' || next2 === 'zh') {
+      viseme = 'CH';
+      step = 2;
+    } else if (next2 === 'th') {
+      viseme = 'TH';
+      step = 2;
+    } else if (next2 === 'ph') {
+      viseme = 'FF';
+      step = 2;
+    } else if (next2 === 'ng' || next2 === 'ck' || next2 === 'qu') {
+      viseme = 'KK';
+      step = 2;
+    } else if (next2 === 'oo' || next2 === 'ew') {
+      viseme = 'U';
+      step = 2;
+    } else if (next2 === 'ou' || next2 === 'ow' || next2 === 'aw' || next2 === 'au') {
+      viseme = 'O';
+      step = 2;
+    } else if (next2 === 'ee' || next2 === 'ea' || next2 === 'ie') {
+      viseme = 'I';
+      step = 2;
+    } else if (next2 === 'ai' || next2 === 'ay' || next2 === 'ei' || next2 === 'ey') {
+      viseme = 'E';
+      step = 2;
+    } else if (ch === 'p' || ch === 'b' || ch === 'm') {
+      viseme = 'PP';
+    } else if (ch === 'f' || ch === 'v') {
+      viseme = 'FF';
+    } else if (ch === 's' || ch === 'z' || ch === 'x') {
+      viseme = 'SS';
+    } else if (ch === 'j') {
+      viseme = 'CH';
+    } else if (ch === 'k' || ch === 'g' || ch === 'q' || ch === 'c') {
+      viseme = 'KK';
+    } else if (ch === 't' || ch === 'd' || ch === 'n' || ch === 'l') {
+      viseme = 'DD';
+    } else if (ch === 'r') {
+      viseme = 'RR';
+    } else if (ch === 'w' || ch === 'u') {
+      viseme = 'U';
+    } else if (ch === 'o') {
+      viseme = 'O';
+    } else if (ch === 'i' || ch === 'y') {
+      viseme = 'I';
+    } else if (ch === 'e') {
+      viseme = 'E';
+    } else if (ch === 'a') {
+      viseme = 'AA';
+    } else {
+      isSilence = true;
+    }
+
+    const endIdx = Math.min(len - 1, i + step - 1);
+    const tEnd = Math.max(tStart + 0.02, Number(ends[endIdx]) || tStart + 0.05);
+    segments.push({
+      viseme,
+      startSec: tStart,
+      endSec: tEnd,
+      weight: isSilence ? 0 : 1,
+      charIndex: i,
+      isSilence,
+    });
+    i += step;
+  }
+
+  const lastEnd = segments.length ? segments[segments.length - 1].endSec : 0.2;
+  return {
+    durationSec: Math.max(0.2, lastEnd),
+    segments,
+  };
+}
+
+/**
+ * Computes real-time RMS speech envelope, zero-crossing rate, and 5 spectral formant bands.
  * Fast attack + prompt release closes the avatar's mouth cleanly on every pause/silence.
  */
 export function analyzeAudioLipSyncFrame(
@@ -415,7 +742,9 @@ export function analyzeAudioLipSyncFrame(
   if (!analyser) {
     state.envelope = lerp(state.envelope, 0, 0.35);
     state.lowEnergy = lerp(state.lowEnergy, 0, 0.35);
+    state.lowMidEnergy = lerp(state.lowMidEnergy || 0, 0, 0.35);
     state.midEnergy = lerp(state.midEnergy, 0, 0.35);
+    state.midHighEnergy = lerp(state.midHighEnergy || 0, 0, 0.35);
     state.highEnergy = lerp(state.highEnergy, 0, 0.35);
     state.zcr = 0;
     return state;
@@ -456,7 +785,6 @@ export function analyzeAudioLipSyncFrame(
   const sampleRate = analyser.context?.sampleRate || 48000;
   const hzPerBin = sampleRate / Math.max(2, fftLen);
 
-  // If getFloatTimeDomainData wasn't populated/mocked, fall back to frequency energy RMS
   if (rms === 0) {
     let fSumSq = 0;
     const lim = Math.min(fd.length, Math.ceil(6500 / hzPerBin));
@@ -467,14 +795,12 @@ export function analyzeAudioLipSyncFrame(
     rms = Math.sqrt(fSumSq / Math.max(1, lim - 1)) * 0.42;
   }
 
-  // Noise gate + soft compression -> clean [0, 1] envelope
-  const gatedRms = rms < 0.012 ? 0 : (rms - 0.012) / 0.14;
-  const targetEnv = clamp01(Math.pow(clamp01(gatedRms), 0.72));
-  const envAlpha = targetEnv > state.envelope ? 0.58 : 0.28;
+  const gatedRms = rms < 0.025 ? 0 : (rms - 0.025) / 0.21;
+  const targetEnv = clamp01(Math.pow(clamp01(gatedRms), 0.82));
+  const envAlpha = targetEnv > state.envelope ? 0.55 : 0.45;
   state.envelope = lerp(state.envelope, targetEnv, envAlpha);
   state.zcr = zcr;
 
-  // 3-band spectral energy normalized by band bin count
   const bandAvg = (minHz: number, maxHz: number) => {
     const start = Math.max(1, Math.floor(minHz / hzPerBin));
     const end = Math.min(fd.length - 1, Math.ceil(maxHz / hzPerBin));
@@ -484,9 +810,11 @@ export function analyzeAudioLipSyncFrame(
     return clamp01(s / (end - start + 1));
   };
 
-  state.lowEnergy = lerp(state.lowEnergy, bandAvg(120, 650), 0.45);
-  state.midEnergy = lerp(state.midEnergy, bandAvg(650, 2100), 0.45);
-  state.highEnergy = lerp(state.highEnergy, bandAvg(2100, 6500), 0.45);
+  state.lowEnergy = lerp(state.lowEnergy, bandAvg(120, 480), 0.48);
+  state.lowMidEnergy = lerp(state.lowMidEnergy || 0, bandAvg(480, 950), 0.48);
+  state.midEnergy = lerp(state.midEnergy, bandAvg(950, 1750), 0.48);
+  state.midHighEnergy = lerp(state.midHighEnergy || 0, bandAvg(1750, 2900), 0.48);
+  state.highEnergy = lerp(state.highEnergy, bandAvg(2900, 6500), 0.48);
 
   return state;
 }
@@ -496,20 +824,28 @@ function buildAcousticFormantVisemes(ac: AcousticLipSyncState): VisemeWeights {
   const env = ac.envelope;
   if (env < 0.04) return out;
 
-  const bandSum = ac.lowEnergy + ac.midEnergy + ac.highEnergy + 1e-4;
-  const lowShare = ac.lowEnergy / bandSum;
-  const midShare = ac.midEnergy / bandSum;
-  const highShare = ac.highEnergy / bandSum;
+  const f1Low = ac.lowEnergy;
+  const f1High = ac.lowMidEnergy ?? ac.midEnergy * 0.6;
+  const f2 = ((ac.midEnergy || 0) + (ac.midHighEnergy ?? ac.midEnergy * 0.5)) * 0.5;
+  const fric = ac.highEnergy;
+
+  const bandSum = f1Low + f1High + f2 + fric + 1e-4;
+  const sF1Low = f1Low / bandSum;
+  const sF1High = f1High / bandSum;
+  const sF2 = f2 / bandSum;
+  const sFric = fric / bandSum;
 
   let primary: VisemeCode = 'AA';
-  if (ac.zcr > 0.24 && highShare > 0.34) {
-    primary = 'SS';
-  } else if (midShare >= lowShare && midShare >= highShare) {
-    primary = midShare > 0.48 ? 'AA' : 'E';
-  } else if (lowShare >= midShare && lowShare >= highShare) {
-    primary = lowShare > 0.5 ? 'O' : 'U';
+  if (ac.zcr > 0.22 && sFric > 0.32) {
+    primary = sFric > 0.44 ? 'SS' : 'FF';
+  } else if (sF1High >= sF1Low && sF1High >= sF2 * 0.85) {
+    primary = sF1High > 0.3 ? 'AA' : 'O';
+  } else if (sF1Low >= sF2 && sF1Low >= sF1High) {
+    primary = sF1Low > 0.36 ? 'U' : 'O';
+  } else if (sF2 > 0.32) {
+    primary = sF1Low > 0.22 ? 'E' : 'I';
   } else {
-    primary = 'I';
+    primary = 'E';
   }
 
   out.sil = 1 - env;
@@ -526,14 +862,32 @@ export class LipSyncController {
   private pausedAccumMs = 0;
   private mode: 'idle' | 'audio' | 'browser' = 'idle';
   private audioEl: HTMLAudioElement | null = null;
+  private audioContext: BaseAudioContext | null = null;
+  private startAudioCtxSec = 0;
 
-  startAudioClip(text: string, durationSec?: number, audioEl?: HTMLAudioElement | null): void {
-    this.timeline = buildVisemeTimeline(text, durationSec);
+  startAudioClip(
+    text: string,
+    durationSec?: number,
+    audioEl?: HTMLAudioElement | null,
+    opts?: {
+      audioBuffer?: AudioBuffer | null;
+      audioContext?: BaseAudioContext | null;
+      charAlignment?: CharAlignmentPayload | null;
+    }
+  ): void {
+    const exactAligned = opts?.charAlignment ? buildVisemeTimelineFromCharAlignment(opts.charAlignment) : null;
+    this.timeline = exactAligned
+      ? exactAligned
+      : opts?.audioBuffer
+      ? buildAudioAlignedTimelineFromBuffer(text, opts.audioBuffer)
+      : buildVisemeTimeline(text, durationSec);
     this.startPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.pausedAtPerfMs = null;
     this.pausedAccumMs = 0;
     this.mode = 'audio';
     this.audioEl = audioEl || null;
+    this.audioContext = opts?.audioContext || null;
+    this.startAudioCtxSec = this.audioContext ? this.audioContext.currentTime : 0;
   }
 
   startBrowserUtterance(text: string, rate: number = 1.0): void {
@@ -578,13 +932,31 @@ export class LipSyncController {
     this.pausedAtPerfMs = null;
     this.pausedAccumMs = 0;
     this.audioEl = null;
+    this.audioContext = null;
+    this.startAudioCtxSec = 0;
+  }
+
+  isTimelineOverrun(nowMs?: number): boolean {
+    if (this.mode === 'idle' || !this.timeline) return false;
+    const now = nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const refNow = this.pausedAtPerfMs ?? now;
+    const elapsedSec =
+      this.audioEl && Number.isFinite(this.audioEl.currentTime)
+        ? Math.max(0, this.audioEl.currentTime)
+        : this.audioContext && this.mode === 'audio'
+        ? Math.max(0, this.audioContext.currentTime - this.startAudioCtxSec)
+        : Math.max(0, (refNow - this.startPerfMs - this.pausedAccumMs) / 1000);
+    return elapsedSec >= this.timeline.durationSec;
   }
 
   sample(nowMs?: number): VisemeWeights | null {
     if (this.mode === 'idle' || !this.timeline) return null;
     const now = nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const refNow = this.pausedAtPerfMs ?? now;
-    let elapsedSec = Math.max(0, (refNow - this.startPerfMs - this.pausedAccumMs) / 1000);
+    let elapsedSec =
+      this.audioContext && this.mode === 'audio'
+        ? Math.max(0, this.audioContext.currentTime - this.startAudioCtxSec)
+        : Math.max(0, (refNow - this.startPerfMs - this.pausedAccumMs) / 1000);
 
     if (this.audioEl && Number.isFinite(this.audioEl.duration) && this.audioEl.duration > 0) {
       if (Math.abs(this.audioEl.duration - this.timeline.durationSec) > 0.25) {
@@ -628,21 +1000,29 @@ export function evaluateLipSyncFrame({
   dt = 0.016,
 }: EvaluateLipSyncParams): VisemeWeights {
   const ac = acousticState ? analyzeAudioLipSyncFrame(analyser, acousticState) : null;
-  const smoothAlpha = clamp01(dt * 26);
+  const openAlpha = clamp01(dt * 24);
+  const closeAlpha = clamp01(dt * 44);
+  const snapZero = (v: number) => (v < 0.008 ? 0 : v);
 
   if (!isSpeaking) {
     const target = createSilentVisemeWeights();
     if (!prevWeights) return target;
     const out = createSilentVisemeWeights();
+    const restAlpha = clamp01(dt * 34);
     for (const code of ALL_VISEME_CODES) {
-      out[code] = lerp(prevWeights[code], target[code], clamp01(dt * 18));
+      const next = lerp(prevWeights[code], target[code], restAlpha);
+      out[code] = code === 'sil' ? (next > 0.992 ? 1 : next) : snapZero(next);
     }
-    out.jawOpen = lerp(prevWeights.jawOpen, 0, clamp01(dt * 20));
-    out.energy = lerp(prevWeights.energy, 0, clamp01(dt * 20));
+    out.jawOpen = snapZero(lerp(prevWeights.jawOpen, 0, restAlpha));
+    out.energy = snapZero(lerp(prevWeights.energy, 0, restAlpha));
     return out;
   }
 
   const timelineSample = controller ? controller.sample(nowMs) : null;
+  const timelineOverrun =
+    controller && typeof controller.isTimelineOverrun === 'function'
+      ? controller.isTimelineOverrun(nowMs)
+      : false;
   const formantSample = ac ? buildAcousticFormantVisemes(ac) : null;
 
   let target: VisemeWeights;
@@ -650,41 +1030,61 @@ export function evaluateLipSyncFrame({
     if (ac.envelope < 0.03) {
       target = createSilentVisemeWeights();
     } else if (timelineSample) {
-      // Gate exact phoneme visemes by real acoustic amplitude + smooth acoustic fallback when timeline overruns
+      // Gate exact phoneme visemes by real acoustic amplitude + smooth acoustic fallback only when timeline overruns
       const env = ac.envelope;
-      const acousticWeight = lerp(0.22, 0.85, clamp01((timelineSample.sil - 0.5) * 2));
+      const acousticWeight = timelineOverrun ? 0.85 : 0.18;
       const phoneWeight = 1 - acousticWeight;
       const out = createSilentVisemeWeights();
-      out.sil = clamp01(1 - env);
-      for (const code of ALL_VISEME_CODES) {
-        if (code === 'sil') continue;
-        const phoneVal = timelineSample[code] * env;
-        const acVal = formantSample ? formantSample[code] : 0;
-        out[code] = clamp01(phoneVal * phoneWeight + acVal * acousticWeight);
+      const hardBilabial = timelineSample.PP > 0.45;
+      const activePause = !timelineOverrun && timelineSample.sil > 0.42;
+
+      if (hardBilabial || activePause) {
+        out.sil = hardBilabial ? 0 : 1;
+        out.PP = hardBilabial ? Math.min(1, timelineSample.PP * Math.max(0.65, env)) : 0;
+        out.jawOpen = 0;
+        out.energy = hardBilabial ? env * 0.6 : 0;
+      } else {
+        const taper =
+          !timelineOverrun && timelineSample.sil > 0.25
+            ? clamp01(1 - (timelineSample.sil - 0.25) * 3.5)
+            : 1;
+        out.sil = clamp01(1 - env * taper);
+        for (const code of ALL_VISEME_CODES) {
+          if (code === 'sil') continue;
+          const phoneVal = timelineSample[code] * env;
+          const acVal = formantSample ? formantSample[code] : 0;
+          const isOpenVowel = code === 'AA' || code === 'E' || code === 'I' || code === 'O' || code === 'U';
+          out[code] = clamp01((phoneVal * phoneWeight + acVal * acousticWeight) * (isOpenVowel ? taper : 1));
+        }
+        const ppSuppress = clamp01(1 - out.PP * 1.4);
+        out.jawOpen = clamp01(
+          (timelineSample.jawOpen * phoneWeight * env + (formantSample?.jawOpen ?? 0) * acousticWeight) *
+            ppSuppress *
+            taper
+        );
+        out.energy = env * taper;
       }
-      const ppSuppress = clamp01(1 - out.PP * 1.2);
-      out.jawOpen = clamp01(
-        (timelineSample.jawOpen * phoneWeight + (formantSample?.jawOpen ?? 0) * acousticWeight) *
-          env *
-          ppSuppress
-      );
-      out.energy = env;
       target = out;
     } else {
       target = formantSample || createSilentVisemeWeights();
     }
   } else if (timelineSample) {
-    // Browser WebSpeech fallback (no AnalyserNode): pure coarticulated phoneme timeline (zero Math.random!)
-    const mod = 0.85;
-    const out = createSilentVisemeWeights();
-    out.sil = timelineSample.sil;
-    for (const code of ALL_VISEME_CODES) {
-      if (code === 'sil') continue;
-      out[code] = timelineSample[code] * mod;
+    // Browser WebSpeech fallback (no AnalyserNode): pure coarticulated phoneme timeline
+    if (timelineOverrun) {
+      target = createSilentVisemeWeights();
+    } else {
+      const mod = 0.54;
+      const out = createSilentVisemeWeights();
+      out.sil = timelineSample.sil;
+      for (const code of ALL_VISEME_CODES) {
+        if (code === 'sil') continue;
+        out[code] = timelineSample[code] * mod;
+      }
+      const isClosed = timelineSample.PP > 0.3 || timelineSample.sil > 0.42;
+      out.jawOpen = isClosed ? 0 : timelineSample.jawOpen * mod;
+      out.energy = timelineSample.energy * mod;
+      target = out;
     }
-    out.jawOpen = timelineSample.jawOpen * mod;
-    out.energy = timelineSample.energy * mod;
-    target = out;
   } else {
     target = createSilentVisemeWeights();
   }
@@ -692,9 +1092,15 @@ export function evaluateLipSyncFrame({
   if (!prevWeights) return target;
   const smoothed = createSilentVisemeWeights();
   for (const code of ALL_VISEME_CODES) {
-    smoothed[code] = lerp(prevWeights[code], target[code], smoothAlpha);
+    const a = target[code] < prevWeights[code] ? closeAlpha : openAlpha;
+    const v = lerp(prevWeights[code], target[code], a);
+    smoothed[code] = code === 'sil' ? v : snapZero(v);
   }
-  smoothed.jawOpen = lerp(prevWeights.jawOpen, target.jawOpen, smoothAlpha);
-  smoothed.energy = lerp(prevWeights.energy, target.energy, smoothAlpha);
+  smoothed.jawOpen = snapZero(
+    lerp(prevWeights.jawOpen, target.jawOpen, target.jawOpen < prevWeights.jawOpen ? closeAlpha : openAlpha)
+  );
+  smoothed.energy = snapZero(
+    lerp(prevWeights.energy, target.energy, target.energy < prevWeights.energy ? closeAlpha : openAlpha)
+  );
   return smoothed;
 }

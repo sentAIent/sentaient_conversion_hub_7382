@@ -132,36 +132,38 @@ export class MindmapGenerator {
      * Falls back to the native Node.js heuristic indexer.
      */
     async extractGraphRAGRelations(text) {
-        try {
-            // Attempt Primary Python Service
-            const pyRes = await fetch('http://localhost:8001/api/extract_graph', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text })
-            });
-            if (pyRes.ok) {
-                const data = await pyRes.json();
-                console.log("[GraphRAG] Using advanced Python engine.");
-                return data.triplets || [];
+        const pyEndpoint = import.meta.env.VITE_GRAPHRAG_PY_URL || (import.meta.env.DEV ? 'http://localhost:8001' : '');
+        if (pyEndpoint) {
+            try {
+                const pyRes = await fetch(`${pyEndpoint}/api/extract_graph`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                if (pyRes.ok) {
+                    const data = await pyRes.json();
+                    return data.triplets || [];
+                }
+            } catch (err) {
+                console.warn("[GraphRAG] Python service unavailable:", err.message);
             }
-        } catch (err) {
-            console.warn("[GraphRAG] Python service failed or not spun up. Falling back to Node.js...", err.message);
         }
 
-        try {
-            // Fallback Node.js Service
-            const nodeRes = await fetch('http://localhost:8002/api/extract_graph', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text })
-            });
-            if (nodeRes.ok) {
-                const data = await nodeRes.json();
-                console.log("[GraphRAG] Using Node.js fallback engine.");
-                return data.triplets || [];
+        const nodeEndpoint = import.meta.env.VITE_GRAPHRAG_NODE_URL || (import.meta.env.DEV ? 'http://localhost:8002' : '');
+        if (nodeEndpoint) {
+            try {
+                const nodeRes = await fetch(`${nodeEndpoint}/api/extract_graph`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+                if (nodeRes.ok) {
+                    const data = await nodeRes.json();
+                    return data.triplets || [];
+                }
+            } catch (err) {
+                console.error("[GraphRAG] Node indexer unavailable:", err.message);
             }
-        } catch (err) {
-            console.error("[GraphRAG] Both Python and Node indexers failed.", err.message);
         }
 
         return [];

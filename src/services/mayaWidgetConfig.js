@@ -11,6 +11,25 @@ import {
   sanitizePromptInput,
   sanitizeUrl,
 } from '../utils/securityGuard';
+import {
+  FIRST_PARTY_SENTAIENT_ORIGINS,
+  SENTAIENT_APP_EMBED_PRESETS,
+  detectAppIdFromPathname,
+  generateSentaientAppSnippet,
+  getSentaientAppEmbedPreset,
+  isFirstPartySentaientOrigin,
+  resolveFirstPartyAppConfig,
+} from './sentaientAppPresets';
+
+export {
+  FIRST_PARTY_SENTAIENT_ORIGINS,
+  SENTAIENT_APP_EMBED_PRESETS,
+  detectAppIdFromPathname,
+  generateSentaientAppSnippet,
+  getSentaientAppEmbedPreset,
+  isFirstPartySentaientOrigin,
+  resolveFirstPartyAppConfig,
+};
 
 export const MAYA_SITE_CONFIG_STORAGE_KEY = 'sentaient_maya_site_config_v1';
 export const MAYA_SITE_CONFIG_EVENT = 'sentaient-maya-site-config-change';
@@ -402,11 +421,22 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
           }
         : entry
     );
+  const safeQuickPrompts = Array.isArray(raw.quickPrompts)
+    ? raw.quickPrompts
+        .map((q) => sanitizePromptInput(String(q || ''), 140))
+        .filter(Boolean)
+        .slice(0, 5)
+    : Array.isArray(base.quickPrompts)
+    ? base.quickPrompts
+    : [];
+  const safeAppId = raw.appId ? sanitizePromptInput(String(raw.appId), 40).toLowerCase() : base.appId || 'sentaient';
 
   return {
     ...base,
     ...raw,
+    appId: safeAppId,
     isExternalClient: external,
+    isFirstPartyApp: !external && Boolean(raw.isFirstPartyApp || !raw.isExternalClient),
     siteName: sanitizePromptInput(raw.siteName || base.siteName, 80) || base.siteName,
     avatarUrl: safeAvatarUrl,
     framing: resolvedFraming,
@@ -421,6 +451,9 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     calendlyUrl: safeCalendly,
     allowedOrigins: resolvedAllowedOrigins,
     knowledgeBase: safeKb,
+    quickPrompts: safeQuickPrompts,
+    gpuFriendlyDefault: Boolean(raw.gpuFriendlyDefault ?? base.gpuFriendlyDefault),
+    audioDucking: Boolean(raw.audioDucking ?? base.audioDucking),
     features: resolvedFeatures,
   };
 }
@@ -479,6 +512,7 @@ export function resetSentaientSiteConfig() {
 export function encodeEmbedConfig(config) {
   const resolved = resolveWidgetConfig(config, { isExternalClient: config?.isExternalClient ?? true });
   const wire = {
+    appId: resolved.appId,
     siteId: resolved.siteId,
     siteName: resolved.siteName,
     specializedRole: resolved.specializedRole,
@@ -493,6 +527,9 @@ export function encodeEmbedConfig(config) {
     delay: Number(resolved.proactiveGreetingDelaySeconds) || 4,
     calendly: resolved.calendlyUrl || '',
     allowedOrigins: resolved.allowedOrigins || [],
+    quickPrompts: resolved.quickPrompts || [],
+    gpuFriendlyDefault: Boolean(resolved.gpuFriendlyDefault),
+    audioDucking: Boolean(resolved.audioDucking),
     features: resolved.features,
     isExternalClient: resolved.isExternalClient,
     knowledgeBase: Array.isArray(resolved.knowledgeBase) ? resolved.knowledgeBase.slice(0, 12) : [],

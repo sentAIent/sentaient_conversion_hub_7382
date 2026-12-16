@@ -1,16 +1,189 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Sparkles, ScrollControls, Scroll, useScroll } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
-import { RotateCw, RotateCcw } from 'lucide-react';
 import { CameraController, TimelineManager } from '../TimelineManager';
 import { useWaypointControls } from '../navigation/WaypointNavigator';
 import { WORLDS_DATA } from './MiniWorldsHub';
 import analytics from '../../../services/ComprehensiveAnalytics';
 import { useAutoTour } from '../navigation/useAutoTour';
-import { loadUserPreferences, saveUserPreferences, USER_PREFS_EVENT } from '../../../services/userPreferences';
+
+const WORLD_BRAND_LOGO_RE = /(sentaient_logo_final|cloveh2o_logo|mindwave-ring-logo|mindwave-lotus-clean|icebreaker_logo|interstellar_logo_final|elevate_logo_final|fantasyquant_wizard_bright|sphinx_logo_final|maya_logo_final|legal_eagle_logo|lightspeed_logo_gold|liquid_logo_gold|contango_quant_logo_new|pyramid_logo_final|matrix_logo_bright|autopilot_logo)\.png/i;
+
+const _wlVC = new THREE.Vector3();
+const _wlVR = new THREE.Vector3();
+const _wlVB = new THREE.Vector3();
+
+function isObjectChainVisible(obj) {
+  let cur = obj;
+  while (cur) {
+    if (cur.visible === false) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
+ * Ensures returning to a visible tab immediately invalidates R3F after frameloop='never'.
+ */
+const TabVisibilityBridge = ({ isTabVisible }) => {
+  const { invalidate } = useThree();
+  useEffect(() => {
+    if (isTabVisible) {
+      invalidate();
+    }
+  }, [isTabVisible, invalidate]);
+  return null;
+};
+
+/**
+ * Projects mounted 3D world brand logos to screen-space affine transforms for GlobalPageTint cutouts.
+ */
+const WorldLogoMaskTracker = () => {
+  const { scene, camera, gl, size } = useThree();
+  const canvasRectRef = useRef({
+    left: 0,
+    top: 0,
+    width: size.width || 1280,
+    height: size.height || 900,
+  });
+  const cachedMeshesRef = useRef([]);
+  const lastScanMsRef = useRef(-10000);
+
+  useEffect(() => {
+    const syncRect = () => {
+      if (gl?.domElement) {
+        const r = gl.domElement.getBoundingClientRect();
+        canvasRectRef.current = {
+          left: r.left,
+          top: r.top,
+          width: r.width || size.width || window.innerWidth || 1280,
+          height: r.height || size.height || window.innerHeight || 900,
+        };
+      } else {
+        canvasRectRef.current = {
+          left: 0,
+          top: 0,
+          width: size.width || 1280,
+          height: size.height || 900,
+        };
+      }
+    };
+    const onVis = () => {
+      if (!document.hidden) syncRect();
+    };
+    syncRect();
+    window.addEventListener('resize', syncRect);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('resize', syncRect);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [gl, size.width, size.height]);
+
+  useFrame(() => {
+    if (typeof window === 'undefined') return;
+    const tintState = window.__sentaientTintState;
+    if (!tintState?.active) return;
+    const store = tintState.worldLogoMasks;
+    if (!store) return;
+
+    if (window.__sentaientRingMask?.visible) {
+      store.count = 0;
+      return;
+    }
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (cachedMeshesRef.current.length === 0 || nowMs - lastScanMsRef.current >= 350) {
+      lastScanMsRef.current = nowMs;
+      const found = [];
+      scene.traverse((obj) => {
+        if (!obj || !obj.isMesh || obj.geometry?.type !== 'PlaneGeometry') return;
+        const img = obj.material?.map?.image;
+        const rawSrc = img?.currentSrc || img?.src || '';
+        if (!rawSrc || !WORLD_BRAND_LOGO_RE.test(rawSrc)) return;
+        let pathname = rawSrc;
+        try {
+          pathname = new URL(rawSrc, window.location.origin).pathname;
+        } catch {
+          // keep rawSrc
+        }
+        found.push({
+          mesh: obj,
+          logoUrl: pathname,
+          bold: /sentaient_logo_final/i.test(pathname),
+        });
+      });
+      cachedMeshesRef.current = found;
+    }
+
+    const rect = canvasRectRef.current;
+    const items = store.items || (store.items = []);
+    const list = cachedMeshesRef.current;
+    let outIdx = 0;
+
+    for (let i = 0; i < list.length; i += 1) {
+      const { mesh, logoUrl, bold } = list[i];
+      if (!mesh || !mesh.parent || !isObjectChainVisible(mesh)) continue;
+
+      mesh.updateWorldMatrix(true, false);
+      const mat = mesh.matrixWorld;
+      const pw = mesh.geometry?.parameters?.width ?? 1;
+      const ph = mesh.geometry?.parameters?.height ?? 1;
+
+      _wlVC.set(0, 0, 0).applyMatrix4(mat).project(camera);
+      if (_wlVC.z < -1 || _wlVC.z > 1) continue;
+
+      const cx = rect.left + (_wlVC.x + 1) * 0.5 * rect.width;
+      const cy = rect.top + (1 - _wlVC.y) * 0.5 * rect.height;
+      if (
+        !Number.isFinite(cx) ||
+        !Number.isFinite(cy) ||
+        cx < -rect.width ||
+        cx > rect.width * 2 ||
+        cy < -rect.height ||
+        cy > rect.height * 2
+      ) {
+        continue;
+      }
+
+      _wlVR.set(pw * 0.5, 0, 0).applyMatrix4(mat).project(camera);
+      _wlVB.set(0, -ph * 0.5, 0).applyMatrix4(mat).project(camera);
+
+      const rx = rect.left + (_wlVR.x + 1) * 0.5 * rect.width;
+      const ry = rect.top + (1 - _wlVR.y) * 0.5 * rect.height;
+      const bx = rect.left + (_wlVB.x + 1) * 0.5 * rect.width;
+      const by = rect.top + (1 - _wlVB.y) * 0.5 * rect.height;
+
+      const a = (rx - cx) * 2;
+      const b = (ry - cy) * 2;
+      const c = (bx - cx) * 2;
+      const d = (by - cy) * 2;
+      if (Math.hypot(a, b) < 1 || Math.hypot(c, d) < 1 || !Number.isFinite(a) || !Number.isFinite(d)) {
+        continue;
+      }
+
+      const slot =
+        items[outIdx] ||
+        (items[outIdx] = { a: 0, b: 0, c: 0, d: 0, cx: 0, cy: 0, logoUrl: '', bold: false });
+      slot.a = a;
+      slot.b = b;
+      slot.c = c;
+      slot.d = d;
+      slot.cx = cx;
+      slot.cy = cy;
+      slot.logoUrl = logoUrl;
+      slot.bold = bold;
+      outIdx += 1;
+    }
+
+    store.count = outIdx;
+  });
+
+  return null;
+};
 
 const isLightHexColor = (hex) => {
   const clean = String(hex || '').replace('#', '');
@@ -151,7 +324,6 @@ const HTMLStations = () => {
   const scroll = useScroll();
   const tour = useAutoTour();
   const [isCardCollapsed, setIsCardCollapsed] = useState(false);
-  const [ringDir, setRingDir] = useState(() => loadUserPreferences().ringRotationDirection || 'cw');
   const backRef = useRef();
   const overlayRef = useRef();
   const cardRef = useRef();
@@ -185,26 +357,6 @@ const HTMLStations = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  useEffect(() => {
-    const syncRingDir = (nextPrefs) => {
-      const prefs = nextPrefs || loadUserPreferences();
-      setRingDir(prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw');
-    };
-    const onPrefsChanged = (ev) => syncRingDir(ev?.detail);
-    const onStorage = () => syncRingDir();
-    window.addEventListener(USER_PREFS_EVENT, onPrefsChanged);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(USER_PREFS_EVENT, onPrefsChanged);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
-  const handleRingDirChange = (nextDir) => {
-    setRingDir(nextDir);
-    saveUserPreferences({ ringRotationDirection: nextDir });
-  };
 
   useFrame(() => {
     const progress = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : scroll.offset;
@@ -464,12 +616,20 @@ const HTMLStations = () => {
                     }
                   }
                 }
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new Event('sentaient:exempt-sync'));
+                }
             }
         } else {
             // We are between worlds or in the hub
             overlayRef.current.style.opacity = '0';
             overlayRef.current.style.pointerEvents = 'none';
-            activeWorldRef.current = null;
+            if (activeWorldRef.current !== null) {
+              activeWorldRef.current = null;
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('sentaient:exempt-sync'));
+              }
+            }
         }
     }
   });
@@ -538,6 +698,7 @@ const HTMLStations = () => {
                 ref={logoImgRef} 
                 src="" 
                 alt="Logo" 
+                data-tint-exempt="world-card-logo"
                 style={{ 
                   height: '24px', 
                   maxWidth: '96px', 
@@ -1136,76 +1297,6 @@ const HTMLStations = () => {
             +
           </button>
         </div>
-
-        <div style={{ width: '1px', height: '18px', background: 'rgba(255, 255, 255, 0.18)' }} />
-
-        {/* Logo Ring Rotation Direction (Clockwise / Counterclockwise) */}
-        <div
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-          role="group"
-          aria-label="Ring of Logos Rotation Direction"
-        >
-          <span
-            className="hidden sm:inline"
-            style={{ fontSize: '9.5px', color: 'rgba(255, 255, 255, 0.6)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, letterSpacing: '0.05em' }}
-          >
-            RING:
-          </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleRingDirChange('ccw');
-            }}
-            aria-label="Rotate logo ring counterclockwise"
-            aria-pressed={ringDir === 'ccw'}
-            title="Counterclockwise rotation"
-            style={{
-              width: '22px',
-              height: '20px',
-              borderRadius: '5px',
-              border: ringDir === 'ccw' ? '1px solid rgba(96, 169, 255, 0.85)' : '1px solid rgba(255,255,255,0.12)',
-              background: ringDir === 'ccw' ? 'rgba(96, 169, 255, 0.28)' : 'rgba(255,255,255,0.06)',
-              color: ringDir === 'ccw' ? '#ffffff' : '#94a3b8',
-              boxShadow: ringDir === 'ccw' ? '0 0 10px rgba(96, 169, 255, 0.4)' : 'none',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <RotateCcw className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              handleRingDirChange('cw');
-            }}
-            aria-label="Rotate logo ring clockwise"
-            aria-pressed={ringDir === 'cw'}
-            title="Clockwise rotation"
-            style={{
-              width: '22px',
-              height: '20px',
-              borderRadius: '5px',
-              border: ringDir === 'cw' ? '1px solid rgba(96, 169, 255, 0.85)' : '1px solid rgba(255,255,255,0.12)',
-              background: ringDir === 'cw' ? 'rgba(96, 169, 255, 0.28)' : 'rgba(255,255,255,0.06)',
-              color: ringDir === 'cw' ? '#ffffff' : '#94a3b8',
-              boxShadow: ringDir === 'cw' ? '0 0 10px rgba(96, 169, 255, 0.4)' : 'none',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <RotateCw className="w-3 h-3" />
-          </button>
-        </div>
       </div>
 
     </div>,
@@ -1214,11 +1305,23 @@ const HTMLStations = () => {
 };
 
 const Scene3D = () => {
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVis = () => setIsTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   return (
     <>
     <Canvas 
+      frameloop={isTabVisible ? 'always' : 'never'}
       camera={{ fov: 55, near: 2, far: 25000, position: [0, 0, 100] }}
-      dpr={[1, 2.5]} 
+      dpr={[1, 1.5]} 
       gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
     >
       {/* Background color removed for transparency */}
@@ -1226,11 +1329,13 @@ const Scene3D = () => {
       <ScrollControls pages={50} damping={0.2} distance={1.2}>
         
         {/* The 3D World */}
+        <TabVisibilityBridge isTabVisible={isTabVisible} />
         <React.Suspense fallback={null}>
           <CameraController />
           <TimelineManager />
         </React.Suspense>
-        <Sparkles count={1000} scale={200} size={4} speed={0.8} opacity={0.5} color="#00ff44" />
+        <WorldLogoMaskTracker />
+        <Sparkles count={450} scale={200} size={4} speed={0.8} opacity={0.5} color="#00ff44" />
 
         {/* The HTML UI Layer */}
         <Scroll html style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>

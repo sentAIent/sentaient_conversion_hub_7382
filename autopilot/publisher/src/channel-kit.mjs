@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { buildTrackingUrl } from './utm.mjs';
+import { buildMayaHandoffUrl, buildTrackingUrl } from './utm.mjs';
 
 export function formatSrtTimestamp(seconds) {
   const safe = Math.max(0, Number(seconds) || 0);
@@ -78,7 +78,7 @@ export function generateAbHookVariants(brand, copy) {
  * blog iframe, website concierge snippet, Reddit Markdown, SMS copy, and
  * Icebreaker native clip payload).
  */
-export function buildOmnichannelExportKit({ brand, avatar, format, copy, media, subtitles, outDir }) {
+export function buildOmnichannelExportKit({ brand, avatar, format, copy, media, subtitles, lang = 'en', outDir }) {
   const emailUrl = buildTrackingUrl(brand.webUrl, { platform: 'email', brandId: brand.id, angle: format.id });
   const signupUrl = buildTrackingUrl(brand.signupUrl || 'https://sentaient.com/register', {
     platform: 'email',
@@ -87,6 +87,14 @@ export function buildOmnichannelExportKit({ brand, avatar, format, copy, media, 
   });
   const embedUrl = buildTrackingUrl(brand.webUrl, { platform: 'embed', brandId: brand.id, angle: format.id });
   const smsUrl = buildTrackingUrl(brand.webUrl, { platform: 'sms', brandId: brand.id, angle: format.id });
+  const mayaHandoffUrl = copy.mayaHandoffUrl || buildMayaHandoffUrl({
+    brand,
+    avatar,
+    hook: copy.hook,
+    platform: 'omnichannel',
+    angle: format.id,
+    lang,
+  });
 
   const srtContent = exportSubtitlesToSrt(subtitles);
   const srtPath = path.join(outDir, `${brand.id}_subtitles.srt`);
@@ -127,10 +135,12 @@ export function buildOmnichannelExportKit({ brand, avatar, format, copy, media, 
     formatId: format.id,
     avatarName: avatarLabel,
     avatarRole: avatar?.roleTitle || 'AI Presenter',
+    lang,
     title: copy.hook,
     script: copy.voiceoverScript,
     ctaUrl: buildTrackingUrl(brand.webUrl, { platform: 'icebreaker', brandId: brand.id, angle: format.id }),
     signupUrl: buildTrackingUrl(brand.signupUrl, { platform: 'icebreaker', brandId: brand.id, angle: format.id }),
+    mayaHandoffUrl,
     durationSec: media?.durationSec || 15,
   };
 
@@ -139,6 +149,9 @@ export function buildOmnichannelExportKit({ brand, avatar, format, copy, media, 
     formatId: format.id,
     avatarId: avatar?.id || null,
     avatarName: avatarLabel,
+    lang,
+    mayaHandoffUrl,
+    webAppHandoffUrl: copy.webAppHandoffUrl || brand.webUrl,
     srtPath,
     emailSubject,
     emailHtml,

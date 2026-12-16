@@ -630,6 +630,9 @@ function buildLocalArtifacts(req: AdminIntegrationRequest): AdminIntegrationArti
 }
 
 export async function fetchServerIntegrationStatus(): Promise<Record<string, boolean>> {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/maya')) {
+    return {};
+  }
   const endpoints = ['/api/admin/integrations', '/maya/api/admin/integrations'];
   for (const url of endpoints) {
     try {

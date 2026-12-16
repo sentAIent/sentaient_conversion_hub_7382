@@ -1,73 +1,164 @@
 /**
  * Netlify Serverless Function: Daily Analytics Digest
- * Sends or schedules the daily analytics report to bleonard@sentaient.com
+ * Authenticated & admin-restricted report dispatcher for sentAIent.com.
  */
 
 const https = require('https');
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  verifyBearerAuth,
+} = require('./_security');
 
-exports.handler = async (event, context) => {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-    'Content-Type': 'application/json'
-  };
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-  if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers, body: '' };
-  }
+function isAllowedDigestRecipient(recipient) {
+  const clean = String(recipient || '').trim().toLowerCase();
+  if (!EMAIL_REGEX.test(clean)) return false;
+  if (clean.endsWith('@sentaient.com') || clean.endsWith('@sentaient.ai')) return true;
+  const configuredDefault = (process.env.ANALYTICS_RECIPIENT || '').trim().toLowerCase();
+  if (configuredDefault && clean === configuredDefault) return true;
+  const extraAllowed = String(process.env.DIGEST_ALLOWED_RECIPIENTS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return extraAllowed.includes(clean);
+}
 
-  try {
-    let body = {};
-    if (event.body) {
-      try {
-        body = JSON.parse(event.body);
-      } catch (e) {
-        body = {};
-      }
-    }
-
-    const recipient = body.recipient || process.env.ANALYTICS_RECIPIENT || 'bleonard@sentaient.com';
-    const subject = body.subject || `sentAIent Daily Analytics Digest — ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
-    const html = body.html || `<p>Daily Analytics Digest for ${recipient}</p>`;
-
-    console.log(`[Daily Analytics Digest] Preparing digest delivery for ${recipient}`);
-
-    // If RESEND_API_KEY is configured in Netlify env
-    if (process.env.RESEND_API_KEY) {
-      const resendData = JSON.stringify({
-        from: 'sentAIent Telemetry <analytics@sentaient.com>',
-        to: [recipient],
-        subject: subject,
-        html: html
-      });
-
-      const options = {
-        hostname: 'api.resend.com',
+function sendJsonHttps(hostname, path, headers, payload) {
+  const serialized = JSON.stringify(payload);
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname,
         port: 443,
-        path: '/emails',
+        path,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Length': Buffer.byteLength(resendData)
-        }
-      };
-
-      await new Promise((resolve, reject) => {
-        const req = https.request(options, (res) => {
-          let resBody = '';
-          res.on('data', chunk => resBody += chunk);
-          res.on('end', () => {
-            console.log('[Resend Delivery Response]', resBody);
-            resolve(resBody);
-          });
+          'Content-Length': Buffer.byteLength(serialized),
+          ...headers,
+        },
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (chunk) => {
+          body += chunk;
         });
-        req.on('error', reject);
-        req.write(resendData);
-        req.end();
-      });
+        res.on('end', () => {
+          resolve({ statusCode: res.statusCode || 0, body });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.setTimeout(10_000, () => req.destroy(new Error('Upstream mail request timed out')));
+    req.write(serialized);
+    req.end();
+  });
+}
 
+exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+
+  if (event.httpMethod !== 'POST') {
+    return {
+      statusCode: 405,
+      headers,
+      body: JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST.' }),
+    };
+  }
+
+  const rl = checkRateLimit(`daily-digest:${getClientIp(event)}`, 5, 300_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ success: false, error: 'Too many digest requests. Try again later.' }),
+    };
+  }
+
+  const auth = await verifyBearerAuth(event);
+  if (!auth.authenticated || !auth.uid) {
+    return {
+      statusCode: 401,
+      headers,
+      body: JSON.stringify({ success: false, error: 'Admin Bearer authentication is required.' }),
+    };
+  }
+  if (!auth.isAdmin) {
+    return {
+      statusCode: 403,
+      headers,
+      body: JSON.stringify({ success: false, error: 'Forbidden: @sentaient.com Admin role required.' }),
+    };
+  }
+
+  const parsed = parseJsonBody(event, 256_000);
+  if (!parsed.ok) {
+    return {
+      statusCode: parsed.statusCode,
+      headers,
+      body: JSON.stringify({ success: false, error: parsed.error }),
+    };
+  }
+
+  try {
+    const body = parsed.data;
+    const recipient = String(
+      body.recipient || process.env.ANALYTICS_RECIPIENT || 'bleonard@sentaient.com'
+    ).trim();
+
+    if (!isAllowedDigestRecipient(recipient)) {
+      return {
+        statusCode: 400,
+        headers,
+        body: JSON.stringify({
+          success: false,
+          error: 'Digest recipient must be an authorized @sentaient.com / @sentaient.ai address.',
+        }),
+      };
+    }
+
+    const subject = String(
+      body.subject ||
+        `sentAIent Daily Analytics Digest — ${new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })}`
+    ).slice(0, 180);
+    const html = typeof body.html === 'string' && body.html.trim()
+      ? body.html.slice(0, 200_000)
+      : `<p>Daily Analytics Digest for ${recipient}</p>`;
+
+    if (process.env.RESEND_API_KEY) {
+      const res = await sendJsonHttps(
+        'api.resend.com',
+        '/emails',
+        { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+        {
+          from: process.env.ANALYTICS_FROM_EMAIL || 'sentAIent Telemetry <analytics@sentaient.com>',
+          to: [recipient],
+          subject,
+          html,
+        }
+      );
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        return {
+          statusCode: 502,
+          headers,
+          body: JSON.stringify({
+            success: false,
+            error: `Resend rejected digest delivery (HTTP ${res.statusCode}).`,
+          }),
+        };
+      }
       return {
         statusCode: 200,
         headers,
@@ -75,43 +166,33 @@ exports.handler = async (event, context) => {
           success: true,
           deliveredVia: 'Resend',
           recipient,
-          deliveredAt: new Date().toISOString()
-        })
+          deliveredAt: new Date().toISOString(),
+        }),
       };
     }
 
-    // If SENDGRID_API_KEY is configured
     if (process.env.SENDGRID_API_KEY) {
-      const sgData = JSON.stringify({
-        personalizations: [{ to: [{ email: recipient }] }],
-        from: { email: 'analytics@sentaient.com', name: 'sentAIent Telemetry' },
-        subject: subject,
-        content: [{ type: 'text/html', value: html }]
-      });
-
-      const options = {
-        hostname: 'api.sendgrid.com',
-        port: 443,
-        path: '/v3/mail/send',
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.SENDGRID_API_KEY}`,
-          'Content-Length': Buffer.byteLength(sgData)
+      const sgRes = await sendJsonHttps(
+        'api.sendgrid.com',
+        '/v3/mail/send',
+        { Authorization: `Bearer ${process.env.SENDGRID_API_KEY}` },
+        {
+          personalizations: [{ to: [{ email: recipient }] }],
+          from: { email: 'analytics@sentaient.com', name: 'sentAIent Telemetry' },
+          subject,
+          content: [{ type: 'text/html', value: html }],
         }
-      };
-
-      await new Promise((resolve, reject) => {
-        const req = https.request(options, (res) => {
-          let resBody = '';
-          res.on('data', chunk => resBody += chunk);
-          res.on('end', () => resolve(resBody));
-        });
-        req.on('error', reject);
-        req.write(sgData);
-        req.end();
-      });
-
+      );
+      if (sgRes.statusCode < 200 || sgRes.statusCode >= 300) {
+        return {
+          statusCode: 502,
+          headers,
+          body: JSON.stringify({
+            success: false,
+            error: `SendGrid rejected digest delivery (HTTP ${sgRes.statusCode}).`,
+          }),
+        };
+      }
       return {
         statusCode: 200,
         headers,
@@ -119,29 +200,25 @@ exports.handler = async (event, context) => {
           success: true,
           deliveredVia: 'SendGrid',
           recipient,
-          deliveredAt: new Date().toISOString()
-        })
+          deliveredAt: new Date().toISOString(),
+        }),
       };
     }
 
-    // Default: Email report compiled and ready for dispatch
-    console.log(`[Daily Analytics Digest] Digest compiled successfully for ${recipient} (Waiting for provider API key)`);
     return {
-      statusCode: 200,
+      statusCode: 503,
       headers,
       body: JSON.stringify({
-        success: true,
-        recipient,
-        compiledAt: new Date().toISOString(),
-        message: `Daily report compiled and queued for ${recipient}. To send live emails, set RESEND_API_KEY or SENDGRID_API_KEY in your Netlify site settings.`
-      })
+        success: false,
+        error: 'Email delivery provider is not configured (set RESEND_API_KEY or SENDGRID_API_KEY).',
+      }),
     };
   } catch (err) {
     console.error('[Daily Analytics Digest Error]', err);
     return {
       statusCode: 500,
       headers,
-      body: JSON.stringify({ error: err.message })
+      body: JSON.stringify({ success: false, error: 'Failed to dispatch analytics digest.' }),
     };
   }
 };

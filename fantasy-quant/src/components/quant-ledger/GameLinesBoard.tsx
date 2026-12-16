@@ -3,6 +3,13 @@
 import React, { useState } from 'react';
 import { Calendar, CloudRain, ShieldAlert, ShieldCheck, Sparkles, Shield, TrendingUp, Zap } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
+import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import {
+  type LiveComparisonPrefsApi,
+  useLiveComparisonPreferences,
+} from '@/hooks/useLiveComparisonPreferences';
+import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
+import { PACE_BADGE_STYLES } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import type {
   FormulatedBetPrediction,
   WeekGameSchedule,
@@ -14,6 +21,10 @@ interface GameLinesBoardProps {
   schedule: WeekGameSchedule[];
   bets: FormulatedBetPrediction[];
   gameVerifications?: QuintupleCheckGameReport[];
+  livePayload?: LiveModelComparisonPayload | null;
+  prefs?: LiveComparisonPrefsApi;
+  syncingLive?: boolean;
+  onSyncLive?: () => void;
   onInspectGameProps: (gameId: string) => void;
   onExplainPrediction?: (targetId: string, targetType: PredictionTargetType) => void;
   onInspectVerification?: (gameId: string) => void;
@@ -42,11 +53,26 @@ export function GameLinesBoard({
   schedule,
   bets,
   gameVerifications,
+  livePayload,
+  prefs,
+  syncingLive,
+  onSyncLive,
   onInspectGameProps,
   onExplainPrediction,
   onInspectVerification,
 }: GameLinesBoardProps) {
+  const fallbackPrefs = useLiveComparisonPreferences();
+  const activePrefs = prefs || fallbackPrefs;
   const [slotFilter, setSlotFilter] = useState<'ALL' | WeekGameSchedule['slot']>('ALL');
+
+  const showLiveColumns = activePrefs.viewMode !== 'model_only';
+  const showCol = (id: string) => {
+    if (!activePrefs.isColumnVisible('game_bets', id)) return false;
+    if (!showLiveColumns && (id.startsWith('live_') || id.startsWith('delta_'))) {
+      return false;
+    }
+    return true;
+  };
 
   const visibleGames =
     slotFilter === 'ALL' ? schedule : schedule.filter((g) => g.slot === slotFilter);
@@ -79,6 +105,18 @@ export function GameLinesBoard({
         </div>
       </div>
 
+      <LiveComparisonToolbar
+        domain="game_bets"
+        prefs={activePrefs}
+        syncedAtIso={livePayload?.syncedAtIso}
+        liveSourceSummary={livePayload?.liveSourceSummary}
+        liveGamesCount={livePayload?.summaryStats.liveGamesCount ?? 0}
+        finalGamesCount={livePayload?.summaryStats.finalGamesCount ?? 1}
+        syncing={syncingLive}
+        onSyncNow={onSyncLive}
+        compact
+      />
+
       {/* Games Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {visibleGames.map((game) => {
@@ -90,6 +128,7 @@ export function GameLinesBoard({
           ).length;
           const slotMeta = SLOT_LABELS[game.slot];
           const verifyReport = gameVerifications?.find((v) => v.gameId === game.gameId);
+          const liveGame = livePayload?.gamesById?.[game.gameId];
 
           return (
             <div
@@ -141,18 +180,40 @@ export function GameLinesBoard({
                       FINAL: {game.awayTeam} {game.actualAwayScore} - {game.homeTeam} {game.actualHomeScore}
                     </div>
                   )}
+                  {showCol('live_score_clock') && liveGame && liveGame.clockState !== 'PRE_GAME' && game.status !== 'FINAL' && (
+                    <div className="mt-1 inline-block px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-mono font-bold">
+                      LIVE ({liveGame.clockLabel}): {game.awayTeam} {liveGame.liveAwayScore} - {game.homeTeam} {liveGame.liveHomeScore}
+                    </div>
+                  )}
                 </div>
 
                 <div className="text-center font-mono border-x border-slate-800 px-2">
                   <div className="text-[10px] text-slate-500 uppercase">Vegas vs Model Line</div>
-                  <div className="text-xs text-slate-300 mt-0.5">
-                    {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} →{' '}
-                    <span className="text-cyan-300 font-bold">{fmtSpread(game.modelFairSpreadHome)}</span>
-                  </div>
-                  <div className="text-xs text-slate-300">
-                    O/U {game.vegasTotal} →{' '}
-                    <span className="text-purple-300 font-bold">{game.modelFairTotal}</span>
-                  </div>
+                  {showCol('vegas_line') && showCol('model_projection') ? (
+                    <>
+                      <div className="text-xs text-slate-300 mt-0.5">
+                        {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} →{' '}
+                        <span className="text-cyan-300 font-bold">{fmtSpread(game.modelFairSpreadHome)}</span>
+                      </div>
+                      <div className="text-xs text-slate-300">
+                        O/U {game.vegasTotal} →{' '}
+                        <span className="text-purple-300 font-bold">{game.modelFairTotal}</span>
+                      </div>
+                    </>
+                  ) : showCol('model_projection') ? (
+                    <div className="text-xs text-cyan-300 font-bold mt-0.5">
+                      {game.homeTeam} {fmtSpread(game.modelFairSpreadHome)} · O/U {game.modelFairTotal}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-300 mt-0.5">
+                      {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} · O/U {game.vegasTotal}
+                    </div>
+                  )}
+                  {showCol('live_pace') && liveGame && liveGame.clockState !== 'PRE_GAME' && (
+                    <div className="text-[10px] text-purple-300 mt-0.5">
+                      Pace Total: {liveGame.paceCombinedTotal} ({liveGame.awayTeam} {liveGame.paceAwayScore} - {liveGame.homeTeam} {liveGame.paceHomeScore})
+                    </div>
+                  )}
                 </div>
 
                 <div className="text-right font-mono">
@@ -176,28 +237,59 @@ export function GameLinesBoard({
                       : bet.market === 'Game Total'
                         ? 'GAME_TOTAL'
                         : 'GAME_MONEYLINE';
+                  const betComp = livePayload?.gameBetComparisons?.[bet.betId];
                   return (
                     <div
                       key={bet.betId}
                       className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1.5 flex flex-col justify-between"
                     >
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-[10px] font-mono text-slate-400 uppercase">{bet.market}</span>
-                          <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${TIER_STYLES[bet.confidenceTier]}`}>
-                            {bet.confidenceTier}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            {showCol('live_cover_status') && betComp && betComp.liveStatus !== 'PRE_GAME' && (
+                              <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${PACE_BADGE_STYLES[betComp.liveStatus]}`}>
+                                {betComp.liveStatus}
+                              </span>
+                            )}
+                            <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${TIER_STYLES[bet.confidenceTier]}`}>
+                              {bet.confidenceTier}
+                            </span>
+                          </div>
                         </div>
                         <div className="flex items-baseline justify-between font-mono">
                           <span className="text-xs font-bold text-white">{bet.pick}</span>
-                          <span className={`text-xs font-black ${bet.edgePct > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                            {bet.edgePct > 0 ? '+' : ''}{bet.edgePct}% EV
-                          </span>
+                          {showCol('edge_kelly') && (
+                            <span className={`text-xs font-black ${bet.edgePct > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                              {bet.edgePct > 0 ? '+' : ''}{bet.edgePct}% EV
+                            </span>
+                          )}
                         </div>
                         <div className="flex justify-between text-[10px] font-mono text-slate-400">
                           <span>Prob {(bet.modelProb * 100).toFixed(1)}% vs {(bet.impliedProb * 100).toFixed(1)}%</span>
-                          <span className="text-cyan-300 font-bold">{bet.kellyUnits.toFixed(2)}u</span>
+                          {showCol('edge_kelly') && (
+                            <span className="text-cyan-300 font-bold">{bet.kellyUnits.toFixed(2)}u</span>
+                          )}
                         </div>
+                        {betComp && betComp.clockState !== 'PRE_GAME' && (showCol('live_margin_total') || showCol('delta_vs_model') || showCol('delta_vs_line')) && (
+                          <div className="flex flex-wrap justify-between gap-1 border-t border-slate-800/80 pt-1 text-[10px] font-mono">
+                            {showCol('live_margin_total') && (
+                              <span className="text-emerald-300">
+                                Live {betComp.liveActual} (Pace {betComp.livePace})
+                              </span>
+                            )}
+                            {showCol('delta_vs_model') && (
+                              <span className={betComp.deltaVsModel >= 0 ? 'text-cyan-300' : 'text-rose-300'}>
+                                ΔMod {betComp.deltaVsModel >= 0 ? '+' : ''}{betComp.deltaVsModel}
+                              </span>
+                            )}
+                            {showCol('delta_vs_line') && (
+                              <span className={betComp.deltaVsLine >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                                ΔLine {betComp.deltaVsLine >= 0 ? '+' : ''}{betComp.deltaVsLine}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       {onExplainPrediction && (
                         <button

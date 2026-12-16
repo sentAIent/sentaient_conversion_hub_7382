@@ -751,3 +751,185 @@ test('E2E Flow 18: Real 15-Game Week 14 Slate & Dual-Window Pre-Kickoff Refresh 
     'Week 14 slate engine must reflect live-verified 15-game schedule (MIN @ NE TNF tonight) without bye teams ARI/DAL'
   );
 });
+
+test('E2E Flow 19: Admin-Only V1 vs. V2 Reanalysis Comparison & Running Takeaways Ledger (Strict Non-Admin Isolation)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'supabase/migrations/20261212000001_admin_analysis_comparison_and_takeaways.sql',
+    'supabase/migrations/20261212000002_takeaways_search_taxonomy_and_roi_impact.sql',
+    'src/lib/quant/adminComparisonLedgerEngine.ts',
+    'src/app/api/admin/analysis-ledger/route.ts',
+    'src/components/admin/AdminAnalysisLedgerConsole.tsx',
+    'src/app/admin/analysis-ledger/page.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing admin ledger artifact: ${rel}`);
+  }
+
+  const sqlTxt = fs.readFileSync(
+    path.join(rootDir, 'supabase/migrations/20261212000001_admin_analysis_comparison_and_takeaways.sql'),
+    'utf8'
+  );
+  const ftsSqlTxt = fs.readFileSync(
+    path.join(rootDir, 'supabase/migrations/20261212000002_takeaways_search_taxonomy_and_roi_impact.sql'),
+    'utf8'
+  );
+  assert.ok(
+    sqlTxt.includes('quant_analysis_snapshots') &&
+      sqlTxt.includes('quant_running_takeaways_ledger') &&
+      sqlTxt.includes('ENABLE ROW LEVEL SECURITY') &&
+      !/CREATE POLICY.*TO\s+(anon|authenticated|public)/i.test(sqlTxt),
+    'Admin ledger tables must enable RLS with zero public/client access policies'
+  );
+  assert.ok(
+    ftsSqlTxt.includes('TSVECTOR GENERATED ALWAYS AS') &&
+      ftsSqlTxt.includes('USING GIN (search_vector)') &&
+      ftsSqlTxt.includes('predictability_delta') &&
+      ftsSqlTxt.includes('profitability_delta'),
+    'Takeaways search migration must define weighted FTS tsvector, GIN indexes, and ROI/predictability columns'
+  );
+
+  const apiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/admin/analysis-ledger/route.ts'), 'utf8');
+  assert.ok(
+    apiTxt.includes('requireAdminSession') && apiTxt.includes('searchRunningTakeaways'),
+    '/api/admin/analysis-ledger must enforce requireAdminSession and support searchRunningTakeaways'
+  );
+
+  const pageTxt = fs.readFileSync(path.join(rootDir, 'src/app/admin/analysis-ledger/page.tsx'), 'utf8');
+  assert.ok(
+    pageTxt.includes('ADMIN_EMAILS') && pageTxt.includes('Access Denied'),
+    '/admin/analysis-ledger page must gate access strictly to admins'
+  );
+
+  const publicApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/route.ts'), 'utf8');
+  assert.ok(
+    !publicApiTxt.includes('adminComparisonState') && !publicApiTxt.includes('runningTakeaways'),
+    '/api/quant-ledger public API must NOT leak adminComparisonState or runningTakeaways'
+  );
+
+  const navTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CategorizedMegaNavbar.tsx'), 'utf8');
+  const cmdTxt = fs.readFileSync(path.join(rootDir, 'src/components/navigation/CommandPalette.tsx'), 'utf8');
+  const sitemapTxt = fs.readFileSync(path.join(rootDir, 'src/app/sitemap.ts'), 'utf8');
+  const adminHomeTxt = fs.readFileSync(path.join(rootDir, 'src/app/admin/page.tsx'), 'utf8');
+  assert.ok(!navTxt.includes('/admin/analysis-ledger'), 'CategorizedMegaNavbar must NOT expose /admin/analysis-ledger');
+  assert.ok(!cmdTxt.includes('/admin/analysis-ledger'), 'CommandPalette must NOT expose /admin/analysis-ledger');
+  assert.ok(!sitemapTxt.includes('/admin/analysis-ledger'), 'sitemap.ts must NOT list /admin/analysis-ledger');
+  assert.ok(adminHomeTxt.includes('/admin/analysis-ledger'), '/admin dashboard must link to /admin/analysis-ledger');
+});
+
+test('E2E Flow 20: Zero-Error Roster Guard & Autonomous User Discrepancy Resolution + Follow-Up', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'supabase/migrations/20261212000003_autonomous_discrepancy_resolution.sql',
+    'src/lib/quant/discrepancyResolutionEngine.ts',
+    'src/app/api/feedback/discrepancy/route.ts',
+    'src/components/feedback/DiscrepancyFeedbackWidget.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing discrepancy resolution artifact: ${rel}`);
+  }
+
+  const sqlTxt = fs.readFileSync(
+    path.join(rootDir, 'supabase/migrations/20261212000003_autonomous_discrepancy_resolution.sql'),
+    'utf8'
+  );
+  assert.ok(
+    sqlTxt.includes('quant_discrepancy_reports') &&
+      sqlTxt.includes('quant_user_notifications') &&
+      sqlTxt.includes('ENABLE ROW LEVEL SECURITY'),
+    'Discrepancy migration must define report & notification tables with RLS'
+  );
+
+  const verifyTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/preGameVerificationEngine.ts'),
+    'utf8'
+  );
+  assert.ok(
+    verifyTxt.includes("rb1: 'Woody Marks'") &&
+      !verifyTxt.includes("rb1: 'Joe Mixon'") &&
+      verifyTxt.includes('PRACTICE SQUAD STARTER BLOCKER'),
+    'Pass 1 verification must purge Joe Mixon from HOU and hard-block Practice Squad starters'
+  );
+
+  const apiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/feedback/discrepancy/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    apiTxt.includes('export async function GET') &&
+      apiTxt.includes('export async function POST') &&
+      apiTxt.includes('export async function PATCH') &&
+      apiTxt.includes('requireAdminSession'),
+    '/api/feedback/discrepancy must implement GET/POST/PATCH with admin isolation on admin scope'
+  );
+
+  const layoutTxt = fs.readFileSync(path.join(rootDir, 'src/app/layout.tsx'), 'utf8');
+  const footerTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/navigation/GlobalFooter.tsx'),
+    'utf8'
+  );
+  const panelTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/quant-ledger/PreGameVerificationPanel.tsx'),
+    'utf8'
+  );
+  const adminConsoleTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/admin/AdminAnalysisLedgerConsole.tsx'),
+    'utf8'
+  );
+
+  assert.ok(layoutTxt.includes('DiscrepancyFeedbackWidget'), 'Root layout must mount DiscrepancyFeedbackWidget');
+  assert.ok(footerTxt.includes('fq:open-feedback'), 'GlobalFooter must trigger fq:open-feedback');
+  assert.ok(panelTxt.includes('fq:open-feedback'), 'PreGameVerificationPanel must trigger fq:open-feedback');
+  assert.ok(
+    adminConsoleTxt.includes("id: 'discrepancies'") &&
+      adminConsoleTxt.includes('User Discrepancy & Auto-Resolution Audit'),
+    'AdminAnalysisLedgerConsole must include User Discrepancy & Auto-Resolution Audit tab'
+  );
+});
+
+test('E2E Flow 21: Optional Real-Time Model vs. Live Data View & Column Selector Across All Domains', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/liveModelComparisonEngine.ts',
+    'src/app/api/live/model-comparison/route.ts',
+    'src/hooks/useLiveComparisonPreferences.ts',
+    'src/components/common/LiveComparisonToolbar.tsx',
+    'src/components/quant-ledger/LiveModelComparisonMatrix.tsx',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing live comparison artifact: ${rel}`);
+  }
+
+  const apiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/live/model-comparison/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    apiTxt.includes('buildLiveModelComparisonPayload') &&
+      !apiTxt.includes('adminComparisonState'),
+    '/api/live/model-comparison must serve real-time comparisons without admin-only fields'
+  );
+
+  for (const boardRel of [
+    'src/app/quant-ledger/page.tsx',
+    'src/components/quant-ledger/GameLinesBoard.tsx',
+    'src/components/quant-ledger/PlayerPropsBoard.tsx',
+    'src/components/quant-ledger/FantasyScoringBoard.tsx',
+    'src/app/football-analytics/page.tsx',
+  ]) {
+    const txt = fs.readFileSync(path.join(rootDir, boardRel), 'utf8');
+    assert.ok(
+      txt.includes('LiveComparisonToolbar') || txt.includes('LiveModelComparisonMatrix'),
+      `${boardRel} must wire LiveComparisonToolbar or LiveModelComparisonMatrix`
+    );
+  }
+});

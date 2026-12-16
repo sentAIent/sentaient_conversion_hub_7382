@@ -24,7 +24,13 @@ const fetchFeedsData = () => {
   if (cachedFeedsData) return Promise.resolve(cachedFeedsData);
   if (feedsDataPromise) return feedsDataPromise;
 
-  feedsDataPromise = fetch('http://localhost:3001/api/internal-feeds')
+  const feedsEndpoint = import.meta.env.VITE_INTERNAL_FEEDS_URL || (import.meta.env.DEV ? 'http://localhost:3001/api/internal-feeds' : '');
+  if (!feedsEndpoint) {
+    cachedFeedsData = fallbackFeedsData;
+    return Promise.resolve(fallbackFeedsData);
+  }
+
+  feedsDataPromise = fetch(feedsEndpoint)
     .then(res => {
       if (!res.ok) throw new Error('Failed to fetch');
       return res.json();
@@ -34,8 +40,7 @@ const fetchFeedsData = () => {
       feedsDataPromise = null;
       return d;
     })
-    .catch(e => {
-      console.warn('[SentAIent HUD] Port 3001 feeds offline, loading simulation feeds.');
+    .catch(() => {
       cachedFeedsData = fallbackFeedsData;
       feedsDataPromise = null;
       return fallbackFeedsData;

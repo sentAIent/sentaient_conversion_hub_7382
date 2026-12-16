@@ -300,6 +300,8 @@ export default function FourVoiceCouncilStage({
   emotion = 'happy',
   gesture = 'idle',
   audioAnalyser = null,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
 }) {
   const seats = normalizeCouncilAvatars(councilAvatars);
 
@@ -359,6 +361,8 @@ export default function FourVoiceCouncilStage({
                 showExpressionBar={false}
                 gesture={isActive ? gesture : 'idle'}
                 audioAnalyser={isActive ? audioAnalyser : null}
+                lipSyncEnabled={lipSyncEnabled}
+                lipSyncIntensity={lipSyncIntensity}
                 className="w-full h-full"
               />
             )}

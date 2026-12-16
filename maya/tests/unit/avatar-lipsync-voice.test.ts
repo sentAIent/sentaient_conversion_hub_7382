@@ -224,6 +224,34 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     });
     expect(femalePick.voice?.name).toMatch(/Victoria|Samantha/);
     expect(femalePick.pitch).toBeGreaterThanOrEqual(0.95);
+
+    const roboticVsNaturalVoices = [
+      { name: 'Fred', lang: 'en-US' },
+      { name: 'Ralph', lang: 'en-US' },
+      { name: 'Albert', lang: 'en-US' },
+      { name: 'Flo', lang: 'en-US' },
+      { name: 'Reed', lang: 'en-US' },
+      { name: 'Alex', lang: 'en-US' },
+      { name: 'Google US English', lang: 'en-US' },
+      { name: 'Microsoft Guy Online (Natural) - English (United States)', lang: 'en-US' },
+      { name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US' },
+    ] as unknown as SpeechSynthesisVoice[];
+
+    const naturalMalePick = pickBrowserSpeechVoice(roboticVsNaturalVoices, {
+      gender: 'male',
+      voiceName: 'Charon',
+      lang: 'en-US',
+    });
+    expect(naturalMalePick.voice?.name).toMatch(/Natural|Neural|Google/);
+    expect(naturalMalePick.voice?.name).not.toMatch(/Fred|Ralph|Albert|Reed/i);
+
+    const naturalFemalePick = pickBrowserSpeechVoice(roboticVsNaturalVoices, {
+      gender: 'female',
+      voiceName: 'Aoede',
+      lang: 'en-US',
+    });
+    expect(naturalFemalePick.voice?.name).toMatch(/Natural|Neural|Aria|Google/);
+    expect(naturalFemalePick.voice?.name).not.toMatch(/Flo/i);
   });
 
   it('maintains 1:1 parity across Maya Studio, sentAIent Website Engine, Panel/Roleplay Scenarios, and Language Immersion', async () => {
@@ -373,7 +401,7 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       nowMs: (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 150,
       dt: 0.03,
     });
-    expect(weights.energy).toBeGreaterThan(0.3);
+    expect(weights.energy).toBeGreaterThan(0.22);
 
     // Silence RMS shuts mouth promptly even while isSpeaking flag is true
     const silentAnalyser = makeFakeAnalyser(0.0);
@@ -409,7 +437,8 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       });
     }
     expect(overrunWeights.energy).toBeGreaterThan(0.45);
-    expect(overrunWeights.jawOpen).toBeGreaterThan(0.25);
+    expect(overrunWeights.jawOpen).toBeGreaterThan(0.16);
+    expect(overrunWeights.jawOpen).toBeLessThan(0.5);
 
     // 3-band spectral formant classification: low -> O/U, mid -> AA/E, high+ZCR -> SS, high+lowZCR -> I
     const testFormant = (opts: Parameters<typeof makeFakeAnalyser>[1], expected: VisemeCode[]) => {
@@ -426,7 +455,7 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     testFormant({ lowBand: 240, midBand: 15, highBand: 15 }, ['O', 'U']);
     testFormant({ lowBand: 15, midBand: 240, highBand: 15 }, ['AA', 'E']);
     testFormant({ lowBand: 10, midBand: 20, highBand: 240, zeroCrossingsPerStep: true }, ['SS']);
-    testFormant({ lowBand: 10, midBand: 20, highBand: 240, zeroCrossingsPerStep: false }, ['I']);
+    testFormant({ lowBand: 10, midBand: 20, highBand: 240, zeroCrossingsPerStep: false }, ['I', 'E']);
 
     // Frequency-only RMS fallback when time-domain buffer is zeros
     const freqOnlySt = createAcousticLipSyncState();
@@ -520,12 +549,17 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       expect(head.morphTargetInfluences!).toEqual(mayaPpInfluences);
 
       applyFacialExpressionToGlbMesh(head, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
-      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_10_aa]).toBeGreaterThan(0.5);
-      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AK_25_JawOpen]).toBeLessThanOrEqual(0.24);
+      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_10_aa]).toBeGreaterThan(0.35);
+      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_10_aa]).toBeLessThanOrEqual(0.65);
+      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AK_25_JawOpen]).toBeLessThanOrEqual(0.25);
 
       applyFacialExpressionToGlbMesh(head, 'surprised', { isSpeaking: false, talkValue: 0, lipSync: silLip, blinkVal: 0, lerpAlpha: 1 });
       expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_00_Sil]).toBe(0);
       expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_10_aa]).toBe(0);
+
+      applyFacialExpressionToGlbMesh(head, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
+      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AA_VI_10_aa]).toBe(0);
+      expect(head.morphTargetInfluences![head.morphTargetDictionary!.AK_25_JawOpen]).toBe(0);
     }
 
     // 2. All 3 VALID Enterprise GLBs (Victoria, Elena, Nadia) including h_TeethDown lockstep & FF/SS consonants
@@ -554,17 +588,23 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       for (const m of [headMesh, teethMesh]) {
         applyFacialExpressionToGlbMesh(m, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
       }
-      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBeGreaterThan(0.45);
-      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBeLessThanOrEqual(0.2);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBeGreaterThan(0.32);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBeLessThanOrEqual(0.58);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBeLessThanOrEqual(0.18);
       const teethAaKey = teethMesh.morphTargetDictionary!['t_AE_AA_h'] !== undefined ? 't_AE_AA_h' : 'h_teeth.t_AE_AA_h';
-      expect(teethMesh.morphTargetInfluences![teethMesh.morphTargetDictionary![teethAaKey]]).toBeGreaterThan(0.45);
+      expect(teethMesh.morphTargetInfluences![teethMesh.morphTargetDictionary![teethAaKey]]).toBeGreaterThan(0.32);
+      expect(teethMesh.morphTargetInfluences![teethMesh.morphTargetDictionary![teethAaKey]]).toBeLessThanOrEqual(0.58);
 
       applyFacialExpressionToGlbMesh(headMesh, 'neutral', { isSpeaking: true, talkValue: 0.75, lipSync: ffLip, blinkVal: 0, lerpAlpha: 1 });
-      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.FV_h']]).toBeGreaterThan(0.5);
-      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBe(0);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.FV_h']]).toBeGreaterThan(0.45);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBeLessThanOrEqual(0.05);
 
       applyFacialExpressionToGlbMesh(headMesh, 'neutral', { isSpeaking: true, talkValue: 0.75, lipSync: ssLip, blinkVal: 0, lerpAlpha: 1 });
-      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.S_h']]).toBeGreaterThan(0.5);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.S_h']]).toBeGreaterThan(0.45);
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBeLessThanOrEqual(0.05);
+
+      applyFacialExpressionToGlbMesh(headMesh, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
+      expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBe(0);
       expect(headMesh.morphTargetInfluences![headMesh.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBe(0);
     }
 
@@ -576,8 +616,12 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.viseme_PP]).toBeGreaterThan(0.5);
     expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.jawOpen]).toBe(0);
     applyFacialExpressionToGlbMesh(arkitMesh, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
-    expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.viseme_aa]).toBeGreaterThan(0.5);
-    expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.jawOpen]).toBeLessThanOrEqual(0.22);
+    expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.viseme_aa]).toBeGreaterThan(0.35);
+    expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.viseme_aa]).toBeLessThanOrEqual(0.48);
+    expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.jawOpen]).toBeLessThanOrEqual(0.1);
+    if (arkitMesh.morphTargetDictionary!.mouthOpen !== undefined) {
+      expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.mouthOpen]).toBe(0);
+    }
     applyFacialExpressionToGlbMesh(arkitMesh, 'happy', { isSpeaking: false, talkValue: 0, lipSync: silLip, blinkVal: 0, lerpAlpha: 1 });
     expect(arkitMesh.morphTargetInfluences![arkitMesh.morphTargetDictionary!.viseme_sil]).toBe(0);
 
@@ -610,9 +654,12 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     const wVrm = makeMockVrm();
     applyFacialExpressionToVrm(mVrm.vrm, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
     webControls.applyFacialExpressionToVrm(wVrm.vrm, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
-    expect(mVrm.store.aa).toBeGreaterThan(0.6);
+    expect(mVrm.store.aa).toBeGreaterThan(0.35);
+    expect(mVrm.store.aa).toBeLessThanOrEqual(0.5);
     expect(wVrm.store.aa).toBeCloseTo(mVrm.store.aa, 5);
     applyFacialExpressionToVrm(mVrm.vrm, 'neutral', { isSpeaking: true, talkValue: 0.85, lipSync: ppLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(mVrm.store.aa).toBe(0);
+    applyFacialExpressionToVrm(mVrm.vrm, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
     expect(mVrm.store.aa).toBe(0);
   });
 
@@ -629,9 +676,30 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     process.env.GEMINI_API_KEY = '';
     delete process.env.GOOGLE_GENAI_API_KEY;
     delete process.env.GOOGLE_API_KEY;
+    const origOpenAiKey = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
     const missingKeyRes = await speechFn.handler({ httpMethod: 'POST', body: JSON.stringify({ text: 'Hello' }) });
     expect(missingKeyRes.statusCode).toBe(200);
     expect(JSON.parse(missingKeyRes.body).mode).toBe('missing_key');
+
+    // OpenAI HD TTS fallback when GEMINI_API_KEY is absent but OPENAI_API_KEY is present
+    process.env.OPENAI_API_KEY = 'sk-test-openai-key';
+    globalThis.fetch = (async () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => Uint8Array.from([0x49, 0x44, 0x33, 0x03]).buffer,
+    })) as unknown as typeof fetch;
+    const openAiRes = await speechFn.handler({
+      httpMethod: 'POST',
+      body: JSON.stringify({ text: 'Natural fallback audio', voiceName: 'Kore' }),
+    });
+    expect(openAiRes.statusCode).toBe(200);
+    const openAiJson = JSON.parse(openAiRes.body);
+    expect(openAiJson.ok).toBe(true);
+    expect(openAiJson.provider).toBe('openai');
+    expect(openAiJson.audioDataUri).toContain('data:audio/mpeg;base64,');
+    if (origOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = origOpenAiKey;
 
     process.env.GEMINI_API_KEY = 'test-key-123';
     const badJsonRes = await speechFn.handler({ httpMethod: 'POST', body: '{bad' });
@@ -732,5 +800,259 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     });
     expect(errRes.statusCode).toBe(502);
     expect(JSON.parse(errRes.body).retryable).toBe(true);
+  });
+
+  it('persists lipSyncEnabled modality toggle (default true -> false -> true) and closes mouth on VALID, Rocketbox & VRM when disabled', async () => {
+    const mayaEngine = await import('../../../src/services/mayaEngine.js');
+    const storageMap = new Map<string, string>();
+    const memStorage = {
+      getItem: (k: string) => (storageMap.has(k) ? storageMap.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        storageMap.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        storageMap.delete(k);
+      },
+      clear: () => {
+        storageMap.clear();
+      },
+      get length() {
+        return storageMap.size;
+      },
+      key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
+    };
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    try {
+      (globalThis as Record<string, unknown>).window = { localStorage: memStorage };
+      expect(mayaEngine.DEFAULT_MODALITY_SETTINGS.lipSyncEnabled).toBe(true);
+      expect(mayaEngine.loadModalitySettings().lipSyncEnabled).toBe(true);
+
+      const disabled = mayaEngine.saveModalitySettings({ lipSyncEnabled: false });
+      expect(disabled.lipSyncEnabled).toBe(false);
+      expect(mayaEngine.loadModalitySettings().lipSyncEnabled).toBe(false);
+
+      const enabled = mayaEngine.saveModalitySettings({ lipSyncEnabled: true });
+      expect(enabled.lipSyncEnabled).toBe(true);
+      expect(mayaEngine.loadModalitySettings().lipSyncEnabled).toBe(true);
+    } finally {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+
+    const aaLip = { ...createSilentVisemeWeights(), sil: 0, AA: 0.95, jawOpen: 0.85, energy: 0.9 };
+
+    const silentLip = createSilentVisemeWeights();
+
+    // 1. VALID Enterprise rig closes immediately when lipSyncEnabled turns false
+    const validRoot = await loadRealGlb('public/avatars/enterprise/business-female-01.glb');
+    const validHead = validRoot.getObjectByName('H_DDS_HighRes') as THREE.Mesh;
+    applyFacialExpressionToGlbMesh(validHead, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(validHead.morphTargetInfluences![validHead.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBeGreaterThan(0.32);
+
+    applyFacialExpressionToGlbMesh(validHead, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: silentLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(validHead.morphTargetInfluences![validHead.morphTargetDictionary!['h_expressions.AE_AA_h']]).toBe(0);
+    expect(validHead.morphTargetInfluences![validHead.morphTargetDictionary!['h_expressions.MouthOpen_h']]).toBe(0);
+
+    // 2. Rocketbox Enterprise rig closes immediately when lipSyncEnabled turns false
+    const rbRoot = await loadRealGlb('public/avatars/enterprise/business-male-ceo.glb');
+    const rbHead = cloneMeshesForComparison(rbRoot).find((m) => m.morphTargetDictionary?.AA_VI_10_aa !== undefined)!;
+    applyFacialExpressionToGlbMesh(rbHead, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(rbHead.morphTargetInfluences![rbHead.morphTargetDictionary!.AA_VI_10_aa]).toBeGreaterThan(0.35);
+
+    applyFacialExpressionToGlbMesh(rbHead, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: silentLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(rbHead.morphTargetInfluences![rbHead.morphTargetDictionary!.AA_VI_10_aa]).toBe(0);
+    expect(rbHead.morphTargetInfluences![rbHead.morphTargetDictionary!.AK_25_JawOpen]).toBe(0);
+
+    // 3. VRM expressionManager closes immediately when lipSyncEnabled turns false
+    const vrmStore: Record<string, number> = { happy: 0, surprised: 0, relaxed: 0, sad: 0, angry: 0, aa: 0, ih: 0, ou: 0, oh: 0, ee: 0, blink: 0 };
+    const mockVrm = {
+      expressionManager: {
+        expressionMap: { aa: {}, ih: {}, ou: {}, oh: {}, ee: {}, blink: {} },
+        getValue: (k: string) => vrmStore[k] ?? 0,
+        setValue: (k: string, val: number) => {
+          vrmStore[k] = val;
+        },
+      },
+    };
+    applyFacialExpressionToVrm(mockVrm, 'neutral', { isSpeaking: true, talkValue: 0.9, lipSync: aaLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(vrmStore.aa).toBeGreaterThan(0.35);
+
+    applyFacialExpressionToVrm(mockVrm, 'neutral', { isSpeaking: false, talkValue: 0, lipSync: silentLip, blinkVal: 0, lerpAlpha: 1 });
+    expect(vrmStore.aa).toBe(0);
+    expect(vrmStore.oh).toBe(0);
+  });
+
+  it('persists lipSyncIntensity setting with balanced default and invalid-value normalization', async () => {
+    const mayaEngine = await import('../../../src/services/mayaEngine.js');
+    expect(mayaEngine.DEFAULT_MODALITY_SETTINGS.lipSyncIntensity).toBe('balanced');
+
+    const storageMap = new Map<string, string>();
+    const prevWindow = (globalThis as any).window;
+    const prevStorage = (globalThis as any).localStorage;
+    const mockStorage = {
+      getItem: (k: string) => (storageMap.has(k) ? storageMap.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        storageMap.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        storageMap.delete(k);
+      },
+      clear: () => storageMap.clear(),
+    };
+    (globalThis as any).localStorage = mockStorage;
+    if (!prevWindow) {
+      (globalThis as any).window = { localStorage: mockStorage };
+    } else if (!prevWindow.localStorage) {
+      prevWindow.localStorage = mockStorage;
+    }
+
+    try {
+      expect(mayaEngine.loadModalitySettings().lipSyncIntensity).toBe('balanced');
+
+      mayaEngine.saveModalitySettings({ lipSyncIntensity: 'subtle' });
+      expect(mayaEngine.loadModalitySettings().lipSyncIntensity).toBe('subtle');
+
+      mayaEngine.saveModalitySettings({ lipSyncIntensity: 'expressive' });
+      expect(mayaEngine.loadModalitySettings().lipSyncIntensity).toBe('expressive');
+
+      mayaEngine.saveModalitySettings({ lipSyncIntensity: 'extreme-invalid' as any });
+      expect(mayaEngine.loadModalitySettings().lipSyncIntensity).toBe('balanced');
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as any).window;
+      if (prevStorage === undefined) delete (globalThis as any).localStorage;
+      else (globalThis as any).localStorage = prevStorage;
+    }
+  });
+
+  it('scales VALID, Rocketbox, and VRM lip-sync amplitudes monotonically across subtle < balanced < expressive within safe caps', async () => {
+    const studioExpr = await import('../../src/lib/avatar-expressions');
+    const webControls = await import('../../../src/services/mayaAvatarControls.js');
+
+    expect(studioExpr.LIP_SYNC_INTENSITY_SCALES).toEqual({
+      subtle: 0.65,
+      balanced: 1.0,
+      expressive: 1.25,
+    });
+    expect(webControls.LIP_SYNC_INTENSITY_SCALES).toEqual(studioExpr.LIP_SYNC_INTENSITY_SCALES);
+
+    const aaLip = {
+      sil: 0,
+      PP: 0,
+      FF: 0,
+      TH: 0,
+      DD: 0,
+      KK: 0,
+      CH: 0,
+      SS: 0,
+      RR: 0,
+      AA: 0.88,
+      E: 0.05,
+      I: 0.05,
+      O: 0.05,
+      U: 0.02,
+      jawOpen: 0.62,
+      energy: 0.9,
+    };
+
+    const makeMesh = (dict: Record<string, number>) => ({
+      morphTargetDictionary: dict,
+      morphTargetInfluences: new Array(Object.keys(dict).length).fill(0),
+    });
+
+    const runIntensitySweep = (
+      applyFn: typeof studioExpr.applyFacialExpressionToGlbMesh,
+      dict: Record<string, number>,
+      key: string,
+    ) => {
+      const levels = ['subtle', 'balanced', 'expressive'] as const;
+      return levels.map((lipSyncIntensity) => {
+        const mesh = makeMesh(dict);
+        applyFn(mesh as any, 'neutral', {
+          isSpeaking: true,
+          talkValue: 0.9,
+          lipSync: aaLip,
+          blinkVal: 0,
+          lerpAlpha: 1,
+          lipSyncIntensity,
+        });
+        return mesh.morphTargetInfluences[dict[key]];
+      });
+    };
+
+    // 1. VALID rig (h_expressions.AE_AA_h)
+    const validDict = { 'h_expressions.AE_AA_h': 0 };
+    const [validSubtle, validBalanced, validExpressive] = runIntensitySweep(
+      studioExpr.applyFacialExpressionToGlbMesh,
+      validDict,
+      'h_expressions.AE_AA_h',
+    );
+    const [webValidSubtle, webValidBalanced, webValidExpressive] = runIntensitySweep(
+      webControls.applyFacialExpressionToGlbMesh as any,
+      validDict,
+      'h_expressions.AE_AA_h',
+    );
+    expect(validSubtle).toBeGreaterThan(0);
+    expect(validSubtle).toBeLessThan(validBalanced);
+    expect(validBalanced).toBeLessThan(validExpressive);
+    expect(validExpressive).toBeLessThan(0.75);
+    expect(webValidSubtle).toBeCloseTo(validSubtle, 5);
+    expect(webValidBalanced).toBeCloseTo(validBalanced, 5);
+    expect(webValidExpressive).toBeCloseTo(validExpressive, 5);
+
+    // 2. Rocketbox rig (AA_VI_10_aa)
+    const rbDict = { AA_VI_10_aa: 0 };
+    const [rbSubtle, rbBalanced, rbExpressive] = runIntensitySweep(
+      studioExpr.applyFacialExpressionToGlbMesh,
+      rbDict,
+      'AA_VI_10_aa',
+    );
+    const [webRbSubtle, webRbBalanced, webRbExpressive] = runIntensitySweep(
+      webControls.applyFacialExpressionToGlbMesh as any,
+      rbDict,
+      'AA_VI_10_aa',
+    );
+    expect(rbSubtle).toBeGreaterThan(0);
+    expect(rbSubtle).toBeLessThan(rbBalanced);
+    expect(rbBalanced).toBeLessThan(rbExpressive);
+    expect(rbExpressive).toBeLessThan(0.75);
+    expect(webRbSubtle).toBeCloseTo(rbSubtle, 5);
+    expect(webRbBalanced).toBeCloseTo(rbBalanced, 5);
+    expect(webRbExpressive).toBeCloseTo(rbExpressive, 5);
+
+    // 3. VRM rig (aa)
+    const vrmLevels = (['subtle', 'balanced', 'expressive'] as const).map((lipSyncIntensity) => {
+      const mStore: Record<string, number> = { aa: 0, ih: 0, ou: 0, oh: 0, ee: 0, blink: 0 };
+      const wStore: Record<string, number> = { aa: 0, ih: 0, ou: 0, oh: 0, ee: 0, blink: 0 };
+      const makeVrm = (store: Record<string, number>) => ({
+        expressionManager: {
+          expressionMap: { aa: {}, ih: {}, ou: {}, oh: {}, ee: {}, blink: {} },
+          getValue: (k: string) => store[k] ?? 0,
+          setValue: (k: string, val: number) => {
+            store[k] = val;
+          },
+        },
+      });
+      studioExpr.applyFacialExpressionToVrm(makeVrm(mStore), 'neutral', {
+        isSpeaking: true,
+        talkValue: 0.9,
+        lipSync: aaLip,
+        blinkVal: 0,
+        lerpAlpha: 1,
+        lipSyncIntensity,
+      });
+      webControls.applyFacialExpressionToVrm(makeVrm(wStore), 'neutral', {
+        isSpeaking: true,
+        talkValue: 0.9,
+        lipSync: aaLip,
+        blinkVal: 0,
+        lerpAlpha: 1,
+        lipSyncIntensity,
+      });
+      expect(wStore.aa).toBeCloseTo(mStore.aa, 5);
+      return mStore.aa;
+    });
+    expect(vrmLevels[0]).toBeGreaterThan(0);
+    expect(vrmLevels[0]).toBeLessThan(vrmLevels[1]);
+    expect(vrmLevels[1]).toBeLessThan(vrmLevels[2]);
+    expect(vrmLevels[2]).toBeLessThan(0.75);
   });
 });

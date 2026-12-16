@@ -27,6 +27,7 @@ import {
   type PreKickoffRefreshLogEntry,
   type PreKickoffWindowKind,
 } from '@/lib/quant/preKickoffRefreshEngine';
+import { getDefensiveSystemProfile } from '@/lib/quant/adminComparisonLedgerEngine';
 
 interface PreGameVerificationPanelProps {
   initialReport: SlateQuintupleCheckReport;
@@ -407,6 +408,24 @@ export function PreGameVerificationPanel({
                   {activeGame.kickoffLabel} · {activeGame.gameLevelNetAdjustment.summary}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('fq:open-feedback', {
+                      detail: {
+                        category: 'ROSTER_TEAM_MISMATCH',
+                        gameId: activeGame.gameId,
+                        playerName: simPlayerName,
+                        teamClaimedWrong: simTeam,
+                      },
+                    })
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] font-mono font-semibold text-amber-200 hover:bg-amber-500/20"
+              >
+                <ShieldAlert size={13} /> Flag Discrepancy
+              </button>
             </div>
 
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-5">
@@ -475,6 +494,14 @@ export function PreGameVerificationPanel({
                   </div>
                 </div>
                 <div className="space-y-1 text-[11px] text-slate-300">
+                  {(() => {
+                    const dc = getDefensiveSystemProfile(lineup.team);
+                    return (
+                      <div className="text-[10px] font-mono text-purple-300">
+                        DC: {dc.dcName} · #{dc.nflRank} EPA ({dc.defEpaPerPlay.toFixed(3)}) · {dc.blitzRatePct}% Blitz · {Math.round(dc.schemeInjuryDampener * 100)}% Inj Pass-Through
+                      </div>
+                    );
+                  })()}
                   <div className="text-[10px] font-mono text-cyan-300/90">
                     Reserves Armed: QB2 {lineup.qbBackup || 'Backup QB'} · RB2{' '}
                     {lineup.rbBackup || 'Backup RB'} · OL Swing{' '}

@@ -43,9 +43,22 @@ export default defineConfig({
           '/api/maya-transcribe': path.resolve(__dirname, 'netlify/functions/maya-transcribe.js'),
           '/api/feedback-reward': path.resolve(__dirname, 'netlify/functions/feedback-reward.js'),
           '/api/contact-inquiry': path.resolve(__dirname, 'netlify/functions/contact-inquiry.js'),
+          '/api/passport': path.resolve(__dirname, 'netlify/functions/passport-api.js'),
+          '/api/ecosystem-sandbox': path.resolve(__dirname, 'netlify/functions/ecosystem-sandbox.js'),
+          '/api/ecosystem-orchestrate': path.resolve(__dirname, 'netlify/functions/ecosystem-orchestrate.js'),
+          '/api/assessment-lead': path.resolve(__dirname, 'netlify/functions/assessment-lead.js'),
+          '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
+          '/api/stripe-checkout': path.resolve(__dirname, 'netlify/functions/stripe-checkout.js'),
+          '/api/delete-account': path.resolve(__dirname, 'netlify/functions/delete-account.js'),
         };
         server.middlewares.use((req, res, next) => {
-          const urlPath = (req.url || '').split('?')[0];
+          const rawUrl = req.url || '';
+          const parsedUrl = new URL(rawUrl, 'http://localhost');
+          const urlPath = parsedUrl.pathname;
+          if (urlPath === '/api/telemetry/crash') {
+            res.statusCode = 204;
+            return res.end();
+          }
           if (urlPath === '/api/telemetry') {
             const telemPath = path.resolve(__dirname, 'public/pyramid_telemetry.json');
             res.statusCode = 200;
@@ -64,9 +77,11 @@ export default defineConfig({
             try {
               delete require.cache[fnPath];
               const mod = require(fnPath);
+              const queryStringParameters = Object.fromEntries(parsedUrl.searchParams.entries());
               const result = await mod.handler({
                 httpMethod: req.method,
                 headers: req.headers,
+                queryStringParameters,
                 body: Buffer.concat(chunks).toString('utf8'),
               });
               res.statusCode = result.statusCode || 200;

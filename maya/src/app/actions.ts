@@ -1,5 +1,6 @@
 import type { MayaUserTier, Message, ResponseStyleMode } from "@/lib/types";
 import { extractMemoriesFromTurn, recallRelevantMemories } from "@/lib/companion-memory";
+import { generateNaturalCompanionFallback } from "@/lib/companion-fallback";
 import {
   hasInstitutionalOrAdminAccess,
   orchestrateEcosystemGoal,
@@ -109,7 +110,8 @@ export async function getAiResponse(
             return errorData.error;
           }
         }
-        throw new Error('Network response was not ok');
+        retries = maxRetries; // Move directly to /api/maya-agent on 404/static export or server error
+        throw new Error(`Chat API unavailable (${res.status})`);
       }
       
       const data = await res.json();
@@ -122,6 +124,47 @@ export async function getAiResponse(
         retries++;
         continue;
       }
+
+      // 2. Fallback to unified sentAIent Netlify serverless agent (/api/maya-agent) for static-exported /maya/
+      try {
+        const agentWorkflow =
+          workflowMode === 'standard' || !workflowMode
+            ? 'concierge'
+            : workflowMode === 'brainstorm'
+            ? 'council'
+            : workflowMode === 'zen_grounding'
+            ? 'zen'
+            : workflowMode;
+        const agentStyle = responseStyle === 'all' ? 'balanced' : responseStyle || 'balanced';
+        const agentRes = await fetch('/api/maya-agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: sanitizedUserMessage,
+            history: conversationHistory.slice(-12).map((m) => ({
+              role: m.role === 'assistant' ? 'assistant' : 'user',
+              text: m.content,
+            })),
+            personaId: personaId || 'maya',
+            workflowMode: agentWorkflow,
+            responseStyle: agentStyle,
+            language: language || 'en-US',
+            customSystemPrompt,
+            memories: mergedInsights.map((content) => ({ category: 'note', content })),
+            cameraImageUri,
+            appId: 'maya',
+          }),
+        });
+        if (agentRes.ok) {
+          const agentData = await agentRes.json().catch(() => null);
+          if (agentData?.ok && (agentData.reply || agentData.spokenText)) {
+            return String(agentData.reply || agentData.spokenText);
+          }
+        }
+      } catch {
+        // Proceed to local natural companion fallback
+      }
+
       console.warn("Fallback to direct knowledge synthesis:", error);
 
       if (ecosystemResult?.authorized && ecosystemResult.steps.length > 0) {
@@ -164,74 +207,8 @@ export async function getAiResponse(
         ].join('\n');
       }
 
-      // Intelligent communication & direct response fallback
-      const lower = sanitizedUserMessage.toLowerCase();
-      if (
-        lower.includes('respond') ||
-        lower.includes('reply') ||
-        lower.includes('what should i say') ||
-        lower.includes('how to say') ||
-        lower.includes('how do i tell') ||
-        lower.includes('what to tell') ||
-        lower.includes('they said') ||
-        lower.includes('said to me') ||
-        lower.includes('message back') ||
-        lower.includes('draft')
-      ) {
-        if (responseStyle === 'professional') {
-          return [
-            "Here is a **Professional & Direct** response draft:",
-            "",
-            "> \"Thank you for following up and sharing this perspective. To make sure we're completely aligned, I've reviewed your note and want to be clear about where things stand. Let's focus on the concrete next steps so we can resolve this effectively.\"",
-            "",
-            "💡 **Tactical Execution:** Best for clarity and boundary preservation without overcommitting."
-          ].join('\n');
-        }
-
-        if (responseStyle === 'warm') {
-          return [
-            "Here is a **Warm & Collaborative** response draft:",
-            "",
-            "> \"I appreciate you reaching out and being open with me. I hear where you're coming from, and I want to make sure we find a solution that works for both of us. Let's take a quick moment to connect and address the core points together.\"",
-            "",
-            "💡 **Tactical Execution:** Best for de-escalating friction and building rapport."
-          ].join('\n');
-        }
-
-        if (responseStyle === 'concise') {
-          return [
-            "Here is a **Concise & Minimal** response draft:",
-            "",
-            "> \"Thanks for letting me know. I've noted this, and I'll review and get back to you with the finalized details shortly.\"",
-            "",
-            "💡 **Tactical Execution:** Fast, polite, and to the point."
-          ].join('\n');
-        }
-
-        return [
-          "Here are three tailored, high-impact ways you can respond:",
-          "",
-          "💼 **Option 1: Professional & Direct** *(Best for clarity, keeping boundaries, and moving forward)*",
-          "> \"Thank you for following up and sharing this perspective. To make sure we're completely aligned, I've reviewed your note and want to be clear about where things stand. Let's focus on the concrete next steps so we can resolve this effectively.\"",
-          "",
-          "🤝 **Option 2: Warm & Collaborative** *(Best for de-escalation, empathy, and relationship building)*",
-          "> \"I appreciate you reaching out and being open with me. I hear where you're coming from, and I want to make sure we find a solution that works for both of us. Let's take a quick moment to connect and address the core points together.\"",
-          "",
-          "⚡ **Option 3: Concise & Minimal** *(Best for low friction, high efficiency, and setting polite boundaries)*",
-          "> \"Thanks for letting me know. I've noted this, and I'll review it and get back to you with the finalized details shortly.\"",
-          "",
-          "💡 **Tactical Tip:** If tension is high, pick Option 2 to disarm defensiveness. If they're crossing boundaries, Option 1 or 3 prevents overpromising while maintaining full composure."
-        ].join('\n');
-      }
-
-      return [
-        `I hear you on this. When approaching "${sanitizedUserMessage}", clarity and decisive momentum matter most.`,
-        "",
-        "1. **Core Objective**: Focus on the specific outcome you want to produce next.",
-        "2. **Eliminate Ambiguity**: Provide exact dates, expectations, and simple boundaries.",
-        "",
-        "Give me the exact draft or scenario, and I will tailor the exact wording for you."
-      ].join('\n');
+      // Natural companion & intent-first fallback
+      return generateNaturalCompanionFallback(sanitizedUserMessage, conversationHistory, responseStyle);
     }
   }
   return "Error: Unable to generate response.";

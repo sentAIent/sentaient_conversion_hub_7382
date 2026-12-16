@@ -85,6 +85,15 @@ import {
   updateEmojiEvent,
   updateSubtitleCue,
 } from '../../services/mayaClipStudio';
+import {
+  enrichClipWithCatalogMeta,
+  saveEnrichedClipToInbox,
+} from '../../services/mayaClipCatalogDirector';
+import {
+  VIDEO_DESIGN_AESTHETICS,
+  getVideoAestheticById,
+  remixVideoProject,
+} from '../../services/mayaConvoVideoDirector';
 
 export default function MayaClipStudioModal({
   isOpen,
@@ -560,7 +569,7 @@ export default function MayaClipStudioModal({
       setSelectedEmojiId(null);
       setSelectedVideoClip(false);
     }
-    saveClipToInbox(compiled.project);
+    saveEnrichedClipToInbox(compiled.project);
     setInboxClips(loadSavedClips());
     const toneMeta = getScriptToneById(compiled.project.scriptTone || promptTone);
     setShareFeedback(
@@ -642,7 +651,7 @@ export default function MayaClipStudioModal({
   };
 
   const handleSaveAndCopyLink = async () => {
-    const nextInbox = saveClipToInbox(project);
+    const nextInbox = saveEnrichedClipToInbox(project);
     setInboxClips(nextInbox);
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -779,40 +788,58 @@ export default function MayaClipStudioModal({
                   No saved clips yet. Record or edit a clip and click Save / Send to keep it here.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
-                  {inboxClips.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold truncate">{c.title}</div>
-                        <div className="text-[10px] text-slate-400 font-mono truncate">
-                          {c.senderName} • {c.durationSec.toFixed(1)}s • {c.subtitles.length} cues • {c.emojis.length} emojis
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                  {inboxClips.map((c) => {
+                    const meta = enrichClipWithCatalogMeta(c);
+                    return (
+                      <div
+                        key={c.id}
+                        className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-slate-900 border border-slate-800"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-xs font-semibold truncate">{c.title}</div>
+                          {meta.oneLiner && (
+                            <div className="text-[10px] text-cyan-200/90 line-clamp-1">{meta.oneLiner}</div>
+                          )}
+                          <div className="text-[10px] text-slate-400 font-mono truncate">
+                            {c.senderName} • {c.durationSec.toFixed(1)}s • {c.subtitles.length} cues • {c.emojis.length} emojis
+                          </div>
+                          {meta.keywords && meta.keywords.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {meta.keywords.slice(0, 4).map((kw) => (
+                                <span
+                                  key={kw}
+                                  className="px-1.5 py-0.2 rounded bg-slate-950 border border-slate-800 text-[9px] font-mono text-purple-200"
+                                >
+                                  #{kw}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onChangeProject(createClipProject(meta));
+                              setShowInbox(false);
+                            }}
+                            className="px-2 py-1 rounded bg-cyan-500/20 text-cyan-200 text-[10px] font-bold cursor-pointer"
+                          >
+                            Load
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInboxClips(deleteSavedClip(c.id))}
+                            className="p-1 rounded text-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                            title="Delete saved clip"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onChangeProject(createClipProject(c));
-                            setShowInbox(false);
-                          }}
-                          className="px-2 py-1 rounded bg-cyan-500/20 text-cyan-200 text-[10px] font-bold cursor-pointer"
-                        >
-                          Load
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInboxClips(deleteSavedClip(c.id))}
-                          className="p-1 rounded text-rose-400 hover:bg-rose-500/20 cursor-pointer"
-                          title="Delete saved clip"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1079,6 +1106,58 @@ export default function MayaClipStudioModal({
                       <option value="neon-cyber">Neon Cyber</option>
                       <option value="clean-light">Clean Editorial</option>
                     </select>
+                    <select
+                      aria-label="Design Aesthetic Theme"
+                      value={project.aestheticId || ''}
+                      onChange={(e) => {
+                        const aesId = e.target.value;
+                        if (!aesId) {
+                          commitProject({ ...project, aestheticId: undefined });
+                          return;
+                        }
+                        const aes = getVideoAestheticById(aesId);
+                        commitProject({
+                          ...project,
+                          aestheticId: aes.id,
+                          sceneBackdrop: aes.sceneBackdrop,
+                          subtitleStyle: aes.subtitleStyle,
+                        });
+                      }}
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-cyan-200"
+                    >
+                      <option value="">Aesthetic: Classic</option>
+                      {VIDEO_DESIGN_AESTHETICS.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Visual Layout Mode"
+                      value={project.layoutMode || 'split_screen'}
+                      onChange={(e) => commitProject({ ...project, layoutMode: e.target.value })}
+                      className="px-2 py-1 rounded bg-slate-950 border border-slate-700 text-purple-200"
+                    >
+                      <option value="split_screen">Split Visual</option>
+                      <option value="pip_visual">PiP Maya</option>
+                      <option value="avatar_full">Full Avatar</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rx = remixVideoProject(project, 'surprise_me');
+                        commitProject(rx);
+                        setShareFeedback(`Remixed: ${rx.remixMeta?.label || 'New Cut'}`);
+                      }}
+                      className="px-2 py-1 rounded bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 font-bold cursor-pointer"
+                    >
+                      🎲 Quick Remix
+                    </button>
+                    {Array.isArray(project.visualInserts) && project.visualInserts.length > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 font-mono text-[10px]">
+                        📊 {project.visualInserts.length} Visuals
+                      </span>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     <input
@@ -2310,7 +2389,7 @@ export default function MayaClipStudioModal({
                   directorPrompt,
                   recipientName: recipientInput.trim() || undefined,
                 });
-                saveClipToInbox(stagedProj);
+                saveEnrichedClipToInbox(stagedProj);
                 stageClipForAutopilot({
                   project: stagedProj,
                   roleId: stagedProj.avatarRole || 'spokesperson',
@@ -2366,7 +2445,7 @@ export default function MayaClipStudioModal({
                     recipientName: recipientInput.trim() || undefined,
                   });
                   onChangeProject(nextProj);
-                  saveClipToInbox(nextProj);
+                  saveEnrichedClipToInbox(nextProj);
                   setInboxClips(loadSavedClips());
                   const directUrl = buildDirectUserShareUrl(nextProj, recipientInput.trim() || 'friend');
                   try {
@@ -2439,7 +2518,7 @@ export default function MayaClipStudioModal({
                   directorPrompt,
                   recipientName: recipientInput.trim() || undefined,
                 });
-                saveClipToInbox(stagedProj);
+                saveEnrichedClipToInbox(stagedProj);
                 stageClipForAutopilot({
                   project: stagedProj,
                   roleId: stagedProj.avatarRole || 'spokesperson',

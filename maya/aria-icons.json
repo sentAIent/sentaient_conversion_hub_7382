@@ -1,0 +1,7 @@
+{
+  "outputDirectory": "src/components/icons",
+  "defaultSize": 24,
+  "defaultColor": "currentColor",
+  "typescript": true,
+  "defaultCollection": "lucide"
+}

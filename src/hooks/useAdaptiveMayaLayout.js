@@ -75,12 +75,12 @@ export function computeMayaLayoutMetrics({
   } else if (hasActivePanel) {
     stageHeight = clamp(Math.round(modalHeight * 0.28), 110, 260);
   } else {
-    const chatReserve = safeH < 700 ? 360 : 420;
+    const chatReserve = safeH < 700 ? 400 : 480;
     const desiredStageH = Math.max(
-      Math.round(modalHeight * (expanded ? 0.48 : 0.44)),
+      Math.round(modalHeight * (expanded ? 0.38 : 0.34)),
       modalHeight - chatReserve
     );
-    const maxStageH = Math.max(240, modalHeight - (safeH < 700 ? 310 : 350));
+    const maxStageH = Math.max(200, modalHeight - (safeH < 700 ? 380 : 450));
     stageHeight = clamp(desiredStageH, 160, maxStageH);
   }
 

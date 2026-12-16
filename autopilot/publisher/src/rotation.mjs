@@ -2,10 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
+  MAYA_AVATAR_ROSTER,
+  MAYA_CONTENT_FORMATS,
   resolveCouncilRoster,
   selectMayaAvatarForBrand,
   selectMayaFormat,
 } from './maya-avatars.mjs';
+import { pickOptimizedChoice } from './optimizer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG_PATH = path.resolve(__dirname, '..', 'config', 'brands.json');
@@ -46,7 +49,14 @@ export function buildWeightedCycle(brands) {
  */
 export function selectBrandAndAngle(
   catalog,
-  { brandId = 'auto', angleId = 'auto', formatId = 'auto', avatarId = 'auto', now = new Date() } = {}
+  {
+    brandId = 'auto',
+    angleId = 'auto',
+    formatId = 'auto',
+    avatarId = 'auto',
+    optimizationHints = null,
+    now = new Date(),
+  } = {}
 ) {
   const cycle = buildWeightedCycle(catalog.brands);
   const epochHours = Math.floor(now.getTime() / (1000 * 60 * 60));
@@ -71,6 +81,8 @@ export function selectBrandAndAngle(
     if (!selectedAngle) {
       throw new Error(`Unknown angle '${angleId}'. Expected one of: ${angles.map((a) => a.id).join(', ')}`);
     }
+  } else if (optimizationHints?.angles) {
+    selectedAngle = pickOptimizedChoice(angles, optimizationHints.angles, slotIndex, 'id') || angles[slotIndex % angles.length];
   } else {
     selectedAngle = angles[slotIndex % angles.length];
   }
@@ -79,11 +91,22 @@ export function selectBrandAndAngle(
   const heroAssets = selectedBrand.heroAssets || [];
   const heroAsset = heroAssets[slotIndex % Math.max(1, heroAssets.length)] || null;
 
-  const format = selectMayaFormat({ formatOverride: formatId, slotIndex: slotIndex + epochDays });
-  const avatar = selectMayaAvatarForBrand(selectedBrand.id, {
-    avatarOverride: avatarId,
-    slotIndex,
-  });
+  const format =
+    formatId === 'auto' && optimizationHints?.formats
+      ? pickOptimizedChoice(MAYA_CONTENT_FORMATS, optimizationHints.formats, slotIndex + epochDays, 'id')
+      : selectMayaFormat({ formatOverride: formatId, slotIndex: slotIndex + epochDays });
+
+  let avatar;
+  if (avatarId === 'auto' && optimizationHints?.avatars) {
+    const matching = MAYA_AVATAR_ROSTER.filter((a) => a.brandIds.includes(selectedBrand.id));
+    const pool = matching.length > 0 ? matching : MAYA_AVATAR_ROSTER;
+    avatar = pickOptimizedChoice(pool, optimizationHints.avatars, slotIndex, 'id');
+  } else {
+    avatar = selectMayaAvatarForBrand(selectedBrand.id, {
+      avatarOverride: avatarId,
+      slotIndex,
+    });
+  }
   const councilRoster = resolveCouncilRoster();
 
   return {

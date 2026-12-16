@@ -142,6 +142,15 @@ export function clearMemories(userId = 'local-demo-user'): void {
 /**
  * Ranks and returns the top memories relevant to the current user query.
  */
+const MEMORY_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'have', 'has', 'had',
+  'are', 'was', 'were', 'been', 'will', 'would', 'could', 'should', 'can',
+  'not', 'but', 'what', 'when', 'where', 'which', 'how', 'why', 'who',
+  'just', 'very', 'some', 'more', 'most', 'only', 'also', 'even', 'new',
+  'today', 'tonight', 'tomorrow', 'yesterday', 'morning', 'afternoon', 'evening',
+  'day', 'time', 'way', 'thing', 'things', 'goal', 'feeling', 'trying',
+]);
+
 export function recallRelevantMemories(
   query: string,
   userId = 'local-demo-user',
@@ -153,25 +162,31 @@ export function recallRelevantMemories(
   const queryTokens = new Set(
     normalizeText(query)
       .split(/[^a-z0-9]+/)
-      .filter((t) => t.length > 2)
+      .filter((t) => t.length > 2 && !MEMORY_STOP_WORDS.has(t))
   );
   const nowMs = Date.now();
 
-  const scored = items.map((item) => {
-    const contentTokens = normalizeText(item.content).split(/[^a-z0-9]+/);
-    let overlap = 0;
-    for (const token of contentTokens) {
-      if (queryTokens.has(token)) overlap += 1;
-    }
-    for (const tag of item.tags) {
-      if (queryTokens.has(tag.toLowerCase())) overlap += 1.5;
-    }
+  const scored = items
+    .map((item) => {
+      const contentTokens = normalizeText(item.content).split(/[^a-z0-9]+/);
+      let overlap = 0;
+      for (const token of contentTokens) {
+        if (queryTokens.has(token)) overlap += 1;
+      }
+      for (const tag of item.tags) {
+        if (queryTokens.has(tag.toLowerCase())) overlap += 1.5;
+      }
 
-    const ageDays = Math.max(0, (nowMs - new Date(item.updatedAt).getTime()) / 86_400_000);
-    const recencyBoost = 1 / (1 + ageDays * 0.15);
-    const score = overlap * 3 + item.importance * 0.8 + recencyBoost;
-    return { item, score };
-  });
+      const ageDays = Math.max(0, (nowMs - new Date(item.updatedAt).getTime()) / 86_400_000);
+      const recencyBoost = 1 / (1 + ageDays * 0.15);
+      const score = overlap * 3 + item.importance * 0.8 + recencyBoost;
+      return { item, score, overlap };
+    })
+    .filter(({ item, overlap }) => {
+      if (queryTokens.size === 0) return true;
+      if (overlap > 0) return true;
+      return item.category !== 'goal' && item.category !== 'mood' && item.importance >= 4;
+    });
 
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map((s) => s.item);

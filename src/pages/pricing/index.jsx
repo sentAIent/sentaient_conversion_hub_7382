@@ -7,9 +7,13 @@ import Header from '../../components/ui/Header';
 import StackBuilder from '../../components/ecosystem/StackBuilder';
 import { STRIPE_PRODUCTS } from '../../config/stripe';
 import { fetchLiveCatalog, startStripeCheckout } from '../../services/checkoutClient';
+import { useAuth } from '../../contexts/AuthContext';
+import { usePassport } from '../../context/PassportContext';
 
 const Pricing = () => {
     const [searchParams] = useSearchParams();
+    const { currentUser } = useAuth();
+    const { passport } = usePassport();
     const [isVisible, setIsVisible] = useState(false);
     const [billingCycle, setBillingCycle] = useState('one-time');
     const [selectedPlan, setSelectedPlan] = useState(null);
@@ -112,8 +116,12 @@ const Pricing = () => {
         setCheckoutError(null);
         setCheckoutLoading(plan.id);
         try {
+            const customerEmail = currentUser?.email || passport?.user?.email || undefined;
+            const clientReferenceId = currentUser?.uid || customerEmail || undefined;
             await startStripeCheckout({
                 productKey: plan.stripeProductKey,
+                customerEmail,
+                clientReferenceId,
                 cancelPath: '/pricing',
             });
         } catch (err) {
@@ -214,18 +222,18 @@ const Pricing = () => {
                         </div>
                     )}
                     <StackBuilder
-                        onCheckoutStack={(stack, estMonthly) => {
+                        onCheckoutStack={(stack, _estMonthly, teamSize = 'growth') => {
                             const skuKey = `stack_${stack.id.replace(/-/g, '_')}`;
+                            const customerEmail = currentUser?.email || passport?.user?.email || undefined;
+                            const clientReferenceId = currentUser?.uid || customerEmail || undefined;
                             setCheckoutError(null);
                             startStripeCheckout({
                                 productKey: skuKey,
-                                name: stack.name,
-                                description: stack.description,
-                                amountDollars: estMonthly,
-                                mode: 'subscription',
-                                interval: 'month',
+                                teamSize,
+                                customerEmail,
+                                clientReferenceId,
                                 cancelPath: '/pricing#stack-builder',
-                                metadata: { stackId: stack.id },
+                                metadata: { stackId: stack.id, stackName: stack.name, teamSize },
                             }).catch((err) => setCheckoutError(err.message));
                         }}
                     />
@@ -511,8 +519,8 @@ const Pricing = () => {
                             © {new Date().getFullYear()} sentAIent Conversion Hub. All rights reserved.
                         </p>
                         <div className="flex space-x-6 mt-4 md:mt-0">
-                            <button className="text-sm text-primary-foreground/60 hover:text-primary-foreground transition-colors">Privacy Policy</button>
-                            <button className="text-sm text-primary-foreground/60 hover:text-primary-foreground transition-colors">Terms of Service</button>
+                            <Link to="/privacy" className="text-sm text-primary-foreground/60 hover:text-primary-foreground transition-colors">Privacy Policy</Link>
+                            <Link to="/tos" className="text-sm text-primary-foreground/60 hover:text-primary-foreground transition-colors">Terms of Service</Link>
                         </div>
                     </div>
                 </div>

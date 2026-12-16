@@ -145,7 +145,7 @@ function measureSkeletonDimensions(root: any, bones: Record<string, any>) {
   };
 }
 
-function add3DHairStyle(headAnchor: THREE.Group, hairStyle: string, hairColor: string, hr: number) {
+function add3DHairStyle(headAnchor: THREE.Group, hairStyle: string, hairColor: string, hr: number, accessories: string[] = []) {
   if (!hairStyle || hairStyle === 'default') return;
   const hairMat = makeMat(hairColor, { roughness: 0.72, metalness: 0.06 });
   const grp = new THREE.Group();
@@ -222,20 +222,30 @@ function add3DHairStyle(headAnchor: THREE.Group, hairStyle: string, hairColor: s
     crown.position.set(0, hr * 0.88, -hr * 0.14);
     grp.add(crown);
   } else if (hairStyle === 'dreadlocks' || hairStyle === 'braids') {
-    const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(hr * 1.09, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      hairMat
-    );
-    cap.position.set(0, hr * 0.62, -hr * 0.08);
-    grp.add(cap);
+    const accList = Array.isArray(accessories) ? accessories : [];
+    const hasHelmetOrHat = accList.some((a) => /helmet|hat|beanie|cap|beret|bandana|hood|crown/i.test(String(a)));
+    if (!hasHelmetOrHat) {
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(hr * 1.04, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.46),
+        hairMat
+      );
+      cap.position.set(0, hr * 0.78, -hr * 0.12);
+      grp.add(cap);
+    }
     const count = hairStyle === 'braids' ? 2 : 9;
     for (let i = 0; i < count; i++) {
       const angle =
         hairStyle === 'braids' ? (i === 0 ? -Math.PI * 0.18 : Math.PI * 1.18) : -Math.PI * 0.25 + (i / (count - 1)) * Math.PI * 1.5;
-      const len = hairStyle === 'braids' ? hr * 2.5 : hr * 2.2;
-      const strand = new THREE.Mesh(new THREE.CylinderGeometry(hr * (hairStyle === 'braids' ? 0.16 : 0.11), hr * 0.09, len, 10), hairMat);
-      strand.position.set(Math.cos(angle) * hr * 0.96, hr * 0.52 - len * 0.42, -Math.abs(Math.sin(angle)) * hr * 0.78);
-      strand.rotation.z = Math.cos(angle) * 0.14;
+      const len = hairStyle === 'braids' ? hr * 2.4 : hr * 2.2;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(hr * (hairStyle === 'braids' ? 0.13 : 0.11), hr * 0.08, len, 10), hairMat);
+      if (hairStyle === 'braids') {
+        const side = i === 0 ? -1 : 1;
+        strand.position.set(side * hr * 0.96, hr * 0.54 - len * 0.42, -hr * 0.22);
+        strand.rotation.z = side * 0.12;
+      } else {
+        strand.position.set(Math.cos(angle) * hr * 0.96, hr * 0.52 - len * 0.42, -Math.abs(Math.sin(angle)) * hr * 0.78);
+        strand.rotation.z = Math.cos(angle) * 0.14;
+      }
       grp.add(strand);
     }
   }
@@ -521,7 +531,7 @@ export function applyAvatarWardrobe3D(
 
   // 1. Sculpted 3D Hairstyle
   if (headA && p.hairStyle && p.hairStyle !== 'default') {
-    add3DHairStyle(headA, p.hairStyle, hairCol, hr);
+    add3DHairStyle(headA, p.hairStyle, hairCol, hr, p.accessories);
   }
 
   // 2. Sculpted 3D Outerwear & Tops
@@ -626,21 +636,26 @@ export function applyAvatarWardrobe3D(
       const isBike = accSet.has('aero_bike_helmet');
       const isHard = accSet.has('safety_hard_hat');
       const shellCol = isHard ? '#facc15' : mainCol;
-      const shellMat = makeMat(shellCol, { roughness: 0.2, metalness: 0.28 });
+      const shellMat = makeMat(shellCol, { roughness: 0.42, metalness: 0.14 });
       const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(hr * 1.24, 24, 18, 0, Math.PI * 2, 0, Math.PI * (isHard ? 0.52 : 0.62)),
+        new THREE.SphereGeometry(hr * (isHard ? 1.15 : 1.12), 24, 18, 0, Math.PI * 2, 0, Math.PI * (isHard ? 0.5 : 0.52)),
         shellMat
       );
-      shell.scale.set(1.02, isBike ? 0.92 : 1.0, isBike ? 1.25 : 1.06);
-      shell.position.set(0, hr * 0.64, isBike ? -hr * 0.18 : -hr * 0.05);
+      shell.scale.set(1.01, isBike ? 0.9 : 0.96, isBike ? 1.2 : 1.04);
+      shell.position.set(0, hr * 0.80, isBike ? -hr * 0.16 : -hr * 0.04);
       headA.add(shell);
       if (isHard) {
-        const bill = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.3, 0.016, hr * 0.7), shellMat);
-        bill.position.set(0, hr * 0.68, hr * 1.18);
+        const bill = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.22, 0.014, hr * 0.62), shellMat);
+        bill.position.set(0, hr * 0.74, hr * 1.06);
         headA.add(bill);
       } else {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.028, hr * 0.7, hr * 1.5), makeMat(accCol));
-        stripe.position.set(0, hr * 1.55, -hr * 0.1);
+        const stripe = new THREE.Mesh(
+          new THREE.TorusGeometry(hr * 1.11, 0.012, 8, 28, Math.PI * 0.85),
+          makeMat(accCol, { roughness: 0.35 })
+        );
+        stripe.rotation.y = Math.PI / 2;
+        stripe.rotation.z = Math.PI * 0.08;
+        stripe.position.set(0, hr * 0.80, -hr * 0.04);
         headA.add(stripe);
       }
     }
@@ -730,20 +745,26 @@ export function applyAvatarWardrobe3D(
       const lensMat = makeMat(
         isSki ? '#f97316' : isVR ? '#0f172a' : isSnorkel ? '#7dd3fc' : '#06b6d4',
         {
-          roughness: 0.08,
-          metalness: isVR ? 0.45 : 0.88,
+          roughness: 0.12,
+          metalness: isVR ? 0.45 : 0.78,
           emissive: accSet.has('cyber_visor') ? '#0891b2' : isSki ? '#ea580c' : undefined,
-          emissiveIntensity: 0.55,
+          emissiveIntensity: 0.35,
           transparent: true,
-          opacity: isSnorkel ? 0.55 : 0.88,
+          opacity: isSki ? 0.92 : isSnorkel ? 0.55 : 0.85,
         }
       );
-      const frameMat = makeMat('#0f172a', { roughness: 0.4 });
-      const shield = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.85, hr * (isVR ? 0.72 : 0.54), hr * (isVR ? 0.58 : 0.18)), lensMat);
-      shield.position.set(0, hr * 0.25, hr * (isVR ? 1.05 : 1.02));
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.12, 0.016, 8, 28), frameMat);
+      const frameMat = makeMat('#0f172a', { roughness: 0.45 });
+      const shieldY = isSki ? hr * 0.88 : hr * 0.25;
+      const shieldZ = isSki ? hr * 0.92 : isVR ? hr * 1.05 : hr * 1.0;
+      const shield = new THREE.Mesh(
+        new THREE.BoxGeometry(hr * (isSki ? 1.38 : 1.72), hr * (isVR ? 0.68 : isSki ? 0.34 : 0.46), hr * (isVR ? 0.52 : 0.14)),
+        lensMat
+      );
+      shield.position.set(0, shieldY, shieldZ);
+      if (isSki) shield.rotation.x = -0.22;
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(hr * (isSki ? 1.13 : 1.06), 0.012, 8, 28), frameMat);
       strap.rotation.x = Math.PI / 2;
-      strap.position.set(0, hr * 0.25, -hr * 0.02);
+      strap.position.set(0, shieldY, -hr * 0.03);
       headA.add(shield, strap);
       if (isSnorkel) {
         const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, hr * 2.2, 10), makeMat('#facc15'));
@@ -931,14 +952,18 @@ export function applyAvatarWardrobe3D(
   if (neckA) {
     const ny = neckA === headA ? -hr * 1.15 : 0;
     if (accSet.has('knit_scarf') || accSet.has('neck_gaiter')) {
-      const scarfMat = makeMat(accSet.has('neck_gaiter') ? '#334155' : accCol, { roughness: 0.9 });
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.036, 12, 28), scarfMat);
+      const isGaiter = accSet.has('neck_gaiter');
+      const scarfMat = makeMat(isGaiter ? '#334155' : accCol, { roughness: 0.9 });
+      const loop = new THREE.Mesh(
+        new THREE.TorusGeometry(isGaiter ? 0.095 : 0.105, isGaiter ? 0.018 : 0.026, 12, 28),
+        scarfMat
+      );
       loop.rotation.x = Math.PI / 2;
-      loop.position.set(0, ny, 0.01);
+      loop.position.set(0, ny - 0.025, 0.008);
       neckA.add(loop);
       if (accSet.has('knit_scarf')) {
         const tail = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.26, 0.025), scarfMat);
-        tail.position.set(0.035, ny - 0.14, 0.105);
+        tail.position.set(0.035, ny - 0.15, 0.105);
         tail.rotation.z = -0.1;
         neckA.add(tail);
       }
@@ -1017,11 +1042,11 @@ export function applyAvatarWardrobe3D(
   if (chestA) {
     const backZ = -(dim.torsoD * 0.56 + 0.055);
     if (accSet.has('snowboard_back')) {
-      const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.38, 0.024), makeMat(mainCol, { roughness: 0.25, metalness: 0.2 }));
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.38, 0.024), makeMat(mainCol, { roughness: 0.3, metalness: 0.18 }));
       board.position.set(0, -0.08, backZ);
       board.rotation.z = -0.35;
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.028), makeMat(accCol));
-      stripe.position.set(0, -0.08, backZ - 0.002);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.004), makeMat(accCol, { roughness: 0.35 }));
+      stripe.position.set(0, -0.08, backZ - 0.015);
       stripe.rotation.z = -0.35;
       chestA.add(board, stripe);
     }

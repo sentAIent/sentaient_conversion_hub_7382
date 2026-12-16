@@ -6,6 +6,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Executive Officer',
     domain: 'Executive Leadership',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-male-ceo.webp',
+    glbAsset: 'public/avatars/enterprise/business-male-ceo.glb',
     voiceName: 'Algenib',
     voiceStylePrompt: 'Speak with seasoned executive gravitas, crisp clarity, and calm authority.',
     brandIds: ['sentaient', 'interstellar'],
@@ -18,6 +19,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Marketing Officer',
     domain: 'Autopilot & Growth',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-female-04.webp',
+    glbAsset: 'public/avatars/enterprise/business-female-04.glb',
     voiceName: 'Laomedeia',
     voiceStylePrompt: 'Speak with upbeat, polished creator charisma and persuasive clarity.',
     brandIds: ['icebreaker', 'sentaient'],
@@ -30,6 +32,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Scientist',
     domain: 'Maya & MindWave AI',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-female-03.webp',
+    glbAsset: 'public/avatars/enterprise/business-female-03.glb',
     voiceName: 'Despina',
     voiceStylePrompt: 'Speak warmly, smoothly, and intellectually with approachable AI curiosity.',
     brandIds: ['maya', 'mindwave'],
@@ -42,6 +45,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Technical Officer',
     domain: 'Sphinx & LightSpeed',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-female-02.webp',
+    glbAsset: 'public/avatars/enterprise/business-female-02.glb',
     voiceName: 'Erinome',
     voiceStylePrompt: 'Speak clearly, incisively, and analytically like a frontier systems architect.',
     brandIds: ['sphinx', 'interstellar'],
@@ -54,6 +58,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Legal Counsel',
     domain: 'Legal Eagle',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-male-02.webp',
+    glbAsset: 'public/avatars/enterprise/business-male-02.glb',
     voiceName: 'Charon',
     voiceStylePrompt: 'Speak with deep, deliberate legal authority and plain-English precision.',
     brandIds: ['legaleagle'],
@@ -66,6 +71,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Operating Officer',
     domain: 'Sphinx Real Estate',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-female-01.webp',
+    glbAsset: 'public/avatars/enterprise/business-female-01.glb',
     voiceName: 'Kore',
     voiceStylePrompt: 'Speak with crisp, firm, strategic poise and executive warmth.',
     brandIds: ['sphinx', 'sentaient'],
@@ -78,6 +84,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Managing Director',
     domain: 'Capital & Markets',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-male-01.webp',
+    glbAsset: 'public/avatars/enterprise/business-male-01.glb',
     voiceName: 'Orus',
     voiceStylePrompt: 'Speak with commanding, measured investment-banking precision.',
     brandIds: ['sentaient', 'legaleagle'],
@@ -90,6 +97,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Chief Financial Officer',
     domain: 'Treasury & Analytics',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-male-04.webp',
+    glbAsset: 'public/avatars/enterprise/business-male-04.glb',
     voiceName: 'Sadaltager',
     voiceStylePrompt: 'Speak steadily and knowledgeably on metrics, ROI, and efficiency.',
     brandIds: ['sentaient', 'sphinx'],
@@ -102,6 +110,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Director of Quant & Interactive',
     domain: 'Interstellar & Simulation',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-male-06.webp',
+    glbAsset: 'public/avatars/enterprise/business-male-06.glb',
     voiceName: 'Iapetus',
     voiceStylePrompt: 'Speak briskly, clearly, and enthusiastically about simulation and strategy.',
     brandIds: ['interstellar', 'mindwave'],
@@ -114,6 +123,7 @@ export const MAYA_AVATAR_ROSTER = [
     roleTitle: 'Director of Community & People',
     domain: 'Icebreaker & Community',
     thumbAsset: 'public/avatars/enterprise/thumbs/business-female-05.webp',
+    glbAsset: 'public/avatars/enterprise/business-female-05.glb',
     voiceName: 'Sulafat',
     voiceStylePrompt: 'Speak warmly, empathetically, and invitingly like a community host.',
     brandIds: ['icebreaker', 'maya'],
@@ -320,7 +330,7 @@ export function resolveCouncilRoster() {
  * (HeyGen, Simli, Tavus) without ever exposing key contents.
  */
 export function detectPhotorealisticProviders(env = process.env) {
-  const configuredProviders = ['studio_portrait'];
+  const configuredProviders = ['studio_portrait', 'local_3d_lipsync'];
   if (env.SIMLI_API_KEY && !/^your_|^placeholder/i.test(env.SIMLI_API_KEY)) {
     configuredProviders.push('simli');
   }

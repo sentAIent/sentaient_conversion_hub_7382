@@ -15,6 +15,15 @@ export function TelemetryMonitor() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    const isStaticMayaExport =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/maya');
+    if (isStaticMayaExport) {
+      return () => {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      };
+    }
+
     const pingInterval = setInterval(async () => {
       if (!navigator.onLine) return;
       const start = Date.now();

@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   SlidersHorizontal,
+  Smile,
   ZapOff,
   Trash2,
   Check,
@@ -57,12 +58,16 @@ export function MayaMediaControlsBar({
   voicePaused,
   textPaused,
   textFeedHidden,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   audioPlaybackPaused,
   isSpeaking,
   isSynthesizingVoice,
   isPanelOpen,
   isLightTheme = false,
   onToggleVoicePaused,
+  onToggleLipSync,
+  onChangeLipSyncIntensity,
   onPausePlayback,
   onResumePlayback,
   onStopAudioNow,
@@ -153,6 +158,62 @@ export function MayaMediaControlsBar({
           {textPaused ? <MessageSquareOff className="w-3 h-3" /> : <MessageSquare className="w-3 h-3" />}
           <span>Text: {textPaused ? 'PAUSED' : 'ON'}</span>
         </button>
+
+        {onToggleLipSync && (
+          <button
+            type="button"
+            data-testid="maya-lipsync-toggle"
+            aria-pressed={lipSyncEnabled}
+            onClick={onToggleLipSync}
+            title={
+              lipSyncEnabled
+                ? 'Turn off avatar mouth lip-sync (voice keeps playing)'
+                : 'Turn on avatar mouth lip-sync'
+            }
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono cursor-pointer transition ${
+              lipSyncEnabled
+                ? isLightTheme
+                  ? 'bg-sky-100 border-sky-400/60 text-sky-900 hover:bg-sky-200/80'
+                  : 'bg-cyan-500/15 border-cyan-400/35 text-cyan-200 hover:bg-cyan-500/25'
+                : isLightTheme
+                ? 'bg-amber-100 border-amber-500/70 text-amber-950 hover:bg-amber-200/80'
+                : 'bg-slate-800/80 border-amber-400/40 text-amber-200 hover:bg-slate-700/80'
+            }`}
+          >
+            <Smile className="w-3 h-3" />
+            <span>Lip Sync: {lipSyncEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+        )}
+
+        {onToggleLipSync && lipSyncEnabled && onChangeLipSyncIntensity && (() => {
+          const nextIntensity =
+            lipSyncIntensity === 'subtle'
+              ? 'balanced'
+              : lipSyncIntensity === 'balanced'
+              ? 'expressive'
+              : 'subtle';
+          const intensityLabel =
+            lipSyncIntensity === 'subtle'
+              ? 'Subtle'
+              : lipSyncIntensity === 'expressive'
+              ? 'Expressive'
+              : 'Balanced';
+          return (
+            <button
+              type="button"
+              data-testid="maya-lipsync-intensity"
+              onClick={() => onChangeLipSyncIntensity(nextIntensity)}
+              title={`Lip-sync mouth motion intensity: ${intensityLabel} (click to cycle Subtle / Balanced / Expressive)`}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono cursor-pointer transition ${
+                isLightTheme
+                  ? 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
+                  : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <span>{intensityLabel}</span>
+            </button>
+          );
+        })()}
       </div>
 
       <button
@@ -178,6 +239,8 @@ export function MayaMediaControlsDrawer({
   textFeedHidden,
   textScrollPaused,
   autoPauseOnHidden,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   audioPlaybackPaused,
   isSpeaking,
   isSynthesizingVoice,
@@ -187,6 +250,8 @@ export function MayaMediaControlsDrawer({
   singleColumn = false,
   onApplyModePreset,
   onToggleVoicePaused,
+  onToggleLipSync,
+  onChangeLipSyncIntensity,
   onPausePlayback,
   onResumePlayback,
   onStopAudioNow,
@@ -304,6 +369,51 @@ export function MayaMediaControlsDrawer({
           />
           <span>Auto-pause audio when browser tab is hidden</span>
         </label>
+
+        <label className="flex items-center gap-2 text-[10px] text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={lipSyncEnabled}
+            onChange={(e) => {
+              if (onToggleLipSync && e.target.checked !== lipSyncEnabled) {
+                onToggleLipSync();
+              } else {
+                onUpdateModality({ lipSyncEnabled: e.target.checked });
+              }
+            }}
+            className="rounded border-white/25 bg-black/50 accent-cyan-400 cursor-pointer"
+          />
+          <span>Avatar mouth lip-sync while speaking (turn off to keep mouth still during speech)</span>
+        </label>
+
+        <div className={`flex items-center justify-between gap-2 pt-1 ${!lipSyncEnabled ? 'opacity-45 pointer-events-none' : ''}`}>
+          <span className="text-[10px] text-slate-400">Mouth motion intensity</span>
+          <div className="inline-flex items-center gap-1">
+            {[
+              { id: 'subtle', label: 'Subtle' },
+              { id: 'balanced', label: 'Balanced' },
+              { id: 'expressive', label: 'Expressive' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={!lipSyncEnabled}
+                onClick={() =>
+                  onChangeLipSyncIntensity
+                    ? onChangeLipSyncIntensity(opt.id)
+                    : onUpdateModality({ lipSyncIntensity: opt.id })
+                }
+                className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer transition ${
+                  lipSyncIntensity === opt.id
+                    ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-100 font-bold'
+                    : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Text & Chat Section */}

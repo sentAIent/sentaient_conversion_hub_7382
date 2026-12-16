@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { X, Sun, Moon, Sparkles, TrendingUp } from 'lucide-react';
 import {
+  DAILY_CHECKIN_MOOD_OPTIONS,
   GUIDED_JOURNAL_PROMPTS,
   computeMoodTrendSummary,
   loadDailyCheckIns,
@@ -15,14 +16,6 @@ interface DailyRitualModalProps {
   onClose: () => void;
   onReflectWithMaya?: (summaryPrompt: string) => void;
 }
-
-const MOOD_OPTIONS: Array<{ score: 1 | 2 | 3 | 4 | 5; label: string; emoji: string }> = [
-  { score: 1, label: 'Overwhelmed', emoji: '😔' },
-  { score: 2, label: 'Low', emoji: '😕' },
-  { score: 3, label: 'Steady', emoji: '😌' },
-  { score: 4, label: 'Good', emoji: '🙂' },
-  { score: 5, label: 'Thriving', emoji: '✨' },
-];
 
 export function DailyRitualModal({
   isOpen,
@@ -38,7 +31,7 @@ export function DailyRitualModal({
   if (!isOpen) return null;
 
   const summary = computeMoodTrendSummary(entries);
-  const selectedMood = MOOD_OPTIONS.find((m) => m.score === moodScore) || MOOD_OPTIONS[3];
+  const selectedMood = DAILY_CHECKIN_MOOD_OPTIONS.find((m) => m.score === moodScore) || DAILY_CHECKIN_MOOD_OPTIONS[3];
 
   const handleSave = () => {
     if (!journalText.trim()) return;
@@ -52,7 +45,7 @@ export function DailyRitualModal({
     setEntries((prev) => [saved, ...prev]);
     setJournalText('');
     onReflectWithMaya?.(
-      `[Daily ${period} check-in — Mood: ${selectedMood.label} (${moodScore}/5)] Prompt: "${GUIDED_JOURNAL_PROMPTS[promptIdx]}" Reflection: ${saved.journalText}`
+      `Daily ${period} check-in — Feeling ${selectedMood.label} (${moodScore}/5). For "${GUIDED_JOURNAL_PROMPTS[promptIdx]}": ${saved.journalText}`
     );
   };
 
@@ -97,7 +90,7 @@ export function DailyRitualModal({
         <div className="space-y-1.5">
           <div className="text-xs text-slate-300 font-medium">How are you feeling right now?</div>
           <div className="grid grid-cols-5 gap-1.5">
-            {MOOD_OPTIONS.map((m) => (
+            {DAILY_CHECKIN_MOOD_OPTIONS.map((m) => (
               <button
                 key={m.score}
                 type="button"

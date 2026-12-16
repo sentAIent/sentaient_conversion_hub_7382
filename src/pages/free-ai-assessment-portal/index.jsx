@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '../../components/ui/Header';
 import Icon from '../../components/AppIcon';
 import AssessmentIntro from './components/AssessmentIntro';
@@ -6,14 +7,21 @@ import AssessmentProgress from './components/AssessmentProgress';
 import QuestionCard from './components/QuestionCard';
 import AssessmentResults from './components/AssessmentResults';
 import StackBuilder from '../../components/ecosystem/StackBuilder';
+import { usePassport } from '../../context/PassportContext';
 import { secureStorage } from '../../utils/secureStorage';
 import { notify } from '../../utils/notify';
 
 const FreeAIAssessmentPortal = () => {
+  const { passport } = usePassport();
   const [currentStep, setCurrentStep] = useState('intro'); // 'intro', 'assessment', 'results'
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [assessmentResults, setAssessmentResults] = useState(null);
+  const [leadEmail, setLeadEmail] = useState(() => passport?.user?.email || '');
+  const [leadName, setLeadName] = useState(() => passport?.user?.name || '');
+  const [leadCompany, setLeadCompany] = useState('');
+  const [savingLead, setSavingLead] = useState(false);
+  const [leadSaved, setLeadSaved] = useState(null);
 
   // Assessment questions with dynamic branching logic
   const questions = [
@@ -467,6 +475,99 @@ const FreeAIAssessmentPortal = () => {
                 onStartOver={handleStartOver}
                 onBookConsultation={handleBookConsultation}
               />
+
+              <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground">Email &amp; Save Your Assessment Report</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Receive a persistent copy of your {assessmentResults.overallScore}/100 AI Readiness report and recommended roadmap.
+                    </p>
+                  </div>
+                </div>
+                {leadSaved ? (
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-700 dark:text-emerald-300">
+                    Report saved (Ref: <strong className="font-mono">{leadSaved.id}</strong>)
+                    {leadSaved.emailed ? ` and emailed to ${leadEmail}.` : ' — ready for consultation review.'}
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const clean = leadEmail.trim();
+                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+                        notify({ title: 'Valid Email Required', message: 'Enter a valid email to save your report.', tone: 'warning' });
+                        return;
+                      }
+                      setSavingLead(true);
+                      try {
+                        const res = await fetch('/api/assessment-lead', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            email: clean,
+                            name: leadName.trim(),
+                            company: leadCompany.trim(),
+                            overallScore: assessmentResults.overallScore,
+                            readinessLevel: assessmentResults.readinessLevel?.level || 'Assessed',
+                            answers,
+                            reportSummary: {
+                              projectedAnnualSavings: assessmentResults.roiProjection?.annualSavings,
+                              categoryScores: assessmentResults.categoryScores,
+                            },
+                          }),
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok || !data?.ok) {
+                          throw new Error(data?.error || 'Unable to save assessment report.');
+                        }
+                        setLeadSaved(data);
+                        notify({
+                          title: 'Assessment Report Saved',
+                          message: data.emailed ? `Emailed report summary to ${clean}.` : `Saved report ID ${data.id}.`,
+                          tone: 'success',
+                        });
+                      } catch (err) {
+                        notify({ title: 'Save Failed', message: err?.message || 'Unable to save report.', tone: 'error' });
+                      } finally {
+                        setSavingLead(false);
+                      }
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-3"
+                  >
+                    <input
+                      type="text"
+                      value={leadName}
+                      onChange={(e) => setLeadName(e.target.value)}
+                      placeholder="Your Name"
+                      className="px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm text-foreground"
+                    />
+                    <input
+                      type="text"
+                      value={leadCompany}
+                      onChange={(e) => setLeadCompany(e.target.value)}
+                      placeholder="Company (Optional)"
+                      className="px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm text-foreground"
+                    />
+                    <input
+                      type="email"
+                      value={leadEmail}
+                      onChange={(e) => setLeadEmail(e.target.value)}
+                      placeholder="you@company.com"
+                      required
+                      className="px-3.5 py-2.5 rounded-lg border border-border bg-background text-sm text-foreground"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingLead}
+                      className="px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                    >
+                      {savingLead ? 'Saving...' : 'Send Report'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
               <StackBuilder
                 onCheckoutStack={() => {
                   window.location.href = '/pricing#stack-builder';
@@ -492,9 +593,9 @@ const FreeAIAssessmentPortal = () => {
             <div className="flex items-center justify-center space-x-6 text-sm">
               <span>© {new Date()?.getFullYear()} sentAIent. All rights reserved.</span>
               <span>•</span>
-              <span>Privacy Policy</span>
+              <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
               <span>•</span>
-              <span>Terms of Service</span>
+              <Link to="/tos" className="hover:underline">Terms of Service</Link>
             </div>
           </div>
         </div>

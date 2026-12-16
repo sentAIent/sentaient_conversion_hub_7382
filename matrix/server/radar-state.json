@@ -1,5 +1,5 @@
 {
-  "lastSweepAt": "2026-12-02T00:13:03.891Z",
+  "lastSweepAt": "2026-12-11T01:46:45.437Z",
   "scheduleHours": 6,
   "deadlines": [
     {
@@ -10,7 +10,7 @@
       "affectedApps": [
         "All 15 Apps"
       ],
-      "daysRemaining": -122,
+      "daysRemaining": -131,
       "status": "enforced"
     },
     {
@@ -24,7 +24,7 @@
         "MindWave",
         "Elevate"
       ],
-      "daysRemaining": -93,
+      "daysRemaining": -102,
       "status": "enforced"
     },
     {
@@ -38,7 +38,7 @@
         "FantasyQuant",
         "MindWave"
       ],
-      "daysRemaining": -63,
+      "daysRemaining": -72,
       "status": "enforced"
     },
     {
@@ -49,7 +49,7 @@
       "affectedApps": [
         "All iOS Apps w/ EU External Links"
       ],
-      "daysRemaining": -62,
+      "daysRemaining": -71,
       "status": "enforced"
     },
     {
@@ -60,7 +60,7 @@
       "affectedApps": [
         "All iOS Apps"
       ],
-      "daysRemaining": -47,
+      "daysRemaining": -56,
       "status": "enforced"
     },
     {
@@ -74,7 +74,7 @@
         "MindWave",
         "Interstellar"
       ],
-      "daysRemaining": -40,
+      "daysRemaining": -49,
       "status": "enforced"
     },
     {
@@ -85,7 +85,7 @@
       "affectedApps": [
         "All Android Apps"
       ],
-      "daysRemaining": 30,
+      "daysRemaining": 21,
       "status": "imminent"
     },
     {
@@ -96,7 +96,7 @@
       "affectedApps": [
         "All iOS Apps (unless geoblocked)"
       ],
-      "daysRemaining": 60,
+      "daysRemaining": 51,
       "status": "imminent"
     },
     {
@@ -107,7 +107,7 @@
       "affectedApps": [
         "All iOS Apps"
       ],
-      "daysRemaining": 120,
+      "daysRemaining": 111,
       "status": "upcoming"
     },
     {
@@ -118,16 +118,58 @@
       "affectedApps": [
         "All Android Apps"
       ],
-      "daysRemaining": 120,
+      "daysRemaining": 111,
       "status": "upcoming"
     }
   ],
   "storePolicyFeeds": [
     {
+      "source": "Android Developers Blog",
+      "title": "Start building audio experiences for intelligent eyewear today",
+      "url": "https://developer.android.com/blog/posts/start-building-audio-experiences-for-intelligent-eyewear-today",
+      "publishedAt": "2026-12-10T19:57:28.440Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Migrate your Views UI to Jetpack Compose with Android Studio",
+      "url": "https://developer.android.com/blog/posts/migrate-views-ui-to-jetpack-compose",
+      "publishedAt": "2026-12-09T19:22:59.804Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Opinionated Build Guidance for Large Projects",
+      "url": "https://developer.android.com/blog/posts/opinionated-build-guidance-for-large-projects",
+      "publishedAt": "2026-12-09T15:59:12.073Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "Fast, trusted calibrated on-device decisions with the new ML Kit Decisions API",
+      "url": "https://developer.android.com/blog/posts/fast-calibrated-on-device-decisions-ml-kit-decisions-api",
+      "publishedAt": "2026-12-08T18:33:37.625Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "How Porter cut user-perceived ANRs by 56% and memory use by 35% with ProfilingManager",
+      "url": "https://developer.android.com/blog/posts/porter-cut-anrs-memory-use-profiling-manager",
+      "publishedAt": "2026-12-07T15:20:01.638Z"
+    },
+    {
+      "source": "Android Developers Blog",
+      "title": "The first beta of Android 18",
+      "url": "https://developer.android.com/blog/posts/the-first-beta-of-android-18",
+      "publishedAt": "2026-12-04T21:02:22.556Z"
+    },
+    {
       "source": "Apple Developer News",
-      "title": "App Store Award finalists announced",
-      "url": "https://developer.apple.com/news/?id=vb753j92",
-      "publishedAt": "Wed, 18 Nov 2026 06:00:18 PST"
+      "title": "Hello Developer: December 2026",
+      "url": "https://developer.apple.com/news/?id=z7a901rb",
+      "publishedAt": "Tue, 08 Dec 2026 09:00:55 PST"
+    },
+    {
+      "source": "Apple Developer News",
+      "title": "App Store Award winners announced",
+      "url": "https://developer.apple.com/news/?id=asa-winners-2026",
+      "publishedAt": "Thu, 03 Dec 2026 06:00:05 PST"
     },
     {
       "source": "Apple Developer News",
@@ -152,51 +194,39 @@
       "title": "Hello Developer: November 2026",
       "url": "https://developer.apple.com/news/?id=ow0j45ny",
       "publishedAt": "Tue, 10 Nov 2026 08:00:59 PST"
-    },
-    {
-      "source": "Apple Developer News",
-      "title": "Now available: Retention messages for subscriptions",
-      "url": "https://developer.apple.com/news/?id=fk9ps3gv",
-      "publishedAt": "Wed, 04 Nov 2026 08:00:56 PST"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "Expanding Android developer verification in 2027",
-      "url": "https://developer.android.com/blog/posts/android-developer-verification-2027",
-      "publishedAt": "2026-11-19T17:34:17.165Z"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "Elevating apps: New adaptive quality standards on Google Play",
-      "url": "https://developer.android.com/blog/posts/google-play-adaptive-quality-standards",
-      "publishedAt": "2026-11-23T16:13:18.293Z"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "Elevating games: New large screens and foldables quality standards on Google Play",
-      "url": "https://developer.android.com/blog/posts/elevating-game-quality-foldables-large-screens-google-play",
-      "publishedAt": "2026-11-18T18:41:31.859Z"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "What's new in the Jetpack Compose November '26 release",
-      "url": "https://developer.android.com/blog/posts/jetpack-compose-november-2026-release",
-      "publishedAt": "2026-11-18T18:39:19.672Z"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "Ship smarter keep rules: How library providers can unblock app-level DEX code optimization",
-      "url": "https://developer.android.com/blog/posts/ship-smarter-keep-rules-unblock-dex-optimization",
-      "publishedAt": "2026-11-17T19:25:02.091Z"
-    },
-    {
-      "source": "Android Developers Blog",
-      "title": "Beyond the app: Expanding buyer reach across new surfaces with Google Play",
-      "url": "https://developer.android.com/blog/posts/beyond-the-app-google-play-buyer-reach",
-      "publishedAt": "2026-11-17T18:15:15.371Z"
     }
   ],
   "mirzaComplianceCommits": [
+    {
+      "sha": "ad37ccf",
+      "message": "feat(deadlines): add the 31 December 2026 Korea Play outside-payments rollout (#2491)",
+      "date": "2026-12-04T15:03:47Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/ad37ccff08d6aeb3d0eb7eeb8ab4e8145412eade"
+    },
+    {
+      "sha": "f6cb4a7",
+      "message": "chore(release): 2.5.7 (#2487)",
+      "date": "2026-12-03T17:43:55Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/f6cb4a7de70c08f76599d7fe1536b8597481343a"
+    },
+    {
+      "sha": "bc48461",
+      "message": "fix(plugin): fit the directory build under the 500 KiB text cap (#2485)",
+      "date": "2026-12-03T14:38:56Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/bc4846148a1f4559605b5ab39e71d1e73dc277dc"
+    },
+    {
+      "sha": "da5afb8",
+      "message": "fix(guard): make temp buffers from a TMPDIR template (#2477)",
+      "date": "2026-12-03T12:13:44Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/da5afb846c3d90004538d5082b76fe856ffc0a5b"
+    },
+    {
+      "sha": "efec0b1",
+      "message": "chore(deadlines): absorb the 2 December AI Act and 1 December Play Japan dates (#2481)",
+      "date": "2026-12-02T20:50:16Z",
+      "url": "https://github.com/mjmirza/app-store-compliance/commit/efec0b149101e0e630a5162eedb2133e78423b46"
+    },
     {
       "sha": "d48a5e1",
       "message": "fix(docs-check): report a missing bash instead of crashing (#2480)",
@@ -214,39 +244,39 @@
       "message": "chore: release 2.5.6 (#2474)",
       "date": "2026-12-01T12:38:10Z",
       "url": "https://github.com/mjmirza/app-store-compliance/commit/2a147a4fd26fff5436b87a0f8cddfab9fd07f50b"
-    },
-    {
-      "sha": "22632c0",
-      "message": "fix(plugin): name the maker in the directory build listing (#2472)",
-      "date": "2026-12-01T11:22:12Z",
-      "url": "https://github.com/mjmirza/app-store-compliance/commit/22632c0cdfd160be763ad2e801213896df2fef55"
-    },
-    {
-      "sha": "dd78773",
-      "message": "fix(citations): ignore the echoed link on soft-404 pages (#2473)",
-      "date": "2026-12-01T11:21:29Z",
-      "url": "https://github.com/mjmirza/app-store-compliance/commit/dd78773caed346d71820f49c3981f0889e667128"
-    },
-    {
-      "sha": "7732af9",
-      "message": "docs(plugin): add a privacy policy and support links for the directory listing (#2470)",
-      "date": "2026-11-30T22:11:41Z",
-      "url": "https://github.com/mjmirza/app-store-compliance/commit/7732af989fe388f4537e707384bf3b2b62906570"
-    },
-    {
-      "sha": "d688eec",
-      "message": "feat(plugin): add a skills only build for the plugin directory (#2469)",
-      "date": "2026-11-30T20:05:56Z",
-      "url": "https://github.com/mjmirza/app-store-compliance/commit/d688eec7ec0a3c2e8fb98b90b0f1838507dc0f80"
-    },
-    {
-      "sha": "ea03f4b",
-      "message": "fix(guard): bare native split, here-string tests, review pins (#2465)",
-      "date": "2026-11-30T18:15:49Z",
-      "url": "https://github.com/mjmirza/app-store-compliance/commit/ea03f4bf8e21e78c9a2e554e7630a1ab3302fbfd"
     }
   ],
   "sotaTechSignals": [
+    {
+      "source": "arXiv cs.SE (Software Eng)",
+      "title": "MiniMax Code: Harness Engineering for Agent Efficiency",
+      "url": "https://arxiv.org/abs/2612.13801",
+      "publishedAt": "Thu, 10 Dec 2026 00:00:00 -0500"
+    },
+    {
+      "source": "arXiv cs.SE (Software Eng)",
+      "title": "Mutation Testing and Fuzzing at Scale: Growing the WebGPU Conformance Test Suite",
+      "url": "https://arxiv.org/abs/2612.14035",
+      "publishedAt": "Thu, 10 Dec 2026 00:00:00 -0500"
+    },
+    {
+      "source": "arXiv cs.SE (Software Eng)",
+      "title": "Developing Baseline Training for Responsible AI-Assisted Coding at the HEP Software Foundation",
+      "url": "https://arxiv.org/abs/2612.14090",
+      "publishedAt": "Thu, 10 Dec 2026 00:00:00 -0500"
+    },
+    {
+      "source": "arXiv cs.SE (Software Eng)",
+      "title": "Four-Boundary Assurance for Authorization Compilation Across Data Platforms",
+      "url": "https://arxiv.org/abs/2612.14398",
+      "publishedAt": "Thu, 10 Dec 2026 00:00:00 -0500"
+    },
+    {
+      "source": "arXiv cs.SE (Software Eng)",
+      "title": "ProbeFuse: Probing-Guided Fusion of Functional Modules from Code Pre-Trained Models for Classification Tasks",
+      "url": "https://arxiv.org/abs/2612.14450",
+      "publishedAt": "Thu, 10 Dec 2026 00:00:00 -0500"
+    },
     {
       "source": "Hacker News AI/Dev",
       "title": "Show HN: Artifex - Graph Based GPU Harness for AI Agents",
@@ -271,28 +301,28 @@
   ],
   "npmPackageWatch": [
     {
-      "package": "@mlc-ai/web-llm",
-      "installed": "^0.2.78",
-      "latest": "0.2.89",
+      "package": "three",
+      "installed": "^0.160.0",
+      "latest": "0.187.0",
       "upToDate": true
     },
     {
       "package": "vite",
       "installed": "^5.1.0",
-      "latest": "8.4.0",
+      "latest": "8.4.2",
       "upToDate": false
     },
     {
       "package": "stripe",
       "installed": "^16.0.0",
-      "latest": "23.2.0",
+      "latest": "23.3.0",
       "upToDate": false
     },
     {
-      "package": "three",
-      "installed": "^0.160.0",
-      "latest": "0.187.0",
-      "upToDate": true
+      "package": "@capacitor/core",
+      "installed": "^8.4.1",
+      "latest": "9.1.1",
+      "upToDate": false
     },
     {
       "package": "@orama/orama",
@@ -301,15 +331,15 @@
       "upToDate": false
     },
     {
-      "package": "@capacitor/core",
-      "installed": "^8.4.1",
-      "latest": "9.0.0",
-      "upToDate": false
+      "package": "@mlc-ai/web-llm",
+      "installed": "^0.2.78",
+      "latest": "0.2.89",
+      "upToDate": true
     },
     {
       "package": "@xyflow/react",
       "installed": "^12.0.0",
-      "latest": "13.0.3",
+      "latest": "13.1.0",
       "upToDate": false
     }
   ],
@@ -324,7 +354,60 @@
       "detectedPrices": [],
       "detectedKeywords": [],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.541Z"
+      "checkedAt": "2026-12-11T01:46:44.670Z"
+    },
+    {
+      "id": "harvey",
+      "name": "Harvey AI",
+      "appId": "legaleagle",
+      "url": "https://www.harvey.ai",
+      "baselineSummary": "Enterprise ~$100-$150/seat/mo (~$100k/yr floor)",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$550",
+        "$15",
+        "$3",
+        "$11",
+        "$5",
+        "$2",
+        "$9",
+        "$10",
+        "$60",
+        "$61",
+        "$62",
+        "$63"
+      ],
+      "detectedKeywords": [
+        "Max",
+        "Enterprise",
+        "Teams",
+        "Agent",
+        "Free"
+      ],
+      "priceDiffDetected": true,
+      "checkedAt": "2026-12-11T01:46:45.035Z"
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "appId": "matrix",
+      "url": "https://lovable.dev/pricing",
+      "baselineSummary": "Free $0 | Pro $25/mo | Teams $30/user",
+      "httpStatus": 200,
+      "detectedPrices": [
+        "$0",
+        "$25",
+        "$50"
+      ],
+      "detectedKeywords": [
+        "Enterprise",
+        "Teams",
+        "Pro",
+        "Credits",
+        "Free"
+      ],
+      "priceDiffDetected": false,
+      "checkedAt": "2026-12-11T01:46:45.048Z"
     },
     {
       "id": "devin",
@@ -347,52 +430,24 @@
         "Credits",
         "Free"
       ],
-      "priceDiffDetected": true,
-      "checkedAt": "2026-12-02T00:13:03.547Z"
-    },
-    {
-      "id": "harvey",
-      "name": "Harvey AI",
-      "appId": "legaleagle",
-      "url": "https://www.harvey.ai",
-      "baselineSummary": "Enterprise ~$100-$150/seat/mo (~$100k/yr floor)",
-      "httpStatus": 200,
-      "detectedPrices": [
-        "$550",
-        "$15",
-        "$36",
-        "$37",
-        "$38",
-        "$39",
-        "$3",
-        "$2",
-        "$53",
-        "$54",
-        "$55",
-        "$6"
-      ],
-      "detectedKeywords": [
-        "Enterprise",
-        "Teams",
-        "Agent",
-        "Free"
-      ],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.597Z"
+      "checkedAt": "2026-12-11T01:46:45.059Z"
     },
     {
-      "id": "lovable",
-      "name": "Lovable",
+      "id": "windsurf",
+      "name": "Windsurf",
       "appId": "matrix",
-      "url": "https://lovable.dev/pricing",
-      "baselineSummary": "Free $0 | Pro $25/mo | Teams $30/user",
+      "url": "https://windsurf.com/pricing",
+      "baselineSummary": "Free $0 | Pro $15 | Teams $30/user | Enterprise $60/user",
       "httpStatus": 200,
       "detectedPrices": [
+        "$80",
         "$0",
-        "$25",
-        "$50"
+        "$20",
+        "$200"
       ],
       "detectedKeywords": [
+        "Max",
         "Enterprise",
         "Teams",
         "Pro",
@@ -400,7 +455,7 @@
         "Free"
       ],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.649Z"
+      "checkedAt": "2026-12-11T01:46:45.233Z"
     },
     {
       "id": "brainfm",
@@ -417,40 +472,7 @@
         "Free"
       ],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.656Z"
-    },
-    {
-      "id": "windsurf",
-      "name": "Windsurf",
-      "appId": "matrix",
-      "url": "https://windsurf.com/pricing",
-      "baselineSummary": "Free $0 | Pro $15 | Teams $30/user | Enterprise $60/user",
-      "httpStatus": 200,
-      "detectedPrices": [
-        "$0",
-        "$20",
-        "$200",
-        "$80",
-        "$3",
-        "$8",
-        "$17",
-        "$1",
-        "$16",
-        "$6",
-        "$2",
-        "$24"
-      ],
-      "detectedKeywords": [
-        "Max",
-        "Enterprise",
-        "Teams",
-        "Pro",
-        "Credits",
-        "Agent",
-        "Free"
-      ],
-      "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.851Z"
+      "checkedAt": "2026-12-11T01:46:45.245Z"
     },
     {
       "id": "endel",
@@ -466,7 +488,7 @@
         "Free"
       ],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.861Z"
+      "checkedAt": "2026-12-11T01:46:45.262Z"
     },
     {
       "id": "cursor",
@@ -491,10 +513,154 @@
         "Free"
       ],
       "priceDiffDetected": false,
-      "checkedAt": "2026-12-02T00:13:03.891Z"
+      "checkedAt": "2026-12-11T01:46:45.437Z"
     }
   ],
   "competitorAlerts": [
+    {
+      "id": "alert_harvey_1796953605035",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-11T01:46:45.035Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$11,$57,$10,$2,$9,$58,$59,$5,$6] to [$550,$15,$3,$11,$5,$2,$9,$10,$60,$61,$62,$63]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796859063235",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-09T23:31:03.237Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$11,$2,$57,$58,$9,$10,$59,$5,$12] to [$550,$15,$3,$11,$57,$10,$2,$9,$58,$59,$5,$6]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796837462608",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-09T17:31:02.608Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$11,$2,$57,$58,$9,$10,$59,$5,$6] to [$550,$15,$3,$11,$2,$57,$58,$9,$10,$59,$5,$12]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796794271844",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-09T05:31:11.844Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15] to [$550,$15,$3,$11,$2,$57,$58,$9,$10,$59,$5,$6]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796772664665",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-08T23:31:04.666Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$58,$59,$2,$9,$10,$5,$6,$60] to [$550,$15]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796732461996",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-08T12:21:02.005Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$59,$5,$2,$9,$10,$6,$60,$61] to [$550,$15,$3,$12,$58,$59,$2,$9,$10,$5,$6,$60]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796677858531",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-07T21:10:58.531Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$58,$59,$2,$9,$10,$5,$6,$60] to [$550,$15,$3,$12,$59,$5,$2,$9,$10,$6,$60,$61]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796505044024",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-05T21:10:44.024Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2,$60,$61] to [$550,$15,$3,$12,$58,$59,$2,$9,$10,$5,$6,$60]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796461837061",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-05T09:10:37.061Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2] to [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2,$60,$61]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796440232522",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-05T03:10:32.522Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2,$60,$61] to [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796418631017",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-04T21:10:31.017Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$58,$59,$5,$9,$10,$60,$61,$62,$63] to [$550,$15,$3,$12,$58,$59,$5,$9,$10,$2,$60,$61]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796374864000",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-04T09:01:04.000Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$3,$58,$59,$5,$6,$9,$8,$60,$61,$62] to [$550,$15,$3,$58,$59,$5,$9,$10,$60,$61,$62,$63]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_harvey_1796247150225",
+      "competitor": "Harvey AI",
+      "appId": "legaleagle",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-02T21:32:30.225Z",
+      "summary": "Harvey AI live pricing tokens changed from [$550,$15,$36,$37,$38,$39,$3,$2,$53,$54,$55,$6] to [$550,$15,$3,$58,$59,$5,$6,$9,$8,$60,$61,$62]",
+      "url": "https://www.harvey.ai"
+    },
+    {
+      "id": "alert_devin_1796225521064",
+      "competitor": "Devin",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-02T15:32:01.064Z",
+      "summary": "Devin live pricing tokens changed from [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24] to [$80,$0,$20,$200]",
+      "url": "https://devin.ai/pricing"
+    },
+    {
+      "id": "alert_windsurf_1796203919832",
+      "competitor": "Windsurf",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-02T09:31:59.832Z",
+      "summary": "Windsurf live pricing tokens changed from [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24] to [$80,$0,$20,$200]",
+      "url": "https://windsurf.com/pricing"
+    },
+    {
+      "id": "alert_devin_1796203919648",
+      "competitor": "Devin",
+      "appId": "matrix",
+      "type": "price_or_tier_shift",
+      "detectedAt": "2026-12-02T09:31:59.648Z",
+      "summary": "Devin live pricing tokens changed from [$80,$0,$20,$200] to [$0,$20,$200,$80,$3,$8,$17,$1,$16,$6,$2,$24]",
+      "url": "https://devin.ai/pricing"
+    },
     {
       "id": "alert_devin_1796170383547",
       "competitor": "Devin",

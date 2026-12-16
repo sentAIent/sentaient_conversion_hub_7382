@@ -1,0 +1,153 @@
+/**
+ * @fileoverview Firestore Security Rules for AvatarSpeak.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. Users can only
+ * access their own data, based on their authenticated `uid`.
+ *
+ * Data Structure:
+ * All data is nested under /users/{userId}, ensuring clear ownership.
+ * Subcollections include avatarSettings and conversations.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed to prevent unauthorized data access.
+ * - All write operations are protected by ownership checks.
+ * - Data consistency between paths and document IDs is enforced on creation and updates.
+ *
+ * Denormalization for Authorization:
+ * Not explicitly needed in this schema as path-based ownership is sufficient.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Defines access rules for user profiles. Only the authenticated user can read or write their own profile.
+     * @path /users/{userId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create their profile if request.auth.uid == 'user_abc' and request.resource.data.id == 'user_abc'.
+     * @allow (get) - Authenticated user with UID 'user_abc' can read their profile at /users/user_abc.
+     * @allow (update) - Authenticated user with UID 'user_abc' can update their profile at /users/user_abc.
+     * @allow (delete) - Authenticated user with UID 'user_abc' can delete their profile at /users/user_abc.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a profile at /users/user_abc.
+     * @deny (get) - Authenticated user with UID 'user_xyz' cannot read the profile at /users/user_abc.
+     * @deny (update) - Authenticated user with UID 'user_xyz' cannot update the profile at /users/user_abc.
+     * @deny (delete) - Authenticated user with UID 'user_xyz' cannot delete the profile at /users/user_abc.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      // Helper function to check if the request is from the owner.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the request is from the existing owner.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Helper function to check if user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines access rules for avatar settings under a user's profile. Only the authenticated user can read or write their own avatar settings.
+     * @path /users/{userId}/avatarSettings/{avatarSettingId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create an avatar setting at /users/user_abc/avatarSettings/setting_1 if request.auth.uid == 'user_abc' and request.resource.data.userId == 'user_abc'.
+     * @allow (get) - Authenticated user with UID 'user_abc' can read their avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @allow (update) - Authenticated user with UID 'user_abc' can update their avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @allow (delete) - Authenticated user with UID 'user_abc' can delete their avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create an avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @deny (get) - Authenticated user with UID 'user_xyz' cannot read the avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @deny (update) - Authenticated user with UID 'user_xyz' cannot update the avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @deny (delete) - Authenticated user with UID 'user_xyz' cannot delete the avatar setting at /users/user_abc/avatarSettings/setting_1.
+     * @principle Restricts access to a user's own avatar settings.
+     */
+    match /users/{userId}/avatarSettings/{avatarSettingId} {
+      // Reuse the isOwner and isExistingOwner functions defined above.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the request is from the existing owner.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Helper function to check if user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines access rules for conversations under a user's profile. Only the authenticated user can read or write their own conversations.
+     * @path /users/{userId}/conversations/{conversationId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create a conversation at /users/user_abc/conversations/convo_1 if request.auth.uid == 'user_abc' and request.resource.data.userId == 'user_abc'.
+     * @allow (get) - Authenticated user with UID 'user_abc' can read their conversation at /users/user_abc/conversations/convo_1.
+     * @allow (update) - Authenticated user with UID 'user_abc' can update their conversation at /users/user_abc/conversations/convo_1.
+     * @allow (delete) - Authenticated user with UID 'user_abc' can delete their conversation at /users/user_abc/conversations/convo_1.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a conversation at /users/user_abc/conversations/convo_1.
+     * @deny (get) - Authenticated user with UID 'user_xyz' cannot read the conversation at /users/user_abc/conversations/convo_1.
+     * @deny (update) - Authenticated user with UID 'user_xyz' cannot update the conversation at /users/user_abc/conversations/convo_1.
+     * @deny (delete) - Authenticated user with UID 'user_xyz' cannot delete the conversation at /users/user_abc/conversations/convo_1.
+     * @principle Restricts access to a user's own conversations.
+     */
+    match /users/{userId}/conversations/{conversationId} {
+      // Reuse the isOwner and isExistingOwner functions defined above.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the request is from the existing owner.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Helper function to check if user is signed in.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    match /users/{userId}/conversations/{conversationId}/messages/{messageId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    match /users/{userId}/knowledgeBase/{documentId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    match /users/{userId}/insights/{insightId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    match /audit_logs/{logId} {
+      // Audit logs are strictly backend-only via the Admin SDK.
+      // Client SDKs have zero access.
+      allow read, write: if false;
+    }
+  }
+}

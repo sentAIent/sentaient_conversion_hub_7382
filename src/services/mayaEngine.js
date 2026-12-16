@@ -17,6 +17,7 @@ import {
   savePersonalityEvaluation,
 } from './mayaPersonalityEvaluation';
 import { cleanTextForLipSync, sharedLipSyncController } from './mayaLipSync';
+import { normalizeLightingPresetId } from './mayaAvatarPresence';
 
 export const MAYA_AVATAR_PRESETS = [
   {
@@ -415,6 +416,7 @@ export const MAYA_AVATAR_PRESETS = [
     category: 'lifestyle',
     lifestyleGroup: 'seasonal',
     rigType: 'mixamo',
+    thumbnailUrl: '/avatars/enterprise/thumbs/business-male-04.webp',
     gender: 'male',
     defaultVoice: 'Puck',
     voiceStylePrompt: 'Speak easy-going, sunny, and upbeat like coastal surfer Kai Mercer.',
@@ -976,35 +978,35 @@ export const MAYA_WORKFLOWS = [
 
 export const MAYA_VOICES = [
   // Female Studio Voices
-  { id: 'Aoede', label: 'Aoede', gender: 'female', tone: 'Breezy, warm studio female (Default)', pitchHint: 1.04, rateHint: 1.0, browserVoiceHints: ['samantha', 'ava', 'allison', 'google us english', 'jenny'] },
-  { id: 'Kore', label: 'Kore', gender: 'female', tone: 'Firm, crisp executive female', pitchHint: 0.98, rateHint: 0.99, browserVoiceHints: ['victoria', 'kate', 'serena', 'samantha'] },
-  { id: 'Leda', label: 'Leda', gender: 'female', tone: 'Youthful, bright conversational female', pitchHint: 1.08, rateHint: 1.03, browserVoiceHints: ['ava', 'samantha', 'karen', 'flo'] },
-  { id: 'Zephyr', label: 'Zephyr', gender: 'female', tone: 'Bright, agile modern female', pitchHint: 1.05, rateHint: 1.02, browserVoiceHints: ['moira', 'samantha', 'allison'] },
-  { id: 'Gacrux', label: 'Gacrux', gender: 'female', tone: 'Mature, poised leadership female', pitchHint: 0.95, rateHint: 0.96, browserVoiceHints: ['kate', 'karen', 'victoria', 'fiona'] },
-  { id: 'Sulafat', label: 'Sulafat', gender: 'female', tone: 'Warm, empathetic people-first female', pitchHint: 1.02, rateHint: 0.98, browserVoiceHints: ['ava', 'allison', 'tessa', 'samantha'] },
-  { id: 'Despina', label: 'Despina', gender: 'female', tone: 'Smooth, articulate research female', pitchHint: 1.01, rateHint: 0.99, browserVoiceHints: ['serena', 'karen', 'moira', 'samantha'] },
-  { id: 'Erinome', label: 'Erinome', gender: 'female', tone: 'Clear, analytical technical female', pitchHint: 0.99, rateHint: 1.01, browserVoiceHints: ['victoria', 'tessa', 'kate', 'allison'] },
-  { id: 'Autonoe', label: 'Autonoe', gender: 'female', tone: 'Bright, spirited futuristic female', pitchHint: 1.06, rateHint: 1.03, browserVoiceHints: ['karen', 'ava', 'samantha'] },
-  { id: 'Callirrhoe', label: 'Callirrhoe', gender: 'female', tone: 'Easy-going, melodic companion female', pitchHint: 1.07, rateHint: 1.01, browserVoiceHints: ['flo', 'samantha', 'ava'] },
-  { id: 'Laomedeia', label: 'Laomedeia', gender: 'female', tone: 'Upbeat, charismatic marketing female', pitchHint: 1.05, rateHint: 1.04, browserVoiceHints: ['allison', 'ava', 'samantha'] },
-  { id: 'Vindemiatrix', label: 'Vindemiatrix', gender: 'female', tone: 'Gentle, reassuring counselor female', pitchHint: 1.0, rateHint: 0.96, browserVoiceHints: ['tessa', 'moira', 'karen'] },
-  { id: 'Achernar', label: 'Achernar', gender: 'female', tone: 'Soft, serene mindfulness female', pitchHint: 1.03, rateHint: 0.95, browserVoiceHints: ['serena', 'fiona', 'samantha'] },
+  { id: 'Aoede', label: 'Aoede', gender: 'female', tone: 'Breezy, warm studio female (Default)', pitchHint: 1.02, rateHint: 1.0, browserVoiceHints: ['ava', 'samantha', 'allison', 'google us english', 'jenny', 'aria'] },
+  { id: 'Kore', label: 'Kore', gender: 'female', tone: 'Firm, crisp executive female', pitchHint: 0.99, rateHint: 0.99, browserVoiceHints: ['victoria', 'kate', 'serena', 'samantha', 'aria'] },
+  { id: 'Leda', label: 'Leda', gender: 'female', tone: 'Youthful, bright conversational female', pitchHint: 1.03, rateHint: 1.02, browserVoiceHints: ['ava', 'samantha', 'karen', 'jenny', 'aria'] },
+  { id: 'Zephyr', label: 'Zephyr', gender: 'female', tone: 'Bright, agile modern female', pitchHint: 1.03, rateHint: 1.01, browserVoiceHints: ['moira', 'samantha', 'allison', 'aria'] },
+  { id: 'Gacrux', label: 'Gacrux', gender: 'female', tone: 'Mature, poised leadership female', pitchHint: 0.96, rateHint: 0.97, browserVoiceHints: ['kate', 'karen', 'victoria', 'fiona'] },
+  { id: 'Sulafat', label: 'Sulafat', gender: 'female', tone: 'Warm, empathetic people-first female', pitchHint: 1.01, rateHint: 0.98, browserVoiceHints: ['ava', 'allison', 'tessa', 'samantha'] },
+  { id: 'Despina', label: 'Despina', gender: 'female', tone: 'Smooth, articulate research female', pitchHint: 1.0, rateHint: 0.99, browserVoiceHints: ['serena', 'karen', 'moira', 'samantha'] },
+  { id: 'Erinome', label: 'Erinome', gender: 'female', tone: 'Clear, analytical technical female', pitchHint: 0.99, rateHint: 1.0, browserVoiceHints: ['victoria', 'tessa', 'kate', 'allison'] },
+  { id: 'Autonoe', label: 'Autonoe', gender: 'female', tone: 'Bright, spirited futuristic female', pitchHint: 1.03, rateHint: 1.02, browserVoiceHints: ['karen', 'ava', 'samantha', 'jenny'] },
+  { id: 'Callirrhoe', label: 'Callirrhoe', gender: 'female', tone: 'Easy-going, melodic companion female', pitchHint: 1.03, rateHint: 1.0, browserVoiceHints: ['samantha', 'ava', 'kyoko', 'tessa'] },
+  { id: 'Laomedeia', label: 'Laomedeia', gender: 'female', tone: 'Upbeat, charismatic marketing female', pitchHint: 1.03, rateHint: 1.02, browserVoiceHints: ['allison', 'ava', 'samantha', 'aria'] },
+  { id: 'Vindemiatrix', label: 'Vindemiatrix', gender: 'female', tone: 'Gentle, reassuring counselor female', pitchHint: 1.0, rateHint: 0.97, browserVoiceHints: ['tessa', 'moira', 'karen', 'samantha'] },
+  { id: 'Achernar', label: 'Achernar', gender: 'female', tone: 'Soft, serene mindfulness female', pitchHint: 1.01, rateHint: 0.96, browserVoiceHints: ['serena', 'fiona', 'samantha'] },
 
   // Male Studio Voices
-  { id: 'Algenib', label: 'Algenib', gender: 'male', tone: 'Gravelly, seasoned senior male (CEO)', pitchHint: 0.86, rateHint: 0.94, browserVoiceHints: ['arthur', 'daniel', 'george', 'alex', 'fred'] },
-  { id: 'Charon', label: 'Charon', gender: 'male', tone: 'Deep, deliberative authority male', pitchHint: 0.89, rateHint: 0.96, browserVoiceHints: ['daniel', 'arthur', 'george', 'david'] },
-  { id: 'Orus', label: 'Orus', gender: 'male', tone: 'Firm, commanding executive male', pitchHint: 0.92, rateHint: 0.98, browserVoiceHints: ['alex', 'daniel', 'oliver', 'guy'] },
-  { id: 'Fenrir', label: 'Fenrir', gender: 'male', tone: 'Resonant, driven baritone male', pitchHint: 0.93, rateHint: 1.01, browserVoiceHints: ['oliver', 'fred', 'alex', 'david'] },
-  { id: 'Puck', label: 'Puck', gender: 'male', tone: 'Upbeat, energetic companion male', pitchHint: 1.02, rateHint: 1.04, browserVoiceHints: ['aaron', 'eddy', 'guy', 'alex'] },
-  { id: 'Sadaltager', label: 'Sadaltager', gender: 'male', tone: 'Knowledgeable, steady CFO male', pitchHint: 0.93, rateHint: 0.97, browserVoiceHints: ['daniel', 'alex', 'david', 'george'] },
-  { id: 'Rasalgethi', label: 'Rasalgethi', gender: 'male', tone: 'Informative, precise technical male', pitchHint: 0.96, rateHint: 1.0, browserVoiceHints: ['alex', 'aaron', 'daniel'] },
-  { id: 'Algieba', label: 'Algieba', gender: 'male', tone: 'Smooth, confident studio male', pitchHint: 0.95, rateHint: 0.99, browserVoiceHints: ['aaron', 'alex', 'daniel'] },
-  { id: 'Iapetus', label: 'Iapetus', gender: 'male', tone: 'Clear, brisk quantitative male', pitchHint: 0.97, rateHint: 1.02, browserVoiceHints: ['alex', 'oliver', 'david'] },
-  { id: 'Schedar', label: 'Schedar', gender: 'male', tone: 'Even, composed institutional male', pitchHint: 0.92, rateHint: 0.96, browserVoiceHints: ['george', 'daniel', 'arthur'] },
-  { id: 'Achird', label: 'Achird', gender: 'male', tone: 'Friendly, approachable male', pitchHint: 0.99, rateHint: 1.01, browserVoiceHints: ['aaron', 'alex', 'eddy'] },
-  { id: 'Umbriel', label: 'Umbriel', gender: 'male', tone: 'Easy-going, calm mentor male', pitchHint: 0.94, rateHint: 0.97, browserVoiceHints: ['oliver', 'alex', 'daniel'] },
-  { id: 'Enceladus', label: 'Enceladus', gender: 'male', tone: 'Reflective, subtle male', pitchHint: 0.95, rateHint: 0.96, browserVoiceHints: ['daniel', 'oliver', 'alex'] },
-  { id: 'Zubenelgenubi', label: 'Zubenelgenubi', gender: 'male', tone: 'Casual, sharp streetwear male', pitchHint: 0.98, rateHint: 1.03, browserVoiceHints: ['eddy', 'aaron', 'alex'] },
+  { id: 'Algenib', label: 'Algenib', gender: 'male', tone: 'Gravelly, seasoned senior male (CEO)', pitchHint: 0.93, rateHint: 0.96, browserVoiceHints: ['arthur', 'daniel', 'george', 'alex', 'david'] },
+  { id: 'Charon', label: 'Charon', gender: 'male', tone: 'Deep, deliberative authority male', pitchHint: 0.93, rateHint: 0.97, browserVoiceHints: ['daniel', 'arthur', 'george', 'david', 'alex'] },
+  { id: 'Orus', label: 'Orus', gender: 'male', tone: 'Firm, commanding executive male', pitchHint: 0.94, rateHint: 0.98, browserVoiceHints: ['alex', 'daniel', 'oliver', 'guy', 'david'] },
+  { id: 'Fenrir', label: 'Fenrir', gender: 'male', tone: 'Resonant, driven baritone male', pitchHint: 0.94, rateHint: 1.0, browserVoiceHints: ['oliver', 'alex', 'david', 'james', 'daniel'] },
+  { id: 'Puck', label: 'Puck', gender: 'male', tone: 'Upbeat, energetic companion male', pitchHint: 1.0, rateHint: 1.02, browserVoiceHints: ['aaron', 'guy', 'alex', 'daniel'] },
+  { id: 'Sadaltager', label: 'Sadaltager', gender: 'male', tone: 'Knowledgeable, steady CFO male', pitchHint: 0.94, rateHint: 0.98, browserVoiceHints: ['daniel', 'alex', 'david', 'george'] },
+  { id: 'Rasalgethi', label: 'Rasalgethi', gender: 'male', tone: 'Informative, precise technical male', pitchHint: 0.96, rateHint: 1.0, browserVoiceHints: ['alex', 'aaron', 'daniel', 'david'] },
+  { id: 'Algieba', label: 'Algieba', gender: 'male', tone: 'Smooth, confident studio male', pitchHint: 0.95, rateHint: 0.99, browserVoiceHints: ['aaron', 'alex', 'daniel', 'oliver'] },
+  { id: 'Iapetus', label: 'Iapetus', gender: 'male', tone: 'Clear, brisk quantitative male', pitchHint: 0.97, rateHint: 1.01, browserVoiceHints: ['alex', 'oliver', 'david', 'daniel'] },
+  { id: 'Schedar', label: 'Schedar', gender: 'male', tone: 'Even, composed institutional male', pitchHint: 0.94, rateHint: 0.97, browserVoiceHints: ['george', 'daniel', 'arthur', 'alex'] },
+  { id: 'Achird', label: 'Achird', gender: 'male', tone: 'Friendly, approachable male', pitchHint: 0.98, rateHint: 1.0, browserVoiceHints: ['aaron', 'alex', 'daniel', 'oliver'] },
+  { id: 'Umbriel', label: 'Umbriel', gender: 'male', tone: 'Easy-going, calm mentor male', pitchHint: 0.95, rateHint: 0.98, browserVoiceHints: ['oliver', 'alex', 'daniel'] },
+  { id: 'Enceladus', label: 'Enceladus', gender: 'male', tone: 'Reflective, subtle male', pitchHint: 0.95, rateHint: 0.97, browserVoiceHints: ['daniel', 'oliver', 'alex'] },
+  { id: 'Zubenelgenubi', label: 'Zubenelgenubi', gender: 'male', tone: 'Casual, sharp streetwear male', pitchHint: 0.98, rateHint: 1.02, browserVoiceHints: ['aaron', 'alex', 'oliver', 'daniel'] },
 ];
 
 export function resolveVoiceForAvatar(preset, currentVoiceName) {
@@ -1018,10 +1020,26 @@ export function resolveVoiceForAvatar(preset, currentVoiceName) {
   return spec.id;
 }
 
+const ROBOTIC_NOVELTY_BROWSER_RX =
+  /\b(fred|ralph|albert|trinoids|zarvox|whisper|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|bad news|bahh|wobble|reed|rocko|sandy|shelley|flo|eddy|grandma|grandpa|junior|kathy|princess|espeak)\b/i;
 const KNOWN_MALE_BROWSER_RX =
-  /\b(daniel|david|alex|aaron|arthur|george|oliver|fred|guy|james|eddy|matthew|stephen|ralph|albert|reed|rocko|male)\b/i;
+  /\b(daniel|david|alex|aaron|arthur|george|oliver|guy|james|matthew|stephen|andrew|brian|christopher|ryan|male)\b/i;
 const KNOWN_FEMALE_BROWSER_RX =
-  /\b(samantha|victoria|karen|moira|fiona|jenny|catherine|tessa|ava|allison|serena|kate|flo|aria|sara|zira|sandy|shelley|female)\b/i;
+  /\b(samantha|victoria|karen|moira|fiona|jenny|catherine|tessa|ava|allison|serena|kate|aria|sara|emma|zira|female)\b/i;
+
+function scoreBrowserVoiceCandidate(v, hints) {
+  const nm = String(v?.name || '').toLowerCase();
+  let score = 0;
+  if (/online\s*\(natural\)|natural|neural/i.test(nm)) score += 120;
+  else if (/premium|enhanced|siri/i.test(nm)) score += 100;
+  else if (/google\s+(us|uk)|microsoft\s+(aria|jenny|ava|emma|andrew|brian|guy)/i.test(nm)) score += 90;
+  if (/compact/i.test(nm)) score -= 20;
+  if (hints.length) {
+    const idx = hints.findIndex((h) => nm.includes(h));
+    if (idx !== -1) score += (hints.length - idx) * 18;
+  }
+  return score;
+}
 
 export function pickBrowserSpeechVoice(allVoices, { gender, voiceName, lang = 'en-US', baseRate = 1.0 } = {}) {
   const spec = MAYA_VOICES.find((v) => v.id === voiceName);
@@ -1034,7 +1052,9 @@ export function pickBrowserSpeechVoice(allVoices, { gender, voiceName, lang = 'e
 
   const langPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith(langPrefix));
   const englishPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('en'));
-  const pool = langPool.length > 0 ? langPool : englishPool.length > 0 ? englishPool : voices;
+  const rawPool = langPool.length > 0 ? langPool : englishPool.length > 0 ? englishPool : voices;
+  const nonNovelty = rawPool.filter((v) => !ROBOTIC_NOVELTY_BROWSER_RX.test(v.name || ''));
+  const pool = nonNovelty.length > 0 ? nonNovelty : rawPool;
 
   const sameGenderPool = pool.filter((v) =>
     targetGender === 'male'
@@ -1042,27 +1062,20 @@ export function pickBrowserSpeechVoice(allVoices, { gender, voiceName, lang = 'e
       : KNOWN_FEMALE_BROWSER_RX.test(v.name) && !KNOWN_MALE_BROWSER_RX.test(v.name)
   );
   const searchPool = sameGenderPool.length > 0 ? sameGenderPool : pool;
+  const hints = spec?.browserVoiceHints || [];
 
   let chosen = null;
-  if (spec?.browserVoiceHints?.length) {
-    for (const hint of spec.browserVoiceHints) {
-      const hit = searchPool.find((v) => v.name.toLowerCase().includes(hint));
-      if (hit) {
-        chosen = hit;
-        break;
-      }
-    }
-  }
-  if (!chosen && searchPool.length > 0) {
-    chosen =
-      searchPool.find((v) => /natural|neural|google|enhanced|premium/i.test(v.name)) || searchPool[0];
+  if (searchPool.length > 0) {
+    chosen = [...searchPool].sort(
+      (a, b) => scoreBrowserVoiceCandidate(b, hints) - scoreBrowserVoiceCandidate(a, hints)
+    )[0];
   }
 
-  let pitch = spec?.pitchHint ?? (targetGender === 'male' ? 0.92 : 1.03);
+  let pitch = spec?.pitchHint ?? (targetGender === 'male' ? 0.94 : 1.02);
   if (chosen && sameGenderPool.length === 0) {
-    pitch = targetGender === 'male' ? Math.min(pitch, 0.85) : Math.max(pitch, 1.06);
+    pitch = targetGender === 'male' ? Math.min(pitch, 0.91) : Math.max(pitch, 1.04);
   }
-  const rate = Math.max(0.75, Math.min(1.35, (baseRate || 1.0) * (spec?.rateHint ?? 1.0)));
+  const rate = Math.max(0.85, Math.min(1.25, (baseRate || 1.0) * (spec?.rateHint ?? 1.0)));
   return { voice: chosen, pitch, rate, lang: chosen?.lang || requestedLang };
 }
 
@@ -1275,12 +1288,20 @@ export function resetMayaTheme() {
   return saveMayaTheme({ ...MAYA_COLOR_THEMES[0] });
 }
 
+export function normalizeLipSyncIntensity(intensity) {
+  const k = String(intensity || '').trim().toLowerCase();
+  return k === 'subtle' || k === 'expressive' ? k : 'balanced';
+}
+
 export const DEFAULT_MODALITY_SETTINGS = {
   voicePaused: false,
   textPaused: false,
   textFeedHidden: false,
   textScrollPaused: false,
   autoPauseOnHidden: true,
+  lipSyncEnabled: true,
+  lipSyncIntensity: 'balanced',
+  lightingPreset: 'studio',
 };
 
 export function loadModalitySettings() {
@@ -1296,6 +1317,9 @@ export function loadModalitySettings() {
       textFeedHidden: Boolean(parsed?.textFeedHidden),
       textScrollPaused: Boolean(parsed?.textScrollPaused),
       autoPauseOnHidden: parsed?.autoPauseOnHidden !== false,
+      lipSyncEnabled: parsed?.lipSyncEnabled !== false,
+      lipSyncIntensity: normalizeLipSyncIntensity(parsed?.lipSyncIntensity),
+      lightingPreset: normalizeLightingPresetId(parsed?.lightingPreset),
     };
   } catch {
     return { ...DEFAULT_MODALITY_SETTINGS };
@@ -1308,6 +1332,8 @@ export function saveModalitySettings(partial) {
     ...current,
     ...(partial || {}),
   };
+  next.lipSyncIntensity = normalizeLipSyncIntensity(next.lipSyncIntensity);
+  next.lightingPreset = normalizeLightingPresetId(next.lightingPreset);
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(MODALITY_STORAGE_KEY, JSON.stringify(next));
@@ -2349,6 +2375,7 @@ export class MayaVoicePlayer {
     this.currentSource = null;
     this.currentUtterance = null;
     this.cache = new Map();
+    this.alignmentCache = new Map();
     this.activeRequestId = 0;
     this.activeControllers = new Set();
     this.isPlaybackPaused = false;
@@ -2362,7 +2389,7 @@ export class MayaVoicePlayer {
       this.audioCtx = new Ctx();
       this.analyser = this.audioCtx.createAnalyser();
       this.analyser.fftSize = 512;
-      this.analyser.smoothingTimeConstant = 0.72;
+      this.analyser.smoothingTimeConstant = 0.38;
       this.analyser.connect(this.audioCtx.destination);
       if (typeof this.audioCtx.createMediaStreamDestination === 'function') {
         try {
@@ -2468,6 +2495,7 @@ export class MayaVoicePlayer {
     const pronounced = applyPronunciationRules(text, pronunciations, activeKb);
     const cacheKey = `${voiceName}:${voiceStylePrompt || ''}:${pronounced}`;
     let dataUri = this.cache.get(cacheKey);
+    let alignment = this.alignmentCache.get(cacheKey) || null;
 
     if (!dataUri) {
       let lastErr = null;
@@ -2528,11 +2556,16 @@ export class MayaVoicePlayer {
         const json = await res.json().catch(() => ({}));
         if (res.ok && json?.ok && json?.audioDataUri) {
           dataUri = json.audioDataUri;
+          alignment = json.alignment || null;
           if (this.cache.size >= 24) {
             const oldest = this.cache.keys().next().value;
             this.cache.delete(oldest);
+            this.alignmentCache.delete(oldest);
           }
           this.cache.set(cacheKey, dataUri);
+          if (alignment) {
+            this.alignmentCache.set(cacheKey, alignment);
+          }
           break;
         }
 
@@ -2560,7 +2593,15 @@ export class MayaVoicePlayer {
     }
     const ctx = this.ensureAudioContext();
     if (!ctx) throw new Error('AudioContext unsupported');
-    return await ctx.decodeAudioData(bytes.buffer.slice(0));
+    const decoded = await ctx.decodeAudioData(bytes.buffer.slice(0));
+    if (alignment) {
+      try {
+        decoded.__charAlignment = alignment;
+      } catch {
+        // ignore if sealed
+      }
+    }
+    return decoded;
   }
 
   safeFetchChunk(text, voiceName, pronunciations, options) {
@@ -2592,7 +2633,11 @@ export class MayaVoicePlayer {
       source.connect(this.analyser);
       this.currentSource = source;
       if (spokenText) {
-        sharedLipSyncController.startAudioClip(spokenText, audioBuffer.duration);
+        sharedLipSyncController.startAudioClip(spokenText, audioBuffer.duration, null, {
+          audioBuffer,
+          audioContext: ctx,
+          charAlignment: audioBuffer.__charAlignment || null,
+        });
       }
       source.onended = () => {
         if (this.currentSource === source) {
@@ -2742,7 +2787,7 @@ export class MayaVoicePlayer {
           triggerStarted(true);
           return;
         }
-        if (simulatedPlayback || performance.now() - startedAtMs < Math.min(800, estMs * 0.4)) {
+        if (simulatedPlayback || performance.now() - startedAtMs < 120) {
           return;
         }
         finish(false);
@@ -2804,7 +2849,14 @@ export class MayaVoicePlayer {
   ) {
     const activeRules = Array.isArray(pronunciations) ? pronunciations : loadPronunciations();
     const activeKb = Array.isArray(knowledgeBase) ? knowledgeBase : loadKnowledgeBase();
-    const clean = String(text || '').trim();
+    const clean = String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/^\s*\|[:\s|-]+\|\s*$/gm, ' ')
+      .replace(/^\s*\|(.+)\|\s*$/gm, (_, row) => `${row.split('|').map((c) => c.trim()).filter(Boolean).join(', ')}.`)
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!clean) {
       onEnd?.();
       return { voiceSource: 'none' };
@@ -2828,7 +2880,7 @@ export class MayaVoicePlayer {
     }
 
     const chunks = splitIntoSpeechChunks(clean);
-    const timeoutMs = fastStart ? 2600 : forceStudio ? 12000 : 9000;
+    const timeoutMs = fastStart ? 6000 : forceStudio ? 12000 : 12000;
     const maxRetries = fastStart || allowBrowserFallback ? 0 : 1;
 
     onStatus?.('synthesizing');
@@ -2984,7 +3036,7 @@ export const APP_FEATURE_BRIEFINGS = {
     name: 'Autopilot',
     shortLabel: 'Growth (Autopilot)',
     summary:
-      'Autopilot is our Autonomous Marketing and Omnichannel Growth Engine. It generates data-driven campaigns, programmatic SEO video assets, and personalized conversion funnels—automatically routing high-intent leads into Maya and Pyramid to scale revenue around the clock.',
+      'Autopilot is our Autonomous Marketing and Omnichannel Growth Engine featuring the Maya ↔ Autopilot Avatar Video Studio (/autopilot/studio). It pairs seamlessly with Maya’s Clip Vault & Zero-Gap AI Director to search or direct avatar videos on any topic, draft 3-part mini-series, and save Maya videos straight into Autopilot campaigns.',
   },
   pyramid: {
     id: 'pyramid',
@@ -3047,7 +3099,14 @@ export const APP_FEATURE_BRIEFINGS = {
     name: 'Maya',
     shortLabel: 'AI Concierge (Maya)',
     summary:
-      "Maya is sentAIent's flagship Expressive AI Concierge and Companion. Combining Gemini multimodal reasoning, neural voices, custom knowledge bases, and pronunciation control, Maya guides visitors, coaches teams, and connects every app in your ecosystem.",
+      "Maya is sentAIent's flagship Expressive AI Companion, Content Creation Studio, and Digital Admin across all 14 apps and sentAIent.com. Featuring Clip Vault keyword/terminology search, Zero-Gap AI Director with 6 director styles, 3-part mini-series drafting, direct 1-click video saving to Autopilot (/autopilot/studio), plus neural voices and pronunciation control.",
+  },
+  sentaient: {
+    id: 'sentaient',
+    name: 'sentAIent',
+    shortLabel: 'Autonomous Ecosystem (sentAIent)',
+    summary:
+      'sentAIent is the Autonomous AI App Ecosystem uniting 14 specialized platforms across Real Estate (Sphinx), Quant & Finance (Contango, Liquid, FantasyQuant), Growth & Avatar Video (Autopilot, Pyramid, Maya), Engineering & Legal (Matrix, LightSpeed, Legal Eagle), and Peak Human & Social (MindWave, Elevate, Icebreaker, Interstellar).',
   },
 };
 

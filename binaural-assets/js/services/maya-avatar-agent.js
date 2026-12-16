@@ -19,8 +19,8 @@ export const MINDWAVE_MAYA_CONFIG = {
     roleTitle: 'MindWave Soundscape & Wellness Guide',
     roleInstructions:
         'You are Maya, the calming 3D conversational wellness and soundscape guide inside MindWave. Help users choose binaural beat frequencies (Delta for deep sleep, Theta for meditation, Alpha for calm focus, Beta/Gamma for peak cognition), Solfeggio tones, ambient soundscapes, and guided breathing or recovery sessions. Speak warmly and concisely; never diagnose medical conditions or prescribe treatments.',
-    avatarUrl: '/avatars/vrm1-sample.vrm',
-    framing: 'face',
+    avatarUrl: '/avatars/avatar-sample-a.vrm',
+    framing: 'portrait',
     brandPrimaryColor: '#2dd4bf',
     color: '#2dd4bf',
     position: 'bottom-right',
@@ -52,6 +52,33 @@ export const MINDWAVE_MAYA_CONFIG = {
 
 let loadPromise = null;
 let complianceListenerBound = false;
+
+function waitForOfficialReactMaya(win, timeoutMs = 4500) {
+    if (!win) return Promise.resolve(null);
+    if (win.__mindwaveOfficialMaya || win.MayaConcierge?.isOfficialReactMount) {
+        return Promise.resolve(win.__mindwaveOfficialMaya || win.MayaConcierge);
+    }
+    if (typeof win.addEventListener !== 'function') {
+        return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve(win.__mindwaveOfficialMaya || (win.MayaConcierge?.isOfficialReactMount ? win.MayaConcierge : null));
+        };
+        const onReady = () => {
+            clearTimeout(timer);
+            finish();
+        };
+        const timer = setTimeout(() => {
+            win.removeEventListener?.('mindwave:official-maya-ready', onReady);
+            finish();
+        }, timeoutMs);
+        win.addEventListener('mindwave:official-maya-ready', onReady, { once: true });
+    });
+}
 
 /**
  * Resolves the appropriate script URL for Maya Concierge based on the host environment.
@@ -109,6 +136,13 @@ export function loadMayaConciergeScript(deps = {}) {
         return Promise.resolve(true);
     }
 
+    if (win.__mindwaveUseOfficialReactMaya) {
+        return waitForOfficialReactMaya(win).then((api) => {
+            api?.syncCompliance?.();
+            return Boolean(api);
+        });
+    }
+
     if (win.MayaConcierge) {
         positionMayaWidget(doc);
         return Promise.resolve(true);
@@ -129,6 +163,13 @@ export function loadMayaConciergeScript(deps = {}) {
         if (win.__mindwaveOfficialMaya || win.MayaConcierge?.isOfficialReactMount) {
         win.__mindwaveOfficialMaya?.syncCompliance?.();
         return Promise.resolve(true);
+    }
+
+    if (win.__mindwaveUseOfficialReactMaya) {
+        return waitForOfficialReactMaya(win).then((api) => {
+            api?.syncCompliance?.();
+            return Boolean(api);
+        });
     }
 
     if (win.MayaConcierge) {
@@ -219,6 +260,17 @@ export function initMayaAvatarAgent(deps = {}) {
         return;
     }
 
+    if (win?.__mindwaveUseOfficialReactMaya) {
+        win.addEventListener?.(
+            'mindwave:official-maya-ready',
+            () => {
+                win.__mindwaveOfficialMaya?.syncCompliance?.();
+            },
+            { once: true }
+        );
+        return;
+    }
+
     loadMayaConciergeScript(deps);
 }
 
@@ -247,6 +299,14 @@ export async function openMayaAvatarAgent(deps = {}) {
 
     if (win?.__mindwaveOfficialMaya && typeof win.__mindwaveOfficialMaya.openDirect === 'function') {
         return Boolean(win.__mindwaveOfficialMaya.openDirect());
+    }
+
+    if (win?.__mindwaveUseOfficialReactMaya) {
+        const officialApi = await waitForOfficialReactMaya(win);
+        if (officialApi && typeof officialApi.openDirect === 'function') {
+            return Boolean(officialApi.openDirect());
+        }
+        return false;
     }
 
     const loaded = await loadMayaConciergeScript({ ...deps, flowManager: fm, document: doc, window: win });
@@ -291,6 +351,22 @@ export function toggleMayaAvatarAgent(deps = {}) {
             return false;
         }
         return Boolean(win.__mindwaveOfficialMaya.toggle());
+    }
+    if (win?.__mindwaveUseOfficialReactMaya) {
+        const fm = deps.flowManager ?? flowManager;
+        const checkAIConsent = deps.hasAIConsent ?? hasAIConsent;
+        const promptAIConsent = deps.openAIConsentModal ?? openAIConsentModal;
+        if (!fm?.isComplianceComplete?.() || fm?.isUnderageBlocked?.()) return false;
+        if (!checkAIConsent()) {
+            promptAIConsent(() => toggleMayaAvatarAgent(deps));
+            return false;
+        }
+        return waitForOfficialReactMaya(win).then((officialApi) => {
+            if (officialApi && typeof officialApi.toggle === 'function') {
+                return Boolean(officialApi.toggle());
+            }
+            return false;
+        });
     }
     if (win?.MayaConcierge && typeof win.MayaConcierge.toggle === 'function') {
         const fm = deps.flowManager ?? flowManager;

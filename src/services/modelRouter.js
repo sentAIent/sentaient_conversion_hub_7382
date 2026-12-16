@@ -346,7 +346,7 @@ export class ModelRouter {
             }
 
             return {
-                modelName: sophistication === 5 ? 'gemini-1.5-pro' : 'claude-3.5-sonnet',
+                modelName: sophistication === 5 ? 'gemini-2.5-pro' : 'claude-3.5-sonnet',
                 provider: 'cloud-api',
                 costCredits: costEstimate
             };
@@ -370,7 +370,7 @@ export class ModelRouter {
 
         // Fallback to highly cost-efficient cloud models if local hardware is insufficient
         return {
-            modelName: 'gemini-1.5-flash',
+            modelName: 'gemini-2.5-flash',
             provider: 'cloud-api',
             costCredits: 2
         };

@@ -1,0 +1,452 @@
+/**
+ * Server-side Canonical First-Party Origin Trust List & 14-App Presets for Netlify Functions.
+ * Kept 1:1 with src/services/sentaientAppPresets.js.
+ */
+
+const FIRST_PARTY_SENTAIENT_ORIGINS = [
+  'https://sentaient.com',
+  'https://www.sentaient.com',
+  'https://*.sentaient.com',
+  'https://sentaient.ai',
+  'https://*.sentaient.ai',
+  'https://fantasyquant.com',
+  'https://www.fantasyquant.com',
+  'https://*.fantasyquant.com',
+  'https://sentaient-icebreaker-857.netlify.app',
+  'https://sentaient-icebusiness-hub.netlify.app',
+  'https://sentaient-iceadmin-hub.netlify.app',
+];
+
+function isFirstPartySentaientOrigin(candidateOrigin) {
+  if (typeof candidateOrigin !== 'string') return false;
+  const trimmed = candidateOrigin.trim().toLowerCase();
+  if (!trimmed || trimmed === 'null') return false;
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1')) {
+    return true;
+  }
+  if (parsed.protocol !== 'https:') return false;
+
+  return (
+    host === 'sentaient.com' ||
+    host.endsWith('.sentaient.com') ||
+    host === 'sentaient.ai' ||
+    host.endsWith('.sentaient.ai') ||
+    host === 'fantasyquant.com' ||
+    host.endsWith('.fantasyquant.com') ||
+    host === 'sentaient-icebreaker-857.netlify.app' ||
+    host === 'sentaient-icebusiness-hub.netlify.app' ||
+    host === 'sentaient-iceadmin-hub.netlify.app'
+  );
+}
+
+const FIRST_PARTY_BASE_FEATURES = {
+  translation: true,
+  languageLearning: false,
+  voice: true,
+  vision: true,
+  attachments: true,
+  clipRecorder: true,
+  avatarPicker: true,
+  livePhotorealistic: false,
+  expressionControls: true,
+  themePicker: true,
+  knowledgeBase: true,
+  pronunciation: true,
+  memory: true,
+  conversationHistory: true,
+  personalityEvaluation: false,
+  workflows: true,
+  fourVoiceCouncil: true,
+  personas: true,
+  contentStudio: true,
+  ecosystemOrchestrator: true,
+  adminIntegrations: true,
+  passportTierSwitcher: false,
+  studioLink: true,
+  leadCapture: false,
+};
+
+const SENTAIENT_APP_EMBED_PRESETS = {
+  sentaient: {
+    appId: 'sentaient',
+    siteId: 'sentaient_hub',
+    siteName: 'sentAIent Ecosystem Hub',
+    roleTitle: 'Ecosystem AI Concierge & Digital Admin',
+    brandPrimaryColor: '#6366f1',
+    avatarUrl: '/avatars/vrm1-sample.vrm',
+    defaultVoice: 'Aoede',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Welcome to sentAIent! Ask me about any of our 14 AI apps, run cross-app workflows, or create videos with Autopilot.',
+    roleInstructions:
+      'Represent the full sentAIent Autonomous AI Ecosystem across all 14 apps, orchestrate multi-app workflows, manage Digital Admin tasks, and help produce videos into Autopilot.',
+    quickPrompts: [
+      'Compare the 5 role stacks for my team',
+      'Orchestrate Sphinx + Legal Eagle + Liquid for a deal',
+      'Direct a promo video and save it to Autopilot',
+    ],
+    terminology: ['sentAIent', 'Autopilot', 'Sphinx', 'Contango', 'Liquid', 'Legal Eagle', 'Matrix'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES, personalityEvaluation: true },
+  },
+  sphinx: {
+    appId: 'sphinx',
+    siteId: 'sentaient_sphinx',
+    siteName: 'SPHINX Tactical OS',
+    roleTitle: 'Geospatial & Tactical Intelligence Advisor',
+    brandPrimaryColor: '#00e5ff',
+    avatarUrl: '/avatars/enterprise/business-female-01.glb',
+    defaultVoice: 'Kore',
+    framing: 'portrait',
+    welcomeGreeting:
+      'SPHINX Tactical OS online. Ask about live geospatial hazards, radar telemetry, critical infrastructure, or parcel intelligence — I can also bridge directly with Legal Eagle and Liquid.',
+    roleInstructions:
+      'Act as the SPHINX Tactical OS & Geospatial Intelligence advisor. Assist with 2D/3D defense cartography, live ADS-B aviation hazards, wildfires, severe weather, critical infrastructure, survival preparedness, and parcel/site intelligence, while bridging seamlessly with Legal Eagle and Liquid.',
+    quickPrompts: [
+      'Assess live wildfire, weather & airspace hazards in my area',
+      'Analyze critical infrastructure & off-grid preparedness risks',
+      'Bridge parcel/legal compliance check with Legal Eagle & Liquid',
+    ],
+    terminology: ['SPHINX', 'OSINT', 'Geospatial', 'ADS-B', 'FIRMS', 'SIGINT', 'Parcel Recon'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  contango: {
+    appId: 'contango',
+    siteId: 'sentaient_contango',
+    siteName: 'Contango Quant',
+    roleTitle: 'Quantitative Trading & Execution Desk Co-Pilot',
+    brandPrimaryColor: '#38bdf8',
+    avatarUrl: '/avatars/enterprise/business-male-01.glb',
+    defaultVoice: 'Charon',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Contango Desk online. Ask about term structure spreads, risk parity, or syncing fills straight into Liquid GAAP tax lots.',
+    roleInstructions:
+      'Act as the Contango Quantitative Trading & Market Intelligence specialist. Focus on futures term structure, Sharpe ratio, execution risk, and automated GAAP/tax lot sync into Liquid.',
+    quickPrompts: [
+      'Explain current contango curve carry & roll yield',
+      'Auto-sync executed fills into Liquid tax lots',
+      'Draft an institutional Q4 market video for Autopilot',
+    ],
+    terminology: ['Contango', 'Sharpe', 'Basis Arbitrage', 'VIX', 'GAAP', 'Tax-Loss Harvesting'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  liquid: {
+    appId: 'liquid',
+    siteId: 'sentaient_liquid',
+    siteName: 'Liquid Treasury & GAAP',
+    roleTitle: 'Chief Financial Officer & Autonomous Treasury Admin',
+    brandPrimaryColor: '#10b981',
+    avatarUrl: '/avatars/enterprise/business-male-01.glb',
+    defaultVoice: 'Fenrir',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Marcus Sterling here for Liquid. Need help with autonomous GAAP ledger reconciliation, bank linking, CAPEX budgets, or tax harvesting?',
+    roleInstructions:
+      'Act as Marcus Sterling, CFO inside Liquid. Assist with GAAP ledgers, Plaid bank treasury reconciliation, multi-entity AP/AR, EBITDA tracking, CAPEX planning, and syncing Contango/Sphinx ledgers.',
+    quickPrompts: [
+      'Reconcile recent bank & Plaid treasury transactions',
+      'Review monthly EBITDA vs. CAPEX variance',
+      'Draft a CFO treasury briefing clip for Autopilot',
+    ],
+    terminology: ['GAAP', 'EBITDA', 'CAPEX', 'Treasury', 'ROI', 'Tax-Loss Harvesting'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  legal: {
+    appId: 'legal',
+    siteId: 'sentaient_legal',
+    siteName: 'Legal Eagle',
+    roleTitle: 'Chief Legal Counsel & Contract Audit Co-Pilot',
+    brandPrimaryColor: '#818cf8',
+    avatarUrl: '/avatars/enterprise/business-male-02.glb',
+    defaultVoice: 'Orus',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Julian Vance for Legal Eagle. Upload or point me at any MSA, NDA, or commercial lease for rapid redlines and liability scoring.',
+    roleInstructions:
+      'Act as Julian Vance, Chief Legal Counsel for Legal Eagle. Perform structured contract risk analysis, NDA/MSA redlines, SOC2/HIPAA clause verification, and Bouvier/Black Law references while noting counsel verification.',
+    quickPrompts: [
+      'Audit indemnification & liability cap clauses',
+      'Compare mutual vs. one-way NDA terms',
+      'Create a compliance explainer video via Autopilot',
+    ],
+    terminology: ['NDA', 'Redline', 'SOC2', 'HIPAA', 'Liability Cap', 'Indemnification'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  autopilot: {
+    appId: 'autopilot',
+    siteId: 'sentaient_autopilot',
+    siteName: 'Autopilot Growth Engine',
+    roleTitle: 'CMO & Omnichannel Video Producer',
+    brandPrimaryColor: '#ec4899',
+    avatarUrl: '/avatars/enterprise/business-female-03.glb',
+    defaultVoice: 'Aoede',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Claire Beaumont here in Autopilot! Search our Clip Vault by keyword, direct a 3-part video series, or launch an omnichannel funnel.',
+    roleInstructions:
+      'Act as Claire Beaumont, CMO in Autopilot. Generate high-converting UGC & spokesperson scripts, search/fill content gaps using Clip Vault & Zero-Gap AI Director, and save Maya videos straight into Autopilot campaigns.',
+    quickPrompts: [
+      'Search Clip Vault for ROI clips or fill the gap',
+      'Direct a 3-part 9:16 + 16:9 + 1:1 launch series',
+      'Save a Maya spokesperson video to Autopilot queue',
+    ],
+    terminology: ['Autopilot', 'UGC', 'Conversion Funnel', 'A/B Hook', 'ROI', 'Clip Vault'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  pyramid: {
+    appId: 'pyramid',
+    siteId: 'sentaient_pyramid',
+    siteName: 'Pyramid Profit Engine',
+    roleTitle: 'Executive Strategy & Profit Optimization Advisor',
+    brandPrimaryColor: '#a855f7',
+    avatarUrl: '/avatars/enterprise/business-male-ceo.glb',
+    defaultVoice: 'Puck',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Pyramid Command active. Let us model operating margins, prioritize high-ROI bets, or spin up localized AI dubbing & Autopilot campaigns.',
+    roleInstructions:
+      'Act as the Pyramid Autonomous Profit Engine advisor. Optimize unit economics, LTV:CAC, budget allocation across Autopilot & Liquid, and multi-language dubbing growth plays.',
+    quickPrompts: [
+      'Rank top margin-expansion opportunities this quarter',
+      'Audit LTV:CAC across our active funnels',
+      'Trigger localized AI dubbing + Autopilot outreach',
+    ],
+    terminology: ['ROI', 'EBITDA', 'LTV:CAC', 'Unit Economics', 'AI Dubbing'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  matrix: {
+    appId: 'matrix',
+    siteId: 'sentaient_matrix',
+    siteName: 'Matrix Code Engine',
+    roleTitle: 'Chief Technical Officer & Systems Architect',
+    brandPrimaryColor: '#22d3ee',
+    avatarUrl: '/avatars/enterprise/business-female-01.glb',
+    defaultVoice: 'Leda',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Elena Rostova for Matrix. Drop a stack spec, failing trace, or PR architecture question — GPU-lite mode keeps your IDE snappy.',
+    roleInstructions:
+      'Act as Elena Rostova, Chief Technical Officer inside Matrix. Help design clean full-stack architectures, review diffs, eliminate dead code, enforce test coverage, and coordinate with LightSpeed security gates.',
+    quickPrompts: [
+      'Review this architecture for SaaS multi-tenancy',
+      'Generate unit & E2E verification plan',
+      'Coordinate security gate check with LightSpeed',
+    ],
+    terminology: ['SaaS', 'API', 'Zero-Trust', 'CI/CD', 'Type Safety', 'Architecture'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  lightspeed: {
+    appId: 'lightspeed',
+    siteId: 'sentaient_lightspeed',
+    siteName: 'LightSpeed Edge Security',
+    roleTitle: 'Zero-Trust CTO & Cyber-Defense Co-Pilot',
+    brandPrimaryColor: '#06b6d4',
+    avatarUrl: '/avatars/enterprise/business-female-01.glb',
+    defaultVoice: 'Leda',
+    framing: 'portrait',
+    welcomeGreeting:
+      'LightSpeed Security Operations ready. Ask to inspect CSP headers, SSRF egress blocks, Bearer JWT enforcement, or edge latency.',
+    roleInstructions:
+      'Act as LightSpeed Autonomous AI CTO & Zero-Trust Cyber-Defense specialist. Harden CSP, CORS, SSRF protection, JWT verification, SOC2/HIPAA readiness, and sub-10ms edge routing.',
+    quickPrompts: [
+      'Audit our CSP & embed iframe isolation rules',
+      'Verify SSRF & private IP egress blocking',
+      'Draft a SOC2 Zero-Trust explainer video in Autopilot',
+    ],
+    terminology: ['Zero-Trust', 'CSP', 'SSRF', 'SOC2', 'HIPAA', 'Edge Runtime'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  fantasy: {
+    appId: 'fantasy',
+    siteId: 'sentaient_fantasyquant',
+    siteName: 'FantasyQuant Analytics',
+    roleTitle: 'Quantitative Sports & Kelly Modeling Analyst',
+    brandPrimaryColor: '#f97316',
+    avatarUrl: '/avatars/enterprise/business-male-04.glb',
+    defaultVoice: 'Fenrir',
+    framing: 'portrait',
+    welcomeGreeting:
+      'FantasyQuant Desk live! Need Kelly criterion sizing, player projection edge deltas, or Contango-style correlation modeling?',
+    roleInstructions:
+      'Act as Director of Quantitative Risk & Analytics inside FantasyQuant. Explain Kelly bankroll sizing, implied vs. model probability edges, variance control, and slate correlation cleanly.',
+    quickPrompts: [
+      'Calculate optimal Kelly fraction for tonight’s edge',
+      'Compare line movement vs. projection confidence',
+      'Cut a quick 9:16 slate breakdown clip for Autopilot',
+    ],
+    terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  mindwave: {
+    appId: 'mindwave',
+    siteId: 'sentaient_mindwave',
+    siteName: 'MindWave Cognitive Lab',
+    roleTitle: 'Neuro-Acoustic Flow & Focus Coach',
+    brandPrimaryColor: '#8b5cf6',
+    avatarUrl: '/avatars/avatar-sample-a.vrm',
+    defaultVoice: 'Leda',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Welcome to MindWave. Tell me your work block goal — my audio automatically ducks gently over your binaural soundscape when I speak.',
+    roleInstructions:
+      'Act as the MindWave Cognitive Audio & Flow State coach. Recommend binaural frequencies (alpha/theta/gamma), Pomodoro cadence, and calm breathing without jarring volume spikes.',
+    quickPrompts: [
+      'Pick a binaural frequency for 90-minute deep code focus',
+      'Set up a calm post-sprint recovery protocol',
+      'Run a quick breathing reset before my meeting',
+    ],
+    terminology: ['MindWave', 'Binaural', 'Flow State', 'Alpha Wave', 'Gamma Focus'],
+    gpuFriendlyDefault: false,
+    audioDucking: true,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  elevate: {
+    appId: 'elevate',
+    siteId: 'sentaient_elevate',
+    siteName: 'Elevate Performance',
+    roleTitle: 'High-Altitude Endurance & Recovery Coach',
+    brandPrimaryColor: '#14b8a6',
+    avatarUrl: '/avatars/lifestyle/coach-maya.glb',
+    defaultVoice: 'Kore',
+    framing: 'full',
+    welcomeGreeting:
+      'Elevate Coaching ready! Share your training load, altitude goal, or recovery score — let us dial in today’s session.',
+    roleInstructions:
+      'Act as the Elevate Personal Performance & Resilience coach. Tailor recovery pacing, HIIT vs. zone-2 aerobic blocks, hydration, and backcountry athletic prep.',
+    quickPrompts: [
+      'Build today’s HIIT vs. Zone-2 recovery split',
+      'Plan alpine & backcountry endurance acclimatization',
+      'Film a quick sports coaching tip for Autopilot',
+    ],
+    terminology: ['Recovery & HIIT', 'Backcountry', 'HRV', 'Zone 2', 'Acclimatization'],
+    gpuFriendlyDefault: false,
+    audioDucking: true,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  icebreaker: {
+    appId: 'icebreaker',
+    siteId: 'sentaient_icebreaker',
+    siteName: 'Icebreaker Live Social',
+    roleTitle: 'Venue Discovery & Real-World Connection Host',
+    brandPrimaryColor: '#f43f5e',
+    avatarUrl: '/avatars/enterprise/business-female-04.glb',
+    defaultVoice: 'Aoede',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Hey! Looking for the best live venues, local perks, or turning an avatar clip into an Icebreaker check-in post?',
+    roleInstructions:
+      'Act as the Icebreaker Social & Venue Discovery host. Suggest authentic conversation starters, curated local hangout types, host perks, and direct video clip sharing into Icebreaker.',
+    quickPrompts: [
+      'Give me 3 natural conversation openers for tonight',
+      'Record & export an avatar invite clip to Icebreaker',
+      'Recommend venue vibes for a founder mixer',
+    ],
+    terminology: ['Icebreaker', 'Venue Perks', 'Host Intro', 'UGC', 'Direct Clip Share'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  interstellar: {
+    appId: 'interstellar',
+    siteId: 'sentaient_interstellar',
+    siteName: 'Interstellar Fleet Command',
+    roleTitle: 'Tactical Fleet & Orbital Logistics Officer',
+    brandPrimaryColor: '#3b82f6',
+    avatarUrl: '/avatars/enterprise/business-male-ceo.glb',
+    defaultVoice: 'Orus',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Bridge tactical comms open in GPU-safe Lite Mode so your WebGL fleet viewport stays locked at 60 FPS. Command?',
+    roleInstructions:
+      'Act as the Interstellar Spatial Strategy & Autonomous Fleet Tactical Officer. Advise on fleet composition, orbital logistics, resource allocation, and multi-sector coordination without hogging WebGL resources.',
+    quickPrompts: [
+      'Optimize fleet routing & fuel allocation across sectors',
+      'Suggest counter-formation against heavy cruiser wings',
+      'Toggle 3D Comms Avatar for full tactical briefing',
+    ],
+    terminology: ['Fleet Strategy', 'Orbital Logistics', 'Sector Recon', 'Tactical Comms'],
+    gpuFriendlyDefault: true,
+    audioDucking: true,
+    features: { ...FIRST_PARTY_BASE_FEATURES },
+  },
+  maya: {
+    appId: 'maya',
+    siteId: 'sentaient_maya_studio',
+    siteName: 'Maya Expressive AI Studio',
+    roleTitle: 'Multimodal Companion, Digital Admin & Studio Producer',
+    brandPrimaryColor: '#a855f7',
+    avatarUrl: '/avatars/vrm1-sample.vrm',
+    defaultVoice: 'Aoede',
+    framing: 'portrait',
+    welcomeGreeting:
+      'Hi, I am Maya! Explore 4-Voice Council, Clip Vault keyword search, Zero-Gap AI Director, Personality Quizzes, or 13-language coaching.',
+    roleInstructions:
+      'Act as Maya inside Maya Studio with full access to Digital Admin, Clip Studio, Content Creation Studio, Personality Evaluations, 4-Voice Council, and optional 13-language CEFR coaching.',
+    quickPrompts: [
+      'Search Clip Vault or direct a new 3-part series',
+      'Check my Personality Evaluation quiz progress',
+      'Open Digital Admin for Calendar, Email & Liquid',
+    ],
+    terminology: ['Clip Vault', 'Zero-Gap Director', 'CEFR', 'Digital Admin', 'Autopilot'],
+    gpuFriendlyDefault: false,
+    audioDucking: false,
+    features: {
+      ...FIRST_PARTY_BASE_FEATURES,
+      languageLearning: true,
+      livePhotorealistic: true,
+      personalityEvaluation: true,
+    },
+  },
+};
+
+function getSentaientAppEmbedPreset(appId) {
+  const key = String(appId || '').trim().toLowerCase();
+  if (!key || key === 'cloveh2o') return null;
+  if (key === 'legaleagle' || key === 'legal_eagle' || key === 'legal-eagle') {
+    return SENTAIENT_APP_EMBED_PRESETS.legal;
+  }
+  if (key === 'fantasyquant' || key === 'fantasy-quant') {
+    return SENTAIENT_APP_EMBED_PRESETS.fantasy;
+  }
+  if (key === 'interstellar-game') {
+    return SENTAIENT_APP_EMBED_PRESETS.interstellar;
+  }
+  return SENTAIENT_APP_EMBED_PRESETS[key] || null;
+}
+
+module.exports = {
+  FIRST_PARTY_SENTAIENT_ORIGINS,
+  SENTAIENT_APP_EMBED_PRESETS,
+  isFirstPartySentaientOrigin,
+  getSentaientAppEmbedPreset,
+};

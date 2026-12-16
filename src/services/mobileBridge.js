@@ -106,9 +106,9 @@ export const MobileBridge = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           venture_type: ventureType,
+          tier_id: tier.tierId ?? 1,
           tier_title: tier.name,
-          amount_dollars: tier.price,
-          client_email: customerEmail || 'client@example.com'
+          ...(customerEmail ? { client_email: customerEmail } : {}),
         })
       });
       if (!res.ok) {

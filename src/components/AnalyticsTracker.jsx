@@ -23,6 +23,30 @@ const AnalyticsTracker = () => {
     }, []);
 
     useEffect(() => {
+        // Persist UTM & Maya social handoff attribution for downstream /register conversion logging
+        try {
+            const params = new URLSearchParams(location.search || '');
+            const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'mayaApp', 'mayaAvatar', 'mayaTopic', 'from'];
+            const captured = {};
+            let hasAny = false;
+            for (const key of utmKeys) {
+                const val = params.get(key);
+                if (val) {
+                    captured[key] = val;
+                    hasAny = true;
+                }
+            }
+            if (hasAny) {
+                const existing = JSON.parse(sessionStorage.getItem('sentaient_utm_attribution') || '{}');
+                sessionStorage.setItem(
+                    'sentaient_utm_attribution',
+                    JSON.stringify({ ...existing, ...captured, landingPath: location.pathname, capturedAt: new Date().toISOString() })
+                );
+            }
+        } catch {
+            // Ignore storage issues in private browsing
+        }
+
         // Track page view in legacy services
         trackPageView(location.pathname + location.search);
         telemetry.trackPageView();

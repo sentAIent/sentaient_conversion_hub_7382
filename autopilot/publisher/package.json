@@ -8,7 +8,10 @@
     "accounts": "node src/check-accounts.mjs",
     "connect": "node src/connect-accounts.mjs",
     "dry-run": "node src/run.mjs --dry-run",
-    "publish:once": "node src/run.mjs"
+    "publish:once": "node src/run.mjs",
+    "comments:reply": "node src/comment-responder.mjs",
+    "optimize:report": "node src/optimizer.mjs",
+    "trends:check": "node -e \"import('./src/trends.mjs').then(async m => console.log(JSON.stringify(await m.fetchLiveTrends(), null, 2)))\""
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

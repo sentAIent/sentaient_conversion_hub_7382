@@ -5,6 +5,8 @@
  * - 2D canvas compositor for live capture + offline timeline re-rendering (.webm)
  */
 
+import { drawVisualAssetToCanvas, getVideoAestheticById } from './mayaRichVisuals';
+
 export const CLIP_EMOJI_PALETTE = [
   { emoji: '😄', label: 'Happy', expressionId: 'happy', defaultAnimation: 'pop' },
   { emoji: '😂', label: 'Laugh', expressionId: 'laughing', defaultAnimation: 'bounce' },
@@ -342,6 +344,21 @@ export function createClipProject(opts = {}) {
       : {}),
     ...(opts.directorStyle ? { directorStyle: String(opts.directorStyle).trim() } : {}),
     ...(opts.savedToAutopilotAt ? { savedToAutopilotAt: String(opts.savedToAutopilotAt) } : {}),
+    ...(opts.aestheticId ? { aestheticId: String(opts.aestheticId).trim() } : {}),
+    ...(opts.layoutMode === 'split_screen' || opts.layoutMode === 'pip_visual' || opts.layoutMode === 'avatar_full'
+      ? { layoutMode: opts.layoutMode }
+      : {}),
+    ...(Array.isArray(opts.visualInserts)
+      ? { visualInserts: opts.visualInserts.map((v) => ({ ...v })) }
+      : {}),
+    ...(opts.avatarCustomization && typeof opts.avatarCustomization === 'object'
+      ? { avatarCustomization: { ...opts.avatarCustomization } }
+      : {}),
+    ...(opts.remixMeta && typeof opts.remixMeta === 'object' ? { remixMeta: { ...opts.remixMeta } } : {}),
+    ...(opts.sourceConversationId ? { sourceConversationId: String(opts.sourceConversationId) } : {}),
+    ...(Array.isArray(opts.selectedMessageIndices)
+      ? { selectedMessageIndices: opts.selectedMessageIndices.filter((n) => Number.isInteger(n) && n >= 0) }
+      : {}),
     subtitles: Array.isArray(opts.subtitles) ? opts.subtitles.map((s) => ({ ...s })) : [],
     emojis: Array.isArray(opts.emojis) ? opts.emojis.map((e) => ({ ...e })) : [],
     actions: Array.isArray(opts.actions) ? opts.actions.map((a) => ({ ...a })) : [],
@@ -1725,7 +1742,105 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-export function renderClipFrameToCanvas(ctx, sourceEl, project, tSec, width, height) {
+export function getActiveVisualInsertAtTime(visualInserts, tSec) {
+  if (!Array.isArray(visualInserts) || visualInserts.length === 0) return null;
+  for (const ins of visualInserts) {
+    if (!ins || ins.enabled === false) continue;
+    if (tSec >= (ins.startSec ?? 0) && tSec <= (ins.endSec ?? 999)) {
+      const span = Math.max(0.25, (ins.endSec ?? 1) - (ins.startSec ?? 0));
+      const progress01 = clamp((tSec - (ins.startSec ?? 0)) / Math.min(1.4, span * 0.45), 0, 1);
+      return { insert: ins, progress01 };
+    }
+  }
+  return null;
+}
+
+function drawAvatarMediaInRect(ctx, sourceEl, project, tSec, rect, aesthetic) {
+  const { x, y, w, h } = rect;
+  const sw = sourceEl ? sourceEl.videoWidth || sourceEl.width || 0 : 0;
+  const sh = sourceEl ? sourceEl.videoHeight || sourceEl.height || 0 : 0;
+
+  if (sourceEl && sw > 0 && sh > 0) {
+    const scale = Math.max(w / sw, h / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const dx = x + (w - dw) / 2;
+    const dy = y + (h - dh) / 2;
+    ctx.save();
+    drawRoundedRectPath(ctx, x, y, w, h, rect.radius || 0);
+    ctx.clip();
+    try {
+      ctx.drawImage(sourceEl, dx, dy, dw, dh);
+    } catch {
+      // Ignore transient unready frame
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Fallback stylized avatar studio silhouette + reactive audio wave when GPU-Lite / offline render has no WebGL canvas
+  const accent = aesthetic?.accent || '#22d3ee';
+  const secondary = aesthetic?.secondaryAccent || '#818cf8';
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, w, h, rect.radius || 18);
+  ctx.clip();
+
+  const cardBg = ctx.createLinearGradient(x, y, x + w, y + h);
+  cardBg.addColorStop(0, aesthetic?.isLight ? 'rgba(15,23,42,0.06)' : 'rgba(15,23,42,0.58)');
+  cardBg.addColorStop(1, aesthetic?.isLight ? 'rgba(15,23,42,0.12)' : 'rgba(30,27,75,0.62)');
+  ctx.fillStyle = cardBg;
+  ctx.fillRect(x, y, w, h);
+
+  const cx = x + w / 2;
+  const cy = y + h * 0.44;
+  const orbR = Math.max(28, Math.min(w, h) * 0.2);
+
+  // Outer pulse ring
+  const pulse = 1 + Math.sin(tSec * 5.2) * 0.06;
+  const glow = ctx.createRadialGradient(cx, cy, orbR * 0.25, cx, cy, orbR * 1.45 * pulse);
+  glow.addColorStop(0, accent);
+  glow.addColorStop(0.55, `${secondary}55`);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, orbR * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Avatar core medallion
+  ctx.fillStyle = '#090d1a';
+  ctx.beginPath();
+  ctx.arc(cx, cy, orbR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  const initial = (project?.avatarName || 'M').trim().charAt(0).toUpperCase() || 'M';
+  ctx.font = `800 ${Math.round(orbR * 0.86)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(initial, cx, cy + 2);
+
+  // Voice reactive equalizer bars below medallion
+  const barCount = 13;
+  const barW = Math.max(3, Math.min(8, Math.round((w * 0.46) / (barCount * 1.8))));
+  const gap = barW * 0.8;
+  const totalBarsW = barCount * barW + (barCount - 1) * gap;
+  const barsStartX = cx - totalBarsW / 2;
+  const barBaseY = cy + orbR + Math.max(20, Math.round(h * 0.1));
+  for (let i = 0; i < barCount; i += 1) {
+    const wave = 0.25 + 0.75 * Math.abs(Math.sin(tSec * 7.5 + i * 0.65));
+    const bh = Math.max(6, Math.round(Math.min(44, h * 0.14) * wave));
+    ctx.fillStyle = i % 2 === 0 ? accent : secondary;
+    drawRoundedRectPath(ctx, barsStartX + i * (barW + gap), barBaseY - bh / 2, barW, bh, 3);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function renderClipFrameToCanvas(ctx, sourceEl, project, tSec, width, height, runtimeAssets = {}) {
+  const aesthetic = project.aestheticId ? getVideoAestheticById(project.aestheticId) : null;
   const backdropStops = {
     'studio-dark': ['#090d1a', '#0f172a', '#1e1b4b'],
     'sunset-warm': ['#1f0a1d', '#4c1d24', '#7c2d12'],
@@ -1733,7 +1848,7 @@ export function renderClipFrameToCanvas(ctx, sourceEl, project, tSec, width, hei
     'clean-light': ['#e2e8f0', '#f8fafc', '#cbd5e1'],
     'neon-cyber': ['#090218', '#1e0b36', '#042f2e'],
   };
-  const stops = backdropStops[project.sceneBackdrop || 'studio-dark'] || backdropStops['studio-dark'];
+  const stops = aesthetic?.backdropStops || backdropStops[project.sceneBackdrop || 'studio-dark'] || backdropStops['studio-dark'];
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   grad.addColorStop(0, stops[0]);
   grad.addColorStop(0.55, stops[1]);
@@ -1741,7 +1856,56 @@ export function renderClipFrameToCanvas(ctx, sourceEl, project, tSec, width, hei
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  if (sourceEl) {
+  if (aesthetic?.gridPattern) {
+    ctx.save();
+    ctx.strokeStyle = aesthetic.isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(103, 232, 249, 0.07)';
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let gx = 0; gx < width; gx += step) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, height);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy < height; gy += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(width, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const activeVis = getActiveVisualInsertAtTime(project.visualInserts, tSec);
+  const layoutMode = project.layoutMode || (activeVis ? 'split_screen' : 'avatar_full');
+
+  if (activeVis && layoutMode === 'split_screen') {
+    const isPortrait = height > width;
+    if (isPortrait) {
+      const visRect = { x: 22, y: 74, w: width - 44, h: Math.round(height * 0.42) };
+      const avatarRect = { x: 18, y: Math.round(height * 0.5), w: width - 36, h: Math.round(height * 0.44), radius: 18 };
+      drawAvatarMediaInRect(ctx, sourceEl, project, tSec, avatarRect, aesthetic);
+      drawVisualAssetToCanvas(ctx, activeVis.insert.asset, visRect, aesthetic || {}, activeVis.progress01, runtimeAssets?.imageCache);
+    } else {
+      const avatarRect = { x: 18, y: 66, w: Math.round(width * 0.41), h: height - 148, radius: 18 };
+      const visRect = { x: Math.round(width * 0.45), y: 66, w: Math.round(width * 0.52), h: height - 190 };
+      drawAvatarMediaInRect(ctx, sourceEl, project, tSec, avatarRect, aesthetic);
+      drawVisualAssetToCanvas(ctx, activeVis.insert.asset, visRect, aesthetic || {}, activeVis.progress01, runtimeAssets?.imageCache);
+    }
+  } else if (activeVis && layoutMode === 'pip_visual') {
+    const visRect = { x: 24, y: 72, w: width - 48, h: height - 210 };
+    drawVisualAssetToCanvas(ctx, activeVis.insert.asset, visRect, aesthetic || {}, activeVis.progress01, runtimeAssets?.imageCache);
+    const pipW = Math.round(Math.min(width, height) * 0.25);
+    const pipH = Math.round(pipW * 1.12);
+    const pipRect = { x: width - pipW - 28, y: height - pipH - Math.round(height * 0.19), w: pipW, h: pipH, radius: 18 };
+    drawAvatarMediaInRect(ctx, sourceEl, project, tSec, pipRect, aesthetic);
+    ctx.save();
+    ctx.strokeStyle = aesthetic?.accent || '#22d3ee';
+    ctx.lineWidth = 2.5;
+    drawRoundedRectPath(ctx, pipRect.x, pipRect.y, pipRect.w, pipRect.h, 18);
+    ctx.stroke();
+    ctx.restore();
+  } else if (sourceEl) {
     const sw = sourceEl.videoWidth || sourceEl.width || 0;
     const sh = sourceEl.videoHeight || sourceEl.height || 0;
     if (sw > 0 && sh > 0) {
@@ -1755,7 +1919,11 @@ export function renderClipFrameToCanvas(ctx, sourceEl, project, tSec, width, hei
       } catch {
         // Ignore transient unready frame
       }
+    } else if (aesthetic) {
+      drawAvatarMediaInRect(ctx, null, project, tSec, { x: 24, y: 72, w: width - 48, h: height - 190, radius: 22 }, aesthetic);
     }
+  } else if (aesthetic) {
+    drawAvatarMediaInRect(ctx, null, project, tSec, { x: 24, y: 72, w: width - 48, h: height - 190, radius: 22 }, aesthetic);
   }
 
   if (project.senderName) {

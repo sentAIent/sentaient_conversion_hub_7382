@@ -366,12 +366,17 @@ export function probePort(server) {
     // ML Pipeline Training SSE connection
     const handleTrainLoRA = () => {
         if (runningTask) return;
+        const mlBridgeUrl = import.meta.env.VITE_ML_BRIDGE_URL || (import.meta.env.DEV ? 'http://localhost:3335' : '');
+        if (!mlBridgeUrl) {
+            setLogs([{ type: 'error', text: 'ML Training Bridge URL (VITE_ML_BRIDGE_URL) is only available in local/self-hosted workstation mode.' }]);
+            return;
+        }
         setRunningTask(true);
         setLogs([
-            { type: 'system', text: '🧠 Connecting to local ML Bridge (port 3335)...' }
+            { type: 'system', text: `Connecting to ML Bridge (${mlBridgeUrl})...` }
         ]);
         
-        const eventSource = new EventSource('http://localhost:3335/api/train');
+        const eventSource = new EventSource(`${mlBridgeUrl}/api/train`);
         
         eventSource.onmessage = (e) => {
             const data = JSON.parse(e.data);
@@ -569,7 +574,7 @@ export function probePort(server) {
                                 </div>
                                 <div className="flex justify-between p-1.5 bg-slate-900/30 rounded border border-slate-900">
                                     <span>Cognitive Synthesis</span>
-                                    <span className="text-blue-450 font-mono">gemini-1.5-pro</span>
+                                    <span className="text-blue-450 font-mono">gemini-2.5-pro</span>
                                 </div>
                             </div>
                         </div>

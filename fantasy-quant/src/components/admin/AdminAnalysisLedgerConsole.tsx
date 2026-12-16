@@ -1,0 +1,1103 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  BookMarked,
+  CheckCircle2,
+  GitCompare,
+  Lock,
+  PlusCircle,
+  Search,
+  Shield,
+  ShieldAlert,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import {
+  type AdminAnalysisLedgerState,
+  type DefensiveSystemProfile,
+  searchRunningTakeaways,
+  type TakeawayCategory,
+  type TakeawayChangeStage,
+  type TakeawayDomainGroup,
+  type TakeawaySearchHit,
+  type TakeawaySeverity,
+  type TakeawayStatus,
+} from '@/lib/quant/adminComparisonLedgerEngine';
+import type { DiscrepancyReportRecord } from '@/lib/quant/discrepancyResolutionEngine';
+
+interface AdminAnalysisLedgerConsoleProps {
+  initialState: AdminAnalysisLedgerState;
+  defensiveSystems: DefensiveSystemProfile[];
+  initialDiscrepancyReports?: DiscrepancyReportRecord[];
+}
+
+type ConsoleTab = 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
+
+const SEVERITY_STYLES: Record<TakeawaySeverity, string> = {
+  CRITICAL: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+  HIGH: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  MEDIUM: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+  INFO: 'bg-slate-800 text-slate-300 border-slate-700',
+};
+
+const STATUS_STYLES: Record<TakeawayStatus, string> = {
+  OPEN: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+  TESTING: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35',
+  ADOPTED_IN_MODEL: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  ARCHIVED: 'bg-slate-800 text-slate-400 border-slate-700',
+};
+
+export function AdminAnalysisLedgerConsole({
+  initialState,
+  defensiveSystems,
+  initialDiscrepancyReports = [],
+}: AdminAnalysisLedgerConsoleProps) {
+  const [state, setState] = useState<AdminAnalysisLedgerState>(initialState);
+  const [discrepancyReports] = useState<DiscrepancyReportRecord[]>(initialDiscrepancyReports);
+  const [activeTab, setActiveTab] = useState<ConsoleTab>('takeaways');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [domainFilter, setDomainFilter] = useState<'ALL' | TakeawayDomainGroup>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | TakeawayCategory>('ALL');
+  const [severityFilter, setSeverityFilter] = useState<'ALL' | TakeawaySeverity>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | TakeawayStatus>('ALL');
+  const [sortBy, setSortBy] = useState<'RELEVANCE_THEN_RECENCY' | 'RECENCY' | 'SEVERITY' | 'ROI_IMPACT'>('RELEVANCE_THEN_RECENCY');
+  const [selectedGameId, setSelectedGameId] = useState<string>(
+    initialState.gameComparisons.find((g) => g.status !== 'FINAL')?.gameId ||
+      initialState.gameComparisons[0]?.gameId ||
+      ''
+  );
+  const [gradeAwayScore, setGradeAwayScore] = useState<number>(21);
+  const [gradeHomeScore, setGradeHomeScore] = useState<number>(24);
+  const [gradeNotes, setGradeNotes] = useState<string>('');
+  const [submitting, setSubmitting] = useState(false);
+  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+
+  // New takeaway form state
+  const [newTitle, setNewTitle] = useState('');
+  const [newDomainGroup, setNewDomainGroup] = useState<TakeawayDomainGroup>('FEATURE_WEIGHTS');
+  const [newCategory, setNewCategory] = useState<TakeawayCategory>('DC_SCHEME_RESILIENCE');
+  const [newStage, setNewStage] = useState<TakeawayChangeStage>('W14_TNF_POSTGAME_V2');
+  const [newSeverity, setNewSeverity] = useState<TakeawaySeverity>('HIGH');
+  const [newGameId, setNewGameId] = useState<string>('');
+  const [newObservation, setNewObservation] = useState('');
+  const [newRootCause, setNewRootCause] = useState('');
+  const [newEvidence, setNewEvidence] = useState('');
+  const [newActionRule, setNewActionRule] = useState('');
+  const [newTags, setNewTags] = useState('');
+  const [newFeatures, setNewFeatures] = useState('');
+  const [newModules, setNewModules] = useState('');
+  const [newPredSummary, setNewPredSummary] = useState('');
+  const [newProfitSummary, setNewProfitSummary] = useState('');
+
+  const searchResult = useMemo(() => {
+    return searchRunningTakeaways(state.runningTakeaways, {
+      q: searchQuery,
+      domainGroup: domainFilter,
+      category: categoryFilter,
+      severity: severityFilter,
+      status: statusFilter,
+      sortBy,
+    });
+  }, [state.runningTakeaways, searchQuery, domainFilter, categoryFilter, severityFilter, statusFilter, sortBy]);
+
+  const activeGameComp = useMemo(
+    () =>
+      state.gameComparisons.find((g) => g.gameId === selectedGameId) ||
+      state.gameComparisons[0],
+    [state.gameComparisons, selectedGameId]
+  );
+
+  const activeV1Bets = useMemo(
+    () => state.v1Snapshot.bets.filter((b) => b.gameId === activeGameComp?.gameId),
+    [state.v1Snapshot.bets, activeGameComp?.gameId]
+  );
+  const activeV2Bets = useMemo(
+    () => state.v2Snapshot.bets.filter((b) => b.gameId === activeGameComp?.gameId),
+    [state.v2Snapshot.bets, activeGameComp?.gameId]
+  );
+
+  async function handleStatusUpdate(takeawayId: string, nextStatus: TakeawayStatus) {
+    setSubmitting(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch('/api/admin/analysis-ledger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_takeaway_status',
+          takeawayId,
+          status: nextStatus,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed updating status');
+      if (json.state) setState(json.state as AdminAnalysisLedgerState);
+      setBannerMsg(`Updated takeaway ${takeawayId} -> ${nextStatus}`);
+    } catch (err) {
+      setBannerMsg(err instanceof Error ? err.message : 'Status update failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleAddTakeaway(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim() || !newObservation.trim()) return;
+    setSubmitting(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch('/api/admin/analysis-ledger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_takeaway',
+          gameId: newGameId || null,
+          domainGroup: newDomainGroup,
+          category: newCategory,
+          changeCommitStage: newStage,
+          severity: newSeverity,
+          title: newTitle,
+          observation: newObservation,
+          rootCause: newRootCause,
+          quantEvidence: newEvidence,
+          actionRule: newActionRule,
+          tags: newTags
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          affectedFeatures: newFeatures
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          affectedModules: newModules
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          predictabilityDelta: newPredSummary.trim() ? { summary: newPredSummary.trim() } : undefined,
+          profitabilityDelta: newProfitSummary.trim() ? { summary: newProfitSummary.trim() } : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to add takeaway');
+      if (json.state) setState(json.state as AdminAnalysisLedgerState);
+      setNewTitle('');
+      setNewObservation('');
+      setNewRootCause('');
+      setNewEvidence('');
+      setNewActionRule('');
+      setNewTags('');
+      setNewFeatures('');
+      setNewModules('');
+      setNewPredSummary('');
+      setNewProfitSummary('');
+      setBannerMsg('Saved new takeaway to Admin Running Takeaways Ledger.');
+    } catch (err) {
+      setBannerMsg(err instanceof Error ? err.message : 'Unable to save takeaway');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGradeComparison(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeGameComp) return;
+    setSubmitting(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch('/api/admin/analysis-ledger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'grade_game_comparison',
+          gameId: activeGameComp.gameId,
+          awayScore: Number(gradeAwayScore),
+          homeScore: Number(gradeHomeScore),
+          adminNotes: gradeNotes,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Grading comparison failed');
+      if (json.state) setState(json.state as AdminAnalysisLedgerState);
+      setGradeNotes('');
+      setBannerMsg(
+        `Graded ${activeGameComp.matchupLabel} (${gradeAwayScore}-${gradeHomeScore}) across both V1 & V2 and logged takeaway.`
+      );
+    } catch (err) {
+      setBannerMsg(err instanceof Error ? err.message : 'Unable to grade comparison');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const s1 = state.v1Snapshot.scorecard;
+  const s2 = state.v2Snapshot.scorecard;
+  const kellyDiff = Number((s2.kellyUnitsPnl - s1.kellyUnitsPnl).toFixed(2));
+  const brierDiff = Number((s1.avgBrierScore - s2.avgBrierScore).toFixed(4));
+
+  return (
+    <div className="min-h-screen bg-[#06090f] text-slate-200 p-4 md:p-8 pb-24">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Top Admin Banner */}
+        <header className="rounded-2xl border border-rose-500/35 bg-gradient-to-br from-slate-900 via-slate-900 to-rose-950/25 p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-mono text-slate-300 hover:text-white"
+              >
+                <ArrowLeft size={13} /> Admin Center
+              </Link>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/45 bg-rose-500/15 px-3 py-1 text-[11px] font-mono font-bold text-rose-300">
+                <Lock size={12} /> ADMIN EYES ONLY · HIDDEN FROM FREE / PRO / ENTERPRISE USERS
+              </span>
+            </div>
+            <span className="text-xs font-mono text-slate-400">
+              Week {state.week} · V1 Locked Thu Dec 10 vs V2 Reanalyzed Sat Dec 12
+            </span>
+          </div>
+          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+            V1 Initial vs. V2 Weekend Reanalysis &amp; Running Takeaways Ledger
+          </h1>
+          <p className="text-xs md:text-sm text-slate-300 max-w-4xl">
+            Side-by-side post-game comparison tracking how DC scheme resilience (Brian Flores, Spagnuolo, Macdonald), empirical prop variance, and same-game correlation caps perform against the initial Week 14 V1 baseline — plus your permanent running log of model lessons.
+          </p>
+        </header>
+
+        {/* V1 vs V2 Scorecard */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-2">
+            <div className="text-[11px] font-mono uppercase text-slate-400">
+              V1 Initial Baseline ({s1.gradedGamesCount} Games Graded)
+            </div>
+            <div className="text-2xl font-black text-rose-400 font-mono">
+              {s1.wins}-{s1.losses} ({s1.kellyUnitsPnl >= 0 ? `+${s1.kellyUnitsPnl}` : s1.kellyUnitsPnl}u Kelly · {s1.kellyRoiPct}% ROI)
+            </div>
+            <div className="text-xs font-mono text-slate-400">
+              Flat {s1.flatUnitsPnl >= 0 ? `+${s1.flatUnitsPnl}` : s1.flatUnitsPnl}u · Risked {s1.kellyRiskedUnits}u · Avg Brier {s1.avgBrierScore} · Fantasy MAE {s1.fantasyMaePpr} PPR
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-cyan-500/35 bg-cyan-950/15 p-5 space-y-2">
+            <div className="text-[11px] font-mono uppercase text-cyan-300">
+              V2 Saturday Reanalysis ({s2.gradedGamesCount} Games Graded)
+            </div>
+            <div className="text-2xl font-black text-emerald-300 font-mono">
+              {s2.wins}-{s2.losses} ({s2.kellyUnitsPnl >= 0 ? `+${s2.kellyUnitsPnl}` : s2.kellyUnitsPnl}u Kelly · {s2.kellyRoiPct}% ROI)
+            </div>
+            <div className="text-xs font-mono text-slate-300">
+              Flat {s2.flatUnitsPnl >= 0 ? `+${s2.flatUnitsPnl}` : s2.flatUnitsPnl}u · Risked {s2.kellyRiskedUnits}u · Avg Brier {s2.avgBrierScore} · Fantasy MAE {s2.fantasyMaePpr} PPR
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/15 p-5 space-y-2">
+            <div className="text-[11px] font-mono uppercase text-emerald-300">
+              Net V2 vs V1 Delta &amp; Ledger Count
+            </div>
+            <div className="text-2xl font-black text-white font-mono">
+              {kellyDiff >= 0 ? `+${kellyDiff}u` : `${kellyDiff}u`} Kelly · {brierDiff >= 0 ? `-${brierDiff}` : `+${Math.abs(brierDiff)}`} Brier Error
+            </div>
+            <div className="text-xs font-mono text-emerald-300">
+              {state.runningTakeaways.length} Running Takeaways Tracked ({state.runningTakeaways.filter((t) => t.status === 'ADOPTED_IN_MODEL').length} Adopted)
+            </div>
+          </div>
+        </section>
+
+        {bannerMsg && (
+          <div className="rounded-xl border border-cyan-500/40 bg-cyan-950/30 px-4 py-2.5 text-xs font-mono text-cyan-200 flex items-center gap-2">
+            <CheckCircle2 size={14} className="text-cyan-400 shrink-0" />
+            {bannerMsg}
+          </div>
+        )}
+
+        {/* Tabs */}
+        <nav className="flex flex-wrap gap-2">
+          {[
+            { id: 'takeaways' as const, label: `Running Takeaways Ledger (${state.runningTakeaways.length})`, icon: BookMarked },
+            { id: 'comparison' as const, label: 'Week 14 V1 vs V2 Matchup Comparison (15 Games)', icon: GitCompare },
+            { id: 'defenses' as const, label: `2026 DC Scheme & Dampener Matrix (${defensiveSystems.length} Teams)`, icon: Shield },
+            { id: 'discrepancies' as const, label: `User Discrepancy & Auto-Resolution Audit (${discrepancyReports.length})`, icon: ShieldAlert },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-mono transition-colors ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-600/20 text-white font-bold'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Icon size={14} /> {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* TAB 1: Searchable Running Takeaways & Model Evolution Ledger */}
+        {activeTab === 'takeaways' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8 space-y-4">
+              {/* Institutional Search & Faceted Categorization Controls */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                    <TrendingUp size={15} className="text-emerald-400" />
+                    Model Evolution, Weights, Predictability &amp; Profitability Ledger ({searchResult.totalMatched} / {state.runningTakeaways.length})
+                  </h2>
+                  {(searchQuery || domainFilter !== 'ALL' || categoryFilter !== 'ALL' || severityFilter !== 'ALL' || statusFilter !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setDomainFilter('ALL');
+                        setCategoryFilter('ALL');
+                        setSeverityFilter('ALL');
+                        setStatusFilter('ALL');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[10px] font-mono text-slate-300 hover:text-white"
+                    >
+                      <X size={11} /> Clear Filters
+                    </button>
+                  )}
+                </div>
+
+                {/* Search Box + Sort */}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder='Search (supports tag:kelly, feature:olYbcWeight, module:nflSlateLedgerEngine, "exact phrase", -excluded)...'
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 py-2 text-xs font-mono text-white placeholder:text-slate-500"
+                    />
+                  </div>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-200"
+                  >
+                    <option value="RELEVANCE_THEN_RECENCY">Sort: Relevance / Recency</option>
+                    <option value="ROI_IMPACT">Sort: Profitability Impact</option>
+                    <option value="SEVERITY">Sort: Highest Severity</option>
+                    <option value="RECENCY">Sort: Newest First</option>
+                  </select>
+                </div>
+
+                {/* Domain Group Tabs */}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'ALL' as const, label: `All Domains (${state.runningTakeaways.length})` },
+                    { id: 'FEATURE_WEIGHTS' as const, label: `Feature Weights (${searchResult.facets.byDomainGroup.FEATURE_WEIGHTS || 0})` },
+                    { id: 'CALIBRATION_MATH' as const, label: `Calibration Math (${searchResult.facets.byDomainGroup.CALIBRATION_MATH || 0})` },
+                    { id: 'DATA_PIPELINE' as const, label: `Data Pipeline (${searchResult.facets.byDomainGroup.DATA_PIPELINE || 0})` },
+                    { id: 'PORTFOLIO_RISK' as const, label: `Portfolio Risk (${searchResult.facets.byDomainGroup.PORTFOLIO_RISK || 0})` },
+                    { id: 'POSTGAME_AUDIT' as const, label: `Post-Game Audit (${searchResult.facets.byDomainGroup.POSTGAME_AUDIT || 0})` },
+                  ].map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setDomainFilter(d.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-mono border ${
+                        domainFilter === d.id
+                          ? 'bg-cyan-600/25 border-cyan-500 text-cyan-200 font-bold'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Category, Severity & Status Dropdowns */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | TakeawayCategory)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200"
+                  >
+                    <option value="ALL">All Categories</option>
+                    <option value="MODEL_WEIGHT_PROMOTION">MODEL_WEIGHT_PROMOTION</option>
+                    <option value="FEATURE_PREDICTABILITY_ROI">FEATURE_PREDICTABILITY_ROI</option>
+                    <option value="BLIND_WALKFORWARD_VALIDATION">BLIND_WALKFORWARD_VALIDATION</option>
+                    <option value="DC_SCHEME_RESILIENCE">DC_SCHEME_RESILIENCE</option>
+                    <option value="PROP_VARIANCE_CALIBRATION">PROP_VARIANCE_CALIBRATION</option>
+                    <option value="PORTFOLIO_CORRELATION">PORTFOLIO_CORRELATION</option>
+                    <option value="RB_TIMESHARE_USAGE">RB_TIMESHARE_USAGE</option>
+                    <option value="INJURY_DATA_INTEGRITY">INJURY_DATA_INTEGRITY</option>
+                    <option value="V1_VS_V2_POSTGAME_AUDIT">V1_VS_V2_POSTGAME_AUDIT</option>
+                    <option value="GAME_ENVIRONMENT">GAME_ENVIRONMENT</option>
+                  </select>
+                  <select
+                    value={severityFilter}
+                    onChange={(e) => setSeverityFilter(e.target.value as 'ALL' | TakeawaySeverity)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200"
+                  >
+                    <option value="ALL">All Severities</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="INFO">INFO</option>
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'ALL' | TakeawayStatus)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200"
+                  >
+                    <option value="ALL">All Lifecycle Statuses</option>
+                    <option value="OPEN">OPEN</option>
+                    <option value="TESTING">TESTING</option>
+                    <option value="ADOPTED_IN_MODEL">ADOPTED_IN_MODEL</option>
+                    <option value="ARCHIVED">ARCHIVED</option>
+                  </select>
+                </div>
+
+                {/* Clickable Tag & Feature Weight Facet Chips */}
+                <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    <span className="text-slate-500 uppercase">Features:</span>
+                    {searchResult.facets.topFeatures.slice(0, 8).map((f) => (
+                      <button
+                        key={f.feature}
+                        type="button"
+                        onClick={() => setSearchQuery(`feature:${f.feature}`)}
+                        className="rounded border border-purple-500/30 bg-purple-950/30 px-2 py-0.5 text-purple-200 hover:border-purple-400"
+                      >
+                        {f.feature} ({f.count})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    <span className="text-slate-500 uppercase">Tags:</span>
+                    {searchResult.facets.topTags.slice(0, 10).map((t) => (
+                      <button
+                        key={t.tag}
+                        type="button"
+                        onClick={() => setSearchQuery(`tag:${t.tag}`)}
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-300 hover:border-cyan-500 hover:text-cyan-200"
+                      >
+                        #{t.tag} ({t.count})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {searchResult.entries.map((tk: TakeawaySearchHit) => (
+                <article
+                  key={tk.takeawayId}
+                  className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                        <span className={`px-2 py-0.5 rounded border font-bold ${SEVERITY_STYLES[tk.severity]}`}>
+                          {tk.severity}
+                        </span>
+                        <span className="px-2 py-0.5 rounded border border-indigo-500/35 bg-indigo-950/40 text-indigo-200">
+                          {tk.domainGroup}
+                        </span>
+                        <span className="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-cyan-300">
+                          {tk.category}
+                        </span>
+                        <span className="px-2 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-300">
+                          {tk.changeCommitStage}
+                        </span>
+                        {tk.gameId && (
+                          <span className="px-2 py-0.5 rounded border border-amber-500/30 bg-amber-950/30 text-amber-200">
+                            {tk.gameId}
+                          </span>
+                        )}
+                        {searchQuery.trim().length > 0 && tk.matchedFields.length > 0 && (
+                          <span className="px-2 py-0.5 rounded border border-emerald-500/35 bg-emerald-950/30 text-emerald-300">
+                            Match: {tk.matchedFields.join(', ')} (score {tk.searchScore})
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-white">{tk.title}</h3>
+                    </div>
+
+                    <select
+                      value={tk.status}
+                      disabled={submitting}
+                      onChange={(e) => handleStatusUpdate(tk.takeawayId, e.target.value as TakeawayStatus)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-mono font-bold ${STATUS_STYLES[tk.status]}`}
+                    >
+                      <option value="OPEN">OPEN</option>
+                      <option value="TESTING">TESTING</option>
+                      <option value="ADOPTED_IN_MODEL">ADOPTED_IN_MODEL</option>
+                      <option value="ARCHIVED">ARCHIVED</option>
+                    </select>
+                  </div>
+
+                  {/* Predictability & Profitability Attribution Row */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-cyan-950/20 border border-cyan-500/25 px-3 py-2">
+                      <span className="text-[10px] font-mono uppercase text-cyan-400 font-bold">Predictability Impact: </span>
+                      <span className="text-cyan-100">{tk.predictabilityDelta.summary}</span>
+                    </div>
+                    <div className="rounded-xl bg-emerald-950/20 border border-emerald-500/25 px-3 py-2">
+                      <span className="text-[10px] font-mono uppercase text-emerald-400 font-bold">Profitability Impact: </span>
+                      <span className="text-emerald-100">{tk.profitabilityDelta.summary}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-xl bg-slate-950/75 border border-slate-800/80 p-3 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Observation</div>
+                      <p className="text-slate-200">{tk.observation}</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-950/75 border border-slate-800/80 p-3 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Root Cause</div>
+                      <p className="text-slate-200">{tk.rootCause}</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-950/75 border border-slate-800/80 p-3 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-cyan-400">Quantitative Evidence</div>
+                      <p className="text-slate-200">{tk.quantEvidence}</p>
+                    </div>
+                    <div className="rounded-xl bg-slate-950/75 border border-slate-800/80 p-3 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-emerald-400">Action Rule &amp; Verdict</div>
+                      <p className="text-emerald-100">{tk.actionRule}</p>
+                      <div className="text-[10px] font-mono text-emerald-300 pt-1">Verdict: {tk.v1VsV2Verdict}</div>
+                    </div>
+                  </div>
+
+                  {/* Clickable Tags, Affected Features & Affected Code Modules */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
+                    {tk.affectedFeatures.map((feat) => (
+                      <button
+                        key={feat}
+                        type="button"
+                        onClick={() => setSearchQuery(`feature:${feat}`)}
+                        className="rounded border border-purple-500/30 bg-purple-950/25 px-2 py-0.5 text-purple-300 hover:border-purple-400"
+                      >
+                        wt:{feat}
+                      </button>
+                    ))}
+                    {tk.affectedModules.map((mod) => (
+                      <button
+                        key={mod}
+                        type="button"
+                        onClick={() => setSearchQuery(`module:${mod}`)}
+                        className="rounded border border-sky-500/30 bg-sky-950/25 px-2 py-0.5 text-sky-300 hover:border-sky-400"
+                      >
+                        src:{mod}
+                      </button>
+                    ))}
+                    {tk.tags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setSearchQuery(`tag:${tag}`)}
+                        className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-400 hover:text-white"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+
+              {searchResult.entries.length === 0 && (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-xs font-mono text-slate-400">
+                  No ledger entries matched query/filters. Clear filters or try `tag:brier`, `feature:olYbcWeight`, or `module:nflSlateLedgerEngine`.
+                </div>
+              )}
+            </div>
+
+            {/* Add New Takeaway Form */}
+            <form
+              onSubmit={handleAddTakeaway}
+              className="lg:col-span-4 rounded-2xl border border-indigo-500/35 bg-indigo-950/15 p-5 space-y-3 h-fit"
+            >
+              <div className="flex items-center gap-2 text-sm font-bold text-indigo-300">
+                <PlusCircle size={16} /> Log New Running Takeaway
+              </div>
+              <div className="space-y-2.5 text-xs">
+                <input
+                  type="text"
+                  required
+                  placeholder="Headline takeaway..."
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newDomainGroup}
+                    onChange={(e) => setNewDomainGroup(e.target.value as TakeawayDomainGroup)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-white font-mono text-[11px]"
+                  >
+                    <option value="FEATURE_WEIGHTS">FEATURE_WEIGHTS</option>
+                    <option value="CALIBRATION_MATH">CALIBRATION_MATH</option>
+                    <option value="DATA_PIPELINE">DATA_PIPELINE</option>
+                    <option value="PORTFOLIO_RISK">PORTFOLIO_RISK</option>
+                    <option value="POSTGAME_AUDIT">POSTGAME_AUDIT</option>
+                  </select>
+                  <select
+                    value={newStage}
+                    onChange={(e) => setNewStage(e.target.value as TakeawayChangeStage)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-white font-mono text-[11px]"
+                  >
+                    <option value="W14_TNF_POSTGAME_V2">W14_TNF_POSTGAME_V2</option>
+                    <option value="W14_PREKICK_OPS">W14_PREKICK_OPS</option>
+                    <option value="W13_BLIND_REPLAY">W13_BLIND_REPLAY</option>
+                    <option value="W10_GOV_V5_0">W10_GOV_V5_0</option>
+                    <option value="W7_OVERFIT_GUARD">W7_OVERFIT_GUARD</option>
+                    <option value="W5_TRENCH_V4_9">W5_TRENCH_V4_9</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value as TakeawayCategory)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-white font-mono text-[11px]"
+                  >
+                    <option value="MODEL_WEIGHT_PROMOTION">MODEL_WEIGHT_PROMOTION</option>
+                    <option value="FEATURE_PREDICTABILITY_ROI">FEATURE_PREDICTABILITY_ROI</option>
+                    <option value="BLIND_WALKFORWARD_VALIDATION">BLIND_WALKFORWARD_VALIDATION</option>
+                    <option value="DC_SCHEME_RESILIENCE">DC_SCHEME_RESILIENCE</option>
+                    <option value="PROP_VARIANCE_CALIBRATION">PROP_VARIANCE_CALIBRATION</option>
+                    <option value="PORTFOLIO_CORRELATION">PORTFOLIO_CORRELATION</option>
+                    <option value="RB_TIMESHARE_USAGE">RB_TIMESHARE_USAGE</option>
+                    <option value="INJURY_DATA_INTEGRITY">INJURY_DATA_INTEGRITY</option>
+                    <option value="V1_VS_V2_POSTGAME_AUDIT">V1_VS_V2_POSTGAME_AUDIT</option>
+                    <option value="GAME_ENVIRONMENT">GAME_ENVIRONMENT</option>
+                  </select>
+                  <select
+                    value={newSeverity}
+                    onChange={(e) => setNewSeverity(e.target.value as TakeawaySeverity)}
+                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-white font-mono text-[11px]"
+                  >
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="INFO">INFO</option>
+                  </select>
+                </div>
+                <select
+                  value={newGameId}
+                  onChange={(e) => setNewGameId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono text-[11px]"
+                >
+                  <option value="">Slate-Wide / Cross-Game Note</option>
+                  {state.gameComparisons.map((g) => (
+                    <option key={g.gameId} value={g.gameId}>
+                      {g.matchupLabel} ({g.slot})
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  required
+                  rows={2}
+                  placeholder="What happened on the field / box score..."
+                  value={newObservation}
+                  onChange={(e) => setNewObservation(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Model root cause..."
+                  value={newRootCause}
+                  onChange={(e) => setNewRootCause(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Quantitative numbers / error evidence..."
+                  value={newEvidence}
+                  onChange={(e) => setNewEvidence(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Predictability impact (Brier / CLV / MAE)..."
+                  value={newPredSummary}
+                  onChange={(e) => setNewPredSummary(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Profitability impact (ROI % / Units)..."
+                  value={newProfitSummary}
+                  onChange={(e) => setNewProfitSummary(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Permanent model rule to enforce..."
+                  value={newActionRule}
+                  onChange={(e) => setNewActionRule(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                />
+                <input
+                  type="text"
+                  placeholder="Tags (comma-sep): brier, ol_ybc, kelly"
+                  value={newTags}
+                  onChange={(e) => setNewTags(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono text-[11px]"
+                />
+                <input
+                  type="text"
+                  placeholder="Affected weights/features (comma-sep): olYbcWeight"
+                  value={newFeatures}
+                  onChange={(e) => setNewFeatures(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono text-[11px]"
+                />
+                <input
+                  type="text"
+                  placeholder="Affected modules (comma-sep): nflSlateLedgerEngine.ts"
+                  value={newModules}
+                  onChange={(e) => setNewModules(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono text-[11px]"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-60"
+                >
+                  {submitting ? 'Saving...' : 'Save to Running Takeaways Ledger'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 2: V1 vs V2 Side-by-Side Game Comparison */}
+        {activeTab === 'comparison' && (
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 overflow-x-auto">
+              <table className="w-full text-left text-xs font-mono">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                    <th className="py-2 pr-3">Matchup</th>
+                    <th className="py-2 pr-3">DC Matchup</th>
+                    <th className="py-2 pr-3">V1 → V2 Fair Line</th>
+                    <th className="py-2 pr-3">V1 → V2 Fair Total</th>
+                    <th className="py-2 pr-3">V1 → V2 Risk</th>
+                    <th className="py-2 pr-3">Graded P&amp;L (V1 vs V2)</th>
+                    <th className="py-2">Verdict</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {state.gameComparisons.map((g) => {
+                    const active = g.gameId === activeGameComp?.gameId;
+                    return (
+                      <tr
+                        key={g.gameId}
+                        onClick={() => setSelectedGameId(g.gameId)}
+                        className={`cursor-pointer transition-colors ${
+                          active ? 'bg-indigo-950/35' : 'hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="py-2.5 pr-3 font-bold text-white">
+                          {g.matchupLabel}{' '}
+                          <span className="text-[10px] text-slate-400 font-normal">({g.slot})</span>
+                        </td>
+                        <td className="py-2.5 pr-3 text-[11px] text-slate-300">
+                          {g.awayDc} vs {g.homeDc}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {g.v1FairSpreadHome} → <span className="text-cyan-300 font-bold">{g.v2FairSpreadHome}</span>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {g.v1FairTotal} → <span className="text-amber-300 font-bold">{g.v2FairTotal}</span>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {g.v1KellyUnitsRisked}u → <span className="text-emerald-300">{g.v2KellyUnitsRisked}u</span>
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {g.status === 'FINAL'
+                            ? `${g.actualAwayScore}-${g.actualHomeScore}: V1 ${g.v1KellyPnl}u vs V2 ${g.v2KellyPnl}u`
+                            : 'Scheduled'}
+                        </td>
+                        <td className="py-2.5">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                              g.v1VsV2Winner === 'V2_OUTPERFORMED'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : g.v1VsV2Winner === 'V1_OUTPERFORMED'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {g.v1VsV2Winner}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+
+            {activeGameComp && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <section className="lg:col-span-8 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4">
+                  <div>
+                    <h3 className="text-base font-bold text-white">
+                      {activeGameComp.matchupLabel} — V1 Initial vs V2 Reanalyzed Lines &amp; Props
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1">{activeGameComp.v2Rationale}</p>
+                    {activeGameComp.keyV2Changes.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-[11px] font-mono text-cyan-300">
+                        {activeGameComp.keyV2Changes.map((chg, idx) => (
+                          <li key={idx}>• {chg}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs font-mono">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                          <th className="py-2 pr-3">Market / Player</th>
+                          <th className="py-2 pr-3">V1 Pick (Proj · Edge · Stake)</th>
+                          <th className="py-2 pr-3">V2 Pick (Proj · Edge · Stake)</th>
+                          <th className="py-2">Outcome</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {activeV1Bets.map((b1) => {
+                          const b2 = activeV2Bets.find((x) => x.betId === b1.betId) || b1;
+                          return (
+                            <tr key={b1.betId}>
+                              <td className="py-2.5 pr-3 text-white font-semibold">
+                                {b1.playerName ? `${b1.playerName} (${b1.market})` : b1.market}
+                              </td>
+                              <td className="py-2.5 pr-3 text-slate-300">
+                                {b1.pick} · <span className="text-slate-400">proj {b1.modelProjection}</span> ·{' '}
+                                {b1.edgePct}% · {b1.kellyUnits}u
+                              </td>
+                              <td className="py-2.5 pr-3 text-cyan-300">
+                                {b2.pick} · proj {b2.modelProjection} · {b2.edgePct}% · {b2.kellyUnits}u
+                              </td>
+                              <td className="py-2.5 text-[11px]">
+                                {b1.status === 'GRADED'
+                                  ? `Act ${b1.actualValue}: V1 ${b1.outcome} (${b1.profitUnits}u) | V2 ${b2.outcome} (${b2.profitUnits}u)`
+                                  : 'Pending'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                {/* Grade Final Game Both V1 & V2 */}
+                <form
+                  onSubmit={handleGradeComparison}
+                  className="lg:col-span-4 rounded-2xl border border-emerald-500/35 bg-emerald-950/15 p-5 space-y-3 h-fit"
+                >
+                  <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+                    <ShieldAlert size={16} /> Grade Game &amp; Compare V1 vs V2
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    Enter actual final score for <strong>{activeGameComp.matchupLabel}</strong> to grade both V1 and V2 predictions simultaneously and log the comparison takeaway.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                    <div>
+                      <label className="text-[10px] text-slate-400">Away Score</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={80}
+                        value={gradeAwayScore}
+                        onChange={(e) => setGradeAwayScore(Number(e.target.value))}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400">Home Score</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={80}
+                        value={gradeHomeScore}
+                        onChange={(e) => setGradeHomeScore(Number(e.target.value))}
+                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                      />
+                    </div>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder="Admin post-game takeaway observation (optional)..."
+                    value={gradeNotes}
+                    onChange={(e) => setGradeNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    {submitting ? 'Grading V1 vs V2...' : 'Grade Final & Auto-Log Takeaway'}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: 2026 DC Scheme & Dampener Matrix */}
+        {activeTab === 'defenses' && (
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 overflow-x-auto">
+            <table className="w-full text-left text-xs font-mono">
+              <thead>
+                <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
+                  <th className="py-2 pr-3">Rank</th>
+                  <th className="py-2 pr-3">Team</th>
+                  <th className="py-2 pr-3">Defensive Coordinator</th>
+                  <th className="py-2 pr-3">EPA/Play</th>
+                  <th className="py-2 pr-3">Blitz %</th>
+                  <th className="py-2 pr-3">Disguise</th>
+                  <th className="py-2 pr-3">Injury Pass-Through</th>
+                  <th className="py-2">System Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {defensiveSystems.map((dc) => (
+                  <tr key={dc.team}>
+                    <td className="py-2.5 pr-3 text-slate-400">#{dc.nflRank}</td>
+                    <td className="py-2.5 pr-3 font-bold text-white">{dc.team}</td>
+                    <td className="py-2.5 pr-3 text-cyan-300">{dc.dcName}</td>
+                    <td className="py-2.5 pr-3">{dc.defEpaPerPlay.toFixed(3)}</td>
+                    <td className="py-2.5 pr-3">{dc.blitzRatePct}%</td>
+                    <td className="py-2.5 pr-3">{dc.disguiseIndex}/100</td>
+                    <td className="py-2.5 pr-3">
+                      <span
+                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                          dc.schemeInjuryDampener <= 0.55
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : dc.schemeInjuryDampener <= 0.75
+                              ? 'bg-cyan-500/20 text-cyan-300'
+                              : 'bg-amber-500/20 text-amber-300'
+                        }`}
+                      >
+                        {Math.round(dc.schemeInjuryDampener * 100)}% ({dc.schemeTier})
+                      </span>
+                    </td>
+                    <td className="py-2.5 font-sans text-[11px] text-slate-300">{dc.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* TAB 4: User Discrepancy & Auto-Resolution Audit */}
+        {activeTab === 'discrepancies' && (
+          <section className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Total Reports</div>
+                <div className="mt-1 text-2xl font-black text-white font-mono">
+                  {discrepancyReports.length}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/15 p-4">
+                <div className="text-[10px] font-mono uppercase text-emerald-300">Auto-Resolved</div>
+                <div className="mt-1 text-2xl font-black text-emerald-300 font-mono">
+                  {discrepancyReports.filter((r) => r.status === 'AUTO_RESOLVED').length}
+                </div>
+              </div>
+              <div className="rounded-xl border border-cyan-500/35 bg-cyan-950/15 p-4">
+                <div className="text-[10px] font-mono uppercase text-cyan-300">Verified Clean</div>
+                <div className="mt-1 text-2xl font-black text-cyan-300 font-mono">
+                  {discrepancyReports.filter((r) => r.status === 'VERIFIED_ACCURATE').length}
+                </div>
+              </div>
+              <div className="rounded-xl border border-amber-500/35 bg-amber-950/15 p-4">
+                <div className="text-[10px] font-mono uppercase text-amber-300">Escalated</div>
+                <div className="mt-1 text-2xl font-black text-amber-300 font-mono">
+                  {discrepancyReports.filter((r) => r.status === 'ESCALATED_TO_ADMIN').length}
+                </div>
+              </div>
+            </div>
+
+            {discrepancyReports.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-xs font-mono text-slate-400">
+                No user discrepancy flags recorded in this runtime session yet. Any flag submitted via the global feedback widget will be autonomously investigated, patched if needed, and audited here.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {discrepancyReports.map((rep) => (
+                  <div
+                    key={rep.reportId}
+                    className="rounded-2xl border border-slate-800 bg-slate-900/85 p-5 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <span className="font-bold text-white">{rep.reportId}</span>
+                        <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-cyan-300">
+                          {rep.category}
+                        </span>
+                        {rep.playerName && (
+                          <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-white">
+                            Player: {rep.playerName}
+                          </span>
+                        )}
+                        {rep.adminTakeawayId && (
+                          <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] text-indigo-300">
+                            Ledger: {rep.adminTakeawayId}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-mono font-bold ${
+                          rep.status === 'AUTO_RESOLVED'
+                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                            : rep.status === 'VERIFIED_ACCURATE'
+                              ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                              : 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                        }`}
+                      >
+                        {rep.status} · {rep.followupDeliveryStatus}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-200">{rep.description}</p>
+
+                    {rep.resolutionAction && (
+                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-xs text-emerald-200">
+                        <span className="font-bold">Resolution Action:</span> {rep.resolutionAction}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {rep.investigationLog.map((step) => (
+                        <div
+                          key={step.stepNumber}
+                          className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-[11px]"
+                        >
+                          <div className="font-mono text-cyan-300 font-semibold">
+                            Step {step.stepNumber} · {step.source}
+                          </div>
+                          <div className="text-slate-300 mt-0.5">{step.finding}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="text-[10px] font-mono text-slate-500">
+                      Reporter: {rep.userEmail || rep.sessionToken} · Page: {rep.pagePath || '/'} · Submitted:{' '}
+                      {new Date(rep.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

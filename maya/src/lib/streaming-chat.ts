@@ -12,6 +12,8 @@ export interface StreamAiParams {
   userTier?: string;
   workflowMode?: string;
   responseStyle?: string;
+  insights?: string[];
+  userId?: string;
   onDelta?: (partialText: string, delta: string) => void;
 }
 
@@ -85,9 +87,9 @@ export async function streamAiResponse(params: StreamAiParams): Promise<string> 
     undefined,
     undefined,
     undefined,
+    params.insights,
     undefined,
-    undefined,
-    undefined,
+    params.userId,
     undefined,
     params.personaId,
     params.customSystemPrompt,

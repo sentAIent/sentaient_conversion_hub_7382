@@ -10,6 +10,7 @@ import {
   PromotionProposalInput,
 } from './modelGovernanceEngine';
 import {
+  applyConfirmedLineupPatch,
   applyOverridesToSlateCopy,
   fetchLiveVerificationFeeds,
   InjuryStatusOverride,
@@ -18,6 +19,12 @@ import {
   SlateQuintupleCheckReport,
 } from './preGameVerificationEngine';
 import {
+  DiscrepancyReportInput,
+  DiscrepancyReportRecord,
+  investigateAndResolveDiscrepancy,
+  UserFollowupNotification,
+} from './discrepancyResolutionEngine';
+import {
   BlindWalkForwardReport,
   runFullBlindWalkForwardReplay,
 } from './blindWalkForwardEngine';
@@ -25,6 +32,22 @@ import {
   buildInitialPreKickoffRefreshLog,
   PreKickoffRefreshLogEntry,
 } from './preKickoffRefreshEngine';
+import {
+  addRunningTakeaway,
+  AdminAnalysisLedgerState,
+  applyVerifiedWeek14SundayActuals,
+  buildWeek14AdminComparisonState,
+  gradeWeekendGameComparison,
+  PredictabilityDelta,
+  ProfitabilityDelta,
+  TakeawayCategory,
+  TakeawayChangeStage,
+  TakeawayDomainGroup,
+  TakeawaySeverity,
+  TakeawayStatus,
+  updateRunningTakeawayStatus,
+  VERIFIED_WEEK14_SUNDAY_ACTUALS,
+} from './adminComparisonLedgerEngine';
 import {
   buildWeek14FantasyProjections,
   buildWeek14FormulatedBets,
@@ -51,6 +74,9 @@ export interface QuantLedgerRuntimeState {
   verificationReport: SlateQuintupleCheckReport;
   walkForwardReport: BlindWalkForwardReport;
   preKickoffRefreshLogs: PreKickoffRefreshLogEntry[];
+  adminComparisonState: AdminAnalysisLedgerState;
+  discrepancyReports: DiscrepancyReportRecord[];
+  userNotifications: UserFollowupNotification[];
   lastUpdatedAt: string;
 }
 
@@ -70,19 +96,65 @@ function createInitialState(): QuantLedgerRuntimeState {
     verificationReport,
     schedule
   );
+  const adminComparisonState = buildWeek14AdminComparisonState(
+    schedule,
+    bets,
+    fantasy
+  );
+
+  // Grade completed TNF (Dec 10: MIN 10 - NE 9) into the live Week 14 ledger with verified box score actuals
+  const mutableHistoricalReviews = structuredClone(INITIAL_WEEK13_REVIEWS);
+  gradeCompletedGameInState(
+    { schedule, bets, fantasy, reviews: mutableHistoricalReviews },
+    '2026_14_MIN_NE',
+    {
+      awayScore: 10,
+      homeScore: 9,
+      playerActuals: {
+        'Justin Jefferson': { propValue: 83, ppr: 15.3 },
+        'Aaron Jones': { propValue: 34, ppr: 7.7 },
+        'Tommy DeVito': { propValue: 163, ppr: 2.8 },
+      },
+    }
+  );
+
+  // Grade all 13 completed Dec 13 Sunday Week 14 games (MNF PIT@JAX Dec 14 remains SCHEDULED/PENDING)
+  // Pre-game projections remain 100% sealed & unmodified; only actual results & post-game grades are recorded.
+  for (const rec of VERIFIED_WEEK14_SUNDAY_ACTUALS) {
+    const mappedActuals: Record<string, { propValue?: number; ppr?: number }> = {};
+    for (const [player, vals] of Object.entries(rec.playerActuals)) {
+      mappedActuals[player] = {
+        propValue: vals.actualPropValue,
+        ppr: vals.actualPpr,
+      };
+    }
+    gradeCompletedGameInState(
+      { schedule, bets, fantasy, reviews: mutableHistoricalReviews },
+      rec.gameId,
+      {
+        awayScore: rec.awayScore,
+        homeScore: rec.homeScore,
+        playerActuals: mappedActuals,
+      }
+    );
+  }
+  applyVerifiedWeek14SundayActuals(adminComparisonState);
 
   return {
     schedule,
     bets,
     fantasy,
     historicalWeeks: structuredClone(HISTORICAL_SEASON_PERFORMANCE),
-    reviews: structuredClone(INITIAL_WEEK13_REVIEWS),
+    reviews: mutableHistoricalReviews,
     championModel,
     shadowChallenger,
     changeLogs: structuredClone(INITIAL_MODEL_CHANGE_LOGS),
     verificationReport,
     walkForwardReport,
     preKickoffRefreshLogs,
+    adminComparisonState,
+    discrepancyReports: [],
+    userNotifications: [],
     lastUpdatedAt: new Date().toISOString(),
   };
 }
@@ -410,4 +482,196 @@ export function recordPreKickoffRefreshLog(
   store.preKickoffRefreshLogs = [entry, ...store.preKickoffRefreshLogs].slice(0, 40);
   store.lastUpdatedAt = entry.executedAtIso;
   return store.preKickoffRefreshLogs;
+}
+
+export function getAdminAnalysisLedgerState(): AdminAnalysisLedgerState {
+  const store = getQuantLedgerStore();
+  if (!store.adminComparisonState) {
+    store.adminComparisonState = buildWeek14AdminComparisonState(
+      store.schedule,
+      store.bets,
+      store.fantasy
+    );
+  }
+  return store.adminComparisonState;
+}
+
+export function recordAdminTakeaway(input: {
+  gameId?: string | null;
+  domainGroup?: TakeawayDomainGroup;
+  category: TakeawayCategory;
+  changeCommitStage?: TakeawayChangeStage;
+  severity: TakeawaySeverity;
+  title: string;
+  observation: string;
+  rootCause: string;
+  quantEvidence: string;
+  actionRule: string;
+  v1VsV2Verdict?: string;
+  tags?: string[];
+  affectedFeatures?: string[];
+  affectedModules?: string[];
+  predictabilityDelta?: PredictabilityDelta;
+  profitabilityDelta?: ProfitabilityDelta;
+  createdBy?: string;
+}) {
+  const adminState = getAdminAnalysisLedgerState();
+  return addRunningTakeaway(adminState, input);
+}
+
+export function setAdminTakeawayStatus(takeawayId: string, status: TakeawayStatus) {
+  const adminState = getAdminAnalysisLedgerState();
+  return updateRunningTakeawayStatus(adminState, takeawayId, status);
+}
+
+export function gradeAdminWeekendComparison(input: {
+  gameId: string;
+  awayScore: number;
+  homeScore: number;
+  playerActuals?: Record<string, { actualPropValue?: number; actualPpr?: number }>;
+  adminNotes?: string;
+}) {
+  const adminState = getAdminAnalysisLedgerState();
+  return gradeWeekendGameComparison(adminState, input);
+}
+
+export async function submitAutonomousDiscrepancyReport(
+  input: DiscrepancyReportInput,
+  options?: { skipLiveNetwork?: boolean }
+): Promise<{
+  report: DiscrepancyReportRecord;
+  notification: UserFollowupNotification;
+  verificationReport: SlateQuintupleCheckReport;
+}> {
+  const store = getQuantLedgerStore();
+  if (!Array.isArray(store.discrepancyReports)) {
+    store.discrepancyReports = [];
+  }
+  if (!Array.isArray(store.userNotifications)) {
+    store.userNotifications = [];
+  }
+
+  const result = await investigateAndResolveDiscrepancy(input, {
+    schedule: store.schedule,
+    bets: store.bets,
+    fantasy: store.fantasy,
+    verificationReport: store.verificationReport,
+    skipLiveNetwork: options?.skipLiveNetwork,
+    applyLineupPatch: (team, patch) => applyConfirmedLineupPatch(team, patch),
+    zeroOutPlayerInRuntime: (playerName, canonical) => {
+      const key = playerName.toLowerCase();
+      let zeroedFantasyCount = 0;
+      let voidedPropCount = 0;
+
+      for (const fp of store.fantasy) {
+        if (fp.playerName.toLowerCase() === key && fp.pprProj > 0.1) {
+          fp.pprProj = 0;
+          fp.halfPprProj = 0;
+          fp.stdProj = 0;
+          fp.tepProj = 0;
+          fp.pass6Proj = 0;
+          fp.floorP10 = 0;
+          fp.ceilingP90 = 0.5;
+          fp.dkValuePer1k = 0;
+          fp.fdValuePer1k = 0;
+          zeroedFantasyCount += 1;
+        }
+      }
+
+      for (const b of store.bets) {
+        if (
+          b.category === 'PLAYER_PROP' &&
+          b.playerName?.toLowerCase() === key &&
+          b.kellyUnits > 0
+        ) {
+          b.modelProjection = 0;
+          b.pick = `PASS (AUTO-PATCHED: ${canonical.rosterStatus})`;
+          b.kellyUnits = 0;
+          b.edgePct = 0;
+          b.confidenceTier = 'PASS';
+          voidedPropCount += 1;
+        }
+      }
+
+      return { zeroedFantasyCount, voidedPropCount };
+    },
+    rerunVerification: () => {
+      store.verificationReport = runSlateQuintupleCheck(
+        store.schedule,
+        store.bets,
+        store.fantasy
+      );
+      return store.verificationReport;
+    },
+    recordTakeaway: (takeawayInput) => recordAdminTakeaway(takeawayInput),
+  });
+
+  if (result.report.adminTakeawayId && result.report.status === 'AUTO_RESOLVED') {
+    setAdminTakeawayStatus(result.report.adminTakeawayId, 'ADOPTED_IN_MODEL');
+  }
+
+  store.discrepancyReports = [result.report, ...store.discrepancyReports].slice(0, 200);
+  store.userNotifications = [result.notification, ...store.userNotifications].slice(0, 200);
+  store.lastUpdatedAt = new Date().toISOString();
+
+  return result;
+}
+
+export function getDiscrepancyReports(filter?: {
+  sessionToken?: string;
+  userEmail?: string | null;
+  isAdmin?: boolean;
+}): DiscrepancyReportRecord[] {
+  const store = getQuantLedgerStore();
+  const reports = store.discrepancyReports || [];
+  if (filter?.isAdmin) {
+    return reports;
+  }
+  const emailLower = filter?.userEmail?.trim().toLowerCase();
+  const token = filter?.sessionToken?.trim();
+  if (!emailLower && !token) {
+    return [];
+  }
+  return reports.filter(
+    (r) =>
+      (Boolean(emailLower) && r.userEmail?.toLowerCase() === emailLower) ||
+      (Boolean(token) && r.sessionToken === token)
+  );
+}
+
+export function getUserFollowupNotifications(filter: {
+  sessionToken?: string;
+  userEmail?: string | null;
+}): UserFollowupNotification[] {
+  const store = getQuantLedgerStore();
+  const list = store.userNotifications || [];
+  const emailLower = filter.userEmail?.trim().toLowerCase();
+  const token = filter.sessionToken?.trim();
+  if (!emailLower && !token) {
+    return [];
+  }
+  return list.filter(
+    (n) =>
+      (Boolean(emailLower) && n.userEmail?.toLowerCase() === emailLower) ||
+      (Boolean(token) && n.sessionToken === token)
+  );
+}
+
+export function markUserNotificationRead(
+  notificationId: string,
+  filter: { sessionToken?: string; userEmail?: string | null }
+): UserFollowupNotification | null {
+  const store = getQuantLedgerStore();
+  const list = store.userNotifications || [];
+  const emailLower = filter.userEmail?.trim().toLowerCase();
+  const token = filter.sessionToken?.trim();
+  const target = list.find(
+    (n) =>
+      n.notificationId === notificationId &&
+      ((Boolean(emailLower) && n.userEmail?.toLowerCase() === emailLower) ||
+        (Boolean(token) && n.sessionToken === token))
+  );
+  if (!target) return null;
+  target.read = true;
+  return target;
 }

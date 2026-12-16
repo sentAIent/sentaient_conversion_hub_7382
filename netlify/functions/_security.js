@@ -238,6 +238,65 @@ function resetRateLimiterForTests() {
   rateBuckets.clear();
 }
 
+function getTierRateMultiplier(tier) {
+  const clean = String(tier || '').trim().toLowerCase();
+  if (clean === 'admin' || clean === 'enterprise' || clean === 'institutional') return 5;
+  if (clean === 'pro' || clean === 'pro stack' || clean === 'premium' || clean === 'ultra') return 2.5;
+  if (clean === 'passport member') return 1.5;
+  return 1;
+}
+
+async function checkDistributedRateLimit(bucketKey, options = {}) {
+  const baseMax = Number(options.maxRequests) || 40;
+  const windowMs = Number(options.windowMs) || 60_000;
+  const multiplier = getTierRateMultiplier(options.tier);
+  const effectiveMax = Math.max(1, Math.round(baseMax * multiplier));
+
+  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+
+  if (redisUrl && redisToken) {
+    try {
+      const safeKey = `rl:${String(bucketKey || 'anon').slice(0, 140)}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const res = await fetch(`${redisUrl}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redisToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([
+          ['INCR', safeKey],
+          ['PEXPIRE', safeKey, String(windowMs), 'NX'],
+          ['PTTL', safeKey],
+        ]),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const results = await res.json();
+        const count = Number(results?.[0]?.result || 1);
+        const ttlMs = Math.max(1000, Number(results?.[2]?.result || windowMs));
+        return {
+          allowed: count <= effectiveMax,
+          limit: effectiveMax,
+          remaining: Math.max(0, effectiveMax - count),
+          retryAfterSec: Math.ceil(ttlMs / 1000),
+          backend: 'upstash',
+        };
+      }
+    } catch {
+      // Fall through cleanly to bounded in-memory sliding window
+    }
+  }
+
+  return {
+    ...checkRateLimit(bucketKey, effectiveMax, windowMs),
+    backend: 'memory',
+  };
+}
+
 function parseJsonBody(event, maxBytes = 512_000) {
   const rawBody = typeof event?.body === 'string' ? event.body : '';
   if (Buffer.byteLength(rawBody, 'utf8') > maxBytes) {
@@ -354,11 +413,22 @@ async function verifyBearerAuth(event) {
   }
 
   const adminEmails = new Set(
-    String(process.env.ADMIN_EMAILS || 'admin@sentaient.com,admin@sentaient.ai')
+    String(
+      process.env.ADMIN_EMAILS ||
+        'admin@sentaient.com,admin@sentaient.ai,bleonard@sentaient.com,support@sentaient.com'
+    )
       .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
   );
+  const allowSentaientDomainAdmin = process.env.ADMIN_ALLOW_DOMAIN !== 'false';
+  const isSentaientStaffEmail = (em) =>
+    Boolean(
+      em &&
+        (adminEmails.has(em) ||
+          (allowSentaientDomainAdmin &&
+            (em.endsWith('@sentaient.com') || em.endsWith('@sentaient.ai'))))
+    );
 
   // 1. Verify against Supabase Auth if configured
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
@@ -384,7 +454,7 @@ async function verifyBearerAuth(event) {
         const isAdmin =
           roleClaim === 'admin' ||
           roleClaim === 'service_role' ||
-          (email && adminEmails.has(email));
+          isSentaientStaffEmail(email);
         return { authenticated: true, uid: user?.id || null, email, isAdmin, provider: 'supabase' };
       }
     } catch {
@@ -413,7 +483,7 @@ async function verifyBearerAuth(event) {
         const fbUser = payload?.users?.[0];
         if (fbUser?.localId) {
           const email = String(fbUser.email || '').toLowerCase();
-          const isAdmin = Boolean(email && adminEmails.has(email));
+          const isAdmin = isSentaientStaffEmail(email);
           return { authenticated: true, uid: fbUser.localId, email, isAdmin, provider: 'firebase' };
         }
       }
@@ -425,6 +495,20 @@ async function verifyBearerAuth(event) {
   return { authenticated: false, uid: null, email: null, isAdmin: false, reason: 'Invalid or unverified token' };
 }
 
+function getSupabaseServiceConfig() {
+  const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const key = serviceKey || anonKey;
+  const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(rawUrl);
+  return {
+    url: rawUrl,
+    key,
+    isServiceRole: Boolean(serviceKey),
+    enabled: Boolean(rawUrl && key && !isPlaceholder),
+  };
+}
+
 module.exports = {
   isPrivateOrReservedIp,
   assertSafeExternalUrl,
@@ -432,6 +516,8 @@ module.exports = {
   assertSafeIdentifier,
   getClientIp,
   checkRateLimit,
+  checkDistributedRateLimit,
+  getTierRateMultiplier,
   resetRateLimiterForTests,
   parseJsonBody,
   getSecurityHeaders,
@@ -439,4 +525,5 @@ module.exports = {
   detectPromptInjection,
   redactSensitiveSecrets,
   verifyBearerAuth,
+  getSupabaseServiceConfig,
 };

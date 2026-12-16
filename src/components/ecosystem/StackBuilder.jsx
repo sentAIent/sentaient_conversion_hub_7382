@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 import { ROLE_STACKS, findEcosystemApp } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
-import { fetchLiveCatalog } from '../../services/checkoutClient';
+import { fetchLiveCatalog, startStripeCheckout } from '../../services/checkoutClient';
 
 export default function StackBuilder({ onCheckoutStack }) {
   const [selectedRole, setSelectedRole] = useState('real-estate');
   const [teamSize, setTeamSize] = useState('growth');
   const [priority, setPriority] = useState('automation');
-  const [provisioned, setProvisioned] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
   const [liveCatalog, setLiveCatalog] = useState({});
-  const { activateStack } = usePassport();
+  const { passport } = usePassport();
 
   useEffect(() => {
     fetchLiveCatalog().then((cat) => setLiveCatalog(cat));
@@ -23,18 +24,40 @@ export default function StackBuilder({ onCheckoutStack }) {
   const multiplier = teamSize === 'solo' ? 0.7 : teamSize === 'enterprise' ? 1.6 : 1.0;
   const estMonthly = teamSize === 'growth' ? baseMonthly : Math.round((baseMonthly * multiplier) / 10) * 10;
 
-  const handleProvision = () => {
-    activateStack(stack.id, stack.name);
+  const handleProvision = async () => {
+    setCheckoutError('');
     analytics.enrichFirmographics({
       roleInterest: selectedRole,
       teamScale: teamSize,
       selectedStack: stack.id,
     });
     analytics.trackIntent('stack_selected', { stackId: stack.id, teamSize, priority, estMonthly });
-    setProvisioned(true);
+    analytics.trackIntent('checkout_initiated', { stackId: stack.id, estMonthly });
+
     if (onCheckoutStack) {
-      analytics.trackIntent('checkout_initiated', { stackId: stack.id, estMonthly });
-      onCheckoutStack(stack, estMonthly);
+      onCheckoutStack(stack, estMonthly, teamSize);
+      return;
+    }
+
+    setIsCheckingOut(true);
+    try {
+      await startStripeCheckout({
+        productKey: skuKey,
+        teamSize,
+        customerEmail: passport?.user?.email || undefined,
+        clientReferenceId: passport?.user?.email || undefined,
+        successPath: '/checkout-success',
+        cancelPath: '/pricing#stack-builder',
+        metadata: {
+          stackId: stack.id,
+          stackName: stack.name,
+          teamSize,
+        },
+      });
+    } catch (err) {
+      setCheckoutError(err?.message || 'Unable to start Stripe Checkout.');
+    } finally {
+      setIsCheckingOut(false);
     }
   };
 
@@ -71,7 +94,7 @@ export default function StackBuilder({ onCheckoutStack }) {
                   type="button"
                   onClick={() => {
                     setSelectedRole(item.id);
-                    setProvisioned(false);
+                    setCheckoutError('');
                   }}
                   className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                     selectedRole === item.id
@@ -174,13 +197,28 @@ export default function StackBuilder({ onCheckoutStack }) {
           </div>
 
           <div className="space-y-2 pt-3 border-t border-white/10">
+            {checkoutError && (
+              <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
+                {checkoutError}
+              </div>
+            )}
             <button
               type="button"
+              disabled={isCheckingOut}
               onClick={handleProvision}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:brightness-110 text-slate-950 font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:brightness-110 disabled:opacity-60 text-slate-950 font-extrabold text-xs tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{provisioned ? '✓ STACK PROVISIONED IN PASSPORT (+1,000 CR)' : 'ACTIVATE STACK & PROCEED TO CHECKOUT'}</span>
-              {!provisioned && <ArrowRight className="w-4 h-4" />}
+              {isCheckingOut ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>REDIRECTING TO STRIPE...</span>
+                </>
+              ) : (
+                <>
+                  <span>PROCEED TO CHECKOUT (+1,000 CR ON ACTIVATION)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>

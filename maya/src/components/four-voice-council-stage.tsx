@@ -172,6 +172,8 @@ interface FourVoiceCouncilStageProps {
   mayaMood: MayaMood;
   isSpeaking: boolean;
   audioAnalyser?: AnalyserNode | null;
+  lipSyncEnabled?: boolean;
+  lipSyncIntensity?: 'subtle' | 'balanced' | 'expressive';
   activeGesture?: AvatarGesture;
   conversationTurnCount?: number;
   onOpenSettings?: () => void;
@@ -187,6 +189,8 @@ export default function FourVoiceCouncilStage({
   mayaMood,
   isSpeaking,
   audioAnalyser,
+  lipSyncEnabled = true,
+  lipSyncIntensity = 'balanced',
   activeGesture = 'idle',
   conversationTurnCount,
   onOpenSettings,
@@ -243,6 +247,8 @@ export default function FourVoiceCouncilStage({
                 emotion={(isActive ? mayaMood : 'neutral') as any}
                 isSpeaking={seatSpeaking}
                 audioAnalyser={isActive ? audioAnalyser : null}
+                lipSyncEnabled={lipSyncEnabled}
+                lipSyncIntensity={lipSyncIntensity}
                 userTier="ultra"
                 showWatermarkForTiers={[]}
                 compact={true}

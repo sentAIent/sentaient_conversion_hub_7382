@@ -3,6 +3,14 @@
  * Converts Maya's reply into studio-grade natural human WAV audio without exposing API keys.
  */
 
+const {
+  checkDistributedRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  verifyBearerAuth,
+} = require('./_security');
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -59,36 +67,128 @@ const MALE_VOICES = new Set([
   'Zubenelgenubi',
 ]);
 
-async function tryOpenAiTtsFallback(spokenText, voiceName) {
+const OPENAI_VOICE_BY_GEMINI = {
+  // Female
+  Aoede: 'nova',
+  Kore: 'coral',
+  Leda: 'shimmer',
+  Zephyr: 'nova',
+  Gacrux: 'sage',
+  Sulafat: 'coral',
+  Despina: 'sage',
+  Erinome: 'alloy',
+  Autonoe: 'nova',
+  Callirrhoe: 'shimmer',
+  Laomedeia: 'coral',
+  Vindemiatrix: 'sage',
+  Achernar: 'shimmer',
+  // Male
+  Algenib: 'onyx',
+  Charon: 'onyx',
+  Orus: 'ash',
+  Fenrir: 'ash',
+  Puck: 'echo',
+  Sadaltager: 'fable',
+  Rasalgethi: 'echo',
+  Algieba: 'ash',
+  Iapetus: 'echo',
+  Schedar: 'onyx',
+  Achird: 'echo',
+  Umbriel: 'fable',
+  Enceladus: 'fable',
+  Zubenelgenubi: 'echo',
+};
+
+async function tryOpenAiTtsFallback(spokenText, voiceName, voiceStylePrompt = '') {
   const openAiKey = String(process.env.OPENAI_API_KEY || '').trim();
   if (!openAiKey || openAiKey.startsWith('your-') || openAiKey.startsWith('sk-placeholder')) {
     return null;
   }
-  const openAiVoice = MALE_VOICES.has(voiceName) ? 'onyx' : 'nova';
+  const openAiVoice = OPENAI_VOICE_BY_GEMINI[voiceName] || (MALE_VOICES.has(voiceName) ? 'onyx' : 'nova');
+  const attempts = [
+    {
+      model: 'gpt-4o-mini-tts',
+      voice: openAiVoice,
+      input: spokenText,
+      instructions:
+        voiceStylePrompt ||
+        'Speak warmly, naturally, and conversationally with authentic human breathing and cadence.',
+      response_format: 'mp3',
+    },
+    {
+      model: 'tts-1-hd',
+      voice: openAiVoice === 'coral' || openAiVoice === 'sage' ? 'nova' : openAiVoice === 'ash' ? 'onyx' : openAiVoice,
+      input: spokenText,
+      response_format: 'mp3',
+    },
+  ];
+
+  for (const payload of attempts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort('openai_tts_timeout'), 15000);
+    try {
+      const res = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openAiKey}`,
+          'Content-Type': 'application/json',
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!buf.length) continue;
+      return {
+        audioDataUri: `data:audio/mpeg;base64,${buf.toString('base64')}`,
+        mimeType: 'audio/mpeg',
+        provider: 'openai',
+      };
+    } catch {
+      // try next OpenAI TTS tier
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+const ELEVENLABS_DEFAULT_FEMALE = '21m00Tcm4TlvDq8ikWAM'; // Rachel
+const ELEVENLABS_DEFAULT_MALE = 'ErXwobaYiN019PkySvjV'; // Antoni
+
+async function tryElevenLabsTtsWithTimestamps(spokenText, voiceName) {
+  const elKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  if (!elKey || elKey.startsWith('your-') || elKey.startsWith('sk-placeholder')) {
+    return null;
+  }
+  const voiceId = MALE_VOICES.has(voiceName)
+    ? process.env.ELEVENLABS_MALE_VOICE_ID || ELEVENLABS_DEFAULT_MALE
+    : process.env.ELEVENLABS_FEMALE_VOICE_ID || ELEVENLABS_DEFAULT_FEMALE;
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort('openai_tts_timeout'), 15000);
+  const timer = setTimeout(() => controller.abort('elevenlabs_timeout'), 16000);
   try {
-    const res = await fetch('https://api.openai.com/v1/audio/speech', {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${openAiKey}`,
+        'xi-api-key': elKey,
         'Content-Type': 'application/json',
       },
       signal: controller.signal,
       body: JSON.stringify({
-        model: 'tts-1',
-        voice: openAiVoice,
-        input: spokenText,
-        response_format: 'mp3',
+        text: spokenText,
+        model_id: 'eleven_flash_v2_5',
+        voice_settings: { stability: 0.45, similarity_boost: 0.78 },
       }),
     });
     if (!res.ok) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (!buf.length) return null;
+    const json = await res.json().catch(() => null);
+    if (!json?.audio_base64) return null;
     return {
-      audioDataUri: `data:audio/mpeg;base64,${buf.toString('base64')}`,
+      audioDataUri: `data:audio/mpeg;base64,${json.audio_base64}`,
       mimeType: 'audio/mpeg',
-      provider: 'openai',
+      provider: 'elevenlabs',
+      alignment: json.alignment || json.normalized_alignment || null,
     };
   } catch {
     return null;
@@ -236,38 +336,39 @@ function parseSampleRateFromMime(mimeType) {
 }
 
 exports.handler = async (event) => {
+  const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'POST, OPTIONS' });
   if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 200, headers: CORS_HEADERS, body: '' };
+    return { statusCode: 200, headers: secHeaders, body: '' };
   }
   if (event.httpMethod !== 'POST') {
-    return { statusCode: 405, headers: CORS_HEADERS, body: JSON.stringify({ error: 'Method Not Allowed' }) };
+    return { statusCode: 405, headers: secHeaders, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
 
-  const apiKey =
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_GENAI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    '';
-
-  if (!apiKey) {
+  const clientIp = getClientIp(event);
+  const auth = await verifyBearerAuth(event);
+  const rl = await checkDistributedRateLimit(`maya-speech:${auth.uid || clientIp}`, {
+    maxRequests: 60,
+    windowMs: 60_000,
+    tier: auth.isAdmin ? 'Admin' : auth.authenticated ? 'Pro Stack' : 'Explorer',
+  });
+  if (!rl.allowed) {
     return {
-      statusCode: 200,
-      headers: CORS_HEADERS,
-      body: JSON.stringify({ ok: false, mode: 'missing_key', error: 'GEMINI_API_KEY not configured' }),
+      statusCode: 429,
+      headers: { ...secHeaders, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ ok: false, error: 'Too many voice requests. Please slow down briefly.' }),
     };
   }
 
-  let body;
-  try {
-    body = JSON.parse(event.body || '{}');
-  } catch {
-    return { statusCode: 400, headers: CORS_HEADERS, body: JSON.stringify({ ok: false, error: 'Invalid JSON body' }) };
+  const parsedBody = parseJsonBody(event, 128_000);
+  if (!parsedBody.ok) {
+    return { statusCode: parsedBody.statusCode, headers: secHeaders, body: JSON.stringify({ ok: false, error: parsedBody.error }) };
   }
+  const body = parsedBody.data;
 
   const preCleaned = applyPronunciationRules(body.text, body.pronunciations, body.knowledgeBase);
   const rawCleanText = cleanSpeechText(preCleaned);
   if (!rawCleanText) {
-    return { statusCode: 400, headers: CORS_HEADERS, body: JSON.stringify({ ok: false, error: 'Text is required' }) };
+    return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Text is required' }) };
   }
   const spokenText = applyPronunciationRules(rawCleanText, body.pronunciations, body.knowledgeBase);
 
@@ -277,6 +378,70 @@ exports.handler = async (event) => {
     .replace(/[\r\n]+/g, ' ')
     .trim()
     .slice(0, 220);
+
+  if (body.preferTimestamps && process.env.ELEVENLABS_API_KEY) {
+    const elTimestamped = await tryElevenLabsTtsWithTimestamps(spokenText, voiceName);
+    if (elTimestamped?.audioDataUri) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          voiceName,
+          provider: elTimestamped.provider,
+          mimeType: elTimestamped.mimeType,
+          spokenApplied: spokenText,
+          audioDataUri: elTimestamped.audioDataUri,
+          alignment: elTimestamped.alignment,
+        }),
+      };
+    }
+  }
+
+  const apiKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GENAI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    '';
+
+  if (!apiKey) {
+    const elFallback = await tryElevenLabsTtsWithTimestamps(spokenText, voiceName);
+    if (elFallback?.audioDataUri) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          voiceName,
+          provider: elFallback.provider,
+          mimeType: elFallback.mimeType,
+          spokenApplied: spokenText,
+          audioDataUri: elFallback.audioDataUri,
+          alignment: elFallback.alignment,
+        }),
+      };
+    }
+    const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
+    if (openAiFallback?.audioDataUri) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          voiceName,
+          provider: openAiFallback.provider,
+          mimeType: openAiFallback.mimeType,
+          spokenApplied: spokenText,
+          audioDataUri: openAiFallback.audioDataUri,
+        }),
+      };
+    }
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: false, mode: 'missing_key', error: 'GEMINI_API_KEY not configured' }),
+    };
+  }
   const deliveryDirection = rawStylePrompt
     ? `${rawStylePrompt} Read the following text naturally and accurately without adding extra words:`
     : 'Read the following text naturally and warmly. Do not answer questions or add extra words:';
@@ -323,11 +488,11 @@ exports.handler = async (event) => {
     if (!res.ok) {
       const errMsg = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
       const isQuota = res.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);
-      const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName);
+      const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {
         return {
           statusCode: 200,
-          headers: CORS_HEADERS,
+          headers: secHeaders,
           body: JSON.stringify({
             ok: true,
             voiceName,
@@ -340,7 +505,7 @@ exports.handler = async (event) => {
       }
       return {
         statusCode: 502,
-        headers: CORS_HEADERS,
+        headers: secHeaders,
         body: JSON.stringify({
           ok: false,
           retryable: !isQuota && res.status >= 500,
@@ -353,11 +518,11 @@ exports.handler = async (event) => {
     const parts = data?.candidates?.[0]?.content?.parts || [];
     const audioPart = parts.find((p) => p?.inlineData?.data);
     if (!audioPart?.inlineData?.data) {
-      const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName);
+      const openAiFallback = await tryOpenAiTtsFallback(spokenText, voiceName, rawStylePrompt);
       if (openAiFallback?.audioDataUri) {
         return {
           statusCode: 200,
-          headers: CORS_HEADERS,
+          headers: secHeaders,
           body: JSON.stringify({
             ok: true,
             voiceName,
@@ -370,7 +535,7 @@ exports.handler = async (event) => {
       }
       return {
         statusCode: 502,
-        headers: CORS_HEADERS,
+        headers: secHeaders,
         body: JSON.stringify({ ok: false, retryable: false, quotaExceeded: false, error: 'Gemini TTS returned no audio payload' }),
       };
     }
@@ -392,7 +557,7 @@ exports.handler = async (event) => {
 
     return {
       statusCode: 200,
-      headers: CORS_HEADERS,
+      headers: secHeaders,
       body: JSON.stringify({
         ok: true,
         voiceName,
@@ -405,7 +570,7 @@ exports.handler = async (event) => {
     const isAbort = err?.name === 'AbortError' || String(err).includes('timeout');
     return {
       statusCode: isAbort ? 504 : 500,
-      headers: CORS_HEADERS,
+      headers: secHeaders,
       body: JSON.stringify({
         ok: false,
         retryable: true,

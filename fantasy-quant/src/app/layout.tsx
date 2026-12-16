@@ -46,6 +46,11 @@ import GlobalFooter from "@/components/navigation/GlobalFooter";
 
 const JarvisChat = dynamic(() => import("@/components/chat/JarvisChat"));
 const MayaQuantPopup = dynamic(() => import("@/components/maya/MayaQuantPopup"));
+const DiscrepancyFeedbackWidget = dynamic(() =>
+  import("@/components/feedback/DiscrepancyFeedbackWidget").then(
+    (m) => m.DiscrepancyFeedbackWidget
+  )
+);
 const AppStoreRejectionShield = dynamic(
   () => import("@/components/compliance/AppStoreRejectionShield")
 );
@@ -134,6 +139,7 @@ export default function RootLayout({
                   <GlobalFooter />
                   <BetSlip />
                   <MayaQuantPopup />
+                  <DiscrepancyFeedbackWidget />
                   <JarvisChat />
                   <AppStoreRejectionShield />
                   <MobileBottomNav />

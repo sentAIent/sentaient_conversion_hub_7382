@@ -1,0 +1,58 @@
+name: Autopilot Comment Responder & Optimizer
+
+on:
+  schedule:
+    # Run 4x daily 30 minutes after publishing slots
+    - cron: '30 14,18,22,2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run comment classification without posting replies'
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: autopilot-engage
+  cancel-in-progress: false
+
+jobs:
+  engage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: autopilot/publisher/package-lock.json
+
+      - name: Install publisher dependencies
+        run: npm install --prefix autopilot/publisher
+
+      - name: Scan Social Comments & Build Replies
+        env:
+          CI: 'true'
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            node autopilot/publisher/src/comment-responder.mjs --dry-run
+          else
+            node autopilot/publisher/src/comment-responder.mjs
+          fi
+
+      - name: Compute Attribution Optimization Weights
+        env:
+          CI: 'true'
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node autopilot/publisher/src/optimizer.mjs

@@ -7,6 +7,7 @@ const {
   checkRateLimit,
   getClientIp,
   getSecurityHeaders,
+  getSupabaseServiceConfig,
   parseJsonBody,
   redactSensitiveSecrets,
   sanitizePromptInput,
@@ -105,7 +106,7 @@ const SENTAIENT_ECOSYSTEM_APPS = [
     id: 'mindwave',
     name: 'MindWave',
     category: 'Performance & Spatial',
-    appUrl: '/mindwave-friday.html',
+    appUrl: '/mindwave',
     action: 'Cognitive Focus Protocol',
     keywords: /\b(focus|binaural|meditation|sleep|flow\s*state|acoustic|soundscape)\b/i,
   },
@@ -181,67 +182,27 @@ function selectAppsForGoal(goal, explicitAppIds) {
   return matched.slice(0, 5);
 }
 
-function buildStepDeliverable(app, stepNumber, goal, priorOutputs, context) {
-  const started = Date.now();
-  const priorSummary =
-    priorOutputs.length > 0 ? `Chained from: ${priorOutputs.join(' | ')}` : 'Primary objective intake';
-  const snippet = String(goal || '').slice(0, 72);
-
-  const summaries = {
-    legal: `Legal Eagle reviewed regulatory constraints, indemnification caps, disclosures, and IP/licensing posture for "${snippet}".`,
-    contango: `Contango Quant evaluated regime volatility, term-structure carry, factor exposure, and drawdown constraints for "${snippet}".`,
-    fantasy: `FantasyQuant ranked highest-EV roster/waiver allocations, stacking correlations, and fractional-Kelly exposure limits for "${snippet}".`,
-    autopilot: `Autopilot generated a conversion-focused campaign architecture (ICP hook, SEO cluster, landing funnel & short-form script) for "${snippet}".`,
-    liquid: `Liquid structured cashflow impact, Cap-Ex vs. Op-Ex treatment, and tax-lot attribution across entities for "${snippet}".`,
-    sphinx: `Sphinx evaluated geospatial market comparables, zoning envelopes, NOI assumptions, and sensitivity yields for "${snippet}".`,
-    pyramid: `Pyramid coordinated strategic pillar priorities and executive resource allocation across active apps for "${snippet}".`,
-    matrix: `Matrix drafted typed API contracts, data models, and CI-ready implementation steps for "${snippet}".`,
-    lightspeed: `LightSpeed verified CSP headers, TLS/auth boundaries, RLS tenant isolation, and p95 latency targets for "${snippet}".`,
-    maya: `Maya prepared client-ready communication drafts, voice follow-up cadence, and localization across 13 languages for "${snippet}".`,
-    mindwave: `MindWave selected an audio focus cadence paired to the current executive workflow.`,
-    elevate: `Elevate aligned sustainable execution cadence and recovery blocks for this initiative.`,
-    icebreaker: `Icebreaker mapped venue outreach and attendee conversion steps.`,
-    interstellar: `Interstellar modeled multi-agent scenario permutations across orbital space.`,
-  };
-
-  return {
-    stepNumber,
-    appId: app.id,
-    appName: app.name,
-    action: app.action,
-    status: 'completed',
-    summary: summaries[app.id] || `${app.name} executed ${app.action}.`,
-    deliverable: {
-      category: app.category,
-      inputContext: priorSummary,
-      ...(context ? { operatorContext: String(context).slice(0, 240) } : {}),
-    },
-    latencyMs: Math.max(1, Date.now() - started),
-    appUrl: app.appUrl,
-  };
-}
-
-async function synthesizeExecutiveBriefing(goal, steps, context) {
-  const fallback = `Executed ${steps.length}-app cohesive pipeline (${steps
-    .map((s) => s.appName)
-    .join(' -> ')}) for objective: "${goal}".`;
-
+async function synthesizeStructuredOrchestration(goal, selectedApps, context) {
   const apiKey =
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_GENAI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
     '';
-  if (!apiKey) return fallback;
+  if (!apiKey) {
+    return { configured: false, error: 'GEMINI_API_KEY is required for live multi-app orchestration.' };
+  }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5500);
+  const timeout = setTimeout(() => controller.abort(), 14_000);
   try {
     const prompt = [
-      `Synthesize an authoritative 2-3 sentence executive briefing for this sentAIent multi-app execution.`,
+      'You are the sentAIent 14-App Executive Orchestrator.',
+      `Execute this goal across the selected sentAIent applications: ${selectedApps.map((a) => `${a.id} (${a.name}: ${a.action})`).join(', ')}.`,
       `Goal: ${goal}`,
-      context ? `Live Context: ${String(context).slice(0, 400)}` : '',
-      `Steps Executed:\n${steps.map((s) => `${s.stepNumber}. ${s.appName} (${s.action}): ${s.summary}`).join('\n')}`,
-      `Rule: Never mention CloveH2O.`,
+      context ? `Live Context: ${String(context).slice(0, 600)}` : '',
+      'Rule: Never mention CloveH2O.',
+      'Return JSON strictly with keys:',
+      '{ "cohesiveBriefing": string (2-3 authoritative sentences), "steps": [{ "appId": string, "summary": string (concrete deliverable tailored to goal), "keyActions": string[] }] }',
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -255,22 +216,45 @@ async function synthesizeExecutiveBriefing(goal, steps, context) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: 220 },
+          generationConfig: {
+            temperature: 0.3,
+            maxOutputTokens: 1100,
+            responseMimeType: 'application/json',
+          },
         }),
         signal: controller.signal,
       }
     );
     clearTimeout(timeout);
-    if (!res.ok) return fallback;
+    if (!res.ok) return { configured: true, error: `Upstream Gemini HTTP ${res.status}` };
     const json = await res.json().catch(() => null);
-    const text = (json?.candidates?.[0]?.content?.parts || [])
-      .map((p) => p?.text || '')
-      .join(' ')
-      .trim();
-    return text || fallback;
-  } catch {
+    let raw = (json?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('').trim();
+    raw = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(raw);
+    return { configured: true, data: parsed };
+  } catch (err) {
     clearTimeout(timeout);
-    return fallback;
+    return { configured: true, error: err?.message || 'Orchestration AI call failed.' };
+  }
+}
+
+async function resolveVerifiedPassportTier(auth) {
+  if (!auth?.authenticated || !auth?.email) return { tier: 'Explorer', isAdmin: false };
+  if (auth.isAdmin) return { tier: 'Admin', isAdmin: true };
+  const cfg = getSupabaseServiceConfig();
+  if (!cfg.enabled) return { tier: 'Passport Member', isAdmin: false };
+  try {
+    const res = await fetch(
+      `${cfg.url}/rest/v1/passport_accounts?email=eq.${encodeURIComponent(auth.email.toLowerCase())}&select=tier,is_admin&limit=1`,
+      { headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` } }
+    );
+    if (!res.ok) return { tier: 'Passport Member', isAdmin: false };
+    const rows = await res.json().catch(() => []);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) return { tier: 'Passport Member', isAdmin: false };
+    return { tier: row.tier || 'Passport Member', isAdmin: Boolean(row.is_admin) };
+  } catch {
+    return { tier: 'Passport Member', isAdmin: false };
   }
 }
 
@@ -300,20 +284,25 @@ exports.handler = async (event) => {
   const body = parsed.data;
 
   const goal = sanitizePromptInput(body.goal || '', 2000);
-  const rawTier = String(body.userTier || 'free').trim();
   const auth = await verifyBearerAuth(event);
-  const hasAuthProviders = Boolean(
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    process.env.FIREBASE_WEB_API_KEY ||
-    process.env.VITE_FIREBASE_API_KEY
-  );
-  const isVerifiedAdmin = auth.authenticated && auth.isAdmin;
+  if (!auth.authenticated || !auth.uid) {
+    return {
+      statusCode: 401,
+      headers,
+      body: JSON.stringify({
+        ok: false,
+        authorized: false,
+        error: 'Verified authentication required for multi-app orchestration.',
+      }),
+    };
+  }
+
+  const accountTier = await resolveVerifiedPassportTier(auth);
+  const effectiveIsAdmin = auth.isAdmin || accountTier.isAdmin;
+  const effectiveTier = effectiveIsAdmin ? 'Admin' : accountTier.tier;
   const authorized =
-    isVerifiedAdmin ||
-    (!hasAuthProviders && ['institutional', 'enterprise'].includes(rawTier.toLowerCase())) ||
-    (auth.authenticated && ['institutional', 'enterprise', 'admin'].includes(rawTier.toLowerCase()));
-  const userTier = isVerifiedAdmin ? 'admin' : rawTier.toLowerCase() === 'admin' ? 'free' : rawTier;
+    effectiveIsAdmin ||
+    ['institutional', 'enterprise', 'admin'].includes(String(effectiveTier).toLowerCase());
 
   if (!goal) {
     return {
@@ -330,28 +319,58 @@ exports.handler = async (event) => {
       body: JSON.stringify({
         ok: false,
         authorized: false,
-        userTier,
+        userTier: effectiveTier,
         appsUsed: [],
         steps: [],
-        error: 'Verified Institutional or Admin access required for cross-app execution.',
+        error: 'Verified Institutional, Enterprise, or Admin plan required for cross-app execution.',
       }),
     };
   }
 
+  const started = Date.now();
   const selectedApps = selectAppsForGoal(goal, body.explicitAppIds);
-  const steps = [];
-  const priorOutputs = [];
-
-  for (let i = 0; i < selectedApps.length; i++) {
-    const app = selectedApps[i];
-    const step = buildStepDeliverable(app, i + 1, goal, priorOutputs, body.context);
-    steps.push(step);
-    priorOutputs.push(`${app.name}: ${step.action}`);
+  const ai = await synthesizeStructuredOrchestration(goal, selectedApps, body.context);
+  if (!ai.configured) {
+    return {
+      statusCode: 503,
+      headers,
+      body: JSON.stringify({ ok: false, authorized: true, error: ai.error }),
+    };
+  }
+  if (ai.error || !ai.data) {
+    return {
+      statusCode: 502,
+      headers,
+      body: JSON.stringify({ ok: false, authorized: true, error: ai.error || 'Orchestration AI failure.' }),
+    };
   }
 
-  const cohesiveBriefing = redactSensitiveSecrets(
-    await synthesizeExecutiveBriefing(goal, steps, body.context)
+  const aiStepsById = new Map(
+    (Array.isArray(ai.data.steps) ? ai.data.steps : []).map((s) => [String(s?.appId || '').toLowerCase(), s])
   );
+  const totalLatency = Math.max(1, Date.now() - started);
+
+  const steps = selectedApps.map((app, i) => {
+    const aiStep = aiStepsById.get(app.id);
+    return {
+      stepNumber: i + 1,
+      appId: app.id,
+      appName: app.name,
+      action: app.action,
+      status: 'completed',
+      summary: redactSensitiveSecrets(
+        String(aiStep?.summary || `${app.name}: ${app.action} executed for objective.`)
+      ),
+      deliverable: {
+        category: app.category,
+        keyActions: Array.isArray(aiStep?.keyActions) ? aiStep.keyActions.slice(0, 5) : [],
+      },
+      latencyMs: totalLatency,
+      appUrl: app.appUrl,
+    };
+  });
+
+  const cohesiveBriefing = redactSensitiveSecrets(String(ai.data.cohesiveBriefing || ''));
 
   return {
     statusCode: 200,
@@ -361,7 +380,7 @@ exports.handler = async (event) => {
       authorized: true,
       orchestrationId: `orch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       goal,
-      userTier,
+      userTier: effectiveTier,
       appsUsed: steps.map((s) => s.appId),
       steps,
       cohesiveBriefing,

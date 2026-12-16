@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Sparkles,
@@ -52,7 +52,7 @@ import {
   findEcosystemApp,
   orchestrateMultiAppGoal,
 } from '../../services/ecosystemBridge';
-import { usePassport, hasClipStudioAccess } from '../../context/PassportContext';
+import { usePassport, hasClipStudioAccess, hasPhotorealisticAccess } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
 import MayaAvatarStage from './MayaAvatarStage';
 import MayaDailyBriefingBanner from './MayaDailyBriefingBanner';
@@ -66,9 +66,9 @@ import FourVoiceCouncilStage, {
   saveCouncilAvatars,
 } from './FourVoiceCouncilStage';
 import { MayaMediaControlsBar, MayaMediaControlsDrawer } from './MayaMediaControlsPanel';
-import MayaThemePickerPanel from './MayaThemePickerPanel';
-import MayaPersonalityPanel from './MayaPersonalityPanel';
-import MayaClipStudioModal from './MayaClipStudioModal';
+const MayaThemePickerPanel = lazy(() => import('./MayaThemePickerPanel'));
+const MayaPersonalityPanel = lazy(() => import('./MayaPersonalityPanel'));
+const MayaClipStudioModal = lazy(() => import('./MayaClipStudioModal'));
 import {
   consumeAutopilotPendingClip,
   peekAutopilotPendingClip,
@@ -166,8 +166,8 @@ import {
   loadAdminWorkspaceMode,
 } from '../../services/mayaAdminIntegrations';
 import { sanitizeUrl } from '../../utils/securityGuard';
-import MayaWardrobeCustomizerPanel from './MayaWardrobeCustomizerPanel';
-import MayaContentStudioPanel from './MayaContentStudioPanel';
+const MayaWardrobeCustomizerPanel = lazy(() => import('./MayaWardrobeCustomizerPanel'));
+const MayaContentStudioPanel = lazy(() => import('./MayaContentStudioPanel'));
 import MayaRichMessageContent from './MayaRichMessageContent';
 import { compressImageDataUrl } from '../../services/mayaRichVisuals';
 import {
@@ -199,6 +199,8 @@ export function PassportModal({ isOpen, onClose }) {
     passport,
     pendingReferralCode,
     isVerifiedAdmin,
+    isLocalhostOrigin,
+    enableLocalAdminMode,
     signInPassport,
     signOutPassport,
     setPassportTier,
@@ -336,10 +338,10 @@ export function PassportModal({ isOpen, onClose }) {
         {isVerifiedAdmin ? (
           <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <div className="text-[10px] font-mono uppercase text-cyan-300">
-              Admin Access Mode Override (Verified @sentaient.com)
+              Admin Access Mode Override (Verified @sentaient.com / QA)
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {['Explorer', 'Premium', 'Enterprise', 'Admin'].map((tierOption) => (
+            <div className="grid grid-cols-3 gap-1.5">
+              {['Free', 'Explorer', 'Pro', 'Premium', 'Enterprise', 'Admin'].map((tierOption) => (
                 <button
                   key={tierOption}
                   type="button"
@@ -366,18 +368,37 @@ export function PassportModal({ isOpen, onClose }) {
             </div>
           </div>
         ) : (
-          <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-3">
+          <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div className="text-[10px] font-mono uppercase text-cyan-300">Active Plan Tier</div>
               <div className="text-xs font-semibold text-white mt-0.5">{passport.tier}</div>
             </div>
-            <a
-              href="/pricing"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-[11px] font-bold text-cyan-200 transition-colors"
-            >
-              Upgrade Plan
-            </a>
+            <div className="flex items-center gap-1.5">
+              {isLocalhostOrigin && (
+                <button
+                  type="button"
+                  data-testid="maya-local-admin-enable-btn"
+                  onClick={() => {
+                    enableLocalAdminMode?.(true);
+                    notify({
+                      title: 'Admin QA Mode Enabled',
+                      message: 'You can now switch between Free, Premium, Enterprise, and Admin tiers on localhost.',
+                      tone: 'success',
+                    });
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[11px] font-bold text-amber-200 transition-colors cursor-pointer"
+                >
+                  Enable Admin QA
+                </button>
+              )}
+              <a
+                href="/pricing"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-[11px] font-bold text-cyan-200 transition-colors"
+              >
+                Upgrade Plan
+              </a>
+            </div>
           </div>
         )}
 
@@ -537,6 +558,7 @@ export function MayaLauncherButton({ isOpen, onClick, className = '', style = nu
       type="button"
       onClick={onClick}
       aria-label="Ask Maya sentAIent 4D AI Concierge"
+      data-tint-exempt="ask-maya"
       style={{
         background: isLight
           ? `linear-gradient(135deg, ${theme.surface}, ${theme.stageTop || '#e2e8f0'})`
@@ -598,7 +620,16 @@ export default function AskMayaConcierge({
   parentOrigin = '',
   channelToken = '',
 }) {
-  const { passport, setPassportTier, isInstitutionalOrAdmin, canUseClipStudio } = usePassport();
+  const {
+    passport,
+    isVerifiedAdmin,
+    isLocalhostOrigin,
+    enableLocalAdminMode,
+    setPassportTier,
+    isInstitutionalOrAdmin,
+    canUseClipStudio,
+    canUsePhotorealistic,
+  } = usePassport();
 
   // Resolved site & feature capability flags (sentAIent default vs. live admin override vs. external client embed)
   const [storedSiteConfig, setStoredSiteConfig] = useState(() => loadSentaientSiteConfig());
@@ -817,7 +848,7 @@ export default function AskMayaConcierge({
   const [pronTestSentence, setPronTestSentence] = useState('Welcome to sentAIent.com — ask Maya about Sphinx.');
 
   // Avatar & Voice runtime state
-  const [emotion, setEmotion] = useState('happy');
+  const [emotion, setEmotion] = useState('neutral');
   const [gesture, setGesture] = useState('wave');
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -1159,6 +1190,16 @@ export default function AskMayaConcierge({
     };
   }, []);
 
+  const hasPhotorealistic =
+    (isVerifiedAdmin ? Boolean(canUsePhotorealistic) : Boolean(canUsePhotorealistic) || hasPhotorealisticAccess(passport)) &&
+    (isVerifiedAdmin || !isExternalClient || features.livePhotorealistic !== false);
+
+  useEffect(() => {
+    if (!hasPhotorealistic && avatarRenderMode === 'photorealistic') {
+      setAvatarRenderMode('3d');
+    }
+  }, [hasPhotorealistic, avatarRenderMode]);
+
   if (!isOpen) return null;
 
   const resetHorizontalResize = () => {
@@ -1313,6 +1354,14 @@ export default function AskMayaConcierge({
 
   const handleToggleLiveRenderMode = async () => {
     const nextMode = avatarRenderMode === 'photorealistic' ? '3d' : 'photorealistic';
+    if (nextMode === 'photorealistic' && !hasPhotorealistic) {
+      notify({
+        title: 'Premium & Enterprise Only',
+        message: 'Photorealistic Live Streaming (Simli / HeyGen / Tavus) unlocks on Premium, Enterprise, or Admin plans.',
+        tone: 'warning',
+      });
+      return;
+    }
     setAvatarRenderMode(nextMode);
     if (nextMode === 'photorealistic') {
       const res = await requestWebsiteLiveAvatarSession({
@@ -2723,12 +2772,13 @@ export default function AskMayaConcierge({
                 <Calendar className="w-3 h-3" /> Book Demo
               </a>
             )}
-            {!isExternalClient && features.passportTierSwitcher && (
+            {(isVerifiedAdmin || (!isExternalClient && features.passportTierSwitcher)) && (
             <select
+              data-testid="maya-admin-tier-switcher"
               aria-label="Passport Access Tier"
-              title="Switch Tier (Institutional / Admin unlock Multi-App Execution)"
+              title="Admin Subscription Tier Switcher (Test Free, Explorer, Pro, Premium, Enterprise, Admin)"
               value={
-                ['Explorer', 'Institutional', 'Admin'].includes(passport?.tier)
+                ['Free', 'Explorer', 'Pro', 'Premium', 'Enterprise', 'Institutional', 'Admin'].includes(passport?.tier)
                   ? passport.tier
                   : 'Explorer'
               }
@@ -2743,8 +2793,20 @@ export default function AskMayaConcierge({
                   : 'bg-white/5 text-slate-300 border-white/15'
               }`}
             >
+              <option value="Free" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Free
+              </option>
               <option value="Explorer" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
                 Explorer
+              </option>
+              <option value="Pro" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Pro
+              </option>
+              <option value="Premium" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Premium
+              </option>
+              <option value="Enterprise" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
+                Enterprise
               </option>
               <option value="Institutional" className={isLightTheme ? 'bg-white text-slate-900' : 'bg-[#070d1b] text-white'}>
                 Institutional
@@ -2753,6 +2815,17 @@ export default function AskMayaConcierge({
                 Admin
               </option>
             </select>
+            )}
+            {!isVerifiedAdmin && isLocalhostOrigin && (
+              <button
+                type="button"
+                data-testid="maya-header-local-admin-btn"
+                onClick={() => enableLocalAdminMode?.(true)}
+                title="Enable Admin QA Rights to switch subscription tiers on localhost"
+                className="px-1.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 cursor-pointer shrink-0"
+              >
+                Admin QA
+              </button>
             )}
             {features.voice && (
             <button
@@ -3003,15 +3076,19 @@ export default function AskMayaConcierge({
               style={
                 layout.useSplitLayout
                   ? { width: `${layout.stageWidth}px` }
-                  : { height: `${layout.stageHeight}px` }
+                  : undefined
               }
-              className={`relative shrink-0 overflow-hidden ${
+              className={`relative flex flex-col shrink-0 overflow-hidden ${
                 layout.useSplitLayout
                   ? `h-full border-r ${isLightTheme ? 'border-slate-200' : 'border-white/10'}`
                   : `w-full border-b ${isLightTheme ? 'border-slate-200' : 'border-white/10'}`
               }`}
             >
-              {workflowMode === 'council' ? (
+              <div
+                style={layout.useSplitLayout ? undefined : { height: `${layout.stageHeight}px` }}
+                className={layout.useSplitLayout ? 'relative flex-1 min-h-0 w-full overflow-hidden' : 'relative w-full overflow-hidden'}
+              >
+                {workflowMode === 'council' ? (
                 <FourVoiceCouncilStage
                   councilAvatars={councilAvatars}
                   activeSeat={activeCouncilSeat}
@@ -3131,7 +3208,7 @@ export default function AskMayaConcierge({
                     </div>
                   ))}
                   {activeLiveSubtitle && (
-                    <div className="pointer-events-none absolute bottom-16 left-2 right-2 z-20 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-400/40 text-white text-[11px] font-bold text-center backdrop-blur-md">
+                    <div className="pointer-events-none absolute bottom-3 left-2 right-2 z-20 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-cyan-400/40 text-white text-[11px] font-bold text-center backdrop-blur-md">
                       {activeLiveSubtitle}
                     </div>
                   )}
@@ -3139,7 +3216,7 @@ export default function AskMayaConcierge({
               )}
 
               {capturedClipBanner && !isRecordingClip && (
-                <div className="pointer-events-auto absolute bottom-14 left-2 right-2 z-30 px-2.5 py-1.5 rounded-xl bg-slate-950/95 border border-emerald-400/50 text-white text-[10px] flex flex-wrap items-center justify-between gap-1.5 shadow-xl backdrop-blur-md">
+                <div className="pointer-events-auto absolute bottom-3 left-2 right-2 z-30 px-2.5 py-1.5 rounded-xl bg-slate-950/95 border border-emerald-400/50 text-white text-[10px] flex flex-wrap items-center justify-between gap-1.5 shadow-xl backdrop-blur-md">
                   <span className="font-mono font-bold text-emerald-300">Live Clip Saved</span>
                   <div className="flex items-center gap-1 flex-wrap">
                     <button
@@ -3188,7 +3265,7 @@ export default function AskMayaConcierge({
               )}
 
               {showRecordModeMenu && !isRecordingClip && features.clipRecorder && (
-                <div className="pointer-events-auto absolute bottom-14 right-2 z-40 w-52 rounded-xl bg-slate-950/95 border border-cyan-400/40 p-1.5 shadow-2xl backdrop-blur-xl space-y-1">
+                <div className="pointer-events-auto absolute bottom-2 right-2 z-40 w-52 rounded-xl bg-slate-950/95 border border-cyan-400/40 p-1.5 shadow-2xl backdrop-blur-xl space-y-1">
                   <div className="text-[9px] font-mono uppercase text-slate-400 px-1.5">
                     Recorder Mode
                   </div>
@@ -3211,17 +3288,29 @@ export default function AskMayaConcierge({
                 </div>
               )}
 
-              {/* Overlay Controls inside Stage */}
+              {/* Live Camera PIP */}
+              {features.vision && visionActive && (
+                <div className="absolute top-2 right-2 w-20 h-14 rounded-lg overflow-hidden border border-emerald-400/60 shadow-lg bg-black">
+                  <video ref={visionVideoRef} muted playsInline className="w-full h-full object-cover" />
+                </div>
+              )}
+              </div>
+
+              {/* Docked Footer Controls BELOW 3D Stage Viewport */}
               {workflowMode === 'council' ? (
-                <div className="absolute bottom-1.5 right-1.5 z-10 flex items-center gap-1 pointer-events-none">
+                <div
+                  className={`shrink-0 px-2 py-1.5 border-t flex items-center justify-end gap-1 flex-wrap ${
+                    isLightTheme ? 'bg-slate-100/95 border-slate-200' : 'bg-slate-950/95 border-white/10'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setShowCouncilPicker((v) => !v)}
                     title="Choose the 4 Council Avatars"
-                    className={`pointer-events-auto px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer transition ${
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 cursor-pointer transition ${
                       showCouncilPicker
                         ? 'bg-cyan-400 text-slate-950 border-white shadow'
-                        : 'bg-black/75 hover:bg-black/90 border-white/20 text-cyan-200'
+                        : 'bg-slate-900 hover:bg-slate-800 border-white/20 text-cyan-200'
                     }`}
                   >
                     <Users className="w-2.5 h-2.5" /> Choose 4 Avatars
@@ -3230,202 +3319,34 @@ export default function AskMayaConcierge({
                     type="button"
                     onClick={cycleFraming}
                     title="Cycle Camera Framing (Face / Portrait / Full)"
-                    className="pointer-events-auto px-2 py-0.5 rounded-full bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-mono text-cyan-200 backdrop-blur-md cursor-pointer"
+                    className="px-2 py-0.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/20 text-[10px] font-mono text-cyan-200 cursor-pointer"
                   >
                     {framing.toUpperCase()}
                   </button>
                   {(features.contentStudio !== false || features.conversationHistory !== false) && (
-            <button
-              type="button"
-              data-testid="widget-content-studio-btn"
-              onClick={() => togglePanel('studio')}
-              title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
-              style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
-              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
-                activePanel === 'studio' ? '' : inactiveNavBtnCls
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              {promisingContentCount > 0 && (
-                <span
-                  data-testid="widget-content-studio-badge"
-                  className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
-                >
-                  {promisingContentCount}
-                </span>
-              )}
-            </button>
-            )}
-
-            {features.clipRecorder && (
-                  <>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (isRecordingClip) {
-                          handleToggleRecordClip({ origin: 'live-stage' });
-                        } else if (!hasClipAccess) {
-                          requireClipStudioAccess();
-                        } else {
-                          setShowRecordModeMenu((v) => !v);
-                        }
-                      }}
-                      title={
-                        isRecordingClip
-                          ? 'Stop live recording'
-                          : hasClipAccess
-                          ? 'Choose Record Live or Open Clip Studio'
-                          : 'Clip Recording requires Maya Premium, Enterprise, or Admin'
-                      }
-                      className={`pointer-events-auto px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                        isRecordingClip
-                          ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
-                          : hasClipAccess
-                          ? 'bg-black/75 hover:bg-black/90 border-rose-400/40 text-rose-300'
-                          : 'bg-black/75 hover:bg-black/90 border-amber-400/35 text-amber-200/85'
+                      data-testid="widget-content-studio-btn"
+                      onClick={() => togglePanel('studio')}
+                      title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
+                      style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
+                      className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                        activePanel === 'studio' ? '' : inactiveNavBtnCls
                       }`}
                     >
-                      {hasClipAccess || isRecordingClip ? <Video className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
-                      {isRecordingClip ? 'STOP REC' : 'REC'}
+                      <History className="w-3.5 h-3.5" />
+                      {promisingContentCount > 0 && (
+                        <span
+                          data-testid="widget-content-studio-badge"
+                          className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
+                        >
+                          {promisingContentCount}
+                        </span>
+                      )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleOpenClipStudio}
-                      title={
-                        hasClipAccess
-                          ? 'Open Clip Studio full timeline & choreography editor'
-                          : 'Clip Studio requires Maya Premium, Enterprise, or Admin'
-                      }
-                      className={`pointer-events-auto px-2 py-0.5 rounded-full bg-black/75 hover:bg-black/90 border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                        hasClipAccess ? 'border-pink-400/40 text-pink-200' : 'border-amber-400/35 text-amber-200/85'
-                      }`}
-                    >
-                      {hasClipAccess ? <Clapperboard className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
-                      STUDIO
-                    </button>
-                  </>
                   )}
-                  {features.studioLink && (
-                    <a
-                      href="/maya/index.html"
-                      className="pointer-events-auto px-2 py-0.5 rounded-full border border-indigo-400/50 bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md shrink-0 transition"
-                      title="Open Full Maya Studio"
-                    >
-                      STUDIO <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-              ) : (
-              <div className="absolute bottom-2 left-2 right-2 flex flex-col gap-1.5 pointer-events-none">
-                {features.avatarPicker && (() => {
-                  const selectedPreset = getMayaAvatarPreset(avatarUrl);
-                  const selectedLabel = selectedPreset?.name || 'Custom Avatar';
-                  return (
-                    <div
-                      title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : selectedLabel}
-                      className="pointer-events-auto relative w-full rounded-lg bg-black/80 hover:bg-black/95 border border-white/25 backdrop-blur-md transition"
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="px-2.5 py-1 flex items-center justify-between gap-2 text-[11px] font-medium leading-snug text-slate-100"
-                      >
-                        <span className="whitespace-normal break-words">{selectedLabel}</span>
-                        <span className="text-[10px] text-cyan-300 shrink-0">▾</span>
-                      </div>
-                      <select
-                        value={avatarUrl}
-                        aria-label="Select Avatar Model"
-                        onChange={(e) => handleAvatarChange(e.target.value)}
-                        title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Select Avatar Model'}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-slate-100 text-xs"
-                      >
-                        <optgroup label="Professional & Enterprise Suite" className="bg-[#070d1b] text-amber-300">
-                          {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
-                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
-                              {av.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Everyday, Sports & Lifestyle Humans (20)" className="bg-[#070d1b] text-emerald-300">
-                          {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'lifestyle').map((av) => (
-                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
-                              {av.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
-                          {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional' && av.category !== 'lifestyle').map((av) => (
-                            <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
-                              {av.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                      </select>
-                    </div>
-                  );
-                })()}
 
-                <div className="flex items-center justify-between gap-1">
-                  <div className="pointer-events-auto flex items-center gap-1 flex-wrap">
-                    {features.livePhotorealistic && (
-                    <button
-                      type="button"
-                      onClick={handleToggleLiveRenderMode}
-                      title="Switch between Interactive Avatar and Enterprise Live Portrait / Video"
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-mono backdrop-blur-md cursor-pointer ${
-                        avatarRenderMode === 'photorealistic'
-                          ? 'bg-amber-400 text-slate-950 border-amber-200 font-bold'
-                          : 'bg-black/65 hover:bg-black/85 border-white/15 text-amber-200'
-                      }`}
-                    >
-                      {avatarRenderMode === 'photorealistic' ? 'LIVE PORTRAIT' : 'AVATAR / LIVE'}
-                    </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={cycleFraming}
-                      title="Cycle Camera Framing (Face / Portrait / Full)"
-                      className="px-2 py-0.5 rounded-full bg-black/65 hover:bg-black/85 border border-white/15 text-[10px] font-mono text-cyan-200 backdrop-blur-md cursor-pointer"
-                    >
-                      {framing.toUpperCase()}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePanel('wardrobe')}
-                      title="Customize Body, Face, Hair, Outfits & Seasonal/Sports Gear"
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                        activePanel === 'wardrobe'
-                          ? 'bg-cyan-500 text-slate-950 border-cyan-300'
-                          : 'bg-black/65 hover:bg-black/85 border-cyan-400/40 text-cyan-200'
-                      }`}
-                    >
-                      <Palette className="w-2.5 h-2.5" />
-                      WARDROBE
-                    </button>
-                    {(features.contentStudio !== false || features.conversationHistory !== false) && (
-            <button
-              type="button"
-              data-testid="widget-content-studio-btn"
-              onClick={() => togglePanel('studio')}
-              title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
-              style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
-              className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
-                activePanel === 'studio' ? '' : inactiveNavBtnCls
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              {promisingContentCount > 0 && (
-                <span
-                  data-testid="widget-content-studio-badge"
-                  className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
-                >
-                  {promisingContentCount}
-                </span>
-              )}
-            </button>
-            )}
-
-            {features.clipRecorder && (
+                  {features.clipRecorder && (
                     <>
                       <button
                         type="button"
@@ -3445,12 +3366,12 @@ export default function AskMayaConcierge({
                             ? 'Choose Record Live or Open Clip Studio'
                             : 'Clip Recording requires Maya Premium, Enterprise, or Admin'
                         }
-                        className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer ${
                           isRecordingClip
                             ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
                             : hasClipAccess
-                            ? 'bg-black/65 hover:bg-black/85 border-rose-400/40 text-rose-300'
-                            : 'bg-black/65 hover:bg-black/85 border-amber-400/35 text-amber-200/85'
+                            ? 'bg-slate-900 hover:bg-slate-800 border-rose-400/40 text-rose-300'
+                            : 'bg-slate-900 hover:bg-slate-800 border-amber-400/35 text-amber-200/85'
                         }`}
                       >
                         {hasClipAccess || isRecordingClip ? <Video className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
@@ -3464,7 +3385,7 @@ export default function AskMayaConcierge({
                             ? 'Open Clip Studio full timeline & choreography editor'
                             : 'Clip Studio requires Maya Premium, Enterprise, or Admin'
                         }
-                        className={`px-2 py-0.5 rounded-full bg-black/65 hover:bg-black/85 border text-[10px] font-mono font-bold inline-flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                        className={`px-2 py-0.5 rounded-full bg-slate-900 hover:bg-slate-800 border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer ${
                           hasClipAccess ? 'border-pink-400/40 text-pink-200' : 'border-amber-400/35 text-amber-200/85'
                         }`}
                       >
@@ -3472,47 +3393,212 @@ export default function AskMayaConcierge({
                         STUDIO
                       </button>
                     </>
-                    )}
-                    <span className="px-2 py-0.5 rounded-full bg-black/65 border border-white/10 text-[10px] font-mono text-emerald-300 backdrop-blur-md">
-                      {voicePaused && textPaused
-                        ? 'STANDBY • PAUSED'
-                        : audioPlaybackPaused
-                        ? 'PAUSED (MID-SPEECH)'
-                        : isThinking
-                        ? 'THINKING…'
-                        : isSpeaking
-                        ? 'SPEAKING'
-                        : voicePaused
-                        ? 'AUDIO PAUSED'
-                        : textPaused
-                        ? 'TEXT PAUSED'
-                        : duplexActive
-                        ? 'DUPLEX LIVE'
-                        : 'READY'}
-                    </span>
-                  </div>
-
+                  )}
                   {features.studioLink && (
-                  <a
-                    href="/maya/index.html"
-                    className={`pointer-events-auto px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 backdrop-blur-md shrink-0 transition ${
-                      isLightTheme
-                        ? 'bg-indigo-700 hover:bg-indigo-800 border-indigo-800 text-white shadow-md'
-                        : 'bg-indigo-600/80 hover:bg-indigo-500 border-indigo-400/50 text-white shadow-sm'
-                    }`}
-                    title="Open Full Maya Studio"
-                  >
-                    STUDIO <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
+                    <a
+                      href="/maya/index.html"
+                      className="px-2 py-0.5 rounded-full border border-indigo-400/50 bg-indigo-600/85 hover:bg-indigo-500 text-white text-[10px] font-mono font-semibold inline-flex items-center gap-1 shrink-0 transition"
+                      title="Open Full Maya Studio"
+                    >
+                      STUDIO <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
                   )}
                 </div>
-              </div>
-              )}
+              ) : (
+                <div
+                  className={`shrink-0 px-2 py-1.5 border-t flex flex-col gap-1.5 ${
+                    isLightTheme ? 'bg-slate-100/95 border-slate-200' : 'bg-slate-950/95 border-white/10'
+                  }`}
+                >
+                  {features.avatarPicker && (() => {
+                    const selectedPreset = getMayaAvatarPreset(avatarUrl);
+                    const selectedLabel = selectedPreset?.name || 'Custom Avatar';
+                    return (
+                      <div
+                        title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : selectedLabel}
+                        className="relative w-full rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/20 transition"
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="px-2.5 py-1 flex items-center justify-between gap-2 text-[11px] font-medium leading-snug text-slate-100"
+                        >
+                          <span className="whitespace-normal break-words">{selectedLabel}</span>
+                          <span className="text-[10px] text-cyan-300 shrink-0">▾</span>
+                        </div>
+                        <select
+                          value={avatarUrl}
+                          aria-label="Select Avatar Model"
+                          onChange={(e) => handleAvatarChange(e.target.value)}
+                          title={selectedPreset ? `${selectedPreset.name} — ${selectedPreset.subtitle}` : 'Select Avatar Model'}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#070d1b] text-slate-100 text-xs"
+                        >
+                          <optgroup label="Professional & Enterprise Suite" className="bg-[#070d1b] text-amber-300">
+                            {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'professional' || av.enterpriseRecommended).map((av) => (
+                              <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                                {av.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Everyday, Sports & Lifestyle Humans (20)" className="bg-[#070d1b] text-emerald-300">
+                            {MAYA_AVATAR_PRESETS.filter((av) => av.category === 'lifestyle').map((av) => (
+                              <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                                {av.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Standard & Creative Avatars" className="bg-[#070d1b] text-cyan-300">
+                            {MAYA_AVATAR_PRESETS.filter((av) => !av.enterpriseRecommended && av.category !== 'professional' && av.category !== 'lifestyle').map((av) => (
+                              <option key={av.id} value={av.id} className="bg-[#070d1b] text-white">
+                                {av.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </select>
+                      </div>
+                    );
+                  })()}
 
-              {/* Live Camera PIP */}
-              {features.vision && visionActive && (
-                <div className="absolute top-2 right-2 w-20 h-14 rounded-lg overflow-hidden border border-emerald-400/60 shadow-lg bg-black">
-                  <video ref={visionVideoRef} muted playsInline className="w-full h-full object-cover" />
+                  <div className="flex items-center justify-between gap-1 flex-wrap">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {(features.livePhotorealistic !== false || isVerifiedAdmin || !isExternalClient) && (
+                        <button
+                          type="button"
+                          data-testid="maya-render-mode-toggle"
+                          onClick={handleToggleLiveRenderMode}
+                          title={
+                            hasPhotorealistic
+                              ? 'Toggle Option 2 (Enhanced 3D Default) vs Option 1 (Live Photorealistic Streaming)'
+                              : 'Option 1 Live Streaming requires Premium or Enterprise (using Option 2 Enhanced 3D Default)'
+                          }
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-mono inline-flex items-center gap-1 cursor-pointer ${
+                            avatarRenderMode === 'photorealistic'
+                              ? 'bg-amber-400 text-slate-950 border-amber-200 font-bold'
+                              : hasPhotorealistic
+                              ? 'bg-slate-900 hover:bg-slate-800 border-amber-400/40 text-amber-200'
+                              : 'bg-slate-900 hover:bg-slate-800 border-white/15 text-slate-300'
+                          }`}
+                        >
+                          {!hasPhotorealistic && <Lock className="w-2.5 h-2.5 text-amber-300" />}
+                          {avatarRenderMode === 'photorealistic' ? 'LIVE HD' : '3D • LIVE'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => togglePanel('wardrobe')}
+                        title="Customize Body, Face, Hair, Outfits & Seasonal/Sports Gear"
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          activePanel === 'wardrobe'
+                            ? 'bg-cyan-500 text-slate-950 border-cyan-300'
+                            : 'bg-slate-900 hover:bg-slate-800 border-cyan-400/40 text-cyan-200'
+                        }`}
+                      >
+                        <Palette className="w-2.5 h-2.5" />
+                        WARDROBE
+                      </button>
+                      {(features.contentStudio !== false || features.conversationHistory !== false) && (
+                        <button
+                          type="button"
+                          data-testid="widget-content-studio-btn"
+                          onClick={() => togglePanel('studio')}
+                          title="Conversation History & Content Creation Studio (Publish to Social, Web, Blog, Email & SMS)"
+                          style={activePanel === 'studio' ? activeNavBtnStyle : undefined}
+                          className={`relative p-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-0.5 ${
+                            activePanel === 'studio' ? '' : inactiveNavBtnCls
+                          }`}
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          {promisingContentCount > 0 && (
+                            <span
+                              data-testid="widget-content-studio-badge"
+                              className="px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold leading-tight"
+                            >
+                              {promisingContentCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      {features.clipRecorder && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isRecordingClip) {
+                                handleToggleRecordClip({ origin: 'live-stage' });
+                              } else if (!hasClipAccess) {
+                                requireClipStudioAccess();
+                              } else {
+                                setShowRecordModeMenu((v) => !v);
+                              }
+                            }}
+                            title={
+                              isRecordingClip
+                                ? 'Stop live recording'
+                                : hasClipAccess
+                                ? 'Choose Record Live or Open Clip Studio'
+                                : 'Clip Recording requires Maya Premium, Enterprise, or Admin'
+                            }
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              isRecordingClip
+                                ? 'bg-rose-600 text-white border-rose-300 animate-pulse'
+                                : hasClipAccess
+                                ? 'bg-slate-900 hover:bg-slate-800 border-rose-400/40 text-rose-300'
+                                : 'bg-slate-900 hover:bg-slate-800 border-amber-400/35 text-amber-200/85'
+                            }`}
+                          >
+                            {hasClipAccess || isRecordingClip ? <Video className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                            {isRecordingClip ? 'STOP REC' : 'REC'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleOpenClipStudio}
+                            title={
+                              hasClipAccess
+                                ? 'Open Clip Studio full timeline & choreography editor'
+                                : 'Clip Studio requires Maya Premium, Enterprise, or Admin'
+                            }
+                            className={`px-2 py-0.5 rounded-full bg-slate-900 hover:bg-slate-800 border text-[10px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              hasClipAccess ? 'border-pink-400/40 text-pink-200' : 'border-amber-400/35 text-amber-200/85'
+                            }`}
+                          >
+                            {hasClipAccess ? <Clapperboard className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
+                            STUDIO
+                          </button>
+                        </>
+                      )}
+                      <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-white/10 text-[10px] font-mono text-emerald-300">
+                        {voicePaused && textPaused
+                          ? 'STANDBY • PAUSED'
+                          : audioPlaybackPaused
+                          ? 'PAUSED (MID-SPEECH)'
+                          : isThinking
+                          ? 'THINKING…'
+                          : isSpeaking
+                          ? 'SPEAKING'
+                          : voicePaused
+                          ? 'AUDIO PAUSED'
+                          : textPaused
+                          ? 'TEXT PAUSED'
+                          : duplexActive
+                          ? 'DUPLEX LIVE'
+                          : 'READY'}
+                      </span>
+                    </div>
+
+                    {features.studioLink && (
+                      <a
+                        href="/maya/index.html"
+                        className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-semibold inline-flex items-center gap-1 shrink-0 transition ${
+                          isLightTheme
+                            ? 'bg-indigo-700 hover:bg-indigo-800 border-indigo-800 text-white shadow-md'
+                            : 'bg-indigo-600/80 hover:bg-indigo-500 border-indigo-400/50 text-white shadow-sm'
+                        }`}
+                        title="Open Full Maya Studio"
+                      >
+                        STUDIO <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -3777,7 +3863,8 @@ export default function AskMayaConcierge({
             onClose={() => setActivePanel('none')}
           />
         ) : activePanel === 'studio' ? (
-          <MayaContentStudioPanel
+          <Suspense fallback={null}>
+            <MayaContentStudioPanel
             initialTab={studioInitialTab}
             initialSelectedIndices={studioInitialIndices}
             activeConversationId={activeWidgetConvId}
@@ -3881,6 +3968,7 @@ export default function AskMayaConcierge({
             }
             onClose={() => setActivePanel('none')}
           />
+          </Suspense>
         ) : activePanel === 'wardrobe' ? (
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
@@ -3895,25 +3983,29 @@ export default function AskMayaConcierge({
                 <Check className="w-3 h-3" /> Done
               </button>
             </div>
-            <MayaWardrobeCustomizerPanel
-              value={avatarCustomization}
-              defaultProfile={getMayaAvatarPreset(avatarUrl)?.defaultCustomization}
-              onChange={(nextCust) => {
-                setAvatarCustomization(nextCust);
-                saveAvatarCustomizationForId(avatarUrl, nextCust);
-              }}
-              compact
-            />
+            <Suspense fallback={null}>
+              <MayaWardrobeCustomizerPanel
+                value={avatarCustomization}
+                defaultProfile={getMayaAvatarPreset(avatarUrl)?.defaultCustomization}
+                onChange={(nextCust) => {
+                  setAvatarCustomization(nextCust);
+                  saveAvatarCustomizationForId(avatarUrl, nextCust);
+                }}
+                compact
+              />
+            </Suspense>
           </div>
         ) : activePanel === 'theme' ? (
-          <MayaThemePickerPanel
-            theme={theme}
-            singleColumn={layout.singleColDrawer}
-            onSelectPreset={handleSelectThemePreset}
-            onUpdateCustomColor={handleUpdateCustomColor}
-            onResetTheme={handleResetTheme}
-            onClose={() => setActivePanel('none')}
-          />
+          <Suspense fallback={null}>
+            <MayaThemePickerPanel
+              theme={theme}
+              singleColumn={layout.singleColDrawer}
+              onSelectPreset={handleSelectThemePreset}
+              onUpdateCustomColor={handleUpdateCustomColor}
+              onResetTheme={handleResetTheme}
+              onClose={() => setActivePanel('none')}
+            />
+          </Suspense>
         ) : activePanel === 'kb' ? (
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 border-b border-white/10 bg-[#0b1328] text-white space-y-2.5 text-xs">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -4310,9 +4402,14 @@ export default function AskMayaConcierge({
                 <button
                   type="button"
                   onClick={handleToggleLiveRenderMode}
-                  className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                  className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  {avatarRenderMode === 'photorealistic' ? 'Switch to Avatar' : 'Open Live Stage'}
+                  {!hasPhotorealistic && <Lock className="w-2.5 h-2.5" />}
+                  {avatarRenderMode === 'photorealistic'
+                    ? 'Switch to 3D Default'
+                    : hasPhotorealistic
+                    ? 'Open Live HD'
+                    : 'Premium / Enterprise'}
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -4564,13 +4661,15 @@ export default function AskMayaConcierge({
             )}
           </div>
         ) : activePanel === 'personality' ? (
-          <MayaPersonalityPanel
-            personalityState={personalityState}
-            onStateChange={setPersonalityState}
-            onAvatarShareProgress={handleAvatarSharePersonalityProgress}
-            onAvatarAskNextQuestion={handleAvatarAskPersonalityQuestion}
-            onClose={() => setActivePanel('none')}
-          />
+          <Suspense fallback={null}>
+            <MayaPersonalityPanel
+              personalityState={personalityState}
+              onStateChange={setPersonalityState}
+              onAvatarShareProgress={handleAvatarSharePersonalityProgress}
+              onAvatarAskNextQuestion={handleAvatarAskPersonalityQuestion}
+              onClose={() => setActivePanel('none')}
+            />
+          </Suspense>
         ) : textFeedHidden ? (
           <div
             className={`flex-1 min-h-[120px] p-4 flex flex-col items-center justify-center text-center gap-2 ${
@@ -4632,6 +4731,7 @@ export default function AskMayaConcierge({
               isOpen={isOpen}
               isExternalClient={isExternalClient}
               isLightTheme={isLightTheme}
+              language={language}
               accentColor={theme?.accentHex || '#22D3EE'}
               onPlayBriefing={handlePlayDailyBriefing}
               onOpenApp={(briefing) => {
@@ -5185,38 +5285,40 @@ export default function AskMayaConcierge({
         </div>
       </div>
 
-      {features.clipRecorder && (
-        <MayaClipStudioModal
-          isOpen={showClipStudioModal}
-          onClose={() => setShowClipStudioModal(false)}
-          canUseClipStudio={hasClipAccess}
-          userTier={passport?.tier || 'Explorer'}
-          onOpenPassport={() => {
-            setShowClipStudioModal(false);
-            onOpenPassport?.();
-          }}
-          project={clipProject}
-          onChangeProject={updateClipProject}
-          rawVideoUrl={clipRawVideoUrl}
-          rawVideoBlob={clipRawVideoBlob}
-          isRecordingLive={isRecordingClip}
-          recordingElapsedSec={recordingElapsedSec}
-          onStartLiveRecord={() => handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' })}
-          onStopLiveRecord={() => handleToggleRecordClip({ action: 'stop', origin: 'clip-studio' })}
-          onSpeakScriptAndRecord={handleSpeakScriptAndRecord}
-          onTriggerExpression={(exprId) => {
-            setEmotion(exprId);
-            window.setTimeout(() => setEmotion('neutral'), 2200);
-          }}
-          onTriggerMovement={(movId) => {
-            setGesture(movId);
-            window.setTimeout(() => setGesture('idle'), 2400);
-          }}
-          defaultScript={
-            [...messages].reverse().find((m) => m.role === 'maya')?.text ||
-            "Hey, quick one for you — just wanted to hop on here real fast and share what I've been up to. Let me know what you think!"
-          }
-        />
+      {features.clipRecorder && showClipStudioModal && (
+        <Suspense fallback={null}>
+          <MayaClipStudioModal
+            isOpen={showClipStudioModal}
+            onClose={() => setShowClipStudioModal(false)}
+            canUseClipStudio={hasClipAccess}
+            userTier={passport?.tier || 'Explorer'}
+            onOpenPassport={() => {
+              setShowClipStudioModal(false);
+              onOpenPassport?.();
+            }}
+            project={clipProject}
+            onChangeProject={updateClipProject}
+            rawVideoUrl={clipRawVideoUrl}
+            rawVideoBlob={clipRawVideoBlob}
+            isRecordingLive={isRecordingClip}
+            recordingElapsedSec={recordingElapsedSec}
+            onStartLiveRecord={() => handleToggleRecordClip({ action: 'start', preserveChoreography: true, origin: 'clip-studio' })}
+            onStopLiveRecord={() => handleToggleRecordClip({ action: 'stop', origin: 'clip-studio' })}
+            onSpeakScriptAndRecord={handleSpeakScriptAndRecord}
+            onTriggerExpression={(exprId) => {
+              setEmotion(exprId);
+              window.setTimeout(() => setEmotion('neutral'), 2200);
+            }}
+            onTriggerMovement={(movId) => {
+              setGesture(movId);
+              window.setTimeout(() => setGesture('idle'), 2400);
+            }}
+            defaultScript={
+              [...messages].reverse().find((m) => m.role === 'maya')?.text ||
+              "Hey, quick one for you — just wanted to hop on here real fast and share what I've been up to. Let me know what you think!"
+            }
+          />
+        </Suspense>
       )}
     </div>
   );

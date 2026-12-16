@@ -1,24 +1,56 @@
-exports.handler = async (event, context) => {
-  if (event.httpMethod !== "POST") {
-    return { statusCode: 405, body: "Method Not Allowed" };
+const {
+  checkRateLimit,
+  getClientIp,
+  getSecurityHeaders,
+  parseJsonBody,
+  sanitizePromptInput,
+  verifyBearerAuth,
+} = require('./_security');
+
+exports.handler = async (event) => {
+  const headers = getSecurityHeaders(event, { methods: 'POST, OPTIONS' });
+
+  if (event.httpMethod === 'OPTIONS') {
+    return { statusCode: 204, headers, body: '' };
+  }
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    return { 
-      statusCode: 500, 
-      body: JSON.stringify({ error: "Server misconfiguration: Missing Gemini API Key" }) 
+  const rl = checkRateLimit(`ai-rca:${getClientIp(event)}`, 15, 60_000);
+  if (!rl.allowed) {
+    return {
+      statusCode: 429,
+      headers: { ...headers, 'Retry-After': String(rl.retryAfterSec) },
+      body: JSON.stringify({ error: 'Rate limit exceeded' }),
     };
   }
 
+  const auth = await verifyBearerAuth(event);
+  if (!auth.authenticated || !auth.uid) {
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized: Bearer token required.' }) };
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENAI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) {
+    return {
+      statusCode: 503,
+      headers,
+      body: JSON.stringify({ error: 'AI RCA service unavailable: missing Gemini configuration.' }),
+    };
+  }
+
+  const parsed = parseJsonBody(event, 64_000);
+  if (!parsed.ok) {
+    return { statusCode: parsed.statusCode, headers, body: JSON.stringify({ error: parsed.error }) };
+  }
+
+  const errorTraceback = sanitizePromptInput(String(parsed.data.errorTraceback || ''), 4000);
+  if (!errorTraceback) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing errorTraceback in payload' }) };
+  }
+
   try {
-    const { errorTraceback } = JSON.parse(event.body);
-
-    if (!errorTraceback) {
-      return { statusCode: 400, body: JSON.stringify({ error: "Missing errorTraceback in payload" }) };
-    }
-
     const prompt = `You are an expert Site Reliability Engineer (SRE). Analyze the following React stack trace and production error log.
 Provide a JSON response with two keys:
 1. "root_cause": A brief 2-sentence explanation of what went wrong.
@@ -27,44 +59,34 @@ Provide a JSON response with two keys:
 ERROR LOG:
 ${errorTraceback}`;
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{ text: prompt }]
-        }],
-        generationConfig: {
-          responseMimeType: "application/json"
-        }
-      })
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+      }
+    );
 
     if (!response.ok) {
-      const errText = await response.text();
-      console.error("Gemini API Error:", errText);
-      return { statusCode: 502, body: JSON.stringify({ error: "Upstream AI Service Error" }) };
+      return { statusCode: 502, headers, body: JSON.stringify({ error: 'Upstream AI Service Error' }) };
     }
 
     const data = await response.json();
-    
-    // Parse the JSON response from Gemini
     let textContent = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!textContent) {
-       return { statusCode: 500, body: JSON.stringify({ error: "Invalid response format from Gemini" }) };
+      return { statusCode: 502, headers, body: JSON.stringify({ error: 'Invalid response format from Gemini' }) };
     }
 
-    // Clean up markdown formatting if Gemini includes it
     textContent = textContent.replace(/```json/gi, '').replace(/```/g, '').trim();
-
     const rcaResult = JSON.parse(textContent);
-    
-    return { statusCode: 200, body: JSON.stringify(rcaResult) };
 
+    return { statusCode: 200, headers, body: JSON.stringify(rcaResult) };
   } catch (error) {
-    console.error("AI RCA Proxy Error:", error);
-    return { statusCode: 500, body: JSON.stringify({ error: "Internal Server Error", details: error.message }) };
+    console.error('AI RCA Proxy Error:', error?.message || error);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Internal Server Error' }) };
   }
 };

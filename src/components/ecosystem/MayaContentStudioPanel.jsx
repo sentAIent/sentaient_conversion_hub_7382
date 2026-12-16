@@ -3,10 +3,12 @@ import {
   Bell,
   BookOpen,
   Check,
+  Clapperboard,
   Copy,
   Download,
   ExternalLink,
   Film,
+  FolderSearch,
   Globe,
   History,
   Mail,
@@ -18,8 +20,11 @@ import {
   Send,
   Share2,
   Sparkles,
+  Tag,
   Trash2,
   Video,
+  Volume2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { notify } from '../../utils/notify';
@@ -50,34 +55,79 @@ import {
   enqueueAutopilotAvatarCampaign,
   stageClipForAutopilot,
 } from '../../services/clipStudioLibrary';
+import {
+  DIRECTOR_STYLE_PRESETS,
+  compileBlueprintToClipProject,
+  deleteSmartPlaylist,
+  detectContentGapsFromConversations,
+  evaluateSmartPlaylist,
+  generateDirectedBlueprint,
+  generateDirectedSeries,
+  loadSmartPlaylists,
+  saveBlueprintToClipVaultAndAutopilot,
+  saveSmartPlaylist,
+  searchUnifiedContentVault,
+  syncBlueprintPronunciations,
+  updateClipCatalogMetadata,
+} from '../../services/mayaClipCatalogDirector';
+import MayaConvoVideoStudio from './MayaConvoVideoStudio';
 
 function normalizeWidgetMessagesToCanonical(messages = []) {
   return (messages || []).map((m) => ({
     role: m.role === 'user' ? 'user' : 'assistant',
     content: String(m.text || m.content || ''),
+    ...(m.imageDataUri ? { imageDataUri: m.imageDataUri } : {}),
+    ...(Array.isArray(m.attachments) ? { attachments: m.attachments } : {}),
     timestamp: m.timestamp,
   }));
 }
 
 export default function MayaContentStudioPanel({
+  initialTab = 'notifications',
+  initialSelectedIndices = null,
   activeConversationId,
   activeMessages = [],
   siteName = 'sentAIent',
   websiteUrl = 'https://sentaient.com',
   avatarName = 'Maya AI',
   avatarUrl = '/avatars/vrm1-sample.vrm',
+  avatarCustomization = null,
+  onChangeAvatarUrl,
+  onChangeAvatarCustomization,
+  onTriggerExpression,
+  onTriggerMovement,
+  onPreviewSpeak,
   siteHistoryAllowed = true,
   historyEnabled = true,
+  isExternalClient = false,
   onToggleHistoryEnabled,
   onSelectConversation,
   onNewConversation,
   onOpenClipStudioWithScript,
+  onOpenClipStudioWithBlueprint,
+  onOpenClipStudioProject,
   onClose,
 }) {
-  const [activeTab, setActiveTab] = useState('notifications');
+  const [activeTab, setActiveTab] = useState(initialTab || 'notifications');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
   const [studioState, setStudioState] = useState(() => loadContentStudioState());
   const [storedConvs, setStoredConvs] = useState(() => getWidgetConversations());
   const [searchQuery, setSearchQuery] = useState('');
+  const [vaultQuery, setVaultQuery] = useState('');
+  const [vaultFacet, setVaultFacet] = useState('all');
+  const [vaultRevision, setVaultRevision] = useState(0);
+  const [directorStyle, setDirectorStyle] = useState('friendly_explainer');
+  const [directorTone, setDirectorTone] = useState('casual');
+  const [directorTopicOverride, setDirectorTopicOverride] = useState('');
+  const [activeBlueprint, setActiveBlueprint] = useState(null);
+  const [activeSeries, setActiveSeries] = useState([]);
+  const [showDirectorPanel, setShowDirectorPanel] = useState(false);
+  const [playlists, setPlaylists] = useState(() => loadSmartPlaylists());
+  const [editingKwItemId, setEditingKwItemId] = useState(null);
+  const [newKwInput, setNewKwInput] = useState('');
   const [selectedConvId, setSelectedConvId] = useState('');
   const [goal, setGoal] = useState('promote_business');
   const [toneId, setToneId] = useState('original');
@@ -93,6 +143,8 @@ export default function MayaContentStudioPanel({
   const refreshData = () => {
     setStoredConvs(getWidgetConversations());
     setStudioState(loadContentStudioState());
+    setPlaylists(loadSmartPlaylists());
+    setVaultRevision((r) => r + 1);
   };
 
   useEffect(() => {
@@ -124,6 +176,111 @@ export default function MayaContentStudioPanel({
     () => catalogConversationsForStudio(allAvailableConvs, studioState),
     [allAvailableConvs, studioState]
   );
+
+  const vaultSearch = useMemo(
+    () =>
+      searchUnifiedContentVault(
+        vaultQuery,
+        {
+          conversations: allAvailableConvs,
+          includeTemplates: true,
+        },
+        { sourceType: vaultFacet }
+      ),
+    [vaultQuery, allAvailableConvs, vaultFacet, vaultRevision]
+  );
+
+  const contentGaps = useMemo(
+    () => detectContentGapsFromConversations(allAvailableConvs),
+    [allAvailableConvs, vaultRevision]
+  );
+
+  const handleLaunchDirector = (topic, opts = {}) => {
+    const clean = String(topic || vaultQuery || 'Product Capabilities').trim();
+    const style = opts.style || directorStyle;
+    const tone = opts.tone || directorTone;
+    setDirectorTopicOverride(clean);
+    setShowDirectorPanel(true);
+    if (opts.series) {
+      const series = generateDirectedSeries(clean, { toneId: tone, brandName });
+      setActiveSeries(series);
+      setActiveBlueprint(series[0] || null);
+      notify({ message: `3-Part Mini-Series ready for "${clean}"`, tone: 'success' });
+    } else {
+      const bp = generateDirectedBlueprint(clean, {
+        stylePreset: style,
+        toneId: tone,
+        brandName,
+      });
+      setActiveSeries([]);
+      setActiveBlueprint(bp);
+    }
+  };
+
+  const handleLoadBlueprintOrItem = (bpOrItem) => {
+    if (bpOrItem && bpOrItem.beats) {
+      if (onOpenClipStudioWithBlueprint) {
+        onOpenClipStudioWithBlueprint(bpOrItem);
+        return;
+      }
+      if (onOpenClipStudioWithScript) {
+        const proj = compileBlueprintToClipProject(bpOrItem, { avatarName, avatarUrl });
+        onOpenClipStudioWithScript(proj.script, proj.title);
+      }
+      return;
+    }
+    if (bpOrItem?.rawClip && onOpenClipStudioWithBlueprint) {
+      const bpBase = generateDirectedBlueprint(bpOrItem.rawClip.title, {
+        stylePreset: directorStyle,
+        toneId: bpOrItem.rawClip.scriptTone || 'casual',
+        brandName,
+      });
+      onOpenClipStudioWithBlueprint({
+        ...bpBase,
+        title: bpOrItem.rawClip.title,
+        script: bpOrItem.rawClip.script,
+        cleanSpokenScript: bpOrItem.rawClip.script,
+        keywords: bpOrItem.keywords || bpBase.keywords,
+        terminology: bpOrItem.terminology || bpBase.terminology,
+        oneLiner: bpOrItem.oneLiner || bpBase.oneLiner,
+        synopsis: bpOrItem.synopsis || bpBase.synopsis,
+        takeaways: bpOrItem.takeaways || bpBase.takeaways,
+        cameraPlan: {
+          ...bpBase.cameraPlan,
+          aspectRatio: bpOrItem.rawClip.aspectRatio || bpBase.cameraPlan.aspectRatio,
+          openingFraming: bpOrItem.rawClip.cameraFraming || bpBase.cameraPlan.openingFraming,
+        },
+        choreographyPlan: {
+          ...bpBase.choreographyPlan,
+          actionCues: bpOrItem.rawClip.actions?.length ? bpOrItem.rawClip.actions : bpBase.choreographyPlan.actionCues,
+          emojiEvents: bpOrItem.rawClip.emojis?.length ? bpOrItem.rawClip.emojis : bpBase.choreographyPlan.emojiEvents,
+        },
+      });
+      return;
+    }
+    if (onOpenClipStudioWithScript && bpOrItem) {
+      onOpenClipStudioWithScript(bpOrItem.script, bpOrItem.title);
+    }
+  };
+
+  const handleSaveDirected = (bps) => {
+    const list = Array.isArray(bps) ? bps : [bps];
+    list.filter(Boolean).forEach((bp) => {
+      saveBlueprintToClipVaultAndAutopilot(bp, {
+        brandName,
+        websiteUrl: targetUrl,
+        avatarName,
+        avatarUrl,
+      });
+    });
+    setVaultRevision((r) => r + 1);
+    notify({
+      message: isExternalClient
+        ? `Saved ${list.length > 1 ? `${list.length}-part series` : `"${list[0]?.title}"`} to Clip Vault!`
+        : `Saved ${list.length > 1 ? `${list.length}-part series` : `"${list[0]?.title}"`} to Clip Vault & Autopilot!`,
+      tone: 'success',
+    });
+  };
 
   useEffect(() => {
     if (selectedConvId && allAvailableConvs.some((c) => c.id === selectedConvId)) return;
@@ -327,6 +484,34 @@ export default function MayaContentStudioPanel({
 
         <button
           type="button"
+          data-testid="widget-studio-tab-vault"
+          onClick={() => setActiveTab('vault')}
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold flex items-center gap-1.5 border cursor-pointer ${
+            activeTab === 'vault'
+              ? 'bg-purple-500/25 border-purple-400 text-purple-200'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+          }`}
+        >
+          <FolderSearch className="w-3 h-3 text-purple-300" />
+          Clip Vault ({vaultSearch.items.length})
+        </button>
+
+        <button
+          type="button"
+          data-testid="widget-studio-tab-video"
+          onClick={() => setActiveTab('video_studio')}
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold flex items-center gap-1.5 border cursor-pointer ${
+            activeTab === 'video_studio'
+              ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+          }`}
+        >
+          <Clapperboard className="w-3 h-3 text-fuchsia-300" />
+          Video &amp; Remix
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('publisher')}
           className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold flex items-center gap-1.5 border cursor-pointer ${
             activeTab === 'publisher'
@@ -411,6 +596,19 @@ export default function MayaContentStudioPanel({
                     >
                       <Share2 className="w-3 h-3" />
                       Publish Multi-Channel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedConvId(item.conversation.id);
+                        markContentReviewed(item.conversation.id);
+                        refreshData();
+                        setActiveTab('video_studio');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Clapperboard className="w-3 h-3" />
+                      Video &amp; Remix
                     </button>
                     {onOpenClipStudioWithScript && (
                       <button
@@ -531,6 +729,16 @@ export default function MayaContentStudioPanel({
                         type="button"
                         onClick={() => {
                           setSelectedConvId(item.conversation.id);
+                          setActiveTab('video_studio');
+                        }}
+                        className="px-2 py-0.5 rounded bg-fuchsia-500/25 border border-fuchsia-400/40 text-[10px] font-mono font-bold text-fuchsia-200 cursor-pointer"
+                      >
+                        Video
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedConvId(item.conversation.id);
                           setActiveTab('publisher');
                         }}
                         className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-mono font-bold text-cyan-200 cursor-pointer"
@@ -554,6 +762,464 @@ export default function MayaContentStudioPanel({
                 </div>
               ))
             )}
+          </div>
+        )}
+
+        {activeTab === 'vault' && (
+          <div className="space-y-3">
+            {/* Search & Filters */}
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-purple-500/25 space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="relative flex-1 min-w-[160px]">
+                  <Search className="w-3.5 h-3.5 text-purple-300 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    data-testid="widget-vault-search-input"
+                    value={vaultQuery}
+                    onChange={(e) => setVaultQuery(e.target.value)}
+                    placeholder="Search keyword or term (ROI, CAPEX, SaaS...)"
+                    className="w-full pl-8 pr-6 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-white"
+                  />
+                  {vaultQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setVaultQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  data-testid="widget-vault-open-director-btn"
+                  onClick={() => handleLaunchDirector(vaultQuery || directorTopicOverride || 'Product Capabilities')}
+                  className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-cyan-500 text-white text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Wand2 className="w-3 h-3" /> Direct Script
+                </button>
+                {vaultQuery.trim().length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = saveSmartPlaylist(vaultQuery.trim().slice(0, 28), vaultQuery.trim());
+                      setPlaylists(next);
+                      notify({ message: `Saved smart playlist "${vaultQuery.trim()}"`, tone: 'success' });
+                    }}
+                    className="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300 text-[10px] font-mono cursor-pointer"
+                  >
+                    + Playlist
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'recorded_clip', label: 'Clips' },
+                  { id: 'autopilot_campaign', label: 'Autopilot' },
+                  { id: 'flagged_conversation', label: 'Convos' },
+                  { id: 'script_template', label: 'Templates' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setVaultFacet(f.id)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                      vaultFacet === f.id
+                        ? 'bg-purple-500/25 border-purple-400 text-purple-200 font-bold'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {vaultSearch.matchedTerminology.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {vaultSearch.matchedTerminology.map((t) => (
+                    <span
+                      key={t.term}
+                      className="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-400/30 text-[9px] font-mono text-purple-200"
+                    >
+                      {t.term}: {t.definition.slice(0, 42)}…
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {vaultSearch.allKnownTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <Tag className="w-3 h-3 text-slate-500" />
+                  {vaultSearch.allKnownTags.slice(0, 10).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setVaultQuery(tag)}
+                      className="px-1.5 py-0.2 rounded bg-slate-950 border border-slate-800 text-[9px] font-mono text-slate-300 hover:border-purple-400/50 cursor-pointer"
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Smart Living Playlists */}
+            {playlists.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {playlists.map((pl) => {
+                  const count = evaluateSmartPlaylist(pl, {
+                    conversations: allAvailableConvs,
+                  }).items.length;
+                  return (
+                    <div
+                      key={pl.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-mono"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVaultQuery(pl.query);
+                          setVaultFacet('all');
+                        }}
+                        className="text-cyan-200 hover:text-white cursor-pointer"
+                      >
+                        {pl.name} ({count})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlaylists(deleteSmartPlaylist(pl.id))}
+                        className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Gap Radar */}
+            {contentGaps.length > 0 && (
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-400/30 space-y-1.5">
+                <div className="text-[10px] font-mono font-bold text-amber-300">
+                  Gap Radar ({contentGaps.length} unfilmed topics from conversations)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {contentGaps.slice(0, 3).map((gap) => (
+                    <button
+                      key={gap.topic}
+                      type="button"
+                      onClick={() => {
+                        setVaultQuery(gap.topic);
+                        handleLaunchDirector(gap.topic);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-slate-950 border border-amber-400/30 text-[10px] font-mono text-amber-100 cursor-pointer"
+                    >
+                      &ldquo;{gap.topic}&rdquo; • Auto-Direct →
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Zero-Gap AI Director Workbench */}
+            {(vaultSearch.hasGap || showDirectorPanel || activeBlueprint) && (
+              <div
+                data-testid="widget-zero-gap-director-panel"
+                className="p-3 rounded-xl bg-gradient-to-br from-purple-950/60 via-slate-900 to-cyan-950/40 border border-purple-400/40 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold text-purple-200 flex items-center gap-1.5">
+                    <Clapperboard className="w-3.5 h-3.5 text-purple-300" />
+                    {vaultSearch.hasGap
+                      ? `Zero-Gap Director — No clip for "${vaultQuery}"`
+                      : `AI Director — "${directorTopicOverride || vaultQuery || 'Spotlight'}"`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDirectorPanel(false);
+                      setActiveBlueprint(null);
+                      setActiveSeries([]);
+                    }}
+                    className="text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <select
+                    value={directorStyle}
+                    onChange={(e) => setDirectorStyle(e.target.value)}
+                    className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[10px] text-white"
+                  >
+                    {DIRECTOR_STYLE_PRESETS.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label} ({st.aspectRatio})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={directorTone}
+                    onChange={(e) => setDirectorTone(e.target.value)}
+                    className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[10px] text-white"
+                  >
+                    {CLIP_SCRIPT_TONES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleLaunchDirector(directorTopicOverride || vaultQuery || 'Product Showcase')}
+                    className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-mono font-bold cursor-pointer"
+                  >
+                    Direct Single Video
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="widget-director-series-btn"
+                    onClick={() => handleLaunchDirector(directorTopicOverride || vaultQuery || 'Product Showcase', { series: true })}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-mono font-bold cursor-pointer"
+                  >
+                    3-Part Mini-Series
+                  </button>
+                </div>
+
+                {activeSeries.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {activeSeries.map((part, idx) => (
+                      <button
+                        key={part.id}
+                        type="button"
+                        onClick={() => setActiveBlueprint(part)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
+                          activeBlueprint?.id === part.id
+                            ? 'bg-cyan-500/25 border-cyan-400 text-white font-bold'
+                            : 'bg-slate-950 border-slate-800 text-slate-400'
+                        }`}
+                      >
+                        Pt {idx + 1} ({part.cameraPlan.aspectRatio})
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => handleSaveDirected(activeSeries)}
+                      className="ml-auto px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-mono font-bold cursor-pointer"
+                    >
+                      {isExternalClient ? 'Save All 3' : 'Save All 3 to Autopilot'}
+                    </button>
+                  </div>
+                )}
+
+                {(() => {
+                  const previewBp =
+                    activeBlueprint ||
+                    (vaultQuery.trim().length > 1
+                      ? generateDirectedBlueprint(vaultQuery.trim(), {
+                          stylePreset: directorStyle,
+                          toneId: directorTone,
+                          brandName,
+                        })
+                      : null);
+                  if (!previewBp) return null;
+                  return (
+                    <div className="p-2.5 rounded-lg bg-slate-950/90 border border-purple-500/30 space-y-2">
+                      <div className="font-bold text-white text-xs">{previewBp.title}</div>
+                      <p className="text-[11px] text-cyan-200">{previewBp.oneLiner}</p>
+                      <div className="text-[10px] text-slate-300 font-mono">
+                        Cam: {previewBp.cameraPlan.shotProgression} • Wardrobe: {previewBp.castingPlan.recommendedOutfitLabel}
+                      </div>
+                      <div className="space-y-1 max-h-28 overflow-y-auto">
+                        {previewBp.beats.map((b, i) => (
+                          <div key={b.label + i} className="p-1.5 rounded bg-slate-900 border border-slate-800 text-[10px]">
+                            <span className="font-mono text-purple-300">
+                              [{b.startSec}s {b.label} | {b.expression}/{b.movement}]
+                            </span>{' '}
+                            <span className="text-slate-200">{b.spokenText}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const added = syncBlueprintPronunciations(previewBp.pronunciationRules);
+                            notify({ message: `Synced ${added} pronunciation rules!`, tone: 'success' });
+                          }}
+                          className="px-2 py-1 rounded bg-slate-800 text-emerald-300 text-[10px] font-mono flex items-center gap-1 cursor-pointer"
+                        >
+                          <Volume2 className="w-3 h-3" /> Sync Pronunciations
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="widget-director-save-btn"
+                          onClick={() => handleSaveDirected(previewBp)}
+                          className="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Rocket className="w-3 h-3" />
+                          {isExternalClient ? 'Save to Clip Vault' : 'Save to Autopilot'}
+                        </button>
+                        <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedConvId(item.conversation.id);
+                        markContentReviewed(item.conversation.id);
+                        refreshData();
+                        setActiveTab('video_studio');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Clapperboard className="w-3 h-3" />
+                      Video &amp; Remix
+                    </button>
+                    {onOpenClipStudioWithScript && (
+                          <button
+                            type="button"
+                            onClick={() => handleLoadBlueprintOrItem(previewBp)}
+                            className="ml-auto px-2.5 py-1 rounded bg-gradient-to-r from-purple-500 to-cyan-500 text-white text-[10px] font-mono font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Film className="w-3 h-3" /> Load in Clip Studio
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Matching Vault Items */}
+            <div className="space-y-2">
+              {vaultSearch.items.map((item) => (
+                <div
+                  key={item.id}
+                  data-testid="widget-vault-result-card"
+                  className="p-2.5 rounded-xl bg-slate-900/75 border border-slate-800 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-200 text-[9px] font-mono uppercase">
+                          {item.sourceType}
+                        </span>
+                        <span className="font-bold text-white text-[11px] truncate">{item.title}</span>
+                        {item.aspectRatio && (
+                          <span className="px-1 rounded bg-slate-800 text-slate-300 text-[9px] font-mono">
+                            {item.aspectRatio}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-cyan-100 line-clamp-1">{item.oneLiner}</p>
+                      <p className="text-[10px] text-slate-400 line-clamp-2">{item.synopsis}</p>
+                    </div>
+                  </div>
+
+                  {editingKwItemId === item.id && item.rawClip && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        value={newKwInput}
+                        onChange={(e) => setNewKwInput(e.target.value)}
+                        placeholder="Add keyword..."
+                        className="flex-1 px-2 py-1 rounded bg-slate-950 border border-slate-700 text-[10px] text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const kw = newKwInput.trim().toLowerCase();
+                          if (!kw) return;
+                          updateClipCatalogMetadata(item.rawClip.id, {
+                            keywords: Array.from(new Set([...(item.keywords || []), kw])),
+                          });
+                          setEditingKwItemId(null);
+                          setNewKwInput('');
+                          setVaultRevision((r) => r + 1);
+                          notify({ message: `Added keyword "${kw}"`, tone: 'success' });
+                        }}
+                        className="px-2 py-1 rounded bg-cyan-500 text-slate-950 text-[10px] font-mono font-bold cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                    <div className="flex flex-wrap gap-1">
+                      {item.keywords.slice(0, 6).map((kw) => (
+                        <button
+                          key={kw}
+                          type="button"
+                          onClick={() => setVaultQuery(kw)}
+                          className="px-1.5 py-0.2 rounded bg-slate-950 border border-slate-800 text-[9px] font-mono text-slate-300 cursor-pointer"
+                        >
+                          #{kw}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {item.sourceType === 'recorded_clip' && item.rawClip && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingKwItemId(editingKwItemId === item.id ? null : item.id)}
+                          className="px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-mono text-slate-200 cursor-pointer"
+                        >
+                          +Tag
+                        </button>
+                      )}
+                      <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedConvId(item.conversation.id);
+                        markContentReviewed(item.conversation.id);
+                        refreshData();
+                        setActiveTab('video_studio');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Clapperboard className="w-3 h-3" />
+                      Video &amp; Remix
+                    </button>
+                    {onOpenClipStudioWithScript && (
+                        <button
+                          type="button"
+                          onClick={() => handleLoadBlueprintOrItem(item)}
+                          className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10px] font-mono font-bold cursor-pointer"
+                        >
+                          Load
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const bpLike = generateDirectedBlueprint(item.title, {
+                            stylePreset: directorStyle,
+                            toneId: directorTone,
+                            brandName,
+                          });
+                          bpLike.script = item.script;
+                          bpLike.cleanSpokenScript = item.script;
+                          bpLike.oneLiner = item.oneLiner;
+                          bpLike.synopsis = item.synopsis;
+                          bpLike.keywords = item.keywords;
+                          bpLike.terminology = item.terminology;
+                          handleSaveDirected(bpLike);
+                        }}
+                        className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-200 text-[10px] font-mono font-bold cursor-pointer"
+                      >
+                        {isExternalClient ? 'Save Vault' : 'Autopilot'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -818,6 +1484,19 @@ export default function MayaContentStudioPanel({
                     >
                       <Rocket className="w-3 h-3" /> Autopilot
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedConvId(item.conversation.id);
+                        markContentReviewed(item.conversation.id);
+                        refreshData();
+                        setActiveTab('video_studio');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-200 font-mono font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Clapperboard className="w-3 h-3" />
+                      Video &amp; Remix
+                    </button>
                     {onOpenClipStudioWithScript && (
                       <button
                         type="button"
@@ -837,6 +1516,36 @@ export default function MayaContentStudioPanel({
             </div>
           )
         )}
+        {activeTab === 'video_studio' && (
+          <MayaConvoVideoStudio
+            conversations={allAvailableConvs}
+            selectedConvId={selectedConvId || activeConversationId || allAvailableConvs[0]?.id || ''}
+            onSelectConvId={(id) => setSelectedConvId(id)}
+            initialSelectedIndices={initialSelectedIndices}
+            brandName={brandName}
+            isExternalClient={isExternalClient}
+            avatarUrl={avatarUrl}
+            avatarCustomization={avatarCustomization}
+            onChangeAvatarUrl={onChangeAvatarUrl}
+            onChangeAvatarCustomization={onChangeAvatarCustomization}
+            onTriggerExpression={onTriggerExpression}
+            onTriggerMovement={onTriggerMovement}
+            onPreviewSpeak={onPreviewSpeak}
+            onRecordedPublish={(convId, ch) => {
+              if (convId) recordChannel(convId, ch);
+            }}
+            onOpenInCapCutTimeline={
+              onOpenClipStudioProject
+                ? (proj, blob, url) => {
+                    onClose?.();
+                    onOpenClipStudioProject(proj, blob, url);
+                  }
+                : undefined
+            }
+            compact
+          />
+        )}
+
       </div>
     </div>
   );

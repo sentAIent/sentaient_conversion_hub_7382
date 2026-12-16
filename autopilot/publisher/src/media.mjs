@@ -7,6 +7,12 @@ import ffmpegStatic from 'ffmpeg-static';
 import { PUBLISHER_ROOT, REPO_ROOT } from './env.mjs';
 import { synthesizeMultiVoiceSegments, synthesizeSpeechSegment } from './maya-voice.mjs';
 import { buildOmnichannelExportKit, buildSubtitleCues } from './channel-kit.mjs';
+import { buildKineticAssSubtitles, mixVoiceWithAmbientBed } from './captions-audio.mjs';
+import { captureLiveWebBroll } from './broll-capture.mjs';
+import { renderPhotorealisticAvatarVideo } from './live-avatar-render.mjs';
+import { computeCouncilAvatarRect, renderLocal3dLipSyncSegments } from './avatar-3d-renderer.mjs';
+import { localizeBannerText, resolveLanguage } from './localization.mjs';
+import { resolveStoreMessaging } from './store-status.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -75,17 +81,18 @@ async function renderCircularAvatarBuffer(thumbRelPath, size, ringColor = '#38BD
     .toBuffer();
 }
 
-function buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline }) {
+function buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline, ctaBannerText, liveBadgeText }) {
   const accent = brand.accentHex || '#00D4FF';
   const isVertical = height > width;
   const isLandscape = width > height;
-  const badgeText = escapeXml(format?.badge || angle?.badge || 'LIVE ON WEB NOW • NO APP STORE WAIT');
+  const badgeText = escapeXml(format?.badge || liveBadgeText || angle?.badge || 'LIVE ON WEB NOW • NO APP STORE WAIT');
   const brandLabel = escapeXml(brand.name.toUpperCase());
   const hookLines = wrapLines(hook, isLandscape ? 32 : isVertical ? 19 : 22, 3).map(escapeXml);
   const taglineLines = wrapLines(subline || brand.tagline, isLandscape ? 54 : isVertical ? 34 : 38, 2).map(escapeXml);
   const shortUrl = escapeXml(brand.webUrl.replace(/^https?:\/\//, ''));
   const avatarName = escapeXml(avatar?.shortName || 'Maya AI');
   const avatarRole = escapeXml(avatar?.roleTitle || 'AI Studio Presenter');
+  const safeCtaBanner = escapeXml(ctaBannerText || 'USE IN BROWSER TODAY • SIGN UP FREE');
 
   const padX = isLandscape ? 84 : 68;
   const badgeY = isLandscape ? 64 : isVertical ? 124 : 68;
@@ -135,12 +142,25 @@ function buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, su
   ${taglineSvg}
 
   <rect x="${padX}" y="${ctaY}" width="${width - padX * 2}" height="92" rx="18" fill="${accent}"/>
-  <text x="${width / 2}" y="${ctaY + 39}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="26" font-weight="800" fill="#05070E">USE IN BROWSER TODAY • SIGN UP FREE</text>
+  <text x="${width / 2}" y="${ctaY + 39}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="25" font-weight="800" fill="#05070E">${safeCtaBanner}</text>
   <text x="${width / 2}" y="${ctaY + 72}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="600" fill="#05070E">${shortUrl}  |  sentaient.com/register</text>
 </svg>`);
 }
 
-async function renderBrandedImage({ width, height, brand, angle, format, avatar, hook, subline, heroRelPath, outPath }) {
+async function renderBrandedImage({
+  width,
+  height,
+  brand,
+  angle,
+  format,
+  avatar,
+  hook,
+  subline,
+  ctaBannerText,
+  liveBadgeText,
+  heroRelPath,
+  outPath,
+}) {
   const isVertical = height > width;
   const isLandscape = width > height;
   const padX = isLandscape ? 84 : 68;
@@ -158,7 +178,7 @@ async function renderBrandedImage({ width, height, brand, angle, format, avatar,
 
   const composites = [
     {
-      input: buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline }),
+      input: buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline, ctaBannerText, liveBadgeText }),
       top: 0,
       left: 0,
     },
@@ -283,61 +303,184 @@ async function renderCouncilFrame({
   return outPath;
 }
 
-async function compileKenBurnsVideo({ framePath, audioPath, durationSec, width, height, outPath }) {
+async function compileKenBurnsVideo({
+  framePath,
+  audioPath,
+  durationSec,
+  width,
+  height,
+  outPath,
+  assPath = null,
+  brollPath = null,
+  avatarVideoPath = null,
+  outDir = null,
+}) {
   const totalFrames = Math.max(150, Math.round(durationSec * 30));
   const upW = Math.round(width * 1.07);
   const upH = Math.round(height * 1.07);
-  await execFileAsync(ffmpegStatic, [
-    '-y',
-    '-loop', '1',
-    '-i', framePath,
-    '-i', audioPath,
-    '-filter_complex',
-    `[0:v]scale=${upW}:${upH},zoompan=z='min(zoom+0.0004,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${totalFrames}:s=${width}x${height}:fps=30,format=yuv420p[v]`,
-    '-map', '[v]',
-    '-map', '1:a:0',
-    '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac',
-    '-b:a', '192k',
-    '-t', String(durationSec),
-    '-shortest',
-    '-movflags', '+faststart',
-    outPath,
-  ]);
+  const hasAss = Boolean(assPath && fs.existsSync(assPath));
+  const hasBroll = Boolean(brollPath && fs.existsSync(brollPath));
+  const hasAvatarVid = Boolean(avatarVideoPath && fs.existsSync(avatarVideoPath));
+  const assBasename = hasAss ? path.basename(assPath) : '';
+
+  const buildArgs = ({ includeAss, includeBroll, includeAvatar }) => {
+    const inputs = ['-y', '-loop', '1', '-i', framePath, '-i', audioPath];
+    let chain = `[0:v]scale=${upW}:${upH},zoompan=z='min(zoom+0.0004,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${totalFrames}:s=${width}x${height}:fps=30,format=yuv420p`;
+    let currentLabel = 'bg';
+    let nextInputIdx = 2;
+
+    if (includeAvatar || includeBroll) {
+      chain += `[${currentLabel}]`;
+    }
+
+    if (includeAvatar) {
+      inputs.push('-i', avatarVideoPath);
+      const isWide = width > height;
+      const avW = isWide ? 500 : includeBroll ? 470 : 580;
+      const avX = isWide ? width - avW - 84 : includeBroll ? 68 : Math.round((width - avW) / 2);
+      const avY = isWide ? 180 : 215;
+      const outLabel = `bg_av`;
+      chain += `;[${nextInputIdx}:v]scale=${avW}:-2,format=yuv420p[av];[${currentLabel}][av]overlay=${avX}:${avY}:shortest=1[${outLabel}]`;
+      currentLabel = outLabel;
+      nextInputIdx += 1;
+    }
+
+    if (includeBroll) {
+      inputs.push('-stream_loop', '-1', '-i', brollPath);
+      const pipW = Math.round(width * (width > height ? 0.25 : includeAvatar ? 0.36 : 0.38));
+      const pipX = width - pipW - (width > height ? 72 : 56);
+      const pipY = width > height ? 175 : 230;
+      const outLabel = 'bg_pip';
+      chain += `;[${nextInputIdx}:v]scale=${pipW}:-2,format=yuv420p[pip];[${currentLabel}][pip]overlay=${pipX}:${pipY}[${outLabel}]`;
+      currentLabel = outLabel;
+      nextInputIdx += 1;
+    }
+
+    if (includeAss) {
+      if (includeAvatar || includeBroll) {
+        chain += `;[${currentLabel}]ass=${assBasename}[v]`;
+      } else {
+        chain += `,ass=${assBasename}[v]`;
+      }
+    } else if (includeAvatar || includeBroll) {
+      chain += `;[${currentLabel}]null[v]`;
+    } else {
+      chain += `[v]`;
+    }
+
+    return [
+      ...inputs,
+      '-filter_complex', chain,
+      '-map', '[v]',
+      '-map', '1:a:0',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '192k',
+      '-t', String(durationSec),
+      '-shortest',
+      '-movflags', '+faststart',
+      outPath,
+    ];
+  };
+
+  try {
+    await execFileAsync(
+      ffmpegStatic,
+      buildArgs({ includeAss: hasAss, includeBroll: hasBroll, includeAvatar: hasAvatarVid }),
+      { cwd: outDir || path.dirname(outPath) }
+    );
+    return { captionsBurned: hasAss, brollComposited: hasBroll, avatarComposited: hasAvatarVid };
+  } catch (err) {
+    if (hasAss || hasBroll || hasAvatarVid) {
+      console.warn(`[Media] FFmpeg filter fallback triggered (${err.message}); retrying base Ken Burns render.`);
+      await execFileAsync(ffmpegStatic, buildArgs({ includeAss: false, includeBroll: false, includeAvatar: false }));
+    } else {
+      throw err;
+    }
+    return { captionsBurned: false, brollComposited: false, avatarComposited: false };
+  }
 }
 
-async function compileMultiFrameVideo({ segments, audioPath, width, height, outPath }) {
-  const inputs = [];
-  const filters = [];
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i];
-    const dur = Math.max(1.5, Number(seg.durationSec) || 4);
-    inputs.push('-loop', '1', '-t', String(dur), '-i', seg.framePath);
-    filters.push(`[${i}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[v${i}]`);
-  }
-  const audioInputIdx = segments.length;
-  inputs.push('-i', audioPath);
-  const concatLabels = segments.map((_, i) => `[v${i}]`).join('');
-  const filterComplex = `${filters.join(';')};${concatLabels}concat=n=${segments.length}:v=1:a=0[vout]`;
+async function compileMultiFrameVideo({
+  segments,
+  audioPath,
+  width,
+  height,
+  outPath,
+  assPath = null,
+  outDir = null,
+}) {
+  const hasAss = Boolean(assPath && fs.existsSync(assPath));
+  const assBasename = hasAss ? path.basename(assPath) : '';
+  const anyAvatarOverlay = segments.some((s) => s.avatarVideoPath && fs.existsSync(s.avatarVideoPath));
 
-  await execFileAsync(ffmpegStatic, [
-    '-y',
-    ...inputs,
-    '-filter_complex',
-    filterComplex,
-    '-map', '[vout]',
-    '-map', `${audioInputIdx}:a:0`,
-    '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac',
-    '-b:a', '192k',
-    '-shortest',
-    '-movflags', '+faststart',
-    outPath,
-  ]);
+  const buildArgs = ({ includeAss, includeAvatar }) => {
+    const inputs = [];
+    const filters = [];
+    let inputIdx = 0;
+
+    for (let i = 0; i < segments.length; i += 1) {
+      const seg = segments[i];
+      const dur = Math.max(1.5, Number(seg.durationSec) || 4);
+      const baseIdx = inputIdx;
+      inputs.push('-loop', '1', '-t', String(dur), '-i', seg.framePath);
+      inputIdx += 1;
+
+      if (includeAvatar && seg.avatarVideoPath && fs.existsSync(seg.avatarVideoPath) && seg.avatarRect) {
+        const avIdx = inputIdx;
+        inputs.push('-i', seg.avatarVideoPath);
+        inputIdx += 1;
+        const { x, y, w } = seg.avatarRect;
+        filters.push(`[${baseIdx}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[b${i}]`);
+        filters.push(`[${avIdx}:v]scale=${w}:-2,fps=30,format=yuv420p[av${i}]`);
+        filters.push(`[b${i}][av${i}]overlay=${x}:${y}:shortest=1,format=yuv420p,setsar=1[v${i}]`);
+      } else {
+        filters.push(`[${baseIdx}:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p,setsar=1[v${i}]`);
+      }
+    }
+
+    const audioInputIdx = inputIdx;
+    inputs.push('-i', audioPath);
+    const concatLabels = segments.map((_, i) => `[v${i}]`).join('');
+    let filterComplex = `${filters.join(';')};${concatLabels}concat=n=${segments.length}:v=1:a=0`;
+    if (includeAss) {
+      filterComplex += `,ass=${assBasename}`;
+    }
+    filterComplex += `[vout]`;
+
+    return [
+      '-y',
+      ...inputs,
+      '-filter_complex',
+      filterComplex,
+      '-map', '[vout]',
+      '-map', `${audioInputIdx}:a:0`,
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '192k',
+      '-shortest',
+      '-movflags', '+faststart',
+      outPath,
+    ];
+  };
+
+  try {
+    await execFileAsync(ffmpegStatic, buildArgs({ includeAss: hasAss, includeAvatar: anyAvatarOverlay }), {
+      cwd: outDir || path.dirname(outPath),
+    });
+    return { captionsBurned: hasAss, avatarComposited: anyAvatarOverlay };
+  } catch (err) {
+    if (hasAss || anyAvatarOverlay) {
+      console.warn(`[Media] Multi-frame filter fallback (${err.message}); retrying base compile.`);
+      await execFileAsync(ffmpegStatic, buildArgs({ includeAss: false, includeAvatar: false }));
+      return { captionsBurned: false, avatarComposited: false };
+    }
+    throw err;
+  }
 }
 
 /**
@@ -353,9 +496,21 @@ export async function generateCampaignMedia({
   copy,
   heroAsset,
   runId,
+  lang = 'en',
+  storeMessaging = null,
+  enableCaptions = true,
+  enableMusicDucking = true,
+  enableBroll = false,
+  enableLiveAvatar = true,
+  enableLocal3d = true,
 }) {
   const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
   fs.mkdirSync(outDir, { recursive: true });
+
+  const resolvedLang = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
+  const resolvedStore = storeMessaging || resolveStoreMessaging(brand);
+  const ctaBannerText = localizeBannerText(resolvedLang, resolvedStore);
+  const liveBadgeText = resolvedStore.mode !== 'web_only_pending' ? resolvedStore.badgeSuffix : resolvedLang.liveBadge;
 
   const formatId = format?.id || 'vertical_avatar_reel';
   const cardPath = path.join(outDir, `${brand.id}_card.png`);
@@ -364,6 +519,14 @@ export async function generateCampaignMedia({
   let squareVideoPath = null;
   const carouselPaths = [];
   let podcastAudioPath = null;
+  let assPath = null;
+  let brollPath = null;
+  let brollMode = 'disabled';
+  let avatarRenderMode = 'studio_portrait';
+  let lipSyncTimelinePath = null;
+  let lipSyncSpeechIslands = 0;
+  let musicDucked = false;
+  let captionsBurned = false;
   let durationSec = 14;
   let voiceProvider = 'silent_aac';
   let usedFallbackAudio = true;
@@ -378,6 +541,8 @@ export async function generateCampaignMedia({
     avatar,
     hook: copy.hook,
     subline: brand.tagline,
+    ctaBannerText,
+    liveBadgeText,
     heroRelPath: heroAsset,
     outPath: cardPath,
   });
@@ -394,6 +559,7 @@ export async function generateCampaignMedia({
       segments: segPayload,
       outDir,
       prefix: `${brand.id}_council`,
+      lang: resolvedLang,
     });
     durationSec = voiceBundle.totalDurationSec;
     voiceProvider = voiceBundle.provider;
@@ -402,10 +568,48 @@ export async function generateCampaignMedia({
       buildSubtitleCues(`${s.speakerName}: ${s.text}`, s.startSec, s.endSec)
     );
 
+    let masterAudio = voiceBundle.masterAudioPath;
+    if (enableMusicDucking && !usedFallbackAudio) {
+      const mixed = await mixVoiceWithAmbientBed({
+        voiceAudioPath: masterAudio,
+        durationSec,
+        musicMood: brand.musicMood || 'executive',
+        outPath: path.join(outDir, `${brand.id}_council_ducked.m4a`),
+      });
+      masterAudio = mixed.audioPath;
+      musicDucked = mixed.musicDucked;
+    }
+
+    const councilTimelineFile = path.join(outDir, `${brand.id}_lipsync_timeline.json`);
+    const council3d =
+      enableLiveAvatar && enableLocal3d
+        ? await renderLocal3dLipSyncSegments({
+            segments: voiceBundle.segments.map((seg, idx) => ({
+              avatar: roster[idx]?.avatar || avatar,
+              speakerName: seg.speakerName,
+              text: seg.text,
+              audioPath: seg.audioPath,
+              durationSec: seg.durationSec,
+              outPath: path.join(outDir, `${brand.id}_council_seg_${idx}_3d.mp4`),
+            })),
+            brand,
+            width: 320,
+            height: 320,
+            fps: 30,
+            timelineOutPath: councilTimelineFile,
+          }).catch(() => ({ rendered: false, provider: 'studio_portrait', segmentResults: [] }))
+        : { rendered: false, provider: 'studio_portrait', segmentResults: [] };
+
+    avatarRenderMode = council3d.provider;
+    if (fs.existsSync(councilTimelineFile)) lipSyncTimelinePath = councilTimelineFile;
+    lipSyncSpeechIslands = council3d.totalSpeechIslands || 0;
+
     const landscapeSegments = [];
     const verticalSegments = [];
     for (let i = 0; i < voiceBundle.segments.length; i += 1) {
       const seg = voiceBundle.segments[i];
+      const seatIndex = Math.max(0, roster.findIndex((r) => r.seatId === seg.seatId));
+      const avSegPath = council3d.rendered ? council3d.segmentResults?.[i]?.outPath : null;
       const lFrame = path.join(outDir, `${brand.id}_council_16x9_${i}.png`);
       const vFrame = path.join(outDir, `${brand.id}_council_9x16_${i}.png`);
       await renderCouncilFrame({
@@ -428,41 +632,91 @@ export async function generateCampaignMedia({
         heroRelPath: heroAsset,
         outPath: vFrame,
       });
-      landscapeSegments.push({ framePath: lFrame, durationSec: seg.durationSec });
-      verticalSegments.push({ framePath: vFrame, durationSec: seg.durationSec });
+      landscapeSegments.push({
+        framePath: lFrame,
+        durationSec: seg.durationSec,
+        avatarVideoPath: avSegPath,
+        avatarRect: computeCouncilAvatarRect({ width: 1920, height: 1080, seatIndex }),
+      });
+      verticalSegments.push({
+        framePath: vFrame,
+        durationSec: seg.durationSec,
+        avatarVideoPath: avSegPath,
+        avatarRect: computeCouncilAvatarRect({ width: 1080, height: 1920, seatIndex }),
+      });
     }
 
     landscapeVideoPath = path.join(outDir, `${brand.id}_council_16x9.mp4`);
     await compileMultiFrameVideo({
       segments: landscapeSegments,
-      audioPath: voiceBundle.masterAudioPath,
+      audioPath: masterAudio,
       width: 1920,
       height: 1080,
       outPath: landscapeVideoPath,
+      outDir,
     });
     await compileMultiFrameVideo({
       segments: verticalSegments,
-      audioPath: voiceBundle.masterAudioPath,
+      audioPath: masterAudio,
       width: 1080,
       height: 1920,
       outPath: videoPath,
+      outDir,
     });
   } else if (formatId === 'morning_podcast_briefing') {
     const voiceBundle = await synthesizeMultiVoiceSegments({
       segments: copy.podcastSegments || [],
       outDir,
       prefix: `${brand.id}_podcast`,
+      lang: resolvedLang,
     });
-    podcastAudioPath = voiceBundle.masterAudioPath;
     durationSec = voiceBundle.totalDurationSec;
     voiceProvider = voiceBundle.provider;
     usedFallbackAudio = voiceBundle.usedFallbackAudio;
     subtitles = voiceBundle.segments.flatMap((s) => buildSubtitleCues(s.text, s.startSec, s.endSec));
 
+    let masterAudio = voiceBundle.masterAudioPath;
+    if (enableMusicDucking && !usedFallbackAudio) {
+      const mixed = await mixVoiceWithAmbientBed({
+        voiceAudioPath: masterAudio,
+        durationSec,
+        musicMood: brand.musicMood || 'warm',
+        outPath: path.join(outDir, `${brand.id}_podcast_ducked.m4a`),
+      });
+      masterAudio = mixed.audioPath;
+      musicDucked = mixed.musicDucked;
+    }
+    podcastAudioPath = masterAudio;
+
+    const podTimelineFile = path.join(outDir, `${brand.id}_lipsync_timeline.json`);
+    const pod3d =
+      enableLiveAvatar && enableLocal3d
+        ? await renderLocal3dLipSyncSegments({
+            segments: voiceBundle.segments.map((seg, idx) => ({
+              avatar,
+              speakerName: avatar?.shortName || 'Maya AI',
+              text: seg.text,
+              audioPath: seg.audioPath,
+              durationSec: seg.durationSec,
+              outPath: path.join(outDir, `${brand.id}_podcast_seg_${idx}_3d.mp4`),
+            })),
+            brand,
+            width: 580,
+            height: 660,
+            fps: 30,
+            timelineOutPath: podTimelineFile,
+          }).catch(() => ({ rendered: false, provider: 'studio_portrait', segmentResults: [] }))
+        : { rendered: false, provider: 'studio_portrait', segmentResults: [] };
+
+    avatarRenderMode = pod3d.provider;
+    if (fs.existsSync(podTimelineFile)) lipSyncTimelinePath = podTimelineFile;
+    lipSyncSpeechIslands = pod3d.totalSpeechIslands || 0;
+
     const landscapeSegments = [];
     const verticalSegments = [];
     for (let i = 0; i < voiceBundle.segments.length; i += 1) {
       const seg = voiceBundle.segments[i];
+      const avSegPath = pod3d.rendered ? pod3d.segmentResults?.[i]?.outPath : null;
       const lFrame = path.join(outDir, `${brand.id}_podcast_16x9_${i}.png`);
       const vFrame = path.join(outDir, `${brand.id}_podcast_9x16_${i}.png`);
       await renderBrandedImage({
@@ -474,6 +728,8 @@ export async function generateCampaignMedia({
         avatar,
         hook: seg.title || copy.hook,
         subline: seg.text,
+        ctaBannerText,
+        liveBadgeText,
         heroRelPath: heroAsset,
         outPath: lFrame,
       });
@@ -486,39 +742,79 @@ export async function generateCampaignMedia({
         avatar,
         hook: seg.title || copy.hook,
         subline: seg.text,
+        ctaBannerText,
+        liveBadgeText,
         heroRelPath: heroAsset,
         outPath: vFrame,
       });
-      landscapeSegments.push({ framePath: lFrame, durationSec: seg.durationSec });
-      verticalSegments.push({ framePath: vFrame, durationSec: seg.durationSec });
+      landscapeSegments.push({
+        framePath: lFrame,
+        durationSec: seg.durationSec,
+        avatarVideoPath: avSegPath,
+        avatarRect: { x: 1336, y: 180, w: 500 },
+      });
+      verticalSegments.push({
+        framePath: vFrame,
+        durationSec: seg.durationSec,
+        avatarVideoPath: avSegPath,
+        avatarRect: { x: 250, y: 215, w: 580 },
+      });
+    }
+
+    let assL = null;
+    let assV = null;
+    if (enableCaptions && subtitles.length > 0) {
+      assL = path.join(outDir, `${brand.id}_podcast_16x9.ass`);
+      assV = path.join(outDir, `${brand.id}_podcast_9x16.ass`);
+      assPath = assV;
+      fs.writeFileSync(assL, buildKineticAssSubtitles(subtitles, { width: 1920, height: 1080, accentHex: brand.accentHex }), 'utf-8');
+      fs.writeFileSync(assV, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1920, accentHex: brand.accentHex }), 'utf-8');
     }
 
     landscapeVideoPath = path.join(outDir, `${brand.id}_podcast_16x9.mp4`);
     await compileMultiFrameVideo({
       segments: landscapeSegments,
-      audioPath: voiceBundle.masterAudioPath,
+      audioPath: masterAudio,
       width: 1920,
       height: 1080,
       outPath: landscapeVideoPath,
+      assPath: assL,
+      outDir,
     });
-    await compileMultiFrameVideo({
+    const podVert = await compileMultiFrameVideo({
       segments: verticalSegments,
-      audioPath: voiceBundle.masterAudioPath,
+      audioPath: masterAudio,
       width: 1080,
       height: 1920,
       outPath: videoPath,
+      assPath: assV,
+      outDir,
     });
+    captionsBurned = podVert.captionsBurned;
   } else if (formatId === 'square_carousel_kit') {
     const audio = await synthesizeSpeechSegment({
       text: copy.voiceoverScript,
       voiceName: avatar?.voiceName || 'Aoede',
       voiceStylePrompt: avatar?.voiceStylePrompt || '',
+      lang: resolvedLang,
       outBasePath: path.join(outDir, `${brand.id}_voice`),
     });
     durationSec = audio.durationSec;
     voiceProvider = audio.provider;
     usedFallbackAudio = audio.usedFallbackAudio;
     subtitles = buildSubtitleCues(copy.voiceoverScript, 0, durationSec);
+
+    let masterAudio = audio.audioPath;
+    if (enableMusicDucking && !usedFallbackAudio) {
+      const mixed = await mixVoiceWithAmbientBed({
+        voiceAudioPath: masterAudio,
+        durationSec,
+        musicMood: brand.musicMood || 'warm',
+        outPath: path.join(outDir, `${brand.id}_voice_ducked.m4a`),
+      });
+      masterAudio = mixed.audioPath;
+      musicDucked = mixed.musicDucked;
+    }
 
     const slides = copy.carouselSlides || [];
     const perSlideDur = Math.max(2, Math.round((durationSec / Math.max(1, slides.length)) * 100) / 100);
@@ -536,6 +832,8 @@ export async function generateCampaignMedia({
         avatar: i === 0 ? avatar : null,
         hook: slide.headline,
         subline: slide.body,
+        ctaBannerText,
+        liveBadgeText,
         heroRelPath: (brand.heroAssets && brand.heroAssets[i % brand.heroAssets.length]) || heroAsset,
         outPath: slidePath,
       });
@@ -543,13 +841,25 @@ export async function generateCampaignMedia({
       squareSegments.push({ framePath: slidePath, durationSec: perSlideDur });
     }
 
+    let assSq = null;
+    let assV = null;
+    if (enableCaptions && subtitles.length > 0) {
+      assSq = path.join(outDir, `${brand.id}_carousel_1x1.ass`);
+      assV = path.join(outDir, `${brand.id}_captions.ass`);
+      assPath = assV;
+      fs.writeFileSync(assSq, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1080, accentHex: brand.accentHex }), 'utf-8');
+      fs.writeFileSync(assV, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1920, accentHex: brand.accentHex }), 'utf-8');
+    }
+
     squareVideoPath = path.join(outDir, `${brand.id}_carousel_1x1.mp4`);
     await compileMultiFrameVideo({
       segments: squareSegments,
-      audioPath: audio.audioPath,
+      audioPath: masterAudio,
       width: 1080,
       height: 1080,
       outPath: squareVideoPath,
+      assPath: assSq,
+      outDir,
     });
 
     const verticalFrame = path.join(outDir, `${brand.id}_frame_9x16.png`);
@@ -562,22 +872,28 @@ export async function generateCampaignMedia({
       avatar,
       hook: copy.hook,
       subline: brand.tagline,
+      ctaBannerText,
+      liveBadgeText,
       heroRelPath: heroAsset,
       outPath: verticalFrame,
     });
-    await compileKenBurnsVideo({
+    const kbRes = await compileKenBurnsVideo({
       framePath: verticalFrame,
-      audioPath: audio.audioPath,
+      audioPath: masterAudio,
       durationSec,
       width: 1080,
       height: 1920,
       outPath: videoPath,
+      assPath: assV,
+      outDir,
     });
+    captionsBurned = kbRes.captionsBurned;
   } else {
     const audio = await synthesizeSpeechSegment({
       text: copy.voiceoverScript,
       voiceName: avatar?.voiceName || 'Aoede',
       voiceStylePrompt: avatar?.voiceStylePrompt || '',
+      lang: resolvedLang,
       outBasePath: path.join(outDir, `${brand.id}_voice`),
     });
     durationSec = audio.durationSec;
@@ -585,31 +901,97 @@ export async function generateCampaignMedia({
     usedFallbackAudio = audio.usedFallbackAudio;
     subtitles = buildSubtitleCues(copy.voiceoverScript, 0, durationSec);
 
-    const verticalFrame = path.join(outDir, `${brand.id}_frame_9x16.png`);
-    await renderBrandedImage({
-      width: 1080,
-      height: 1920,
-      brand,
-      angle,
-      format,
-      avatar,
-      hook: copy.hook,
-      subline: brand.tagline,
-      heroRelPath: heroAsset,
-      outPath: verticalFrame,
-    });
-    await compileKenBurnsVideo({
-      framePath: verticalFrame,
-      audioPath: audio.audioPath,
-      durationSec,
-      width: 1080,
-      height: 1920,
-      outPath: videoPath,
-    });
+    let masterAudio = audio.audioPath;
+    if (enableMusicDucking && !usedFallbackAudio) {
+      const mixed = await mixVoiceWithAmbientBed({
+        voiceAudioPath: masterAudio,
+        durationSec,
+        musicMood: brand.musicMood || 'warm',
+        outPath: path.join(outDir, `${brand.id}_voice_ducked.m4a`),
+      });
+      masterAudio = mixed.audioPath;
+      musicDucked = mixed.musicDucked;
+    }
+
+    const timelineFile = path.join(outDir, `${brand.id}_lipsync_timeline.json`);
+    const local3dFile = path.join(outDir, `${brand.id}_avatar_3d_lipsync.mp4`);
+    const liveAttempt = enableLiveAvatar
+      ? await renderPhotorealisticAvatarVideo({
+          scriptText: copy.voiceoverScript,
+          audioPath: audio.audioPath,
+          durationSec,
+          avatar,
+          brand,
+          aspectRatio: '9:16',
+          outPath: videoPath,
+          local3dOutPath: local3dFile,
+          timelineOutPath: timelineFile,
+          enableLocal3d,
+        })
+      : { rendered: false, isFullFrame: false, provider: 'studio_portrait' };
+
+    avatarRenderMode = liveAttempt.provider;
+    if (fs.existsSync(timelineFile)) lipSyncTimelinePath = timelineFile;
+    lipSyncSpeechIslands = liveAttempt.speechIslandsCount || liveAttempt.lipSyncTrack?.speechIslandsCount || 0;
+    const avatarVideoPath = !liveAttempt.isFullFrame && liveAttempt.rendered ? liveAttempt.avatarVideoPath : null;
+
+    if (!liveAttempt.rendered || !liveAttempt.isFullFrame) {
+      if (enableBroll) {
+        const brollRes = await captureLiveWebBroll({
+          brand,
+          outDir,
+          durationSec: Math.min(10, durationSec),
+          enabled: true,
+        });
+        brollPath = brollRes.brollPath;
+        brollMode = brollRes.mode;
+      }
+
+      let assV = null;
+      if (enableCaptions && subtitles.length > 0) {
+        assV = path.join(outDir, `${brand.id}_captions.ass`);
+        assPath = assV;
+        fs.writeFileSync(assV, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1920, accentHex: brand.accentHex }), 'utf-8');
+      }
+
+      const verticalFrame = path.join(outDir, `${brand.id}_frame_9x16.png`);
+      await renderBrandedImage({
+        width: 1080,
+        height: 1920,
+        brand,
+        angle,
+        format,
+        avatar,
+        hook: copy.hook,
+        subline: brand.tagline,
+        ctaBannerText,
+        liveBadgeText,
+        heroRelPath: heroAsset,
+        outPath: verticalFrame,
+      });
+      const kbRes = await compileKenBurnsVideo({
+        framePath: verticalFrame,
+        audioPath: masterAudio,
+        durationSec,
+        width: 1080,
+        height: 1920,
+        outPath: videoPath,
+        assPath: assV,
+        brollPath,
+        avatarVideoPath,
+        outDir,
+      });
+      captionsBurned = kbRes.captionsBurned;
+    }
 
     if (formatId === 'landscape_spokesperson') {
       const landscapeFrame = path.join(outDir, `${brand.id}_frame_16x9.png`);
       landscapeVideoPath = path.join(outDir, `${brand.id}_spokesperson_16x9.mp4`);
+      let assL = null;
+      if (enableCaptions && subtitles.length > 0) {
+        assL = path.join(outDir, `${brand.id}_captions_16x9.ass`);
+        fs.writeFileSync(assL, buildKineticAssSubtitles(subtitles, { width: 1920, height: 1080, accentHex: brand.accentHex }), 'utf-8');
+      }
       await renderBrandedImage({
         width: 1920,
         height: 1080,
@@ -619,16 +1001,22 @@ export async function generateCampaignMedia({
         avatar,
         hook: copy.hook,
         subline: brand.tagline,
+        ctaBannerText,
+        liveBadgeText,
         heroRelPath: heroAsset,
         outPath: landscapeFrame,
       });
       await compileKenBurnsVideo({
         framePath: landscapeFrame,
-        audioPath: audio.audioPath,
+        audioPath: masterAudio,
         durationSec,
         width: 1920,
         height: 1080,
         outPath: landscapeVideoPath,
+        assPath: assL,
+        brollPath,
+        avatarVideoPath,
+        outDir,
       });
     }
   }
@@ -640,6 +1028,7 @@ export async function generateCampaignMedia({
     copy,
     media: { durationSec, cardPath, videoPath, landscapeVideoPath, squareVideoPath, carouselPaths },
     subtitles,
+    lang: resolvedLang.code,
     outDir,
   });
 
@@ -653,9 +1042,17 @@ export async function generateCampaignMedia({
     carouselPaths,
     podcastAudioPath,
     srtPath: channelKit.srtPath,
+    assPath,
+    brollPath,
+    brollMode,
+    lipSyncTimelinePath,
+    lipSyncSpeechIslands,
     channelKitPath: channelKit.channelKitPath,
     durationSec,
     voiceProvider,
+    avatarRenderMode,
+    musicDucked,
+    captionsBurned,
     usedFallbackAudio,
   };
 }
