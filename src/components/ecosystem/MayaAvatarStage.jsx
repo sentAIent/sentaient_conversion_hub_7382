@@ -58,6 +58,21 @@ import {
 const DEFAULT_VRM_URL = '/avatars/vrm1-sample.vrm';
 const VRM_REST_UPPER_ARM_Z = 1.38;
 const GLB_TARGET_ARM_DOWN_RAD = 1.43;
+const MAX_AVATAR_BUFFER_CACHE = 12;
+const AVATAR_BUFFER_CACHE = new Map();
+
+function setCachedAvatarBuffer(url, buf) {
+  if (!url || !buf) return;
+  if (AVATAR_BUFFER_CACHE.has(url)) {
+    AVATAR_BUFFER_CACHE.delete(url);
+  }
+  while (AVATAR_BUFFER_CACHE.size >= MAX_AVATAR_BUFFER_CACHE) {
+    const oldestKey = AVATAR_BUFFER_CACHE.keys().next().value;
+    if (oldestKey === undefined) break;
+    AVATAR_BUFFER_CACHE.delete(oldestKey);
+  }
+  AVATAR_BUFFER_CACHE.set(url, buf);
+}
 
 function relaxArmBoneToSide(upperArm, childBone, targetDownAngleRad = GLB_TARGET_ARM_DOWN_RAD) {
   if (!upperArm || !upperArm.parent || !childBone) return false;
@@ -261,7 +276,7 @@ function measureAvatarFrame(root, { isBust = false, isHalfBody = false, headBone
     const hw = new THREE.Vector3();
     headBone.getWorldPosition(hw);
     if (Number.isFinite(hw.y) && hw.y > totalH * 0.45) {
-      faceY = THREE.MathUtils.clamp(hw.y + Math.min(0.06, totalH * 0.04), totalH * 0.62, totalH * 0.94);
+      faceY = THREE.MathUtils.clamp(hw.y + Math.min(0.02, totalH * 0.015), totalH * 0.62, totalH * 0.94);
     }
   }
 
@@ -272,7 +287,7 @@ function measureAvatarFrame(root, { isBust = false, isHalfBody = false, headBone
     ? Math.max(minDist + 0.22, totalH * 1.35)
     : isHalfBody
     ? Math.max(minDist + 0.25, totalH * 1.15)
-    : 0.88;
+    : 0.68;
   const faceDist = isBust
     ? Math.max(portraitDist + 0.25, fullDist * 0.85)
     : isHalfBody
@@ -618,6 +633,7 @@ function AvatarStageScene({
   lipSyncEnabled = true,
   lipSyncIntensity = 'balanced',
   onProgress,
+  onLoadStart,
   onLoaded,
   onError,
 }) {
@@ -910,6 +926,7 @@ function AvatarStageScene({
 
   useEffect(() => {
     let active = true;
+    onLoadStart?.();
 
     if (modelRef.current?.root) {
       safeDisposeObject(modelRef.current.root, gl);
@@ -951,11 +968,10 @@ function AvatarStageScene({
       }
 
       const url = candidates[idx];
+      const basePath = url.slice(0, url.lastIndexOf('/') + 1) || '/';
       onProgress?.(5);
 
-      loader.load(
-        url,
-        (gltf) => {
+      const onGltfLoaded = (gltf) => {
           if (!active) {
             safeDisposeObject(gltf.userData?.vrm?.scene || gltf.scene, gl);
             return;
@@ -1148,17 +1164,66 @@ function AvatarStageScene({
           modelRef.current = nextState;
           setLoadedModel(nextState);
           onLoaded?.();
-        },
+      };
+
+      const onGltfError = (err) => {
+        console.warn(`[MayaAvatar] Failed to load "${url}", trying fallback.`, err);
+        tryLoad(idx + 1);
+      };
+
+      const cachedBuf = AVATAR_BUFFER_CACHE.get(url);
+      if (cachedBuf) {
+        onProgress?.(70);
+        try {
+          loader.parse(cachedBuf.slice(0), basePath, onGltfLoaded, onGltfError);
+        } catch (err) {
+          AVATAR_BUFFER_CACHE.delete(url);
+          onGltfError(err);
+        }
+        return;
+      }
+
+      if (typeof fetch === 'function') {
+        onProgress?.(20);
+        fetch(url)
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            onProgress?.(55);
+            return res.arrayBuffer();
+          })
+          .then((buf) => {
+            if (!active) return;
+            setCachedAvatarBuffer(url, buf);
+            onProgress?.(80);
+            loader.parse(buf.slice(0), basePath, onGltfLoaded, onGltfError);
+          })
+          .catch(() => {
+            if (!active) return;
+            loader.load(
+              url,
+              onGltfLoaded,
+              (xhr) => {
+                if (!active) return;
+                if (xhr?.total > 0) {
+                  onProgress?.(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
+                }
+              },
+              onGltfError
+            );
+          });
+        return;
+      }
+
+      loader.load(
+        url,
+        onGltfLoaded,
         (xhr) => {
           if (!active) return;
           if (xhr?.total > 0) {
             onProgress?.(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
           }
         },
-        (err) => {
-          console.warn(`[MayaAvatar] Failed to load "${url}", trying fallback.`, err);
-          tryLoad(idx + 1);
-        }
+        onGltfError
       );
     };
 
@@ -2092,6 +2157,11 @@ export default function MayaAvatarStage({
                   audioAnalyser={audioAnalyser}
                   lipSyncEnabled={lipSyncEnabled}
                   lipSyncIntensity={lipSyncIntensity}
+                  onLoadStart={() => {
+                    setLoaded(false);
+                    setLoadPct(0);
+                    setLoadError(null);
+                  }}
                   onProgress={(pct) => setLoadPct(pct)}
                   onLoaded={() => {
                     recoveryCountRef.current = 0;

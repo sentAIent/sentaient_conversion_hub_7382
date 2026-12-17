@@ -541,7 +541,7 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
     }
 
     if (lip) {
-      const suppressOpen = !isSpeaking || lip.PP > 0.22 || lip.sil > 0.38;
+      const suppressOpen = !isSpeaking || lip.PP > 0.24 || lip.sil > 0.42;
       const openScale = suppressOpen ? 0 : 1;
       const lipJaw = suppressOpen ? 0 : Math.min(0.11, Math.min(0.08, lip.jawOpen * 0.14) * lipScale);
       setVisemeMorph(dict, inf, 'jawOpen', Math.max(targets.jawOpen ?? 0, lipJaw), visemeAlpha, visemeCloseAlpha);
@@ -567,11 +567,11 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
       setVisemeMorph(dict, inf, 'viseme_SS', Math.min(0.58, lip.SS * 0.62), visemeAlpha, visemeCloseAlpha);
       setVisemeMorph(dict, inf, 'viseme_nn', Math.min(0.45, lip.DD * 0.36), visemeAlpha, visemeCloseAlpha);
       setVisemeMorph(dict, inf, 'viseme_RR', Math.min(0.48, lip.RR * 0.5), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'viseme_aa', Math.min(0.60, Math.min(0.48, lip.AA * 0.5) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'viseme_E', Math.min(0.52, Math.min(0.42, lip.E * 0.44) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'viseme_I', Math.min(0.48, Math.min(0.38, lip.I * 0.4) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'viseme_O', Math.min(0.56, Math.min(0.46, lip.O * 0.48) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'viseme_U', Math.min(0.52, Math.min(0.42, lip.U * 0.44) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'viseme_aa', Math.min(0.60, Math.min(0.46, lip.AA * 0.56) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'viseme_E', Math.min(0.52, Math.min(0.42, lip.E * 0.50) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'viseme_I', Math.min(0.48, Math.min(0.38, lip.I * 0.46) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'viseme_O', Math.min(0.56, Math.min(0.45, lip.O * 0.54) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'viseme_U', Math.min(0.52, Math.min(0.42, lip.U * 0.50) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
     } else {
       setMorphTarget(dict, inf, 'jawOpen', targets.jawOpen ?? 0, isSpeaking ? 0.38 : alpha);
       setMorphTarget(dict, inf, 'mouthClose', 0, alpha);
@@ -624,9 +624,9 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
     }
 
     if (lip) {
-      const suppressOpen = !isSpeaking || lip.PP > 0.22 || lip.sil > 0.38;
+      const suppressOpen = !isSpeaking || lip.PP > 0.24 || lip.sil > 0.42;
       const openScale = suppressOpen ? 0 : 1;
-      const lipJaw = suppressOpen ? 0 : Math.min(0.14, Math.min(0.12, lip.jawOpen * 0.22) * lipScale);
+      const lipJaw = suppressOpen ? 0 : Math.min(0.30, Math.min(0.24, lip.jawOpen * 0.44) * lipScale);
       setVisemeMorph(dict, inf, 'AK_25_JawOpen', Math.max(rbTargets.AK_25_JawOpen ?? 0, lipJaw), visemeAlpha, visemeCloseAlpha);
       setVisemeMorph(
         dict,
@@ -651,11 +651,11 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
       setVisemeMorph(dict, inf, 'AA_VI_07_SS', Math.min(0.66, lip.SS * 0.7), visemeAlpha, visemeCloseAlpha);
       setVisemeMorph(dict, inf, 'AA_VI_08_nn', Math.min(0.5, lip.DD * 0.4), visemeAlpha, visemeCloseAlpha);
       setVisemeMorph(dict, inf, 'AA_VI_09_RR', Math.min(0.55, lip.RR * 0.58), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'AA_VI_10_aa', Math.min(0.56, Math.min(0.48, lip.AA * 0.52) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'AA_VI_11_E', Math.min(0.52, Math.min(0.44, lip.E * 0.48) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'AA_VI_12_I', Math.min(0.48, Math.min(0.40, lip.I * 0.44) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'AA_VI_13_O', Math.min(0.54, Math.min(0.46, lip.O * 0.50) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
-      setVisemeMorph(dict, inf, 'AA_VI_14_U', Math.min(0.52, Math.min(0.44, lip.U * 0.48) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'AA_VI_10_aa', Math.min(0.70, Math.min(0.56, lip.AA * 0.64) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'AA_VI_11_E', Math.min(0.62, Math.min(0.48, lip.E * 0.56) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'AA_VI_12_I', Math.min(0.56, Math.min(0.44, lip.I * 0.50) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'AA_VI_13_O', Math.min(0.66, Math.min(0.52, lip.O * 0.60) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
+      setVisemeMorph(dict, inf, 'AA_VI_14_U', Math.min(0.62, Math.min(0.48, lip.U * 0.56) * lipScale * openScale), visemeAlpha, visemeCloseAlpha);
     } else {
       setMorphTarget(dict, inf, 'AK_27_MouthClose', 0, alpha);
       setMorphTarget(
@@ -719,14 +719,14 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
       expr === 'surprised' ? 0.42 : expr === 'laughing' ? 0.34 : expr === 'playful' ? 0.28 : 0;
 
     if (lip) {
-      const suppressOpen = !isSpeaking || lip.PP > 0.22 || lip.sil > 0.38;
+      const suppressOpen = !isSpeaking || lip.PP > 0.24 || lip.sil > 0.42;
       const openScale = suppressOpen ? 0 : 1;
-      const validOpen = Math.max(exprMouthOpen, suppressOpen ? 0 : Math.min(0.11, Math.min(0.09, lip.jawOpen * 0.16) * lipScale));
-      const validAa = Math.min(0.54, Math.min(0.46, lip.AA * 0.48) * lipScale * openScale);
-      const validE = Math.min(0.48, Math.min(0.42, lip.E * 0.44) * lipScale * openScale);
-      const validI = Math.min(0.44, Math.min(0.38, lip.I * 0.40) * lipScale * openScale);
-      const validO = Math.min(0.52, Math.min(0.44, lip.O * 0.46) * lipScale * openScale);
-      const validU = Math.min(0.48, Math.min(0.42, lip.U * 0.44) * lipScale * openScale);
+      const validOpen = Math.max(exprMouthOpen, suppressOpen ? 0 : Math.min(0.17, Math.min(0.14, lip.jawOpen * 0.30) * lipScale));
+      const validAa = Math.min(0.68, Math.min(0.54, lip.AA * 0.62) * lipScale * openScale);
+      const validE = Math.min(0.60, Math.min(0.48, lip.E * 0.56) * lipScale * openScale);
+      const validI = Math.min(0.54, Math.min(0.44, lip.I * 0.50) * lipScale * openScale);
+      const validO = Math.min(0.64, Math.min(0.52, lip.O * 0.58) * lipScale * openScale);
+      const validU = Math.min(0.60, Math.min(0.48, lip.U * 0.54) * lipScale * openScale);
       const validMpb = Math.min(0.92, Math.max(lip.PP * 0.94, isSpeaking && lip.sil > 0.52 ? 0.32 : 0));
       const validFv = Math.min(0.64, lip.FF * 0.68);
       const validS = Math.min(0.62, (lip.SS + lip.TH * 0.45) * 0.65);
@@ -920,7 +920,7 @@ export function applyFacialExpressionToVrm(vrm, rawEmotion, options = {}) {
     ? Math.max(0.4, Math.min(1.35, options.lipSyncScale))
     : getLipSyncIntensityScale(options.lipSyncIntensity);
   if (lip) {
-    const ppSuppress = !isSpeakingVrm || lip.PP > 0.22 || lip.sil > 0.38 ? 0 : 1;
+    const ppSuppress = !isSpeakingVrm || lip.PP > 0.24 || lip.sil > 0.42 ? 0 : 1;
     const vAlpha = alpha >= 1 ? 1 : Math.max(alpha, 0.46);
     const vCloseAlpha = alpha >= 1 ? 1 : 0.72;
     const setVrmViseme = (name, nextTarget) => {
@@ -929,11 +929,11 @@ export function applyFacialExpressionToVrm(vrm, rawEmotion, options = {}) {
       const val = a >= 1 ? nextTarget : THREE.MathUtils.lerp(curr, nextTarget, a);
       em.setValue(name, val < 0.006 ? 0 : val);
     };
-    const vAa = Math.min(0.48, Math.min(0.42, lip.AA * 0.44 + lip.E * 0.1) * vrmLipScale * ppSuppress);
-    const vIh = Math.min(0.36, Math.min(0.30, lip.I * 0.34 + lip.E * 0.14 + lip.SS * 0.18) * vrmLipScale * ppSuppress);
-    const vOu = Math.min(0.42, Math.max(targetOu, Math.min(0.36, lip.U * 0.40 + lip.FF * 0.14) * vrmLipScale * ppSuppress));
-    const vOh = Math.min(0.44, Math.max(targetOh, Math.min(0.38, lip.O * 0.42) * vrmLipScale * ppSuppress));
-    const vEe = Math.min(0.36, Math.min(0.30, lip.E * 0.34) * vrmLipScale * ppSuppress);
+    const vAa = Math.min(0.58, Math.min(0.46, lip.AA * 0.54 + lip.E * 0.10) * vrmLipScale * ppSuppress);
+    const vIh = Math.min(0.46, Math.min(0.36, lip.I * 0.42 + lip.E * 0.15 + lip.SS * 0.18) * vrmLipScale * ppSuppress);
+    const vOu = Math.min(0.52, Math.max(targetOu, Math.min(0.42, lip.U * 0.48 + lip.FF * 0.14) * vrmLipScale * ppSuppress));
+    const vOh = Math.min(0.56, Math.max(targetOh, Math.min(0.44, lip.O * 0.52) * vrmLipScale * ppSuppress));
+    const vEe = Math.min(0.46, Math.min(0.36, lip.E * 0.42) * vrmLipScale * ppSuppress);
     setVrmViseme('aa', Math.max(targetAa, vAa));
     setVrmViseme('ih', Math.max(targetIh, vIh));
     setVrmViseme('ou', vOu);

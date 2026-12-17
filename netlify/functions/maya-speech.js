@@ -100,7 +100,7 @@ const OPENAI_VOICE_BY_GEMINI = {
 };
 
 async function tryOpenAiTtsFallback(spokenText, voiceName, voiceStylePrompt = '') {
-  const openAiKey = String(process.env.OPENAI_API_KEY || '').trim();
+  const openAiKey = String(process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY || '').trim();
   if (!openAiKey || openAiKey.startsWith('your-') || openAiKey.startsWith('sk-placeholder')) {
     return null;
   }
@@ -157,7 +157,7 @@ const ELEVENLABS_DEFAULT_FEMALE = '21m00Tcm4TlvDq8ikWAM'; // Rachel
 const ELEVENLABS_DEFAULT_MALE = 'ErXwobaYiN019PkySvjV'; // Antoni
 
 async function tryElevenLabsTtsWithTimestamps(spokenText, voiceName) {
-  const elKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const elKey = String(process.env.ELEVENLABS_API_KEY || process.env.VITE_ELEVENLABS_API_KEY || '').trim();
   if (!elKey || elKey.startsWith('your-') || elKey.startsWith('sk-placeholder')) {
     return null;
   }
@@ -209,6 +209,18 @@ const DEFAULT_PRONUNCIATION_RULES = [
   { term: 'LegalEagle', spoken: 'Legal Eagle', enabled: true },
   { term: 'LightSpeed', spoken: 'Light Speed', enabled: true },
   { term: 'GAAP', spoken: 'gap', enabled: true },
+  { term: 'SPHINX', spoken: 'Sphinx', enabled: true },
+  { term: 'OSINT', spoken: 'oh-sint', enabled: true },
+  { term: 'SIGINT', spoken: 'sig-int', enabled: true },
+  { term: 'FIRMS', spoken: 'firms', enabled: true },
+  { term: 'ADS-B', spoken: 'A D S B', enabled: true },
+  { term: 'CAPEX', spoken: 'cap-ex', enabled: true },
+  { term: 'EBITDA', spoken: 'ee-bit-dah', enabled: true },
+  { term: 'SOC2', spoken: 'sock two', enabled: true },
+  { term: 'HIPAA', spoken: 'hip-ah', enabled: true },
+  { term: 'HIIT', spoken: 'hit', enabled: true },
+  { term: 'VIX', spoken: 'vicks', enabled: true },
+  { term: 'SaaS', spoken: 'sass', enabled: true },
 ];
 
 function escapeRegExp(str) {
@@ -379,7 +391,7 @@ exports.handler = async (event) => {
     .trim()
     .slice(0, 220);
 
-  if (body.preferTimestamps && process.env.ELEVENLABS_API_KEY) {
+  if (body.preferTimestamps && (process.env.ELEVENLABS_API_KEY || process.env.VITE_ELEVENLABS_API_KEY)) {
     const elTimestamped = await tryElevenLabsTtsWithTimestamps(spokenText, voiceName);
     if (elTimestamped?.audioDataUri) {
       return {
@@ -402,6 +414,7 @@ exports.handler = async (event) => {
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_GENAI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
     '';
 
   if (!apiKey) {

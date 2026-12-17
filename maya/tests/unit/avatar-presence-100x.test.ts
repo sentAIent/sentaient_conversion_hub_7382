@@ -429,8 +429,8 @@ describe('Avatar 100x Upgrade — Presence, Lighting, Gaze & Studio/Widget Parit
 
     expect(s.eyeMat.roughness).toBeLessThanOrEqual(0.05);
     expect(s.eyeMat.envMapIntensity).toBeGreaterThanOrEqual(1.85);
-    expect(s.skinMat.roughness).toBeCloseTo(0.58, 3);
-    expect(s.skinMat.emissiveIntensity).toBeCloseTo(0.055, 4);
+    expect(s.skinMat.roughness).toBeCloseTo(0.68, 3);
+    expect(s.skinMat.emissiveIntensity).toBeCloseTo(0.045, 4);
     expect(w.skinMat.emissiveIntensity).toBeCloseTo(s.skinMat.emissiveIntensity, 4);
     expect(w.eyeMat.roughness).toBeCloseTo(s.eyeMat.roughness, 4);
   });

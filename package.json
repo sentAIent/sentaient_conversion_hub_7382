@@ -111,7 +111,7 @@
     "matrix:server": "node matrix/server/index.mjs",
     "matrix:build": "cd matrix && vite build",
     "build": "node ./scripts/netlify-build.js",
-    "build:vite": "NODE_OPTIONS=\"--max-old-space-size=8192\" vite build",
+    "build:vite": "NODE_OPTIONS=\"--max-old-space-size=8192\" vite build && node ./scripts/sync-embed-entry.mjs",
     "serve": "vite preview",
     "format:check": "prettier --check \"src/**/*.{js,jsx,css,md}\"",
     "format:fix": "prettier --write \"src/**/*.{js,jsx,css,md}\"",

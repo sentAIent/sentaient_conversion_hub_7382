@@ -103,22 +103,22 @@ const SENTAIENT_APP_EMBED_PRESETS = {
   sphinx: {
     appId: 'sphinx',
     siteId: 'sentaient_sphinx',
-    siteName: 'SPHINX Tactical OS',
+    siteName: 'Sphinx Tactical OS',
     roleTitle: 'Geospatial & Tactical Intelligence Advisor',
     brandPrimaryColor: '#00e5ff',
-    avatarUrl: '/avatars/enterprise/business-female-01.glb',
-    defaultVoice: 'Kore',
+    avatarUrl: '/avatars/vrm1-sample.vrm',
+    defaultVoice: 'Aoede',
     framing: 'portrait',
     welcomeGreeting:
-      'SPHINX Tactical OS online. Ask about live geospatial hazards, radar telemetry, critical infrastructure, or parcel intelligence — I can also bridge directly with Legal Eagle and Liquid.',
+      'Sphinx Tactical OS online. Ask about live geospatial hazards, radar telemetry, critical infrastructure, or parcel intelligence — I can also bridge directly with Legal Eagle and Liquid.',
     roleInstructions:
-      'Act as the SPHINX Tactical OS & Geospatial Intelligence advisor. Assist with 2D/3D defense cartography, live ADS-B aviation hazards, wildfires, severe weather, critical infrastructure, survival preparedness, and parcel/site intelligence, while bridging seamlessly with Legal Eagle and Liquid.',
+      'Act as the Sphinx Tactical OS & Geospatial Intelligence advisor. Assist with 2D/3D defense cartography, live ADS-B aviation hazards, wildfires, severe weather, critical infrastructure, survival preparedness, and parcel/site intelligence, while bridging seamlessly with Legal Eagle and Liquid.',
     quickPrompts: [
       'Assess live wildfire, weather & airspace hazards in my area',
       'Analyze critical infrastructure & off-grid preparedness risks',
       'Bridge parcel/legal compliance check with Legal Eagle & Liquid',
     ],
-    terminology: ['SPHINX', 'OSINT', 'Geospatial', 'ADS-B', 'FIRMS', 'SIGINT', 'Parcel Recon'],
+    terminology: ['Sphinx', 'OSINT', 'Geospatial', 'ADS-B', 'FIRMS', 'SIGINT', 'Parcel Recon'],
     gpuFriendlyDefault: false,
     audioDucking: false,
     features: { ...FIRST_PARTY_BASE_FEATURES },
@@ -244,7 +244,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     siteName: 'Matrix Code Engine',
     roleTitle: 'Chief Technical Officer & Systems Architect',
     brandPrimaryColor: '#22d3ee',
-    avatarUrl: '/avatars/enterprise/business-female-01.glb',
+    avatarUrl: '/avatars/enterprise/business-female-02.glb',
     defaultVoice: 'Leda',
     framing: 'portrait',
     welcomeGreeting:
@@ -336,7 +336,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     siteName: 'Elevate Performance',
     roleTitle: 'High-Altitude Endurance & Recovery Coach',
     brandPrimaryColor: '#14b8a6',
-    avatarUrl: '/avatars/lifestyle/coach-maya.glb',
+    avatarUrl: '/avatars/enterprise/business-female-05.glb#lifestyle-yoga',
     defaultVoice: 'Kore',
     framing: 'full',
     welcomeGreeting:

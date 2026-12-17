@@ -893,7 +893,7 @@ export class LipSyncController {
   startBrowserUtterance(text: string, rate: number = 1.0): void {
     const cleanLen = cleanTextForLipSync(text).length;
     const safeRate = Math.max(0.5, Math.min(2.0, rate || 1.0));
-    const estDuration = Math.max(0.6, cleanLen / (14.5 * safeRate));
+    const estDuration = Math.max(0.6, cleanLen / (11.5 * safeRate));
     this.timeline = buildVisemeTimeline(text, estDuration);
     this.startPerfMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.pausedAtPerfMs = null;
@@ -1073,16 +1073,16 @@ export function evaluateLipSyncFrame({
     if (timelineOverrun) {
       target = createSilentVisemeWeights();
     } else {
-      const mod = 0.54;
+      const mod = 0.86;
       const out = createSilentVisemeWeights();
       out.sil = timelineSample.sil;
       for (const code of ALL_VISEME_CODES) {
         if (code === 'sil') continue;
-        out[code] = timelineSample[code] * mod;
+        out[code] = clamp01(timelineSample[code] * mod);
       }
-      const isClosed = timelineSample.PP > 0.3 || timelineSample.sil > 0.42;
-      out.jawOpen = isClosed ? 0 : timelineSample.jawOpen * mod;
-      out.energy = timelineSample.energy * mod;
+      const isClosed = timelineSample.PP > 0.24 || timelineSample.sil > 0.42;
+      out.jawOpen = isClosed ? 0 : clamp01(timelineSample.jawOpen * mod);
+      out.energy = clamp01(timelineSample.energy * mod);
       target = out;
     }
   } else {

@@ -67,16 +67,16 @@ export function applyPhysicalPortraitMaterialPass(root, envIntensity = 0.92) {
       const isSkin = /(_body|skin|face|head|flesh|dds)/.test(label) && !isHair && !isEye;
       if ('envMapIntensity' in m) {
         if (isEye) {
-          m.envMapIntensity = Math.max(1.85, envIntensity * 2.1);
+          m.envMapIntensity = Math.max(1.9, envIntensity * 2.15);
           if ('roughness' in m) m.roughness = Math.min(m.roughness ?? 0.12, 0.05);
           if ('metalness' in m) m.metalness = 0.0;
         } else if (isSkin) {
-          m.envMapIntensity = envIntensity * 0.62;
-          if ('roughness' in m) m.roughness = 0.58;
+          m.envMapIntensity = envIntensity * 0.45;
+          if ('roughness' in m) m.roughness = 0.68;
           if ('metalness' in m) m.metalness = 0.02;
           if (m.emissive && m.emissive.r === 0 && m.emissive.g === 0 && m.emissive.b === 0) {
-            m.emissive.set('#2a120c');
-            m.emissiveIntensity = 0.055;
+            m.emissive.set('#361810');
+            m.emissiveIntensity = 0.045;
           }
         } else if (isHair) {
           m.envMapIntensity = envIntensity * 1.05;

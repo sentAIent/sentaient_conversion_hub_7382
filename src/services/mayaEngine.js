@@ -1021,7 +1021,7 @@ export function resolveVoiceForAvatar(preset, currentVoiceName) {
 }
 
 const ROBOTIC_NOVELTY_BROWSER_RX =
-  /\b(fred|ralph|albert|trinoids|zarvox|whisper|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|bad news|bahh|wobble|reed|rocko|sandy|shelley|flo|eddy|grandma|grandpa|junior|kathy|princess|espeak)\b/i;
+  /\b(fred|ralph|albert|trinoids|zarvox|whisper|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|pipe\s*organ|superstar|bad news|bahh|wobble|reed|rocko|sandy|shelley|flo|eddy|grandma|grandpa|junior|kathy|princess|espeak|eloquence)\b/i;
 const KNOWN_MALE_BROWSER_RX =
   /\b(daniel|david|alex|aaron|arthur|george|oliver|guy|james|matthew|stephen|andrew|brian|christopher|ryan|male)\b/i;
 const KNOWN_FEMALE_BROWSER_RX =
@@ -1030,10 +1030,11 @@ const KNOWN_FEMALE_BROWSER_RX =
 function scoreBrowserVoiceCandidate(v, hints) {
   const nm = String(v?.name || '').toLowerCase();
   let score = 0;
-  if (/online\s*\(natural\)|natural|neural/i.test(nm)) score += 120;
-  else if (/premium|enhanced|siri/i.test(nm)) score += 100;
-  else if (/google\s+(us|uk)|microsoft\s+(aria|jenny|ava|emma|andrew|brian|guy)/i.test(nm)) score += 90;
-  if (/compact/i.test(nm)) score -= 20;
+  if (/online\s*\(natural\)|natural|neural/i.test(nm)) score += 130;
+  else if (/premium|enhanced|siri/i.test(nm)) score += 110;
+  else if (/google\s+(us|uk)|microsoft\s+(aria|jenny|ava|emma|andrew|brian|guy)/i.test(nm)) score += 95;
+  else if (/\b(samantha|ava|allison|daniel|alex|aria|jenny|guy)\b/i.test(nm)) score += 75;
+  if (/compact/i.test(nm)) score -= 45;
   if (hints.length) {
     const idx = hints.findIndex((h) => nm.includes(h));
     if (idx !== -1) score += (hints.length - idx) * 18;
@@ -1053,8 +1054,9 @@ export function pickBrowserSpeechVoice(allVoices, { gender, voiceName, lang = 'e
   const langPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith(langPrefix));
   const englishPool = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('en'));
   const rawPool = langPool.length > 0 ? langPool : englishPool.length > 0 ? englishPool : voices;
-  const nonNovelty = rawPool.filter((v) => !ROBOTIC_NOVELTY_BROWSER_RX.test(v.name || ''));
-  const pool = nonNovelty.length > 0 ? nonNovelty : rawPool;
+  const nonNovelty = rawPool.filter((v) => !ROBOTIC_NOVELTY_BROWSER_RX.test(v.name || '') && !/compact/i.test(v.name || ''));
+  const nonRoboticFallback = rawPool.filter((v) => !ROBOTIC_NOVELTY_BROWSER_RX.test(v.name || ''));
+  const pool = nonNovelty.length > 0 ? nonNovelty : nonRoboticFallback.length > 0 ? nonRoboticFallback : rawPool;
 
   const sameGenderPool = pool.filter((v) =>
     targetGender === 'male'
@@ -1633,6 +1635,102 @@ export const DEFAULT_PRONUNCIATIONS = [
     spoken: 'gap',
     category: 'Acronym',
     notes: 'Standard accounting pronunciation',
+    enabled: true,
+  },
+  {
+    id: 'pron_sphinx',
+    term: 'SPHINX',
+    spoken: 'Sphinx',
+    category: 'Product',
+    notes: 'Pronounced as the word Sphinx, never spelled letter-by-letter',
+    enabled: true,
+  },
+  {
+    id: 'pron_osint',
+    term: 'OSINT',
+    spoken: 'oh-sint',
+    category: 'Acronym',
+    notes: 'Open-source intelligence',
+    enabled: true,
+  },
+  {
+    id: 'pron_sigint',
+    term: 'SIGINT',
+    spoken: 'sig-int',
+    category: 'Acronym',
+    notes: 'Signals intelligence',
+    enabled: true,
+  },
+  {
+    id: 'pron_firms',
+    term: 'FIRMS',
+    spoken: 'firms',
+    category: 'Acronym',
+    notes: 'NASA fire thermal telemetry',
+    enabled: true,
+  },
+  {
+    id: 'pron_adsb',
+    term: 'ADS-B',
+    spoken: 'A D S B',
+    category: 'Acronym',
+    notes: 'Aviation transponder telemetry',
+    enabled: true,
+  },
+  {
+    id: 'pron_capex',
+    term: 'CAPEX',
+    spoken: 'cap-ex',
+    category: 'Acronym',
+    notes: 'Capital expenditure',
+    enabled: true,
+  },
+  {
+    id: 'pron_ebitda',
+    term: 'EBITDA',
+    spoken: 'ee-bit-dah',
+    category: 'Acronym',
+    notes: 'Standard finance pronunciation',
+    enabled: true,
+  },
+  {
+    id: 'pron_soc2',
+    term: 'SOC2',
+    spoken: 'sock two',
+    category: 'Acronym',
+    notes: 'Security compliance standard',
+    enabled: true,
+  },
+  {
+    id: 'pron_hipaa',
+    term: 'HIPAA',
+    spoken: 'hip-ah',
+    category: 'Acronym',
+    notes: 'Healthcare privacy compliance',
+    enabled: true,
+  },
+  {
+    id: 'pron_hiit',
+    term: 'HIIT',
+    spoken: 'hit',
+    category: 'Acronym',
+    notes: 'High-intensity interval training',
+    enabled: true,
+  },
+  {
+    id: 'pron_vix',
+    term: 'VIX',
+    spoken: 'vicks',
+    category: 'Acronym',
+    notes: 'Volatility index',
+    enabled: true,
+  },
+  {
+    id: 'pron_saas',
+    term: 'SaaS',
+    spoken: 'sass',
+    category: 'Acronym',
+    notes: 'Software as a service',
     enabled: true,
   },
 ];

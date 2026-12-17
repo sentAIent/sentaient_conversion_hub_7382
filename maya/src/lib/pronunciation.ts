@@ -21,6 +21,18 @@ export const DEFAULT_PRONUNCIATION_RULES: PronunciationRuleInput[] = [
   { term: 'LegalEagle', spoken: 'Legal Eagle', enabled: true },
   { term: 'LightSpeed', spoken: 'Light Speed', enabled: true },
   { term: 'GAAP', spoken: 'gap', enabled: true },
+  { term: 'SPHINX', spoken: 'Sphinx', enabled: true },
+  { term: 'OSINT', spoken: 'oh-sint', enabled: true },
+  { term: 'SIGINT', spoken: 'sig-int', enabled: true },
+  { term: 'FIRMS', spoken: 'firms', enabled: true },
+  { term: 'ADS-B', spoken: 'A D S B', enabled: true },
+  { term: 'CAPEX', spoken: 'cap-ex', enabled: true },
+  { term: 'EBITDA', spoken: 'ee-bit-dah', enabled: true },
+  { term: 'SOC2', spoken: 'sock two', enabled: true },
+  { term: 'HIPAA', spoken: 'hip-ah', enabled: true },
+  { term: 'HIIT', spoken: 'hit', enabled: true },
+  { term: 'VIX', spoken: 'vicks', enabled: true },
+  { term: 'SaaS', spoken: 'sass', enabled: true },
 ];
 
 const PRONUNCIATION_STORAGE_KEY = 'sentaient_maya_pronunciations_v1';

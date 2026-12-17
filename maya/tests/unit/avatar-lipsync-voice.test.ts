@@ -150,6 +150,7 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
   const origGeminiKey = process.env.GEMINI_API_KEY;
   const origGoogleGenaiKey = process.env.GOOGLE_GENAI_API_KEY;
   const origGoogleKey = process.env.GOOGLE_API_KEY;
+  const origViteGeminiKeyOuter = process.env.VITE_GEMINI_API_KEY;
 
   beforeAll(async () => {
     await MeshoptDecoder.ready;
@@ -163,6 +164,8 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     else process.env.GOOGLE_GENAI_API_KEY = origGoogleGenaiKey;
     if (origGoogleKey === undefined) delete process.env.GOOGLE_API_KEY;
     else process.env.GOOGLE_API_KEY = origGoogleKey;
+    if (origViteGeminiKeyOuter === undefined) delete process.env.VITE_GEMINI_API_KEY;
+    else process.env.VITE_GEMINI_API_KEY = origViteGeminiKeyOuter;
   });
 
   it('assigns valid gender-matched Gemini voices and distinct voiceStylePrompts across all 24 avatars and 10 unique executive voices', () => {
@@ -676,14 +679,22 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     process.env.GEMINI_API_KEY = '';
     delete process.env.GOOGLE_GENAI_API_KEY;
     delete process.env.GOOGLE_API_KEY;
+    const origViteGeminiKey = process.env.VITE_GEMINI_API_KEY;
+    const origViteOpenAiKey = process.env.VITE_OPENAI_API_KEY;
+    const origElevenKey = process.env.ELEVENLABS_API_KEY;
+    const origViteElevenKey = process.env.VITE_ELEVENLABS_API_KEY;
+    delete process.env.VITE_GEMINI_API_KEY;
     const origOpenAiKey = process.env.OPENAI_API_KEY;
     delete process.env.OPENAI_API_KEY;
+    delete process.env.VITE_OPENAI_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
+    delete process.env.VITE_ELEVENLABS_API_KEY;
     const missingKeyRes = await speechFn.handler({ httpMethod: 'POST', body: JSON.stringify({ text: 'Hello' }) });
     expect(missingKeyRes.statusCode).toBe(200);
     expect(JSON.parse(missingKeyRes.body).mode).toBe('missing_key');
 
-    // OpenAI HD TTS fallback when GEMINI_API_KEY is absent but OPENAI_API_KEY is present
-    process.env.OPENAI_API_KEY = 'sk-test-openai-key';
+    // OpenAI HD TTS fallback when GEMINI_API_KEY is absent (also via VITE_OPENAI_API_KEY)
+    process.env.VITE_OPENAI_API_KEY = 'sk-test-openai-key';
     globalThis.fetch = (async () => ({
       ok: true,
       status: 200,
@@ -700,8 +711,14 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     expect(openAiJson.audioDataUri).toContain('data:audio/mpeg;base64,');
     if (origOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = origOpenAiKey;
+    if (origViteOpenAiKey === undefined) delete process.env.VITE_OPENAI_API_KEY;
+    else process.env.VITE_OPENAI_API_KEY = origViteOpenAiKey;
+    if (origElevenKey === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = origElevenKey;
+    if (origViteElevenKey === undefined) delete process.env.VITE_ELEVENLABS_API_KEY;
+    else process.env.VITE_ELEVENLABS_API_KEY = origViteElevenKey;
 
-    process.env.GEMINI_API_KEY = 'test-key-123';
+    process.env.VITE_GEMINI_API_KEY = 'test-vite-gemini-key-123';
     const badJsonRes = await speechFn.handler({ httpMethod: 'POST', body: '{bad' });
     expect(badJsonRes.statusCode).toBe(400);
     const emptyTextRes = await speechFn.handler({ httpMethod: 'POST', body: JSON.stringify({ text: '   ' }) });
@@ -738,7 +755,7 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       const res = await speechFn.handler({
         httpMethod: 'POST',
         body: JSON.stringify({
-          text: 'Visit sentAIent.com for GAAP analytics.',
+          text: 'Visit sentAIent.com for SPHINX OSINT, CAPEX, EBITDA, and GAAP analytics.',
           voiceName: v.id,
           voiceStylePrompt: 'Line1\nLine2 ' + 'x'.repeat(250),
         }),
@@ -749,6 +766,11 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
       expect(parsed.voiceName).toBe(v.id);
       expect(lastPayload.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(v.id);
       expect(parsed.spokenApplied).toContain('sentient dot com');
+      expect(parsed.spokenApplied).toContain('Sphinx');
+      expect(parsed.spokenApplied).not.toContain('SPHINX');
+      expect(parsed.spokenApplied).toContain('oh sint');
+      expect(parsed.spokenApplied).toContain('cap ex');
+      expect(parsed.spokenApplied).toContain('ee bit dah');
       expect(parsed.spokenApplied).toContain('gap');
 
       const promptText: string = lastPayload.contents[0].parts[0].text;
@@ -1054,5 +1076,25 @@ describe('Voice Matching, Gender Alignment & Dual-Signal Coarticulated Lip-Sync'
     expect(vrmLevels[0]).toBeLessThan(vrmLevels[1]);
     expect(vrmLevels[1]).toBeLessThan(vrmLevels[2]);
     expect(vrmLevels[2]).toBeLessThan(0.75);
+  });
+
+  it('normalizes SPHINX and ecosystem acronyms into natural spoken forms in both mayaEngine.js and maya/src/lib/pronunciation.ts', async () => {
+    const mayaEngine = await import('../../../src/services/mayaEngine.js');
+    const studioPron = await import('../../src/lib/pronunciation');
+    const sample = 'SPHINX Tactical OS online with OSINT, FIRMS, CAPEX, EBITDA, and GAAP.';
+
+    for (const fn of [
+      (text: string) => mayaEngine.applyPronunciationRules(text, mayaEngine.DEFAULT_PRONUNCIATIONS, []),
+      (text: string) => studioPron.applyPronunciationRules(text, studioPron.DEFAULT_PRONUNCIATION_RULES, []),
+    ]) {
+      const spoken = fn(sample);
+      expect(spoken).toContain('Sphinx');
+      expect(spoken).not.toContain('SPHINX');
+      expect(spoken).toContain('oh-sint');
+      expect(spoken).toContain('firms');
+      expect(spoken).toContain('cap-ex');
+      expect(spoken).toContain('ee-bit-dah');
+      expect(spoken).toContain('gap');
+    }
   });
 });

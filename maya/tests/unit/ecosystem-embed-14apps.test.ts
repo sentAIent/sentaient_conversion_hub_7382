@@ -75,6 +75,11 @@ describe('14-App Embedded Maya Platform, First-Party Trust Tier & Cloud Sync', (
       expect(clientPreset.appId).toBe(serverPreset.appId);
       expect(clientPreset.siteName).toBe(serverPreset.siteName);
       expect(clientPreset.avatarUrl).toMatch(/^\/avatars\//);
+      const cleanAssetPath = String(clientPreset.avatarUrl).split('#')[0].replace(/^\//, '');
+      expect(
+        fs.existsSync(path.resolve(process.cwd(), '../public', cleanAssetPath)),
+        `Missing preset avatar asset public/${cleanAssetPath} for ${appId}`
+      ).toBe(true);
       expect(clientPreset.brandPrimaryColor).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(clientPreset.quickPrompts.length).toBeGreaterThanOrEqual(3);
       expect(clientPreset.features.languageLearning).toBe(appId === 'maya');

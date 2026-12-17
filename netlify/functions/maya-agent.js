@@ -567,7 +567,16 @@ function applyCoreBrandPronunciations(text) {
     .replace(/(?<![A-Za-z0-9])sentAIent\.ai(?![A-Za-z0-9])/gi, 'sentient dot A I')
     .replace(/(?<![A-Za-z0-9])sent-AI-ent(?![A-Za-z0-9])/gi, 'sentient')
     .replace(/(?<![A-Za-z0-9])sent AI ent(?![A-Za-z0-9])/gi, 'sentient')
-    .replace(/(?<![A-Za-z0-9])sentAIent(?![A-Za-z0-9])/gi, 'sentient');
+    .replace(/(?<![A-Za-z0-9])sentAIent(?![A-Za-z0-9])/gi, 'sentient')
+    .replace(/(?<![A-Za-z0-9])SPHINX(?![A-Za-z0-9])/g, 'Sphinx')
+    .replace(/(?<![A-Za-z0-9])OSINT(?![A-Za-z0-9])/gi, 'oh-sint')
+    .replace(/(?<![A-Za-z0-9])SIGINT(?![A-Za-z0-9])/gi, 'sig-int')
+    .replace(/(?<![A-Za-z0-9])FIRMS(?![A-Za-z0-9])/g, 'firms')
+    .replace(/(?<![A-Za-z0-9])CAPEX(?![A-Za-z0-9])/gi, 'cap-ex')
+    .replace(/(?<![A-Za-z0-9])EBITDA(?![A-Za-z0-9])/gi, 'ee-bit-dah')
+    .replace(/(?<![A-Za-z0-9])SOC2(?![A-Za-z0-9])/gi, 'sock two')
+    .replace(/(?<![A-Za-z0-9])HIPAA(?![A-Za-z0-9])/gi, 'hip-ah')
+    .replace(/(?<![A-Za-z0-9])GAAP(?![A-Za-z0-9])/gi, 'gap');
 }
 
 function parseDataUri(dataUri) {
@@ -873,6 +882,7 @@ exports.handler = async (event) => {
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_GENAI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
     '';
 
   if (!apiKey) {
