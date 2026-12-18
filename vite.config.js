@@ -137,6 +137,7 @@ export default defineConfig({
     react(),
     // sri(), // Temporarily disabled: crashes behind network proxies when fetching external CDN hashes
     VitePWA({
+      selfDestroying: true,
       registerType: 'autoUpdate',
       manifest: {
         name: 'Sentaient AI Companion',

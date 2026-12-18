@@ -15,6 +15,16 @@
     }
   } catch (e) {}
 
+  try {
+    if (window.location.origin === hostOrigin && 'serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        for (var i = 0; i < regs.length; i += 1) {
+          try { regs[i].update(); } catch (e) {}
+        }
+      }).catch(function () {});
+    }
+  } catch (e) {}
+
   var rawAttr = (scriptEl && scriptEl.getAttribute('data-maya-config')) || '';
   if (rawAttr.length > 32768) {
     rawAttr = rawAttr.slice(0, 32768);
