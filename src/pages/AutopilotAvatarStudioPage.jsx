@@ -30,6 +30,7 @@ import MayaAvatarStage from '../components/ecosystem/MayaAvatarStage';
 import MayaClipStudioModal from '../components/ecosystem/MayaClipStudioModal';
 import MayaClipScriptLibraryDrawer from '../components/ecosystem/MayaClipScriptLibraryDrawer';
 import MayaWardrobeCustomizerPanel from '../components/ecosystem/MayaWardrobeCustomizerPanel';
+import AutopilotCheckinBanner from '../components/autopilot/AutopilotCheckinBanner';
 import {
   loadAvatarCustomizationForId,
   saveAvatarCustomizationForId,
@@ -541,6 +542,12 @@ export default function AutopilotAvatarStudioPage() {
               <Clapperboard className="w-4 h-4 text-cyan-300" /> Full CapCut Timeline
             </button>
             <Link
+              to="/autopilot/planner"
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-bold text-emerald-200 flex items-center gap-1.5"
+            >
+              <CalendarClock className="w-4 h-4" /> Content Planner &amp; Calendar
+            </Link>
+            <Link
               to="/autopilot"
               className="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300"
             >
@@ -548,6 +555,8 @@ export default function AutopilotAvatarStudioPage() {
             </Link>
           </div>
         </div>
+
+        <AutopilotCheckinBanner />
 
         {/* AI Talent Role Strip */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-3 space-y-2">

@@ -7,13 +7,13 @@
       "id": "web_launch_no_wait",
       "label": "Live on Web Now — Zero App Store Wait",
       "badge": "LIVE ON WEB NOW • NO APP STORE WAIT",
-      "directive": "Emphasize that users do not need to wait for Apple App Store or Google Play approval — they can open it in any browser right now and create a free account at sentaient.com/register."
+      "directive": "Emphasize that users do not need to wait for Apple App Store or Google Play approval — they can open it in any browser right now at sentaient.com."
     },
     {
       "id": "problem_solution_hook",
       "label": "Problem -> Instant Web Solution",
-      "badge": "INSTANT BROWSER ACCESS • FREE SIGNUP",
-      "directive": "Open with a sharp relatable pain point, show how this web app solves it in seconds right from a mobile or desktop browser, and invite readers to sign up at sentaient.com/register."
+      "badge": "INSTANT BROWSER ACCESS • SENTAIENT.COM",
+      "directive": "Open with a sharp relatable pain point, show how this web app solves it in seconds right from a mobile or desktop browser, and invite readers to explore it live at sentaient.com."
     },
     {
       "id": "feature_spotlight",
@@ -47,7 +47,6 @@
       },
       "trendKeywords": ["ai agent", "web app", "browser ai", "multi-agent", "voice ai", "saas"],
       "heroAssets": [
-        "public/hero_apps_montage.jpg",
         "public/human_centered_apps_hero.jpg",
         "public/connect_elevate_hero.jpg"
       ],
@@ -57,7 +56,7 @@
       "valueProps": [
         "Instant browser access to Icebreaker, MindWave, Maya, Interstellar, Sphinx, and Legal Eagle",
         "Works on mobile and desktop browsers today while iOS and Android store reviews complete",
-        "One free SentAIent account unlocks the full web app ecosystem"
+        "Instant browser access across the entire SentAIent AI web app suite"
       ],
       "hashtags": [
         "#SentAIent",

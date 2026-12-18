@@ -239,6 +239,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/autopilot-planner"
+  to = "/.netlify/functions/autopilot-planner"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/embed/maya"
   to = "/embed/maya/index.html"
   status = 200
@@ -314,3 +320,11 @@
 [[edge_functions]]
   path = "/embed/*"
   function = "embed-headers"
+
+[[edge_functions]]
+  path = "/maya-concierge.js"
+  function = "concierge-cors"
+
+[[edge_functions]]
+  path = "/maya/maya-concierge.js"
+  function = "concierge-cors"

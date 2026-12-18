@@ -8,9 +8,12 @@ import { PUBLISHER_ROOT, REPO_ROOT } from './env.mjs';
 import { synthesizeMultiVoiceSegments, synthesizeSpeechSegment } from './maya-voice.mjs';
 import { buildOmnichannelExportKit, buildSubtitleCues } from './channel-kit.mjs';
 import { buildKineticAssSubtitles, mixVoiceWithAmbientBed } from './captions-audio.mjs';
-import { captureLiveWebBroll } from './broll-capture.mjs';
+import { captureLiveProductFrames, captureLiveWebBroll } from './broll-capture.mjs';
 import { renderPhotorealisticAvatarVideo } from './live-avatar-render.mjs';
 import { computeCouncilAvatarRect, renderLocal3dLipSyncSegments } from './avatar-3d-renderer.mjs';
+import { resolveStudioEngine } from './studio-engines.mjs';
+import { renderBroadcastStudioVideo } from './studio-video-engine.mjs';
+import { runVisualQualityGate } from './visual-qa.mjs';
 import { localizeBannerText, resolveLanguage } from './localization.mjs';
 import { resolveStoreMessaging } from './store-status.mjs';
 
@@ -25,20 +28,25 @@ function escapeXml(str) {
     .replace(/'/g, '&apos;');
 }
 
-function wrapLines(text, maxCharsPerLine = 24, maxLines = 3) {
-  const words = String(text || '').trim().split(/\s+/);
+export function wrapLines(text, maxCharsPerLine = 24, maxLines = 3) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
   const lines = [];
   let current = '';
 
-  for (const word of words) {
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
     if (!current) {
       current = word;
     } else if (`${current} ${word}`.length <= maxCharsPerLine) {
       current = `${current} ${word}`;
     } else {
       lines.push(current);
+      if (lines.length >= maxLines) {
+        lines[lines.length - 1] = `${lines[lines.length - 1].slice(0, Math.max(4, maxCharsPerLine - 1)).trim()}…`;
+        current = '';
+        break;
+      }
       current = word;
-      if (lines.length === maxLines - 1) break;
     }
   }
   if (current && lines.length < maxLines) {
@@ -47,110 +55,192 @@ function wrapLines(text, maxCharsPerLine = 24, maxLines = 3) {
   return lines;
 }
 
-async function renderCircularAvatarBuffer(thumbRelPath, size, ringColor = '#38BDF8', dim = false) {
-  const fullPath = thumbRelPath ? path.join(REPO_ROOT, thumbRelPath) : null;
-  if (!fullPath || !fs.existsSync(fullPath)) return null;
-
-  const innerSize = size - 12;
-  const circleMask = Buffer.from(
-    `<svg width="${innerSize}" height="${innerSize}" xmlns="http://www.w3.org/2000/svg"><circle cx="${innerSize / 2}" cy="${innerSize / 2}" r="${innerSize / 2}" fill="#fff"/></svg>`
-  );
-
-  let portrait = sharp(fullPath)
-    .resize(innerSize, innerSize, { fit: 'cover', position: 'top' })
-    .ensureAlpha();
-
-  if (dim) {
-    portrait = portrait.modulate({ brightness: 0.62, saturation: 0.75 });
+function getInitials(name = 'Maya AI') {
+  const parts = String(name || 'Maya AI')
+    .replace(/^(Dr\.?|Mr\.?|Ms\.?|Mrs\.?)\s+/i, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }
+  return String(parts[0] || 'MA').slice(0, 2).toUpperCase();
+}
 
-  const maskedPortrait = await portrait
-    .composite([{ input: circleMask, blend: 'dest-in' }])
-    .png()
-    .toBuffer();
+async function renderCircularAvatarBuffer(_thumbRelPath, size, ringColor = '#38BDF8', dim = false, avatarName = 'Maya AI') {
+  const safeAccent = escapeXml(ringColor || '#38BDF8');
+  const initials = escapeXml(getInitials(avatarName));
+  const strokeOpacity = dim ? 0.35 : 0.95;
+  const textOpacity = dim ? 0.55 : 0.98;
+  const fontSize = Math.round(size * 0.34);
 
-  const ringSvg = Buffer.from(
-    `<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 3}" fill="#070d1b" stroke="${escapeXml(ringColor)}" stroke-width="${dim ? 2 : 5}" stroke-opacity="${dim ? 0.35 : 0.95}"/>
-    </svg>`
-  );
+  const emblemSvg = Buffer.from(`
+<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="emblemGlow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="${safeAccent}" stop-opacity="${dim ? 0.16 : 0.32}"/>
+      <stop offset="65%" stop-color="#0B1428" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050814" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+  <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 4}" fill="url(#emblemGlow)" stroke="${safeAccent}" stroke-width="${dim ? 2 : 4}" stroke-opacity="${strokeOpacity}"/>
+  <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 11}" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+  <text x="${size / 2}" y="${Math.round(size / 2 + fontSize * 0.35)}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="${fontSize}" font-weight="800" letter-spacing="1" fill="#FFFFFF" fill-opacity="${textOpacity}">${initials}</text>
+  <circle cx="${Math.round(size * 0.78)}" cy="${Math.round(size * 0.78)}" r="${Math.max(4, Math.round(size * 0.065))}" fill="${safeAccent}" fill-opacity="${dim ? 0.45 : 1}"/>
+</svg>`);
 
-  return sharp(ringSvg)
-    .composite([{ input: maskedPortrait, top: 6, left: 6 }])
-    .png()
-    .toBuffer();
+  return sharp(emblemSvg).png().toBuffer();
+}
+
+export function computeCardLayoutMetrics({
+  width = 1080,
+  height = 1350,
+  hookLineCount = 2,
+  taglineLineCount = 2,
+} = {}) {
+  const isLandscape = width > height;
+  const isTallVertical = height > width && height / width >= 1.5;
+  const padX = isLandscape ? 84 : 68;
+  const badgeY = isLandscape ? 60 : isTallVertical ? 120 : 66;
+  const footerH = 84;
+  const footerY = height - (isTallVertical ? 148 : 112);
+
+  const taglineFontSize = isLandscape ? 26 : isTallVertical ? 28 : 24;
+  const taglineLineH = isLandscape ? 36 : isTallVertical ? 38 : 34;
+  const gapFooterTagline = isTallVertical ? 38 : 26;
+  const safeTagLines = Math.max(1, Number(taglineLineCount) || 1);
+  const taglineBottomBaseline = footerY - gapFooterTagline;
+  const taglineY = taglineBottomBaseline - (safeTagLines - 1) * taglineLineH;
+  const taglineTop = taglineY - Math.round(taglineFontSize * 0.85);
+
+  const hookFontSize = isLandscape ? 54 : isTallVertical ? 60 : 50;
+  const hookLineH = isLandscape ? 66 : isTallVertical ? 72 : 60;
+  const gapTaglineHook = isTallVertical ? 32 : 24;
+  const safeHookLines = Math.max(1, Number(hookLineCount) || 1);
+  const hookBottomBaseline = taglineTop - gapTaglineHook;
+  const hookStartY = hookBottomBaseline - (safeHookLines - 1) * hookLineH;
+  const hookTop = hookStartY - Math.round(hookFontSize * 0.85);
+
+  const brandLabelY = hookTop - 22;
+  const avatarSize = isTallVertical ? 104 : 96;
+  const lowerThirdH = 74;
+  const lowerThirdY = brandLabelY - 24 - lowerThirdH;
+  const avatarTop = lowerThirdY - Math.round((avatarSize - lowerThirdH) / 2);
+
+  return {
+    isLandscape,
+    isTallVertical,
+    padX,
+    badgeY,
+    footerY,
+    footerH,
+    taglineFontSize,
+    taglineLineH,
+    taglineY,
+    taglineTop,
+    taglineBottomBaseline,
+    hookFontSize,
+    hookLineH,
+    hookStartY,
+    hookTop,
+    hookBottomBaseline,
+    brandLabelY,
+    avatarSize,
+    lowerThirdH,
+    lowerThirdY,
+    avatarTop,
+  };
+}
+
+function getCardWrapLimits({ width, height }) {
+  const isLandscape = width > height;
+  const isTallVertical = height > width && height / width >= 1.5;
+  return {
+    hookChars: isLandscape ? 34 : isTallVertical ? 21 : 30,
+    taglineChars: isLandscape ? 58 : isTallVertical ? 36 : 56,
+  };
+}
+
+function sanitizeEditorialBadgeText(rawBadge, brandCategory) {
+  const candidate = String(rawBadge || '').trim();
+  if (!candidate || /\b(9:16|16:9|1:1|AVATAR REEL|CAROUSEL KIT)\b/i.test(candidate)) {
+    return String(brandCategory || 'SENTAIENT ECOSYSTEM').toUpperCase().slice(0, 40);
+  }
+  return candidate.toUpperCase().slice(0, 44);
 }
 
 function buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline, ctaBannerText, liveBadgeText }) {
   const accent = brand.accentHex || '#00D4FF';
-  const isVertical = height > width;
-  const isLandscape = width > height;
-  const badgeText = escapeXml(format?.badge || liveBadgeText || angle?.badge || 'LIVE ON WEB NOW • NO APP STORE WAIT');
-  const brandLabel = escapeXml(brand.name.toUpperCase());
-  const hookLines = wrapLines(hook, isLandscape ? 32 : isVertical ? 19 : 22, 3).map(escapeXml);
-  const taglineLines = wrapLines(subline || brand.tagline, isLandscape ? 54 : isVertical ? 34 : 38, 2).map(escapeXml);
-  const shortUrl = escapeXml(brand.webUrl.replace(/^https?:\/\//, ''));
+  const wrapLimits = getCardWrapLimits({ width, height });
+  const hookLines = wrapLines(hook, wrapLimits.hookChars, 3).map(escapeXml);
+  const taglineLines = wrapLines(subline || brand.tagline, wrapLimits.taglineChars, 2).map(escapeXml);
+  const layout = computeCardLayoutMetrics({
+    width,
+    height,
+    hookLineCount: hookLines.length,
+    taglineLineCount: taglineLines.length,
+  });
+
+  const badgeText = escapeXml(sanitizeEditorialBadgeText(liveBadgeText || angle?.badge, brand.category));
+  const brandLabel = escapeXml(String(brand.name || 'SentAIent').toUpperCase());
+  const shortUrl = escapeXml(String(brand.webUrl || 'https://sentaient.com').replace(/^https?:\/\//, ''));
   const avatarName = escapeXml(avatar?.shortName || 'Maya AI');
   const avatarRole = escapeXml(avatar?.roleTitle || 'AI Studio Presenter');
-  const safeCtaBanner = escapeXml(ctaBannerText || 'USE IN BROWSER TODAY • SIGN UP FREE');
-
-  const padX = isLandscape ? 84 : 68;
-  const badgeY = isLandscape ? 64 : isVertical ? 124 : 68;
-  const hookStartY = isLandscape ? 520 : isVertical ? 1150 : 540;
-  const lineHeight = isLandscape ? 74 : isVertical ? 80 : 62;
-  const fontSize = isLandscape ? 62 : isVertical ? 66 : 52;
-  const ctaY = height - (isLandscape ? 148 : isVertical ? 186 : 132);
-  const lowerThirdY = hookStartY - 196;
+  const safeCtaBanner = escapeXml(ctaBannerText || 'EXPLORE LIVE IN BROWSER • LINK IN POST');
+  const padX = layout.padX;
 
   const hookSvg = hookLines
     .map(
       (line, idx) =>
-        `<text x="${padX}" y="${hookStartY + idx * lineHeight}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="${fontSize}" font-weight="800" fill="#FFFFFF">${line}</text>`
+        `<text x="${padX}" y="${layout.hookStartY + idx * layout.hookLineH}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="${layout.hookFontSize}" font-weight="800" fill="#FFFFFF">${line}</text>`
     )
     .join('\n');
 
-  const taglineY = hookStartY + hookLines.length * lineHeight + 20;
   const taglineSvg = taglineLines
     .map(
       (line, idx) =>
-        `<text x="${padX}" y="${taglineY + idx * 40}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="28" font-weight="400" fill="#D5DCE8">${line}</text>`
+        `<text x="${padX}" y="${layout.taglineY + idx * layout.taglineLineH}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="${layout.taglineFontSize}" font-weight="400" fill="#D5DCE8">${line}</text>`
     )
     .join('\n');
+
+  const pillX = avatar ? padX + layout.avatarSize + 16 : padX;
 
   return Buffer.from(`
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="vignette" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#05070E" stop-opacity="0.76"/>
-      <stop offset="38%" stop-color="#05070E" stop-opacity="0.28"/>
-      <stop offset="72%" stop-color="#05070E" stop-opacity="0.90"/>
+      <stop offset="0%" stop-color="#05070E" stop-opacity="0.78"/>
+      <stop offset="36%" stop-color="#05070E" stop-opacity="0.26"/>
+      <stop offset="68%" stop-color="#05070E" stop-opacity="0.90"/>
       <stop offset="100%" stop-color="#05070E" stop-opacity="0.97"/>
     </linearGradient>
   </defs>
   <rect width="${width}" height="${height}" fill="url(#vignette)"/>
-  <rect x="${padX}" y="${badgeY}" width="${Math.min(width - padX * 2, badgeText.length * 14 + 44)}" height="42" rx="21" fill="${accent}" fill-opacity="0.22" stroke="${accent}" stroke-width="2"/>
-  <text x="${padX + 22}" y="${badgeY + 28}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="19" font-weight="700" letter-spacing="1.4" fill="${accent}">${badgeText}</text>
+  <rect x="${padX}" y="${layout.badgeY}" width="${Math.min(width - padX * 2 - 150, badgeText.length * 13 + 44)}" height="40" rx="20" fill="#070D1B" fill-opacity="0.82" stroke="${accent}" stroke-width="1.8"/>
+  <text x="${padX + 20}" y="${layout.badgeY + 26}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="1.2" fill="${accent}">${badgeText}</text>
 
   ${avatar ? `
-  <rect x="${padX + 128}" y="${lowerThirdY + 12}" width="${Math.min(440, Math.max(290, avatarName.length * 16 + 90))}" height="74" rx="14" fill="#070D1B" fill-opacity="0.88" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.5"/>
-  <text x="${padX + 148}" y="${lowerThirdY + 42}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">${avatarName}</text>
-  <text x="${padX + 148}" y="${lowerThirdY + 69}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="16" font-weight="600" fill="${accent}">${avatarRole} • Maya AI</text>
+  <rect x="${pillX}" y="${layout.lowerThirdY}" width="${Math.min(440, Math.max(290, avatarName.length * 16 + 90))}" height="${layout.lowerThirdH}" rx="14" fill="#070D1B" fill-opacity="0.90" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="${pillX + 18}" y="${layout.lowerThirdY + 30}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFFFFF">${avatarName}</text>
+  <text x="${pillX + 18}" y="${layout.lowerThirdY + 56}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="15" font-weight="600" fill="${accent}">${avatarRole} • Maya AI</text>
   ` : ''}
 
-  <text x="${padX}" y="${hookStartY - 72}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="3" fill="${accent}">${brandLabel}</text>
+  <text x="${padX}" y="${layout.brandLabelY}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="${accent}">${brandLabel}</text>
   ${hookSvg}
   ${taglineSvg}
 
-  <rect x="${padX}" y="${ctaY}" width="${width - padX * 2}" height="92" rx="18" fill="${accent}"/>
-  <text x="${width / 2}" y="${ctaY + 39}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="25" font-weight="800" fill="#05070E">${safeCtaBanner}</text>
-  <text x="${width / 2}" y="${ctaY + 72}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="600" fill="#05070E">${shortUrl}  |  sentaient.com/register</text>
+  <rect x="${padX}" y="${layout.footerY}" width="${width - padX * 2}" height="${layout.footerH}" rx="14" fill="#070D1B" fill-opacity="0.92" stroke="${accent}" stroke-opacity="0.48" stroke-width="1.5"/>
+  <rect x="${padX}" y="${layout.footerY}" width="8" height="${layout.footerH}" rx="4" fill="${accent}"/>
+  <text x="${padX + 28}" y="${layout.footerY + 35}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="0.8" fill="${accent}">${safeCtaBanner}</text>
+  <text x="${padX + 28}" y="${layout.footerY + 64}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="20" font-weight="600" fill="#E2E8F0">${shortUrl}</text>
 </svg>`);
 }
 
-async function renderBrandedImage({
+export async function renderBrandedImage({
   width,
   height,
   brand,
+  brandProfile = null,
   angle,
   format,
   avatar,
@@ -161,49 +251,82 @@ async function renderBrandedImage({
   heroRelPath,
   outPath,
 }) {
-  const isVertical = height > width;
-  const isLandscape = width > height;
-  const padX = isLandscape ? 84 : 68;
-  const heroPath = heroRelPath ? path.join(REPO_ROOT, heroRelPath) : null;
-  const logoPath = brand.logoAsset ? path.join(REPO_ROOT, brand.logoAsset) : null;
+  const mergedBrand = brandProfile
+    ? {
+        ...brand,
+        accentHex: brandProfile?.theme?.accentHex || brand.accentHex,
+        bgHex: brandProfile?.theme?.bgHex || brand.bgHex,
+        logoAsset: brandProfile?.assets?.logoAsset || brand.logoAsset,
+        category: brandProfile?.theme?.badgeText || brand.category,
+      }
+    : brand;
+  const resolvedHeroRel = brandProfile?.assets?.heroAsset || heroRelPath;
+  const resolvedBadge = brandProfile?.theme?.badgeText || liveBadgeText;
+  const resolvedCtaBanner = brandProfile?.approvedCtas?.[0] || ctaBannerText;
+
+  const wrapLimits = getCardWrapLimits({ width, height });
+  const hookLines = wrapLines(hook, wrapLimits.hookChars, 3);
+  const taglineLines = wrapLines(subline || mergedBrand.tagline, wrapLimits.taglineChars, 2);
+  const layout = computeCardLayoutMetrics({
+    width,
+    height,
+    hookLineCount: hookLines.length,
+    taglineLineCount: taglineLines.length,
+  });
+  const padX = layout.padX;
+  const heroPath = resolvedHeroRel ? path.join(REPO_ROOT, resolvedHeroRel) : null;
+  const logoPath = mergedBrand.logoAsset ? path.join(REPO_ROOT, mergedBrand.logoAsset) : null;
 
   let base;
   if (heroPath && fs.existsSync(heroPath)) {
     base = sharp(heroPath).resize(width, height, { fit: 'cover', position: 'center' });
   } else {
     base = sharp({
-      create: { width, height, channels: 4, background: brand.bgHex || '#05070E' },
+      create: { width, height, channels: 4, background: mergedBrand.bgHex || '#05070E' },
     });
   }
 
   const composites = [
     {
-      input: buildOverlaySvg({ width, height, brand, angle, format, avatar, hook, subline, ctaBannerText, liveBadgeText }),
+      input: buildOverlaySvg({
+        width,
+        height,
+        brand: mergedBrand,
+        angle,
+        format,
+        avatar,
+        hook,
+        subline,
+        ctaBannerText: resolvedCtaBanner,
+        liveBadgeText: resolvedBadge,
+      }),
       top: 0,
       left: 0,
     },
   ];
 
   if (logoPath && fs.existsSync(logoPath)) {
-    const logoSize = isVertical ? 120 : 96;
+    const logoSize = layout.isTallVertical ? 96 : 82;
+    const chipSize = logoSize + 18;
+    const chipTop = layout.badgeY - 8;
+    const chipLeft = width - padX - chipSize;
+    const logoChipBg = Buffer.from(
+      `<svg width="${chipSize}" height="${chipSize}" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="${chipSize - 2}" height="${chipSize - 2}" rx="18" fill="#070D1B" fill-opacity="0.88" stroke="${escapeXml(mergedBrand.accentHex || '#00D4FF')}" stroke-opacity="0.45" stroke-width="1.5"/></svg>`
+    );
     const logoBuf = await sharp(logoPath)
       .resize(logoSize, logoSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer();
-    composites.push({
-      input: logoBuf,
-      top: isLandscape ? 54 : isVertical ? 112 : 58,
-      left: width - padX - logoSize,
-    });
+    composites.push({ input: logoChipBg, top: chipTop, left: chipLeft });
+    composites.push({ input: logoBuf, top: chipTop + 9, left: chipLeft + 9 });
   }
 
-  if (avatar?.thumbAsset) {
-    const hookStartY = isLandscape ? 520 : isVertical ? 1150 : 540;
-    const avatarBuf = await renderCircularAvatarBuffer(avatar.thumbAsset, 112, brand.accentHex || '#38BDF8', false);
+  if (avatar) {
+    const avatarBuf = await renderCircularAvatarBuffer(avatar.thumbAsset, layout.avatarSize, mergedBrand.accentHex || '#38BDF8', false, avatar.shortName);
     if (avatarBuf) {
       composites.push({
         input: avatarBuf,
-        top: hookStartY - 204,
+        top: layout.avatarTop,
         left: padX,
       });
     }
@@ -279,9 +402,10 @@ async function renderCouncilFrame({
     )
     .join('\n')}
 
-  <rect x="${padX}" y="${ctaY}" width="${width - padX * 2}" height="76" rx="16" fill="${accent}"/>
-  <text x="${width / 2}" y="${ctaY + 34}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#05070E">USE IN BROWSER TODAY • SIGN UP FREE</text>
-  <text x="${width / 2}" y="${ctaY + 61}" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="18" font-weight="600" fill="#05070E">${shortUrl}  |  sentaient.com/register</text>
+  <rect x="${padX}" y="${ctaY}" width="${width - padX * 2}" height="78" rx="14" fill="#070D1B" fill-opacity="0.92" stroke="${accent}" stroke-opacity="0.52" stroke-width="1.5"/>
+  <rect x="${padX}" y="${ctaY}" width="8" height="78" rx="4" fill="${accent}"/>
+  <text x="${padX + 28}" y="${ctaY + 34}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="0.8" fill="${accent}">EXPLORE LIVE IN BROWSER • NO DOWNLOAD</text>
+  <text x="${padX + 28}" y="${ctaY + 61}" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="19" font-weight="600" fill="#E2E8F0">${shortUrl}</text>
 </svg>`);
 
   const composites = [{ input: svgOverlay, top: 0, left: 0 }];
@@ -293,7 +417,7 @@ async function renderCouncilFrame({
     const x = padX + col * (boxW + colGap) + Math.floor((boxW - avatarSize) / 2);
     const y = gridTop + row * (boxH + rowGap) + 22;
     const isSpeaking = seat.seatId === activeSeatId;
-    const avatarBuf = await renderCircularAvatarBuffer(seat.avatar.thumbAsset, avatarSize, seat.accentHex, !isSpeaking);
+    const avatarBuf = await renderCircularAvatarBuffer(seat.avatar.thumbAsset, avatarSize, seat.accentHex, !isSpeaking, seat.avatar.shortName);
     if (avatarBuf) {
       composites.push({ input: avatarBuf, top: y, left: x });
     }
@@ -500,9 +624,12 @@ export async function generateCampaignMedia({
   storeMessaging = null,
   enableCaptions = true,
   enableMusicDucking = true,
-  enableBroll = false,
+  enableBroll = true,
   enableLiveAvatar = true,
   enableLocal3d = true,
+  videoEngine = 'maya_studio_pbr',
+  enableVisualQa = true,
+  brandProfile = null,
 }) {
   const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
   fs.mkdirSync(outDir, { recursive: true });
@@ -511,6 +638,11 @@ export async function generateCampaignMedia({
   const resolvedStore = storeMessaging || resolveStoreMessaging(brand);
   const ctaBannerText = localizeBannerText(resolvedLang, resolvedStore);
   const liveBadgeText = resolvedStore.mode !== 'web_only_pending' ? resolvedStore.badgeSuffix : resolvedLang.liveBadge;
+  const resolvedEngine = resolveStudioEngine({
+    requestedEngine: videoEngine,
+    enableLocal3d,
+    enableVeo: process.env.AUTOPILOT_ENABLE_VEO === 'true',
+  });
 
   const formatId = format?.id || 'vertical_avatar_reel';
   const cardPath = path.join(outDir, `${brand.id}_card.png`);
@@ -522,7 +654,11 @@ export async function generateCampaignMedia({
   let assPath = null;
   let brollPath = null;
   let brollMode = 'disabled';
-  let avatarRenderMode = 'studio_portrait';
+  let liveProductMode = 'disabled';
+  let studioEngineUsed = resolvedEngine.id;
+  const studioTier = resolvedEngine.tier;
+  let visualQa = null;
+  let avatarRenderMode = resolvedEngine.id;
   let lipSyncTimelinePath = null;
   let lipSyncSpeechIslands = 0;
   let musicDucked = false;
@@ -536,6 +672,7 @@ export async function generateCampaignMedia({
     width: 1080,
     height: 1350,
     brand,
+    brandProfile,
     angle,
     format,
     avatar,
@@ -915,110 +1052,236 @@ export async function generateCampaignMedia({
 
     const timelineFile = path.join(outDir, `${brand.id}_lipsync_timeline.json`);
     const local3dFile = path.join(outDir, `${brand.id}_avatar_3d_lipsync.mp4`);
-    const liveAttempt = enableLiveAvatar
-      ? await renderPhotorealisticAvatarVideo({
-          scriptText: copy.voiceoverScript,
-          audioPath: audio.audioPath,
-          durationSec,
-          avatar,
-          brand,
-          aspectRatio: '9:16',
-          outPath: videoPath,
-          local3dOutPath: local3dFile,
-          timelineOutPath: timelineFile,
-          enableLocal3d,
-        })
-      : { rendered: false, isFullFrame: false, provider: 'studio_portrait' };
 
-    avatarRenderMode = liveAttempt.provider;
-    if (fs.existsSync(timelineFile)) lipSyncTimelinePath = timelineFile;
-    lipSyncSpeechIslands = liveAttempt.speechIslandsCount || liveAttempt.lipSyncTrack?.speechIslandsCount || 0;
-    const avatarVideoPath = !liveAttempt.isFullFrame && liveAttempt.rendered ? liveAttempt.avatarVideoPath : null;
+    const isExplicitReadyPremium =
+      resolvedEngine.tier === 'premium' && resolvedEngine.ready && enableLiveAvatar;
 
-    if (!liveAttempt.rendered || !liveAttempt.isFullFrame) {
-      if (enableBroll) {
-        const brollRes = await captureLiveWebBroll({
-          brand,
-          outDir,
-          durationSec: Math.min(10, durationSec),
-          enabled: true,
-        });
-        brollPath = brollRes.brollPath;
-        brollMode = brollRes.mode;
-      }
-
-      let assV = null;
-      if (enableCaptions && subtitles.length > 0) {
-        assV = path.join(outDir, `${brand.id}_captions.ass`);
-        assPath = assV;
-        fs.writeFileSync(assV, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1920, accentHex: brand.accentHex }), 'utf-8');
-      }
-
-      const verticalFrame = path.join(outDir, `${brand.id}_frame_9x16.png`);
-      await renderBrandedImage({
-        width: 1080,
-        height: 1920,
-        brand,
-        angle,
-        format,
-        avatar,
-        hook: copy.hook,
-        subline: brand.tagline,
-        ctaBannerText,
-        liveBadgeText,
-        heroRelPath: heroAsset,
-        outPath: verticalFrame,
-      });
-      const kbRes = await compileKenBurnsVideo({
-        framePath: verticalFrame,
-        audioPath: masterAudio,
+    if (isExplicitReadyPremium) {
+      const liveAttempt = await renderPhotorealisticAvatarVideo({
+        scriptText: copy.voiceoverScript,
+        audioPath: audio.audioPath,
         durationSec,
-        width: 1080,
-        height: 1920,
+        avatar,
+        brand,
+        aspectRatio: '9:16',
         outPath: videoPath,
-        assPath: assV,
-        brollPath,
-        avatarVideoPath,
-        outDir,
+        local3dOutPath: local3dFile,
+        timelineOutPath: timelineFile,
+        enableLocal3d,
       });
-      captionsBurned = kbRes.captionsBurned;
+      avatarRenderMode = liveAttempt.provider;
+      if (fs.existsSync(timelineFile)) lipSyncTimelinePath = timelineFile;
+      lipSyncSpeechIslands = liveAttempt.speechIslandsCount || liveAttempt.lipSyncTrack?.speechIslandsCount || 0;
+      if (liveAttempt.rendered && liveAttempt.isFullFrame) {
+        studioEngineUsed = resolvedEngine.id;
+      }
     }
 
-    if (formatId === 'landscape_spokesperson') {
-      const landscapeFrame = path.join(outDir, `${brand.id}_frame_16x9.png`);
-      landscapeVideoPath = path.join(outDir, `${brand.id}_spokesperson_16x9.mp4`);
-      let assL = null;
-      if (enableCaptions && subtitles.length > 0) {
-        assL = path.join(outDir, `${brand.id}_captions_16x9.ass`);
-        fs.writeFileSync(assL, buildKineticAssSubtitles(subtitles, { width: 1920, height: 1080, accentHex: brand.accentHex }), 'utf-8');
-      }
-      await renderBrandedImage({
-        width: 1920,
-        height: 1080,
+    const needStudioRender = !isExplicitReadyPremium || !fs.existsSync(videoPath);
+    if (needStudioRender) {
+      const baseEngineId =
+        resolvedEngine.tier === 'base'
+          ? resolvedEngine.id
+          : resolvedEngine.fallbackEngineId || 'maya_studio_pbr';
+
+      const productCapture = await captureLiveProductFrames({
         brand,
-        angle,
-        format,
-        avatar,
-        hook: copy.hook,
-        subline: brand.tagline,
-        ctaBannerText,
-        liveBadgeText,
-        heroRelPath: heroAsset,
-        outPath: landscapeFrame,
-      });
-      await compileKenBurnsVideo({
-        framePath: landscapeFrame,
-        audioPath: masterAudio,
-        durationSec,
-        width: 1920,
-        height: 1080,
-        outPath: landscapeVideoPath,
-        assPath: assL,
-        brollPath,
-        avatarVideoPath,
         outDir,
+        count: 4,
+        enabled: enableBroll,
       });
+      liveProductMode = productCapture.mode;
+      brollMode = productCapture.mode;
+
+      let studioRes = await renderBroadcastStudioVideo({
+        brand,
+        brandProfile,
+        avatar,
+        copy,
+        audioPath: audio.audioPath,
+        masterAudioPath: masterAudio,
+        durationSec,
+        subtitles,
+        width: 1080,
+        height: 1920,
+        fps: 20,
+        outPath: videoPath,
+        outDir,
+        engineId: enableLocal3d ? baseEngineId : 'motion_product_demo',
+        liveProductFrames: productCapture.framePaths,
+        editorialBadge: liveBadgeText,
+        editorialCtaText: ctaBannerText,
+        timelineOutPath: timelineFile,
+      });
+
+      if (studioRes.rendered && enableVisualQa) {
+        visualQa = await runVisualQualityGate({
+          videoPath,
+          durationSec,
+          brand,
+          copy,
+          outDir,
+          minScore: 90,
+        });
+
+        // If 3D WebGL hit a visual QA defect (e.g., boxy/blank frame), auto-rerender cleanly in Option 1 mode
+        if (!visualQa.passed && studioRes.engineUsed === 'maya_studio_pbr') {
+          const qaReason = (visualQa.blockingIssues || []).join('; ') || `score=${visualQa.score}`;
+          console.warn(`[Media] Maya PBR Visual QA flagged (${qaReason}); rerendering cleanly in motion_product_demo.`);
+          const rerun = await renderBroadcastStudioVideo({
+            brand,
+            brandProfile,
+            avatar,
+            copy,
+            audioPath: audio.audioPath,
+            masterAudioPath: masterAudio,
+            durationSec,
+            subtitles,
+            width: 1080,
+            height: 1920,
+            fps: 20,
+            outPath: videoPath,
+            outDir,
+            engineId: 'motion_product_demo',
+            liveProductFrames: productCapture.framePaths,
+            editorialBadge: liveBadgeText,
+            editorialCtaText: ctaBannerText,
+            timelineOutPath: timelineFile,
+          });
+          if (rerun.rendered) {
+            studioRes = { ...rerun, fallbackTriggered: true, fallbackReason: qaReason };
+            visualQa = await runVisualQualityGate({ videoPath, durationSec, brand, copy, outDir, minScore: 90 });
+          }
+        }
+      }
+
+      if (fs.existsSync(timelineFile)) lipSyncTimelinePath = timelineFile;
+      lipSyncSpeechIslands = studioRes.speechIslandsCount || 0;
+
+      if (studioRes.rendered) {
+        studioEngineUsed = studioRes.engineUsed;
+        avatarRenderMode = studioRes.engineUsed;
+        captionsBurned = true;
+      } else {
+        // Ultra-safe FFmpeg fallback if headless Chrome is absent on host
+        if (enableBroll) {
+          const brollRes = await captureLiveWebBroll({
+            brand,
+            outDir,
+            durationSec: Math.min(10, durationSec),
+            enabled: true,
+          });
+          brollPath = brollRes.brollPath;
+          brollMode = brollRes.mode;
+        }
+        let assV = null;
+        if (enableCaptions && subtitles.length > 0) {
+          assV = path.join(outDir, `${brand.id}_captions.ass`);
+          assPath = assV;
+          fs.writeFileSync(assV, buildKineticAssSubtitles(subtitles, { width: 1080, height: 1920, accentHex: brand.accentHex }), 'utf-8');
+        }
+        const verticalFrame = path.join(outDir, `${brand.id}_frame_9x16.png`);
+        await renderBrandedImage({
+          width: 1080,
+          height: 1920,
+          brand,
+          brandProfile,
+          angle,
+          format,
+          avatar,
+          hook: copy.hook,
+          subline: brand.tagline,
+          ctaBannerText,
+          liveBadgeText,
+          heroRelPath: heroAsset,
+          outPath: verticalFrame,
+        });
+        const kbRes = await compileKenBurnsVideo({
+          framePath: verticalFrame,
+          audioPath: masterAudio,
+          durationSec,
+          width: 1080,
+          height: 1920,
+          outPath: videoPath,
+          assPath: assV,
+          brollPath,
+          avatarVideoPath: null,
+          outDir,
+        });
+        studioEngineUsed = 'ffmpeg_fallback';
+        avatarRenderMode = 'studio_portrait';
+        captionsBurned = kbRes.captionsBurned;
+      }
+
+      if (formatId === 'landscape_spokesperson') {
+        landscapeVideoPath = path.join(outDir, `${brand.id}_spokesperson_16x9.mp4`);
+        const landRes = await renderBroadcastStudioVideo({
+          brand,
+          brandProfile,
+          avatar,
+          copy,
+          audioPath: audio.audioPath,
+          masterAudioPath: masterAudio,
+          durationSec,
+          subtitles,
+          width: 1920,
+          height: 1080,
+          fps: 20,
+          outPath: landscapeVideoPath,
+          outDir,
+          engineId: studioEngineUsed === 'ffmpeg_fallback' ? 'motion_product_demo' : studioEngineUsed,
+          liveProductFrames: productCapture.framePaths,
+          editorialBadge: liveBadgeText,
+          editorialCtaText: ctaBannerText,
+        });
+        if (!landRes.rendered) {
+          const landscapeFrame = path.join(outDir, `${brand.id}_frame_16x9.png`);
+          let assL = null;
+          if (enableCaptions && subtitles.length > 0) {
+            assL = path.join(outDir, `${brand.id}_captions_16x9.ass`);
+            fs.writeFileSync(assL, buildKineticAssSubtitles(subtitles, { width: 1920, height: 1080, accentHex: brand.accentHex }), 'utf-8');
+          }
+          await renderBrandedImage({
+            width: 1920,
+            height: 1080,
+            brand,
+            brandProfile,
+            angle,
+            format,
+            avatar,
+            hook: copy.hook,
+            subline: brand.tagline,
+            ctaBannerText,
+            liveBadgeText,
+            heroRelPath: heroAsset,
+            outPath: landscapeFrame,
+          });
+          await compileKenBurnsVideo({
+            framePath: landscapeFrame,
+            audioPath: masterAudio,
+            durationSec,
+            width: 1920,
+            height: 1080,
+            outPath: landscapeVideoPath,
+            assPath: assL,
+            brollPath,
+            avatarVideoPath: null,
+            outDir,
+          });
+        }
+      }
     }
+  }
+
+  if (!visualQa && enableVisualQa && fs.existsSync(videoPath)) {
+    visualQa = await runVisualQualityGate({
+      videoPath,
+      durationSec,
+      brand,
+      copy,
+      outDir,
+      minScore: 90,
+    }).catch(() => null);
   }
 
   const channelKit = buildOmnichannelExportKit({
@@ -1045,6 +1308,10 @@ export async function generateCampaignMedia({
     assPath,
     brollPath,
     brollMode,
+    liveProductMode,
+    studioEngine: studioEngineUsed,
+    studioTier,
+    visualQa,
     lipSyncTimelinePath,
     lipSyncSpeechIslands,
     channelKitPath: channelKit.channelKitPath,

@@ -7,9 +7,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PUBLISHER_ROOT = path.resolve(__dirname, '..');
 export const REPO_ROOT = path.resolve(PUBLISHER_ROOT, '..', '..');
 
+function applyEnvFile(envPath) {
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const parsed = dotenv.parse(fs.readFileSync(envPath, 'utf-8'));
+    for (const [k, v] of Object.entries(parsed)) {
+      if (!v || String(v).trim() === '') continue;
+      if (/supabase_url$/i.test(k) && String(v).includes('dummy.supabase.co')) continue;
+      if (!process.env[k] || String(process.env[k]).includes('dummy.supabase.co')) {
+        process.env[k] = v;
+      }
+    }
+  } catch {
+    // Ignore malformed optional env files
+  }
+}
+
 /**
  * Loads environment variables in priority order without overwriting existing
- * process.env values and without printing any secret values.
+ * process.env values, skipping dummy placeholders, and wiring optional
+ * AUTOPILOT_LIBRARY_SUPABASE_* credentials from the library repo.
  */
 export function loadPublisherEnv() {
   const candidates = [
@@ -18,16 +35,32 @@ export function loadPublisherEnv() {
     path.join(REPO_ROOT, 'autopilot', '.env.local'),
   ];
 
-  if (process.env.CI !== 'true') {
-    candidates.push(
-      path.join(REPO_ROOT, 'maya', '.env.local'),
-      path.join(REPO_ROOT, 'autopilot', 'repos', 'autopilot-video-engine', '.env.local')
-    );
+  for (const envPath of candidates) {
+    applyEnvFile(envPath);
   }
 
-  for (const envPath of candidates) {
-    if (fs.existsSync(envPath)) {
-      dotenv.config({ path: envPath, override: false, quiet: true });
+  if (process.env.CI !== 'true') {
+    applyEnvFile(path.join(REPO_ROOT, 'maya', '.env.local'));
+
+    const libEnvPath = path.join(REPO_ROOT, 'autopilot', 'repos', 'autopilot-video-engine', '.env.local');
+    if (fs.existsSync(libEnvPath)) {
+      try {
+        const libParsed = dotenv.parse(fs.readFileSync(libEnvPath, 'utf-8'));
+        const libUrl = libParsed.NEXT_PUBLIC_SUPABASE_URL || libParsed.VITE_SUPABASE_URL || libParsed.SUPABASE_URL;
+        const libKey =
+          libParsed.SUPABASE_SERVICE_ROLE_KEY ||
+          libParsed.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+          libParsed.VITE_SUPABASE_ANON_KEY;
+        if (libUrl && !libUrl.includes('dummy.supabase.co') && !process.env.AUTOPILOT_LIBRARY_SUPABASE_URL) {
+          process.env.AUTOPILOT_LIBRARY_SUPABASE_URL = libUrl;
+        }
+        if (libKey && !process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY) {
+          process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY = libKey;
+        }
+      } catch {
+        // Ignore parse error
+      }
+      applyEnvFile(libEnvPath);
     }
   }
 
@@ -42,6 +75,9 @@ export function loadPublisherEnv() {
     hasSupabase: Boolean(
       (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL) &&
       (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY)
+    ),
+    hasLibrarySupabase: Boolean(
+      process.env.AUTOPILOT_LIBRARY_SUPABASE_URL && process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY
     ),
   };
 }

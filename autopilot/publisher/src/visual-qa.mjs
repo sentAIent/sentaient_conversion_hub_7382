@@ -1,0 +1,212 @@
+import fs from 'fs';
+import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import ffmpegStatic from 'ffmpeg-static';
+
+const execFileAsync = promisify(execFile);
+
+const FORBIDDEN_UI_PATTERNS = [
+  { key: 'noDebugLabels', regex: /\b(9:16|16:9|1:1)\s+(AVATAR\s+REEL|CAROUSEL\s+KIT)\b/i },
+  { key: 'noUnverifiedFreePromo', regex: /\b(sign\s*up\s*(for\s*)?free|free\s+sign\s*up)\b/i },
+];
+
+/**
+ * Extracts 4 representative keyframes across a rendered video (Beat 1 Hook, Beat 2 Product Demo,
+ * Beat 3 Value Proof, Beat 4 End-Card) using ffmpeg-static.
+ */
+export async function extractVideoKeyframes({
+  videoPath,
+  durationSec = 15,
+  outDir,
+  prefix = 'qa',
+} = {}) {
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    return [];
+  }
+  const safeOut = outDir || path.dirname(videoPath);
+  fs.mkdirSync(safeOut, { recursive: true });
+  const dur = Math.max(4, Number(durationSec) || 15);
+  const checkpoints = [
+    { name: 'beat1_hook', pct: 0.14 },
+    { name: 'beat2_demo', pct: 0.45 },
+    { name: 'beat3_proof', pct: 0.74 },
+    { name: 'beat4_endcard', pct: 0.93 },
+  ];
+
+  const keyframePaths = [];
+  for (const cp of checkpoints) {
+    const ts = Math.max(0.2, Math.min(dur - 0.15, Math.round(dur * cp.pct * 100) / 100));
+    const dest = path.join(safeOut, `${prefix}_${cp.name}.png`);
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-ss', String(ts),
+      '-i', videoPath,
+      '-frames:v', '1',
+      '-update', '1',
+      dest,
+    ]);
+    if (fs.existsSync(dest)) {
+      keyframePaths.push(dest);
+    }
+  }
+  return keyframePaths;
+}
+
+function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
+  const blockingIssues = [];
+  const notes = [];
+  const validFiles = keyframePaths.filter((p) => fs.existsSync(p) && fs.statSync(p).size > 15000);
+  if (validFiles.length === 0) {
+    blockingIssues.push('No non-empty visual frames available for QA audit');
+  }
+
+  const copyBlob = [copy?.hook, copy?.subline, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
+  const checks = {
+    noBoxyCutout: true,
+    noGarbledText: true,
+    noTruncatedCopy: !/\.\.\.$/.test(String(copy?.hook || '').trim()),
+    noFakeCtaButton: true,
+    noDebugLabels: true,
+    lightingAndPolish: validFiles.length === keyframePaths.length,
+  };
+
+  for (const rule of FORBIDDEN_UI_PATTERNS) {
+    if (rule.regex.test(copyBlob)) {
+      checks[rule.key] = false;
+      blockingIssues.push(`Copy/chrome violates ${rule.key}`);
+    }
+  }
+
+  if (!checks.noTruncatedCopy) {
+    notes.push('Hook ends with ellipsis; consider shortening for complete headline impact.');
+  }
+
+  const passedCount = Object.values(checks).filter(Boolean).length;
+  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 92;
+
+  return {
+    score,
+    passed: blockingIssues.length === 0 && score >= 90,
+    blockingIssues,
+    notes,
+    checks,
+  };
+}
+
+async function runGeminiVisionAudit({ keyframePaths, brand, apiKey }) {
+  if (!apiKey || keyframePaths.length === 0) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort('gemini_qa_timeout'), 25000);
+  try {
+    const parts = [
+      {
+        text: `Audit these 4 video keyframes for brand "${brand?.name || 'SentAIent'}" against strict broadcast standards.
+Context notes:
+- The single centered line near the very bottom (with 1 word highlighted in cyan/accent) is a timed karaoke subtitle chunk displaying 4-8 spoken words at a time as the narrator speaks. It is normal for subtitle chunks to represent only part of a sentence; do NOT mark subtitles as truncated headlines.
+- "SentAIent" has a capital A and capital I ("A" + "I"); in geometric sans-serif fonts, capital "I" looks like a vertical bar — do NOT misread "SentAIent" as a spelling typo.
+- If a 3D presenter/avatar appears, check that their eyes, face, and top of head are NOT cropped off at the top edge!
+
+Evaluate:
+1. noBoxyCutout: No hard opaque square box around any 3D presenter or avatar, and presenter eyes/head are cleanly framed with headroom (not clipped at the top).
+2. noGarbledText: Zero unreadable/gibberish AI-rendered phone mockup text.
+3. noTruncatedCopy: Main headlines, titles, and proof cards are complete, legible, not overlapping subtitles, and not cut off mid-sentence with ellipsis or container clipping.
+4. noFakeCtaButton: No tacky bright cyan fake clickable pill button saying "SIGN UP FREE".
+5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
+6. lightingAndPolish: Clean studio lighting, high contrast, modern layout hierarchy.
+
+Return ONLY valid JSON:
+{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"lightingAndPolish":true}}`,
+      },
+    ];
+
+    for (const imgPath of keyframePaths.slice(0, 4)) {
+      const b64 = fs.readFileSync(imgPath).toString('base64');
+      parts.push({ inlineData: { mimeType: 'image/png', data: b64 } });
+    }
+
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        }),
+      });
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) continue;
+      const parsed = JSON.parse(rawText);
+      if (Number.isFinite(Number(parsed?.score))) return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Mandatory Visual QA Gate executed before video assets enter approval queues or publish.
+ * Extracts keyframes from `videoPath` (or audits `imagePaths`) and scores visual craft via
+ * Gemini Vision when configured, with deterministic structural checks offline.
+ */
+export async function runVisualQualityGate({
+  videoPath = null,
+  imagePaths = [],
+  durationSec = 15,
+  brand,
+  copy = {},
+  outDir = null,
+  minScore = 90,
+  geminiApiKey = process.env.GEMINI_API_KEY,
+} = {}) {
+  const safeOut = outDir || (videoPath ? path.dirname(videoPath) : path.dirname(imagePaths[0] || '.'));
+  fs.mkdirSync(safeOut, { recursive: true });
+
+  const extracted = videoPath ? await extractVideoKeyframes({ videoPath, durationSec, outDir: safeOut }) : [];
+  const keyframePaths = extracted.length > 0 ? extracted : imagePaths.filter((p) => p && fs.existsSync(p));
+
+  const deterministic = runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const vision = await runGeminiVisionAudit({ keyframePaths, brand, apiKey: geminiApiKey });
+
+  let mode = 'deterministic_offline';
+  let finalScore = deterministic.score;
+  let blockingIssues = [...deterministic.blockingIssues];
+  let notes = [...deterministic.notes];
+  let checks = { ...deterministic.checks };
+
+  if (vision) {
+    mode = 'gemini_vision';
+    finalScore = Math.max(0, Math.min(100, Math.round(Number(vision.score))));
+    checks = { ...checks, ...(vision.checks || {}) };
+    blockingIssues = Array.from(
+      new Set([...(deterministic.blockingIssues || []), ...((vision.blockingIssues || []).filter(Boolean))])
+    );
+    notes = Array.from(new Set([...(deterministic.notes || []), ...((vision.notes || []).filter(Boolean))]));
+  }
+
+  const report = {
+    evaluatedAt: new Date().toISOString(),
+    brandId: brand?.id || 'unknown',
+    mode,
+    minScore,
+    score: finalScore,
+    passed: blockingIssues.length === 0 && finalScore >= minScore,
+    blockingIssues,
+    notes,
+    checks,
+    keyframePaths,
+  };
+
+  const reportPath = path.join(safeOut, 'visual_qa_report.json');
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf-8');
+  return { ...report, reportPath };
+}

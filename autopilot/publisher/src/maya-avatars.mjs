@@ -345,3 +345,5 @@ export function detectPhotorealisticProviders(env = process.env) {
     configuredProviders,
   };
 }
+
+export { STUDIO_VIDEO_ENGINES, STUDIO_ENGINE_BY_ID, resolveStudioEngine, getStudioEngineCatalog } from './studio-engines.mjs';

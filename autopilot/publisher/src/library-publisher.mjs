@@ -1,0 +1,755 @@
+import fs from 'fs';
+import path from 'path';
+import { createClient } from '@supabase/supabase-js';
+import { PUBLISHER_ROOT, REPO_ROOT, loadPublisherEnv } from './env.mjs';
+import { loadBrandCatalog } from './rotation.mjs';
+import { MAYA_AVATAR_ROSTER } from './maya-avatars.mjs';
+import { renderBrandedImage } from './media.mjs';
+import { publishCampaign } from './upload-post-client.mjs';
+import { buildTrackingUrl } from './utm.mjs';
+import { requestApprovalWebhook, notifyPublishWebhook } from './approval-gate.mjs';
+import { persistRunReport } from './persistence.mjs';
+import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
+import { evaluateContentRules, loadRulesConfig } from './rules-engine.mjs';
+
+export const DEFAULT_LEDGER_PATH = path.join(PUBLISHER_ROOT, 'data', 'library-publish-ledger.json');
+export const DEFAULT_MANIFEST_PATH = path.join(
+  REPO_ROOT,
+  'autopilot',
+  'repos',
+  'autopilot-video-engine',
+  'public',
+  'generated_manifest.json'
+);
+
+const LIBRARY_BRAND_PROFILES = {
+  fantasyquant: {
+    id: 'fantasyquant',
+    name: 'Fantasy Quant',
+    webUrl: 'https://sentaient.com/fantasyquant',
+    heroAsset: 'public/fantasy_quant_stadium.jpg',
+    logoAsset: 'public/fantasyquant_logo_final.png',
+    accentHex: '#22C55E',
+    bgHex: '#060D16',
+    category: 'Quantitative Sports Analytics',
+    tagline: 'Game-theory & Monte Carlo leverage modeling in your browser.',
+    ctaLabel: 'EXPLORE FANTASY QUANT • SENTAIENT.COM',
+    hashtags: ['#FantasyQuant', '#SportsAnalytics', '#DFS', '#SentAIent'],
+  },
+  lightspeed: {
+    id: 'lightspeed',
+    name: 'LightSpeed',
+    webUrl: 'https://sentaient.com/lightspeed',
+    heroAsset: 'public/hologram_f35.jpg',
+    logoAsset: 'public/lightspeed_logo_final.png',
+    accentHex: '#F59E0B',
+    bgHex: '#070B14',
+    category: 'Autonomous Security & Runtime',
+    tagline: 'Autonomous AI CTO defense against zero-day exploits.',
+    ctaLabel: 'EXPLORE LIGHTSPEED • SENTAIENT.COM',
+    hashtags: ['#LightSpeed', '#CyberSecurity', '#AICloud', '#SentAIent'],
+  },
+  elevate: {
+    id: 'elevate',
+    name: 'Elevate',
+    webUrl: 'https://sentaient.com/elevate',
+    heroAsset: 'public/connect_elevate_hero.jpg',
+    logoAsset: 'public/elevate_logo_final.png',
+    accentHex: '#38BDF8',
+    bgHex: '#050914',
+    category: 'Peak Cognitive Flow & Execution',
+    tagline: 'Sustainable focus & high-velocity execution systems.',
+    ctaLabel: 'EXPLORE ELEVATE • SENTAIENT.COM',
+    hashtags: ['#Elevate', '#PeakFocus', '#SentAIent'],
+  },
+  interstellar: {
+    id: 'interstellar',
+    name: 'Interstellar',
+    webUrl: 'https://sentaient.com/interstellar',
+    heroAsset: 'public/hero_slide_interstellar.jpg',
+    logoAsset: 'public/interstellar_logo_final.png',
+    accentHex: '#00D4FF',
+    bgHex: '#050712',
+    category: 'Browser 3D Space Strategy',
+    tagline: 'Real-time orbital command & resource simulation on the web.',
+    ctaLabel: 'PLAY IN BROWSER • SENTAIENT.COM',
+    hashtags: ['#Interstellar', '#Web3D', '#SpaceSim', '#SentAIent'],
+  },
+  sphinx: {
+    id: 'sphinx',
+    name: 'Sphinx',
+    webUrl: 'https://sentaient.com/sphinx',
+    heroAsset: 'public/autopilot_command_center.jpg',
+    logoAsset: 'public/sphinx_logo_final.png',
+    accentHex: '#10B981',
+    bgHex: '#040B0E',
+    category: 'Real-Time Risk & Threat Intelligence',
+    tagline: 'Proactive telemetry & sub-second anomaly containment.',
+    ctaLabel: 'EXPLORE SPHINX • SENTAIENT.COM',
+    hashtags: ['#Sphinx', '#ThreatIntel', '#SentAIent'],
+  },
+  mindwave: {
+    id: 'mindwave',
+    name: 'MindWave',
+    webUrl: 'https://sentaient.com/mindwave',
+    heroAsset: 'public/hero_slide_mindwave.jpg',
+    logoAsset: 'public/mindwave-lotus-clean.png',
+    accentHex: '#A78BFA',
+    bgHex: '#070614',
+    category: 'Acoustic Brainwave Entrainment',
+    tagline: 'Science-backed binaural acoustics for focus, calm & recovery.',
+    ctaLabel: 'EXPERIENCE MINDWAVE • SENTAIENT.COM',
+    hashtags: ['#MindWave', '#NeuroWellness', '#BinauralBeats', '#SentAIent'],
+  },
+  legaleagle: {
+    id: 'legaleagle',
+    name: 'Legal Eagle',
+    webUrl: 'https://sentaient.com/legaleagle',
+    heroAsset: 'public/legal_eagle_courtroom_bg.jpg',
+    logoAsset: 'public/legal_eagle_logo.png',
+    accentHex: '#FBBF24',
+    bgHex: '#080A12',
+    category: 'Contract Clause Intelligence',
+    tagline: 'Clause-by-clause commercial risk review in seconds.',
+    ctaLabel: 'EXPLORE LEGAL EAGLE • SENTAIENT.COM',
+    hashtags: ['#LegalEagle', '#LegalTech', '#ContractReview', '#SentAIent'],
+  },
+  pyramid: {
+    id: 'pyramid',
+    name: 'PyRAmid',
+    webUrl: 'https://sentaient.com/pyramid',
+    heroAsset: 'public/autopilot_bg.jpg',
+    logoAsset: 'public/pyramid_logo_final.png',
+    accentHex: '#F97316',
+    bgHex: '#09070F',
+    category: 'Autonomous Venture Studio',
+    tagline: 'Autonomous opportunity discovery, validation & venture execution.',
+    ctaLabel: 'EXPLORE PYRAMID • SENTAIENT.COM',
+    hashtags: ['#PyRAmid', '#VentureAI', '#SentAIent'],
+  },
+  liquid: {
+    id: 'liquid',
+    name: 'Liquid',
+    webUrl: 'https://sentaient.com/liquid',
+    heroAsset: 'public/ocean_hero.jpg',
+    logoAsset: 'public/liquid_logo_final.png',
+    accentHex: '#38BDF8',
+    bgHex: '#040914',
+    category: 'Adaptive Liquidity Intelligence',
+    tagline: 'Real-time multi-market liquidity & execution telemetry.',
+    ctaLabel: 'EXPLORE LIQUID • SENTAIENT.COM',
+    hashtags: ['#Liquid', '#Quant', '#SentAIent'],
+  },
+  autopilot: {
+    id: 'autopilot',
+    name: 'AutoPilot',
+    webUrl: 'https://sentaient.com/autopilot',
+    heroAsset: 'public/hero_slide_autopilot.jpg',
+    logoAsset: 'public/autopilot_logo.png',
+    accentHex: '#38BDF8',
+    bgHex: '#050814',
+    category: 'Autonomous Marketing Engine',
+    tagline: 'Orchestrate verified brand content, avatars & telemetry across channels.',
+    ctaLabel: 'EXPLORE AUTOPILOT • SENTAIENT.COM',
+    hashtags: ['#AutoPilot', '#AgenticMarketing', '#SentAIent'],
+  },
+  maya: {
+    id: 'maya',
+    name: 'Maya',
+    webUrl: 'https://sentaient.com/maya',
+    heroAsset: 'public/emotional_ai_hero.jpg',
+    logoAsset: 'public/maya_logo_final.png',
+    accentHex: '#E879F9',
+    bgHex: '#0A0614',
+    category: '3D Expressive AI Concierge',
+    tagline: 'Real-time 3D AI concierge and content director in your browser.',
+    ctaLabel: 'TALK TO MAYA LIVE • SENTAIENT.COM',
+    hashtags: ['#MayaAI', '#3DAvatar', '#SentAIent'],
+  },
+  icebreaker: {
+    id: 'icebreaker',
+    name: 'Icebreaker',
+    webUrl: 'https://sentaient.com/icebreaker',
+    heroAsset: 'public/hero_slide_icebreaker.jpg',
+    logoAsset: 'public/icebreaker_logo.png',
+    accentHex: '#FF6B35',
+    bgHex: '#0B0D18',
+    category: 'Social Discovery & Real-World Connection',
+    tagline: 'Turn real-world moments into authentic connections.',
+    ctaLabel: 'OPEN ICEBREAKER • SENTAIENT.COM',
+    hashtags: ['#Icebreaker', '#RealWorldSocial', '#SentAIent'],
+  },
+  matrix: {
+    id: 'matrix',
+    name: 'Matrix',
+    webUrl: 'https://sentaient.com/matrix',
+    heroAsset: 'public/matrix_katakana_atlas.png',
+    logoAsset: 'public/matrix_logo_final.png',
+    accentHex: '#10B981',
+    bgHex: '#040B08',
+    category: 'Multi-Agent AI Studio',
+    tagline: 'Visual multi-agent workflows powered by local & cloud intelligence.',
+    ctaLabel: 'OPEN MATRIX • SENTAIENT.COM',
+    hashtags: ['#MatrixAI', '#MultiAgent', '#SentAIent'],
+  },
+  contangoquant: {
+    id: 'contangoquant',
+    name: 'Contango Quant',
+    webUrl: 'https://sentaient.com/contango',
+    heroAsset: 'public/contango_quantum_core.jpg',
+    logoAsset: 'public/contango_quant_logo.png',
+    accentHex: '#FBBF24',
+    bgHex: '#09080E',
+    category: 'Quantitative Commodity & Term Analytics',
+    tagline: 'Structured futures curve & volatility regime intelligence.',
+    ctaLabel: 'EXPLORE CONTANGO QUANT • SENTAIENT.COM',
+    hashtags: ['#ContangoQuant', '#QuantAnalytics', '#SentAIent'],
+  },
+  sentaient: {
+    id: 'sentaient',
+    name: 'SentAIent',
+    webUrl: 'https://sentaient.com',
+    heroAsset: 'public/human_centered_apps_hero.jpg',
+    logoAsset: 'public/sentaient_logo_final.png',
+    accentHex: '#00D4FF',
+    bgHex: '#05070E',
+    category: 'Human-Centered AI Ecosystem',
+    tagline: 'Specialized AI web apps engineered for real-world leverage.',
+    ctaLabel: 'EXPLORE ECOSYSTEM • SENTAIENT.COM',
+    hashtags: ['#SentAIent', '#AIApps', '#AgenticAI'],
+  },
+};
+
+export function normalizeBrandKey(rawBrand) {
+  const token = String(rawBrand || 'sentaient')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+  if (token.includes('fantasy')) return 'fantasyquant';
+  if (token.includes('lightspeed')) return 'lightspeed';
+  if (token.includes('elevate')) return 'elevate';
+  if (token.includes('interstellar')) return 'interstellar';
+  if (token.includes('sphinx')) return 'sphinx';
+  if (token.includes('mindwave')) return 'mindwave';
+  if (token.includes('legal')) return 'legaleagle';
+  if (token.includes('pyramid')) return 'pyramid';
+  if (token.includes('liquid')) return 'liquid';
+  if (token.includes('autopilot')) return 'autopilot';
+  if (token.includes('maya')) return 'maya';
+  if (token.includes('icebreaker')) return 'icebreaker';
+  if (token.includes('matrix')) return 'matrix';
+  if (token.includes('contango')) return 'contangoquant';
+  return 'sentaient';
+}
+
+export function resolveLibraryBrandMeta(rawBrand, catalog = null) {
+  const id = normalizeBrandKey(rawBrand);
+  const base = LIBRARY_BRAND_PROFILES[id] || LIBRARY_BRAND_PROFILES.sentaient;
+  const catalogBrand = catalog?.brands?.find((b) => b.id === id) || null;
+  const heroAsset = fs.existsSync(path.join(REPO_ROOT, base.heroAsset))
+    ? base.heroAsset
+    : catalogBrand?.heroAssets?.[0] || 'public/human_centered_apps_hero.jpg';
+  const logoAsset = fs.existsSync(path.join(REPO_ROOT, base.logoAsset))
+    ? base.logoAsset
+    : catalogBrand?.logoAsset || 'public/sentaient_logo_final.png';
+
+  return {
+    ...base,
+    heroAsset,
+    logoAsset,
+    signupUrl: catalogBrand?.signupUrl || 'https://sentaient.com',
+    audience: catalogBrand?.audience || 'Builders, strategists & operators',
+    valueProps: catalogBrand?.valueProps || [base.tagline],
+  };
+}
+
+/**
+ * Strips unverified generic promo promises (e.g. "sign up free", "free account")
+ * unless explicitly authorized for that brand, keeping copy accurate to real product offers.
+ */
+export function sanitizeLibraryCopy(text, { allowFreeClaim = false } = {}) {
+  let clean = String(text || '').trim();
+  if (!allowFreeClaim) {
+    clean = clean
+      .replace(/\b(sign\s*up\s*free|free\s*sign\s*up|free\s*account|for\s*free)\b/gi, 'get started')
+      .replace(/\btry\s+free\b/gi, 'explore live')
+      .replace(/\bfree\s+in\s+seconds\b/gi, 'in seconds')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  return clean;
+}
+
+export function makeDedupeKey(brandName, title) {
+  const b = normalizeBrandKey(brandName);
+  const t = String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${b}::${t}`;
+}
+
+export function loadPublishLedger(ledgerPath = DEFAULT_LEDGER_PATH) {
+  if (!fs.existsSync(ledgerPath)) {
+    return { entries: [] };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(ledgerPath, 'utf-8'));
+    return { entries: Array.isArray(parsed?.entries) ? parsed.entries : [] };
+  } catch {
+    return { entries: [] };
+  }
+}
+
+export function savePublishLedger(ledger, ledgerPath = DEFAULT_LEDGER_PATH) {
+  fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
+  fs.writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2), 'utf-8');
+}
+
+/**
+ * Anti-ban & server-protection guard: checks 24h publish cap, minimum cooldown
+ * between live posts, and last-published brand spacing before allowing any upload.
+ */
+export function checkRateLimitSafety({
+  ledgerEntries = [],
+  now = new Date(),
+  maxPer24h = 6,
+  minCooldownMinutes = 90,
+  forceCooldown = false,
+} = {}) {
+  const liveEntries = (ledgerEntries || []).filter(
+    (e) => !e.dryRun && (e.status === 'published' || e.status === 'partial')
+  );
+  const cutoff24h = now.getTime() - 24 * 3600 * 1000;
+  const last24h = liveEntries.filter((e) => new Date(e.publishedAt).getTime() >= cutoff24h);
+
+  if (last24h.length >= maxPer24h) {
+    return {
+      allowed: false,
+      reason: `24h safety cap reached (${last24h.length}/${maxPer24h} live library posts in last 24h).`,
+      liveIn24h: last24h.length,
+    };
+  }
+
+  const latest = [...liveEntries].sort((a, b) =>
+    String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''))
+  )[0];
+
+  if (latest && !forceCooldown) {
+    const elapsedMin = (now.getTime() - new Date(latest.publishedAt).getTime()) / 60000;
+    if (elapsedMin < minCooldownMinutes) {
+      return {
+        allowed: false,
+        reason: `Cooldown active (${Math.round(elapsedMin)}m elapsed < ${minCooldownMinutes}m min gap between live library posts).`,
+        liveIn24h: last24h.length,
+        waitMinutes: Math.ceil(minCooldownMinutes - elapsedMin),
+      };
+    }
+  }
+
+  return {
+    allowed: true,
+    liveIn24h: last24h.length,
+    lastBrandId: latest?.brandId || null,
+  };
+}
+
+/**
+ * Deduplicates and ranks accumulated library candidates strictly by overall_score (desc),
+ * skipping items already published in the ledger and separating repeated brands.
+ */
+export function selectTopLibraryCandidates({
+  rawItems = [],
+  ledgerEntries = [],
+  minScore = 88,
+  brandFilter = null,
+  avoidBrandId = null,
+  limit = 1,
+} = {}) {
+  const completedEntries = (ledgerEntries || []).filter(
+    (e) => !e.dryRun && (e.status === 'published' || e.status === 'partial' || e.status === 'awaiting_approval')
+  );
+  const publishedIds = new Set(completedEntries.map((e) => e.libraryId));
+  const publishedKeys = new Set(completedEntries.map((e) => e.dedupeKey));
+  const candidates = [];
+
+  for (const item of rawItems) {
+    const title = item?.title || item?.details?.title || '';
+    const brandName = item?.brand_name || item?.details?.brandName || item?.app_name || 'SentAIent';
+    const score = Number(item?.overall_score ?? item?.details?.scores?.overall ?? 0);
+    if (!title || score < minScore) continue;
+    if (brandFilter && normalizeBrandKey(brandName) !== normalizeBrandKey(brandFilter)) continue;
+
+    const dedupeKey = makeDedupeKey(brandName, title);
+    if (publishedIds.has(item.id) || publishedKeys.has(dedupeKey)) {
+      continue;
+    }
+
+    const bodyText = sanitizeLibraryCopy(
+      item?.content || item?.details?.content || item?.details?.script || item?.details?.description || ''
+    );
+    if (!bodyText || bodyText.length < 40) continue;
+
+    candidates.push({
+      libraryId: item.id,
+      dedupeKey,
+      brandId: normalizeBrandKey(brandName),
+      brandName,
+      title: sanitizeLibraryCopy(title),
+      type: item?.type || 'social',
+      status: item?.status || 'ready',
+      grade: item?.score_grade || item?.details?.scores?.grade || 'S',
+      score,
+      bodyText,
+      projectedPerformance: item?.details?.performance || null,
+      projectedScores: item?.details?.scores || null,
+      websiteUrl: item?.website_url || item?.details?.websiteUrl || null,
+      timestamp: item?.timestamp || item?.created_at || null,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    const scoreDiff = b.score - a.score;
+    if (scoreDiff !== 0) return scoreDiff;
+    const aUnpub = a.status === 'published' ? 1 : 0;
+    const bUnpub = b.status === 'published' ? 1 : 0;
+    if (aUnpub !== bUnpub) return aUnpub - bUnpub;
+    if (avoidBrandId) {
+      const aAvoid = a.brandId === avoidBrandId ? 1 : 0;
+      const bAvoid = b.brandId === avoidBrandId ? 1 : 0;
+      if (aAvoid !== bAvoid) return aAvoid - bAvoid;
+    }
+    return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+  });
+
+  const seenKeys = new Set();
+  const deduped = [];
+  for (const c of candidates) {
+    if (seenKeys.has(c.dedupeKey)) continue;
+    seenKeys.add(c.dedupeKey);
+    deduped.push(c);
+    if (deduped.length >= Math.max(1, limit)) break;
+  }
+
+  return deduped;
+}
+
+export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
+  loadPublisherEnv();
+  const byId = new Map();
+
+  const libUrl = process.env.AUTOPILOT_LIBRARY_SUPABASE_URL;
+  const libKey = process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY;
+  if (libUrl && libKey) {
+    try {
+      const sb = createClient(libUrl, libKey);
+      const { data, error } = await sb
+        .from('autopilot_content')
+        .select('id,title,brand_name,app_name,type,status,overall_score,score_grade,timestamp,platform,website_url,content,details')
+        .gte('overall_score', minScore)
+        .order('overall_score', { ascending: false })
+        .limit(300);
+
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          byId.set(row.id, row);
+        }
+      }
+    } catch {
+      // Fallback cleanly to local manifest
+    }
+  }
+
+  if (fs.existsSync(DEFAULT_MANIFEST_PATH)) {
+    try {
+      const items = JSON.parse(fs.readFileSync(DEFAULT_MANIFEST_PATH, 'utf-8'));
+      for (const it of items) {
+        if (!it?.id || byId.has(it.id)) continue;
+        const score = Number(it?.details?.scores?.overall ?? 0);
+        if (score >= minScore) {
+          byId.set(it.id, {
+            id: it.id,
+            title: it.title,
+            brand_name: it.details?.brandName || it.details?.appName || 'SentAIent',
+            app_name: it.details?.appName || it.details?.brandName || 'SentAIent',
+            type: it.type || 'social',
+            status: it.details?.status || 'ready_to_publish',
+            overall_score: score,
+            score_grade: it.details?.scores?.grade || 'S',
+            timestamp: it.timestamp,
+            website_url: it.details?.websiteUrl || 'https://sentaient.com',
+            content: it.details?.content || '',
+            details: it.details || {},
+          });
+        }
+      }
+    } catch {
+      // Ignore malformed fallback manifest
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+function trimCopy(text, maxLen) {
+  const s = String(text || '').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const idx = cut.lastIndexOf(' ');
+  return `${(idx > 40 ? cut.slice(0, idx) : cut).trim()}…`;
+}
+
+function buildLibraryCopyBundle(candidate, brandMeta) {
+  const trackingWeb = buildTrackingUrl(brandMeta.webUrl, {
+    platform: 'social',
+    brandId: brandMeta.id,
+    angle: 'library_top_rated',
+  });
+  const linkedinUrl = buildTrackingUrl(brandMeta.webUrl, {
+    platform: 'linkedin',
+    brandId: brandMeta.id,
+    angle: 'library_top_rated',
+  });
+
+  const cleanBody = sanitizeLibraryCopy(candidate.bodyText).replace(/^\s*#{1,6}\s+/gm, '').trim();
+  const paragraphs = cleanBody
+    .split(/\n+/)
+    .map((p) => p.replace(/^[-*>\s]+/, '').trim())
+    .filter(Boolean);
+  const titleKey = makeDedupeKey(brandMeta.name, candidate.title);
+  const bodyLead = paragraphs.find((p) => makeDedupeKey(brandMeta.name, p) !== titleKey) || brandMeta.tagline;
+  const firstSentence = String(bodyLead).split(/(?<=[.!?])\s+/)[0]?.trim() || brandMeta.tagline;
+  const excerpt = trimCopy(paragraphs.slice(0, 3).join('\n\n'), 620);
+  const hook = trimCopy(candidate.title, 78);
+  const subline = firstSentence.length <= 105 ? firstSentence : brandMeta.tagline;
+  const tags = (brandMeta.hashtags || ['#SentAIent']).slice(0, 4).join(' ');
+
+  return {
+    source: `library:${candidate.libraryId}:score_${candidate.score}`,
+    hook,
+    subline,
+    voiceoverScript: trimCopy(cleanBody, 280),
+    shortPost: `${hook}\n\n${trimCopy(paragraphs[0] || brandMeta.tagline, 180)}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
+    videoCaption: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
+    linkedinPost: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name} live at ${linkedinUrl}\n\n${tags}`,
+    xPost: trimCopy(`${hook} — ${brandMeta.tagline} ${buildTrackingUrl(brandMeta.webUrl, { platform: 'x', brandId: brandMeta.id, angle: 'library_top_rated' })}`, 275),
+    youtubeTitle: trimCopy(`${hook} | ${brandMeta.name}`, 96),
+    primaryWebUrl: trackingWeb,
+    primarySignupUrl: trackingWeb,
+    mayaHandoffUrl: `https://sentaient.com/embed/maya?app=${encodeURIComponent(brandMeta.id)}&topic=${encodeURIComponent(hook)}`,
+  };
+}
+
+function parseCliArgs(argv) {
+  const getVal = (flag, fallback) => {
+    const idx = argv.indexOf(flag);
+    return idx !== -1 && argv[idx + 1] && !argv[idx + 1].startsWith('--') ? argv[idx + 1] : fallback;
+  };
+  return {
+    dryRun: argv.includes('--dry-run'),
+    limit: Math.max(1, Math.min(3, Number(getVal('--limit', '1')) || 1)),
+    minScore: Math.max(70, Math.min(99, Number(getVal('--min-score', '88')) || 88)),
+    brand: getVal('--brand', null),
+    platforms: getVal('--platforms', 'instagram,facebook,linkedin')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+    requireApproval: argv.includes('--require-approval') || process.env.AUTOPILOT_REQUIRE_APPROVAL === 'true',
+    approved: argv.includes('--approved') || process.env.AUTOPILOT_APPROVED === 'true',
+    forceCooldown: argv.includes('--force-cooldown'),
+  };
+}
+
+async function main() {
+  const args = parseCliArgs(process.argv.slice(2));
+  loadPublisherEnv();
+  const catalog = loadBrandCatalog();
+  const ledger = loadPublishLedger();
+
+  const safety = args.dryRun
+    ? { allowed: true, liveIn24h: 0, lastBrandId: null }
+    : checkRateLimitSafety({
+        ledgerEntries: ledger.entries,
+        forceCooldown: args.forceCooldown,
+      });
+
+  if (!safety.allowed) {
+    console.log(`[LibraryPublisher] Paced safety stop: ${safety.reason}`);
+    return;
+  }
+
+  const rawItems = await fetchAccumulatedLibraryItems({ minScore: args.minScore });
+  const selected = selectTopLibraryCandidates({
+    rawItems,
+    ledgerEntries: ledger.entries,
+    minScore: args.minScore,
+    brandFilter: args.brand,
+    avoidBrandId: safety.lastBrandId,
+    limit: args.limit,
+  });
+
+  if (selected.length === 0) {
+    console.log('[LibraryPublisher] No unpublished library items match current threshold/filter.');
+    return;
+  }
+
+  const resultsSummary = [];
+
+  const rulesConfig = loadRulesConfig();
+
+  for (const candidate of selected) {
+    const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
+    const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
+    const ruleEval = evaluateContentRules({
+      config: rulesConfig,
+      context: {
+        brand: brandMeta.id,
+        platform: args.platforms[0] || 'linkedin',
+        format: 'library_editorial_card',
+        content_source: 'library_archive',
+      },
+      draft: baseCopy,
+    });
+    const copy = {
+      ...(ruleEval.sanitizedDraft || baseCopy),
+      ruleEvaluation: {
+        matchedRulesCount: ruleEval.matchedRules.length,
+        autoFixesCount: ruleEval.autoFixes.length,
+        violationsCount: ruleEval.violations.length,
+        requiresApproval: ruleEval.requiresApproval,
+        approvalReasons: ruleEval.approvalReasons,
+      },
+    };
+    const brandProfile = ruleEval.brandProfile || null;
+    const avatar = MAYA_AVATAR_ROSTER.find((a) => a.brandIds.includes(brandMeta.id)) || MAYA_AVATAR_ROSTER[0];
+    const runId = `lib_${brandMeta.id}_${Date.now()}`;
+    const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
+    fs.mkdirSync(outDir, { recursive: true });
+    const cardPath = path.join(outDir, `${brandMeta.id}_library_card.png`);
+
+    await renderBrandedImage({
+      width: 1080,
+      height: 1350,
+      brand: brandMeta,
+      brandProfile,
+      angle: { id: 'library_top_rated', badge: `${brandMeta.category.toUpperCase()}` },
+      format: { id: 'library_editorial_card', label: `Grade ${candidate.grade} (${candidate.score}/100)` },
+      avatar,
+      hook: copy.hook,
+      subline: copy.subline,
+      ctaBannerText: brandProfile?.approvedCtas?.[0] || brandMeta.ctaLabel,
+      liveBadgeText: brandProfile?.theme?.badgeText || brandMeta.category.toUpperCase(),
+      heroRelPath: brandProfile?.assets?.heroAsset || brandMeta.heroAsset,
+      outPath: cardPath,
+    });
+
+    const media = {
+      formatId: 'library_editorial_card',
+      cardPath,
+      videoPath: null,
+      landscapeVideoPath: null,
+      squareVideoPath: null,
+      carouselPaths: [],
+      durationSec: 0,
+      avatarRenderMode: 'editorial_card',
+      captionsBurned: false,
+      musicDucked: false,
+      usedFallbackAudio: false,
+    };
+
+    let publishResult;
+    if (args.requireApproval && !args.approved && !args.dryRun) {
+      publishResult = await requestApprovalWebhook({
+        runId,
+        brand: brandMeta,
+        angle: { id: 'library_top_rated' },
+        format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
+        avatar,
+        copy,
+        media,
+      });
+    } else {
+      publishResult = await publishCampaign({
+        brand: brandMeta,
+        format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
+        copy,
+        media,
+        dryRun: args.dryRun,
+        platformsOverride: args.platforms,
+        runId,
+      });
+      if (!args.dryRun && publishResult.overallStatus === 'published') {
+        await notifyPublishWebhook({ runId, brand: brandMeta, format: { id: 'library_editorial_card' }, publishResult });
+      }
+    }
+
+    const requestIds = (publishResult?.results || [])
+      .map((r) => r?.response?.request_id)
+      .filter(Boolean);
+
+    const persisted = await persistRunReport({
+      brand: brandMeta,
+      angle: { id: 'library_top_rated' },
+      format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
+      avatar,
+      lang: 'en',
+      copy,
+      media,
+      publishResult,
+      dryRun: args.dryRun,
+    });
+
+    if (!args.dryRun) {
+      ledger.entries.push({
+        runId,
+        libraryId: candidate.libraryId,
+        dedupeKey: candidate.dedupeKey,
+        brandId: brandMeta.id,
+        brandName: brandMeta.name,
+        title: candidate.title,
+        libraryScore: candidate.score,
+        libraryGrade: candidate.grade,
+        projectedPerformance: candidate.projectedPerformance,
+        status: publishResult.overallStatus,
+        platforms: publishResult.platformsAttempted || args.platforms,
+        requestIds,
+        liveUrls: [],
+        publishedAt: new Date().toISOString(),
+        logFile: persisted.logFile,
+        evaluatedAt: null,
+        actualMetrics: null,
+      });
+      savePublishLedger(ledger);
+    }
+
+    resultsSummary.push({
+      runId,
+      libraryId: candidate.libraryId,
+      brand: brandMeta.name,
+      grade: `${candidate.grade} (${candidate.score}/100)`,
+      title: candidate.title,
+      cardPath,
+      status: publishResult.overallStatus,
+      platformsAttempted: publishResult.platformsAttempted,
+      requestIds,
+      results: publishResult.results || publishResult.plannedCalls?.map((c) => ({ method: c.method, platforms: c.platforms })),
+    });
+  }
+
+  try {
+    const snap = await generatePlannerSnapshot({ includeSupabase: false });
+    writePlannerSnapshot(snap);
+  } catch {
+    // Non-fatal
+  }
+
+  console.log('\n=== AUTOPILOT LIBRARY PUBLISH SUMMARY ===');
+  console.log(JSON.stringify({ dryRun: args.dryRun, count: resultsSummary.length, items: resultsSummary }, null, 2));
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error('[LibraryPublisher] Fatal error:', err?.message || err);
+    process.exit(1);
+  });
+}

@@ -5,8 +5,127 @@ import { promisify } from 'util';
 import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
 import { REPO_ROOT } from './env.mjs';
+import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 
 const execFileAsync = promisify(execFile);
+
+/**
+ * Captures up to 4 crisp scrolling PNG screenshots of the live SentAIent web app
+ * for use inside the 3D device frame during Beat 2 of the Broadcast Studio Engine.
+ * Never falls back to AI-gibberish hero montage images when offline.
+ */
+export async function captureLiveProductFrames({
+  brand,
+  outDir,
+  count = 4,
+  width = 720,
+  height = 1280,
+  enabled = true,
+} = {}) {
+  if (!enabled || !brand?.webUrl) {
+    return {
+      captured: false,
+      mode: enabled ? 'native_ui_showcase' : 'disabled',
+      framePaths: [],
+    };
+  }
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const framePaths = [];
+  let browser = null;
+
+  try {
+    let puppeteerMod;
+    try {
+      puppeteerMod = (await import('puppeteer')).default;
+    } catch {
+      puppeteerMod = (await import('puppeteer-core')).default;
+    }
+
+    try {
+      browser = await puppeteerMod.launch({
+        headless: 'shell',
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--use-gl=angle',
+          '--use-angle=swiftshader',
+          '--enable-webgl',
+          '--ignore-gpu-blocklist',
+          '--mute-audio',
+        ],
+        timeout: 45000,
+      });
+    } catch {
+      const chromePath = findChromeExecutable();
+      browser = await puppeteerMod.launch({
+        headless: 'new',
+        ...(chromePath ? { executablePath: chromePath } : {}),
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--mute-audio'],
+        timeout: 20000,
+      });
+    }
+
+    const page = await browser.newPage();
+    await page.setViewport({ width: 430, height: 932, deviceScaleFactor: 2 });
+    await page.goto(brand.webUrl, { waitUntil: 'networkidle2', timeout: 18000 }).catch(() =>
+      page.goto(brand.webUrl, { waitUntil: 'domcontentloaded', timeout: 12000 })
+    );
+    // Allow 3D WebGL portals / hydrated app shells to paint fully before first shot
+    await new Promise((r) => setTimeout(r, 3200));
+
+    // Dismiss common cookie/welcome modals gracefully before capturing UI frames
+    await page
+      .evaluate(() => {
+        const selectors = [
+          'button[aria-label*="close" i]',
+          'button[aria-label*="dismiss" i]',
+          '[data-dismiss="modal"]',
+        ];
+        for (const sel of selectors) {
+          document.querySelectorAll(sel).forEach((el) => el.click?.());
+        }
+      })
+      .catch(() => {});
+
+    const safeCount = Math.max(1, Math.min(4, Number(count) || 4));
+    const rawPaths = [];
+    for (let i = 0; i < safeCount; i += 1) {
+      const framePath = path.join(outDir, `product_frame_${i}.png`);
+      const rawShot = await page.screenshot({ type: 'png' });
+      await sharp(rawShot)
+        .resize(width, height, { fit: 'cover', position: 'top' })
+        .png({ compressionLevel: 7 })
+        .toFile(framePath);
+      rawPaths.push(framePath);
+      await page.evaluate((step) => window.scrollBy({ top: step, behavior: 'instant' }), 420);
+      await new Promise((r) => setTimeout(r, 850));
+    }
+
+    // Drop blank pre-paint WebGL frames (<220KB) whenever rich frames (>260KB) were captured
+    const sized = rawPaths.map((p) => ({ p, bytes: fs.existsSync(p) ? fs.statSync(p).size : 0 }));
+    const richFrames = sized.filter((x) => x.bytes >= 220000).map((x) => x.p);
+    framePaths.push(...(richFrames.length > 0 ? richFrames : sized.map((x) => x.p)));
+
+    return {
+      captured: framePaths.length > 0,
+      mode: framePaths.length > 0 ? 'live_product_screens' : 'native_ui_showcase',
+      framePaths,
+    };
+  } catch (err) {
+    console.warn(`[ProductCapture] Live browser capture unavailable (${err.message}); using crisp native UI showcase.`);
+    return {
+      captured: false,
+      mode: 'native_ui_showcase',
+      framePaths: [],
+    };
+  } finally {
+    if (browser) {
+      await browser.close().catch(() => {});
+    }
+  }
+}
 
 /**
  * Captures live browser screenshots of a SentAIent web app when Puppeteer + Chromium

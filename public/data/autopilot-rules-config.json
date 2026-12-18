@@ -1,0 +1,707 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-18T00:00:00.000Z",
+  "variableDefinitions": [
+    {
+      "key": "brand",
+      "label": "Brand / App",
+      "type": "enum",
+      "operators": ["eq", "neq", "in", "not_in"],
+      "options": [
+        "sentaient", "fantasyquant", "mindwave", "icebreaker", "maya",
+        "interstellar", "sphinx", "legaleagle", "lightspeed", "autopilot",
+        "elevate", "pyramid", "liquid", "matrix", "contangoquant"
+      ],
+      "description": "Target brand or SentAIent ecosystem application."
+    },
+    {
+      "key": "platform",
+      "label": "Destination Platform",
+      "type": "enum",
+      "operators": ["eq", "neq", "in", "not_in"],
+      "options": ["linkedin", "instagram", "facebook", "youtube", "x", "tiktok", "threads", "reddit"],
+      "description": "Social channel receiving the creative and copy."
+    },
+    {
+      "key": "format",
+      "label": "Content Format",
+      "type": "enum",
+      "operators": ["eq", "neq", "in", "not_in"],
+      "options": [
+        "vertical_avatar_reel", "ugc_creator_short", "landscape_spokesperson",
+        "square_carousel_kit", "four_voice_council", "morning_podcast_briefing",
+        "library_editorial_card"
+      ],
+      "description": "Video, carousel, or editorial card format."
+    },
+    {
+      "key": "offer_available",
+      "label": "Verified Offer Active",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["none", "free_tier", "free_trial", "paid", "demo", "waitlist"],
+      "description": "Active verified promotional tier from the Brand Profile offers registry."
+    },
+    {
+      "key": "risk_tier",
+      "label": "Compliance Risk Tier",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["low", "medium", "high"],
+      "description": "Legal, financial, health/wellness, or executive risk classification."
+    },
+    {
+      "key": "store_mode",
+      "label": "App Store Availability",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["web_only_pending", "ios_live_web_live", "both_stores_live"],
+      "description": "Whether native Apple/Google Play builds are still pending or approved."
+    },
+    {
+      "key": "language",
+      "label": "Output Language",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["en", "es", "pt", "fr", "de", "ja"],
+      "description": "Target spoken and written language code."
+    },
+    {
+      "key": "time_window",
+      "label": "Day / Week Time Window",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["morning", "afternoon", "evening", "weekend", "weekday"],
+      "description": "Time-of-day or weekend/weekday window at publish time."
+    },
+    {
+      "key": "audience_segment",
+      "label": "Audience Segment",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["b2b_executive", "consumer", "developers", "quant_traders", "creators"],
+      "description": "Primary buyer or user persona."
+    },
+    {
+      "key": "client_type",
+      "label": "Workspace / Client Type",
+      "type": "enum",
+      "operators": ["eq", "neq"],
+      "options": ["internal", "client"],
+      "description": "Whether this brand is an internal SentAIent product or an external client account."
+    },
+    {
+      "key": "performance_signal",
+      "label": "Eval Calibration Signal",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["baseline", "overperforming", "underperforming"],
+      "description": "Latest live eval multiplier relative to projection."
+    },
+    {
+      "key": "content_source",
+      "label": "Content Source",
+      "type": "enum",
+      "operators": ["eq", "neq", "in"],
+      "options": ["ai_generated", "library_archive", "manual"],
+      "description": "Origin of the campaign creative."
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule_verified_offers_only",
+      "name": "Verified Offers Only (Block Unverified Free Signup)",
+      "description": "Prevents promising 'free signup', 'free account', or '$0' unless that brand has an active free_tier or free_trial verified offer.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 100,
+      "conditions": [
+        { "variable": "offer_available", "operator": "not_in", "value": ["free_tier", "free_trial"] }
+      ],
+      "actions": {
+        "promptInstruction": "NEVER mention 'free', 'sign up free', 'free account', or unverified discounts. Focus strictly on verified product capabilities and direct web exploration.",
+        "forbiddenTerms": ["sign up free", "free signup", "free account", "for free", "try free", "$0", "100% free"],
+        "autoReplace": {
+          "sign up free": "explore live",
+          "free signup": "instant access",
+          "free account": "account access",
+          "try free": "explore live",
+          "for free": "in your browser"
+        },
+        "escalateApproval": true
+      }
+    },
+    {
+      "id": "rule_no_fake_image_buttons",
+      "name": "Editorial Footer Only (Zero Non-Clickable Image Buttons)",
+      "description": "Bans deceptive clickable-button styling on static social images; keeps image footers editorial and places links in post captions.",
+      "category": "visual_theme",
+      "severity": "high",
+      "enabled": true,
+      "priority": 95,
+      "conditions": [
+        { "variable": "platform", "operator": "in", "value": ["linkedin", "instagram", "facebook", "x"] }
+      ],
+      "actions": {
+        "promptInstruction": "Treat static images as editorial cards only — never instruct captions to say 'click the button in the image'.",
+        "forbiddenTerms": ["click button below", "tap the blue button", "click image button"],
+        "visualOverride": { "footerStyle": "editorial_glass" }
+      }
+    },
+    {
+      "id": "rule_legaleagle_non_advice",
+      "name": "Legal Eagle Non-Advice & Clause Compliance",
+      "description": "Enforces informational disclaimer and human approval on Legal Eagle posts.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 92,
+      "conditions": [
+        { "variable": "brand", "operator": "eq", "value": "legaleagle" }
+      ],
+      "actions": {
+        "promptInstruction": "Frame Legal Eagle strictly as contract review software and workflow intelligence — never claim it provides legal representation or formal legal advice.",
+        "forbiddenTerms": ["legal advice", "attorney-client privilege", "replaces your lawyer", "guaranteed compliance"],
+        "requiredDisclaimer": "Informational clause analysis only — not legal advice.",
+        "escalateApproval": true
+      }
+    },
+    {
+      "id": "rule_quant_no_guarantees",
+      "name": "Quant Apps Zero Return-Guarantee Guardrail",
+      "description": "Protects Fantasy Quant, Contango Quant, and Liquid from promissory return or guaranteed-win claims.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 90,
+      "conditions": [
+        { "variable": "brand", "operator": "in", "value": ["fantasyquant", "contangoquant", "liquid"] }
+      ],
+      "actions": {
+        "promptInstruction": "Emphasize quantitative methodology, variance modeling, and game theory — strictly forbid guaranteed profits, guaranteed wins, or risk-free returns.",
+        "forbiddenTerms": ["guaranteed win", "guaranteed profit", "risk-free returns", "can't lose", "sure thing"],
+        "requiredDisclaimer": "Quantitative modeling tool — analytical insights involve variance and risk.",
+        "escalateApproval": true
+      }
+    },
+    {
+      "id": "rule_mindwave_non_medical",
+      "name": "MindWave Non-Medical Wellness Guardrail",
+      "description": "Ensures MindWave & Elevate avoid unapproved medical cure/diagnosis claims while highlighting acoustic focus and stress relief.",
+      "category": "hard_block",
+      "severity": "high",
+      "enabled": true,
+      "priority": 88,
+      "conditions": [
+        { "variable": "brand", "operator": "in", "value": ["mindwave", "elevate"] }
+      ],
+      "actions": {
+        "promptInstruction": "Focus on binaural acoustics, focus rituals, and calm state transitions — avoid claiming to cure, treat, or diagnose medical conditions.",
+        "forbiddenTerms": ["cures depression", "treats clinical", "medical cure", "FDA approved therapy"],
+        "requiredDisclaimer": "Audio-visual wellness experience — not a medical device or treatment."
+      }
+    },
+    {
+      "id": "rule_linkedin_executive_voice",
+      "name": "LinkedIn B2B Executive & Builder Tone",
+      "description": "Optimizes LinkedIn copy for high-signal builder/operator depth without hype slang or hashtag stuffing.",
+      "category": "channel_boundary",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 80,
+      "conditions": [
+        { "variable": "platform", "operator": "eq", "value": "linkedin" }
+      ],
+      "actions": {
+        "promptInstruction": "Write in crisp executive / operator voice with concrete architecture or workflow insights, 3–4 hashtags max, and clear link attribution.",
+        "forbiddenTerms": ["DM me", "link in bio!!", "smash that like", "you won't believe"],
+        "channelLimits": { "maxHashtags": 4 }
+      }
+    },
+    {
+      "id": "rule_facebook_240b_limit",
+      "name": "Facebook 240-Byte Safe Headline Cap",
+      "description": "Prevents mid-word truncation warnings from Facebook Graph API on Reel & photo titles.",
+      "category": "channel_boundary",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 78,
+      "conditions": [
+        { "variable": "platform", "operator": "eq", "value": "facebook" }
+      ],
+      "actions": {
+        "promptInstruction": "Keep the opening summary under 220 characters so Facebook displays the complete message without truncation.",
+        "channelLimits": { "facebookTitleMaxBytes": 240 }
+      }
+    },
+    {
+      "id": "rule_client_approval_gate",
+      "name": "Mandatory Approval for Client & High-Risk Posts",
+      "description": "Routes external client brands and high-risk campaigns to explicit stakeholder approval via preferred channel before live publish.",
+      "category": "approval_routing",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 96,
+      "conditions": [
+        { "variable": "client_type", "operator": "eq", "value": "client" }
+      ],
+      "actions": {
+        "promptInstruction": "Follow all client brand terminology and obtain signed approver confirmation before external release.",
+        "escalateApproval": true
+      }
+    },
+    {
+      "id": "rule_high_risk_approval_gate",
+      "name": "Pre-Publish Approval on Legal, Security & Finance",
+      "description": "Flags high-risk regulatory domains for owner or client review prior to auto-posting.",
+      "category": "approval_routing",
+      "severity": "high",
+      "enabled": true,
+      "priority": 94,
+      "conditions": [
+        { "variable": "risk_tier", "operator": "eq", "value": "high" }
+      ],
+      "actions": {
+        "promptInstruction": "Maintain conservative factual accuracy and attach verified source links for reviewer sign-off.",
+        "escalateApproval": true
+      }
+    },
+    {
+      "id": "rule_store_pending_web_cta",
+      "name": "Browser-First Access Framing While Store Reviews Pending",
+      "description": "When iOS/Android store builds are pending, direct users cleanly to browser web access without inventing store availability.",
+      "category": "data_grounding",
+      "severity": "high",
+      "enabled": true,
+      "priority": 85,
+      "conditions": [
+        { "variable": "store_mode", "operator": "eq", "value": "web_only_pending" }
+      ],
+      "actions": {
+        "promptInstruction": "Highlight immediate browser availability on desktop & mobile while native store builds are under review; never claim an app is already on the Apple App Store or Google Play.",
+        "forbiddenTerms": ["download on the app store today", "get it on google play today"]
+      }
+    },
+    {
+      "id": "rule_ai_avatar_transparency",
+      "name": "AI Presenter Identity Accuracy (FTC Transparency)",
+      "description": "Prevents synthetic 3D presenters from impersonating real-world external celebrities or falsely claiming human identity.",
+      "category": "data_grounding",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 75,
+      "conditions": [
+        { "variable": "format", "operator": "in", "value": ["vertical_avatar_reel", "four_voice_council", "morning_podcast_briefing"] }
+      ],
+      "actions": {
+        "promptInstruction": "Present avatars clearly as SentAIent Maya AI presenters with realistic persona roles; never impersonate real public figures."
+      }
+    },
+    {
+      "id": "rule_eval_underperforming_hooks",
+      "name": "Relentless Hook Tightening When Eval Signal Underperforms",
+      "description": "Adapts prompt instructions automatically whenever recurring performance evals fall below projected baseline.",
+      "category": "prompt_instruction",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 70,
+      "conditions": [
+        { "variable": "performance_signal", "operator": "eq", "value": "underperforming" }
+      ],
+      "actions": {
+        "promptInstruction": "Shorten visual headline to <= 8 words, open with sharper problem contrast in line 1, and highlight one concrete capability proof."
+      }
+    }
+  ],
+  "suggestionTemplates": [
+    {
+      "id": "tpl_verified_stat_required",
+      "name": "Require Verified Source Data for Numerical Claims",
+      "description": "Rejects percentage or time-savings claims (e.g. '10x faster', '99.9%') unless backed by Approved Brand Facts.",
+      "category": "data_grounding",
+      "severity": "high",
+      "conditions": [
+        { "variable": "audience_segment", "operator": "eq", "value": "b2b_executive" }
+      ],
+      "actions": {
+        "promptInstruction": "Cite ONLY verified benchmark numbers from Brand Approved Facts; replace ungrounded superlatives with concrete workflow steps.",
+        "forbiddenTerms": ["10x faster guaranteed", "#1 rated in the world", "100% accuracy"],
+        "escalateApproval": false
+      }
+    },
+    {
+      "id": "tpl_weekend_storytelling",
+      "name": "Weekend Narrative & Behind-the-Scenes Shift",
+      "description": "Shifts Saturday/Sunday posts toward founder insights, visual breakdowns, and community stories.",
+      "category": "prompt_instruction",
+      "severity": "low",
+      "conditions": [
+        { "variable": "time_window", "operator": "eq", "value": "weekend" }
+      ],
+      "actions": {
+        "promptInstruction": "Adopt a reflective build-in-public narrative highlighting architectural decisions, lessons learned, and community curiosity."
+      }
+    },
+    {
+      "id": "tpl_no_competitor_bashing",
+      "name": "Positive Differentiation Only (No Competitor Naming)",
+      "description": "Keeps positioning positive and category-leading by prohibiting named competitor callouts.",
+      "category": "hard_block",
+      "severity": "medium",
+      "conditions": [
+        { "variable": "content_source", "operator": "in", "value": ["ai_generated", "library_archive"] }
+      ],
+      "actions": {
+        "promptInstruction": "Highlight what makes this product unique without attacking or naming competing startups.",
+        "forbiddenTerms": ["better than chatgpt", "replaces hubspot", "hootsuite killer"]
+      }
+    },
+    {
+      "id": "tpl_tiktok_hook_speed",
+      "name": "Short-Form <2s Visual Hook Compression",
+      "description": "Optimizes vertical video scripts so the core tension lands in the first 6 spoken words.",
+      "category": "channel_boundary",
+      "severity": "medium",
+      "conditions": [
+        { "variable": "format", "operator": "in", "value": ["vertical_avatar_reel", "ugc_creator_short"] }
+      ],
+      "actions": {
+        "promptInstruction": "Start voiceover immediately with tension or result — skip throat-clearing intros like 'In today's video we will explore'."
+      }
+    }
+  ],
+  "brandProfiles": {
+    "sentaient": {
+      "id": "sentaient",
+      "name": "SentAIent",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "b2b_executive",
+      "webUrl": "https://sentaient.com",
+      "category": "Human-Centered AI Ecosystem",
+      "theme": {
+        "accentHex": "#00D4FF",
+        "bgHex": "#05070E",
+        "footerStyle": "editorial_glass",
+        "badgeText": "HUMAN-CENTERED AI ECOSYSTEM"
+      },
+      "assets": {
+        "logoAsset": "public/sentaient_logo_final.png",
+        "heroAsset": "public/human_centered_apps_hero.jpg",
+        "approvedGallery": [
+          "public/human_centered_apps_hero.jpg",
+          "public/connect_elevate_hero.jpg",
+          "public/autopilot_command_center.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Runs live in desktop and mobile web browsers without native app installation.",
+        "Ecosystem includes Icebreaker, MindWave, Maya, Interstellar, Sphinx, Legal Eagle, and Fantasy Quant."
+      ],
+      "approvedCtas": [
+        "EXPLORE SENTAIENT ECOSYSTEM • SENTAIENT.COM",
+        "OPEN LIVE IN BROWSER • SENTAIENT.COM"
+      ],
+      "forbiddenClaims": ["sign up free", "free account", "100% free forever"],
+      "voiceGuidelines": "Authoritative, architectural, human-centered, concise. Zero hype filler.",
+      "hashtags": ["#SentAIent", "#AIApps", "#AgenticAI", "#BuildInPublic"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email", "sms"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "fantasyquant": {
+      "id": "fantasyquant",
+      "name": "Fantasy Quant",
+      "clientType": "internal",
+      "riskTier": "high",
+      "audienceSegment": "quant_traders",
+      "webUrl": "https://sentaient.com/fantasyquant",
+      "category": "Quantitative Sports Analytics",
+      "theme": {
+        "accentHex": "#22C55E",
+        "bgHex": "#060D16",
+        "footerStyle": "editorial_glass",
+        "badgeText": "QUANTITATIVE SPORTS ANALYTICS"
+      },
+      "assets": {
+        "logoAsset": "public/fantasyquant_logo_final.png",
+        "heroAsset": "public/fantasy_quant_stadium.jpg",
+        "approvedGallery": [
+          "public/fantasy_quant_stadium.jpg",
+          "public/fantasy_quant_scoreboard.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Models ownership leverage, Monte Carlo correlation, and roster construction variance."
+      ],
+      "approvedCtas": ["EXPLORE FANTASY QUANT • SENTAIENT.COM"],
+      "forbiddenClaims": ["guaranteed win", "guaranteed cash", "sign up free"],
+      "voiceGuidelines": "Sharp quantitative game-theory edge without promissory return hype.",
+      "hashtags": ["#FantasyQuant", "#SportsAnalytics", "#DFS", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "mindwave": {
+      "id": "mindwave",
+      "name": "MindWave",
+      "clientType": "internal",
+      "riskTier": "medium",
+      "audienceSegment": "consumer",
+      "webUrl": "https://sentaient.com/mindwave",
+      "category": "Acoustic Brainwave Entrainment",
+      "theme": {
+        "accentHex": "#A78BFA",
+        "bgHex": "#070614",
+        "footerStyle": "editorial_glass",
+        "badgeText": "ACOUSTIC BRAINWAVE ENTRAINMENT"
+      },
+      "assets": {
+        "logoAsset": "public/mindwave-lotus-clean.png",
+        "heroAsset": "public/hero_slide_mindwave.jpg",
+        "approvedGallery": [
+          "public/hero_slide_mindwave.jpg",
+          "public/ocean_hero.jpg",
+          "public/mirror_lake_hero.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Browser-based 40Hz Gamma focus, Alpha calm, and Theta/Delta wind-down sessions."
+      ],
+      "approvedCtas": ["EXPERIENCE MINDWAVE • SENTAIENT.COM"],
+      "forbiddenClaims": ["medical cure", "FDA approved", "sign up free"],
+      "voiceGuidelines": "Calm, grounded, acoustic science-forward, zero clinical medical overreach.",
+      "hashtags": ["#MindWave", "#BinauralBeats", "#FocusAudio", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "icebreaker": {
+      "id": "icebreaker",
+      "name": "Icebreaker",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "consumer",
+      "webUrl": "https://sentaient.com/icebreaker",
+      "category": "Social Discovery & Real-World Connection",
+      "theme": {
+        "accentHex": "#FF6B35",
+        "bgHex": "#0B0D18",
+        "footerStyle": "editorial_glass",
+        "badgeText": "REAL-WORLD CONNECTION"
+      },
+      "assets": {
+        "logoAsset": "public/icebreaker_logo.png",
+        "heroAsset": "public/hero_slide_icebreaker.jpg",
+        "approvedGallery": [
+          "public/hero_slide_icebreaker.jpg",
+          "public/icebreaker_feed_mockup.jpg",
+          "public/icebreaker_map_mockup.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Live radar prompts and contextual conversation starters in mobile & desktop browsers."
+      ],
+      "approvedCtas": ["OPEN ICEBREAKER • SENTAIENT.COM"],
+      "forbiddenClaims": ["sign up free", "free account"],
+      "voiceGuidelines": "Warm, socially intelligent, modern, never cheesy.",
+      "hashtags": ["#Icebreaker", "#RealWorldSocial", "#MeetPeople", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "sms"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "maya": {
+      "id": "maya",
+      "name": "Maya",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "creators",
+      "webUrl": "https://sentaient.com/maya",
+      "category": "3D Expressive AI Concierge",
+      "theme": {
+        "accentHex": "#E879F9",
+        "bgHex": "#0A0614",
+        "footerStyle": "editorial_glass",
+        "badgeText": "3D EXPRESSIVE AI CONCIERGE"
+      },
+      "assets": {
+        "logoAsset": "public/maya_logo_final.png",
+        "heroAsset": "public/emotional_ai_hero.jpg",
+        "approvedGallery": ["public/emotional_ai_hero.jpg", "public/hologram_child.jpg"]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Interactive WebGL 3D avatar with phoneme-aligned lip-sync & neural voice in browser."
+      ],
+      "approvedCtas": ["TALK WITH MAYA • SENTAIENT.COM"],
+      "forbiddenClaims": ["real human", "sign up free"],
+      "voiceGuidelines": "Expressive, clear, intelligent studio director & concierge.",
+      "hashtags": ["#MayaAI", "#3DAvatar", "#VoiceAI", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "legaleagle": {
+      "id": "legaleagle",
+      "name": "Legal Eagle",
+      "clientType": "internal",
+      "riskTier": "high",
+      "audienceSegment": "b2b_executive",
+      "webUrl": "https://sentaient.com/legaleagle",
+      "category": "Contract Clause Intelligence",
+      "theme": {
+        "accentHex": "#FBBF24",
+        "bgHex": "#080A12",
+        "footerStyle": "editorial_glass",
+        "badgeText": "CONTRACT CLAUSE INTELLIGENCE"
+      },
+      "assets": {
+        "logoAsset": "public/legal_eagle_logo.png",
+        "heroAsset": "public/legal_eagle_courtroom_bg.jpg",
+        "approvedGallery": [
+          "public/legal_eagle_courtroom_bg.jpg",
+          "public/hero_slide_legaleagle.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": [
+        "Flags indemnity, liability cap, renewal, and IP clauses inside vendor contracts."
+      ],
+      "approvedCtas": ["EXPLORE LEGAL EAGLE • SENTAIENT.COM"],
+      "forbiddenClaims": ["legal advice", "replaces lawyers", "sign up free"],
+      "voiceGuidelines": "Measured, precise, commercial risk-aware. Informational tool only.",
+      "hashtags": ["#LegalEagle", "#ContractReview", "#LegalTech", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email", "sms"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "lightspeed": {
+      "id": "lightspeed",
+      "name": "LightSpeed",
+      "clientType": "internal",
+      "riskTier": "high",
+      "audienceSegment": "developers",
+      "webUrl": "https://sentaient.com/lightspeed",
+      "category": "Autonomous Security & Runtime",
+      "theme": {
+        "accentHex": "#F59E0B",
+        "bgHex": "#070B14",
+        "footerStyle": "editorial_glass",
+        "badgeText": "AUTONOMOUS SECURITY RUNTIME"
+      },
+      "assets": {
+        "logoAsset": "public/lightspeed_logo_final.png",
+        "heroAsset": "public/hologram_f35.jpg",
+        "approvedGallery": ["public/hologram_f35.jpg", "public/autopilot_command_center.jpg"]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": ["Autonomous cloud runtime inspection and zero-day containment telemetry."],
+      "approvedCtas": ["EXPLORE LIGHTSPEED • SENTAIENT.COM"],
+      "forbiddenClaims": ["100% unhackable", "sign up free"],
+      "voiceGuidelines": "Crisp systems engineering & security precision.",
+      "hashtags": ["#LightSpeed", "#AppSec", "#RuntimeDefense", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "interstellar": {
+      "id": "interstellar",
+      "name": "Interstellar",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "consumer",
+      "webUrl": "https://sentaient.com/interstellar",
+      "category": "Browser 3D Space Strategy",
+      "theme": {
+        "accentHex": "#00D4FF",
+        "bgHex": "#050712",
+        "footerStyle": "editorial_glass",
+        "badgeText": "BROWSER 3D SPACE STRATEGY"
+      },
+      "assets": {
+        "logoAsset": "public/interstellar_logo_final.png",
+        "heroAsset": "public/hero_slide_interstellar.jpg",
+        "approvedGallery": ["public/hero_slide_interstellar.jpg", "public/deep_space_bg.png"]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": ["Instant WebGL 3D space command & simulation directly in modern browsers."],
+      "approvedCtas": ["LAUNCH INTERSTELLAR • SENTAIENT.COM"],
+      "forbiddenClaims": ["sign up free"],
+      "voiceGuidelines": "Cinematic, strategic, wonder-driven.",
+      "hashtags": ["#Interstellar", "#WebGL", "#SpaceSim", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "sphinx": {
+      "id": "sphinx",
+      "name": "Sphinx",
+      "clientType": "internal",
+      "riskTier": "high",
+      "audienceSegment": "b2b_executive",
+      "webUrl": "https://sentaient.com/sphinx",
+      "category": "Real-Time Risk & Threat Intelligence",
+      "theme": {
+        "accentHex": "#10B981",
+        "bgHex": "#040B0E",
+        "footerStyle": "editorial_glass",
+        "badgeText": "REAL-TIME RISK INTELLIGENCE"
+      },
+      "assets": {
+        "logoAsset": "public/sphinx_logo_final.png",
+        "heroAsset": "public/autopilot_command_center.jpg",
+        "approvedGallery": ["public/autopilot_command_center.jpg", "public/hologram_f35.jpg"]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": ["Aggregates global anomaly telemetry into actionable risk signals."],
+      "approvedCtas": ["EXPLORE SPHINX • SENTAIENT.COM"],
+      "forbiddenClaims": ["sign up free", "guaranteed prevention"],
+      "voiceGuidelines": "Analytical, high-trust intelligence briefing style.",
+      "hashtags": ["#Sphinx", "#ThreatIntel", "#RiskOps", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    }
+  }
+}

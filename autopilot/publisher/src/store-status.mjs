@@ -81,9 +81,9 @@ export function resolveStoreMessaging(brand, env = process.env) {
     mode: 'web_only_pending',
     status,
     badgeSuffix: 'LIVE ON WEB NOW • ZERO APP STORE WAIT',
-    ctaBannerTitle: 'USE IN BROWSER TODAY • SIGN UP FREE',
-    voiceoverCta: `Skip the Apple and Google app store wait — launch ${name} straight in your browser today and sign up free at sentaient.com.`,
-    directive: `Apple and Google Play native app reviews are pending, so drive users to use ${name} live in their mobile or desktop browser TODAY at ${brand?.webUrl || 'https://sentaient.com'} and register free at ${brand?.signupUrl || 'https://sentaient.com/register'}.`,
+    ctaBannerTitle: 'EXPLORE LIVE IN BROWSER • NO DOWNLOAD',
+    voiceoverCta: `Skip the Apple and Google app store wait — explore ${name} straight in your browser today at sentaient.com.`,
+    directive: `Apple and Google Play native app reviews are pending, so drive users to explore ${name} live in their mobile or desktop browser TODAY at ${brand?.webUrl || 'https://sentaient.com'}.`,
     storeLinks: [],
   };
 }

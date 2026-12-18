@@ -1,12 +1,13 @@
 name: Autopilot Multi-Brand Social Publisher
 
 on:
-  schedule:
-    # 4x daily UTC windows (6:00 AM, 10:00 AM, 2:00 PM, 6:00 PM Pacific)
-    - cron: '0 14 * * *'
-    - cron: '0 18 * * *'
-    - cron: '0 22 * * *'
-    - cron: '0 2 * * *'
+  # PAUSED: Automated 3D avatar video publishing is paused while the video creation engine is being upgraded.
+  # schedule:
+  #   # 4x daily UTC windows (6:00 AM, 10:00 AM, 2:00 PM, 6:00 PM Pacific)
+  #   - cron: '0 14 * * *'
+  #   - cron: '0 18 * * *'
+  #   - cron: '0 22 * * *'
+  #   - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       brand:
@@ -96,7 +97,7 @@ on:
       enable_3d_lipsync:
         description: 'Render free local Three.js 3D GLB talking avatar synced to PCM audio'
         required: false
-        default: true
+        default: false
         type: boolean
 
 concurrency:

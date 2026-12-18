@@ -60,6 +60,8 @@ function buildStageHtml({ width, height, accentHex = '#00D4FF', bgHex = '#070D1B
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { applyPhysicalPortraitMaterialPass } from '/services/mayaAvatarLighting.js';
 
 const W = ${width};
 const H = ${height};
@@ -68,39 +70,43 @@ renderer.setSize(W, H, false);
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.08;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+} catch {}
 
-// Rich studio backdrop radial glow
+// Soft architectural studio backdrop radial glow (matches broadcast studio vignette)
 const bgCanvas = document.createElement('canvas');
 bgCanvas.width = 512;
 bgCanvas.height = 512;
 const bctx = bgCanvas.getContext('2d');
 const grad = bctx.createRadialGradient(256, 210, 20, 256, 256, 360);
-grad.addColorStop(0, '${accentHex}44');
-grad.addColorStop(0.45, '#0b1428');
-grad.addColorStop(1, '${bgHex}');
+grad.addColorStop(0, '${accentHex}30');
+grad.addColorStop(0.5, '#091124');
+grad.addColorStop(1, '#04070f');
 bctx.fillStyle = grad;
 bctx.fillRect(0, 0, 512, 512);
 scene.background = new THREE.CanvasTexture(bgCanvas);
 
-const camera = new THREE.PerspectiveCamera(27, W / H, 0.05, 50);
+const camera = new THREE.PerspectiveCamera(24, W / H, 0.05, 50);
 
-// 3-point studio broadcast lighting
-scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-scene.add(new THREE.HemisphereLight(0xf1f5ff, 0x1e293b, 0.92));
+// Calibrated 3-point studio broadcast lighting with PMREM IBL
+scene.add(new THREE.HemisphereLight(0xf1f5ff, 0x1e293b, 0.62));
 
-const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.25);
-keyLight.position.set(1.6, 2.3, 2.4);
+const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.55);
+keyLight.position.set(1.8, 2.4, 2.6);
 scene.add(keyLight);
 
-const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.95);
-fillLight.position.set(-2.0, 1.5, 1.8);
+const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.68);
+fillLight.position.set(-2.2, 1.4, 1.9);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight('${accentHex}', 1.55);
+const rimLight = new THREE.DirectionalLight('${accentHex}', 1.35);
 rimLight.position.set(-0.9, 2.0, -2.1);
 scene.add(rimLight);
 
@@ -212,6 +218,7 @@ window.__loadAvatar = async (glbUrl) => {
 
   relaxArms(root);
   root.updateMatrixWorld(true);
+  try { applyPhysicalPortraitMaterialPass(root, 0.92); } catch {}
   const box = new THREE.Box3().setFromObject(root);
   const c = new THREE.Vector3();
   box.getCenter(c);
@@ -368,6 +375,7 @@ window.__renderLipSyncFrame = (lip, timeSec) => {
 function startStaticStageServer({ stageHtml }) {
   const threeDir = path.join(REPO_ROOT, 'node_modules', 'three');
   const avatarsDir = path.join(REPO_ROOT, 'public', 'avatars');
+  const servicesDir = path.join(REPO_ROOT, 'src', 'services');
 
   const server = http.createServer((req, res) => {
     const cleanUrl = String(req.url || '/').split('?')[0];
@@ -384,6 +392,10 @@ function startStaticStageServer({ stageHtml }) {
     } else if (cleanUrl.startsWith('/avatars/')) {
       const rel = cleanUrl.slice('/avatars/'.length).replace(/\.\./g, '');
       filePath = path.join(avatarsDir, rel);
+    } else if (cleanUrl.startsWith('/services/')) {
+      const rel = cleanUrl.slice('/services/'.length).replace(/\.\./g, '');
+      const candidate = path.join(servicesDir, rel);
+      filePath = !path.extname(candidate) && fs.existsSync(`${candidate}.js`) ? `${candidate}.js` : candidate;
     }
 
     if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
@@ -546,18 +558,16 @@ export async function renderLocal3dLipSyncSegments({
     }
   }
 
-  const chromePath = findChromeExecutable();
   const launchArgs = [
     '--no-sandbox',
     '--disable-setuid-sandbox',
     '--disable-dev-shm-usage',
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
     '--enable-webgl',
     '--ignore-gpu-blocklist',
     '--mute-audio',
   ];
-  if (process.platform === 'linux') {
-    launchArgs.push('--use-gl=angle', '--use-angle=swiftshader');
-  }
 
   let serverHandle = null;
   let browser = null;
@@ -571,13 +581,23 @@ export async function renderLocal3dLipSyncSegments({
     });
     serverHandle = await startStaticStageServer({ stageHtml });
 
-    browser = await puppeteerMod.launch({
-      headless: 'new',
-      ...(chromePath ? { executablePath: chromePath } : {}),
-      args: launchArgs,
-      timeout: 45000,
-      protocolTimeout: 60000,
-    });
+    try {
+      browser = await puppeteerMod.launch({
+        headless: 'shell',
+        args: launchArgs,
+        timeout: 45000,
+        protocolTimeout: 60000,
+      });
+    } catch {
+      const chromePath = findChromeExecutable();
+      browser = await puppeteerMod.launch({
+        headless: 'new',
+        ...(chromePath ? { executablePath: chromePath } : {}),
+        args: launchArgs,
+        timeout: 45000,
+        protocolTimeout: 60000,
+      });
+    }
 
     const page = await browser.newPage();
     await page.setViewport({ width, height, deviceScaleFactor: 1 });

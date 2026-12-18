@@ -1,0 +1,181 @@
+{
+  "generatedAt": "2026-12-18T04:50:38.902Z",
+  "profileUser": "sentaient",
+  "observedSamples": 0,
+  "totalPublishedTracked": 4,
+  "totalConversions": 0,
+  "globalViewsMultiplier": 1,
+  "globalEngagementMultiplier": 1,
+  "brandCalibration": {
+    "fantasyquant": {
+      "brandName": "Fantasy Quant",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 99,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "lightspeed": {
+      "brandName": "LightSpeed",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 97,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "sentaient": {
+      "brandName": "SentAIent",
+      "publishedCount": 2,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 100,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    }
+  },
+  "platformSummary": [
+    {
+      "platform": "linkedin",
+      "attempts": 3,
+      "completed": 3,
+      "failed": 0,
+      "views": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "facebook",
+      "attempts": 4,
+      "completed": 3,
+      "failed": 0,
+      "views": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "instagram",
+      "attempts": 4,
+      "completed": 3,
+      "failed": 0,
+      "views": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "tiktok",
+      "attempts": 1,
+      "completed": 0,
+      "failed": 0,
+      "views": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "youtube",
+      "attempts": 2,
+      "completed": 0,
+      "failed": 0,
+      "views": 0,
+      "engagements": 0
+    }
+  ],
+  "improvementDirectives": [
+    "Awaiting initial 24h impression window on newly published posts to shift multipliers from baseline.",
+    "Preserve verified-only product CTAs without generic \"free signup\" promises.",
+    "Keep Facebook post titles <= 240 bytes so native links and hooks never truncate."
+  ],
+  "recentPublishedPosts": [
+    {
+      "runId": "lib_fantasyquant_1797566308660",
+      "brandName": "Fantasy Quant",
+      "title": "Game theory and roster ownership leverage in DFS",
+      "libraryScore": 99,
+      "status": "published",
+      "publishedAt": "2026-12-18T03:58:35.432Z",
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539539604052291584/",
+          "postId": "urn:li:share:7539539604052291584",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278618304252989",
+          "postId": "215095011697482_122278618304252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE1552jBym/",
+          "postId": "18134136298852496",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "lib_lightspeed_1797569287433",
+      "brandName": "LightSpeed",
+      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "libraryScore": 97,
+      "status": "published",
+      "publishedAt": "2026-12-18T04:48:14.136Z",
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
+          "postId": "urn:li:share:7539552099676708864",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278623602252989",
+          "postId": "215095011697482_122278623602252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
+          "postId": "18083587991478539",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "ap_sentaient_1797553795122",
+      "brandName": "SentAIent",
+      "title": "Seven AI apps inside your browser today",
+      "libraryScore": 100,
+      "status": "partial",
+      "publishedAt": "2026-12-18T00:29:55.122Z",
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539487095417970688/",
+          "postId": "urn:li:share:7539487095417970688",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "ap_sentaient_1797554528427",
+      "brandName": "SentAIent",
+      "title": "Seven AI apps. Zero downloads.",
+      "libraryScore": 100,
+      "status": "published",
+      "publishedAt": "2026-12-18T00:42:08.427Z",
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1866467281350747",
+          "postId": "1866467281350747",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DhEfa_5Ah5O/",
+          "postId": "18119034535844543",
+          "status": "completed"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+{
+  "entries": [
+    {
+      "runId": "lib_mindwave_1797566278641",
+      "libraryId": "ap_1792564769470_ylhqu",
+      "dedupeKey": "mindwave::using synced audio visuals to lower stress and anxiety",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Using synced audio-visuals to lower stress and anxiety.",
+      "libraryScore": 95,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "views": 3205,
+        "impressions": 6090,
+        "engagementRate": 5.1,
+        "shares": 36,
+        "vtr": 71,
+        "ctr": 2.4,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 1987,
+            "engagementRate": 5.9,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "60%"
+          },
+          "Instagram Reels": {
+            "views": 1218,
+            "engagementRate": 4.6,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "25"
+          }
+        }
+      },
+      "status": "failed",
+      "platforms": [],
+      "requestIds": [],
+      "liveUrls": [],
+      "publishedAt": "2026-12-18T03:58:00.034Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_mindwave_1797566279998.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_fantasyquant_1797566308660",
+      "libraryId": "ap_1793392969334_i9o9z",
+      "dedupeKey": "fantasyquant::game theory and roster ownership leverage in dfs",
+      "brandId": "fantasyquant",
+      "brandName": "Fantasy Quant",
+      "title": "Game theory and roster ownership leverage in DFS",
+      "libraryScore": 99,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 4.9,
+        "vtr": 49,
+        "views": 1841,
+        "shares": 37,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": null,
+        "calibration": {
+          "status": "awaiting_telemetry",
+          "accuracyScore": 100,
+          "varianceViews": 0,
+          "variancePercent": 0,
+          "learningTakeaway": "Benchmark target established. Awaiting broadcast telemetry to calibrate."
+        },
+        "impressions": 4603,
+        "projections": {
+          "projectedCTR": 4.9,
+          "projectedVTR": 49,
+          "projectedViews": 1841,
+          "modelConfidence": 98,
+          "projectedShares": 37,
+          "projectedImpressions": 4603,
+          "projectedEngagementRate": 9.1
+        },
+        "engagementRate": 9.1,
+        "projectedViews": 1841,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "LinkedIn": {
+            "views": 1197,
+            "engagementRate": 10.9,
+            "specificMetricLabel": "Lead Inquiries",
+            "specificMetricValue": "15"
+          },
+          "Twitter / X": {
+            "views": 644,
+            "engagementRate": 7.3,
+            "specificMetricLabel": "Profile Clicks",
+            "specificMetricValue": "90"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "requestIds": [
+        "4971555a5f5c4463837443ae6e65c659"
+      ],
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539539604052291584/",
+          "postId": "urn:li:share:7539539604052291584",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278618304252989",
+          "postId": "215095011697482_122278618304252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE1552jBym/",
+          "postId": "18134136298852496",
+          "status": "completed"
+        }
+      ],
+      "publishedAt": "2026-12-18T03:58:35.432Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_fantasyquant_1797566315273.json",
+      "evaluatedAt": "2026-12-18T04:50:37.711Z",
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_mindwave_1797568871504",
+      "libraryId": "ap_1792564769470_ylhqu",
+      "dedupeKey": "mindwave::using synced audio visuals to lower stress and anxiety",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Using synced audio-visuals to lower stress and anxiety.",
+      "libraryScore": 95,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "views": 3205,
+        "impressions": 6090,
+        "engagementRate": 5.1,
+        "shares": 36,
+        "vtr": 71,
+        "ctr": 2.4,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 1987,
+            "engagementRate": 5.9,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "60%"
+          },
+          "Instagram Reels": {
+            "views": 1218,
+            "engagementRate": 4.6,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "25"
+          }
+        }
+      },
+      "status": "failed",
+      "platforms": [],
+      "requestIds": [],
+      "liveUrls": [],
+      "publishedAt": "2026-12-18T04:41:13.948Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_mindwave_1797568873942.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_lightspeed_1797569287433",
+      "libraryId": "ap_1794411816125_dkhss",
+      "dedupeKey": "lightspeed::real time cybersecurity defense that blocks zero day exploits before downtime",
+      "brandId": "lightspeed",
+      "brandName": "LightSpeed",
+      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "libraryScore": 97,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 3.8,
+        "vtr": 46,
+        "views": 6658,
+        "shares": 132,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": 8757,
+        "calibration": {
+          "status": "overperforming",
+          "actualViews": 8757,
+          "calibratedAt": "2026-11-11T16:14:20.636Z",
+          "accuracyScore": 69,
+          "varianceViews": 2099,
+          "projectedViews": 6658,
+          "variancePercent": 31.5,
+          "learningTakeaway": "High retention driven by dual-pane kinetic split-screen format and punchy 3s hook."
+        },
+        "impressions": 18874,
+        "projections": {
+          "projectedCTR": 3.8,
+          "projectedVTR": 46,
+          "projectedViews": 6658,
+          "modelConfidence": 96,
+          "projectedShares": 132,
+          "projectedImpressions": 15313,
+          "projectedEngagementRate": 9
+        },
+        "engagementRate": 5.6,
+        "projectedViews": 6658,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 4128,
+            "engagementRate": 10.4,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "39%"
+          },
+          "Instagram Reels": {
+            "views": 2530,
+            "engagementRate": 8.1,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "92"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "requestIds": [
+        "4ffd12aeaf2642049e9490d5d13597b4"
+      ],
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
+          "postId": "urn:li:share:7539552099676708864",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278623602252989",
+          "postId": "215095011697482_122278623602252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
+          "postId": "18083587991478539",
+          "status": "completed"
+        }
+      ],
+      "publishedAt": "2026-12-18T04:48:14.136Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_lightspeed_1797569293916.json",
+      "evaluatedAt": "2026-12-18T04:50:37.914Z",
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_interstellar_1797629272701",
+      "libraryId": "ap_1794660105147_xdddm",
+      "dedupeKey": "interstellar::next generation space simulation gaming mechanics",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Next-generation space simulation gaming mechanics",
+      "libraryScore": 96,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 7.1,
+        "vtr": 57,
+        "views": 6621,
+        "shares": 77,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": 5774,
+        "calibration": {
+          "status": "underperforming",
+          "actualViews": 5774,
+          "calibratedAt": "2026-11-14T12:58:33.881Z",
+          "accuracyScore": 87,
+          "varianceViews": -847,
+          "projectedViews": 6621,
+          "variancePercent": -12.8,
+          "learningTakeaway": "Trailed AI projection by -12.8%. Hook retention drop-off; tighten opening 3 seconds and clarify CTA in future prompts."
+        },
+        "impressions": 13103,
+        "projections": {
+          "projectedCTR": 7.1,
+          "projectedVTR": 57,
+          "projectedViews": 6621,
+          "modelConfidence": 95,
+          "projectedShares": 77,
+          "projectedImpressions": 15228,
+          "projectedEngagementRate": 5.3
+        },
+        "engagementRate": 4.8,
+        "projectedViews": 6621,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "LinkedIn": {
+            "views": 4304,
+            "engagementRate": 6.4,
+            "specificMetricLabel": "Lead Inquiries",
+            "specificMetricValue": "53"
+          },
+          "Twitter / X": {
+            "views": 2317,
+            "engagementRate": 4.2,
+            "specificMetricLabel": "Profile Clicks",
+            "specificMetricValue": "470"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "failed",
+      "platforms": [
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "requestIds": [],
+      "liveUrls": [],
+      "publishedAt": "2026-12-18T21:28:04.828Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797629284490.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    }
+  ]
+}

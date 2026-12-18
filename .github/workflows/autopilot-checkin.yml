@@ -1,0 +1,76 @@
+name: Autopilot Proactive Check-In Notifier
+
+on:
+  schedule:
+    # Daily morning check-in (15:30 UTC / 7:30 AM PT) & weekly Sunday horizon check-in
+    - cron: '30 15 * * *'
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      horizon:
+        description: 'Default planning horizon in the notification deep link'
+        required: true
+        default: 'week'
+        type: choice
+        options:
+          - day
+          - week
+          - month
+      channels:
+        description: 'Comma-separated notification channels (email,sms,mobile)'
+        required: true
+        default: 'email,sms,mobile'
+        type: string
+      dry_run:
+        description: 'Dry run (generate planner snapshot without sending Email/SMS/Push)'
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: autopilot-checkin
+  cancel-in-progress: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: autopilot/publisher/package-lock.json
+
+      - name: Install publisher dependencies
+        run: npm install --prefix autopilot/publisher
+
+      - name: Dispatch Proactive Email, SMS & Mobile Check-In
+        env:
+          CI: 'true'
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          AUTOPILOT_EMAIL_RECIPIENTS: ${{ secrets.AUTOPILOT_EMAIL_RECIPIENTS }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          AUTOPILOT_FCM_TOKENS: ${{ secrets.AUTOPILOT_FCM_TOKENS }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INPUT_HORIZON: ${{ inputs.horizon || 'week' }}
+          INPUT_CHANNELS: ${{ inputs.channels || 'email,sms,mobile' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          ARGS="--horizon ${INPUT_HORIZON} --channels ${INPUT_CHANNELS}"
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            ARGS="${ARGS} --dry-run"
+          fi
+          node autopilot/publisher/src/checkin.mjs ${ARGS}

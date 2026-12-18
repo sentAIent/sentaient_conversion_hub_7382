@@ -1,6 +1,7 @@
 import { loadPublisherEnv } from './env.mjs';
 import { loadBrandCatalog, selectBrandAndAngle } from './rotation.mjs';
 import { detectPhotorealisticProviders } from './maya-avatars.mjs';
+import { getStudioEngineCatalog, resolveStudioEngine } from './studio-engines.mjs';
 import { resolveLanguage } from './localization.mjs';
 import { resolveStoreMessaging } from './store-status.mjs';
 import { fetchLiveTrends, selectTrendForBrand } from './trends.mjs';
@@ -22,11 +23,12 @@ function parseArgs(argv) {
     dryRun: argv.includes('--dry-run'),
     skipMedia: argv.includes('--skip-media'),
     trend: argv.includes('--trend') || process.env.AUTOPILOT_TREND === 'true',
-    withBroll: argv.includes('--with-broll') || process.env.AUTOPILOT_BROLL === 'true',
+    withBroll: !argv.includes('--no-broll') && process.env.AUTOPILOT_BROLL !== 'false',
     captions: !argv.includes('--no-captions'),
     music: !argv.includes('--no-music'),
     liveAvatar: !argv.includes('--no-live-avatar'),
     local3d: !argv.includes('--no-3d-avatar'),
+    visualQa: !argv.includes('--no-qa'),
     requireApproval: argv.includes('--require-approval') || process.env.AUTOPILOT_REQUIRE_APPROVAL === 'true',
     approved: argv.includes('--approved') || process.env.AUTOPILOT_APPROVED === 'true',
     sendEmail: argv.includes('--send-email') || process.env.AUTOPILOT_SEND_EMAIL === 'true',
@@ -36,6 +38,7 @@ function parseArgs(argv) {
     angle: 'auto',
     format: 'auto',
     avatar: 'auto',
+    videoEngine: 'maya_studio_pbr',
     lang: 'en',
     user: null,
     platforms: [],
@@ -50,6 +53,7 @@ function parseArgs(argv) {
   args.angle = getValue('--angle') || process.env.AUTOPILOT_ANGLE || 'auto';
   args.format = getValue('--format') || process.env.AUTOPILOT_FORMAT || 'auto';
   args.avatar = getValue('--avatar') || process.env.AUTOPILOT_AVATAR || 'auto';
+  args.videoEngine = getValue('--video-engine') || process.env.AUTOPILOT_VIDEO_ENGINE || 'maya_studio_pbr';
   args.lang = getValue('--lang') || process.env.AUTOPILOT_LANG || 'en';
   args.user = getValue('--user') || null;
 
@@ -80,6 +84,12 @@ async function main() {
       optimizationHints,
     });
   const photorealisticProviders = detectPhotorealisticProviders();
+  const studioEngine = resolveStudioEngine({
+    requestedEngine: args.videoEngine,
+    enableLocal3d: args.local3d,
+    enableVeo: process.env.AUTOPILOT_ENABLE_VEO === 'true',
+  });
+  const studioEngineCatalog = getStudioEngineCatalog();
   const language = resolveLanguage(args.lang);
   const storeMessaging = resolveStoreMessaging(brand);
   const trendFeed = args.trend ? await fetchLiveTrends().catch(() => null) : null;
@@ -87,7 +97,7 @@ async function main() {
 
   const runId = `${brand.id}_${Date.now()}`;
   console.log(
-    `[Autopilot] Run ${runId} | slot=${slotIndex} | brand=${brand.id} | angle=${angle.id} | format=${format.id} | avatar=${avatar.id} (${avatar.name}) | lang=${language.code} | store=${storeMessaging.mode} | liveAvatar=${photorealisticProviders.activeProvider} | dryRun=${args.dryRun}`
+    `[Autopilot] Run ${runId} | slot=${slotIndex} | brand=${brand.id} | angle=${angle.id} | format=${format.id} | avatar=${avatar.id} (${avatar.name}) | lang=${language.code} | store=${storeMessaging.mode} | studioEngine=${studioEngine.id} (${studioEngine.tier}) | dryRun=${args.dryRun}`
   );
   console.log(
     `[Autopilot] Env readiness: uploadPost=${envStatus.hasUploadPostKey} gemini=${envStatus.hasGeminiKey} supabase=${envStatus.hasSupabase}${trendContext ? ` | trend="${trendContext.title}"` : ''}`
@@ -121,9 +131,11 @@ async function main() {
       enableBroll: args.withBroll,
       enableLiveAvatar: args.liveAvatar,
       enableLocal3d: args.local3d,
+      videoEngine: studioEngine.id,
+      enableVisualQa: args.visualQa,
     });
     console.log(
-      `[Autopilot] Media built (${media.formatId}): card=${media.cardPath} video=${media.videoPath} avatarMode=${media.avatarRenderMode} islands=${media.lipSyncSpeechIslands || 0} captions=${media.captionsBurned} ducked=${media.musicDucked} voice=${media.voiceProvider} (${media.durationSec}s)`
+      `[Autopilot] Media built (${media.formatId}): card=${media.cardPath} video=${media.videoPath} studioEngine=${media.studioEngine || media.avatarRenderMode} productMode=${media.liveProductMode || media.brollMode} islands=${media.lipSyncSpeechIslands || 0} voice=${media.voiceProvider} (${media.durationSec}s)${media.visualQa ? ` | QA=${media.visualQa.score}/100 (${media.visualQa.mode}, passed=${media.visualQa.passed})` : ''}`
     );
   }
 
@@ -180,6 +192,8 @@ async function main() {
     storeMessaging,
     trendContext,
     photorealisticProviders,
+    studioEngine,
+    studioEngineCatalog,
     omnichannelDispatch,
     approvalGate,
     copy,
@@ -206,6 +220,8 @@ async function main() {
     trendContext,
     optimized: Boolean(optimizationHints),
     photorealisticProviders,
+    studioEngine,
+    studioEngineCatalog,
     omnichannelDispatch,
     approvalGate,
     dryRun: args.dryRun,

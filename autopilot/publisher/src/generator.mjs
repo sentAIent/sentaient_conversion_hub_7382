@@ -3,6 +3,7 @@ import { buildMayaHandoffUrl, buildTrackingUrl, buildWebAppHandoffUrl } from './
 import { getMayaAvatarById, resolveCouncilRoster } from './maya-avatars.mjs';
 import { resolveLanguage } from './localization.mjs';
 import { resolveStoreMessaging } from './store-status.mjs';
+import { evaluateContentRules, formatRulesForPrompt, loadRulesConfig } from './rules-engine.mjs';
 
 const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -266,6 +267,34 @@ export function enforceCopyConstraints(
   };
 }
 
+function applyGovernanceRulesToCopy(builtCopy, brand, { format, lang, storeMessaging, contentSource = 'ai_generated' } = {}) {
+  const rulesCfg = loadRulesConfig();
+  const evalRes = evaluateContentRules({
+    config: rulesCfg,
+    context: {
+      brand: brand.id,
+      platform: 'linkedin',
+      format: format?.id || 'vertical_avatar_reel',
+      store_mode: storeMessaging?.mode || 'web_only_pending',
+      language: lang?.code || lang || 'en',
+      content_source: contentSource,
+    },
+    draft: builtCopy,
+  });
+
+  return {
+    ...(evalRes.sanitizedDraft || builtCopy),
+    ruleEvaluation: {
+      matchedRulesCount: evalRes.matchedRules.length,
+      matchedRuleIds: evalRes.matchedRules.map((r) => r.id),
+      autoFixesCount: evalRes.autoFixes.length,
+      violationsCount: evalRes.violations.length,
+      requiresApproval: evalRes.requiresApproval,
+      approvalReasons: evalRes.approvalReasons,
+    },
+  };
+}
+
 export function buildFallbackCampaign(brand, angle, opts = {}) {
   const resolvedLang = resolveLanguage(opts.lang?.code || opts.lang || 'en');
   const store = opts.storeMessaging || resolveStoreMessaging(brand);
@@ -351,6 +380,20 @@ export async function generateCampaignCopy(
     ? `\nLive Trend Bridge (${trendContext.source}): "${trendContext.title}"\nTrend Directive: ${trendContext.anglePrompt}`
     : '';
 
+  const promptContextRules = formatRulesForPrompt(
+    evaluateContentRules({
+      config: loadRulesConfig(),
+      context: {
+        brand: brand.id,
+        platform: 'linkedin',
+        format: format?.id || 'vertical_avatar_reel',
+        store_mode: store.mode,
+        language: resolvedLang.code,
+        content_source: 'ai_generated',
+      },
+    })
+  );
+
   if (apiKey) {
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `You are a high-converting growth marketer for SentAIent (${brand.name}) using Maya AI Avatar Clip Studio.
@@ -364,23 +407,24 @@ Maya Presenter Persona: ${presenterLabel}
 Target Output Language: ${resolvedLang.label} (${resolvedLang.code}) — ${resolvedLang.promptDirective}
 Store Cutover Mode (${store.mode}): ${store.directive}
 Live Web App URL: ${webUrlVideo}
-Signup URL: ${signupUrl}
 Interactive Maya Handoff URL: ${mayaHandoff}
 Creative Angle: ${angle.label} — ${angle.directive}${trendSection}
 Allowed Hashtags: ${(brand.hashtags || []).join(' ')}
 
-Goal: ${store.directive} Also mention that viewers can talk live with Maya or register free at sentaient.com/register.
+${promptContextRules}
+
+Goal: ${store.directive} Highlight verified product capabilities cleanly and invite viewers to explore ${brand.webUrl} or talk live with Maya.${promptContextRules.includes('NONE') ? '' : ''}
 
 Return ONLY valid JSON (no markdown fences) with these exact keys:
 - "hook": punchy visual headline, max 52 chars, no emojis
 - "voiceoverScript": natural 15-20 second spoken script (35-55 words) in ${resolvedLang.label}, no stage directions or emojis, ending by telling listeners to open sentaient.com
-- "videoCaption": engaging TikTok/IG/YouTube caption including ${webUrlVideo}, signup CTA for sentaient.com/register, ${mayaHandoff}, and 4-5 hashtags
+- "videoCaption": engaging TikTok/IG/YouTube caption including ${webUrlVideo}, ${mayaHandoff}, and 4-5 hashtags
 - "youtubeTitle": catchy title under 90 chars ending with #shorts
 - "xPost": punchy X/Twitter post strictly under 265 chars including ${buildTrackingUrl(brand.webUrl, { platform: 'x', brandId: brand.id, angle: utmAngle })}
-- "linkedinPost": high-signal builder/product post (90-140 words) with bullet takeaways and ${buildTrackingUrl(brand.webUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })} + ${signupUrl}
+- "linkedinPost": high-signal builder/product post (90-140 words) with bullet takeaways and ${buildTrackingUrl(brand.webUrl, { platform: 'linkedin', brandId: brand.id, angle: utmAngle })}
 - "shortPost": concise Facebook/Threads/Bluesky post including ${buildTrackingUrl(brand.webUrl, { platform: 'threads', brandId: brand.id, angle: utmAngle })}
-- "carouselSlides": array of 3 objects [{"eyebrow","headline","body"}] telling a 3-slide visual story ending with sentaient.com/register
-- "councilSegments": array of 4 objects [{"role":"Visionary"|"Realist"|"Contrarian"|"User Advocate","text":"18-26 spoken words"}] debating ${trendContext?.title ? `"${trendContext.title}" and ` : ''}why users should try ${brand.name} on sentaient.com today
+- "carouselSlides": array of 3 objects [{"eyebrow","headline","body"}] telling a 3-slide visual story ending with ${brand.webUrl}
+- "councilSegments": array of 4 objects [{"role":"Visionary"|"Realist"|"Contrarian"|"User Advocate","text":"18-26 spoken words"}] debating ${trendContext?.title ? `"${trendContext.title}" and ` : ''}why users should explore ${brand.name} on sentaient.com today
 - "podcastSegments": array of 3 objects [{"title":"...","text":"20-30 spoken words"}] for a 3-part executive briefing ending with sentaient.com
 - "redditTitle": builder-focused Reddit title (no hype)
 - "redditPost": authentic builder Reddit Markdown post with ${buildTrackingUrl(brand.webUrl, { platform: 'reddit', brandId: brand.id, angle: utmAngle })}
@@ -393,17 +437,22 @@ Return ONLY valid JSON (no markdown fences) with these exact keys:
         if (!rawText) continue;
         const parsed = JSON.parse(rawText);
         if (parsed && parsed.hook && parsed.voiceoverScript) {
-          return {
-            source: `gemini:${model}`,
-            ...enforceCopyConstraints(parsed, brand, angle, {
-              format,
-              avatar,
-              councilRoster,
-              lang: resolvedLang,
-              storeMessaging: store,
-              trendContext,
-            }),
-          };
+          const constrained = enforceCopyConstraints(parsed, brand, angle, {
+            format,
+            avatar,
+            councilRoster,
+            lang: resolvedLang,
+            storeMessaging: store,
+            trendContext,
+          });
+          return applyGovernanceRulesToCopy(
+            {
+              source: `gemini:${model}`,
+              ...constrained,
+            },
+            brand,
+            { format, lang: resolvedLang, storeMessaging: store, contentSource: 'ai_generated' }
+          );
         }
       } catch (err) {
         console.warn(`[Generator] Model ${model} failed: ${err.message?.split('\n')[0] || err}`);
@@ -411,15 +460,20 @@ Return ONLY valid JSON (no markdown fences) with these exact keys:
     }
   }
 
-  return {
-    source: 'curated_fallback',
-    ...buildFallbackCampaign(brand, angle, {
-      format,
-      avatar,
-      councilRoster,
-      lang: resolvedLang,
-      storeMessaging: store,
-      trendContext,
-    }),
-  };
+  const fallbackBuilt = buildFallbackCampaign(brand, angle, {
+    format,
+    avatar,
+    councilRoster,
+    lang: resolvedLang,
+    storeMessaging: store,
+    trendContext,
+  });
+  return applyGovernanceRulesToCopy(
+    {
+      source: 'curated_fallback',
+      ...fallbackBuilt,
+    },
+    brand,
+    { format, lang: resolvedLang, storeMessaging: store, contentSource: 'ai_generated' }
+  );
 }

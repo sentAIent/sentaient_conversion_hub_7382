@@ -1,0 +1,124 @@
+name: Autopilot Paced Library Drip & Performance Eval
+
+on:
+  schedule:
+    # Paced 3x/day drip (spaced 8h apart: 11pm, 7am, 3pm PT = 7, 15, 23 UTC) -> 66 items over ~22 days (~3.1 weeks)
+    - cron: '0 7,15,23 * * *'
+    # Recurring performance eval & projection calibration 2h after publish slots
+    - cron: '0 9,17,1 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run publish drip + eval, or eval_only'
+        required: true
+        default: 'publish_and_eval'
+        type: choice
+        options:
+          - publish_and_eval
+          - eval_only
+      min_score:
+        description: 'Minimum library quality score (80+ = all 66 A/S-grade pieces; S-grade 90+ always publish first)'
+        required: true
+        default: '80'
+        type: string
+      platforms:
+        description: 'Comma-separated safe live platforms'
+        required: true
+        default: 'instagram,facebook,linkedin'
+        type: string
+      dry_run:
+        description: 'Dry run without posting live'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autopilot-library-eval
+  cancel-in-progress: false
+
+jobs:
+  library_drip:
+    if: github.event.schedule == '0 7,15,23 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: autopilot/publisher/package-lock.json
+      - run: npm install --prefix autopilot/publisher
+      - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
+        env:
+          CI: 'true'
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          ARGS="--limit 1 --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin' }} --approved"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="${ARGS} --dry-run"
+          fi
+          node autopilot/publisher/src/library-publisher.mjs ${ARGS}
+      - name: Persist Updated Deduplication Ledger & Snapshot
+        if: inputs.dry_run != true
+        run: |
+          git config user.name "SentAIent Autopilot Bot"
+          git config user.email "autopilot@sentaient.com"
+          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json public/data/autopilot-planner-snapshot.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(autopilot): persist library publish ledger [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main || true
+          fi
+
+  recurring_eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: autopilot/publisher/package-lock.json
+      - run: npm install --prefix autopilot/publisher
+      - name: Run Performance Eval & Projection Calibration
+        env:
+          CI: 'true'
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node autopilot/publisher/src/performance-eval.mjs
+      - name: Persist Updated Eval Report
+        run: |
+          git config user.name "SentAIent Autopilot Bot"
+          git config user.email "autopilot@sentaient.com"
+          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(autopilot): update performance eval report [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main || true
+          fi
+      - name: Archive Eval Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autopilot-eval-${{ github.run_number }}
+          path: |
+            autopilot/publisher/data/
+            public/data/autopilot-eval-report.json
+          retention-days: 14
+          if-no-files-found: ignore

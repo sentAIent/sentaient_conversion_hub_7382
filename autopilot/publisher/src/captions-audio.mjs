@@ -124,7 +124,7 @@ export async function mixVoiceWithAmbientBed({
 
   const filterComplex = [
     `[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[v_sc][v_mix]`,
-    `aevalsrc='${expr}':s=48000:c=stereo:d=${safeDur},lowpass=f=850,afade=t=in:d=0.5,afade=t=out:st=${fadeOutStart}:d=0.8,volume=0.14[bed]`,
+    `aevalsrc='${expr}':s=48000:c=stereo:d=${safeDur},lowpass=f=820,afade=t=in:d=0.6,afade=t=out:st=${fadeOutStart}:d=0.85,volume=0.055[bed]`,
     `[bed][v_sc]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=320[ducked]`,
     `[v_mix][ducked]amix=inputs=2:duration=first:normalize=0[aout]`,
   ].join(';');

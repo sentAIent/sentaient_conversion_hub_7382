@@ -23,7 +23,13 @@ import {
 } from '../src/maya-avatars.mjs';
 import { exportSubtitlesToSrt, generateAbHookVariants, buildOmnichannelExportKit } from '../src/channel-kit.mjs';
 import { resolveStoreMessaging } from '../src/store-status.mjs';
-import { resolveLanguage, localizeBannerText, SUPPORTED_LANGUAGES } from '../src/localization.mjs';
+import { resolveLanguage, localizeBannerText, SUPPORTED_LANGUAGES, listSupportedLanguages } from '../src/localization.mjs';
+import {
+  detectInputModality,
+  buildVttSubtitles,
+  parseSubtitleFile,
+  runUniversalTranslationPipeline,
+} from '../src/universal-translator.mjs';
 import { selectTrendForBrand } from '../src/trends.mjs';
 import { buildKineticAssSubtitles, escapeAssFilterPath } from '../src/captions-audio.mjs';
 import { classifyCommentIntent, buildCommentReply } from '../src/comment-responder.mjs';
@@ -44,6 +50,27 @@ import {
   buildHorizonPlan,
 } from '../src/proactive-planner.mjs';
 import { buildCheckinMessages, dispatchProactiveCheckin } from '../src/proactive-notifier.mjs';
+import { computeCardLayoutMetrics, wrapLines, renderBrandedImage } from '../src/media.mjs';
+import {
+  STUDIO_VIDEO_ENGINES,
+  resolveStudioEngine,
+  getStudioEngineCatalog,
+} from '../src/studio-engines.mjs';
+import { buildBroadcastStageHtml } from '../src/studio-video-engine.mjs';
+import { runVisualQualityGate } from '../src/visual-qa.mjs';
+import {
+  sanitizeLibraryCopy,
+  checkRateLimitSafety,
+  selectTopLibraryCandidates,
+  makeDedupeKey,
+} from '../src/library-publisher.mjs';
+import { calibrateProjections } from '../src/performance-eval.mjs';
+import {
+  loadRulesConfig,
+  matchesConditions,
+  evaluateContentRules,
+  formatRulesForPrompt,
+} from '../src/rules-engine.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -341,7 +368,7 @@ test('store cutover flags, localization, trends, kinetic ASS captions, and Maya 
   });
   assert.equal(bothLive.mode, 'all_live');
 
-  assert.equal(SUPPORTED_LANGUAGES.length, 6);
+  assert.equal(SUPPORTED_LANGUAGES.length, 24);
   const es = resolveLanguage('es');
   assert.equal(es.code, 'es');
   assert.ok(localizeBannerText(es, pendingStore).includes('NAVEGADOR'));
@@ -712,4 +739,281 @@ test('proactive notifier builds deep links and never mocks unconfigured live Ema
   assert.equal(liveMissingEnv.results.email.status, 'not_configured');
   assert.equal(liveMissingEnv.results.sms.status, 'not_configured');
   assert.equal(liveMissingEnv.results.mobile.status, 'not_configured');
+});
+
+test('computeCardLayoutMetrics prevents text/footer overlap across 4:5, 9:16, 16:9, and 1:1 canvases', () => {
+  for (const [w, h] of [[1080, 1350], [1080, 1920], [1920, 1080], [1080, 1080]]) {
+    const m = computeCardLayoutMetrics({ width: w, height: h, hookLineCount: 3, taglineLineCount: 2 });
+    assert.ok(m.hookBottomBaseline < m.taglineTop, `Hook overlaps tagline for ${w}x${h}`);
+    assert.ok(m.taglineBottomBaseline < m.footerY - 10, `Tagline overlaps footer for ${w}x${h}`);
+    assert.ok(m.footerY + m.footerH <= h - 20, `Footer overflows bottom for ${w}x${h}`);
+    assert.ok(m.lowerThirdY + m.lowerThirdH < m.brandLabelY, `Lower third overlaps brand label for ${w}x${h}`);
+    assert.ok(m.avatarTop > m.badgeY + 45, `Avatar overlaps top badge for ${w}x${h}`);
+  }
+});
+
+test('library publisher deduplicates repeated titles, enforces cooldown/24h cap, and strips generic free signup claims', () => {
+  const cleaned = sanitizeLibraryCopy('Try free and sign up free for a free account at sentaient.com!');
+  assert.equal(/sign\s*up\s*free|free\s*account|try\s+free/i.test(cleaned), false);
+
+  const now = new Date('2026-12-18T12:00:00Z');
+  const blockedCooldown = checkRateLimitSafety({
+    ledgerEntries: [{ dryRun: false, status: 'published', publishedAt: '2026-12-18T11:30:00Z', brandId: 'sentaient' }],
+    now,
+    minCooldownMinutes: 90,
+  });
+  assert.equal(blockedCooldown.allowed, false);
+
+  const blockedCap = checkRateLimitSafety({
+    ledgerEntries: Array.from({ length: 6 }, (_, i) => ({
+      dryRun: false,
+      status: 'published',
+      publishedAt: `2026-12-18T0${i}:00:00Z`,
+    })),
+    now,
+    maxPer24h: 6,
+    minCooldownMinutes: 10,
+  });
+  assert.equal(blockedCap.allowed, false);
+
+  const picks = selectTopLibraryCandidates({
+    rawItems: [
+      { id: '1', brand_name: 'Fantasy Quant', title: 'Duplicate DFS Winner', overall_score: 99, content: 'A detailed quantitative DFS strategy breakdown with leverage rules.' },
+      { id: '2', brand_name: 'Fantasy Quant', title: 'Duplicate DFS Winner', overall_score: 99, content: 'A duplicate copy of the exact same quantitative strategy post.' },
+      { id: '3', brand_name: 'LightSpeed', title: 'Zero-Day Defense Architecture', overall_score: 97, content: 'Runtime defense against unknown exploits with sub-millisecond containment.' },
+    ],
+    ledgerEntries: [{ dryRun: false, status: 'published', libraryId: '999', dedupeKey: makeDedupeKey('Fantasy Quant', 'Duplicate DFS Winner') }],
+    minScore: 90,
+    limit: 5,
+  });
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].brandId, 'lightspeed');
+});
+
+test('performance eval calibrates projection multipliers from real vs projected deltas', () => {
+  const res = calibrateProjections({
+    publishedEntries: [
+      {
+        runId: 'r1',
+        brandId: 'sentaient',
+        brandName: 'SentAIent',
+        libraryScore: 96,
+        platforms: ['instagram', 'linkedin'],
+        projectedPerformance: { views: 2000, engagementRate: 4.0 },
+        actualMetrics: { views: 4000, engagementRate: 6.0 },
+        liveUrls: [{ platform: 'instagram', url: 'https://instagram.com/reel/1' }],
+      },
+    ],
+    analyticsPosts: [{ platform: 'instagram', views: 4000, likes: 120, comments: 15, shares: 10 }],
+    conversions: [{ payload: { utm_campaign: 'sentaient' } }],
+  });
+
+  assert.equal(res.globalViewsMultiplier, 2.0);
+  assert.equal(res.globalEngagementMultiplier, 1.5);
+  assert.equal(res.brandCalibration.sentaient.viewsMultiplier, 2.0);
+  assert.equal(res.totalConversions, 1);
+  assert.ok(res.improvementDirectives.length > 0);
+});
+
+test('wrapLines fills final allowed line cleanly without 1-word premature break', () => {
+  const twoLines = wrapLines('Building a profitable DFS lineup requires game theory leverage', 34, 2);
+  assert.equal(twoLines.length, 2);
+  assert.ok(twoLines[1].split(' ').length >= 3, `Expected full second line, got "${twoLines[1]}"`);
+  assert.equal(twoLines[0].includes('profitable'), true);
+});
+
+test('rules engine evaluates conditional rules, blocks unverified promos, injects disclaimers, and builds prompts', () => {
+  const cfg = loadRulesConfig();
+  assert.ok(cfg.rules.length >= 12);
+  assert.ok(cfg.variableDefinitions.length >= 12);
+
+  assert.equal(
+    matchesConditions([{ variable: 'brand', operator: 'in', value: ['legaleagle', 'sphinx'] }], { brand: 'legaleagle' }).matched,
+    true
+  );
+
+  // Legal Eagle high-risk check: enforces disclaimer, blocks 'legal advice', escalates approval
+  const leEval = evaluateContentRules({
+    config: cfg,
+    context: { brand: 'legaleagle', platform: 'linkedin', risk_tier: 'high' },
+    draft: {
+      hook: 'Fast contract analysis in browser',
+      linkedinPost: 'Legal Eagle provides legal advice and lets users sign up free today!',
+    },
+  });
+  assert.equal(leEval.requiresApproval, true);
+  assert.ok(leEval.violations.some((v) => v.term === 'legal advice'));
+  assert.ok(leEval.sanitizedDraft.linkedinPost.includes('not legal advice'));
+  assert.equal(/sign up free/i.test(leEval.sanitizedDraft.linkedinPost), false);
+
+  // Prompt serialization carries verified offer state + matched directives
+  const promptText = formatRulesForPrompt(leEval);
+  assert.ok(promptText.includes('MANDATORY GOVERNANCE RULES'));
+  assert.ok(promptText.includes('NONE'));
+});
+
+test('studio engine registry defaults to Overhauled Maya PBR Studio and gates premium options cleanly', () => {
+  assert.ok(STUDIO_VIDEO_ENGINES.some((e) => e.id === 'maya_studio_pbr' && e.tier === 'base'));
+  assert.ok(STUDIO_VIDEO_ENGINES.some((e) => e.id === 'motion_product_demo' && e.tier === 'base'));
+  assert.ok(STUDIO_VIDEO_ENGINES.some((e) => e.id === 'premium_heygen_avatar_iv' && e.tier === 'premium'));
+
+  const def = resolveStudioEngine({ requestedEngine: 'auto', enableLocal3d: true, env: {} });
+  assert.equal(def.id, 'maya_studio_pbr');
+  assert.equal(def.tier, 'base');
+  assert.equal(def.ready, true);
+
+  const no3d = resolveStudioEngine({ requestedEngine: 'auto', enableLocal3d: false, env: {} });
+  assert.equal(no3d.id, 'motion_product_demo');
+
+  const unconfiguredPremium = resolveStudioEngine({
+    requestedEngine: 'premium_heygen_avatar_iv',
+    env: {},
+  });
+  assert.equal(unconfiguredPremium.ready, false);
+  assert.equal(unconfiguredPremium.fallbackEngineId, 'maya_studio_pbr');
+
+  const configuredPremium = resolveStudioEngine({
+    requestedEngine: 'premium_hedra_char3',
+    env: { HEDRA_API_KEY: 'hedra_live_secret_token_123456' },
+  });
+  assert.equal(configuredPremium.ready, true);
+  assert.equal(getStudioEngineCatalog({}).length, STUDIO_VIDEO_ENGINES.length);
+});
+
+test('buildBroadcastStageHtml uses transparent PBR Maya stage, Presence gestures, 4 beats, and clean editorial copy', () => {
+  const html = buildBroadcastStageHtml({
+    width: 1080,
+    height: 1920,
+    mode: 'maya_studio_pbr',
+    lightingPresetId: 'boardroom',
+    brand: {
+      id: 'sentaient',
+      name: 'SentAIent',
+      category: 'AI Web App Ecosystem',
+      webUrl: 'https://sentaient.com',
+      accentHex: '#00D4FF',
+      tagline: 'Seven specialized AI web apps live in your browser.',
+      valueProps: ['Instant browser access across desktop and mobile'],
+    },
+    avatar: { shortName: 'Richard Thorne', roleTitle: 'Chief Executive Officer' },
+    copy: { hook: 'Seven AI apps ready right in your browser.' },
+    editorialBadge: '9:16 AVATAR REEL',
+    editorialCtaText: 'EXPLORE LIVE • SIGN UP FREE',
+    durationSec: 15,
+  });
+
+  assert.ok(html.includes('alpha: true'));
+  assert.ok(html.includes('createStudioEnvironmentTexture'));
+  assert.ok(html.includes('applyPhysicalPortraitMaterialPass'));
+  assert.ok(html.includes('AvatarPresenceEngine'));
+  assert.ok(html.includes('applyAnatomicalArmPose'));
+  assert.ok(html.includes('applyFacialExpressionToGlbMesh'));
+  assert.ok(html.includes('id="beat1-copy"'));
+  assert.ok(html.includes('id="beat2-demo"'));
+  assert.ok(html.includes('id="beat3-proof"'));
+  assert.ok(html.includes('id="beat4-endcard"'));
+  assert.equal(html.includes('9:16 AVATAR REEL'), false);
+  assert.equal(/SIGN UP FREE/i.test(html), false);
+});
+
+test('runVisualQualityGate and monogram badge render clean QA-passing assets without T-pose thumbnails', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_studio_qa_'));
+  try {
+    const cardPath = path.join(tmpDir, 'sentaient_monogram_card.png');
+    const catalog = loadBrandCatalog();
+    const sentaient = catalog.brands.find((b) => b.id === 'sentaient');
+
+    await renderBrandedImage({
+      width: 1080,
+      height: 1350,
+      brand: sentaient,
+      angle: catalog.angles[0],
+      format: { id: 'vertical_avatar_reel', label: 'Studio Reel' },
+      avatar: MAYA_AVATAR_ROSTER[0],
+      hook: 'Seven AI web apps live in your browser today',
+      subline: sentaient.tagline,
+      ctaBannerText: 'EXPLORE LIVE IN BROWSER • NO DOWNLOAD',
+      liveBadgeText: 'AI WEB APP ECOSYSTEM',
+      heroRelPath: sentaient.heroAssets[0],
+      outPath: cardPath,
+    });
+    assert.ok(fs.existsSync(cardPath));
+    assert.ok(fs.statSync(cardPath).size > 20000);
+
+    const qaPass = await runVisualQualityGate({
+      imagePaths: [cardPath],
+      brand: sentaient,
+      copy: { hook: 'Seven AI web apps live in your browser today' },
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaPass.mode, 'deterministic_offline');
+    assert.equal(qaPass.passed, true);
+    assert.ok(qaPass.score >= 90);
+    assert.ok(fs.existsSync(qaPass.reportPath));
+
+    const qaFail = await runVisualQualityGate({
+      imagePaths: [cardPath],
+      brand: sentaient,
+      copy: { hook: '9:16 AVATAR REEL sign up free!' },
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaFail.passed, false);
+    assert.ok(qaFail.blockingIssues.length >= 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('localization supports 24 major world languages, RTL flags, alias lookup, and avoids unverified free claims', () => {
+  assert.equal(SUPPORTED_LANGUAGES.length, 24);
+  assert.equal(listSupportedLanguages().length, 24);
+  assert.equal(resolveLanguage('es-MX').code, 'es');
+  assert.equal(resolveLanguage('Japanese').code, 'ja');
+  assert.equal(resolveLanguage('zh-tw').code, 'zh-tw');
+  assert.equal(resolveLanguage('Arabic').rtl, true);
+  assert.equal(resolveLanguage('he').rtl, true);
+
+  for (const lang of SUPPORTED_LANGUAGES) {
+    assert.equal(/\b(free|gratis|grátis|gratuit|kostenlos|無料)\b/i.test(lang.ctaBanner), false, `Unverified free claim in ${lang.code}`);
+  }
+});
+
+test('universal translator detects modalities, converts SRT/VTT subtitles, and generates multi-format bundles', async () => {
+  assert.equal(detectInputModality({ text: 'Hello' }), 'text');
+  assert.equal(detectInputModality({ audioPath: 'clip.mp3' }), 'audio');
+  assert.equal(detectInputModality({ videoPath: 'demo.mp4' }), 'video');
+  assert.equal(detectInputModality({ filePath: 'talk.mov' }), 'video');
+
+  const cues = [
+    { startSec: 0, endSec: 2.5, text: 'Hello world from SentAIent.' },
+    { startSec: 2.5, endSec: 5.0, text: 'Live in your browser today.' },
+  ];
+  const vtt = buildVttSubtitles(cues);
+  assert.ok(vtt.startsWith('WEBVTT'));
+  const parsed = parseSubtitleFile(vtt);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].text, 'Hello world from SentAIent.');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_translate_'));
+  try {
+    const res = await runUniversalTranslationPipeline({
+      text: 'Seven specialized AI web apps live in your browser.',
+      targetLangs: ['es', 'ar'],
+      outputFormats: ['text', 'markdown', 'json', 'social_kit', 'srt', 'vtt'],
+      outDir: tmpDir,
+      apiKey: '',
+      skipTts: true,
+    });
+    assert.equal(res.results.length, 2);
+    assert.equal(res.results[1].rtl, true);
+    assert.ok(fs.existsSync(res.results[0].files.srt));
+    assert.ok(fs.existsSync(res.results[0].files.vtt));
+    assert.ok(fs.existsSync(res.results[0].files.markdown));
+    assert.ok(fs.existsSync(res.results[0].files.social_kit));
+    assert.ok(fs.existsSync(res.manifestPath));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

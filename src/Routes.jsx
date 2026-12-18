@@ -40,6 +40,7 @@ const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
 const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
 const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
+const AutopilotPlannerPage = React.lazy(() => import('./pages/AutopilotPlannerPage'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -225,6 +226,8 @@ const ProjectRoutes = () => {
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
               <Route path="/autopilot/studio" element={<AutopilotAvatarStudioPage />} />
+              <Route path="/autopilot/planner" element={<AutopilotPlannerPage />} />
+              <Route path="/autopilot/dashboard" element={<AutopilotPlannerPage />} />
               <Route path="/pyramid" element={<PyramidOrderPortal />} />
               <Route path="/pyramid/order" element={<PyramidOrderPortal />} />
               <Route path="/pyramid-order" element={<PyramidOrderPortal />} />

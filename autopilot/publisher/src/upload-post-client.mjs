@@ -161,6 +161,19 @@ async function resolvePageTargets({ apiKey, username, connectedPlatforms, brand 
   return { facebookPageId, targetLinkedinPageId };
 }
 
+function trimUtf8ToWordBoundary(text, maxBytes = 240) {
+  const clean = String(text || '').trim();
+  if (Buffer.byteLength(clean, 'utf8') <= maxBytes) return clean;
+  let out = clean;
+  while (Buffer.byteLength(out, 'utf8') > maxBytes - 1 && out.includes(' ')) {
+    out = out.slice(0, out.lastIndexOf(' ')).trim();
+  }
+  while (Buffer.byteLength(out, 'utf8') > maxBytes - 1) {
+    out = out.slice(0, -1);
+  }
+  return `${out}…`;
+}
+
 function buildVideoCall({
   mediaPath,
   platforms,
@@ -174,7 +187,8 @@ function buildVideoCall({
   targetLinkedinPageId = null,
 }) {
   const mayaLink = copy.mayaHandoffUrl ? ` • Talk to Maya live: ${copy.mayaHandoffUrl}` : '';
-  const registerCtaComment = `Try ${brand.name} live right now: ${copy.primaryWebUrl} — Free signup: ${copy.primarySignupUrl}${mayaLink}`;
+  const registerCtaComment = `Explore ${brand.name} live in your browser: ${copy.primaryWebUrl}${mayaLink}`;
+  const safeFbTitle = trimUtf8ToWordBoundary(copy.shortPost || copy.videoCaption, 240);
   return {
     method: 'upload',
     mediaPath,
@@ -186,7 +200,7 @@ function buildVideoCall({
       tiktokTitle: copy.videoCaption,
       instagramTitle: copy.videoCaption,
       instagramDescription: copy.videoCaption,
-      facebookTitle: copy.videoCaption,
+      facebookTitle: safeFbTitle,
       threadsTitle: copy.shortPost,
       xTitle: copy.xPost,
       linkedinTitle: copy.linkedinPost,
@@ -239,9 +253,9 @@ function buildPhotoCall({
       pinterestTitle: copy.hook,
       pinterestDescription: copy.videoCaption,
       instagramTitle: copy.videoCaption,
-      facebookTitle: copy.shortPost,
+      facebookTitle: trimUtf8ToWordBoundary(copy.shortPost || copy.videoCaption, 240),
       threadsTitle: copy.shortPost,
-      altText: `${brand.name} — ${copy.hook}. Try live at sentaient.com`,
+      altText: `${brand.name} — ${copy.hook}. ${brand.webUrl || 'https://sentaient.com'}`,
       asyncUpload: true,
       idempotencyKey: `${runId}_${suffix}`,
     },

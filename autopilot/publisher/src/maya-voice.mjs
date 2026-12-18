@@ -80,7 +80,7 @@ export async function probeAudioDuration(audioPath, fallbackSec = 14) {
 async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, language, outWavPath, apiKey }) {
   if (!apiKey) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 20000);
+  const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 65000);
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
       apiKey
@@ -89,8 +89,8 @@ async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, lan
       ? `Speak fluently in ${language.label}. `
       : '';
     const direction = voiceStylePrompt
-      ? `${langInstruction}${voiceStylePrompt} Read the following text naturally without adding extra words:`
-      : `${langInstruction}Read the following text naturally and warmly without adding extra words:`;
+      ? `${langInstruction}${voiceStylePrompt} Deliver this with warm, human conversational prosody: add brief natural breaths at punctuation, vary pitch inflection organically on key emphasis words, avoid robotic or rushed monotone delivery, and read the exact script cleanly without adding extra words:`
+      : `${langInstruction}Deliver this with warm, grounded human conversational prosody: add natural micro-pauses at punctuation, crisp articulation, organic pitch emphasis, and relaxed broadcast pacing without adding extra words:`;
 
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -109,7 +109,10 @@ async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, lan
       }),
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`[MayaVoice] Gemini TTS HTTP ${res.status}; falling back to secondary voice provider.`);
+      return null;
+    }
     const data = await res.json().catch(() => null);
     const parts = data?.candidates?.[0]?.content?.parts || [];
     const audioPart = parts.find((p) => p?.inlineData?.data);
@@ -156,7 +159,10 @@ async function tryOpenAiTts({ spokenText, voiceName, outMp3Path, apiKey }) {
         response_format: 'mp3',
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`[MayaVoice] Gemini TTS HTTP ${res.status}; falling back to secondary voice provider.`);
+      return null;
+    }
     const buf = Buffer.from(await res.arrayBuffer());
     if (!buf.length) return null;
     fs.writeFileSync(outMp3Path, buf);
@@ -199,6 +205,36 @@ async function buildSilentFallback({ outM4aPath, durationSec = 12 }) {
   return { audioPath: outM4aPath, durationSec, provider: 'silent_aac', usedFallbackAudio: true };
 }
 
+export async function masterVoiceBroadcastAudio(inputAudioPath, outAudioPath) {
+  if (!inputAudioPath || !fs.existsSync(inputAudioPath)) {
+    return inputAudioPath;
+  }
+  const eqChain = [
+    'aresample=48000',
+    'highpass=f=75',
+    'equalizer=f=220:t=q:w=1.2:g=1.6',
+    'equalizer=f=3800:t=q:w=1.3:g=1.5',
+    'loudnorm=I=-14:TP=-1.5:LRA=11',
+  ].join(',');
+  try {
+    await execFileAsync(ffmpegStatic, [
+      '-y',
+      '-i', inputAudioPath,
+      '-af', eqChain,
+      '-c:a', 'pcm_s16le',
+      '-ar', '48000',
+      '-ac', '1',
+      outAudioPath,
+    ]);
+    if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 1000) {
+      return outAudioPath;
+    }
+  } catch {
+    // Graceful fallback to raw voice track if mastering filter fails
+  }
+  return inputAudioPath;
+}
+
 /**
  * Synthesizes speech using Maya's pronunciation rules and failover chain:
  * Gemini 2.5 Flash TTS -> OpenAI TTS -> Google TTS -> Silent AAC.
@@ -216,6 +252,20 @@ export async function synthesizeSpeechSegment({
   const language = typeof lang === 'string' ? resolveLanguage(lang) : resolveLanguage(lang?.code);
   const spokenText = applyPronunciationRules(String(text || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim());
 
+  const finalizeSynth = async (hit) => {
+    if (!hit || hit.usedFallbackAudio) return hit;
+    const masteredPath = await masterVoiceBroadcastAudio(hit.audioPath, `${outBasePath}_mastered.wav`);
+    const durationSec = masteredPath !== hit.audioPath
+      ? await probeAudioDuration(masteredPath, hit.durationSec)
+      : hit.durationSec;
+    return {
+      ...hit,
+      audioPath: masteredPath,
+      durationSec,
+      mastered: masteredPath !== hit.audioPath,
+    };
+  };
+
   const geminiHit = await tryGeminiNeuralTts({
     spokenText,
     voiceName,
@@ -224,7 +274,7 @@ export async function synthesizeSpeechSegment({
     outWavPath: `${outBasePath}.wav`,
     apiKey: geminiApiKey,
   });
-  if (geminiHit) return geminiHit;
+  if (geminiHit) return finalizeSynth(geminiHit);
 
   const openAiHit = await tryOpenAiTts({
     spokenText,
@@ -232,14 +282,14 @@ export async function synthesizeSpeechSegment({
     outMp3Path: `${outBasePath}.mp3`,
     apiKey: openAiApiKey,
   });
-  if (openAiHit) return openAiHit;
+  if (openAiHit) return finalizeSynth(openAiHit);
 
   const googleHit = await tryGoogleTranslateTts({
     spokenText,
     language,
     outMp3Path: `${outBasePath}.mp3`,
   });
-  if (googleHit) return googleHit;
+  if (googleHit) return finalizeSynth(googleHit);
 
   return buildSilentFallback({ outM4aPath: `${outBasePath}.m4a`, durationSec: fallbackDurationSec });
 }
