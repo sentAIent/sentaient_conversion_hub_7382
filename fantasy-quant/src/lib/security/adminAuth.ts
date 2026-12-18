@@ -131,3 +131,12 @@ export async function requireAdminSession(request: Request): Promise<AdminAuthRe
     return unauthorized();
   }
 }
+
+export async function isAdminRequest(request: Request): Promise<boolean> {
+  try {
+    const auth = await requireAdminSession(request);
+    return auth.ok;
+  } catch {
+    return false;
+  }
+}

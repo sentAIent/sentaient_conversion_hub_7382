@@ -40,7 +40,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { title: 'Salary Topology Heatmap', href: '/salary-topology', category: 'DFS & Tournaments', description: 'DraftKings vs FanDuel positional pricing mispricing' },
 
   // Odds & Markets
-  { title: 'Week 14 Quant Prediction Ledger & Governance', href: '/quant-ledger', category: 'Odds & Betting', description: 'Full Week 14 NFL bets, props, all fantasy scoring, post-game review & 6-gate model logs' },
+  { title: 'Nth-Degree Player Matchup Intel (Pro+)', href: '/player-matchup-intel', category: 'Player Analytics', description: 'Deep-dive DC scheme, coverage shell splits, OL trenches & 5-chart dossiers' },
+  { title: 'NFL Quant Prediction Ledger (Week 15 Live)', href: '/quant-ledger', category: 'Odds & Betting', description: 'Full Week 15 NFL lines, 48 props & 5-format fantasy projections plus Week 14 scores' },
   { title: 'Live Odds Bloomberg Terminal', href: '/live-odds-terminal', category: 'Odds & Betting', description: 'Real-time SSE odds ticks, RLM steam & drive expectancy' },
   { title: 'Sharp Weather & RLM Radar', href: '/sharp-weather-radar', category: 'Odds & Betting', description: 'Public ticket% vs sharp money%, Doppler wind & injury cascade' },
   { title: 'SGP Covariance Matrix Pricer', href: '/sgp-covariance', category: 'Odds & Betting', description: '5x5 pairwise prop correlation matrix & true-odds SGP pricer' },

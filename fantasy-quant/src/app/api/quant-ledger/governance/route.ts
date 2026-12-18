@@ -10,14 +10,12 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
-    const dryRun = body.dryRun !== false; // Preview mode by default; live commit requires admin auth
-
-    if (!dryRun) {
-      const auth = await requireAdminSession(request);
-      if (!auth.ok) return auth.response;
-    }
+    const dryRun = body.dryRun === true;
 
     const store = getQuantLedgerStore();
     const baseWeights = store.shadowChallenger.weights;

@@ -7,7 +7,13 @@ import { REPO_ROOT } from '../src/env.mjs';
 import { buildTrackingUrl, buildMayaHandoffUrl, buildWebAppHandoffUrl } from '../src/utm.mjs';
 import { loadBrandCatalog, buildWeightedCycle, selectBrandAndAngle } from '../src/rotation.mjs';
 import { enforceCopyConstraints, buildFallbackCampaign } from '../src/generator.mjs';
-import { buildUploadPlan, publishCampaign, resolveTargetProfile } from '../src/upload-post-client.mjs';
+import {
+  buildUploadPlan,
+  publishCampaign,
+  resolveTargetProfile,
+  resolveBrandPageId,
+  narrowCallForSinglePlatform,
+} from '../src/upload-post-client.mjs';
 import {
   MAYA_AVATAR_ROSTER,
   MAYA_CONTENT_FORMATS,
@@ -30,6 +36,14 @@ import {
   buildAudioAlignedVisemeFrames,
 } from '../src/lipsync-engine.mjs';
 import { findChromeExecutable, computeCouncilAvatarRect, renderLocal3dLipSyncSegments } from '../src/avatar-3d-renderer.mjs';
+import {
+  normalizeRunRecord,
+  buildTrailingSummary,
+  buildHistoricalCalendar,
+  rankHighestPotentialOptions,
+  buildHorizonPlan,
+} from '../src/proactive-planner.mjs';
+import { buildCheckinMessages, dispatchProactiveCheckin } from '../src/proactive-notifier.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -506,4 +520,196 @@ test('renderLocal3dLipSyncSegments degrades gracefully to studio_portrait when G
   });
   assert.equal(missingGlbRes.rendered, false);
   assert.equal(missingGlbRes.provider, 'studio_portrait');
+});
+
+test('resolveBrandPageId picks brand-matched or SentAIent Facebook/LinkedIn pages and buildUploadPlan scopes page IDs', () => {
+  const fbPages = [
+    { id: '1167422753123384', name: 'MindWave' },
+    { id: '1171192242748771', name: 'CloveH2O' },
+    { id: '215095011697482', name: 'Sentaient' },
+    { id: '105143905809806', name: 'Alpha X Edge' },
+  ];
+  const liPages = [
+    { id: 'urn:li:organization:124713965', name: 'Interstellar', vanityName: 'interstellar-game' },
+    { id: 'urn:li:organization:124743960', name: 'MindWave', vanityName: 'mindwave-studio' },
+    { id: 'urn:li:organization:124663973', name: 'CloveH2O', vanityName: 'cloveh2o' },
+    { id: 'urn:li:organization:103042291', name: 'sentAIent', vanityName: 'sentaient' },
+  ];
+
+  assert.equal(resolveBrandPageId(fbPages, { id: 'mindwave', name: 'MindWave' }), '1167422753123384');
+  assert.equal(resolveBrandPageId(liPages, { id: 'mindwave', name: 'MindWave' }), 'urn:li:organization:124743960');
+  assert.equal(resolveBrandPageId(liPages, { id: 'interstellar', name: 'Interstellar' }), 'urn:li:organization:124713965');
+
+  // Brands without a standalone page fall back to SentAIent (not CloveH2O or Alpha X Edge)
+  assert.equal(resolveBrandPageId(fbPages, { id: 'maya', name: 'Maya' }), '215095011697482');
+  assert.equal(resolveBrandPageId(liPages, { id: 'icebreaker', name: 'Icebreaker' }), 'urn:li:organization:103042291');
+  assert.equal(resolveBrandPageId(fbPages, { id: 'sentaient', name: 'SentAIent' }), '215095011697482');
+  assert.equal(resolveBrandPageId(liPages, { id: 'sentaient', name: 'SentAIent' }), 'urn:li:organization:103042291');
+
+  const plan = buildUploadPlan({
+    profileUser: 'sentaient',
+    connectedPlatforms: ['tiktok', 'instagram', 'youtube', 'facebook', 'linkedin'],
+    brand: { id: 'sentaient', name: 'SentAIent' },
+    format: { id: 'vertical_avatar_reel' },
+    copy: {
+      hook: 'Seven AI web apps live today',
+      videoCaption: 'Try live at sentaient.com',
+      shortPost: 'Try live at sentaient.com',
+      xPost: 'Try live at sentaient.com',
+      linkedinPost: 'Try live at sentaient.com',
+      youtubeTitle: 'SentAIent Web #shorts',
+      primaryWebUrl: 'https://sentaient.com',
+      primarySignupUrl: 'https://sentaient.com/register',
+    },
+    media: {
+      formatId: 'vertical_avatar_reel',
+      videoPath: '/tmp/video.mp4',
+      cardPath: '/tmp/card.png',
+    },
+    requestedPlatforms: [],
+    runId: 'test_pages_1',
+    facebookPageId: '215095011697482',
+    targetLinkedinPageId: 'urn:li:organization:103042291',
+  });
+
+  const videoCall = plan.calls.find((c) => c.method === 'upload');
+  const photoCall = plan.calls.find((c) => c.method === 'uploadPhotos');
+  assert.ok(videoCall, 'Expected upload call for tiktok/instagram/youtube/facebook');
+  assert.ok(photoCall, 'Expected uploadPhotos call for linkedin');
+  assert.equal(videoCall.options.facebookPageId, '215095011697482');
+  assert.equal(videoCall.options.targetLinkedinPageId, undefined);
+  assert.equal(photoCall.options.facebookPageId, undefined);
+  assert.equal(photoCall.options.targetLinkedinPageId, 'urn:li:organization:103042291');
+  assert.equal(photoCall.options.linkedinVisibility, 'PUBLIC');
+});
+
+test('narrowCallForSinglePlatform isolates platform-specific options without mutating original call', () => {
+  const original = {
+    method: 'upload',
+    mediaPath: '/tmp/video.mp4',
+    platforms: ['tiktok', 'youtube', 'facebook', 'instagram'],
+    options: {
+      user: 'sentaient',
+      platforms: ['tiktok', 'youtube', 'facebook', 'instagram'],
+      facebookPageId: '215095011697482',
+      instagramMediaType: 'REELS',
+      tiktokPrivacyLevel: 'PUBLIC_TO_EVERYONE',
+      targetLinkedinPageId: 'urn:li:organization:103042291',
+      linkedinVisibility: 'PUBLIC',
+      idempotencyKey: 'run_1_video',
+    },
+  };
+
+  const ytOnly = narrowCallForSinglePlatform(original, 'youtube');
+  assert.deepEqual(ytOnly.platforms, ['youtube']);
+  assert.deepEqual(ytOnly.options.platforms, ['youtube']);
+  assert.equal(ytOnly.options.idempotencyKey, 'run_1_video_youtube');
+  assert.equal(ytOnly.options.facebookPageId, undefined);
+  assert.equal(ytOnly.options.instagramMediaType, undefined);
+  assert.equal(ytOnly.options.tiktokPrivacyLevel, undefined);
+  assert.equal(ytOnly.options.targetLinkedinPageId, undefined);
+  assert.equal(ytOnly.options.linkedinVisibility, undefined);
+
+  const fbOnly = narrowCallForSinglePlatform(original, 'facebook');
+  assert.equal(fbOnly.options.facebookPageId, '215095011697482');
+  assert.equal(fbOnly.options.instagramMediaType, undefined);
+  assert.equal(fbOnly.options.tiktokPrivacyLevel, undefined);
+
+  const igOnly = narrowCallForSinglePlatform(original, 'instagram');
+  assert.equal(igOnly.options.instagramMediaType, 'REELS');
+  assert.equal(igOnly.options.facebookPageId, undefined);
+
+  const ttOnly = narrowCallForSinglePlatform(original, 'tiktok');
+  assert.equal(ttOnly.options.tiktokPrivacyLevel, 'PUBLIC_TO_EVERYONE');
+  assert.equal(ttOnly.options.instagramMediaType, undefined);
+
+  // Original remains unmutated
+  assert.deepEqual(original.platforms, ['tiktok', 'youtube', 'facebook', 'instagram']);
+  assert.equal(original.options.idempotencyKey, 'run_1_video');
+});
+
+test('proactive planner summarizes 7d/30d focus, Day/Week/Month calendar, and Horizon plans accurately', () => {
+  const catalog = loadBrandCatalog();
+  const now = new Date('2026-12-18T12:00:00Z');
+  const recentLive = normalizeRunRecord({
+    id: 'run_live_1',
+    timestamp: '2026-12-17T18:00:00Z',
+    dryRun: false,
+    brandId: 'sentaient',
+    brandName: 'SentAIent',
+    formatId: 'vertical_avatar_reel',
+    formatLabel: 'Maya Avatar 9:16 Reel',
+    score: 98,
+    copy: { hook: 'Seven AI apps live in browser' },
+    publishResult: {
+      overallStatus: 'published',
+      platformsAttempted: ['instagram', 'facebook'],
+      results: [{ platforms: ['instagram'], response: { post_url: 'https://instagram.com/reel/abc' } }],
+    },
+  });
+  const olderDry = normalizeRunRecord({
+    id: 'run_old_2',
+    timestamp: '2026-11-28T10:00:00Z',
+    dryRun: true,
+    brandId: 'maya',
+    brandName: 'Maya',
+    formatId: 'morning_podcast_briefing',
+    formatLabel: 'Morning Podcast Briefing',
+    score: 90,
+    copy: { hook: 'Talk to Maya live' },
+    publishResult: { overallStatus: 'dry_run', platformsAttempted: ['youtube'] },
+  });
+
+  const runs = [recentLive, olderDry];
+  const t7 = buildTrailingSummary(runs, 7, catalog.brands, now);
+  const t30 = buildTrailingSummary(runs, 30, catalog.brands, now);
+  assert.equal(t7.totalRuns, 1);
+  assert.equal(t7.livePublished, 1);
+  assert.equal(t30.totalRuns, 2);
+  assert.ok(t7.underCoveredBrands.some((b) => b.id === 'icebreaker'));
+
+  const calendar = buildHistoricalCalendar(runs, catalog.brands);
+  assert.equal(calendar.byDay['2026-12-17'].liveCount, 1);
+  assert.equal(calendar.byMonth['2026-12'].count, 1);
+  assert.equal(calendar.byMonth['2026-11'].count, 1);
+  assert.equal(recentLive.publishedLinks[0].url, 'https://instagram.com/reel/abc');
+
+  const recs = rankHighestPotentialOptions({ catalog, runs, trailing7d: t7, trailing30d: t30, limit: 8 });
+  assert.equal(recs.length, 8);
+  assert.ok(recs[0].potentialScore >= recs[recs.length - 1].potentialScore);
+  // Icebreaker has weight 2 and 0 recent runs so it ranks near top
+  assert.ok(recs.slice(0, 3).some((r) => r.brandId === 'icebreaker'));
+
+  const dayPlan = buildHorizonPlan({ recommendations: recs, horizon: 'day', startDate: now });
+  const weekPlan = buildHorizonPlan({ recommendations: recs, horizon: 'week', startDate: now });
+  const monthPlan = buildHorizonPlan({ recommendations: recs, horizon: 'month', startDate: now });
+  const customPlan = buildHorizonPlan({ recommendations: recs, horizon: 'custom', customDays: 5, startDate: now });
+  assert.equal(dayPlan.slots.length, 4);
+  assert.equal(weekPlan.slots.length, 14);
+  assert.equal(monthPlan.slots.length, 30);
+  assert.equal(customPlan.daysCount, 5);
+});
+
+test('proactive notifier builds deep links and never mocks unconfigured live Email/SMS/Mobile sends', async () => {
+  const catalog = loadBrandCatalog();
+  const t7 = buildTrailingSummary([], 7, catalog.brands);
+  const t30 = buildTrailingSummary([], 30, catalog.brands);
+  const recs = rankHighestPotentialOptions({ catalog, runs: [], trailing7d: t7, trailing30d: t30, limit: 3 });
+  const snapshot = { recommendations: recs, trailing7d: t7, trailing30d: t30 };
+
+  const msgs = buildCheckinMessages({ checkinId: 'chk_test', horizon: 'month', snapshot });
+  assert.equal(msgs.deepLink, 'https://sentaient.com/autopilot/planner?checkin=chk_test&horizon=month');
+  assert.ok(msgs.emailHtml.includes(msgs.deepLink));
+  assert.ok(msgs.smsBody.includes(msgs.deepLink));
+  assert.equal(msgs.pushData.route, '/autopilot/planner');
+
+  const dryRes = await dispatchProactiveCheckin({ snapshot, horizon: 'week', dryRun: true, env: {} });
+  assert.equal(dryRes.results.email.status, 'dry_run_ready');
+  assert.equal(dryRes.results.sms.status, 'dry_run_ready');
+  assert.equal(dryRes.results.mobile.status, 'dry_run_ready');
+
+  const liveMissingEnv = await dispatchProactiveCheckin({ snapshot, horizon: 'week', dryRun: false, env: {} });
+  assert.equal(liveMissingEnv.results.email.status, 'not_configured');
+  assert.equal(liveMissingEnv.results.sms.status, 'not_configured');
+  assert.equal(liveMissingEnv.results.mobile.status, 'not_configured');
 });

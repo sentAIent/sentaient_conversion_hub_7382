@@ -11,6 +11,11 @@ import { publishCampaign } from './upload-post-client.mjs';
 import { dispatchOmnichannelExtras } from './omnichannel-dispatch.mjs';
 import { notifyPublishWebhook, requestApprovalWebhook } from './approval-gate.mjs';
 import { persistRunReport } from './persistence.mjs';
+import {
+  generatePlannerSnapshot,
+  loadActivePlanNextSlot,
+  writePlannerSnapshot,
+} from './proactive-planner.mjs';
 
 function parseArgs(argv) {
   const args = {
@@ -63,13 +68,15 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const envStatus = loadPublisherEnv();
   const catalog = loadBrandCatalog();
+  const activePlanSlot =
+    args.brand === 'auto' && args.format === 'auto' ? loadActivePlanNextSlot() : null;
   const optimizationHints = args.optimize ? await computePerformanceWeights().catch(() => null) : null;
   const { brand, angle, heroAsset, slotIndex, format, avatar, councilRoster } =
     selectBrandAndAngle(catalog, {
-      brandId: args.brand,
-      angleId: args.angle,
-      formatId: args.format,
-      avatarId: args.avatar,
+      brandId: activePlanSlot?.brandId || args.brand,
+      angleId: activePlanSlot?.angleId || args.angle,
+      formatId: activePlanSlot?.formatId || args.format,
+      avatarId: activePlanSlot?.avatarId || args.avatar,
       optimizationHints,
     });
   const photorealisticProviders = detectPhotorealisticProviders();
@@ -180,6 +187,13 @@ async function main() {
     publishResult,
     dryRun: args.dryRun,
   });
+
+  try {
+    const plannerSnapshot = await generatePlannerSnapshot({ includeSupabase: false });
+    writePlannerSnapshot(plannerSnapshot);
+  } catch (err) {
+    console.warn(`[Autopilot] Non-fatal planner snapshot refresh warning: ${err?.message || err}`);
+  }
 
   const summary = {
     runId,

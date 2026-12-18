@@ -933,3 +933,168 @@ test('E2E Flow 21: Optional Real-Time Model vs. Live Data View & Column Selector
     );
   }
 });
+
+test('E2E Flow 22: Week 14 Final 15/15 Settlement, V3 Bootstrap Promotion & Week 15 V1/V2/V3 Board', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/week15MultiModelEngine.ts',
+    'src/app/api/quant-ledger/week15/route.ts',
+    'src/components/quant-ledger/Week15MultiModelBoard.tsx',
+    'tests/week15-multimodel.test.mjs',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing Week 15 artifact: ${rel}`);
+  }
+
+  const w15ApiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/quant-ledger/week15/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    w15ApiTxt.includes('requireAdminSession') &&
+      w15ApiTxt.includes('getWeek15MultiModelState') &&
+      w15ApiTxt.includes('gradeWeek15GameAcrossModels'),
+    '/api/quant-ledger/week15 must serve public Week 15 state on GET and enforce requireAdminSession on POST grading'
+  );
+
+  const storeTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/quantLedgerStore.ts'),
+    'utf8'
+  );
+  assert.ok(
+    storeTxt.includes('applyVerifiedWeek14MnfActual') &&
+      storeTxt.includes('V3_CALIBRATED_MODEL') &&
+      storeTxt.includes('buildWeek15MultiModelState'),
+    'quantLedgerStore.ts must apply Week 14 MNF final, initialize V3 champion, and seed Week 15 multi-model state'
+  );
+
+  const ledgerPageTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/quant-ledger/page.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    ledgerPageTxt.includes('Week15MultiModelBoard') &&
+      ledgerPageTxt.includes('/api/quant-ledger/week15'),
+    '/quant-ledger page must mount Week15MultiModelBoard and fetch /api/quant-ledger/week15'
+  );
+});
+
+test('E2E Flow 23: Supreme Admin Isolation of Internal Grading, Calculations, Fixes, Walk-Forward & Governance', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const authTxt = fs.readFileSync(path.join(rootDir, 'src/lib/security/adminAuth.ts'), 'utf8');
+  assert.ok(authTxt.includes('export async function isAdminRequest'), 'adminAuth.ts must export isAdminRequest');
+
+  const w15ApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/week15/route.ts'), 'utf8');
+  assert.ok(
+    w15ApiTxt.includes('isAdminRequest') && w15ApiTxt.includes('buildPublicWeek15Slate'),
+    '/api/quant-ledger/week15 must branch cleanly on isAdminRequest and emit buildPublicWeek15Slate to non-admins'
+  );
+
+  const ledgerApiTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/route.ts'), 'utf8');
+  assert.ok(
+    ledgerApiTxt.includes('isAdminRequest') && ledgerApiTxt.includes('isAdmin: false'),
+    '/api/quant-ledger must filter internal calculations, governance & reviews for non-admins'
+  );
+
+  for (const strictPostRoute of [
+    'src/app/api/quant-ledger/grade/route.ts',
+    'src/app/api/quant-ledger/governance/route.ts',
+    'src/app/api/quant-ledger/walkforward/route.ts',
+    'src/app/api/quant-ledger/verify/route.ts',
+  ]) {
+    const txt = fs.readFileSync(path.join(rootDir, strictPostRoute), 'utf8');
+    const postIdx = txt.indexOf('export async function POST');
+    assert.ok(postIdx !== -1, `${strictPostRoute} must define POST`);
+    const postHead = txt.slice(postIdx, postIdx + 300);
+    assert.ok(
+      postHead.includes('requireAdminSession'),
+      `${strictPostRoute} POST must enforce requireAdminSession unconditionally before parsing dryRun`
+    );
+  }
+
+  const wfTxt = fs.readFileSync(path.join(rootDir, 'src/app/api/quant-ledger/walkforward/route.ts'), 'utf8');
+  const wfGetHead = wfTxt.slice(wfTxt.indexOf('export async function GET'), wfTxt.indexOf('export async function POST'));
+  assert.ok(
+    wfGetHead.includes('requireAdminSession'),
+    '/api/quant-ledger/walkforward GET must enforce requireAdminSession'
+  );
+
+  const pageTxt = fs.readFileSync(path.join(rootDir, 'src/app/quant-ledger/page.tsx'), 'utf8');
+  assert.ok(
+    pageTxt.includes('isAdmin && activeTab') && pageTxt.includes('publicWeek15Slate'),
+    '/quant-ledger/page.tsx must gate internal panels behind isAdmin and render publicWeek15Slate for clients'
+  );
+
+  const adminLedgerPage = fs.readFileSync(path.join(rootDir, 'src/app/admin/analysis-ledger/page.tsx'), 'utf8');
+  const adminConsole = fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminAnalysisLedgerConsole.tsx'), 'utf8');
+  assert.ok(adminLedgerPage.includes('getWeek15MultiModelState'), '/admin/analysis-ledger must pass Week 15 Multi-Model state');
+  assert.ok(
+    adminConsole.includes("id: 'week15'") && adminConsole.includes('/api/quant-ledger/week15'),
+    'AdminAnalysisLedgerConsole must provide Week 15 V1/V2/V3 & Grading console'
+  );
+});
+
+test('E2E Flow 24: Nth-Degree Player Matchup Intelligence (Admin/Premium/Enterprise Only + Maya Visual Dossier)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/playerMatchupDossierEngine.ts',
+    'src/app/api/player-matchup-intel/route.ts',
+    'src/components/matchup-intel/PlayerMatchupIntelWorkbench.tsx',
+    'src/app/player-matchup-intel/page.tsx',
+    'tests/player-matchup-dossier.test.mjs',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing matchup intel artifact: ${rel}`);
+  }
+
+  const intelApiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/player-matchup-intel/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    intelApiTxt.includes('status: 403') &&
+      intelApiTxt.includes('upgradeRequired: true') &&
+      intelApiTxt.includes('requireAdminSession'),
+    '/api/player-matchup-intel must block Free users with 403 upgradeRequired and resolve Admin/Pro/Enterprise tiers'
+  );
+
+  const mayaRendererTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/maya/MayaVisualRenderer.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    mayaRendererTxt.includes('RadarChart') &&
+      mayaRendererTxt.includes('response.dossier') &&
+      mayaRendererTxt.includes('SUPREME ADMIN INTERNAL OVERLAY'),
+    'MayaVisualRenderer must render RadarChart, 6-section player dossier, and Admin-only overlay'
+  );
+
+  const mayaPopupTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/maya/MayaQuantPopup.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    mayaPopupTxt.includes('fq:ask-maya') && mayaPopupTxt.includes('week15Players'),
+    'MayaQuantPopup must wire fq:ask-maya and 1-click Week 15 player dossier picker'
+  );
+
+  const navTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/navigation/CategorizedMegaNavbar.tsx'),
+    'utf8'
+  );
+  const cmdTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/navigation/CommandPalette.tsx'),
+    'utf8'
+  );
+  assert.ok(navTxt.includes('/player-matchup-intel'), 'CategorizedMegaNavbar must link to /player-matchup-intel');
+  assert.ok(cmdTxt.includes('/player-matchup-intel'), 'CommandPalette must index /player-matchup-intel');
+});

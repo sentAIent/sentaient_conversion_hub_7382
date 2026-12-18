@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminRequest } from '@/lib/security/adminAuth';
 import {
   checkCanaryRollback,
   evaluateModelPromotionGates,
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
   const minEdge = parseFloat(searchParams.get('minEdge') || '-100');
 
   const store = getQuantLedgerStore();
+  const isAdmin = await isAdminRequest(request);
 
   const bets = store.bets.filter((b) => {
     if (gameId && b.gameId !== gameId) return false;
@@ -64,8 +66,76 @@ export async function GET(request: Request) {
   const totalCumulativeUnits =
     store.historicalWeeks[store.historicalWeeks.length - 1]?.cumulativeUnits ?? 0;
 
+  const verificationSummary = {
+    publishGate: store.verificationReport.publishGate,
+    verifiedAtIso: store.verificationReport.verifiedAtIso,
+    totalPassesPassed: store.verificationReport.totalPassesPassed,
+    totalPassesExecuted: store.verificationReport.totalPassesExecuted,
+    totalOffensiveInjuriesAudited: store.verificationReport.totalOffensiveInjuriesAudited,
+    totalDefensiveInjuriesAudited: store.verificationReport.totalDefensiveInjuriesAudited,
+    totalPlayerCascadesComputed: store.verificationReport.totalPlayerCascadesComputed,
+  };
+
+  if (!isAdmin) {
+    const sanitizedBets = bets.map((b) => ({
+      ...b,
+      pick: b.kellyUnits <= 0 || b.pick.startsWith('PASS') ? 'No Play' : b.pick,
+      modelStdDev: 0,
+      modelVersion: 'active',
+      brierError: null,
+      clvPct: null,
+      featureDrivers: {},
+    }));
+    const sanitizedFantasy = fantasy.map((f) => ({
+      ...f,
+      modelVersion: 'active',
+      absErrorPpr: null,
+    }));
+
+    return NextResponse.json({
+      status: 'success',
+      isAdmin: false,
+      season: 2026,
+      week: 14,
+      firstKickoffIso: store.schedule[0]?.kickoffIso,
+      summary: {
+        gamesCount: store.schedule.length,
+        totalFormulatedBets: store.bets.length,
+        gameLineBetsCount: store.bets.filter((b) => b.category === 'GAME_LINE').length,
+        playerPropBetsCount: store.bets.filter((b) => b.category === 'PLAYER_PROP').length,
+        positiveEvCount: positiveEvBets.length,
+        fantasyProjectionsCount: store.fantasy.length,
+        gradedWeek14Count: store.bets.filter((b) => b.status === 'GRADED').length,
+        seasonCumulativeUnits: totalCumulativeUnits,
+        championBrierScore: null,
+        championRoiPct: null,
+        championClvPct: null,
+      },
+      schedule,
+      bets: sanitizedBets,
+      fantasy: sanitizedFantasy,
+      historicalWeeks: store.historicalWeeks,
+      reviews: [],
+      championModel: null,
+      shadowChallenger: null,
+      challengerReadiness: null,
+      canaryStatus: null,
+      changeLogs: [],
+      verificationReport: {
+        ...verificationSummary,
+        games: [],
+      },
+      walkForwardSummary: null,
+      preKickoffWindows: [],
+      preKickoffRefreshLogs: [],
+      nflDaySlots: ALL_NFL_DAY_SLOTS,
+      lastUpdatedAt: store.lastUpdatedAt,
+    });
+  }
+
   return NextResponse.json({
     status: 'success',
+    isAdmin: true,
     season: 2026,
     week: 14,
     firstKickoffIso: store.schedule[0]?.kickoffIso,

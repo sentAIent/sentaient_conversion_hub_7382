@@ -8,6 +8,7 @@ import { DEFENSIVE_SYSTEM_PROFILES } from '@/lib/quant/adminComparisonLedgerEngi
 import {
   getAdminAnalysisLedgerState,
   getDiscrepancyReports,
+  getWeek15MultiModelState,
 } from '@/lib/quant/quantLedgerStore';
 import { AdminAnalysisLedgerConsole } from '@/components/admin/AdminAnalysisLedgerConsole';
 
@@ -81,12 +82,14 @@ export default async function AdminAnalysisLedgerPage() {
     (a, b) => a.nflRank - b.nflRank
   );
   const discrepancyReports = getDiscrepancyReports({ isAdmin: true });
+  const week15State = getWeek15MultiModelState();
 
   return (
     <AdminAnalysisLedgerConsole
       initialState={state}
       defensiveSystems={defensiveSystems}
       initialDiscrepancyReports={discrepancyReports}
+      initialWeek15State={week15State}
     />
   );
 }

@@ -2452,3 +2452,79 @@ export function applyVerifiedWeek14SundayActuals(
   state.lastUpdatedAtIso = nowIso;
   return state;
 }
+
+export const VERIFIED_WEEK14_MNF_ACTUAL: VerifiedGameActualRecord = {
+  gameId: '2026_14_PIT_JAX',
+  awayScore: 9,
+  homeScore: 27,
+  playerActuals: {
+    'Trevor Lawrence': { actualPropValue: 175, actualPpr: 9.0 },
+    'Brian Thomas Jr.': { actualPropValue: 10, actualPpr: 2.0 },
+    'Pat Freiermuth': { actualPropValue: 4, actualPpr: 9.2 },
+  },
+};
+
+export function applyVerifiedWeek14MnfActual(
+  state: AdminAnalysisLedgerState
+): AdminAnalysisLedgerState {
+  gradeSnapshotGame(
+    state.v1Snapshot,
+    VERIFIED_WEEK14_MNF_ACTUAL.gameId,
+    VERIFIED_WEEK14_MNF_ACTUAL.awayScore,
+    VERIFIED_WEEK14_MNF_ACTUAL.homeScore,
+    VERIFIED_WEEK14_MNF_ACTUAL.playerActuals
+  );
+  gradeSnapshotGame(
+    state.v2Snapshot,
+    VERIFIED_WEEK14_MNF_ACTUAL.gameId,
+    VERIFIED_WEEK14_MNF_ACTUAL.awayScore,
+    VERIFIED_WEEK14_MNF_ACTUAL.homeScore,
+    VERIFIED_WEEK14_MNF_ACTUAL.playerActuals
+  );
+  state.gameComparisons = buildGameComparisonRows(state.v1Snapshot, state.v2Snapshot);
+
+  const nowIso = '2026-12-17T22:45:00.000Z';
+  const bootstrapTakeaway: RunningTakeawayEntry = {
+    takeawayId: 'tk-w14-complete-v3-bootstrap-promotion',
+    season: state.season,
+    week: state.week,
+    gameId: '2026_14_PIT_JAX',
+    domainGroup: 'CALIBRATION_MATH',
+    category: 'MODEL_WEIGHT_PROMOTION',
+    changeCommitStage: 'W14_TNF_POSTGAME_V2',
+    severity: 'CRITICAL',
+    title: 'Week 14 Final 15/15 (MNF PIT 9–27 JAX): Bootstrap Override Promoted V3 (v5.1.0-w14-calibrated)',
+    observation:
+      'MNF finished JAX 27, PIT 9 in steady rain (V2 won +1.21u vs V1 -5.79u, Brier 0.2147 vs 0.2854). Final 15-game Week 14 audit settled V1 at 37-52-1 (-58.70u, Brier 0.2996) and V2 at 41-48-1 (-9.92u, Brier 0.2442, +48.78u saved). Exercised one-time bootstrap override of 4-week cooldown to deploy 8 structural fixes into V3 ahead of Week 15 while keeping V1 & V2 live in parallel.',
+    rootCause:
+      'Week 14 exposed 8 clear structural flaws: right-skewed prop Over bias, missing deadzone thresholds, un-anchored extreme ML underdogs, compressed total/spread stdDevs, +2.44 PPR TD inflation, missing game-script RB/QB coupling, under-weighted rain/wind totals drag, and un-discounted Questionable players.',
+    quantEvidence:
+      'Full 15-Game Week 14: V1 37-52-1 (-58.70u, Brier 0.2996) -> V2 41-48-1 (-9.92u, Brier 0.2442). V3 Week 15 calibration shrinks prop Over skew, adds 13.6/13.8 game stdDevs, and tracks V1/V2/V3 side-by-side.',
+    actionRule:
+      'Track V1, V2, and V3 simultaneously on Week 15 (16 games) and Week 16 before lifting standard 4-week governance cooldown lock.',
+    v1VsV2Verdict: 'BOOTSTRAP_V3_CALIBRATED_PROMOTED',
+    tags: ['v3_bootstrap', 'w14_mnf_final', 'structural_fixes', 'median_props', 'week15_ready'],
+    affectedFeatures: ['marketPriorShrinkage', 'weatherWindWeight', 'injuryCascadeWeight'],
+    affectedModules: ['modelGovernanceEngine.ts', 'week15MultiModelEngine.ts', 'adminComparisonLedgerEngine.ts'],
+    predictabilityDelta: {
+      brierDelta: -0.0554,
+      maeDeltaPpr: -0.18,
+      summary: '15-game Week 14 V2 beat V1 by -0.0554 Brier (-0.2442 vs 0.2996); V3 fixes target further -0.025 Brier in Week 15.',
+    },
+    profitabilityDelta: {
+      unitsSavedOrGained: 48.78,
+      roiDeltaPct: 10.5,
+      summary: 'V2 saved +48.78u across 15 Week 14 games; V3 deadzone + Over-bias fix projected to swing prop pool net positive.',
+    },
+    status: 'ADOPTED_IN_MODEL',
+    createdBy: 'bootstrap-governance-override',
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+  };
+
+  if (!state.runningTakeaways.some((t) => t.takeawayId === bootstrapTakeaway.takeawayId)) {
+    state.runningTakeaways = [bootstrapTakeaway, ...state.runningTakeaways];
+  }
+  state.lastUpdatedAtIso = nowIso;
+  return state;
+}

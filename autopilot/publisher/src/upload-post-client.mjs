@@ -89,7 +89,90 @@ export function resolveTargetProfile(profiles, { brandId, userOverride } = {}) {
   };
 }
 
-function buildVideoCall({ mediaPath, platforms, profileUser, brand, copy, runId, suffix, isYouTubeShorts = true }) {
+function normalizePageToken(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Resolves the best Facebook Page ID or LinkedIn Organization URN for a brand
+ * from Upload-Post's managed pages response, with optional env override.
+ */
+export function resolveBrandPageId(pages, brand, envOverride = null) {
+  if (envOverride) {
+    return String(envOverride).trim();
+  }
+  if (!Array.isArray(pages) || pages.length === 0) {
+    return null;
+  }
+
+  const brandTargets = new Set([normalizePageToken(brand?.id), normalizePageToken(brand?.name)].filter(Boolean));
+  const exactMatch = pages.find((p) => {
+    const nameToken = normalizePageToken(p?.name);
+    const vanityToken = normalizePageToken(p?.vanityName);
+    return (nameToken && brandTargets.has(nameToken)) || (vanityToken && brandTargets.has(vanityToken));
+  });
+  if (exactMatch?.id) return exactMatch.id;
+
+  const sentaientMatch = pages.find((p) => {
+    const nameToken = normalizePageToken(p?.name);
+    const vanityToken = normalizePageToken(p?.vanityName);
+    return nameToken.includes('sentaient') || vanityToken.includes('sentaient');
+  });
+  if (sentaientMatch?.id) return sentaientMatch.id;
+
+  return pages[0]?.id || null;
+}
+
+async function resolvePageTargets({ apiKey, username, connectedPlatforms, brand }) {
+  const brandKey = String(brand?.id || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '_');
+  const fbOverride =
+    (brandKey ? process.env[`UPLOAD_POST_${brandKey}_FACEBOOK_PAGE_ID`] : null) ||
+    process.env.UPLOAD_POST_FACEBOOK_PAGE_ID ||
+    null;
+  const liOverride =
+    (brandKey ? process.env[`UPLOAD_POST_${brandKey}_LINKEDIN_PAGE_ID`] : null) ||
+    process.env.UPLOAD_POST_LINKEDIN_PAGE_ID ||
+    null;
+
+  const hasFb = connectedPlatforms.some((p) => p.toLowerCase() === 'facebook');
+  const hasLi = connectedPlatforms.some((p) => p.toLowerCase() === 'linkedin');
+
+  let facebookPageId = fbOverride ? String(fbOverride).trim() : null;
+  let targetLinkedinPageId = liOverride ? String(liOverride).trim() : null;
+
+  if (!apiKey || (!hasFb && !hasLi) || ((facebookPageId || !hasFb) && (targetLinkedinPageId || !hasLi))) {
+    return { facebookPageId, targetLinkedinPageId };
+  }
+
+  const client = new UploadPost(apiKey);
+  if (hasFb && !facebookPageId) {
+    const fbRes = await client.getFacebookPages(username).catch(() => ({ pages: [] }));
+    facebookPageId = resolveBrandPageId(fbRes?.pages || [], brand, null);
+  }
+  if (hasLi && !targetLinkedinPageId) {
+    const liRes = await client.getLinkedinPages(username).catch(() => ({ pages: [] }));
+    targetLinkedinPageId = resolveBrandPageId(liRes?.pages || [], brand, null);
+  }
+
+  return { facebookPageId, targetLinkedinPageId };
+}
+
+function buildVideoCall({
+  mediaPath,
+  platforms,
+  profileUser,
+  brand,
+  copy,
+  runId,
+  suffix,
+  isYouTubeShorts = true,
+  facebookPageId = null,
+  targetLinkedinPageId = null,
+}) {
   const mayaLink = copy.mayaHandoffUrl ? ` • Talk to Maya live: ${copy.mayaHandoffUrl}` : '';
   const registerCtaComment = `Try ${brand.name} live right now: ${copy.primaryWebUrl} — Free signup: ${copy.primarySignupUrl}${mayaLink}`;
   return {
@@ -108,6 +191,10 @@ function buildVideoCall({ mediaPath, platforms, profileUser, brand, copy, runId,
       xTitle: copy.xPost,
       linkedinTitle: copy.linkedinPost,
       linkedinDescription: copy.linkedinPost,
+      ...(platforms.includes('facebook') && facebookPageId ? { facebookPageId } : {}),
+      ...(platforms.includes('linkedin') && targetLinkedinPageId
+        ? { targetLinkedinPageId, linkedinVisibility: 'PUBLIC' }
+        : {}),
       youtubeTitle: isYouTubeShorts
         ? copy.youtubeTitle
         : String(copy.youtubeTitle || '').replace(/\s*#shorts\b/gi, '').trim(),
@@ -122,7 +209,17 @@ function buildVideoCall({ mediaPath, platforms, profileUser, brand, copy, runId,
   };
 }
 
-function buildPhotoCall({ mediaPaths, platforms, profileUser, brand, copy, runId, suffix = 'photo' }) {
+function buildPhotoCall({
+  mediaPaths,
+  platforms,
+  profileUser,
+  brand,
+  copy,
+  runId,
+  suffix = 'photo',
+  facebookPageId = null,
+  targetLinkedinPageId = null,
+}) {
   return {
     method: 'uploadPhotos',
     mediaPaths,
@@ -134,6 +231,10 @@ function buildPhotoCall({ mediaPaths, platforms, profileUser, brand, copy, runId
       xTitle: copy.xPost,
       linkedinTitle: copy.linkedinPost,
       linkedinDescription: copy.linkedinPost,
+      ...(platforms.includes('facebook') && facebookPageId ? { facebookPageId } : {}),
+      ...(platforms.includes('linkedin') && targetLinkedinPageId
+        ? { targetLinkedinPageId, linkedinVisibility: 'PUBLIC' }
+        : {}),
       blueskyTitle: copy.shortPost,
       pinterestTitle: copy.hook,
       pinterestDescription: copy.videoCaption,
@@ -147,7 +248,16 @@ function buildPhotoCall({ mediaPaths, platforms, profileUser, brand, copy, runId
   };
 }
 
-function buildTextCall({ platforms, profileUser, brand, copy, runId, suffix = 'text' }) {
+function buildTextCall({
+  platforms,
+  profileUser,
+  brand,
+  copy,
+  runId,
+  suffix = 'text',
+  facebookPageId = null,
+  targetLinkedinPageId = null,
+}) {
   const hasReddit = platforms.includes('reddit');
   return {
     method: 'uploadText',
@@ -158,6 +268,10 @@ function buildTextCall({ platforms, profileUser, brand, copy, runId, suffix = 't
       title: hasReddit && platforms.length === 1 ? copy.redditPost || copy.shortPost : copy.shortPost,
       xTitle: copy.xPost,
       linkedinTitle: copy.linkedinPost,
+      ...(platforms.includes('facebook') && facebookPageId ? { facebookPageId } : {}),
+      ...(platforms.includes('linkedin') && targetLinkedinPageId
+        ? { targetLinkedinPageId, linkedinVisibility: 'PUBLIC' }
+        : {}),
       threadsTitle: copy.shortPost,
       blueskyTitle: copy.shortPost,
       ...(hasReddit
@@ -190,6 +304,8 @@ export function buildUploadPlan({
   media,
   requestedPlatforms,
   runId,
+  facebookPageId = null,
+  targetLinkedinPageId = null,
 }) {
   const normalizedRequested = (requestedPlatforms || [])
     .map((p) => p.trim().toLowerCase())
@@ -222,6 +338,8 @@ export function buildUploadPlan({
           copy,
           runId,
           suffix: 'carousel',
+          facebookPageId,
+          targetLinkedinPageId,
         })
       );
       for (const p of carouselTargets) handled.add(p.toLowerCase());
@@ -239,6 +357,8 @@ export function buildUploadPlan({
           copy,
           runId,
           suffix: 'square_video',
+          facebookPageId,
+          targetLinkedinPageId,
         })
       );
       for (const p of ytTarget) handled.add(p.toLowerCase());
@@ -261,6 +381,8 @@ export function buildUploadPlan({
           runId,
           suffix: 'landscape_video',
           isYouTubeShorts: false,
+          facebookPageId,
+          targetLinkedinPageId,
         })
       );
       for (const p of wideTargets) handled.add(p.toLowerCase());
@@ -279,6 +401,8 @@ export function buildUploadPlan({
           copy,
           runId,
           suffix: 'vertical_video',
+          facebookPageId,
+          targetLinkedinPageId,
         })
       );
       for (const p of vertTargets) handled.add(p.toLowerCase());
@@ -295,6 +419,8 @@ export function buildUploadPlan({
           copy,
           runId,
           suffix: 'video',
+          facebookPageId,
+          targetLinkedinPageId,
         })
       );
       for (const p of videoTargets) handled.add(p.toLowerCase());
@@ -319,6 +445,8 @@ export function buildUploadPlan({
         copy,
         runId,
         suffix: 'photo',
+        facebookPageId,
+        targetLinkedinPageId,
       })
     );
     for (const p of photoTargets) handled.add(p.toLowerCase());
@@ -333,6 +461,8 @@ export function buildUploadPlan({
         copy,
         runId,
         suffix: 'reddit',
+        facebookPageId,
+        targetLinkedinPageId,
       })
     );
   }
@@ -347,6 +477,8 @@ export function buildUploadPlan({
         copy,
         runId,
         suffix: 'text',
+        facebookPageId,
+        targetLinkedinPageId,
       })
     );
   }
@@ -356,6 +488,34 @@ export function buildUploadPlan({
     formatId,
     activePlatforms,
     calls,
+  };
+}
+
+/**
+ * Clones a batched Upload-Post call for a single target platform, stripping
+ * options scoped to other platforms and giving each retry its own idempotencyKey.
+ */
+export function narrowCallForSinglePlatform(call, platform) {
+  const normalized = String(platform || '').trim().toLowerCase();
+  const baseKey = call?.options?.idempotencyKey || 'ap_retry';
+  const nextOptions = {
+    ...(call?.options || {}),
+    platforms: [normalized],
+    idempotencyKey: `${baseKey}_${normalized}`,
+  };
+
+  if (normalized !== 'instagram') delete nextOptions.instagramMediaType;
+  if (normalized !== 'facebook') delete nextOptions.facebookPageId;
+  if (normalized !== 'linkedin') {
+    delete nextOptions.targetLinkedinPageId;
+    delete nextOptions.linkedinVisibility;
+  }
+  if (normalized !== 'tiktok') delete nextOptions.tiktokPrivacyLevel;
+
+  return {
+    ...call,
+    platforms: [normalized],
+    options: nextOptions,
   };
 }
 
@@ -390,21 +550,30 @@ export async function publishCampaign({
     userOverride,
   });
 
-  if (dryRun) {
-    const previewPlatforms =
-      target.connectedPlatforms.length > 0
-        ? target.connectedPlatforms
-        : DEFAULT_PREVIEW_PLATFORMS;
+  const activePreviewOrLivePlatforms =
+    target.connectedPlatforms.length > 0 ? target.connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
+  const { facebookPageId, targetLinkedinPageId } =
+    apiKey && target.connectedPlatforms.length > 0
+      ? await resolvePageTargets({
+          apiKey,
+          username: target.username,
+          connectedPlatforms: target.connectedPlatforms,
+          brand,
+        })
+      : { facebookPageId: null, targetLinkedinPageId: null };
 
+  if (dryRun) {
     const plan = buildUploadPlan({
       profileUser: target.username,
-      connectedPlatforms: previewPlatforms,
+      connectedPlatforms: activePreviewOrLivePlatforms,
       brand,
       format,
       copy,
       media,
       requestedPlatforms: platformsOverride,
       runId,
+      facebookPageId,
+      targetLinkedinPageId,
     });
 
     return {
@@ -413,6 +582,8 @@ export async function publishCampaign({
       connectedAccountsReady: target.connectedPlatforms.length > 0,
       profileUser: target.username,
       profileFound: target.profileFound,
+      facebookPageId,
+      targetLinkedinPageId,
       profileLookupError,
       platformsAttempted: plan.activePlatforms,
       plannedCalls: plan.calls,
@@ -464,6 +635,8 @@ export async function publishCampaign({
     media,
     requestedPlatforms: platformsOverride,
     runId,
+    facebookPageId,
+    targetLinkedinPageId,
   });
 
   if (plan.calls.length === 0) {
@@ -478,18 +651,21 @@ export async function publishCampaign({
   }
 
   const client = new UploadPost(apiKey);
+  const executeCall = async (c) => {
+    if (c.method === 'upload') {
+      return client.upload(c.mediaPath, c.options);
+    }
+    if (c.method === 'uploadPhotos') {
+      return client.uploadPhotos(c.mediaPaths, c.options);
+    }
+    return client.uploadText(c.options);
+  };
+
   const results = [];
 
   for (const call of plan.calls) {
     try {
-      let response;
-      if (call.method === 'upload') {
-        response = await client.upload(call.mediaPath, call.options);
-      } else if (call.method === 'uploadPhotos') {
-        response = await client.uploadPhotos(call.mediaPaths, call.options);
-      } else {
-        response = await client.uploadText(call.options);
-      }
+      const response = await executeCall(call);
       results.push({
         method: call.method,
         platforms: call.platforms,
@@ -497,12 +673,38 @@ export async function publishCampaign({
         response,
       });
     } catch (err) {
-      results.push({
-        method: call.method,
-        platforms: call.platforms,
-        success: false,
-        error: err?.message || String(err),
-      });
+      const errMsg = err?.message || String(err);
+      if (call.platforms.length > 1) {
+        console.warn(
+          `[UploadPost] Batched ${call.method} (${call.platforms.join(',')}) failed (${errMsg}); isolating per platform...`
+        );
+        for (const platform of call.platforms) {
+          const singleCall = narrowCallForSinglePlatform(call, platform);
+          try {
+            const response = await executeCall(singleCall);
+            results.push({
+              method: singleCall.method,
+              platforms: singleCall.platforms,
+              success: Boolean(response?.success ?? true),
+              response,
+            });
+          } catch (singleErr) {
+            results.push({
+              method: singleCall.method,
+              platforms: singleCall.platforms,
+              success: false,
+              error: singleErr?.message || String(singleErr),
+            });
+          }
+        }
+      } else {
+        results.push({
+          method: call.method,
+          platforms: call.platforms,
+          success: false,
+          error: errMsg,
+        });
+      }
     }
   }
 
@@ -519,6 +721,8 @@ export async function publishCampaign({
     formatId: plan.formatId,
     connectedAccountsReady: true,
     profileUser: target.username,
+    facebookPageId,
+    targetLinkedinPageId,
     platformsAttempted: plan.activePlatforms,
     results,
   };

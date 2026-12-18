@@ -5,18 +5,16 @@ import { gradeGameAndPersist } from '@/lib/quant/quantLedgerStore';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json().catch(() => ({}));
     const gameId = typeof body.gameId === 'string' ? body.gameId.trim() : '';
-    const dryRun = body.dryRun !== false; // Default dryRun=true for safe public simulation; dryRun=false requires admin
+    const dryRun = body.dryRun === true;
 
     if (!gameId) {
       return NextResponse.json({ error: 'Missing required gameId' }, { status: 400 });
-    }
-
-    if (!dryRun) {
-      const auth = await requireAdminSession(request);
-      if (!auth.ok) return auth.response;
     }
 
     const awayScore =

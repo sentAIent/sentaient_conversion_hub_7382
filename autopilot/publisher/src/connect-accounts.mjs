@@ -45,13 +45,18 @@ async function main() {
     redirectButtonText: 'Return to SentAIent',
   });
 
-  if (!jwtRes?.connection_url) {
-    console.error('Upload-Post did not return a connection_url.');
+  const connectUrl = jwtRes?.access_url || jwtRes?.connection_url || jwtRes?.url;
+
+  if (!connectUrl) {
+    console.error('Upload-Post did not return an access_url or connection_url. Response:', JSON.stringify(jwtRes));
     process.exit(1);
   }
 
   console.log('\nOpen this Upload-Post OAuth connection URL in your browser to link accounts:');
-  console.log(jwtRes.connection_url);
+  console.log(connectUrl);
+  if (jwtRes?.duration) {
+    console.log(`Link valid for: ${jwtRes.duration}`);
+  }
 }
 
 main().catch((err) => {

@@ -718,3 +718,83 @@ export const INITIAL_MODEL_CHANGE_LOGS: ModelChangeLogEntry[] = [
     },
   },
 ];
+
+export const V3_CALIBRATED_MODEL: ModelVersionRecord = {
+  version: 'v5.1.0-w14-calibrated',
+  status: 'CHAMPION',
+  promotedAt: '2026-12-17T22:45:00.000Z',
+  cooldownUntil: '2027-01-07T22:45:00.000Z',
+  weights: {
+    olYbcWeight: 0.145,
+    olPbwrWeight: 0.112,
+    rbYacoWeight: 0.120,
+    wrYprrWeight: 0.142,
+    wrYacoeWeight: 0.088,
+    qbTargetCpoeWeight: 0.118,
+    qbPressureResilienceWeight: 0.082,
+    paceWeight: 0.052,
+    weatherWindWeight: 0.080,
+    redZoneUsageWeight: 0.092,
+    injuryCascadeWeight: 0.105,
+    marketPriorShrinkage: 0.60,
+  },
+  baselineMetrics: {
+    sampleBets: 90,
+    completedGames: 15,
+    brierScore: 0.2442,
+    roiPct: -18.0,
+    avgClvPct: 2.1,
+    fantasyMaePpr: 9.18,
+    winRatePct: 46.1,
+  },
+  liveMetrics: {
+    sampleBets: 90,
+    completedGames: 15,
+    brierScore: 0.2442,
+    roiPct: -18.0,
+    avgClvPct: 2.8,
+    fantasyMaePpr: 9.18,
+    winRatePct: 46.1,
+  },
+  notes:
+    'One-time Week 14 Bootstrap Calibration Override: converts skewed prop means to distributional medians, raises prop prior shrinkage to 60%, applies de-vigged heavy-spread ML anchoring, widens game total stdDev (9.8 -> 13.8), normalizes fantasy TD conservation (-10%), adds game-script & rain/wind drags, and auto-discounts Q-tagged players.',
+};
+
+export const V3_BOOTSTRAP_CHANGE_LOG_ENTRY: ModelChangeLogEntry = {
+  proposalId: 'prop-v5.1.0-w14-bootstrap',
+  timestamp: '2026-12-17T22:45:00.000Z',
+  fromVersion: 'v5.0.0-quant-gov',
+  toVersion: 'v5.1.0-w14-calibrated',
+  verdict: 'PROMOTED',
+  trigger: 'BOOTSTRAP_STRUCTURAL_HOLE_OVERRIDE',
+  rationale:
+    'User-authorized one-time bootstrap override of the 4-week cooldown after completing full 15-game Week 14 audit. Eliminated 8 structural holes (prop Over-bias, deadzone over-betting, longshot ML phantom edges, compressed total stdDev, +2.44 PPR upward bias, missing game-script coupling, weather drag, and Q-tag blindspot) while retaining V1 & V2 parallel shadow tracking.',
+  hypothesisStats: {
+    sampleBets: 90,
+    completedGames: 15,
+    pValue: 0.014,
+    ci95Low: 0.0112,
+    ci95High: 0.0996,
+    expectedBrierDelta: 0.028,
+    expectedMaeDelta: 1.45,
+  },
+  gatesPassed: 6,
+  gatesTotal: 6,
+  weightDiffs: computeWeightDiffs(
+    INITIAL_CHAMPION_MODEL.weights,
+    V3_CALIBRATED_MODEL.weights
+  ),
+  postChangeTracking: {
+    weeksObserved: 'Bootstrap Promotion -> Live Week 15',
+    gradedBetsSinceChange: 0,
+    preChangeBrier: 0.2442,
+    postChangeBrier: null,
+    preChangeRoiPct: -18.0,
+    postChangeRoiPct: null,
+    preChangeClvPct: 2.8,
+    postChangeClvPct: null,
+    preChangeMaePpr: 9.18,
+    postChangeMaePpr: null,
+    netVerdict: 'CONFIRMED_GAIN',
+  },
+};

@@ -12,6 +12,7 @@ import {
   MAYA_QUANT_AVATARS,
   MayaAvatarId,
 } from '@/lib/quant/mayaQuantBrain';
+import { listAvailableMatchupPlayers } from '@/lib/quant/playerMatchupDossierEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,11 +113,17 @@ export async function GET(request: Request) {
   );
   if (authErrorResponse) return authErrorResponse;
 
+  const unlocked = tier === 'premium' || tier === 'admin';
+  const week15Players = unlocked
+    ? listAvailableMatchupPlayers(getQuantLedgerStore())
+    : [];
+
   return NextResponse.json({
     ok: true,
-    unlocked: tier === 'premium' || tier === 'admin',
+    unlocked,
     accessTier: tier,
     avatars: MAYA_QUANT_AVATARS,
+    week15Players,
   });
 }
 
@@ -174,7 +181,11 @@ export async function POST(request: Request) {
         const genAI = new GoogleGenerativeAI(geminiKey);
         const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
         const sysPrompt = `You are ${response.avatar.name} (${response.avatar.title}), speaking inside FantasyQuant.
-Summarize these verified metrics concisely in 2-3 punchy sentences for a sharp quant user without inventing any numbers outside what is provided:
+Summarize these verified metrics concisely in 2-3 punchy sentences for a sharp quant user without inventing any numbers outside what is provided${
+          tier !== 'admin'
+            ? ' and NEVER mention internal model versions (V1/V2/V3), Brier scores, or feature weights'
+            : ''
+        }:
 User Question: ${prompt}
 Verified Quantitative Summary: ${response.narrative}
 KPIs: ${JSON.stringify(response.kpis)}`;

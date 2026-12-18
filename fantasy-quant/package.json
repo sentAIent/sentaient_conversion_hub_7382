@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs tests/football-analytics.test.mjs tests/quant-ledger-governance.test.mjs tests/pregame-quintuple-check.test.mjs tests/blind-walkforward.test.mjs tests/maya-quant-concierge.test.mjs tests/admin-analysis-ledger.test.mjs tests/discrepancy-resolution.test.mjs tests/live-model-comparison.test.mjs",
+    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs tests/football-analytics.test.mjs tests/quant-ledger-governance.test.mjs tests/pregame-quintuple-check.test.mjs tests/blind-walkforward.test.mjs tests/maya-quant-concierge.test.mjs tests/admin-analysis-ledger.test.mjs tests/discrepancy-resolution.test.mjs tests/live-model-comparison.test.mjs tests/week15-multimodel.test.mjs tests/player-matchup-dossier.test.mjs",
     "optimize:3d": "node scripts/optimize-3d-assets.mjs",
     "policy:radar": "node scripts/policy-radar.mjs",
     "audit:adversarial": "node scripts/adversarial-review.mjs",

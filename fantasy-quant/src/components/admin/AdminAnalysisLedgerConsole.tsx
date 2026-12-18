@@ -12,6 +12,7 @@ import {
   Search,
   Shield,
   ShieldAlert,
+  Sparkles,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -27,14 +28,17 @@ import {
   type TakeawayStatus,
 } from '@/lib/quant/adminComparisonLedgerEngine';
 import type { DiscrepancyReportRecord } from '@/lib/quant/discrepancyResolutionEngine';
+import type { Week15MultiModelState } from '@/lib/quant/week15MultiModelEngine';
+import { Week15MultiModelBoard } from '@/components/quant-ledger/Week15MultiModelBoard';
 
 interface AdminAnalysisLedgerConsoleProps {
   initialState: AdminAnalysisLedgerState;
   defensiveSystems: DefensiveSystemProfile[];
   initialDiscrepancyReports?: DiscrepancyReportRecord[];
+  initialWeek15State?: Week15MultiModelState | null;
 }
 
-type ConsoleTab = 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
+type ConsoleTab = 'week15' | 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
 
 const SEVERITY_STYLES: Record<TakeawaySeverity, string> = {
   CRITICAL: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
@@ -54,10 +58,24 @@ export function AdminAnalysisLedgerConsole({
   initialState,
   defensiveSystems,
   initialDiscrepancyReports = [],
+  initialWeek15State = null,
 }: AdminAnalysisLedgerConsoleProps) {
   const [state, setState] = useState<AdminAnalysisLedgerState>(initialState);
+  const [week15State, setWeek15State] = useState<Week15MultiModelState | null>(
+    initialWeek15State
+  );
+  const [w15GameId, setW15GameId] = useState<string>(
+    initialWeek15State?.gameComparisons.find((g) => g.status !== 'FINAL')?.gameId ||
+      initialWeek15State?.gameComparisons[0]?.gameId ||
+      ''
+  );
+  const [w15AwayScore, setW15AwayScore] = useState<number>(24);
+  const [w15HomeScore, setW15HomeScore] = useState<number>(20);
+  const [w15Grading, setW15Grading] = useState<boolean>(false);
   const [discrepancyReports] = useState<DiscrepancyReportRecord[]>(initialDiscrepancyReports);
-  const [activeTab, setActiveTab] = useState<ConsoleTab>('takeaways');
+  const [activeTab, setActiveTab] = useState<ConsoleTab>(
+    initialWeek15State ? 'week15' : 'takeaways'
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [domainFilter, setDomainFilter] = useState<'ALL' | TakeawayDomainGroup>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | TakeawayCategory>('ALL');
@@ -232,6 +250,45 @@ export function AdminAnalysisLedgerConsole({
     }
   }
 
+  async function handleGradeWeek15Game(e: React.FormEvent) {
+    e.preventDefault();
+    if (!w15GameId) return;
+    setW15Grading(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch('/api/quant-ledger/week15', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameId: w15GameId,
+          awayScore: w15AwayScore,
+          homeScore: w15HomeScore,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        state?: Week15MultiModelState;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Failed to grade Week 15 matchup');
+      }
+      if (json.state) {
+        setWeek15State(json.state);
+      }
+      const label =
+        week15State?.gameComparisons.find((g) => g.gameId === w15GameId)
+          ?.matchupLabel || w15GameId;
+      setBannerMsg(
+        `Graded Week 15 ${label} (${w15AwayScore}–${w15HomeScore}) across V1, V2 & V3 simultaneously.`
+      );
+    } catch (err) {
+      setBannerMsg(err instanceof Error ? err.message : 'Unable to grade Week 15 game');
+    } finally {
+      setW15Grading(false);
+    }
+  }
+
   const s1 = state.v1Snapshot.scorecard;
   const s2 = state.v2Snapshot.scorecard;
   const kellyDiff = Number((s2.kellyUnitsPnl - s1.kellyUnitsPnl).toFixed(2));
@@ -315,6 +372,15 @@ export function AdminAnalysisLedgerConsole({
         {/* Tabs */}
         <nav className="flex flex-wrap gap-2">
           {[
+            ...(week15State
+              ? [
+                  {
+                    id: 'week15' as const,
+                    label: `Week 15 V1/V2/V3 & Grading (${week15State.gameComparisons.length} Games)`,
+                    icon: Sparkles,
+                  },
+                ]
+              : []),
             { id: 'takeaways' as const, label: `Running Takeaways Ledger (${state.runningTakeaways.length})`, icon: BookMarked },
             { id: 'comparison' as const, label: 'Week 14 V1 vs V2 Matchup Comparison (15 Games)', icon: GitCompare },
             { id: 'defenses' as const, label: `2026 DC Scheme & Dampener Matrix (${defensiveSystems.length} Teams)`, icon: Shield },
@@ -338,6 +404,85 @@ export function AdminAnalysisLedgerConsole({
             );
           })}
         </nav>
+
+        {/* TAB 0: Supreme Admin Week 15 V1 / V2 / V3 & Grading Console */}
+        {activeTab === 'week15' && week15State && (
+          <div className="space-y-6">
+            <form
+              onSubmit={handleGradeWeek15Game}
+              className="rounded-2xl border border-rose-500/35 bg-slate-900/85 p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Lock size={14} className="text-rose-400" />
+                  Supreme Admin Week 15 Game Grader (Grades V1, V2 &amp; V3 Simultaneously)
+                </h2>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Pre-kickoff V1/V2/V3 lines remain 100% locked when grading finals
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                <div className="md:col-span-2">
+                  <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                    Week 15 Matchup
+                  </label>
+                  <select
+                    value={w15GameId}
+                    onChange={(e) => setW15GameId(e.target.value)}
+                    aria-label="Select Week 15 game to grade"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-white"
+                  >
+                    {week15State.gameComparisons.map((g) => (
+                      <option key={g.gameId} value={g.gameId}>
+                        [{g.slot}] {g.matchupLabel} ({g.status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                      Away Score
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={w15AwayScore}
+                      onChange={(e) => setW15AwayScore(Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
+                      Home Score
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={w15HomeScore}
+                      onChange={(e) => setW15HomeScore(Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-white"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={w15Grading || !w15GameId}
+                  className="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2 text-xs font-mono font-bold text-white transition-colors"
+                >
+                  {w15Grading ? 'Grading...' : 'Grade Across V1 / V2 / V3'}
+                </button>
+              </div>
+            </form>
+
+            <Week15MultiModelBoard isAdmin={true} state={week15State} />
+          </div>
+        )}
 
         {/* TAB 1: Searchable Running Takeaways & Model Evolution Ledger */}
         {activeTab === 'takeaways' && (

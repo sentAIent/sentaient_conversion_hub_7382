@@ -139,14 +139,19 @@ html, body {
   }
 
   .demo3d-hub-tour-bar {
-    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
     left: 10px !important;
     transform: none !important;
-    max-width: calc(100vw - 62px) !important;
-    padding: 4px 10px !important;
+    max-width: calc(100vw - 160px) !important;
+    padding: 5px 9px !important;
     gap: 6px !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
+  }
+
+  .demo3d-hub-tour-start-prefix,
+  .demo3d-hub-tour-pause-label {
+    display: none !important;
   }
 }
 

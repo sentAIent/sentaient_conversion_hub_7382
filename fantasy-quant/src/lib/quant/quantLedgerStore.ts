@@ -8,6 +8,8 @@ import {
   ModelPromotionEvaluation,
   ModelVersionRecord,
   PromotionProposalInput,
+  V3_BOOTSTRAP_CHANGE_LOG_ENTRY,
+  V3_CALIBRATED_MODEL,
 } from './modelGovernanceEngine';
 import {
   applyConfirmedLineupPatch,
@@ -35,6 +37,7 @@ import {
 import {
   addRunningTakeaway,
   AdminAnalysisLedgerState,
+  applyVerifiedWeek14MnfActual,
   applyVerifiedWeek14SundayActuals,
   buildWeek14AdminComparisonState,
   gradeWeekendGameComparison,
@@ -46,8 +49,14 @@ import {
   TakeawaySeverity,
   TakeawayStatus,
   updateRunningTakeawayStatus,
+  VERIFIED_WEEK14_MNF_ACTUAL,
   VERIFIED_WEEK14_SUNDAY_ACTUALS,
 } from './adminComparisonLedgerEngine';
+import {
+  buildWeek15MultiModelState,
+  gradeWeek15MultiModelGame,
+  Week15MultiModelState,
+} from './week15MultiModelEngine';
 import {
   buildWeek14FantasyProjections,
   buildWeek14FormulatedBets,
@@ -75,6 +84,7 @@ export interface QuantLedgerRuntimeState {
   walkForwardReport: BlindWalkForwardReport;
   preKickoffRefreshLogs: PreKickoffRefreshLogEntry[];
   adminComparisonState: AdminAnalysisLedgerState;
+  week15MultiModelState: Week15MultiModelState;
   discrepancyReports: DiscrepancyReportRecord[];
   userNotifications: UserFollowupNotification[];
   lastUpdatedAt: string;
@@ -85,11 +95,12 @@ declare global {
 }
 
 function createInitialState(): QuantLedgerRuntimeState {
-  const championModel = structuredClone(INITIAL_CHAMPION_MODEL);
+  const week14BaselineVersion = INITIAL_CHAMPION_MODEL.version;
+  const championModel = structuredClone(V3_CALIBRATED_MODEL);
   const shadowChallenger = structuredClone(INITIAL_SHADOW_CHALLENGER);
   const schedule = buildWeek14Schedule();
-  const bets = buildWeek14FormulatedBets(schedule, championModel.version);
-  const fantasy = buildWeek14FantasyProjections(championModel.version);
+  const bets = buildWeek14FormulatedBets(schedule, week14BaselineVersion);
+  const fantasy = buildWeek14FantasyProjections(week14BaselineVersion);
   const verificationReport = runSlateQuintupleCheck(schedule, bets, fantasy);
   const walkForwardReport = runFullBlindWalkForwardReplay();
   const preKickoffRefreshLogs = buildInitialPreKickoffRefreshLog(
@@ -140,6 +151,27 @@ function createInitialState(): QuantLedgerRuntimeState {
   }
   applyVerifiedWeek14SundayActuals(adminComparisonState);
 
+  // Grade completed MNF (Dec 14: PIT 9 - JAX 27) into the Week 14 ledger & admin ledger (15/15 FINAL)
+  const mnfMappedActuals: Record<string, { propValue?: number; ppr?: number }> = {};
+  for (const [player, vals] of Object.entries(VERIFIED_WEEK14_MNF_ACTUAL.playerActuals)) {
+    mnfMappedActuals[player] = {
+      propValue: vals.actualPropValue,
+      ppr: vals.actualPpr,
+    };
+  }
+  gradeCompletedGameInState(
+    { schedule, bets, fantasy, reviews: mutableHistoricalReviews },
+    VERIFIED_WEEK14_MNF_ACTUAL.gameId,
+    {
+      awayScore: VERIFIED_WEEK14_MNF_ACTUAL.awayScore,
+      homeScore: VERIFIED_WEEK14_MNF_ACTUAL.homeScore,
+      playerActuals: mnfMappedActuals,
+    }
+  );
+  applyVerifiedWeek14MnfActual(adminComparisonState);
+
+  const week15MultiModelState = buildWeek15MultiModelState();
+
   return {
     schedule,
     bets,
@@ -148,11 +180,15 @@ function createInitialState(): QuantLedgerRuntimeState {
     reviews: mutableHistoricalReviews,
     championModel,
     shadowChallenger,
-    changeLogs: structuredClone(INITIAL_MODEL_CHANGE_LOGS),
+    changeLogs: [
+      structuredClone(V3_BOOTSTRAP_CHANGE_LOG_ENTRY),
+      ...structuredClone(INITIAL_MODEL_CHANGE_LOGS),
+    ],
     verificationReport,
     walkForwardReport,
     preKickoffRefreshLogs,
     adminComparisonState,
+    week15MultiModelState,
     discrepancyReports: [],
     userNotifications: [],
     lastUpdatedAt: new Date().toISOString(),
@@ -674,4 +710,20 @@ export function markUserNotificationRead(
   if (!target) return null;
   target.read = true;
   return target;
+}
+
+export function getWeek15MultiModelState(): Week15MultiModelState {
+  return getQuantLedgerStore().week15MultiModelState;
+}
+
+export function gradeWeek15GameAcrossModels(input: {
+  gameId: string;
+  awayScore: number;
+  homeScore: number;
+  playerActuals?: Record<string, { actualPropValue?: number; actualPpr?: number }>;
+}): Week15MultiModelState {
+  const store = getQuantLedgerStore();
+  gradeWeek15MultiModelGame(store.week15MultiModelState, input);
+  store.lastUpdatedAt = new Date().toISOString();
+  return store.week15MultiModelState;
 }

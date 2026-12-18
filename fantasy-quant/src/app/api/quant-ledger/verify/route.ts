@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdminSession } from '@/lib/security/adminAuth';
+import { isAdminRequest, requireAdminSession } from '@/lib/security/adminAuth';
 import type { InjuryStatusOverride } from '@/lib/quant/preGameVerificationEngine';
 import {
   evaluatePreKickoffWindows,
@@ -15,9 +15,21 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const isAdmin = await isAdminRequest(request);
   const { searchParams } = new URL(request.url);
   const gameId = searchParams.get('gameId')?.trim();
   const store = getQuantLedgerStore();
+
+  if (!isAdmin) {
+    return NextResponse.json({
+      ok: true,
+      isAdmin: false,
+      publishGate: store.verificationReport.publishGate,
+      verifiedAtIso: store.verificationReport.verifiedAtIso,
+      totalPassesPassed: store.verificationReport.totalPassesPassed,
+      totalPassesExecuted: store.verificationReport.totalPassesExecuted,
+    });
+  }
 
   if (gameId) {
     const gameReport = store.verificationReport.games.find((g) => g.gameId === gameId);
@@ -44,6 +56,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = (await request.json().catch(() => ({}))) as {
       liveSync?: boolean;
@@ -53,11 +68,7 @@ export async function POST(request: Request) {
       windowType?: PreKickoffWindowKind;
     };
 
-    const dryRun = body.dryRun !== false;
-    if (!dryRun) {
-      const auth = await requireAdminSession(request);
-      if (!auth.ok) return auth.response;
-    }
+    const dryRun = body.dryRun === true;
 
     const result = await rerunPreGameVerification({
       liveSync: Boolean(body.liveSync),

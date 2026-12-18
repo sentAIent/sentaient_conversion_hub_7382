@@ -469,6 +469,10 @@ export const TimelineManager = () => {
     let cancelled = false;
     const timers = [];
     let idleHandle = null;
+    let startTimer = null;
+    const deviceMem =
+      typeof navigator !== 'undefined' ? Number(navigator.deviceMemory) : NaN;
+    const allowAutoPreload = Number.isFinite(deviceMem) && deviceMem >= 8;
 
     const scheduleIdleStep = (idx) => {
       if (cancelled || idx >= zoneQueue.length) return;
@@ -486,20 +490,22 @@ export const TimelineManager = () => {
       }
     };
 
-    const startTimer = setTimeout(() => {
-      try { useGLTF.preload('/avatars/maya-holo.glb', true, true); } catch (e) {}
-      textureAssets.forEach((url, idx) => {
-        const t = setTimeout(() => {
-          try { useLoader.preload(THREE.TextureLoader, url); } catch (e) {}
-        }, idx * 160);
-        timers.push(t);
-      });
-      scheduleIdleStep(0);
-    }, 1200);
+    if (allowAutoPreload) {
+      startTimer = setTimeout(() => {
+        try { useGLTF.preload('/avatars/maya-holo.glb', true, true); } catch (e) {}
+        textureAssets.forEach((url, idx) => {
+          const t = setTimeout(() => {
+            try { useLoader.preload(THREE.TextureLoader, url); } catch (e) {}
+          }, idx * 160);
+          timers.push(t);
+        });
+        scheduleIdleStep(0);
+      }, 1200);
+    }
 
     return () => {
       cancelled = true;
-      clearTimeout(startTimer);
+      if (startTimer !== null) clearTimeout(startTimer);
       timers.forEach(clearTimeout);
       if (idleHandle !== null && typeof window.cancelIdleCallback === 'function') {
         window.cancelIdleCallback(idleHandle);

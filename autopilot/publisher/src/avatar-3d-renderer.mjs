@@ -575,7 +575,8 @@ export async function renderLocal3dLipSyncSegments({
       headless: 'new',
       ...(chromePath ? { executablePath: chromePath } : {}),
       args: launchArgs,
-      timeout: 20000,
+      timeout: 45000,
+      protocolTimeout: 60000,
     });
 
     const page = await browser.newPage();

@@ -75,11 +75,26 @@ async function loadMayaBrainModules() {
     'utf8'
   ).toString('base64')}`;
 
+  const dossierSrc = fs
+    .readFileSync(path.join(rootDir, 'src/lib/quant/playerMatchupDossierEngine.ts'), 'utf8')
+    .replace(/import type \{[^}]+\} from '\.\/footballAnalyticsEngine';/s, '')
+    .replace(/import type \{[^}]+\} from '\.\/footballHistoricalEngine';/s, '')
+    .replace('./adminComparisonLedgerEngine', compUrl)
+    .replace(/import type \{[^}]+\} from '\.\/nflSlateLedgerEngine';/s, '')
+    .replace(/import type \{[^}]+\} from '\.\/week15MultiModelEngine';/s, '');
+  const dossierUrl = `data:text/javascript;base64,${Buffer.from(
+    ts.transpileModule(dossierSrc, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    'utf8'
+  ).toString('base64')}`;
+
   const mayaSrc = fs
     .readFileSync(path.join(rootDir, 'src/lib/quant/mayaQuantBrain.ts'), 'utf8')
     .replace(/import type \{[^}]+\} from '\.\/footballAnalyticsEngine';/s, '')
     .replace(/import type \{[^}]+\} from '\.\/footballHistoricalEngine';/s, '')
-    .replace("import type { QuantLedgerRuntimeState } from './quantLedgerStore';", '');
+    .replace("import type { QuantLedgerRuntimeState } from './quantLedgerStore';", '')
+    .replace('./playerMatchupDossierEngine', dossierUrl);
   const mayaUrl = `data:text/javascript;base64,${Buffer.from(
     ts.transpileModule(mayaSrc, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -158,4 +173,24 @@ test('Maya Brain Grounds Charts, Tables & 4-Voice Council Across All 6 Quant Eng
     assert.equal(res.councilDebate.length, 4, 'Council mode must include all 4 avatars');
     assert.ok(res.voiceScript.length > 20);
   }
+
+  // Verify Player Matchup Deep-Dive embeds full 6-section / 5-chart / 4-table Dossier cleanly for Premium (zero admin leaks)
+  const playerRes = maya.answerMayaQuantQuery({
+    prompt: 'Analyze Justin Jefferson vs New England projection',
+    avatarId: 'maya',
+    councilMode: true,
+    accessTier: 'premium',
+    store,
+    footballPayload,
+    historicalBundle,
+  });
+  assert.ok(playerRes.dossier, 'Maya PLAYER_MATCHUP_DEEP_DIVE must attach full dossier');
+  assert.equal(playerRes.dossier.sections.length, 6);
+  assert.equal(playerRes.dossier.charts.length, 5);
+  assert.equal(playerRes.dossier.tables.length, 4);
+  assert.equal(playerRes.dossier.adminOverlay, undefined, 'Premium Maya dossier must exclude adminOverlay');
+  assert.ok(
+    playerRes.charts.some((c) => c.chartType === 'radar'),
+    'Maya dossier charts must include 6-axis Radar visualization'
+  );
 });

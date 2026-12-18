@@ -39,6 +39,25 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/**
+ * Detects mobile/Safari/WebKit browsers where CSS mix-blend-mode on fixed canvases turns opaque over WebGL.
+ */
+function shouldAvoidCanvasMixBlend() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isSafari =
+    /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR/i.test(ua);
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  return isIOS || isAndroid || isSafari || isCoarsePointer;
+}
+
 const silhouetteCache = new Map();
 const silhouetteWaiters = new Map();
 let taglineFontState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
@@ -71,8 +90,13 @@ function ensureTaglineFontLoaded() {
   }
 }
 
+function isUsableSilhouette(sil) {
+  return Boolean(sil && sil.complete && sil.naturalWidth > 0 && sil.naturalHeight > 0);
+}
+
 /**
- * Lazily bakes a natural-aspect black alpha silhouette bitmap once per logo URL for zero-filter canvas masking.
+ * Lazily bakes a natural-aspect black alpha silhouette PNG once per logo URL for zero-filter canvas masking.
+ * Stores CPU-backed HTMLImageElements (never detached offscreen canvases) so GPU eviction cannot blank dropouts.
  * When `bold` is true, dilates and alpha-thresholds thin wordmark strokes so zero tint bleeds through.
  */
 function getLogoSilhouette(logoUrl, options = {}) {
@@ -93,7 +117,10 @@ function getLogoSilhouette(logoUrl, options = {}) {
     }
     return null;
   }
-  if (cached) return cached;
+  if (cached) {
+    if (isUsableSilhouette(cached)) return cached;
+    silhouetteCache.delete(cacheKey);
+  }
 
   silhouetteCache.set(cacheKey, 'loading');
   if (onReady) {
@@ -114,6 +141,21 @@ function getLogoSilhouette(logoUrl, options = {}) {
     img.crossOrigin = 'anonymous';
   }
   img.onload = () => {
+    const flushWaiters = () => {
+      const waiters = silhouetteWaiters.get(cacheKey);
+      if (waiters) {
+        silhouetteWaiters.delete(cacheKey);
+        waiters.forEach((cb) => {
+          try {
+            cb();
+          } catch {
+            // ignore waiter errors
+          }
+        });
+      }
+    };
+
+    let off = null;
     try {
       const natW = img.naturalWidth || 128;
       const natH = img.naturalHeight || 128;
@@ -122,13 +164,20 @@ function getLogoSilhouette(logoUrl, options = {}) {
       const scale = Math.min(1, targetMax / maxDim);
       const w = Math.max(16, Math.round(natW * scale));
       const h = Math.max(16, Math.round(natH * scale));
-      const off = document.createElement('canvas');
+      off = document.createElement('canvas');
       off.width = w;
       off.height = h;
-      const octx = off.getContext('2d');
+      const octx = off.getContext('2d', { willReadFrequently: true });
       if (!octx) {
-        silhouetteCache.delete(cacheKey);
-        silhouetteWaiters.delete(cacheKey);
+        off.width = 0;
+        off.height = 0;
+        if (isUsableSilhouette(img)) {
+          silhouetteCache.set(cacheKey, img);
+          flushWaiters();
+        } else {
+          silhouetteCache.delete(cacheKey);
+          silhouetteWaiters.delete(cacheKey);
+        }
         return;
       }
 
@@ -175,21 +224,58 @@ function getLogoSilhouette(logoUrl, options = {}) {
         }
       }
 
-      silhouetteCache.set(cacheKey, off);
-      const waiters = silhouetteWaiters.get(cacheKey);
-      if (waiters) {
-        silhouetteWaiters.delete(cacheKey);
-        waiters.forEach((cb) => {
-          try {
-            cb();
-          } catch {
-            // ignore waiter errors
-          }
-        });
+      let pngDataUrl = '';
+      try {
+        pngDataUrl = off.toDataURL('image/png');
+      } finally {
+        off.width = 0;
+        off.height = 0;
       }
+
+      if (!pngDataUrl || !pngDataUrl.startsWith('data:image/png')) {
+        if (isUsableSilhouette(img)) {
+          silhouetteCache.set(cacheKey, img);
+          flushWaiters();
+        } else {
+          silhouetteCache.delete(cacheKey);
+          silhouetteWaiters.delete(cacheKey);
+        }
+        return;
+      }
+
+      const silImg = new Image();
+      silImg.decoding = 'sync';
+      silImg.onload = () => {
+        if (isUsableSilhouette(silImg)) {
+          silhouetteCache.set(cacheKey, silImg);
+        } else if (isUsableSilhouette(img)) {
+          silhouetteCache.set(cacheKey, img);
+        } else {
+          silhouetteCache.delete(cacheKey);
+        }
+        flushWaiters();
+      };
+      silImg.onerror = () => {
+        if (isUsableSilhouette(img)) {
+          silhouetteCache.set(cacheKey, img);
+        } else {
+          silhouetteCache.delete(cacheKey);
+        }
+        flushWaiters();
+      };
+      silImg.src = pngDataUrl;
     } catch {
-      silhouetteCache.delete(cacheKey);
-      silhouetteWaiters.delete(cacheKey);
+      if (off) {
+        off.width = 0;
+        off.height = 0;
+      }
+      if (isUsableSilhouette(img)) {
+        silhouetteCache.set(cacheKey, img);
+        flushWaiters();
+      } else {
+        silhouetteCache.delete(cacheKey);
+        silhouetteWaiters.delete(cacheKey);
+      }
     }
   };
   img.onerror = () => {
@@ -206,11 +292,11 @@ function getLogoSilhouette(logoUrl, options = {}) {
 function punchHeaderLogoCutout(ctx, headerRect, onReady) {
   if (!headerRect || !headerRect.src || headerRect.width <= 0 || headerRect.height <= 0) return;
   const sil = getLogoSilhouette(headerRect.src, { bold: true, onReady });
-  if (!sil) return;
+  if (!isUsableSilhouette(sil)) return;
 
   const boxW = headerRect.width;
   const boxH = headerRect.height;
-  const silAspect = sil.width / (sil.height || 1);
+  const silAspect = sil.naturalWidth / (sil.naturalHeight || 1);
   const boxAspect = boxW / (boxH || 1);
   let drawW = boxW;
   let drawH = boxH;
@@ -322,6 +408,7 @@ export default function GlobalPageTint() {
     w: typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight || 900 : 900,
   }));
+  const [avoidCanvasMixBlend] = useState(() => shouldAvoidCanvasMixBlend());
   const [pickerOpen, setPickerOpen] = useState(false);
   const containerRef = useRef(null);
   const pickerRef = useRef(null);
@@ -348,9 +435,13 @@ export default function GlobalPageTint() {
     }
     window.addEventListener('sentaient:ring-mask-change', onRingMaskChange);
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('sentaient:ring-mask-change', onRingMaskChange);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
     };
   }, []);
 
@@ -413,9 +504,11 @@ export default function GlobalPageTint() {
     };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown, { passive: true });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
     };
   }, [pickerOpen]);
 
@@ -523,6 +616,11 @@ export default function GlobalPageTint() {
 
     syncExemptElements();
     const rafSync = window.requestAnimationFrame(syncExemptElements);
+    const fallbackTimer = window.setInterval(() => {
+      if (!document.hidden && (!headerRectRef.current || !askMayaRectRef.current)) {
+        syncExemptElements();
+      }
+    }, 2000);
     const observer =
       typeof MutationObserver !== 'undefined' && document.body
         ? new MutationObserver(scheduleSync)
@@ -535,6 +633,7 @@ export default function GlobalPageTint() {
     document.addEventListener('visibilitychange', scheduleSync);
     return () => {
       window.cancelAnimationFrame(rafSync);
+      window.clearInterval(fallbackTimer);
       if (obsRaf) window.cancelAnimationFrame(obsRaf);
       observer?.disconnect();
       if (imgEl) imgEl.removeEventListener('load', syncExemptElements);
@@ -588,7 +687,23 @@ export default function GlobalPageTint() {
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
 
-      if (tint.mode === 'color') {
+      if (avoidCanvasMixBlend) {
+        const [baseAlpha, glowAlpha] =
+          tint.mode === 'color'
+            ? [Math.min(0.42, tint.intensity * 0.42), Math.min(0.24, tint.intensity * 0.24)]
+            : tint.mode === 'soft-light'
+              ? [Math.min(0.26, tint.intensity * 0.26), Math.min(0.32, tint.intensity * 0.32)]
+              : [Math.min(0.30, tint.intensity * 0.28), Math.min(0.36, tint.intensity * 0.30)];
+        ctx.fillStyle = resolveFill(baseAlpha);
+        ctx.fillRect(0, 0, w, h);
+        const radius = Math.max(w, h) * 0.72;
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.35, radius);
+        grad.addColorStop(0, resolveFill(glowAlpha));
+        grad.addColorStop(1, resolveFill(0));
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      } else if (tint.mode === 'color') {
         ctx.fillStyle = resolveFill(Math.min(1.0, tint.intensity));
         ctx.fillRect(0, 0, w, h);
       } else if (tint.mode === 'soft-light') {
@@ -617,8 +732,8 @@ export default function GlobalPageTint() {
         for (let i = 0; i < liveLogos.length; i += 1) {
           const item = liveLogos[i];
           const tr = transforms[item.name];
-          const sil = getLogoSilhouette(item.logoUrl);
-          if (tr?.visible && sil) {
+          const sil = getLogoSilhouette(item.logoUrl, { onReady: drawOnce });
+          if (tr?.visible && isUsableSilhouette(sil)) {
             ctx.setTransform(tr.a, tr.b, tr.c, tr.d, tr.cx, tr.cy);
             ctx.drawImage(sil, -0.5, -0.5, 1, 1);
           }
@@ -639,8 +754,8 @@ export default function GlobalPageTint() {
         }
 
         const emblem = cutouts.emblem;
-        const emblemSil = getLogoSilhouette(emblem?.logoUrl || '/sentaient_logo_final.png', { bold: true });
-        if (emblem?.visible && emblemSil) {
+        const emblemSil = getLogoSilhouette(emblem?.logoUrl || '/sentaient_logo_final.png', { bold: true, onReady: drawOnce });
+        if (emblem?.visible && isUsableSilhouette(emblemSil)) {
           ctx.setTransform(emblem.a, emblem.b, emblem.c, emblem.d, emblem.cx, emblem.cy);
           ctx.drawImage(emblemSil, -0.5, -0.5, 1, 1);
         }
@@ -671,8 +786,8 @@ export default function GlobalPageTint() {
         for (let i = 0; i < wMasks.count; i += 1) {
           const item = wMasks.items[i];
           if (!item || !item.logoUrl) continue;
-          const sil = getLogoSilhouette(item.logoUrl, { bold: item.bold });
-          if (sil) {
+          const sil = getLogoSilhouette(item.logoUrl, { bold: item.bold, onReady: drawOnce });
+          if (isUsableSilhouette(sil)) {
             ctx.setTransform(item.a, item.b, item.c, item.d, item.cx, item.cy);
             ctx.drawImage(sil, -0.5, -0.5, 1, 1);
           }
@@ -688,16 +803,29 @@ export default function GlobalPageTint() {
     redrawTintRef.current = drawOnce;
     drawOnce();
 
+    const overlayCanvas = tintCanvasRef.current;
+    let lastDraw = 0;
+    const onContextLost = (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    };
+    const onContextRestored = () => {
+      lastDraw = 0;
+      drawOnce(typeof performance !== 'undefined' ? performance.now() : Date.now());
+    };
+    overlayCanvas?.addEventListener('contextlost', onContextLost);
+    overlayCanvas?.addEventListener('contextrestored', onContextRestored);
+
     if (!isHomeHub && !tint.rainbow) {
       return () => {
         disposed = true;
         redrawTintRef.current = null;
         sharedState.active = false;
+        overlayCanvas?.removeEventListener('contextlost', onContextLost);
+        overlayCanvas?.removeEventListener('contextrestored', onContextRestored);
       };
     }
 
     let rafId = 0;
-    let lastDraw = 0;
 
     const drawFrame = (now) => {
       rafId = window.requestAnimationFrame(drawFrame);
@@ -720,9 +848,11 @@ export default function GlobalPageTint() {
       redrawTintRef.current = null;
       sharedState.active = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      overlayCanvas?.removeEventListener('contextlost', onContextLost);
+      overlayCanvas?.removeEventListener('contextrestored', onContextRestored);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isTintActive, isHomeHub, usePerLogoCanvasMask, ringLogos, ringMask, tint.color, tint.rainbow, tint.intensity, tint.mode, viewport.w, viewport.h]);
+  }, [isTintActive, isHomeHub, usePerLogoCanvasMask, ringLogos, ringMask, tint.color, tint.rainbow, tint.intensity, tint.mode, viewport.w, viewport.h, avoidCanvasMixBlend]);
 
   if (typeof document === 'undefined' || path.startsWith('/embed')) {
     return null;
@@ -752,8 +882,9 @@ export default function GlobalPageTint() {
   const renderOverlay = () => {
     if (!tint.enabled || tint.intensity <= 0) return null;
 
-    const blendStyle =
-      tint.mode === 'color'
+    const blendStyle = avoidCanvasMixBlend
+      ? undefined
+      : tint.mode === 'color'
         ? { mixBlendMode: 'color' }
         : tint.mode === 'soft-light'
           ? { mixBlendMode: 'soft-light' }
@@ -781,7 +912,7 @@ export default function GlobalPageTint() {
           ref={pickerRef}
           role="dialog"
           aria-label="Page Color Tint Picker"
-          className="fixed bottom-[98px] left-2.5 md:bottom-[62px] md:left-5 z-[9995] w-72 rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_32px_rgba(96,169,255,0.2)] p-3.5 text-white space-y-3"
+          className="fixed bottom-[98px] left-2.5 md:bottom-[62px] md:left-5 z-[9995] w-[min(18rem,calc(100vw-20px))] max-h-[calc(100dvh-120px)] overflow-y-auto rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_32px_rgba(96,169,255,0.2)] p-3.5 text-white space-y-3"
         >
             {/* Header */}
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
@@ -955,7 +1086,7 @@ export default function GlobalPageTint() {
 
       <div
         ref={containerRef}
-        className="fixed bottom-[54px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex items-center gap-2"
+        className="fixed bottom-[58px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex items-center gap-2"
       >
         {/* Floating Universal Page Tint Button */}
         <button

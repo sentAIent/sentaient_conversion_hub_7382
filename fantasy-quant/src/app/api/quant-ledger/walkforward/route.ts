@@ -8,6 +8,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   const { searchParams } = new URL(request.url);
   const weekParam = searchParams.get('week');
   const store = getQuantLedgerStore();
@@ -41,6 +44,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAdminSession(request);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = (await request.json().catch(() => ({}))) as {
       dryRun?: boolean;
@@ -49,13 +55,6 @@ export async function POST(request: Request) {
 
     const wantsPersist = body.dryRun === false || body.applyToModel === true;
     const dryRun = !wantsPersist;
-
-    if (wantsPersist) {
-      const auth = await requireAdminSession(request);
-      if (!auth.ok) {
-        return auth.response;
-      }
-    }
 
     const result = applyWalkForwardCalibration({ dryRun });
     return NextResponse.json({

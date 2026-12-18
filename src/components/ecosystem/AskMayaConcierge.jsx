@@ -550,7 +550,7 @@ export function MayaLauncherButton({ isOpen, onClick, className = '', style = nu
 
   const isLight = Boolean(theme?.isLight);
   const positionClass =
-    className || 'fixed bottom-3 right-3 sm:bottom-6 sm:right-6 max-w-[calc(100vw-24px)] z-[95]';
+    className || 'fixed bottom-2.5 right-2.5 sm:bottom-6 sm:right-6 max-w-[calc(100vw-24px)] z-[95]';
 
   return (
     <button
@@ -568,7 +568,7 @@ export function MayaLauncherButton({ isOpen, onClick, className = '', style = nu
         color: isLight ? '#0f172a' : '#ffffff',
         ...(style || {}),
       }}
-      className={`${positionClass} group flex items-center gap-2.5 pl-2 pr-3.5 sm:pr-4 py-1.5 sm:py-2 rounded-full border backdrop-blur-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer`}
+      className={`${positionClass} group flex items-center gap-2 sm:gap-2.5 pl-1.5 sm:pl-2 pr-3 sm:pr-4 py-1.5 sm:py-2 rounded-full border backdrop-blur-xl transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer`}
     >
       <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
         <div

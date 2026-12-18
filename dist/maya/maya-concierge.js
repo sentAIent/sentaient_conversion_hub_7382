@@ -93,7 +93,7 @@
     var encoded = encodeURIComponent(JSON.stringify(parsedConfig || {}));
     var url =
       hostOrigin +
-      '/embed/maya?channelToken=' +
+      '/embed/maya/?channelToken=' +
       encodeURIComponent(channelToken) +
       '&parentOrigin=' +
       encodeURIComponent(window.location.origin || '');

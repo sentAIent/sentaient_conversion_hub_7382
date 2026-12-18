@@ -49,6 +49,7 @@ export default function CategorizedMegaNavbar() {
       label: t.navScouting,
       icon: Compass,
       items: [
+        { name: 'Nth-Degree Player Matchup Intel', href: '/player-matchup-intel', badge: 'Pro+', description: 'DC scheme, coverage shells, OL YBC/PBWR & P10–P90 player dossiers' },
         { name: 'Advanced Football Analytics', href: '/football-analytics', badge: 'Quant', description: 'YAC, YACo, O-Line YBC & QB WR/TE/RB accuracy splits' },
         { name: '10Hz RFID Telemetry', href: '/ngs-telemetry', badge: '10Hz', description: 'Kinematic acceleration & vector paths' },
         { name: 'Route Tree Field Canvas', href: '/route-tree-canvas', badge: 'Zones', description: '9-zone target density vs coverage shells' },
@@ -80,7 +81,7 @@ export default function CategorizedMegaNavbar() {
       label: t.navOdds,
       icon: Zap,
       items: [
-        { name: 'Week 14 Quant Bet Ledger', href: '/quant-ledger', badge: 'Live', description: 'All NFL game lines, 42+ props, all fantasy scoring & model governance' },
+        { name: 'Quant Bet & Fantasy Ledger (Wk 15)', href: '/quant-ledger', badge: 'Live', description: 'All NFL Week 15 game lines, 48+ props & 5-format fantasy projections' },
         { name: 'Live Odds Bloomberg Terminal', href: '/live-odds-terminal', badge: 'Live', description: 'SSE real-time odds, steam & drive expect' },
         { name: 'Sharp Weather & RLM Radar', href: '/sharp-weather-radar', badge: 'RLM', description: 'Public ticket% vs sharp money% & wind' },
         { name: 'SGP Covariance Pricer', href: '/sgp-covariance', badge: 'SGP', description: '5x5 prop correlation & true-odds pricer' },

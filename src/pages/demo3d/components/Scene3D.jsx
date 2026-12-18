@@ -1237,14 +1237,17 @@ const HTMLStations = () => {
           }}>
             <span style={{ color: '#fff', fontSize: '11px', marginLeft: '1px' }}>▶</span>
           </span>
-          <span>START AUTO TOUR</span>
+          <span>
+            <span className="demo3d-hub-tour-start-prefix">START </span>
+            <span>AUTO TOUR</span>
+          </span>
         </button>
 
         <div style={{ width: '1px', height: '18px', background: 'rgba(255, 255, 255, 0.18)' }} />
 
         {/* Seconds Adjuster on Hub */}
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ fontSize: '9.5px', color: 'rgba(255, 255, 255, 0.6)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, letterSpacing: '0.05em' }}>
+          <span className="demo3d-hub-tour-pause-label" style={{ fontSize: '9.5px', color: 'rgba(255, 255, 255, 0.6)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, letterSpacing: '0.05em' }}>
             PAUSE:
           </span>
           <button

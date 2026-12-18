@@ -28,6 +28,8 @@ import {
 import { MayaQuantAvatarStage } from './MayaQuantAvatarStage';
 import { MayaVisualRenderer } from './MayaVisualRenderer';
 
+import type { PlayerDirectoryEntry } from '@/lib/quant/playerMatchupDossierEngine';
+
 interface MayaChatTurn {
   id: string;
   sender: 'user' | 'maya';
@@ -38,17 +40,23 @@ interface MayaChatTurn {
 const LAUNCHER_HIDDEN_KEY = 'fq_maya_launcher_hidden';
 
 const QUICK_PROMPTS = [
-  { label: 'Top +EV Week 14', prompt: 'Show top Week 14 +EV spreads, totals, moneylines & props' },
+  { label: 'TNF: McCaffrey', prompt: 'Full Nth-degree matchup dossier on Christian McCaffrey vs LAC' },
+  { label: 'TNF: Herbert', prompt: 'Full Nth-degree matchup dossier on Justin Herbert vs SF' },
+  { label: 'SNF: Gibbs (Q)', prompt: 'Full Nth-degree matchup dossier on Jahmyr Gibbs vs MIN' },
+  { label: 'MNF: Mahomes', prompt: 'Full Nth-degree matchup dossier on Patrick Mahomes vs NE' },
   { label: 'OL YBC & RB YACo', prompt: 'Chart O-Line YBC, PBWR and RB Yards After Contact leaders' },
   { label: 'QB WR/TE/RB CPOE', prompt: 'Compare QB accuracy CPOE splits vs WR, TE and RB targets' },
-  { label: '5-Pass Injuries', prompt: 'Audit Week 14 offensive and defensive injury cascades' },
-  { label: 'PPR / TEP Leaders', prompt: 'Rank Week 14 multi-format PPR, Half-PPR & TEP fantasy leaders' },
-  { label: 'Blind Wk 1–13 Replay', prompt: 'Compare Weeks 1–13 blind walk-forward replay before vs after calibration' },
 ];
 
 export default function MayaQuantPopup() {
   const { tier } = useSubscription();
-  const isEntitled = tier === 'Pro' || tier === 'Max';
+  const [serverAccessTier, setServerAccessTier] = useState<'basic' | 'premium' | 'admin' | null>(null);
+  const [week15Players, setWeek15Players] = useState<PlayerDirectoryEntry[]>([]);
+  const isEntitled =
+    serverAccessTier === 'admin' ||
+    serverAccessTier === 'premium' ||
+    tier === 'Pro' ||
+    tier === 'Max';
 
   const [isOpen, setIsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -63,6 +71,7 @@ export default function MayaQuantPopup() {
   const [listening, setListening] = useState(false);
   const [loading, setLoading] = useState(false);
   const [inputText, setInputText] = useState('');
+  const [pendingAskPrompt, setPendingAskPrompt] = useState<string | null>(null);
   const [turns, setTurns] = useState<MayaChatTurn[]>([]);
 
   const endRef = useRef<HTMLDivElement>(null);
@@ -80,6 +89,35 @@ export default function MayaQuantPopup() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetch(`/api/maya/quant-concierge?clientTier=${encodeURIComponent(tier)}`, {
+      cache: 'no-store',
+    })
+      .then((res) => res.json())
+      .then(
+        (json: {
+          ok?: boolean;
+          accessTier?: 'basic' | 'premium' | 'admin';
+          week15Players?: PlayerDirectoryEntry[];
+        }) => {
+          if (!active || !json?.ok) return;
+          if (json.accessTier) {
+            setServerAccessTier(json.accessTier);
+          }
+          if (Array.isArray(json.week15Players)) {
+            setWeek15Players(json.week15Players);
+          }
+        }
+      )
+      .catch(() => {
+        // Fallback to local SubscriptionContext
+      });
+    return () => {
+      active = false;
+    };
+  }, [tier]);
+
+  useEffect(() => {
     const onToggle = () => {
       setLauncherHidden(false);
       try {
@@ -90,9 +128,40 @@ export default function MayaQuantPopup() {
       setShowProactiveBubble(false);
       setIsOpen((prev) => !prev);
     };
+    const onAskMaya = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ prompt?: string; avatarId?: MayaAvatarId }>).detail;
+      setLauncherHidden(false);
+      try {
+        window.localStorage.removeItem(LAUNCHER_HIDDEN_KEY);
+      } catch {
+        // ignore
+      }
+      setShowProactiveBubble(false);
+      setIsOpen(true);
+      setExpanded(true);
+      if (detail?.avatarId) {
+        setSelectedAvatarId(detail.avatarId);
+      }
+      if (detail?.prompt) {
+        setInputText(detail.prompt);
+        setPendingAskPrompt(detail.prompt);
+      }
+    };
     window.addEventListener('fq:toggle-maya', onToggle);
-    return () => window.removeEventListener('fq:toggle-maya', onToggle);
+    window.addEventListener('fq:ask-maya', onAskMaya);
+    return () => {
+      window.removeEventListener('fq:toggle-maya', onToggle);
+      window.removeEventListener('fq:ask-maya', onAskMaya);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!pendingAskPrompt || !aiConsentGranted || !isEntitled || loading) return;
+    const toRun = pendingAskPrompt;
+    setPendingAskPrompt(null);
+    void submitPrompt(toRun);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingAskPrompt, aiConsentGranted, isEntitled, loading]);
 
   useEffect(() => {
     if (!isEntitled || launcherHidden || isOpen) return;
@@ -276,7 +345,13 @@ export default function MayaQuantPopup() {
                 MAYA QUANT STUDIO
               </span>
               <span className="rounded bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
-                {tier === 'Max' ? 'ENTERPRISE' : tier === 'Pro' ? 'PRO' : 'PREVIEW'}
+                {serverAccessTier === 'admin'
+                  ? 'SUPREME ADMIN'
+                  : tier === 'Max'
+                    ? 'ENTERPRISE'
+                    : tier === 'Pro'
+                      ? 'PREMIUM'
+                      : 'PREVIEW'}
               </span>
             </div>
 
@@ -322,7 +397,7 @@ export default function MayaQuantPopup() {
                   Unlock Maya Interactive Quant Avatars
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Exclusively for <strong>Pro</strong> &amp; <strong>Enterprise</strong> members: query 4 specialized holographic avatars trained on all Week 14 +EV lines, OL YBC, QB WR/TE/RB CPOE splits, 5-pass injury cascades, and blind walk-forward charts.
+                  Exclusively for <strong>Admin</strong>, <strong>Premium (Pro)</strong> &amp; <strong>Enterprise (Max)</strong> members: query 4 specialized holographic avatars for Nth-degree individual player matchup dossiers, 5-axis radar charts, OL YBC, QB WR/TE/RB CPOE splits, and injury cascades.
                 </p>
                 <Link
                   href="/pricing"
@@ -411,6 +486,41 @@ export default function MayaQuantPopup() {
                   hasReplayableText={Boolean(lastSpokenText)}
                   onReplayLast={() => speakText(lastSpokenText)}
                 />
+
+                {week15Players.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <select
+                      defaultValue=""
+                      aria-label="Inspect Week 15 Player Matchup Dossier"
+                      onChange={(e) => {
+                        const player = e.target.value;
+                        if (!player) return;
+                        setExpanded(true);
+                        void submitPrompt(
+                          `Full Nth-degree matchup dossier on ${player}`
+                        );
+                        e.target.value = '';
+                      }}
+                      className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[10px] text-cyan-200 focus:border-cyan-500 focus:outline-none"
+                    >
+                      <option value="">
+                        🎯 1-Click Nth-Degree Player Matchup Dossier ({week15Players.length} Wk 15 Players)...
+                      </option>
+                      {week15Players.map((p) => (
+                        <option key={`${p.gameId}_${p.playerName}`} value={p.playerName}>
+                          [{p.slot}] {p.playerName} ({p.team} {p.position} vs {p.opponent}) · {p.pprProj} PPR
+                        </option>
+                      ))}
+                    </select>
+                    <Link
+                      href="/player-matchup-intel"
+                      onClick={() => setIsOpen(false)}
+                      className="shrink-0 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25"
+                    >
+                      Full Lab →
+                    </Link>
+                  </div>
+                )}
               </div>
 
               <div className="px-3.5 pt-2.5">
@@ -553,7 +663,7 @@ export default function MayaQuantPopup() {
           <span className="h-2.5 w-2.5 rounded-full bg-cyan-400 animate-pulse" />
           <span>{isOpen ? 'Close Maya' : 'Ask Maya 3D'}</span>
           <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[9px] text-cyan-300">
-            {isEntitled ? (tier === 'Max' ? 'ENT' : 'PRO') : 'PRO+'}
+            {serverAccessTier === 'admin' ? 'ADM' : isEntitled ? (tier === 'Max' ? 'ENT' : 'PRO') : 'PRO+'}
           </span>
         </button>
       )}

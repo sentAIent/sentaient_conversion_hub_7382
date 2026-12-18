@@ -1,6 +1,10 @@
 import type { FootballAnalyticsPayload } from './footballAnalyticsEngine';
 import type { HistoricalAnalyticsBundle } from './footballHistoricalEngine';
 import type { QuantLedgerRuntimeState } from './quantLedgerStore';
+import {
+  buildPlayerMatchupDossier,
+  type PlayerMatchupDossier,
+} from './playerMatchupDossierEngine';
 
 export type MayaAvatarId = 'maya' | 'marcus' | 'elena' | 'viktor';
 
@@ -29,7 +33,7 @@ export const MAYA_QUANT_AVATARS: MayaAvatarProfile[] = [
     pitch: 1.06,
     rate: 1.02,
     defaultGreeting:
-      'Maya Vance online. Ask me about any NFL Week 14 line, player prop, PPR/TEP ranking, OL YBC split, injury cascade, or blind replay metric.',
+      'Maya Vance online. Ask me for an Nth-degree matchup breakdown on any Week 15 player, +EV line, multi-format ranking, OL YBC split, or injury cascade.',
   },
   {
     id: 'marcus',
@@ -55,7 +59,7 @@ export const MAYA_QUANT_AVATARS: MayaAvatarProfile[] = [
     pitch: 1.02,
     rate: 1.01,
     defaultGreeting:
-      'Elena Rostova monitoring all 14 Week 14 depth charts and 5-Pass offensive/defensive injury cascade gates.',
+      'Elena Rostova monitoring all NFL depth charts and 5-Pass offensive/defensive injury cascade gates.',
   },
   {
     id: 'viktor',
@@ -92,7 +96,7 @@ export interface MayaChartSpec {
   id: string;
   title: string;
   subtitle?: string;
-  chartType: 'bar' | 'line' | 'area' | 'composed';
+  chartType: 'bar' | 'line' | 'area' | 'composed' | 'radar';
   xKey: string;
   unit: string;
   series: MayaChartSeries[];
@@ -141,6 +145,7 @@ export interface MayaQuantResponse {
   kpis: MayaKpiSpec[];
   charts: MayaChartSpec[];
   tables: MayaTableSpec[];
+  dossier?: PlayerMatchupDossier;
   councilDebate?: MayaCouncilSegment[];
   citations: string[];
   followUpPrompts: string[];
@@ -163,7 +168,8 @@ function buildCouncilDebate(
   intent: MayaQuantResponse['intent'],
   contextHeadline: string,
   store: QuantLedgerRuntimeState,
-  footballPayload: FootballAnalyticsPayload
+  footballPayload: FootballAnalyticsPayload,
+  isAdmin: boolean
 ): MayaCouncilSegment[] {
   const topBet = [...store.bets].sort((a, b) => b.edgePct - a.edgePct)[0];
   const topOl = footballPayload.leaders.topOlYardsBeforeContact;
@@ -178,7 +184,7 @@ function buildCouncilDebate(
       role: 'Chief Quant Concierge',
       accentColor: '#06b6d4',
       headline: `Primary Market Angle (${intent.replace(/_/g, ' ')})`,
-      commentary: `${contextHeadline} Top edge on the board right now sits on ${topBet?.playerName || topBet?.team} (${topBet?.market}: ${topBet?.pick}, +${topBet?.edgePct}% EV at ${topBet?.kellyUnits}u Kelly).`,
+      commentary: `${contextHeadline} Highlighted board signal sits on ${topBet?.playerName || topBet?.team} (${topBet?.market}: ${topBet?.pick}, +${topBet?.edgePct}% EV at ${topBet?.kellyUnits}u).`,
     },
     {
       avatarId: 'marcus',
@@ -193,16 +199,20 @@ function buildCouncilDebate(
       name: 'Elena Rostova',
       role: 'Lineup & Injury Cascade Auditor',
       accentColor: '#f59e0b',
-      headline: `5-Pass Gate: ${vg.publishGate} (${vg.totalPassesPassed}/${vg.totalPassesExecuted})`,
-      commentary: `All ${vg.totalOffensiveInjuriesAudited} offensive and ${vg.totalDefensiveInjuriesAudited} defensive starter statuses across Week 14 are verified with ${vg.totalPlayerCascadesComputed} player cascades priced prior to kickoff.`,
+      headline: `Depth Chart Gate: ${vg.publishGate} (${vg.totalPassesPassed}/${vg.totalPassesExecuted})`,
+      commentary: `All ${vg.totalOffensiveInjuriesAudited} offensive and ${vg.totalDefensiveInjuriesAudited} defensive starter statuses are verified with ${vg.totalPlayerCascadesComputed} player cascades mapped prior to kickoff.`,
     },
     {
       avatarId: 'viktor',
       name: 'Viktor Kaine',
-      role: 'Governance & Walk-Forward Quant',
+      role: isAdmin ? 'Governance & Walk-Forward Quant' : 'Volatility & Risk Quant',
       accentColor: '#a855f7',
-      headline: `Blind Replay Calibration (-${wf.brierReduction} Brier)`,
-      commentary: `Zero-lookahead Weeks 1–13 replay cut Brier from ${wf.brierBefore} to ${wf.brierAfter} and Fantasy MAE from ${wf.fantasyMaeBefore} to ${wf.fantasyMaeAfter} PPR while passing 6/6 governance gates.`,
+      headline: isAdmin
+        ? `Blind Replay Calibration (-${wf.brierReduction} Brier)`
+        : `Portfolio Envelope & Downside Guardrail`,
+      commentary: isAdmin
+        ? `Zero-lookahead Weeks 1–13 replay cut Brier from ${wf.brierBefore} to ${wf.brierAfter} and Fantasy MAE from ${wf.fantasyMaeBefore} to ${wf.fantasyMaeAfter} PPR while passing 6/6 governance gates.`
+        : `Disciplined Quarter-Kelly sizing and P10–P90 outcome tails protect bankroll drawdowns across correlated shootout and weather games.`,
     },
   ];
 }
@@ -212,6 +222,14 @@ function findMatchingPlayerOrTeam(
   store: QuantLedgerRuntimeState,
   footballPayload: FootballAnalyticsPayload
 ) {
+  const w15Players = store.week15MultiModelState?.playerComparisons || [];
+  const matchedW15 = w15Players.find((p) => {
+    const full = p.playerName.toLowerCase();
+    const parts = full.split(' ');
+    const last = parts[parts.length - 1];
+    return promptLower.includes(full) || (last.length >= 5 && promptLower.includes(last));
+  });
+
   const matchedFantasy = store.fantasy.find((f) => {
     const full = f.playerName.toLowerCase();
     const parts = full.split(' ');
@@ -219,34 +237,36 @@ function findMatchingPlayerOrTeam(
     return promptLower.includes(full) || (last.length >= 5 && promptLower.includes(last));
   });
 
+  const targetName = matchedW15?.playerName || matchedFantasy?.playerName;
+
   const matchedGame = store.schedule.find((g) => {
     const awayRe = new RegExp(`\\b${g.awayTeam.toLowerCase()}\\b`);
     const homeRe = new RegExp(`\\b${g.homeTeam.toLowerCase()}\\b`);
     return awayRe.test(promptLower) || homeRe.test(promptLower);
   });
 
-  const matchedRec = matchedFantasy
-    ? footballPayload.receiving.find((r) => r.name.toLowerCase() === matchedFantasy.playerName.toLowerCase())
+  const matchedRec = targetName
+    ? footballPayload.receiving.find((r) => r.name.toLowerCase() === targetName.toLowerCase())
     : footballPayload.receiving.find((r) => {
         const last = r.name.toLowerCase().split(' ').pop() || '';
         return promptLower.includes(r.name.toLowerCase()) || (last.length >= 5 && promptLower.includes(last));
       });
 
-  const matchedRush = matchedFantasy
-    ? footballPayload.rushing.find((r) => r.name.toLowerCase() === matchedFantasy.playerName.toLowerCase())
+  const matchedRush = targetName
+    ? footballPayload.rushing.find((r) => r.name.toLowerCase() === targetName.toLowerCase())
     : footballPayload.rushing.find((r) => {
         const last = r.name.toLowerCase().split(' ').pop() || '';
         return promptLower.includes(r.name.toLowerCase()) || (last.length >= 5 && promptLower.includes(last));
       });
 
-  const matchedQb = matchedFantasy
-    ? footballPayload.qb.find((q) => q.name.toLowerCase() === matchedFantasy.playerName.toLowerCase())
+  const matchedQb = targetName
+    ? footballPayload.qb.find((q) => q.name.toLowerCase() === targetName.toLowerCase())
     : footballPayload.qb.find((q) => {
         const last = q.name.toLowerCase().split(' ').pop() || '';
         return promptLower.includes(q.name.toLowerCase()) || (last.length >= 5 && promptLower.includes(last));
       });
 
-  return { matchedFantasy, matchedGame, matchedRec, matchedRush, matchedQb };
+  return { matchedW15, matchedFantasy, matchedGame, matchedRec, matchedRush, matchedQb };
 }
 
 export function answerMayaQuantQuery(input: {
@@ -287,182 +307,125 @@ export function answerMayaQuantQuery(input: {
       promptLower
     );
 
-  // Branch A: Specific Player Deep-Dive
-  if ((entity.matchedFantasy || entity.matchedQb || entity.matchedRec || entity.matchedRush) && !wantsWalkForward) {
-    const fp = entity.matchedFantasy;
-    const playerName =
-      fp?.playerName || entity.matchedQb?.name || entity.matchedRec?.name || entity.matchedRush?.name || 'Player';
-    const team = fp?.team || entity.matchedQb?.team || entity.matchedRec?.team || entity.matchedRush?.team || 'NFL';
-    const playerProps = store.bets.filter(
-      (b) => b.category === 'PLAYER_PROP' && b.playerName?.toLowerCase() === playerName.toLowerCase()
-    );
-    const ol = footballPayload.oline.find((o) => o.team === team);
-    const gameVerify = fp ? store.verificationReport.games.find((g) => g.gameId === fp.gameId) : undefined;
-    const cascadeRow = gameVerify?.playerImpactLedger.find(
-      (r) => r.playerName.toLowerCase() === playerName.toLowerCase()
-    );
-    const histProfile = Object.values(historicalBundle.profilesById).find(
-      (p) => p.name.toLowerCase() === playerName.toLowerCase()
-    );
+  // Branch A: Nth-Degree Specific Player & Matchup Deep-Dive
+  if ((entity.matchedW15 || entity.matchedFantasy || entity.matchedQb || entity.matchedRec || entity.matchedRush) && !wantsWalkForward) {
+    const targetQuery =
+      entity.matchedW15?.playerName ||
+      entity.matchedFantasy?.playerName ||
+      entity.matchedQb?.name ||
+      entity.matchedRec?.name ||
+      entity.matchedRush?.name ||
+      prompt;
 
-    const chartData: MayaChartDataPoint[] = fp
-      ? [
-          { metric: 'P10 Floor', projection: fp.floorP10, baseline: round1(fp.floorP10 * 0.9) },
-          { metric: 'Standard', projection: fp.stdProj, baseline: round1(fp.stdProj * 0.94) },
-          { metric: 'Half-PPR', projection: fp.halfPprProj, baseline: round1(fp.halfPprProj * 0.95) },
-          { metric: 'Full PPR', projection: fp.pprProj, baseline: round1(fp.pprProj * 0.93) },
+    const dossier = buildPlayerMatchupDossier({
+      playerQuery: targetQuery,
+      accessTier: isAdmin ? 'admin' : 'premium',
+      store,
+      footballPayload,
+      historicalBundle,
+    });
+
+    const tables: MayaTableSpec[] = [...dossier.tables];
+    if (isAdmin && dossier.adminOverlay) {
+      tables.push({
+        id: 'tbl-admin-internals',
+        title: `Supreme Admin Model Overlay (${dossier.adminOverlay.modelVersion})`,
+        columns: [
+          { key: 'dimension', label: 'Internal Signal' },
+          { key: 'comparison', label: 'V1 vs V2 vs V3' },
+          { key: 'tags', label: 'Weights / Adjustments' },
+        ],
+        rows: [
           {
-            metric: fp.position === 'TE' ? 'TE-Prem' : '6pt PassTD',
-            projection: fp.position === 'TE' ? fp.tepProj : fp.pass6Proj,
-            baseline: fp.pprProj,
+            dimension: 'Prop Line Projection',
+            comparison: `V1 ${dossier.adminOverlay.v1PropMean} (${dossier.adminOverlay.v1PropPick}) | V2 ${dossier.adminOverlay.v2PropMean} | V3 ${dossier.adminOverlay.v3PropMedian} (${dossier.adminOverlay.v3PropPick})`,
+            tags: `Edge ${dossier.adminOverlay.v3PropEdgePct}% · Kelly ${dossier.adminOverlay.v3PropKelly}u`,
           },
-          { metric: 'P90 Ceiling', projection: fp.ceilingP90, baseline: round1(fp.ceilingP90 * 0.92) },
+          {
+            dimension: 'PPR Trajectory',
+            comparison: `V1 ${dossier.adminOverlay.v1PprProj} | V2 ${dossier.adminOverlay.v2PprProj} | V3 ${dossier.adminOverlay.v3PprProj} (Δ ${dossier.adminOverlay.v3DeltaFromV1Ppr})`,
+            tags: dossier.adminOverlay.adjustmentTags.join(', ') || 'Standard calibration',
+          },
+          {
+            dimension: 'Active Feature Weights',
+            comparison: dossier.adminOverlay.featureWeights
+              .map((w) => `${w.feature}: ${w.weightPct}%`)
+              .join(' · '),
+            tags: dossier.adminOverlay.modelVersion,
+          },
+        ],
+      });
+    }
+
+    const councilDebate = input.councilMode
+      ? [
+          {
+            avatarId: 'maya' as const,
+            name: 'Maya Vance',
+            role: 'Chief Quant Concierge',
+            accentColor: '#06b6d4',
+            headline: `Grade ${dossier.matchupGrade} (${dossier.exploitabilityScore}/100) · ${dossier.matchupLabel}`,
+            commentary: `${dossier.executiveThesis}`,
+          },
+          {
+            avatarId: 'marcus' as const,
+            name: 'Marcus Sterling',
+            role: 'Trench & Micro-Telemetry',
+            accentColor: '#10b981',
+            headline: dossier.sections[2]?.badge || `${dossier.team} OL Trench`,
+            commentary: `${dossier.sections[2]?.summary} ${dossier.sections[3]?.summary}`,
+          },
+          {
+            avatarId: 'elena' as const,
+            name: 'Elena Rostova',
+            role: 'DC Scheme & Injury Auditor',
+            accentColor: '#f59e0b',
+            headline: dossier.sections[1]?.badge || `${dossier.opponent} Defense`,
+            commentary: `${dossier.sections[1]?.summary} ${dossier.sections[4]?.summary}`,
+          },
+          {
+            avatarId: 'viktor' as const,
+            name: 'Viktor Kaine',
+            role: isAdmin ? 'Internal Model Calibration' : 'Volatility & Portfolio Risk',
+            accentColor: '#a855f7',
+            headline: isAdmin
+              ? `V3 Prop Call (${dossier.adminOverlay?.modelVersion || 'calibrated'})`
+              : dossier.sections[5]?.badge || 'Volatility Band',
+            commentary: isAdmin && dossier.adminOverlay
+              ? `Admin internal check: V1 projected ${dossier.adminOverlay.v1PropMean} (${dossier.adminOverlay.v1PprProj} PPR) vs calibrated V3 ${dossier.adminOverlay.v3PropMedian} (${dossier.adminOverlay.v3PprProj} PPR), tags: ${dossier.adminOverlay.adjustmentTags.join(', ') || 'none'}.`
+              : `${dossier.sections[5]?.summary}`,
+          },
         ]
-      : entity.matchedQb
-        ? [
-            {
-              metric: 'WR Comp%',
-              projection: entity.matchedQb.byTargetGroup.WR.completionPct,
-              baseline: footballPayload.leagueBenchmarks.avgWrCompPct,
-            },
-            {
-              metric: 'TE Comp%',
-              projection: entity.matchedQb.byTargetGroup.TE.completionPct,
-              baseline: footballPayload.leagueBenchmarks.avgTeCompPct,
-            },
-            {
-              metric: 'RB Comp%',
-              projection: entity.matchedQb.byTargetGroup.RB.completionPct,
-              baseline: footballPayload.leagueBenchmarks.avgRbCompPct,
-            },
-          ]
-        : [];
-
-    const mainProp = playerProps[0];
-    const tableRows: Array<Record<string, string | number>> = [];
-    if (fp) {
-      tableRows.push(
-        { category: 'Fantasy PPR / Half / Std', value: `${fp.pprProj} / ${fp.halfPprProj} / ${fp.stdProj}`, context: `P10 ${fp.floorP10} – P90 ${fp.ceilingP90}` },
-        { category: 'DFS Salary & Value', value: `DK $${fp.dkSalary} (${fp.dkValuePer1k}x)`, context: `FD $${fp.fdSalary} (${fp.fdValuePer1k}x)` }
-      );
-    }
-    if (mainProp) {
-      tableRows.push({
-        category: `Prop (${mainProp.market})`,
-        value: `${mainProp.pick} (Proj ${mainProp.modelProjection})`,
-        context: `${round1(mainProp.modelProb * 100)}% win · +${mainProp.edgePct}% EV · ${mainProp.kellyUnits}u`,
-      });
-    }
-    if (ol) {
-      tableRows.push({
-        category: `${team} Offensive Line`,
-        value: `${ol.avgYardsBeforeContact} YBC / ${ol.passBlockWinRatePct}% PBWR`,
-        context: `Grade ${ol.overallOlGrade} · ${ol.strengthCallout}`,
-      });
-    }
-    if (entity.matchedRec) {
-      tableRows.push({
-        category: 'Receiving Efficiency',
-        value: `${entity.matchedRec.yprr} YPRR · +${entity.matchedRec.yacOverExpected} YACOE`,
-        context: `${entity.matchedRec.firstReadSharePct}% 1st-read · ${entity.matchedRec.avgSeparationYds} yds sep`,
-      });
-    }
-    if (entity.matchedRush) {
-      tableRows.push({
-        category: 'Rushing Creation Split',
-        value: `${entity.matchedRush.ybcPerAtt} YBC · ${entity.matchedRush.yacoPerAtt} YACo`,
-        context: `OL ${entity.matchedRush.olCreationSharePct}% / RB ${entity.matchedRush.rbCreationSharePct}% creation`,
-      });
-    }
-    if (entity.matchedQb) {
-      tableRows.push({
-        category: 'QB WR/TE/RB CPOE',
-        value: `WR +${entity.matchedQb.byTargetGroup.WR.cpoe}% | TE +${entity.matchedQb.byTargetGroup.TE.cpoe}% | RB +${entity.matchedQb.byTargetGroup.RB.cpoe}%`,
-        context: `Clean ${entity.matchedQb.cleanPocketCompPct}% vs Pressure ${entity.matchedQb.underPressureCompPct}%`,
-      });
-    }
-    if (histProfile) {
-      tableRows.push({
-        category: 'Historical Trend Profile',
-        value: `${histProfile.trendLabel} (slope ${histProfile.slopePrimary})`,
-        context: `YoY delta ${histProfile.yoyDeltaPrimary} · ${histProfile.weekly.length} wks tracked`,
-      });
-    }
-    if (cascadeRow) {
-      tableRows.push({
-        category: '5-Pass Injury Cascade',
-        value: `${cascadeRow.netFantasyPprDelta >= 0 ? '+' : ''}${cascadeRow.netFantasyPprDelta} PPR`,
-        context: cascadeRow.triggerInjuries.join(', '),
-      });
-    }
-
-    const narrative = `${playerName} (${team}) projects at ${fp ? `${fp.pprProj} PPR (P10 ${fp.floorP10}–P90 ${fp.ceilingP90})` : `${entity.matchedQb?.completionPct}% comp`}${
-      mainProp ? ` with a ${mainProp.confidenceTier} prop edge on ${mainProp.market}: ${mainProp.pick} (+${mainProp.edgePct}% EV, ${round1(mainProp.modelProb * 100)}% win)` : ''
-    }.${ol ? ` Backed by ${team} OL generating ${ol.avgYardsBeforeContact} YBC and ${ol.passBlockWinRatePct}% PBWR.` : ''}${
-      cascadeRow ? ` Active injury cascade adjusts expectation by ${cascadeRow.netFantasyPprDelta >= 0 ? '+' : ''}${cascadeRow.netFantasyPprDelta} PPR.` : ''
-    }`;
+      : undefined;
 
     return {
       intent: 'PLAYER_MATCHUP_DEEP_DIVE',
       avatar,
-      title: `${playerName} (${team}) — Quant Deep-Dive & Telemetry`,
-      narrative,
-      voiceScript: narrative,
-      kpis: [
-        {
-          label: fp ? 'Week 14 PPR' : 'QB CPOE',
-          value: fp ? `${fp.pprProj} pts` : `+${entity.matchedQb?.cpoe ?? 0}%`,
-          tone: 'emerald',
-        },
-        {
-          label: mainProp ? mainProp.market : 'OL Support',
-          value: mainProp ? mainProp.pick : `${ol?.avgYardsBeforeContact ?? 2.1} YBC`,
-          delta: mainProp ? `+${mainProp.edgePct}% EV` : undefined,
-          tone: 'cyan',
-        },
-        {
-          label: '5-Pass Pre-Game',
-          value: gameVerify ? `${gameVerify.passesPassed}/5 ${gameVerify.overallStatus}` : '5/5 VERIFIED',
-          tone: 'amber',
-        },
+      title: `${dossier.playerName} (${dossier.team} ${dossier.position} vs ${dossier.opponent}) — Nth-Degree Matchup Dossier (${dossier.matchupGrade})`,
+      narrative: dossier.executiveThesis,
+      voiceScript: dossier.voiceBrief,
+      kpis: dossier.kpis,
+      charts: dossier.charts,
+      tables,
+      dossier,
+      councilDebate,
+      citations: [
+        'playerMatchupDossierEngine',
+        'footballAnalyticsEngine',
+        'footballHistoricalEngine',
+        'adminComparisonLedgerEngine',
       ],
-      charts: [
-        {
-          id: `chart-player-${team}`,
-          title: `${playerName} Scoring Envelope & Baseline Comparison`,
-          chartType: 'bar',
-          xKey: 'metric',
-          unit: fp ? 'pts' : '%',
-          series: [
-            { key: 'projection', label: `${playerName} Model`, color: avatar.accentColor },
-            { key: 'baseline', label: 'League / Floor Ref', color: '#64748b' },
-          ],
-          data: chartData,
-        },
-      ],
-      tables: [
-        {
-          id: `tbl-player-${team}`,
-          title: `${playerName} Integrated Quant Telemetry & Market Signals`,
-          columns: [
-            { key: 'category', label: 'Signal Layer' },
-            { key: 'value', label: 'Metric / Call' },
-            { key: 'context', label: 'Context & Drivers' },
-          ],
-          rows: tableRows,
-        },
-      ],
-      councilDebate: input.councilMode
-        ? buildCouncilDebate('PLAYER_MATCHUP_DEEP_DIVE', narrative, store, footballPayload)
-        : undefined,
-      citations: ['nflSlateLedgerEngine', 'footballAnalyticsEngine', 'footballHistoricalEngine', 'preGameVerificationEngine'],
       followUpPrompts: [
-        `Show 5-pass injury cascades affecting ${team}`,
+        `Show ${dossier.team} OL YBC, PBWR & trench metrics`,
+        `Audit Week 14 & Week 15 injury cascades affecting ${dossier.team}`,
         'Rank top Week 14 +EV spreads, totals & props',
-        'Compare OL YBC vs RB YACo leaders',
       ],
       deepLinks: [
-        { label: 'Week 14 Quant Ledger', href: '/quant-ledger' },
+        {
+          label: `Open Full-Screen Visual Dossier (${dossier.playerName})`,
+          href: `/player-matchup-intel?player=${encodeURIComponent(dossier.playerName)}`,
+        },
+        { label: 'Quant Bet & Fantasy Ledger', href: '/quant-ledger' },
         { label: 'Football Analytics Lab', href: '/football-analytics' },
       ],
     };
@@ -548,7 +511,7 @@ export function answerMayaQuantQuery(input: {
         },
       ],
       councilDebate: input.councilMode
-        ? buildCouncilDebate('PREGAME_INJURY_CASCADES', narrative, store, footballPayload)
+        ? buildCouncilDebate('PREGAME_INJURY_CASCADES', narrative, store, footballPayload, isAdmin)
         : undefined,
       citations: ['preGameVerificationEngine', 'quantLedgerStore'],
       followUpPrompts: [
@@ -562,49 +525,82 @@ export function answerMayaQuantQuery(input: {
     };
   }
 
-  // Branch C: Blind Walk-Forward Replay & Governance
+  // Branch C: Blind Walk-Forward Replay & Governance (Internal calibration details restricted to Admin)
   if (wantsWalkForward) {
     const wf = store.walkForwardReport;
     const cs = wf.calibrationSummary;
     const chartData: MayaChartDataPoint[] = wf.baselineWeekly.map((bw, idx) => ({
       week: `W${bw.week}`,
-      baselineUnits: bw.cumulativeUnits,
-      calibratedUnits: wf.calibratedWeekly[idx]?.cumulativeUnits ?? bw.cumulativeUnits,
-      brierBefore: bw.brierScore,
-      brierAfter: wf.calibratedWeekly[idx]?.brierScore ?? bw.brierScore,
+      ...(isAdmin
+        ? {
+            baselineUnits: bw.cumulativeUnits,
+            calibratedUnits: wf.calibratedWeekly[idx]?.cumulativeUnits ?? bw.cumulativeUnits,
+          }
+        : {
+            calibratedUnits: wf.calibratedWeekly[idx]?.cumulativeUnits ?? bw.cumulativeUnits,
+          }),
     }));
 
-    const tableRows = wf.featureDiagnostics.slice(0, isAdmin ? 12 : 8).map((d) => ({
-      feature: d.label,
-      action: d.recommendedDirection,
-      impact: isAdmin ? `${d.openingWeight} -> ${d.calibratedWeight} (${d.relativeShiftPct > 0 ? '+' : ''}${d.relativeShiftPct}%)` : 'Governance Bounded <= 15%',
-      note: d.diagnosis,
-    }));
+    const tableRows = isAdmin
+      ? wf.featureDiagnostics.slice(0, 12).map((d) => ({
+          feature: d.label,
+          action: d.recommendedDirection,
+          impact: `${d.openingWeight} -> ${d.calibratedWeight} (${d.relativeShiftPct > 0 ? '+' : ''}${d.relativeShiftPct}%)`,
+          note: d.diagnosis,
+        }))
+      : [
+          {
+            feature: '2026 Season Verified Tracking',
+            action: 'ACTIVE',
+            impact: `+${cs.netUnitsAfter}u cumulative across ${wf.totalGamesReplayed} games`,
+            note: 'Out-of-sample verified pre-kickoff projections',
+          },
+          {
+            feature: 'Discipline & Volatility Control',
+            action: 'ACTIVE',
+            impact: `${cs.totalBetsGraded} graded bets tracked`,
+            note: 'Quarter-Kelly sizing & live injury gate enforcement',
+          },
+        ];
 
-    const narrative = `Strictly blind Weeks 1–13 replay (${wf.totalGamesReplayed} games, ${cs.totalBetsGraded} graded bets, ${cs.totalFantasyProjections} fantasy projections) locked SHA-256 hashes prior to outcome unsealing. Calibrating from ${wf.baselineVersion} to ${wf.calibratedVersion} cut Brier from ${cs.brierBefore} to ${cs.brierAfter} (p=${wf.pairedStats.pValue}), lifted ROI from ${cs.roiBeforePct}% to ${cs.roiAfterPct}%, trimmed Fantasy MAE from ${cs.fantasyMaeBefore} to ${cs.fantasyMaeAfter} PPR, and passed ${wf.governanceEvaluation.gates.filter((g) => g.passed).length}/6 governance gates.`;
+    const narrative = isAdmin
+      ? `Strictly blind Weeks 1–13 replay (${wf.totalGamesReplayed} games, ${cs.totalBetsGraded} graded bets, ${cs.totalFantasyProjections} fantasy projections) locked SHA-256 hashes prior to outcome unsealing. Calibrating from ${wf.baselineVersion} to ${wf.calibratedVersion} cut Brier from ${cs.brierBefore} to ${cs.brierAfter} (p=${wf.pairedStats.pValue}), lifted ROI from ${cs.roiBeforePct}% to ${cs.roiAfterPct}%, trimmed Fantasy MAE from ${cs.fantasyMaeBefore} to ${cs.fantasyMaeAfter} PPR, and passed ${wf.governanceEvaluation.gates.filter((g) => g.passed).length}/6 governance gates.`
+      : `FantasyQuant's verified 2026 out-of-sample ledger spans ${wf.totalGamesReplayed} completed games and ${cs.totalBetsGraded} graded bets, compounding +${cs.netUnitsAfter}u with disciplined bankroll controls. (Internal feature weights, Brier error logs, and calibration governance math are restricted to Admin access.)`;
 
     return {
       intent: 'BLIND_WALKFORWARD_GOVERNANCE',
       avatar,
-      title: 'Weeks 1–13 Blind Walk-Forward Calibration Report',
+      title: isAdmin
+        ? 'Weeks 1–13 Blind Walk-Forward Calibration Report'
+        : '2026 Season Verified Performance Summary',
       narrative,
       voiceScript: narrative,
-      kpis: [
-        { label: 'Brier Score', value: `${cs.brierBefore} → ${cs.brierAfter}`, delta: `p=${wf.pairedStats.pValue}`, tone: 'emerald' },
-        { label: 'Cumulative Units', value: `+${cs.netUnitsAfter}u`, delta: `${cs.roiAfterPct}% ROI`, tone: 'cyan' },
-        { label: '6-Gate Verdict', value: wf.governanceEvaluation.verdict, tone: 'purple' },
-      ],
+      kpis: isAdmin
+        ? [
+            { label: 'Brier Score', value: `${cs.brierBefore} → ${cs.brierAfter}`, delta: `p=${wf.pairedStats.pValue}`, tone: 'emerald' },
+            { label: 'Cumulative Units', value: `+${cs.netUnitsAfter}u`, delta: `${cs.roiAfterPct}% ROI`, tone: 'cyan' },
+            { label: '6-Gate Verdict', value: wf.governanceEvaluation.verdict, tone: 'purple' },
+          ]
+        : [
+            { label: 'Verified Games', value: `${wf.totalGamesReplayed} Games`, tone: 'emerald' },
+            { label: 'Season Net Units', value: `+${cs.netUnitsAfter}u`, delta: `${cs.totalBetsGraded} bets tracked`, tone: 'cyan' },
+            { label: 'Risk Discipline', value: 'Quarter-Kelly', tone: 'purple' },
+          ],
       charts: [
         {
           id: 'chart-walkforward-units',
-          title: 'Weeks 1–13 Cumulative Units (Blind Opening vs. Calibrated)',
+          title: isAdmin
+            ? 'Weeks 1–13 Cumulative Units (Blind Opening vs. Calibrated)'
+            : '2026 Season Cumulative Verified Units',
           chartType: 'line',
           xKey: 'week',
           unit: 'units',
-          series: [
-            { key: 'baselineUnits', label: wf.baselineVersion, color: '#94a3b8', type: 'line' },
-            { key: 'calibratedUnits', label: wf.calibratedVersion, color: '#10b981', type: 'line' },
-          ],
+          series: isAdmin
+            ? [
+                { key: 'baselineUnits', label: wf.baselineVersion, color: '#94a3b8', type: 'line' },
+                { key: 'calibratedUnits', label: wf.calibratedVersion, color: '#10b981', type: 'line' },
+              ]
+            : [{ key: 'calibratedUnits', label: 'Verified Season Units', color: '#10b981', type: 'line' }],
           data: chartData,
         },
       ],
@@ -622,7 +618,7 @@ export function answerMayaQuantQuery(input: {
         },
       ],
       councilDebate: input.councilMode
-        ? buildCouncilDebate('BLIND_WALKFORWARD_GOVERNANCE', narrative, store, footballPayload)
+        ? buildCouncilDebate('BLIND_WALKFORWARD_GOVERNANCE', narrative, store, footballPayload, isAdmin)
         : undefined,
       citations: ['blindWalkForwardEngine', 'modelGovernanceEngine'],
       followUpPrompts: [
@@ -756,7 +752,7 @@ export function answerMayaQuantQuery(input: {
         },
       ],
       councilDebate: input.councilMode
-        ? buildCouncilDebate('ADVANCED_FOOTBALL_TELEMETRY', narrative, store, footballPayload)
+        ? buildCouncilDebate('ADVANCED_FOOTBALL_TELEMETRY', narrative, store, footballPayload, isAdmin)
         : undefined,
       citations: ['footballAnalyticsEngine', 'footballHistoricalEngine'],
       followUpPrompts: [
@@ -835,7 +831,7 @@ export function answerMayaQuantQuery(input: {
         },
       ],
       councilDebate: input.councilMode
-        ? buildCouncilDebate('FANTASY_SCORING_RANKINGS', narrative, store, footballPayload)
+        ? buildCouncilDebate('FANTASY_SCORING_RANKINGS', narrative, store, footballPayload, isAdmin)
         : undefined,
       citations: ['nflSlateLedgerEngine', 'preGameVerificationEngine'],
       followUpPrompts: [
@@ -919,7 +915,7 @@ export function answerMayaQuantQuery(input: {
       },
     ],
     councilDebate: input.councilMode
-      ? buildCouncilDebate('TOP_EV_BETS_AND_LINES', narrative, store, footballPayload)
+      ? buildCouncilDebate('TOP_EV_BETS_AND_LINES', narrative, store, footballPayload, isAdmin)
       : undefined,
     citations: ['nflSlateLedgerEngine', 'modelGovernanceEngine', 'preGameVerificationEngine'],
     followUpPrompts: [

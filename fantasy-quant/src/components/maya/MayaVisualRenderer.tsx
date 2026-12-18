@@ -12,6 +12,11 @@ import {
   Legend,
   Line,
   LineChart,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -22,6 +27,8 @@ import {
   BarChart2,
   Download,
   ExternalLink,
+  Lock,
+  ShieldCheck,
   Sparkles,
   Table2,
   Volume2,
@@ -39,8 +46,14 @@ interface MayaVisualRendererProps {
 }
 
 function InteractiveMayaChart({ chart }: { chart: MayaChartSpec }) {
-  const [overrideType, setOverrideType] = useState<'bar' | 'line' | 'area'>(
-    chart.chartType === 'line' ? 'line' : chart.chartType === 'area' ? 'area' : 'bar'
+  const [overrideType, setOverrideType] = useState<'bar' | 'line' | 'area' | 'radar'>(
+    chart.chartType === 'radar'
+      ? 'radar'
+      : chart.chartType === 'line'
+        ? 'line'
+        : chart.chartType === 'area'
+          ? 'area'
+          : 'bar'
   );
   const [showRawTable, setShowRawTable] = useState(false);
 
@@ -72,7 +85,10 @@ function InteractiveMayaChart({ chart }: { chart: MayaChartSpec }) {
           <div className="text-[10px] font-mono text-slate-400">Unit: {chart.unit}</div>
         </div>
         <div className="flex items-center gap-1 text-[10px] font-mono">
-          {(['bar', 'line', 'area'] as const).map((t) => (
+          {((chart.chartType === 'radar'
+            ? (['radar', 'bar', 'line', 'area'] as const)
+            : (['bar', 'line', 'area'] as const))
+          ).map((t) => (
             <button
               key={t}
               type="button"
@@ -141,7 +157,32 @@ function InteractiveMayaChart({ chart }: { chart: MayaChartSpec }) {
       ) : (
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            {chart.chartType === 'composed' && overrideType === 'bar' ? (
+            {overrideType === 'radar' ? (
+              <RadarChart cx="50%" cy="50%" outerRadius="72%" data={uniformData}>
+                <PolarGrid stroke="#334155" />
+                <PolarAngleAxis dataKey={chart.xKey} tick={{ fill: '#cbd5e1', fontSize: 10 }} />
+                <PolarRadiusAxis domain={[0, 100]} tick={{ fill: '#64748b', fontSize: 8 }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#0f172a',
+                    borderColor: '#334155',
+                    borderRadius: '8px',
+                    fontSize: '11px',
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: '10px' }} />
+                {chart.series.map((s) => (
+                  <Radar
+                    key={s.key}
+                    name={s.label}
+                    dataKey={s.key}
+                    stroke={s.color}
+                    fill={s.color}
+                    fillOpacity={s.key === 'nflAvg' ? 0.1 : 0.3}
+                  />
+                ))}
+              </RadarChart>
+            ) : chart.chartType === 'composed' && overrideType === 'bar' ? (
               <ComposedChart data={uniformData} margin={{ top: 6, right: 12, left: -12, bottom: 2 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey={chart.xKey} tick={{ fill: '#94a3b8', fontSize: 10 }} />
@@ -348,6 +389,13 @@ export function MayaVisualRenderer({
   onAskFollowUp,
   onSpeakText,
 }: MayaVisualRendererProps) {
+  const [activeDossierSecId, setActiveDossierSecId] = useState<string>(
+    response.dossier?.sections[0]?.id || 'environment_script'
+  );
+  const activeDossierSection =
+    response.dossier?.sections.find((s) => s.id === activeDossierSecId) ||
+    response.dossier?.sections[0];
+
   return (
     <div className="space-y-3">
       {/* KPI Cards */}
@@ -363,6 +411,107 @@ export function MayaVisualRenderer({
               {kpi.delta && <div className="text-[10px] font-mono text-emerald-400">{kpi.delta}</div>}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Nth-Degree Player Matchup Intelligence Breakdown */}
+      {response.dossier && (
+        <div className="rounded-xl border border-cyan-500/35 bg-slate-950/85 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-300">
+                GRADE {response.dossier.matchupGrade} ({response.dossier.exploitabilityScore}/100)
+              </span>
+              <span className="font-mono text-[10px] text-cyan-300">
+                {response.dossier.matchupLabel} · {response.dossier.kickoffLabel}
+              </span>
+            </div>
+            <Link
+              href={`/player-matchup-intel?player=${encodeURIComponent(response.dossier.playerName)}`}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/25"
+            >
+              <ShieldCheck size={11} /> Full-Screen Dossier →
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {response.dossier.sections.map((sec) => {
+              const active = activeDossierSection?.id === sec.id;
+              const shortLabel =
+                sec.id === 'environment_script'
+                  ? 'Environment & Script'
+                  : sec.id === 'coverage_dc_scheme'
+                    ? 'DC & Coverage'
+                    : sec.id === 'trench_protection'
+                      ? 'OL Trench'
+                      : sec.id === 'position_micro_telemetry'
+                        ? 'Micro-Telemetry'
+                        : sec.id === 'injury_cascades_stacks'
+                          ? 'Cascades & Stacks'
+                          : 'Risk & Triggers';
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => setActiveDossierSecId(sec.id)}
+                  className={`rounded-lg px-2 py-1 font-mono text-[10px] border transition ${
+                    active
+                      ? 'border-cyan-500/60 bg-cyan-600/20 text-white font-bold'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeDossierSection && (
+            <div className="rounded-lg border border-slate-800/90 bg-slate-900/60 p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-white">{activeDossierSection.title}</span>
+                <span className="rounded bg-slate-950 px-2 py-0.5 font-mono text-[9px] text-amber-300 border border-slate-800">
+                  {activeDossierSection.badge}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-200 leading-relaxed">
+                {activeDossierSection.summary}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {activeDossierSection.metrics.map((m) => (
+                  <div
+                    key={m.label}
+                    className="rounded border border-slate-800 bg-slate-950/80 px-2 py-1"
+                  >
+                    <div className="text-[9px] font-mono uppercase text-slate-400">{m.label}</div>
+                    <div className="text-[11px] font-mono font-bold text-cyan-300">{m.value}</div>
+                  </div>
+                ))}
+              </div>
+              <ul className="space-y-1 text-[11px] text-slate-300 list-disc pl-4">
+                {activeDossierSection.bullets.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {response.dossier.adminOverlay && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-950/20 p-2.5 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-mono font-bold text-rose-300">
+                <span className="inline-flex items-center gap-1">
+                  <Lock size={10} /> SUPREME ADMIN INTERNAL OVERLAY ({response.dossier.adminOverlay.modelVersion})
+                </span>
+                <span>Δ {response.dossier.adminOverlay.v3DeltaFromV1Ppr} PPR vs V1</span>
+              </div>
+              <div className="text-[10px] font-mono text-slate-300">
+                V1 {response.dossier.adminOverlay.v1PropMean} ({response.dossier.adminOverlay.v1PropPick}) · V2{' '}
+                {response.dossier.adminOverlay.v2PropMean} · V3 {response.dossier.adminOverlay.v3PropMedian} (
+                {response.dossier.adminOverlay.v3PropPick}) · Tags:{' '}
+                {response.dossier.adminOverlay.adjustmentTags.join(', ') || 'None'}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

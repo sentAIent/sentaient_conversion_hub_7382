@@ -111,28 +111,28 @@ export default async function AdminDashboard() {
 
           <div className="bg-white/[0.02] border border-rose-500/20 rounded-2xl p-8 text-center">
             <GitCompare className="mx-auto mb-3 h-8 w-8 text-rose-400" />
-            <h2 className="text-xl font-bold mb-3">V1 vs. V2 Reanalysis &amp; Takeaways Ledger</h2>
+            <h2 className="text-xl font-bold mb-3">Week 15 V1/V2/V3 &amp; Takeaways Ledger</h2>
             <p className="text-gray-400 mb-6 text-sm">
-              Admin-only post-game V1 vs V2 comparison scorecard, 2026 DC scheme resilience matrix, and ongoing takeaways ledger (hidden from all client tiers).
+              Supreme Admin console for parallel Week 15 V1/V2/V3 grading, 8 V3 structural fixes, Week 14 Final 15/15 V1 vs V2 comparison, DC scheme matrix, and running takeaways ledger.
             </p>
             <Link
               href="/admin/analysis-ledger"
               className="inline-block px-6 py-3 bg-rose-600 hover:bg-rose-500 rounded-xl font-bold transition-all"
             >
-              Open Takeaways Ledger
+              Open Week 15 &amp; Takeaways Console
             </Link>
           </div>
 
           <div className="bg-white/[0.02] border border-white/[0.05] rounded-2xl p-8 text-center">
-            <h2 className="text-xl font-bold mb-4">Manual Projection Overrides</h2>
+            <h2 className="text-xl font-bold mb-4">Quant Prediction Ledger</h2>
             <p className="text-gray-400 mb-6 max-w-lg mx-auto text-sm">
-              The data table for manually tweaking `projected_pts` before kickoff will be populated here.
+              Inspect the live Week 15 slate, Week 14 ledger, 5-pass pre-game audit, walk-forward calibration, and governance controls in Supreme Admin mode.
             </p>
             <Link
               href="/quant-ledger"
               className="inline-block px-6 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl font-bold transition-all"
             >
-              Open Week 14 Quant Ledger
+              Open Quant Prediction Ledger
             </Link>
           </div>
         </div>
