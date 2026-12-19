@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Wind, Gauge, Compass, CloudRain, Zap, Globe, X, RefreshCw, AlertTriangle, Calendar, Clock, BarChart3 } from 'lucide-react';
+import { Wind, Gauge, Compass, CloudRain, Zap, Globe, X, RefreshCw, AlertTriangle, Calendar, Clock, BarChart3, Volume2 } from 'lucide-react';
 import { UserSettings } from '../lib/useSettings';
 import {
   HourlyForecastView,
@@ -10,6 +10,9 @@ import {
   MonthlyClimateNormal
 } from './WeatherForecastViews';
 import { HistoricalWeatherView } from './HistoricalWeatherView';
+import { getSphinxApiUrl } from '../lib/apiConfig';
+import { fetchUnifiedWeatherTelemetry } from '../lib/intelligence/weatherSentinelEngine';
+import { alertDispatchEngine } from '../lib/alerts/alertDispatchEngine';
 
 interface WeatherWindPanelProps {
   currentCenter: { lat: number; lon: number };
@@ -29,6 +32,7 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
   const [unit, setUnit] = useState<'knots' | 'mph' | 'kmh'>('knots');
   const [tempUnit, setTempUnit] = useState<'C' | 'F'>('F');
   const [tab, setTab] = useState<'live' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'historical'>('live');
+  const [selectedHourlyDate, setSelectedHourlyDate] = useState<string | null>(null);
   const [forecastData, setForecastData] = useState<{
     hourly: HourlyForecastItem[];
     daily: DailyForecastItem[];
@@ -58,6 +62,7 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
     stormWarning: false
   });
   const [loading, setLoading] = useState(false);
+  const [voiceBriefingBusy, setVoiceBriefingBusy] = useState(false);
 
   // Fetch real-time weather & wind from Open-Meteo unauthenticated API
   useEffect(() => {
@@ -69,21 +74,81 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
         const lon = currentCenter.lon.toFixed(3);
         let data: any = null;
         try {
-          const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-          if (isLocal) {
-            const coreRes = await fetch(`http://127.0.0.1:3117/api/osint/weather-forecast?lat=${lat}&lon=${lon}`);
+          const weatherUrl = getSphinxApiUrl(`/api/osint/weather-forecast?lat=${lat}&lon=${lon}`);
+          if (weatherUrl) {
+            const coreRes = await fetch(weatherUrl);
             if (coreRes.ok) data = await coreRes.json();
           }
         } catch (e) {}
 
-        if (!data) {
-          const res = await fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`
-          );
-          if (res.ok) data = await res.json();
-        }
-
-        if (data && isMounted) {
+        if (!data || !Array.isArray(data.hourly) || data.hourly.length < 48) {
+          const unified = await fetchUnifiedWeatherTelemetry(currentCenter.lat, currentCenter.lon);
+          if (isMounted) {
+            setWindData({
+              speedKnots: unified.current.windSpeedKts,
+              gustKnots: unified.current.windGustKts,
+              directionDeg: unified.current.windDirDeg,
+              pressureHpa: unified.current.pressureHpa,
+              tempC: unified.current.tempC,
+              humidity: unified.current.humidity,
+              stormWarning: unified.current.pressureHpa < 1005 || unified.current.windGustKts > 35,
+            });
+            setForecastData((prev) => ({
+              hourly: unified.hourly264.map((h) => ({
+                time: h.time,
+                date: h.date,
+                hourLabel: h.hourLabel,
+                tempC: h.tempC,
+                tempF: h.tempF,
+                feelsLikeC: h.feelsLikeC,
+                feelsLikeF: h.feelsLikeF,
+                humidity: h.humidity,
+                windSpeedKnots: h.windSpeedKts,
+                windGustKnots: h.windGustKts,
+                windDirectionDeg: h.windDirDeg,
+                precipProb: h.precipProb,
+                rainMm: h.rainMm,
+                rainIn: h.rainIn,
+                snowfallCm: h.snowfallCm,
+                snowfallIn: h.snowfallIn,
+                cloudCoverPct: h.cloudCoverPct,
+                pressureHpa: h.pressureHpa,
+                uvIndex: h.uvIndex,
+                conditionText: h.conditionText,
+                icon: h.icon,
+              })),
+              daily: unified.daily14.slice(0, 7).map((d) => ({
+                date: d.date,
+                dayLabel: d.dayLabel,
+                tempMaxC: d.tempMaxC,
+                tempMaxF: d.tempMaxF,
+                tempMinC: d.tempMinC,
+                tempMinF: d.tempMinF,
+                windMaxKnots: +(d.windMaxMph / 1.15078).toFixed(1),
+                gustMaxKnots: +((d.windMaxMph * 1.35) / 1.15078).toFixed(1),
+                windDirDominant: 240,
+                precipSumMm: +(d.rainSumIn * 25.4).toFixed(1),
+                precipProbMax: d.precipProbMax,
+                weatherCode: d.snowfallSumIn > 0 ? 73 : d.rainSumIn > 0 ? 61 : 2,
+              })),
+              weekly: unified.daily14.map((d) => ({
+                date: d.date,
+                dayLabel: d.dayLabel,
+                tempMaxC: d.tempMaxC,
+                tempMaxF: d.tempMaxF,
+                tempMinC: d.tempMinC,
+                tempMinF: d.tempMinF,
+                windMaxKnots: +(d.windMaxMph / 1.15078).toFixed(1),
+                gustMaxKnots: +((d.windMaxMph * 1.35) / 1.15078).toFixed(1),
+                windDirDominant: 240,
+                precipSumMm: +(d.rainSumIn * 25.4).toFixed(1),
+                precipProbMax: d.precipProbMax,
+                weatherCode: d.snowfallSumIn > 0 ? 73 : d.rainSumIn > 0 ? 61 : 2,
+              })),
+              monthly: data?.monthly || prev.monthly,
+            }));
+          }
+        } else if (data && isMounted) {
           const curr = data.current || {};
           const speed = Number(curr.windSpeedKnots ?? curr.wind_speed_10m) || 15;
           const gust = Number(curr.windGustKnots ?? curr.wind_gusts_10m) || speed * 1.4;
@@ -157,7 +222,7 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
   const inHg = (windData.pressureHpa * 0.02953).toFixed(2);
 
   return (
-    <div data-testid="weather-wind-panel" className="fixed top-24 sm:top-16 right-3 sm:right-6 z-40 max-w-[calc(100vw-24px)] w-96 sm:w-[500px] max-h-[calc(100vh-5rem)] bg-black/90 border border-sky-500/40 rounded-xl shadow-[0_0_30px_rgba(14,165,233,0.3)] backdrop-blur-xl font-mono text-white flex flex-col overflow-hidden animate-in fade-in duration-200">
+    <div data-testid="weather-wind-panel" className="fixed top-24 sm:top-16 right-3 sm:right-6 z-40 max-w-[calc(100vw-24px)] w-96 sm:w-[500px] max-h-[calc(100vh-5rem)] bg-[#040914]/95 border border-sky-500/45 rounded-2xl shadow-[0_14px_45px_rgba(14,165,233,0.28)] backdrop-blur-2xl font-mono text-white flex flex-col overflow-hidden animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 bg-neutral-950/80 border-b border-sky-500/30">
         <div className="flex items-center gap-2 text-sky-400">
@@ -165,6 +230,28 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
           <span className="font-bold text-xs tracking-wider">WINDY // ATMOSPHERIC VECTOR</span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={voiceBriefingBusy}
+            onClick={async () => {
+              setVoiceBriefingBusy(true);
+              try {
+                await alertDispatchEngine.evaluateLiveWeatherUpdates(
+                  currentCenter.lat,
+                  currentCenter.lon,
+                  undefined,
+                  { forceBriefing: true }
+                );
+              } finally {
+                setVoiceBriefingBusy(false);
+              }
+            }}
+            className="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            title="Speak and dispatch a live weather briefing via Maya Voice"
+          >
+            <Volume2 size={12} />
+            <span>{voiceBriefingBusy ? 'Speaking...' : 'Voice Briefing'}</span>
+          </button>
           {loading && <RefreshCw size={12} className="animate-spin text-sky-400" />}
           <button
             type="button"
@@ -178,11 +265,11 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
         </div>
       </div>
 
-      {/* Horizon Tabs */}
-      <div className="flex border-b border-sky-500/20 bg-neutral-950/60 p-1.5 text-[10px] overflow-x-auto scrollbar-none gap-1">
+      {/* Horizon Tabs — clean wrap so all views fit without right-scrolling */}
+      <div className="flex flex-wrap border-b border-sky-500/20 bg-neutral-950/60 p-1.5 text-[10px] gap-1">
         {[
           { id: 'live', label: 'LIVE ATMOSPHERE' },
-          { id: 'hourly', label: 'HOURLY (48H)' },
+          { id: 'hourly', label: 'HOURLY (TODAY–10D)' },
           { id: 'daily', label: 'DAILY (7D)' },
           { id: 'weekly', label: 'WEEKLY (14D)' },
           { id: 'monthly', label: 'MONTHLY CLIMATE' },
@@ -245,15 +332,38 @@ export const WeatherWindPanel: React.FC<WeatherWindPanelProps> = ({
         </div>
 
         {tab === 'hourly' && (
-          <HourlyForecastView items={forecastData.hourly} unit={unit} tempUnit={tempUnit} convertSpeed={convertSpeed} />
+          <HourlyForecastView
+            items={forecastData.hourly}
+            unit={unit}
+            tempUnit={tempUnit}
+            convertSpeed={convertSpeed}
+            selectedDate={selectedHourlyDate}
+            onSelectDate={(d) => setSelectedHourlyDate(d)}
+          />
         )}
 
         {tab === 'daily' && (
-          <DailyForecastView items={forecastData.daily} tempUnit={tempUnit} convertSpeed={convertSpeed} />
+          <DailyForecastView
+            items={forecastData.daily}
+            tempUnit={tempUnit}
+            convertSpeed={convertSpeed}
+            onSelectDay={(d) => {
+              setSelectedHourlyDate(d);
+              setTab('hourly');
+            }}
+          />
         )}
 
         {tab === 'weekly' && (
-          <DailyForecastView items={forecastData.weekly} tempUnit={tempUnit} convertSpeed={convertSpeed} />
+          <DailyForecastView
+            items={forecastData.weekly}
+            tempUnit={tempUnit}
+            convertSpeed={convertSpeed}
+            onSelectDay={(d) => {
+              setSelectedHourlyDate(d);
+              setTab('hourly');
+            }}
+          />
         )}
 
         {tab === 'monthly' && (

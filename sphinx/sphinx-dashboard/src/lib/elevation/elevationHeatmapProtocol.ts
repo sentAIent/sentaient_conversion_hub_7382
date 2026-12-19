@@ -104,6 +104,8 @@ export function registerElevationHeatmapProtocol(maplibregl: any): void {
 
   maplibregl.addProtocol('elevation-heat', async (params: any, abortController: AbortController) => {
     const rawUrl = params.url.replace(/^elevation-heat:\/\//, '');
+    let rawBitmap: ImageBitmap | null = null;
+    let canvas: any = null;
 
     try {
       const response = await fetch(rawUrl, {
@@ -116,12 +118,18 @@ export function registerElevationHeatmapProtocol(maplibregl: any): void {
       }
 
       const blob = await response.blob();
-      const rawBitmap = await createImageBitmap(blob);
+      if (abortController.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      rawBitmap = await createImageBitmap(blob);
+      if (abortController.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
 
       const width = rawBitmap.width || 256;
       const height = rawBitmap.height || 256;
 
-      let canvas: any;
       let ctx: any;
 
       if (typeof OffscreenCanvas !== 'undefined') {
@@ -135,12 +143,12 @@ export function registerElevationHeatmapProtocol(maplibregl: any): void {
       }
 
       if (!ctx) {
-        rawBitmap.close?.();
         return { data: rawBitmap };
       }
 
       ctx.drawImage(rawBitmap, 0, 0);
       rawBitmap.close?.();
+      rawBitmap = null;
 
       const imgData = ctx.getImageData(0, 0, width, height);
       const data32 = new Uint32Array(imgData.data.buffer);
@@ -170,13 +178,13 @@ export function registerElevationHeatmapProtocol(maplibregl: any): void {
 
       let buf: ArrayBuffer;
       if (typeof canvas.convertToBlob === 'function') {
-        const blob = await canvas.convertToBlob({ type: 'image/png' });
-        buf = await blob.arrayBuffer();
+        const outBlob = await canvas.convertToBlob({ type: 'image/png' });
+        buf = await outBlob.arrayBuffer();
       } else if (typeof canvas.toBlob === 'function') {
-        const blob: any = await new Promise((res, rej) => {
+        const outBlob: any = await new Promise((res, rej) => {
           canvas.toBlob((b: any) => b ? res(b) : rej(new Error('toBlob failed')), 'image/png');
         });
-        buf = await blob.arrayBuffer();
+        buf = await outBlob.arrayBuffer();
       } else {
         throw new Error('Canvas convertToBlob/toBlob not available');
       }
@@ -197,6 +205,16 @@ export function registerElevationHeatmapProtocol(maplibregl: any): void {
         0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
       ]);
       return { data: transparentPng.buffer };
+    } finally {
+      try {
+        rawBitmap?.close?.();
+      } catch {}
+      if (canvas) {
+        try {
+          canvas.width = 0;
+          canvas.height = 0;
+        } catch {}
+      }
     }
   });
 }

@@ -17,6 +17,7 @@ import { SpaceWeatherEngine } from '../space/spaceWeatherEngine';
 import { CBRNFalloutEngine } from '../cbrn/cbrnFalloutEngine';
 import { BugOutRoutingEngine, VEHICLE_PROFILES } from '../routing/bugOutRoutingEngine';
 import { dispatchComprehensiveKnowledge } from './comprehensiveKnowledgeBase';
+import { getSphinxApiUrl } from '../apiConfig';
 
 export interface MapContext {
   center: { lat: number; lon: number };
@@ -57,12 +58,11 @@ export async function askSphinxAI(
   mapContext: MapContext,
   isDeepResearch = false
 ): Promise<AIResponse> {
-  const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-  // 1. Try local daemon if running in local environment
-  if (isLocal) {
+  // 1. Try configured Sphinx Core backend if available
+  const aiChatUrl = getSphinxApiUrl('/api/ai/chat');
+  if (aiChatUrl) {
     try {
-      const res = await fetch('http://127.0.0.1:3117/api/ai/chat', {
+      const res = await fetch(aiChatUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, mapContext, isDeepResearch }),

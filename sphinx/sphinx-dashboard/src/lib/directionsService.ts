@@ -18,6 +18,7 @@ import {
   RouteSubLeg, 
   IntermodalRouteResult 
 } from './routing/intermodalEngine';
+import { VEHICLE_PROFILES } from './routing/bugOutRoutingEngine';
 
 export type TravelMode = 
   | 'driving-traffic' 
@@ -76,7 +77,8 @@ export async function fetchDirections(
   mode: TravelMode = 'driving-traffic',
   routingStrategy: RoutingStrategy = 'fastest',
   waypoints?: Array<{ lng: number; lat: number }>,
-  avoidanceOptions: AvoidanceOptions = {}
+  avoidanceOptions: AvoidanceOptions = {},
+  vehicleProfileId: string = 'overland_4x4'
 ): Promise<DirectionsResult> {
   const directDistance = haversineDistanceMeters(originLng, originLat, destLng, destLat);
 
@@ -240,15 +242,15 @@ export async function fetchDirections(
   let primaryDuration = (primaryDistance / speedMps);
   let primaryTraffic = 'low';
 
+  let timeout: ReturnType<typeof setTimeout> | null = null;
   try {
     const osrmProfile = (mode === 'cycling' || mode === 'mountain_biking') ? 'bicycle' : (mode === 'walking' || mode === 'skateboarding') ? 'foot' : 'driving';
     const wpStr = effectiveWaypoints.length > 0 ? ';' + effectiveWaypoints.map(w => `${w.lng},${w.lat}`).join(';') : '';
     const osrmUrl = `https://router.project-osrm.org/route/v1/${osrmProfile}/${originLng},${originLat}${wpStr};${destLng},${destLat}?overview=full&geometries=geojson&alternatives=true&steps=true`;
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
+    timeout = setTimeout(() => controller.abort(), 4000);
     const osrmRes = await fetch(osrmUrl, { signal: controller.signal });
-    clearTimeout(timeout);
 
     if (osrmRes.ok) {
       const data = await osrmRes.json();
@@ -265,6 +267,8 @@ export async function fetchDirections(
     }
   } catch (err) {
     // Fall back to robust topological simulation
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 
   // Fallback topological geometric coordinate generator
@@ -428,12 +432,20 @@ export async function fetchDirections(
   };
 
   // 5. BUG-OUT ESCAPE (Off-Grid BLM/USFS & Choke-Point Bypass)
-  const bugOutDist = Math.round(primaryDistance * 1.25);
-  const bugOutDur = Math.round(primaryDuration * 1.35);
+  const vehicle = VEHICLE_PROFILES[vehicleProfileId] || VEHICLE_PROFILES.overland_4x4;
+  const bugOutDist = Math.round(primaryDistance * (vehicle.offRoadCapable ? 1.22 : 1.32));
+  const bugOutSpeedMps =
+    vehicle.id === 'tactical_foot' ? 1.3 :
+    vehicle.id === 'dual_sport_moto' ? 16 :
+    vehicle.id === 'overland_4x4' ? 18 :
+    vehicle.id === 'ev_crossover' ? 21 : 22;
+  const bugOutDur = Math.round(bugOutDist / bugOutSpeedMps);
+  const bugOutMiles = bugOutDist / 1609.34;
+  const withinRange = vehicle.rangeMiles >= bugOutMiles;
   const bugOutScorecard = auditRouteThreats(coordsBase, bugOutDist, { ...avoidanceOptions, avoidCameras: true, avoidHighways: true, avoidTolls: true }, 'bug_out');
   const bugOutRoute: RouteOption = {
     id: 'opt-bug-out',
-    label: '🛡️ Bug-Out Escape',
+    label: `🛡️ Bug-Out (${vehicle.name})`,
     strategy: 'bug_out',
     distance: bugOutDist,
     duration: bugOutDur,
@@ -444,7 +456,7 @@ export async function fetchDirections(
     threatScorecard: bugOutScorecard,
     routeGeoJSON: {
       type: 'Feature',
-      properties: { mode, strategy: 'bug_out' },
+      properties: { mode, strategy: 'bug_out', vehicleProfile: vehicle.id },
       geometry: {
         type: 'LineString',
         coordinates: coordsBase.map(([lng, lat]: [number, number], i: number) => [
@@ -456,10 +468,16 @@ export async function fetchDirections(
     maneuvers: [
       { instruction: 'Egress urban perimeter via secondary connector', distanceMeters: 600, modifier: 'straight' },
       { instruction: 'Bypass highway convergence funnel & bridge bottlenecks', distanceMeters: Math.round(bugOutDist * 0.65), modifier: 'slight right' },
-      { instruction: 'Follow rural county / USFS dirt corridor to safe zone', distanceMeters: Math.round(bugOutDist * 0.3), modifier: 'straight' },
+      {
+        instruction: vehicle.offRoadCapable
+          ? `Engage ${vehicle.name} off-grid easement / USFS fire corridor to safe zone`
+          : `Follow paved county & rural bypass roads suitable for ${vehicle.name}`,
+        distanceMeters: Math.round(bugOutDist * 0.3),
+        modifier: 'straight'
+      },
       { instruction: 'Arrive at secure bug-out destination waypoint', distanceMeters: 200, modifier: 'straight' }
     ],
-    summaryNote: 'Zero bridge bottlenecks, zero camera funnels, off-grid evacuation corridor.'
+    summaryNote: `${vehicle.name} (${vehicle.clearanceInches}" clearance, ${vehicle.rangeMiles} mi range — ${withinRange ? 'within single-tank range' : 'refuel/recharge staging required'}). Zero bridge bottlenecks & 0 ALPR cameras.`
   };
 
   const allAlternatives = [fastestRoute, shortestRoute, stealthRoute, ecoRoute, bugOutRoute];

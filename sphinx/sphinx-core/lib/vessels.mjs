@@ -64,12 +64,12 @@ export class AisVesselsService {
       queryMaxLon = Math.min(180, midLon + 4);
     }
 
+    let timeoutId;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      timeoutId = setTimeout(() => controller.abort(), 6000);
       const url = `https://ais.openwaters.io/v1/vessels?bbox=${queryMinLat.toFixed(4)},${queryMinLon.toFixed(4)},${queryMaxLat.toFixed(4)},${queryMaxLon.toFixed(4)}`;
       const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
 
       if (!res.ok) {
         if (this.cachedVessels) return this.cachedVessels;
@@ -114,6 +114,8 @@ export class AisVesselsService {
       console.warn('[Sphinx Vessels] Live AIS query error:', err.message);
       if (this.cachedVessels) return this.cachedVessels;
       return { type: 'FeatureCollection', features: [] };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 }

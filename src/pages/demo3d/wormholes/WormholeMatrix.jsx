@@ -99,7 +99,7 @@ const WormholeMatrix = ({ startZ = 20, endZ = -1200, visible = true }) => {
   }, [startZ, endZ]);
 
   return (
-    <mesh ref={meshRef} visible={visible}>
+    <mesh ref={meshRef} visible={visible} renderOrder={1}>
       {/* Expansive 480-unit radius tunnel creating an immersive spinning cosmic vortex behind the logos */}
       <tubeGeometry args={[path, 160, 480, 36, false]} />
       <shaderMaterial

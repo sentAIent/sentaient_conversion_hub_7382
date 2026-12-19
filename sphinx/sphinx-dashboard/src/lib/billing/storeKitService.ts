@@ -1,8 +1,8 @@
 /**
  * storeKitService.ts
  * Apple App Store Guideline 3.1.1 compliant StoreKit 2 & In-App Purchase service.
- * Supports cross-platform billing on iOS (StoreKit 2 / RevenueCat Capacitor bridge)
- * and Web fallback (Stripe / Supabase billing).
+ * Native iOS uses StoreKit 2 / RevenueCat Capacitor bridge.
+ * Web subscriptions are routed through Stripe Checkout (/api/matrix/stripe/checkout).
  */
 
 export interface ProductTier {
@@ -74,7 +74,7 @@ class StoreKitService {
   private isNativeIOS(): boolean {
     if (typeof window === 'undefined') return false;
     const win = window as any;
-    return !!(win.Capacitor && win.Capacitor.getPlatform() === 'ios');
+    return !!(win.Capacitor && win.Capacitor.getPlatform?.() === 'ios');
   }
 
   /**
@@ -82,7 +82,6 @@ class StoreKitService {
    */
   async getProducts(): Promise<ProductTier[]> {
     if (this.isNativeIOS()) {
-      // In native iOS, StoreKit 2 returns localized price strings and localized titles
       try {
         const win = window as any;
         if (win.Purchases) {
@@ -99,7 +98,7 @@ class StoreKitService {
   }
 
   /**
-   * Initiate purchase flow adhering to Guideline 3.1.1
+   * Initiate native App Store purchase flow adhering to Guideline 3.1.1
    */
   async purchaseTier(tierId: string): Promise<PurchaseResult> {
     const tier = SPHINX_TIERS.find((t) => t.id === tierId);
@@ -124,6 +123,7 @@ class StoreKitService {
             transactionId: purchaseResult.transaction?.transactionIdentifier || `sk2_${Date.now()}`
           };
         }
+        return { success: false, error: 'In-App Purchase bridge is not initialized on this iOS build.' };
       } catch (err: any) {
         if (err.userCancelled) {
           return { success: false, error: 'Purchase was cancelled by user.' };
@@ -132,11 +132,9 @@ class StoreKitService {
       }
     }
 
-    // Web Fallback: Mock / Stripe sandbox confirmation
     return {
-      success: true,
-      tierId: tier.id,
-      transactionId: `web_checkout_${Date.now()}`
+      success: false,
+      error: 'Web subscriptions must be completed through Stripe Checkout.'
     };
   }
 
@@ -149,30 +147,31 @@ class StoreKitService {
         const win = window as any;
         if (win.Purchases) {
           const customerInfo = await win.Purchases.restorePurchases();
-          const activeEntitlements = Object.keys(customerInfo.entitlements.active);
+          const activeEntitlements = Object.keys(customerInfo.entitlements?.active || {});
           const restoredTier = activeEntitlements.includes('sovereign')
             ? 'tier_sovereign'
             : activeEntitlements.includes('pro')
             ? 'tier_pro'
             : 'tier_free';
 
+          if (restoredTier === 'tier_free') {
+            return { success: false, tierId: 'tier_free', error: 'No active App Store subscriptions found for this Apple ID.' };
+          }
           return {
             success: true,
             tierId: restoredTier,
             restored: true
           };
         }
+        return { success: false, error: 'StoreKit restore is unavailable in this environment.' };
       } catch (err: any) {
         return { success: false, error: err.message || 'Restore purchases failed.' };
       }
     }
 
-    // Web mock restore
     return {
-      success: true,
-      tierId: 'tier_pro',
-      restored: true,
-      transactionId: 'web_restored'
+      success: false,
+      error: 'Web purchase restoration requires a verified Stripe checkout session or active account login.'
     };
   }
 }

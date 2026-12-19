@@ -3,9 +3,23 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic';
 import Map, { Source, Layer, Popup, Marker, NavigationControl } from 'react-map-gl/maplibre';
 import maplibregl from 'maplibre-gl';
-import { Eye, EyeOff, RefreshCw, ChevronDown, Compass, RotateCw, RotateCcw, CloudRain, Lightbulb } from 'lucide-react';
+import { Eye, EyeOff, RefreshCw, ChevronDown, Compass, RotateCw, RotateCcw, Lightbulb, Bell, Sparkles } from 'lucide-react';
+import { TacticalModulesMenu, TacticalModuleItem } from './TacticalModulesMenu';
 
-import { useSettings, LocationState, CustomPin, UserTier, TIER_CONFIG, isFeatureAllowed } from '../lib/useSettings';
+import { useSettings, LocationState, CustomPin, UserTier, TIER_CONFIG, isFeatureAllowed, isHomeLocationConfigured } from '../lib/useSettings';
+import { getSphinxApiUrl, getSphinxWsUrl, getBillingApiBaseUrl } from '../lib/apiConfig';
+import {
+  alertDispatchEngine,
+  isDefaultUnsetHomeLocation,
+  isSyntheticOrOfflineTelemetryItem,
+  NearbyPoiScanGroup,
+  resolveAlertAnchor,
+} from '../lib/alerts/alertDispatchEngine';
+import type { MayaContext, MayaHudAction } from '../lib/maya/mayaJarvisEngine';
+const AlertCommandCenterModal = dynamic(() => import('./AlertCommandCenterModal').then(m => m.AlertCommandCenterModal), { ssr: false });
+const SetupGuideModal = dynamic(() => import('./SetupGuideModal').then(m => m.SetupGuideModal), { ssr: false });
+import type { SetupGuideStep } from './SetupGuideModal';
+const MayaJarvisHud = dynamic(() => import('./MayaJarvisHud').then(m => m.MayaJarvisHud), { ssr: false });
 const TierUpgradeModal = dynamic(() => import('./TierUpgradeModal').then(m => m.TierUpgradeModal), { ssr: false });
 import SettingsPanel from './SettingsPanel';
 import { GeocodingSearch } from './GeocodingSearch';
@@ -26,7 +40,6 @@ import { WindHudWidget } from './WindHudWidget';
 import { AppleWeatherHud, AppleWeatherMetrics } from './AppleWeatherHud';
 import { generateIsobarField } from '../lib/weatherPressureEngine';
 import { generateAtmosphericRadarGeoJSON } from '../lib/atmosphericRadarEngine';
-const SphinxAIAssistant = dynamic(() => import('./SphinxAIAssistant').then(m => m.SphinxAIAssistant), { ssr: false });
 import { getCityCrimeData, CityCrimeData, CrimeIncident, NeighborhoodProfile, PRESET_METRO_NEIGHBORHOODS } from '../lib/intelligence/crimeEngine';
 import { MapAction, MapContext } from '../lib/intelligence/aiClient';
 import { DirectionsResult } from '../lib/directionsService';
@@ -234,23 +247,72 @@ interface SelectedFeature {
 }
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
+const FALLBACK_UNSET_HOME_COORDS = { lat: 39.8283, lon: -98.5795 };
 
 const BASE_MAP_STYLE = {
   version: 8 as const,
   glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-      sources: {},
-      layers: [
-        {
-          id: 'background',
-          type: 'background',
-          paint: {
-            'background-color': '#060a12'
-          }
-        }
-      ]
-    };
+  sources: {},
+  layers: [
+    {
+      id: 'background',
+      type: 'background',
+      paint: {
+        'background-color': '#060a12'
+      }
+    },
+    {
+      id: 'basemap-top-anchor',
+      type: 'background',
+      paint: {
+        'background-opacity': 0
+      }
+    }
+  ]
+};
 
 const EMPTY_GEOJSON: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+function getFeaturesFingerprint(items: any[] | null | undefined): string {
+  if (!Array.isArray(items) || items.length === 0) return 'empty';
+  const len = items.length;
+  const indices = len === 1 ? [0] : len === 2 ? [0, 1] : [0, Math.floor(len / 2), len - 1];
+  const samples = indices.map((idx) => {
+    const f = items[idx];
+    if (!f) return '';
+    const p = f.properties || f;
+    const id = f.id ?? p.id ?? p.callsign ?? p.icao24 ?? p.mmsi ?? p.title ?? p.acq_time ?? p.time ?? p.mag ?? '';
+    const coords = f.geometry?.coordinates;
+    const lon = Array.isArray(coords) ? coords[0] : (f.lon ?? f.longitude ?? p.lon ?? '');
+    const lat = Array.isArray(coords) ? coords[1] : (f.lat ?? f.latitude ?? p.lat ?? '');
+    return `${id}:${lon}:${lat}`;
+  });
+  return `${len}|${samples.join('|')}`;
+}
+
+const PLANE_ICON_SRC =
+  'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"/></svg>';
+const BOAT_ICON_SRC =
+  'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 9H9L12 2zm-8 9h16l-3 9H7l-3-9z"/></svg>';
+
+function ensureMapIcons(map: any) {
+  if (!map || typeof map.hasImage !== 'function') return;
+  const icons: Array<{ id: string; src: string }> = [
+    { id: 'plane-icon', src: PLANE_ICON_SRC },
+    { id: 'boat-icon', src: BOAT_ICON_SRC },
+  ];
+  for (const icon of icons) {
+    if (!map.hasImage(icon.id)) {
+      const img = new Image(24, 24);
+      img.onload = () => {
+        try {
+          if (!map.hasImage(icon.id)) map.addImage(icon.id, img, { sdf: true });
+        } catch {}
+      };
+      img.src = icon.src;
+    }
+  }
+}
 
 const DATA_POINTS_TOOLTIPS: Record<string, string> = {
   custom_pins: "Custom Pins: User-defined tactical map markers, POIs, and waypoints with customizable colors and categories.",
@@ -439,7 +501,7 @@ export const MISSION_PRESETS: MissionPreset[] = [
 ];
 
 const INTERACTIVE_LAYER_IDS = [
-  'custom-pin-layer', 'custom-pin-label-layer', 'cell-tower-cluster', 'spring-cluster',
+  'custom-pin-layer', 'custom-pin-label-layer', 'cell-tower-cluster', 'cell-tower-cluster-count', 'spring-cluster',
   'snowboard-resorts-cluster', 'aircraft-layer', 'cell-tower-layer', 'spring-layer',
   'disaster-layer', 'earthquake-layer', 'power-layer', 'aviation-layer', 'emergency-layer',
   'camera-layer', 'camera-fov-layer', 'historical-camera-layer', 'historical-camera-fov-layer',
@@ -521,6 +583,65 @@ function optimizeWaterAndLakeLabels(map: any) {
 export default function SphinxMap() {
   const { settings, updateSettings, loading } = useSettings();
   const [isWebGLSupported, setIsWebGLSupported] = useState(true);
+  const [mapInstanceKey, setMapInstanceKey] = useState(0);
+  const [isRecoveringWebGL, setIsRecoveringWebGL] = useState(false);
+  const [webglRecoveryFailed, setWebglRecoveryFailed] = useState(false);
+  const [basemapFallbackActive, setBasemapFallbackActive] = useState(false);
+  const [basemapReloadNonce, setBasemapReloadNonce] = useState(0);
+  const webglRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const webglHealthyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const webglRecoveryAttemptsRef = useRef(0);
+  const mapHasLoadedOnceRef = useRef(false);
+  const basemapErrorMetaRef = useRef<{ count: number; windowStart: number }>({ count: 0, windowStart: 0 });
+  const basemapFallbackRef = useRef(false);
+  basemapFallbackRef.current = basemapFallbackActive;
+  const dataFingerprintsRef = useRef<Record<string, string>>({});
+  const crimeUpdatesActiveRef = useRef(false);
+  const homeConfigRef = useRef<{ configured: boolean; anchor?: { lat: number; lon: number } | null }>({
+    configured: false,
+    anchor: null,
+  });
+  const checkoutVerifiedRef = useRef(false);
+
+  useEffect(() => {
+    setBasemapFallbackActive(false);
+    basemapErrorMetaRef.current = { count: 0, windowStart: 0 };
+  }, [settings.basemap_mode, settings.satellite_provider]);
+
+  // Verify returning Stripe Checkout sessions before granting SPHINX subscription entitlements
+  useEffect(() => {
+    if (typeof window === 'undefined' || checkoutVerifiedRef.current) return;
+    checkoutVerifiedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('checkout_status');
+    const sessionId = params.get('session_id');
+
+    if (status === 'success' && sessionId) {
+      fetch(`${getBillingApiBaseUrl()}/api/matrix/stripe/verify-session?session_id=${encodeURIComponent(sessionId)}`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (data?.verified && (data.paymentStatus === 'paid' || data.status === 'complete')) {
+            const verifiedTier: UserTier = data.sphinxTier === 'sovereign' ? 'sovereign' : 'pro';
+            updateSettings({ tier: verifiedTier });
+            tacticalSentinel.playTacticalSound('caution');
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          const cleanParams = new URLSearchParams(window.location.search);
+          cleanParams.delete('checkout_status');
+          cleanParams.delete('session_id');
+          const nextQuery = cleanParams.toString();
+          const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+          window.history.replaceState({}, '', nextUrl);
+        });
+    } else if (status === 'cancelled') {
+      params.delete('checkout_status');
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -531,9 +652,14 @@ export default function SphinxMap() {
       }
       try {
         const canvas = document.createElement('canvas');
-        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        const gl = (canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
         const mlSupported = typeof (maplibregl as any).supported === 'function' ? (maplibregl as any).supported() : true;
         setIsWebGLSupported(Boolean(gl && mlSupported));
+        try {
+          gl?.getExtension?.('WEBGL_lose_context')?.loseContext();
+        } catch {}
+        canvas.width = 0;
+        canvas.height = 0;
       } catch (e) {
         setIsWebGLSupported(false);
       }
@@ -557,8 +683,12 @@ export default function SphinxMap() {
 
   const [droneData, setDroneData] = useState<any>(null);
   const [crimeData, setCrimeData] = useState<any[]>([]);
-  const [showAIAssistant, setShowAIAssistant] = useState(false);
-  const [aiInitialQuery, setAiInitialQuery] = useState<string | undefined>(undefined);
+  const [isAlertCenterOpen, setIsAlertCenterOpen] = useState(false);
+  const [alertCenterInitialTab, setAlertCenterInitialTab] = useState<'feed' | 'channels' | 'rules' | 'server'>('feed');
+  const [isMayaHudExpanded, setIsMayaHudExpanded] = useState(false);
+  const [mayaIncomingQuery, setMayaIncomingQuery] = useState<string | null>(null);
+  const [unreadAlertCount, setUnreadAlertCount] = useState(0);
+  const [criticalAlertCount, setCriticalAlertCount] = useState(0);
   const [activeCityCrime, setActiveCityCrime] = useState<CityCrimeData | null>(null);
   const [selectedCrimeIncident, setSelectedCrimeIncident] = useState<CrimeIncident | null>(null);
   const [selectedCrimeNeighborhood, setSelectedCrimeNeighborhood] = useState<NeighborhoodProfile | null>(null);
@@ -593,10 +723,10 @@ export default function SphinxMap() {
   useEffect(() => {
     let ws: WebSocket | null = null;
     let isCancelled = false;
-    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    if (!isLocal) return;
+    const wsUrl = getSphinxWsUrl();
+    if (!wsUrl) return;
     try {
-      ws = new WebSocket('ws://localhost:3117');
+      ws = new WebSocket(wsUrl);
       ws.onmessage = (event) => {
         if (isCancelled) return;
         try {
@@ -604,7 +734,29 @@ export default function SphinxMap() {
           if (data.type === 'drone_telemetry') {
             setDroneData(data);
           } else if (data.type === 'crime_incidents') {
-            setCrimeData(data.data);
+            if (!crimeUpdatesActiveRef.current || !homeConfigRef.current.configured) return;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            const anchor = homeConfigRef.current.anchor;
+            if (!anchor || isDefaultUnsetHomeLocation(anchor)) return;
+            const rawIncidents = Array.isArray(data.data) ? data.data : [];
+            const incidents = rawIncidents.filter((inc: any) => {
+              const iLat = Number(inc?.lat ?? inc?.latitude);
+              const iLon = Number(inc?.lon ?? inc?.lng ?? inc?.longitude);
+              if (!Number.isFinite(iLat) || !Number.isFinite(iLon)) return false;
+              const dKm =
+                111.32 *
+                Math.hypot(
+                  iLat - anchor.lat,
+                  (iLon - anchor.lon) * Math.cos((anchor.lat * Math.PI) / 180)
+                );
+              return dKm <= 150;
+            });
+            if (incidents.length === 0) return;
+            const fp = getFeaturesFingerprint(incidents);
+            if (dataFingerprintsRef.current.ws_crime !== fp) {
+              dataFingerprintsRef.current.ws_crime = fp;
+              setCrimeData(incidents);
+            }
           }
         } catch(e) {}
       };
@@ -638,19 +790,16 @@ export default function SphinxMap() {
   const fetchingOverpassRef = useRef(false);
   const pendingOverpassRef = useRef(false);
   const staticDataLoadedRef = useRef(false);
+  const snowboardLoadedRef = useRef(false);
   const watchtowerBaselineLoadedRef = useRef(false);
-  const hudScrollRef = useRef<HTMLDivElement>(null);
+  const toolsTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const scrollHud = (direction: 'left' | 'right') => {
-    if (hudScrollRef.current) {
-      const scrollAmount = direction === 'left' ? -280 : 280;
-      hudScrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    }
-  };
-
-  // Initialize viewState from settings once loaded
+  // Initialize viewState from settings once loaded (only when Home Location is actually configured)
   useEffect(() => {
-    if (!loading && settings.home_location && !getSavedViewState()) {
+    const saved = getSavedViewState();
+    const savedIsPlaceholder =
+      !saved || isDefaultUnsetHomeLocation({ lat: saved.latitude, lon: saved.longitude });
+    if (!loading && settings.home_location && isHomeLocationConfigured(settings) && savedIsPlaceholder) {
       setViewState({
         longitude: settings.home_location.lon,
         latitude: settings.home_location.lat,
@@ -869,6 +1018,16 @@ export default function SphinxMap() {
   const [showTierUpgrade, setShowTierUpgrade] = useState(false);
   const [tierUpgradeTrigger, setTierUpgradeTrigger] = useState<string | null>(null);
   const [showCityCrimePanel, setShowCityCrimePanel] = useState(false);
+  crimeUpdatesActiveRef.current = Boolean(settings.layers.crime_live || settings.layers.crime_heatmap || showCityCrimePanel);
+  homeConfigRef.current = {
+    configured: isHomeLocationConfigured(settings),
+    anchor:
+      crimeFocusCoords && !isDefaultUnsetHomeLocation(crimeFocusCoords)
+        ? crimeFocusCoords
+        : isHomeLocationConfigured(settings)
+          ? settings.home_location
+          : null,
+  };
   const [showCitizenRecon, setShowCitizenRecon] = useState(false);
   const [citizenReports, setCitizenReports] = useState<CitizenReport[]>([]);
   const [meshPeersCount, setMeshPeersCount] = useState(1);
@@ -899,8 +1058,29 @@ export default function SphinxMap() {
   const [pickingRoutingPoint, setPickingRoutingPoint] = useState<'origin' | 'destination' | null>(null);
   const [pickedRoutingPoint, setPickedRoutingPoint] = useState<{ target: 'origin' | 'destination'; lat: number; lng: number; address?: string } | null>(null);
   const [showSolarPanel, setShowSolarPanel] = useState(false);
+  const [isSetupGuideOpen, setIsSetupGuideOpen] = useState(false);
+  const [setupGuideStep, setSetupGuideStep] = useState<SetupGuideStep>('home');
+  const [setupGuideReason, setSetupGuideReason] = useState<string | null>(null);
+  const pendingHomeActionRef = useRef<((loc: LocationState) => void) | null>(null);
+  const openSetupGuide = useCallback((step: SetupGuideStep = 'home', reason: string | null = null) => {
+    setSetupGuideStep(step);
+    setSetupGuideReason(reason);
+    setIsSetupGuideOpen(true);
+  }, []);
+  const requireHomeLocation = useCallback(
+    (reason: string, onReady: (loc: LocationState) => void) => {
+      if (isHomeLocationConfigured(settings)) {
+        onReady(settings.home_location);
+        return;
+      }
+      pendingHomeActionRef.current = onReady;
+      openSetupGuide('home', reason);
+    },
+    [openSetupGuide, settings]
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [isWeatherLive, setIsWeatherLive] = useState(false);
   const [isCustomPinsExpanded, setIsCustomPinsExpanded] = useState(false);
   const [currentWeatherVector, setCurrentWeatherVector] = useState<WeatherVector>({
     windSpeedKnots: 14,
@@ -1048,30 +1228,6 @@ export default function SphinxMap() {
     if (w >= 768) return 'compact';
     if (w >= 540) return 'minimal';
     return 'mobile';
-  }, [windowDimensions.width]);
-
-  const dockScale = useMemo(() => {
-    const w = windowDimensions.width;
-    let targetWidth = 1260;
-    if (w < 640) {
-      targetWidth = 580;
-    } else if (w < 768) {
-      targetWidth = 740;
-    } else if (w < 1024) {
-      targetWidth = 960;
-    } else if (w < 1280) {
-      targetWidth = 1140;
-    } else if (w < 1536) {
-      targetWidth = 1420;
-    } else {
-      targetWidth = 1280;
-    }
-
-    const availableWidth = w - 16;
-    if (availableWidth < targetWidth) {
-      return Math.max(0.52, Math.min(1, availableWidth / targetWidth));
-    }
-    return 1;
   }, [windowDimensions.width]);
 
   
@@ -1228,9 +1384,14 @@ export default function SphinxMap() {
 
   // Fetch latest RainViewer radar path
   useEffect(() => {
+    let isCancelled = false;
     fetch('https://api.rainviewer.com/public/weather-maps.json')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`RainViewer HTTP ${res.status}`);
+        return res.json();
+      })
       .then(data => {
+        if (isCancelled) return;
         if (data && data.radar && data.radar.past && data.radar.past.length > 0) {
           const latestPath = data.radar.past[data.radar.past.length - 1].path;
           const host = data.host || 'https://tilecache.rainviewer.com';
@@ -1245,15 +1406,22 @@ export default function SphinxMap() {
         }
       })
       .catch(() => {
-        const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-        if (!isLocal) return;
-        fetch('http://127.0.0.1:3117/api/osint/weather-radar')
-          .then(res => res.json())
+        if (isCancelled) return;
+        const weatherRadarUrl = getSphinxApiUrl('/api/osint/weather-radar');
+        if (!weatherRadarUrl) return;
+        fetch(weatherRadarUrl)
+          .then(res => {
+            if (!res.ok) throw new Error(`Local weather radar HTTP ${res.status}`);
+            return res.json();
+          })
           .then(d => {
-            if (d && d.tileUrl) setWeatherRadarUrl(d.tileUrl);
+            if (!isCancelled && d && d.tileUrl) setWeatherRadarUrl(d.tileUrl);
           })
           .catch(err => console.warn('[Sphinx GL] Failed to fetch weather radar metadata:', err));
       });
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   const updateBbox = useCallback(() => {
@@ -1267,20 +1435,48 @@ export default function SphinxMap() {
     setCurrentBbox([w, s, e, n]);
   }, []);
 
+  const updateArrayIfChanged = useCallback((key: string, nextItems: any[], setter: (val: any[]) => void) => {
+    const fp = getFeaturesFingerprint(nextItems);
+    if (dataFingerprintsRef.current[key] === fp) return;
+    dataFingerprintsRef.current[key] = fp;
+    setter(nextItems);
+  }, []);
+
   const loadAircraft = useCallback(async () => {
     try {
       const geojsonFeatures = await GlobalDataEngine.fetchGlobalAircraft(bboxRef.current || null);
       if (geojsonFeatures && geojsonFeatures.length > 0) {
-        setAircraftFeatures(geojsonFeatures);
+        updateArrayIfChanged('aircraft', geojsonFeatures, setAircraftFeatures);
       }
       if (geofences.length > 0) {
+        const homeAnchor = settings.home_location || { lat: viewState.latitude, lon: viewState.longitude };
         geojsonFeatures.forEach((f: any) => {
+          if (isSyntheticOrOfflineTelemetryItem(f)) return;
+          const coords = f?.geometry?.coordinates as [number, number] | undefined;
+          if (!Array.isArray(coords) || coords.length < 2) return;
           for (let i = 0; i < geofences.length; i++) {
-            if (isPointInPolygon(f.geometry.coordinates as [number, number], geofences[i])) {
-              const msg = `Aircraft ${f.properties.callsign} entered Watch Zone ${i + 1}`;
+            if (isPointInPolygon(coords, geofences[i])) {
+              const callsign = String(f.properties?.callsign || f.properties?.icao24 || 'Aircraft').trim();
+              const msg = `Aircraft ${callsign} entered Watch Zone ${i + 1}`;
               setAlerts(prev => {
                 if (prev.some(a => a.message === msg)) return prev;
                 return [...prev, { id: Math.random().toString(), message: msg, time: Date.now() }].slice(-5);
+              });
+              const dLat = ((coords[1] - homeAnchor.lat) * Math.PI) / 180;
+              const dLon = ((coords[0] - homeAnchor.lon) * Math.PI) / 180;
+              const a =
+                Math.sin(dLat / 2) ** 2 +
+                Math.cos((homeAnchor.lat * Math.PI) / 180) * Math.cos((coords[1] * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+              const distM = Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+              void alertDispatchEngine.dispatchAlert({
+                id: `geofence_zone_${i + 1}_${f.properties?.icao24 || callsign}`,
+                category: 'geofence_breach',
+                title: `Geofence Watch Zone ${i + 1} Breached: ${callsign}`,
+                description: `Live ADS-B contact ${callsign} entered your custom geofence perimeter (Zone ${i + 1}).`,
+                severity: 'high',
+                distanceMeters: Number.isFinite(distM) ? distM : 0,
+                targetCoords: { lat: coords[1], lng: coords[0] },
+                actionText: 'Inspect breach coordinates on map',
               });
               break;
             }
@@ -1290,30 +1486,31 @@ export default function SphinxMap() {
     } catch (e) {
       console.warn('[Sphinx GL] Failed to fetch aircraft data', e);
     }
-  }, [geofences]);
+  }, [geofences, updateArrayIfChanged]);
 
   const loadWatchtowerData = useCallback(async () => {
-    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const map = mapRef.current?.getMap();
-    
-    const towerEndpoint = (isLocal && bboxRef.current)
-      ? `http://127.0.0.1:3117/api/osint/celltowers?bbox=${bboxRef.current}`
-      : '/sphinx/data/cell_towers.geojson';
+    const towerApiUrl = bboxRef.current ? getSphinxApiUrl(`/api/osint/celltowers?bbox=${bboxRef.current}`) : null;
+    const towerEndpoint = towerApiUrl || '/sphinx/data/cell_towers.geojson';
 
     ResilientDataClient.fetchWithFallback<any>(
       towerEndpoint,
       '/sphinx/data/cell_towers.geojson',
-      { timeoutMs: 800 }
+      { timeoutMs: 3000 }
     ).then(data => {
       if (data?.features && Array.isArray(data.features) && data.features.length > 0) {
-        setCellTowerFeatures(data.features);
+        updateArrayIfChanged('cell_towers', data.features, setCellTowerFeatures);
       } else if (data?.celltowers?.features && Array.isArray(data.celltowers.features) && data.celltowers.features.length > 0) {
-        setCellTowerFeatures(data.celltowers.features);
+        updateArrayIfChanged('cell_towers', data.celltowers.features, setCellTowerFeatures);
       }
     }).catch(() => {
       fetch('/sphinx/data/cell_towers.geojson')
         .then(r => r.ok ? r.json() : fetch('/data/cell_towers.geojson').then(r2 => r2.ok ? r2.json() : null))
-        .then(d => { if (d?.features) setCellTowerFeatures(d.features); })
+        .then(d => {
+          if (d?.features?.length > 0) {
+            setCellTowerFeatures(prev => prev.length === 0 ? d.features : prev);
+          }
+        })
         .catch(() => {});
     });
 
@@ -1326,7 +1523,7 @@ export default function SphinxMap() {
       setIsFetchingOverpass(true);
       setOverpassError(null);
       const overpass = await ResilientDataClient.fetchWithFallback<any>(
-        `http://127.0.0.1:3117/api/osint/overpass?bbox=${bboxRef.current}`,
+        getSphinxApiUrl(`/api/osint/overpass?bbox=${bboxRef.current || ''}`) || '/sphinx/data/watchtower_baseline.json',
         '/sphinx/data/watchtower_baseline.json',
         { timeoutMs: 350 }
       );
@@ -1350,20 +1547,24 @@ export default function SphinxMap() {
       if (!watchtowerBaselineLoadedRef.current) {
         watchtowerBaselineLoadedRef.current = true;
         try {
-          const baseline = await fetch('/sphinx/data/watchtower_baseline.json').then(r => r.json());
-        if (baseline) {
-          if (baseline.celltowers?.features) setCellTowerFeatures(baseline.celltowers.features);
-          if (baseline.springs?.features) setSpringFeatures(baseline.springs.features);
-          if (baseline.power?.features) setPowerFeatures(baseline.power.features);
-          if (baseline.aviation?.features) setAviationFeatures(baseline.aviation.features);
-          if (baseline.emergency?.features) setEmergencyFeatures(baseline.emergency.features);
-          if (baseline.cameras?.features) setCameraFeatures(baseline.cameras.features);
-          if (baseline.weather_stations?.features) setWeatherStationFeatures(baseline.weather_stations.features);
-          if (baseline.data_centers?.features) setDataCenterFeatures(baseline.data_centers.features);
-          if (baseline.radars?.features) setRadarFeatures(baseline.radars.features);
-          if (baseline.public_lands?.features) setPublicLandFeatures(baseline.public_lands.features);
-          if (baseline.campsites?.features) setCampsiteFeatures(baseline.campsites.features);
-          if (baseline.trails?.features) setTrailFeatures(baseline.trails.features);
+          const rawBaseline = await fetch('/sphinx/data/watchtower_baseline.json').then(r => {
+            if (!r.ok) throw new Error(`Baseline HTTP ${r.status}`);
+            return r.json();
+          });
+        if (rawBaseline) {
+          const tag = (fc: any) => ResilientDataClient.tagOfflineBaselinePayload(fc)?.features || [];
+          if (rawBaseline.celltowers?.features) setCellTowerFeatures(prev => prev.length === 0 ? tag(rawBaseline.celltowers) : prev);
+          if (rawBaseline.springs?.features) setSpringFeatures(tag(rawBaseline.springs));
+          if (rawBaseline.power?.features) setPowerFeatures(tag(rawBaseline.power));
+          if (rawBaseline.aviation?.features) setAviationFeatures(tag(rawBaseline.aviation));
+          if (rawBaseline.emergency?.features) setEmergencyFeatures(tag(rawBaseline.emergency));
+          if (rawBaseline.cameras?.features) setCameraFeatures(tag(rawBaseline.cameras));
+          if (rawBaseline.weather_stations?.features) setWeatherStationFeatures(tag(rawBaseline.weather_stations));
+          if (rawBaseline.data_centers?.features) setDataCenterFeatures(tag(rawBaseline.data_centers));
+          if (rawBaseline.radars?.features) setRadarFeatures(tag(rawBaseline.radars));
+          if (rawBaseline.public_lands?.features) setPublicLandFeatures(tag(rawBaseline.public_lands));
+          if (rawBaseline.campsites?.features) setCampsiteFeatures(tag(rawBaseline.campsites));
+          if (rawBaseline.trails?.features) setTrailFeatures(tag(rawBaseline.trails));
         }
       } catch (err) {}
       }
@@ -1372,56 +1573,70 @@ export default function SphinxMap() {
       setIsFetchingOverpass(false);
       pendingOverpassRef.current = false;
     }
-  }, []);
+  }, [updateArrayIfChanged]);
 
   const loadHighPriorityData = useCallback(async (forceWildfires = false) => {
     try {
       loadAircraft();
       ResilientDataClient.fetchWithFallback<any>(
-        `http://127.0.0.1:3117/api/osint/wildfires${forceWildfires ? '?refresh=1' : ''}`,
+        getSphinxApiUrl(`/api/osint/wildfires${forceWildfires ? '?refresh=1' : ''}`) || '/sphinx/data/wildfires.geojson',
         '/sphinx/data/wildfires.geojson',
         { timeoutMs: 350 }
-      ).then(d => { if (d?.features) setWildfireFeatures(d.features); }).catch(() => {});
+      ).then(d => {
+        if (d?.features) updateArrayIfChanged('wildfires', d.features, setWildfireFeatures);
+      }).catch(() => {});
 
       ResilientDataClient.fetchWithFallback<any>(
-        `http://127.0.0.1:3117/api/osint/lightning?bbox=${bboxRef.current || ''}`,
+        getSphinxApiUrl(`/api/osint/lightning?bbox=${bboxRef.current || ''}`) || '/sphinx/data/lightning.geojson',
         '/sphinx/data/lightning.geojson',
         { timeoutMs: 350 }
-      ).then(d => { if (d?.features) setLightningFeatures(d.features); }).catch(() => {});
+      ).then(d => {
+        if (d?.features) updateArrayIfChanged('lightning', d.features, setLightningFeatures);
+      }).catch(() => {});
 
       ResilientDataClient.fetchWithFallback<any>(
-        `http://127.0.0.1:3117/api/osint/road-closures?bbox=${bboxRef.current || ''}`,
+        getSphinxApiUrl(`/api/osint/road-closures?bbox=${bboxRef.current || ''}`) || '/sphinx/data/road_closures.geojson',
         '/sphinx/data/road_closures.geojson',
         { timeoutMs: 350 }
-      ).then(d => { if (d) setRoadClosuresData(d); }).catch(() => {});
+      ).then(d => {
+        if (d) {
+          const fp = getFeaturesFingerprint(d.features);
+          if (dataFingerprintsRef.current.roadClosures !== fp) {
+            dataFingerprintsRef.current.roadClosures = fp;
+            setRoadClosuresData(d);
+          }
+        }
+      }).catch(() => {});
     } catch (e) {
       console.warn('[Sphinx GL] Failed to load high-priority data', e);
     }
-  }, [loadAircraft]);
+  }, [loadAircraft, updateArrayIfChanged]);
 
   const loadMediumPriorityData = useCallback(async () => {
     try {
       GlobalDataEngine.fetchGlobalVessels(bboxRef.current)
-        .then(f => setVesselFeatures(f))
+        .then(f => updateArrayIfChanged('vessels', f, setVesselFeatures))
         .catch(() => {});
 
       GlobalDataEngine.fetchGlobalDisasters(timeframe)
-        .then(f => setDisasterFeatures(f))
+        .then(f => updateArrayIfChanged('disasters', f, setDisasterFeatures))
         .catch(() => {});
 
       GlobalDataEngine.fetchGlobalEarthquakes(timeframe)
-        .then(f => setEarthquakeFeatures(f))
+        .then(f => updateArrayIfChanged('earthquakes', f, setEarthquakeFeatures))
         .catch(() => {});
 
       ResilientDataClient.fetchWithFallback<any>(
-        `http://127.0.0.1:3117/api/osint/obscura`,
+        getSphinxApiUrl('/api/osint/obscura') || '/sphinx/data/atlas_obscura.json',
         '/sphinx/data/atlas_obscura.json',
         { timeoutMs: 350 }
-      ).then(d => { if (d?.features) setObscuraFeatures(d.features); }).catch(() => {});
+      ).then(d => {
+        if (d?.features) updateArrayIfChanged('obscura', d.features, setObscuraFeatures);
+      }).catch(() => {});
     } catch (e) {
       console.warn('[Sphinx GL] Failed to load medium-priority data', e);
     }
-  }, [timeframe]);
+  }, [timeframe, updateArrayIfChanged]);
 
   const loadLowPriorityData = useCallback(async () => {
     try {
@@ -1429,42 +1644,27 @@ export default function SphinxMap() {
         staticDataLoadedRef.current = true;
         fetch('/sphinx/data/submarine_cables.geojson')
           .then(r => r.ok ? r.json() : fetch('/data/submarine_cables.geojson').then(r2 => r2.ok ? r2.json() : null))
-          .then(d => { if (d && d.features) setCableFeatures(d.features); })
+          .then(d => { if (d && d.features) setCableFeatures(ResilientDataClient.tagOfflineBaselinePayload(d).features); })
           .catch(() => {});
 
         fetch('/sphinx/data/landing_points.geojson')
           .then(r => r.ok ? r.json() : fetch('/data/landing_points.geojson').then(r2 => r2.ok ? r2.json() : null))
-          .then(d => { if (d && d.features) setLandingPointFeatures(d.features); })
+          .then(d => { if (d && d.features) setLandingPointFeatures(ResilientDataClient.tagOfflineBaselinePayload(d).features); })
           .catch(() => {});
 
         fetch('/sphinx/data/cell_towers.geojson')
           .then(r => r.ok ? r.json() : fetch('/data/cell_towers.geojson').then(r2 => r2.ok ? r2.json() : null))
-          .then(d => { if (d && d.features && d.features.length > 0) setCellTowerFeatures(d.features); })
+          .then(d => { if (d && d.features && d.features.length > 0) setCellTowerFeatures(prev => prev.length === 0 ? ResilientDataClient.tagOfflineBaselinePayload(d).features : prev); })
           .catch(() => {});
 
-        setTimeout(() => {
-          fetch('/sphinx/data/snowboard_resorts_global.geojson')
-            .then(r => r.ok ? r.json() : fetch('/data/snowboard_resorts_global.geojson').then(r2 => r2.ok ? r2.json() : null))
-            .then(d => { if (d && d.features) setGlobalSnowboardResorts(d); })
-            .catch(() => {});
-        }, 2500);
+        // Ski/snowboard resorts & pistes lazy-loaded when snowboard_trails is enabled
 
         fetch('/sphinx/data/data_centers_global.geojson')
           .then(r => r.ok ? r.json() : fetch('/data/data_centers_global.geojson').then(r2 => r2.ok ? r2.json() : null))
-          .then(d => { if (d && d.features) setDataCenterFeatures(prev => prev.length <= 300 ? d.features : prev); })
+          .then(d => { if (d && d.features) setDataCenterFeatures(prev => prev.length <= 300 ? ResilientDataClient.tagOfflineBaselinePayload(d).features : prev); })
           .catch(() => {});
 
-        setTimeout(() => {
-          fetch('/sphinx/data/resorts/mt_baldy_pistes_lifts.geojson')
-            .then(r => r.ok ? r.json() : fetch('/data/resorts/mt_baldy_pistes_lifts.geojson').then(r2 => r2.ok ? r2.json() : fetch('/sphinx/data/resorts/bundled_pistes_lifts.geojson').then(r3 => r3.ok ? r3.json() : null)))
-            .then(d => {
-              if (d && d.features) {
-                ResortPisteEngine.init(d);
-                setResortPistesLiftsData(ResortPisteEngine.getGeoJSON());
-              }
-            })
-            .catch(() => {});
-        }, 3000);
+        // Mt Baldy pistes & lifts lazy-loaded when snowboard_trails is enabled
       }
 
       GlobalDataEngine.fetchGlobalPublicLands(bboxRef.current)
@@ -1482,6 +1682,9 @@ export default function SphinxMap() {
   }, [loadWatchtowerData]);
 
   const updateCityCrimeForLocation = useCallback(async (lat: number, lon: number, preferredCityName?: string, force = false) => {
+    if (isDefaultUnsetHomeLocation({ lat, lon })) {
+      return;
+    }
     const last = lastCrimeLocationRef.current;
     if (!force && last) {
       const distSq = (lat - last.lat) ** 2 + (lon - last.lon) ** 2;
@@ -1533,9 +1736,9 @@ export default function SphinxMap() {
     try {
       let data: any = null;
       try {
-        const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-        if (isLocal) {
-          const coreRes = await fetch(`http://127.0.0.1:3117/api/osint/weather-forecast?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
+        const coreWeatherUrl = getSphinxApiUrl(`/api/osint/weather-forecast?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
+        if (coreWeatherUrl) {
+          const coreRes = await fetch(coreWeatherUrl);
           if (coreRes.ok) data = await coreRes.json();
         }
       } catch (e) {}
@@ -1598,8 +1801,11 @@ export default function SphinxMap() {
           latitude: lat,
           longitude: lon
         });
+        setIsWeatherLive(true);
       }
-      updateCityCrimeForLocation(lat, lon, areaName.split(',')[0].trim());
+      if (crimeUpdatesActiveRef.current && !isDefaultUnsetHomeLocation({ lat, lon })) {
+        updateCityCrimeForLocation(lat, lon, areaName.split(',')[0].trim());
+      }
     } catch (err) {
       console.warn('[Sphinx GL] Weather update error:', err);
     }
@@ -1677,6 +1883,631 @@ export default function SphinxMap() {
     }
   }, [settings, updateSettings]);
 
+  // Sync unread/critical alert counters, SW notification deep-links, and URL alert params
+  useEffect(() => {
+    const syncAlerts = () => {
+      const hist = alertDispatchEngine.getHistory();
+      setUnreadAlertCount(hist.filter(h => !h.acknowledged).length);
+      setCriticalAlertCount(hist.filter(h => !h.acknowledged && h.severity === 'critical').length);
+    };
+    syncAlerts();
+    const unsubStore = alertDispatchEngine.subscribe(syncAlerts);
+    const unsubJump = alertDispatchEngine.subscribeAlertJump((coords) => {
+      if (isDefaultUnsetHomeLocation({ lat: coords.lat, lon: coords.lng })) {
+        requireHomeLocation(
+          'Please enter your Home Location first so SPHINX can navigate to your real area instead of the center of the US.',
+          (loc) => handleJumpTo({ lat: loc.lat, lon: loc.lon, zoom: 12 })
+        );
+        return;
+      }
+      handleJumpTo({ lat: coords.lat, lon: coords.lng, zoom: 14 });
+    });
+
+    let swMsgHandler: ((ev: MessageEvent) => void) | null = null;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const aLat = Number(params.get('alert_lat'));
+      const aLon = Number(params.get('alert_lon'));
+      if (Number.isFinite(aLat) && Number.isFinite(aLon) && params.has('alert_lat') && params.has('alert_lon')) {
+        if (!isDefaultUnsetHomeLocation({ lat: aLat, lon: aLon })) {
+          setTimeout(() => handleJumpTo({ lat: aLat, lon: aLon, zoom: 14 }), 400);
+        }
+        params.delete('alert_lat');
+        params.delete('alert_lon');
+        const qStr = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qStr ? `?${qStr}` : ''}${window.location.hash}`);
+      }
+
+      if ('serviceWorker' in navigator) {
+        swMsgHandler = (ev: MessageEvent) => {
+          if (ev.data?.type === 'SPHINX_ALERT_FOCUS' && ev.data?.coords) {
+            const c = ev.data.coords;
+            if (typeof c.lat === 'number' && typeof c.lng === 'number' && !isDefaultUnsetHomeLocation({ lat: c.lat, lon: c.lng })) {
+              handleJumpTo({ lat: c.lat, lon: c.lng, zoom: 14 });
+            }
+          }
+        };
+        navigator.serviceWorker.addEventListener('message', swMsgHandler);
+      }
+    }
+
+    return () => {
+      unsubStore();
+      unsubJump();
+      if (swMsgHandler && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', swMsgHandler);
+      }
+    };
+  }, []);
+
+  const reminderTickContextRef = useRef({
+    homeLocation: settings.home_location || { lat: 39.8283, lon: -98.5795 },
+    homeLocationName: settings.home_location_name || '',
+    homeLocationConfigured: isHomeLocationConfigured(settings),
+    viewportCenter: { lat: viewState.latitude, lon: viewState.longitude },
+    cloudCoverPct: appleWeatherMetrics.cloudCoverPct,
+    liveUvIndex: appleWeatherMetrics.uvIndex,
+  });
+  reminderTickContextRef.current = {
+    homeLocation: settings.home_location || { lat: 39.8283, lon: -98.5795 },
+    homeLocationName: settings.home_location_name || '',
+    homeLocationConfigured: isHomeLocationConfigured(settings),
+    viewportCenter: { lat: viewState.latitude, lon: viewState.longitude },
+    cloudCoverPct: appleWeatherMetrics.cloudCoverPct,
+    liveUvIndex: appleWeatherMetrics.uvIndex,
+  };
+
+  // 60-second Optimal Sun Window & Universal Recurring Reminder scheduler + periodic Weather/Space/NWS/Crime polling
+  useEffect(() => {
+    const runEnvEvaluators = () => {
+      const c = reminderTickContextRef.current;
+      const prefsNow = alertDispatchEngine.getPreferences();
+      const effectiveAnchor = resolveAlertAnchor(
+        prefsNow.referenceMode,
+        c.homeLocation,
+        c.viewportCenter,
+        c.homeLocationConfigured
+      );
+      if (c.homeLocationConfigured && !isDefaultUnsetHomeLocation(effectiveAnchor)) {
+        alertDispatchEngine.evaluateLiveNwsAlerts(effectiveAnchor.lat, effectiveAnchor.lon).catch(() => {});
+        alertDispatchEngine
+          .evaluateLiveWeatherUpdates(
+            effectiveAnchor.lat,
+            effectiveAnchor.lon,
+            c.homeLocationName || undefined
+          )
+          .catch(() => {});
+        alertDispatchEngine.evaluateLiveSpaceWeather(effectiveAnchor.lat, effectiveAnchor.lon).catch(() => {});
+      }
+    };
+
+    const initialTimer = setTimeout(() => {
+      alertDispatchEngine.tickRecurringReminders(reminderTickContextRef.current);
+      const c = reminderTickContextRef.current;
+      const effectiveAnchor = resolveAlertAnchor(
+        alertDispatchEngine.getPreferences().referenceMode,
+        c.homeLocation,
+        c.viewportCenter,
+        c.homeLocationConfigured
+      );
+      alertDispatchEngine.setHomeLocationContext(effectiveAnchor);
+      if (c.homeLocationConfigured && !isDefaultUnsetHomeLocation(effectiveAnchor)) {
+        alertDispatchEngine.scheduleNativeSunWindowReminders(effectiveAnchor.lat, effectiveAnchor.lon, c.cloudCoverPct);
+      }
+      runEnvEvaluators();
+      if (alertDispatchEngine.getCloudSyncState().cloudSyncEnabled) {
+        alertDispatchEngine.pullCloudSync().catch(() => {});
+      }
+      if (
+        typeof window !== 'undefined' &&
+        !isHomeLocationConfigured(settings) &&
+        !window.localStorage.getItem('sphinx_setup_guide_welcomed_v1')
+      ) {
+        window.localStorage.setItem('sphinx_setup_guide_welcomed_v1', '1');
+        openSetupGuide(
+          'home',
+          'Welcome to SPHINX! Follow this quick guide to set your Home Location, Sun Window profile, and alerts in under 60 seconds.'
+        );
+      }
+    }, 1500);
+    const interval = setInterval(() => {
+      alertDispatchEngine.tickRecurringReminders(reminderTickContextRef.current);
+    }, 60_000);
+    const envInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      runEnvEvaluators();
+    }, 10 * 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+      clearInterval(envInterval);
+    };
+  }, []);
+
+  // Poll live municipal OpenData crime for Home Location when crime_hotspot alert is armed
+  useEffect(() => {
+    const homeConfigured = isHomeLocationConfigured(settings);
+    if (!homeConfigured || !settings.home_location || isDefaultUnsetHomeLocation(settings.home_location)) return;
+    const pollHomeCrime = () => {
+      const crimeRule = alertDispatchEngine.getPreferences().rules.crime_hotspot;
+      if (!crimeRule?.enabled) return;
+      updateCityCrimeForLocation(
+        settings.home_location.lat,
+        settings.home_location.lon,
+        settings.home_location_name ? settings.home_location_name.split(',')[0].trim() : undefined,
+        true
+      );
+    };
+    const t = setTimeout(pollHomeCrime, 4500);
+    const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pollHomeCrime();
+    }, 15 * 60_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(iv);
+    };
+  }, [settings.home_location?.lat, settings.home_location?.lon, settings.home_location_configured, settings.home_location_name, updateCityCrimeForLocation]);
+
+  useEffect(() => {
+    const homeConfigured = isHomeLocationConfigured(settings);
+    const effectiveAnchor = resolveAlertAnchor(
+      alertDispatchEngine.getPreferences().referenceMode,
+      settings.home_location,
+      { lat: viewState.latitude, lon: viewState.longitude },
+      homeConfigured
+    );
+    alertDispatchEngine.setHomeLocationContext(effectiveAnchor);
+    if (homeConfigured && !isDefaultUnsetHomeLocation(effectiveAnchor)) {
+      alertDispatchEngine.scheduleNativeSunWindowReminders(
+        effectiveAnchor.lat,
+        effectiveAnchor.lon,
+        appleWeatherMetrics.cloudCoverPct
+      );
+    }
+  }, [settings.home_location, settings.home_location_configured, viewState.latitude, viewState.longitude, appleWeatherMetrics.cloudCoverPct]);
+
+  // Lazy-load 3 MB global ski/snowboard resorts & pistes only when layer is toggled on
+  useEffect(() => {
+    if (!settings.layers.snowboard_trails || snowboardLoadedRef.current) return;
+    snowboardLoadedRef.current = true;
+    fetch('/sphinx/data/snowboard_resorts_global.geojson')
+      .then(r => r.ok ? r.json() : fetch('/data/snowboard_resorts_global.geojson').then(r2 => r2.ok ? r2.json() : null))
+      .then(d => { if (d && d.features) setGlobalSnowboardResorts(d); })
+      .catch(() => {});
+    fetch('/sphinx/data/resorts/mt_baldy_pistes_lifts.geojson')
+      .then(r => r.ok ? r.json() : fetch('/data/resorts/mt_baldy_pistes_lifts.geojson').then(r2 => r2.ok ? r2.json() : fetch('/sphinx/data/resorts/bundled_pistes_lifts.geojson').then(r3 => r3.ok ? r3.json() : null)))
+      .then(d => {
+        if (d && d.features) {
+          ResortPisteEngine.init(d);
+          setResortPistesLiftsData(ResortPisteEngine.getGeoJSON());
+        }
+      })
+      .catch(() => {});
+  }, [settings.layers.snowboard_trails]);
+
+  // Debounced live telemetry scanner for multi-channel threat alerting across all tracked datasets
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      alertDispatchEngine.evaluateLiveTelemetry({
+        wildfireFeatures,
+        earthquakeFeatures,
+        disasterFeatures,
+        aircraftFeatures,
+        droneData,
+        lightningFeatures,
+        crimeData,
+        cameraFeatures,
+        vesselFeatures,
+        roadClosuresData,
+        toxicSiteFeatures,
+        cellTowerFeatures,
+        powerFeatures,
+        dataCenterFeatures,
+        cableFeatures,
+        landingPointFeatures,
+        radarFeatures,
+        aviationFeatures,
+        emergencyFeatures,
+        springFeatures,
+        publicLandFeatures,
+        campsiteFeatures,
+        trailFeatures,
+        obscuraFeatures,
+        communityReports,
+        citizenReports,
+        weather: {
+          ...currentWeatherVector,
+          cloudCoverPct: appleWeatherMetrics.cloudCoverPct,
+          uvIndex: appleWeatherMetrics.uvIndex,
+          visibilityMeters: appleWeatherMetrics.visibilityMeters,
+          precipitationMm: appleWeatherMetrics.precipitationMm,
+          conditionText: appleWeatherMetrics.conditionText,
+          isLive: isWeatherLive,
+        },
+        homeLocation: settings.home_location || { lat: 39.8283, lon: -98.5795 },
+        homeLocationConfigured: isHomeLocationConfigured(settings),
+        viewportCenter: { lat: viewState.latitude, lon: viewState.longitude },
+      });
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [
+    wildfireFeatures,
+    earthquakeFeatures,
+    disasterFeatures,
+    aircraftFeatures,
+    droneData,
+    lightningFeatures,
+    crimeData,
+    cameraFeatures,
+    vesselFeatures,
+    roadClosuresData,
+    toxicSiteFeatures,
+    cellTowerFeatures,
+    powerFeatures,
+    dataCenterFeatures,
+    cableFeatures,
+    landingPointFeatures,
+    radarFeatures,
+    aviationFeatures,
+    emergencyFeatures,
+    springFeatures,
+    publicLandFeatures,
+    campsiteFeatures,
+    trailFeatures,
+    obscuraFeatures,
+    communityReports,
+    citizenReports,
+    currentWeatherVector,
+    appleWeatherMetrics,
+    isWeatherLive,
+    settings.home_location,
+    viewState.latitude,
+    viewState.longitude,
+  ]);
+
+  const inspectAlertWithConfiguredHome = useCallback(
+    (
+      record: {
+        category?: string;
+        type?: string;
+        title?: string;
+        description?: string;
+        severity?: string;
+        targetCoords?: { lat: number; lng: number };
+        distanceMeters?: number;
+        actionText?: string;
+      },
+      explicitHome?: { lat: number; lon: number; zoom?: number }
+    ) => {
+      const cat = record.category || record.type || '';
+      const isSolarAlert =
+        cat === 'optimal_sun_window' ||
+        cat === 'circadian_sunrise_sunset' ||
+        cat === 'uv_radiation' ||
+        cat === 'uv_burn_risk';
+      const isWeatherAlert = cat === 'severe_weather';
+      const coordsAreKansasPlaceholder = isDefaultUnsetHomeLocation(record.targetCoords);
+      const targetCoords =
+        coordsAreKansasPlaceholder && explicitHome
+          ? { lat: explicitHome.lat, lng: explicitHome.lon }
+          : record.targetCoords;
+
+      if (isSolarAlert) {
+        setShowSolarPanel(true);
+        if (targetCoords && !isDefaultUnsetHomeLocation(targetCoords)) {
+          handleJumpTo({
+            lat: targetCoords.lat,
+            lon: targetCoords.lng,
+            zoom: Math.max(viewState.zoom || 9, 10),
+          });
+        }
+        return;
+      }
+
+      if (isWeatherAlert && (record.distanceMeters ?? 0) === 0) {
+        if (!settings.layers.weather_apple_hud) {
+          updateSettings({
+            layers: { ...settings.layers, weather_apple_hud: true },
+          });
+        }
+        if (targetCoords && !isDefaultUnsetHomeLocation(targetCoords)) {
+          handleJumpTo({
+            lat: targetCoords.lat,
+            lon: targetCoords.lng,
+            zoom: Math.max(viewState.zoom || 9, 10),
+          });
+        }
+        return;
+      }
+
+      if (targetCoords && !isDefaultUnsetHomeLocation(targetCoords)) {
+        handleJumpTo({
+          lat: targetCoords.lat,
+          lon: targetCoords.lng,
+          zoom: 13,
+        });
+        setSelectedFeature({
+          properties: {
+            name: record.title || 'Tactical Alert',
+            category: cat.replace(/_/g, ' ').toUpperCase(),
+            severity: (record.severity || 'medium').toUpperCase(),
+            description: record.description || '',
+            actionText: record.actionText || '',
+          },
+          layerId: 'sentinel-alert-feature',
+          longitude: targetCoords.lng,
+          latitude: targetCoords.lat,
+        });
+      }
+    },
+    [handleJumpTo, settings.layers, updateSettings, viewState.zoom]
+  );
+
+  const handleInspectAlert = useCallback(
+    (record: {
+      category?: string;
+      type?: string;
+      title?: string;
+      description?: string;
+      severity?: string;
+      targetCoords?: { lat: number; lng: number };
+      distanceMeters?: number;
+      actionText?: string;
+    }) => {
+      const cat = record.category || record.type || '';
+      const isSolarAlert =
+        cat === 'optimal_sun_window' ||
+        cat === 'circadian_sunrise_sunset' ||
+        cat === 'uv_radiation' ||
+        cat === 'uv_burn_risk';
+      const isWeatherAlert = cat === 'severe_weather';
+      const coordsAreKansasPlaceholder = isDefaultUnsetHomeLocation(record.targetCoords);
+      const homeConfigured = isHomeLocationConfigured(settings);
+
+      if (!homeConfigured && (isSolarAlert || isWeatherAlert || !record.targetCoords || coordsAreKansasPlaceholder)) {
+        setIsAlertCenterOpen(false);
+        requireHomeLocation(
+          'Please enter your Home Location first so SPHINX can show accurate local Sun Windows, weather, and alerts for your real location instead of the center of the US.',
+          (loc) => inspectAlertWithConfiguredHome(record, loc)
+        );
+        return;
+      }
+
+      inspectAlertWithConfiguredHome(record);
+    },
+    [inspectAlertWithConfiguredHome, requireHomeLocation, settings]
+  );
+
+  const openCrimeView = useCallback(
+    (opts?: { enableLayer?: boolean; enableHeatmap?: boolean; openPanel?: boolean }) => {
+      const shouldEnableLayer = opts?.enableLayer ?? true;
+      const shouldEnableHeatmap = opts?.enableHeatmap ?? false;
+      const shouldOpenPanel = opts?.openPanel ?? true;
+
+      requireHomeLocation(
+        'Please set your Home Location first so SPHINX loads local crime and neighborhood safety intelligence for your actual area instead of the center of the US.',
+        (homeLoc) => {
+          const nextLayers = { ...settings.layers };
+          if (shouldEnableLayer) nextLayers.crime_live = true;
+          if (shouldEnableHeatmap) nextLayers.crime_heatmap = true;
+          if (nextLayers.crime_live !== settings.layers.crime_live || nextLayers.crime_heatmap !== settings.layers.crime_heatmap) {
+            updateSettings({ layers: nextLayers });
+          }
+
+          if (shouldOpenPanel) {
+            setShowCityCrimePanel(true);
+          }
+
+          const viewportIsPlaceholder = isDefaultUnsetHomeLocation({
+            lat: viewState.latitude,
+            lon: viewState.longitude,
+          });
+          const useViewport = !viewportIsPlaceholder && (viewState.zoom || 0) >= 7;
+          const targetLat = useViewport ? viewState.latitude : homeLoc.lat;
+          const targetLon = useViewport ? viewState.longitude : homeLoc.lon;
+          const targetName = useViewport ? undefined : settings.home_location_name;
+
+          if (!useViewport) {
+            handleJumpTo({
+              lat: targetLat,
+              lon: targetLon,
+              zoom: Math.max(homeLoc.zoom || 11, 11),
+            });
+          }
+          updateCityCrimeForLocation(targetLat, targetLon, targetName, true);
+        }
+      );
+    },
+    [
+      handleJumpTo,
+      requireHomeLocation,
+      settings.home_location_name,
+      settings.layers,
+      updateCityCrimeForLocation,
+      updateSettings,
+      viewState.latitude,
+      viewState.longitude,
+      viewState.zoom,
+    ]
+  );
+
+  const applyActivatedHomeLocation = useCallback(
+    (loc: LocationState, label?: string) => {
+      handleJumpTo({ lat: loc.lat, lon: loc.lon, zoom: loc.zoom || 11 });
+      alertDispatchEngine.setHomeLocationContext(loc);
+      alertDispatchEngine.purgePlaceholderAlerts(loc);
+      alertDispatchEngine.evaluateLiveNwsAlerts(loc.lat, loc.lon).catch(() => {});
+      setIsWeatherLive(false);
+      if (
+        isDefaultUnsetHomeLocation(crimeFocusCoords) ||
+        (activeCityCrime &&
+          isDefaultUnsetHomeLocation({
+            lat: activeCityCrime.centerLat,
+            lon: activeCityCrime.centerLon,
+          }))
+      ) {
+        setActiveCityCrime(null);
+        setCrimeData([]);
+        setCrimeFocusCoords(null);
+        lastCrimeLocationRef.current = null;
+      } else if (
+        showCityCrimePanel ||
+        settings.layers.crime_live ||
+        settings.layers.crime_heatmap
+      ) {
+        updateCityCrimeForLocation(loc.lat, loc.lon, label, true);
+      }
+      updateWeatherVector(loc.lat, loc.lon);
+    },
+    [
+      activeCityCrime,
+      crimeFocusCoords,
+      handleJumpTo,
+      settings.layers.crime_heatmap,
+      settings.layers.crime_live,
+      showCityCrimePanel,
+      updateCityCrimeForLocation,
+      updateWeatherVector,
+    ]
+  );
+
+  const handleHomeSavedFromGuide = useCallback(
+    (loc: LocationState, label?: string) => {
+      applyActivatedHomeLocation(loc, label);
+
+      if (pendingHomeActionRef.current) {
+        const pending = pendingHomeActionRef.current;
+        pendingHomeActionRef.current = null;
+        setIsSetupGuideOpen(false);
+        setSetupGuideReason(null);
+        pending(loc);
+      }
+    },
+    [applyActivatedHomeLocation]
+  );
+
+  const handleMayaAction = useCallback((action: MayaHudAction) => {
+    if (action.type === 'FLY_TO' && action.payload) {
+      handleJumpTo({ lat: action.payload.lat, lon: action.payload.lon, zoom: action.payload.zoom || 13 });
+      if (typeof action.payload.pitch === 'number' && mapRef.current) {
+        mapRef.current.easeTo({ pitch: action.payload.pitch, duration: 1000 });
+      }
+    } else if (action.type === 'GO_HOME') {
+      if (!isHomeLocationConfigured(settings)) {
+        openSetupGuide('home', 'Set your Home Location first so Maya knows where Home is.');
+        return;
+      }
+      const home = settings.home_location || { lat: 39.8283, lon: -98.5795, zoom: 4.2 };
+      handleJumpTo(home);
+    } else if (action.type === 'CAMERA_CONTROL' && action.payload && mapRef.current) {
+      const m = mapRef.current.getMap?.() || mapRef.current;
+      const nextZoom =
+        typeof action.payload.zoomDelta === 'number'
+          ? Math.max(2, Math.min(19, (m.getZoom?.() ?? viewState.zoom) + action.payload.zoomDelta))
+          : undefined;
+      m.easeTo?.({
+        ...(nextZoom !== undefined ? { zoom: nextZoom } : {}),
+        ...(typeof action.payload.pitch === 'number' ? { pitch: action.payload.pitch } : {}),
+        ...(typeof action.payload.bearing === 'number' ? { bearing: action.payload.bearing } : {}),
+        duration: 800,
+      });
+    } else if (action.type === 'SET_BASEMAP' && action.payload) {
+      const mode = action.payload.mode;
+      updateSettings({
+        basemap_mode: mode,
+        layers: { ...settings.layers, satellite: mode === 'satellite' },
+      });
+    } else if (action.type === 'TOGGLE_LAYER' && action.payload?.layers) {
+      const incoming = action.payload.layers as Record<string, boolean | undefined>;
+      if ((incoming.crime_live || incoming.crime_heatmap) && !isHomeLocationConfigured(settings)) {
+        openCrimeView({
+          enableLayer: Boolean(incoming.crime_live),
+          enableHeatmap: Boolean(incoming.crime_heatmap),
+          openPanel: false,
+        });
+        return;
+      }
+      updateSettings({
+        layers: { ...settings.layers, ...action.payload.layers },
+      });
+    } else if (action.type === 'APPLY_PRESET' && action.payload?.presetId) {
+      const preset = MISSION_PRESETS.find((p) => p.id === action.payload.presetId);
+      if (preset) applyMissionPreset(preset);
+    } else if (action.type === 'TEST_ALERT') {
+      alertDispatchEngine.dispatchAlert(
+        {
+          id: `maya_drill_${Date.now()}`,
+          category: 'system_tactical',
+          title: 'Maya Multi-Channel Alert Drill',
+          description: 'Voice-initiated verification across desktop, mobile push, email, SMS, and webhook relays.',
+          severity: 'high',
+          distanceMeters: 2500,
+          targetCoords: { lat: viewState.latitude, lng: viewState.longitude },
+        },
+        { forceTest: true, bypassCooldown: true }
+      );
+    } else if (action.type === 'ACKNOWLEDGE_ALERTS') {
+      alertDispatchEngine.acknowledgeAll();
+    } else if (action.type === 'OPEN_MODULE' && action.payload?.module) {
+      switch (action.payload.module) {
+        case 'alerts':
+          setIsAlertCenterOpen(true);
+          break;
+        case 'directions':
+          requireHomeLocation(
+            'Set your Home Location first so Bug-Out & Directions routes start from your real location.',
+            () => setShowDirections(true)
+          );
+          break;
+        case 'weather':
+          requireHomeLocation(
+            'Set your Home Location first for accurate local Multi-Horizon weather forecasts.',
+            () => setShowWeatherWind(true)
+          );
+          break;
+        case 'crime':
+          openCrimeView({ enableLayer: true, openPanel: true });
+          break;
+        case 'cbrn':
+          setIsCbrnModalOpen(true);
+          break;
+        case 'space_weather':
+          setIsSpaceWeatherOpen(true);
+          break;
+        case 'cyberchef':
+          setIsCyberChefOpen(true);
+          break;
+        case 'blacks_law':
+          setIsBlacksLawOpen(true);
+          break;
+        case 'constitution':
+          setIsConstitutionalModalOpen(true);
+          break;
+        case 'flora':
+          setIsFloraModalOpen(true);
+          break;
+        case 'outages':
+          setIsOutageSentinelOpen(true);
+          break;
+        case 'geofence':
+          setIsGeofenceSentinelOpen(true);
+          break;
+        case 'settings':
+          setIsSettingsOpen(true);
+          break;
+        case 'ai_analyst':
+          setIsMayaHudExpanded(true);
+          break;
+        case 'tier_upgrade':
+          setShowTierUpgrade(true);
+          break;
+      }
+    } else {
+      handleExecuteMapAction(action as any);
+    }
+  }, [settings, updateSettings, viewState.zoom, viewState.latitude, viewState.longitude, handleExecuteMapAction]);
+
   const loadersRef = useRef({ loadHighPriorityData, loadMediumPriorityData, loadLowPriorityData, updateWeatherVector, updateBbox });
   loadersRef.current = { loadHighPriorityData, loadMediumPriorityData, loadLowPriorityData, updateWeatherVector, updateBbox };
 
@@ -1694,18 +2525,21 @@ export default function SphinxMap() {
     loadersRef.current.updateWeatherVector(viewState.latitude, viewState.longitude);
 
     if (timeframe === 'live') {
-      // Tier 1: High Sensitivity (Wildfires, Aircraft, Lightning) - 30s
+      // Tier 1: High Sensitivity (Wildfires, Aircraft, Lightning) - 30s (paused while tab hidden)
       highInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         loadersRef.current.loadHighPriorityData();
       }, 30000);
 
-      // Tier 2: Medium Sensitivity (Vessels, Earthquakes, Disasters) - 90s
+      // Tier 2: Medium Sensitivity (Vessels, Earthquakes, Disasters) - 90s (paused while tab hidden)
       medInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         loadersRef.current.loadMediumPriorityData();
       }, 90000);
 
-      // Tier 3: Low Sensitivity (Infrastructure, Cables, Watchtower) - 10m
+      // Tier 3: Low Sensitivity (Infrastructure, Cables, Watchtower) - 10m (paused while tab hidden)
       lowInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         loadersRef.current.loadLowPriorityData();
       }, 600000);
     }
@@ -1723,23 +2557,24 @@ export default function SphinxMap() {
     // Instant offline-first baseline hydration: guarantees zero counters show 0 on boot
     fetch('/sphinx/data/cell_towers.geojson')
       .then(r => r.ok ? r.json() : fetch('/data/cell_towers.geojson').then(r2 => r2.ok ? r2.json() : null))
-      .then(d => { if (d && d.features && d.features.length > 0) setCellTowerFeatures(d.features); })
+      .then(d => { if (d && d.features && d.features.length > 0) setCellTowerFeatures(prev => prev.length === 0 ? d.features : prev); })
       .catch(() => {});
 
     ResilientDataClient.getWatchtowerBaseline().then(b => {
       if (!b) return;
-      if (b.celltowers?.features) setCellTowerFeatures(prev => prev.length === 0 ? b.celltowers.features : prev);
-      if (b.springs?.features) setSpringFeatures(prev => prev.length === 0 ? b.springs.features : prev);
-      if (b.power?.features) setPowerFeatures(prev => prev.length === 0 ? b.power.features : prev);
-      if (b.aviation?.features) setAviationFeatures(prev => prev.length === 0 ? b.aviation.features : prev);
-      if (b.emergency?.features) setEmergencyFeatures(prev => prev.length === 0 ? b.emergency.features : prev);
-      if (b.cameras?.features) setCameraFeatures(prev => prev.length === 0 ? b.cameras.features : prev);
-      if (b.weather_stations?.features) setWeatherStationFeatures(prev => prev.length === 0 ? b.weather_stations.features : prev);
-      if (b.data_centers?.features) setDataCenterFeatures(prev => prev.length === 0 ? b.data_centers.features : prev);
-      if (b.radars?.features) setRadarFeatures(prev => prev.length === 0 ? b.radars.features : prev);
-      if (b.public_lands?.features) setPublicLandFeatures(prev => prev.length === 0 ? b.public_lands.features : prev);
-      if (b.campsites?.features) setCampsiteFeatures(prev => prev.length === 0 ? b.campsites.features : prev);
-      if (b.trails?.features) setTrailFeatures(prev => prev.length === 0 ? b.trails.features : prev);
+      const tagBaseline = (fc: any) => ResilientDataClient.tagOfflineBaselinePayload(fc)?.features || [];
+      if (b.celltowers?.features) setCellTowerFeatures(prev => prev.length === 0 ? tagBaseline(b.celltowers) : prev);
+      if (b.springs?.features) setSpringFeatures(prev => prev.length === 0 ? tagBaseline(b.springs) : prev);
+      if (b.power?.features) setPowerFeatures(prev => prev.length === 0 ? tagBaseline(b.power) : prev);
+      if (b.aviation?.features) setAviationFeatures(prev => prev.length === 0 ? tagBaseline(b.aviation) : prev);
+      if (b.emergency?.features) setEmergencyFeatures(prev => prev.length === 0 ? tagBaseline(b.emergency) : prev);
+      if (b.cameras?.features) setCameraFeatures(prev => prev.length === 0 ? tagBaseline(b.cameras) : prev);
+      if (b.weather_stations?.features) setWeatherStationFeatures(prev => prev.length === 0 ? tagBaseline(b.weather_stations) : prev);
+      if (b.data_centers?.features) setDataCenterFeatures(prev => prev.length === 0 ? tagBaseline(b.data_centers) : prev);
+      if (b.radars?.features) setRadarFeatures(prev => prev.length === 0 ? tagBaseline(b.radars) : prev);
+      if (b.public_lands?.features) setPublicLandFeatures(prev => prev.length === 0 ? tagBaseline(b.public_lands) : prev);
+      if (b.campsites?.features) setCampsiteFeatures(prev => prev.length === 0 ? tagBaseline(b.campsites) : prev);
+      if (b.trails?.features) setTrailFeatures(prev => prev.length === 0 ? tagBaseline(b.trails) : prev);
     }).catch(() => {});
 
     // Hydrate aircraft baseline immediately
@@ -1766,7 +2601,6 @@ export default function SphinxMap() {
   }, []);
 
   const handleSelectCityCrime = useCallback(async (cityName: string, lat?: number, lon?: number) => {
-    console.log('[SphinxMap] handleSelectCityCrime called with:', cityName, lat, lon);
     let targetLat = lat;
     let targetLon = lon;
     if (!targetLat || !targetLon) {
@@ -1791,7 +2625,6 @@ export default function SphinxMap() {
     }
     handleJumpTo({ lat: targetLat!, lon: targetLon!, zoom: 12 });
     const data = await getCityCrimeData(cityName, targetLat!, targetLon!);
-    console.log('[SphinxMap] handleSelectCityCrime got data city:', data.city);
     setActiveCityCrime(data);
     setCrimeData(data.incidents || []);
     setCrimeFocusCoords({ lat: targetLat!, lon: targetLon! });
@@ -1855,19 +2688,26 @@ export default function SphinxMap() {
       const feature = features[0];
       
       // Handle cluster clicks for seamless zooming
-      if (feature.layer.id === 'cell-tower-cluster' || feature.layer.id === 'spring-cluster' || feature.layer.id === 'snowboard-resorts-cluster') {
-        const clusterId = feature.properties.cluster_id;
+      if (feature.layer.id === 'cell-tower-cluster' || feature.layer.id === 'cell-tower-cluster-count' || feature.layer.id === 'spring-cluster' || feature.layer.id === 'snowboard-resorts-cluster') {
+        const clusterId = feature.properties?.cluster_id;
         const sourceId = feature.layer.source;
-        const map = mapRef.current.getMap();
-        
-        map.getSource(sourceId).getClusterExpansionZoom(clusterId, (err: any, zoom: number) => {
-          if (err) return;
-          map.easeTo({
-            center: feature.geometry.coordinates,
-            zoom: zoom + 0.5,
-            duration: 500
-          });
-        });
+        const map = mapRef.current?.getMap();
+        const source: any = map?.getSource(sourceId);
+        const coords = (feature.geometry as any)?.coordinates;
+
+        if (map && source && clusterId != null && coords) {
+          Promise.resolve(source.getClusterExpansionZoom(clusterId))
+            .then((zoom: number) => {
+              if (typeof zoom === 'number' && Number.isFinite(zoom)) {
+                map.easeTo({
+                  center: coords,
+                  zoom: zoom + 0.5,
+                  duration: 500
+                });
+              }
+            })
+            .catch(() => {});
+        }
         return; // Don't show popup for clusters
       }
 
@@ -1938,14 +2778,17 @@ export default function SphinxMap() {
   const waterAqueductsData = React.useMemo(() => settings.layers.water_aqueducts ? StrategicEnergyAndWaterEngine.getAqueductsGeoJson() : EMPTY_GEOJSON, [settings.layers.water_aqueducts]);
   const strategicFacilitiesData = React.useMemo(() => settings.layers.strategic_facilities ? StrategicEnergyAndWaterEngine.getStrategicFacilitiesGeoJson() : EMPTY_GEOJSON, [settings.layers.strategic_facilities]);
 
-  // Cyber Attack Sentinel Real-Time Telemetry Subscription
+  // Cyber Attack Sentinel Real-Time Telemetry Subscription (only active while live cyber layer is visible)
+  const isLiveCyberActive = settings.layers.cyber_attacks !== false && (cyberViewMode === 'all' || cyberViewMode === 'live');
   React.useEffect(() => {
+    if (!isLiveCyberActive) return;
     const sentinel = getCyberAttackSentinel();
     const unsub = sentinel.subscribe((attacks) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setLiveCyberAttacks(attacks);
     });
     return () => unsub();
-  }, []);
+  }, [isLiveCyberActive]);
 
   const cyberAttackArcsGeoJson = React.useMemo(() => {
     if (cyberViewMode === 'off' || cyberViewMode === 'historical' || settings.layers.cyber_attacks === false) {
@@ -2070,6 +2913,7 @@ export default function SphinxMap() {
   }, [isAirdropCarpOpen]);
 
   const cbrnPlumeGeoJson = React.useMemo(() => {
+    if (!isCbrnPlumeOpen) return EMPTY_GEOJSON;
     const disp = cbrnPlumeEngine.calculateDispersion({
       agentId: 'CHLORINE_TIC',
       releaseQuantityKg: 250,
@@ -2081,16 +2925,19 @@ export default function SphinxMap() {
   }, [isCbrnPlumeOpen, viewState.longitude, viewState.latitude]);
 
   const toxicDetonationGeoJson = React.useMemo(() => {
+    if (!isToxicDetonationOpen) return EMPTY_GEOJSON;
     const sim = ToxicDetonationEngine.calculateDetonationImpact(activeDetonationEvent);
     return ToxicDetonationEngine.getDetonationGeoJSON(sim);
   }, [activeDetonationEvent, isToxicDetonationOpen]);
 
   const globalHazardGeoJson = React.useMemo(() => {
+    if (!isGlobalHazardOpen) return EMPTY_GEOJSON;
     const evalResult = GlobalHazardSentinelEngine.evaluateHazardImpact(activeGlobalHazardEvent);
     return GlobalHazardSentinelEngine.getHazardGeoJSON(activeGlobalHazardEvent, evalResult);
   }, [activeGlobalHazardEvent, isGlobalHazardOpen]);
 
   const electronicWarfareGeoJson = React.useMemo(() => {
+    if (!isElectronicWarfareOpen) return EMPTY_GEOJSON;
     const sol = electronicWarfareEngine.calculateEwSolution({
       bandId: '2_4_GHZ',
       mode: 'SMART_SWEPT_DIR',
@@ -2102,6 +2949,7 @@ export default function SphinxMap() {
   }, [isElectronicWarfareOpen, viewState.longitude, viewState.latitude]);
 
   const hfSkywaveGeoJson = React.useMemo(() => {
+    if (!isHfSkywaveOpen) return EMPTY_GEOJSON;
     const prop = hfSkywaveEngine.calculatePropagation({
       bandId: '40M_7_1MHZ',
       solarCondition: 'MODERATE',
@@ -2112,6 +2960,7 @@ export default function SphinxMap() {
   }, [isHfSkywaveOpen, viewState.longitude, viewState.latitude]);
 
   const satcomLinkGeoJson = React.useMemo(() => {
+    if (!isSatcomLinkOpen) return EMPTY_GEOJSON;
     const link = satcomLinkBudgetEngine.calculateLink({
       terminalId: 'STARLINK_MINI',
       constellation: 'LEO_STARLINK_KU',
@@ -2123,6 +2972,7 @@ export default function SphinxMap() {
   }, [isSatcomLinkOpen, viewState.longitude, viewState.latitude]);
 
   const waterSecurityGeoJson = React.useMemo(() => {
+    if (!isWaterSecurityOpen) return EMPTY_GEOJSON;
     const water = waterSecurityEngine.calculateWaterLogistics({
       sourceId: 'ALPINE_STREAM',
       teamSize: 6,
@@ -2133,10 +2983,12 @@ export default function SphinxMap() {
   }, [isWaterSecurityOpen, viewState.longitude, viewState.latitude]);
 
   const caveSpeleologyGeoJson = React.useMemo(() => {
+    if (!isCaveSpeleologyOpen) return EMPTY_GEOJSON;
     return CaveSpeleologyEngine.generateGeoJson(true, true, 'ALL', 60);
   }, [isCaveSpeleologyOpen]);
 
   const spaceDomainGeoJson = React.useMemo(() => {
+    if (!isSpaceDomainOpen) return EMPTY_GEOJSON;
     return SpaceDomainAwarenessEngine.generateGeoJson(
       [viewState.longitude, viewState.latitude],
       SDA_SATELLITE_CATALOG[0],
@@ -2145,6 +2997,7 @@ export default function SphinxMap() {
   }, [isSpaceDomainOpen, viewState.longitude, viewState.latitude]);
 
   const ballisticDefenseGeoJson = React.useMemo(() => {
+    if (!isBallisticDefenseOpen) return EMPTY_GEOJSON;
     const solution = BallisticDefenseEngine.calculateSolution(
       THREAT_CATALOG.SCUD_B_BALLISTIC,
       DEFENSE_CATALOG.PATRIOT_PAC3_MSE,
@@ -2156,6 +3009,7 @@ export default function SphinxMap() {
   }, [isBallisticDefenseOpen, viewState.longitude, viewState.latitude]);
 
   const combatAirPatrolGeoJson = React.useMemo(() => {
+    if (!isCombatAirPatrolOpen) return EMPTY_GEOJSON;
     const solution = CombatAirPatrolEngine.calculateMission(
       AIRFRAME_CATALOG.F35A_LIGHTNING,
       'MAX_INTERNAL',
@@ -2166,6 +3020,7 @@ export default function SphinxMap() {
   }, [isCombatAirPatrolOpen, viewState.longitude, viewState.latitude]);
 
   const geomagneticGridGeoJson = React.useMemo(() => {
+    if (!isGeomagneticGridOpen) return EMPTY_GEOJSON;
     const solution = GeomagneticGridEngine.calculateGicTelemetry(
       SUBSTATION_NETWORK[0],
       'G4_SEVERE',
@@ -2175,6 +3030,7 @@ export default function SphinxMap() {
   }, [isGeomagneticGridOpen]);
 
   const underseaSonarGeoJson = React.useMemo(() => {
+    if (!isUnderseaSonarOpen) return EMPTY_GEOJSON;
     const solution = UnderseaSonarEngine.calculateSonarBudget(
       SUBMARINE_CATALOG.TYPE_094_SSBN,
       250,
@@ -2186,6 +3042,7 @@ export default function SphinxMap() {
   }, [isUnderseaSonarOpen, viewState.longitude, viewState.latitude]);
 
   const wuiFirestormGeoJson = React.useMemo(() => {
+    if (!isWuiFirestormOpen) return EMPTY_GEOJSON;
     const solution = WuiFirestormEngine.calculateFirestorm(
       FUEL_MODELS.CHAPARRAL_SHRUB,
       35,
@@ -2197,6 +3054,7 @@ export default function SphinxMap() {
   }, [isWuiFirestormOpen, viewState.longitude, viewState.latitude]);
 
   const hempShieldingGeoJson = React.useMemo(() => {
+    if (!isHempShieldingOpen) return EMPTY_GEOJSON;
     const solution = HempShieldingEngine.calculateHemp(
       120,
       '100_KT_STRATEGIC',
@@ -2207,6 +3065,7 @@ export default function SphinxMap() {
   }, [isHempShieldingOpen, viewState.longitude, viewState.latitude]);
 
   const tacticalMicrogridGeoJson = React.useMemo(() => {
+    if (!isTacticalMicrogridOpen) return EMPTY_GEOJSON;
     const solution = TacticalMicrogridEngine.calculateDispatch(
       'TACTICAL_TRAILER_50KWH',
       65,
@@ -2218,6 +3077,7 @@ export default function SphinxMap() {
   }, [isTacticalMicrogridOpen, viewState.longitude, viewState.latitude]);
 
   const alpinePhysiologyGeoJson = React.useMemo(() => {
+    if (!isAlpinePhysiologyOpen) return EMPTY_GEOJSON;
     const solution = AlpinePhysiologyEngine.calculatePhysiology(
       14411,
       'FAST_TACTICAL_MARCH',
@@ -2415,8 +3275,9 @@ export default function SphinxMap() {
   useEffect(() => {
     if (!settings.layers.atmospheric_radar) return;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setRadarSweepAngle(prev => (prev + 15) % 360);
-    }, 250);
+    }, 1000);
     return () => clearInterval(interval);
   }, [settings.layers.atmospheric_radar]);
 
@@ -2476,11 +3337,33 @@ export default function SphinxMap() {
   const directionsData = React.useMemo(() => directionsResult?.routeGeoJSON || { type: 'FeatureCollection' as const, features: [] }, [directionsResult]);
   const altRoutesData = React.useMemo(() => ({
     type: 'FeatureCollection' as const,
-    features: (directionsResult?.alternativeRoutes || []).map((a: any) => ({
-      type: 'Feature' as const,
-      properties: { id: a.id, strategy: a.strategy },
-      geometry: a.routeGeoJSON?.geometry || a.routeGeoJSON
-    }))
+    features: (directionsResult?.alternativeRoutes || []).flatMap((a: any) => {
+      const geo = a?.routeGeoJSON;
+      if (geo?.type === 'FeatureCollection' && Array.isArray(geo.features)) {
+        return geo.features
+          .filter((f: any) => f?.geometry)
+          .map((f: any) => ({
+            type: 'Feature' as const,
+            properties: { ...(f.properties || {}), id: a.id, strategy: a.strategy },
+            geometry: f.geometry
+          }));
+      }
+      if (geo?.type === 'Feature' && geo.geometry) {
+        return [{
+          type: 'Feature' as const,
+          properties: { ...(geo.properties || {}), id: a.id, strategy: a.strategy },
+          geometry: geo.geometry
+        }];
+      }
+      if (geo?.type && Array.isArray(geo.coordinates)) {
+        return [{
+          type: 'Feature' as const,
+          properties: { id: a.id, strategy: a.strategy },
+          geometry: geo
+        }];
+      }
+      return [];
+    })
   }), [directionsResult]);
 
   const snowboardResortsData = React.useMemo(() => {
@@ -2525,6 +3408,241 @@ export default function SphinxMap() {
     return { url };
   }, []);
 
+  const triggerWebGLRecovery = useCallback((reason: string) => {
+    try {
+      const map = mapRef.current?.getMap?.();
+      if (map && typeof map.getCenter === 'function') {
+        const center = map.getCenter();
+        const zoom = map.getZoom?.();
+        const pitch = map.getPitch?.();
+        const bearing = map.getBearing?.();
+        if (center && isFinite(center.lng) && isFinite(center.lat)) {
+          const snapshot = {
+            longitude: center.lng,
+            latitude: center.lat,
+            zoom: isFinite(zoom) ? zoom : 4.2,
+            pitch: isFinite(pitch) ? pitch : 0,
+            bearing: isFinite(bearing) ? bearing : 0,
+          };
+          setViewState(snapshot);
+          if (typeof window !== 'undefined') {
+            try { localStorage.setItem('sphinx_last_view_state', JSON.stringify(snapshot)); } catch {}
+          }
+        }
+      }
+    } catch {}
+
+    if (webglRecoveryAttemptsRef.current >= 5) {
+      console.error(`[Sphinx GL] Max WebGL recovery attempts reached (${reason})`);
+      setIsRecoveringWebGL(false);
+      setWebglRecoveryFailed(true);
+      return;
+    }
+
+    webglRecoveryAttemptsRef.current += 1;
+    setWebglRecoveryFailed(false);
+    setIsRecoveringWebGL(true);
+    console.warn(`[Sphinx GL] Recovering WebGL context (attempt ${webglRecoveryAttemptsRef.current}, reason: ${reason})`);
+
+    if (webglRecoveryTimerRef.current) clearTimeout(webglRecoveryTimerRef.current);
+    if (webglHealthyTimerRef.current) clearTimeout(webglHealthyTimerRef.current);
+    webglRecoveryTimerRef.current = setTimeout(() => {
+      setMapInstanceKey((k) => k + 1);
+    }, 450);
+  }, []);
+
+  const reloadRasterSources = useCallback((map: any) => {
+    if (!map) return;
+    try {
+      const caches = map?.style?.sourceCaches || map?.style?._sourceCaches;
+      if (!caches) return;
+      const rasterIds = new Set([
+        'street-map',
+        'dark-canvas-map',
+        'dark-canvas-labels',
+        'satellite-imagery',
+        'map-roads-labels',
+        'map-places-labels',
+        'topography-raster-source',
+        'regular-topography-source',
+      ]);
+      for (const [id, sc] of Object.entries<any>(caches)) {
+        const srcType = sc?.getSource?.()?.type;
+        if (srcType === 'raster' || rasterIds.has(id)) {
+          try {
+            sc.clearTiles?.();
+            sc.reload?.();
+          } catch {}
+        }
+      }
+      map.triggerRepaint?.();
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const map = mapRef.current?.getMap?.() as any;
+        const gl = map?.painter?.context?.gl;
+        if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) {
+          triggerWebGLRecovery('tab-visible-context-lost');
+          return;
+        }
+        const caches = map?.style?.sourceCaches || map?.style?._sourceCaches;
+        if (caches && gl && typeof gl.isTexture === 'function') {
+          let hasDeadTexture = false;
+          for (const sc of Object.values<any>(caches)) {
+            if (sc?.getSource?.()?.type !== 'raster') continue;
+            const tiles = Object.values<any>(sc?._tiles || {});
+            if (tiles.some((t) => t?.state === 'loaded' && t?.texture?.texture && !gl.isTexture(t.texture.texture))) {
+              hasDeadTexture = true;
+              break;
+            }
+          }
+          if (hasDeadTexture) reloadRasterSources(map);
+        }
+        if (map && typeof map.resize === 'function') {
+          map.resize();
+          map.triggerRepaint?.();
+        }
+      } catch {}
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [triggerWebGLRecovery, reloadRasterSources]);
+
+  useEffect(() => {
+    return () => {
+      if (webglRecoveryTimerRef.current) clearTimeout(webglRecoveryTimerRef.current);
+      if (webglHealthyTimerRef.current) clearTimeout(webglHealthyTimerRef.current);
+      if (typeof window !== 'undefined' && (window as any).moveDebounce) {
+        clearTimeout((window as any).moveDebounce);
+      }
+    };
+  }, []);
+
+  const isAutoSolarEngaged = !!settings.layers.solar_terminator;
+  const isSunCurrentlyUp = React.useMemo(() => {
+    return isSunUp(viewState.latitude, viewState.longitude);
+  }, [viewState.latitude, viewState.longitude]);
+  const isLocalNight = isAutoSolarEngaged && !isSunCurrentlyUp;
+
+  const isSatellite = settings.basemap_mode === 'satellite' || (!settings.basemap_mode && !!settings.layers.satellite);
+  const isDarkCanvas = !isSatellite && (settings.basemap_mode === 'dark' || (isAutoSolarEngaged && !isSunCurrentlyUp));
+  const isStreetMap = !isSatellite && !isDarkCanvas;
+  const isNightMode = isLocalNight;
+
+  const streetTiles = React.useMemo(
+    () =>
+      basemapFallbackActive
+        ? ['https://tile.openstreetmap.org/{z}/{x}/{y}.png']
+        : ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],
+    [basemapFallbackActive]
+  );
+
+  const darkCanvasTiles = React.useMemo(
+    () =>
+      basemapFallbackActive
+        ? [
+            'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+            'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+            'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+          ]
+        : ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+    [basemapFallbackActive]
+  );
+
+  const darkLabelsTiles = React.useMemo(
+    () => ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+    []
+  );
+
+  const satelliteTiles = React.useMemo(() => {
+    if (basemapFallbackActive) {
+      if (settings.satellite_provider && settings.satellite_provider !== 'hd_arcgis') {
+        return ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'];
+      }
+      return ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'];
+    }
+    return [
+      settings.satellite_provider === 'nasa_viirs'
+        ? `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${satelliteDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`
+        : settings.satellite_provider === 'nasa_modis'
+        ? `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${satelliteDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`
+        : settings.satellite_provider === 'goes_live'
+        ? 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/goes-east-vis-1km/{z}/{x}/{y}.png'
+        : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    ];
+  }, [basemapFallbackActive, settings.satellite_provider, satelliteDate]);
+
+  const roadsLabelsTiles = React.useMemo(
+    () => ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],
+    []
+  );
+
+  const placesLabelsTiles = React.useMemo(
+    () => ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
+    []
+  );
+
+  // Active-tab WebGL & Raster Texture Health Watchdog (catches GPU resets or dead tiles every 15s)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (!mapHasLoadedOnceRef.current) return;
+      try {
+        const map = mapRef.current?.getMap?.() as any;
+        if (!map) return;
+        const gl = map?.painter?.context?.gl;
+        if (gl && typeof gl.isContextLost === 'function' && gl.isContextLost()) {
+          triggerWebGLRecovery('watchdog-context-lost');
+          return;
+        }
+        const activeSourceId = isSatellite ? 'satellite-imagery' : isDarkCanvas ? 'dark-canvas-map' : 'street-map';
+        const activeLayerId = isSatellite ? 'satellite-layer' : isDarkCanvas ? 'dark-canvas-layer' : 'street-layer';
+        if (map?.style?._loaded && typeof map.getLayer === 'function' && !map.getLayer(activeLayerId)) {
+          setBasemapReloadNonce((n) => n + 1);
+          return;
+        }
+        const caches = map?.style?.sourceCaches || map?.style?._sourceCaches;
+        const sc = caches?.[activeSourceId];
+        const tiles = Object.values<any>(sc?._tiles || {});
+        if (tiles.length > 0) {
+          const hasDeadTex =
+            gl &&
+            typeof gl.isTexture === 'function' &&
+            tiles.some((t) => t?.state === 'loaded' && t?.texture?.texture && !gl.isTexture(t.texture.texture));
+          if (hasDeadTex) {
+            reloadRasterSources(map);
+            return;
+          }
+          if (tiles.every((t) => t?.state === 'errored')) {
+            if (!basemapFallbackRef.current) {
+              setBasemapFallbackActive(true);
+            } else {
+              reloadRasterSources(map);
+            }
+          }
+        }
+      } catch {}
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [isSatellite, isDarkCanvas, triggerWebGLRecovery, reloadRasterSources]);
+
+  const resolvedOperatorCoords =
+    isHomeLocationConfigured(settings) &&
+    isDefaultUnsetHomeLocation({ lat: viewState?.latitude, lon: viewState?.longitude })
+      ? { lat: settings.home_location.lat, lon: settings.home_location.lon }
+      : {
+          lat: viewState?.latitude ?? settings.home_location.lat,
+          lon: viewState?.longitude ?? settings.home_location.lon,
+        };
+
   if (!isWebGLSupported) {
     return (
       <div className="flex flex-col items-center justify-center w-screen h-screen bg-neutral-950 text-white p-6 text-center">
@@ -2555,20 +3673,925 @@ export default function SphinxMap() {
     );
   }
 
-  const isAutoSolarEngaged = !!settings.layers.solar_terminator;
-  const isSunCurrentlyUp = React.useMemo(() => {
-    return isSunUp(viewState.latitude, viewState.longitude);
-  }, [viewState.latitude, viewState.longitude]);
-  const isLocalNight = isAutoSolarEngaged && !isSunCurrentlyUp;
+  const tacticalModuleItems: TacticalModuleItem[] = [
+    // Weather & Hazards (13)
+    {
+      id: 'hud-btn-weather-forecast',
+      label: 'Multi-Horizon Weather',
+      icon: '📊',
+      category: 'Weather & Hazards',
+      description: 'Meteorological forecast with precipitation probability, barometric trend, and cloud cover',
+      active: showWeatherWind,
+      onSelect: () => {
+        if (showWeatherWind) {
+          setShowWeatherWind(false);
+        } else {
+          requireHomeLocation(
+            'Set your Home Location first for accurate local multi-horizon weather forecasts.',
+            () => setShowWeatherWind(true)
+          );
+        }
+      },
+    },
+    {
+      id: 'hud-btn-apple-weather',
+      label: 'WeatherKit & Barometer',
+      icon: '💨',
+      category: 'Weather & Hazards',
+      badge: `${currentWeatherVector.windSpeedKnots}kt`,
+      description: 'Precision barometric pressure, dew point, wind vectors, and UV index HUD',
+      active: showAppleWeatherHud,
+      onSelect: () => {
+        if (showAppleWeatherHud) {
+          setShowAppleWeatherHud(false);
+        } else {
+          requireHomeLocation(
+            'Set your Home Location first for accurate local WeatherKit barometer and wind telemetry.',
+            () => setShowAppleWeatherHud(true)
+          );
+        }
+      },
+    },
+    {
+      id: 'hud-btn-tools-weather-sentinel',
+      label: 'Weather & Precip Sentinel',
+      icon: '🌧️',
+      category: 'Weather & Hazards',
+      badge: 'ATMOS',
+      description: 'Historical ERA5 reanalysis, live rain & snow telemetry, and projected precipitation',
+      active: isWeatherSentinelOpen,
+      onSelect: () => setIsWeatherSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-space-weather',
+      label: 'Space Weather & EMP',
+      icon: '☀️',
+      category: 'Weather & Hazards',
+      badge: 'SOLAR',
+      description: 'NOAA SWPC Kp index, G1-G5 solar storms, grid GIC risk, and HF blackouts',
+      active: isSpaceWeatherOpen,
+      onSelect: () => setIsSpaceWeatherOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-flood-simulator',
+      label: 'Flood & Dam Simulator',
+      icon: '🌊',
+      category: 'Weather & Hazards',
+      badge: 'SIMULATOR',
+      description: 'FEMA 100/500-yr flood zones and downstream hydrodynamic dam breach models',
+      active: isFloodModalOpen,
+      onSelect: () => setIsFloodModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-wui-firestorm',
+      label: 'WUI Firestorm & PyroCb',
+      icon: '🔥',
+      category: 'Weather & Hazards',
+      badge: 'WUI FIRE',
+      description: 'Albini ember spotting, Byram intensity, and convective smoke plume modeling',
+      active: isWuiFirestormOpen,
+      onSelect: () => setIsWuiFirestormOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-seismic-array',
+      label: 'Seismic & Infrasound',
+      icon: '〰️',
+      category: 'Weather & Hazards',
+      badge: 'SEISMIC',
+      description: 'Geophone ground vibration classification and blast infrasound monitoring',
+      active: isSeismicInfrasoundOpen,
+      onSelect: () => setIsSeismicInfrasoundOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-global-hazards',
+      label: 'Global Hazard Sentinel',
+      icon: '🌐',
+      category: 'Weather & Hazards',
+      badge: 'HAZARDS',
+      description: 'Blasts, megaquakes, tsunamis, volcanic ash, pandemics, and supply chain alerts',
+      active: isGlobalHazardOpen,
+      onSelect: () => setIsGlobalHazardOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-toxic-fallout',
+      label: 'Toxic Fallout & Food',
+      icon: '☣️',
+      category: 'Weather & Hazards',
+      badge: 'FALLOUT',
+      description: 'Chemical/radiological blast fallout plumes and agricultural food supply impacts',
+      active: isToxicDetonationOpen,
+      onSelect: () => setIsToxicDetonationOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-chemical-spraying',
+      label: 'Chemical Spraying Tracker',
+      icon: '🧪',
+      category: 'Weather & Hazards',
+      badge: 'TRACKER',
+      description: 'Aerial crop dusting, glyphosate treatments, and soil eradication monitoring',
+      active: isChemicalModalOpen,
+      onSelect: () => setIsChemicalModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-homebuyer-safety',
+      label: 'Homebuyer Plume Audit',
+      icon: '☣️',
+      category: 'Weather & Hazards',
+      badge: 'AUDIT',
+      description: 'Environmental due diligence for EPA Superfund sites, plumes, and chemical buffers',
+      active: isHomebuyerModalOpen,
+      onSelect: () => setIsHomebuyerModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-topography-elevation',
+      label: 'Elevation & Relief Studio',
+      icon: '🏔️',
+      category: 'Weather & Hazards',
+      description: 'Hypsometric color tinting, USGS 3D terrain elevation, and alpine summits',
+      active: isTopoModalOpen,
+      onSelect: () => setIsTopoModalOpen(true),
+    },
+    {
+      id: 'hud-btn-threat-overview',
+      label: 'Continental Threat Overview',
+      icon: '🛰️',
+      category: 'Weather & Hazards',
+      badge: `${visibleCounts.wildfires || 0} FIRES`,
+      description: 'Fly to continental CONUS threat overview (lat 39.83, lon -98.58)',
+      onSelect: () => handleJumpTo({ lat: 39.8283, lon: -98.5795, zoom: 4.2 }),
+    },
 
-  const isSatellite = settings.basemap_mode === 'satellite' || (!settings.basemap_mode && !!settings.layers.satellite);
-  const isDarkCanvas = !isSatellite && (isAutoSolarEngaged ? !isSunCurrentlyUp : false);
-  const isStreetMap = !isSatellite && !isDarkCanvas;
-  const isNightMode = isLocalNight;
+    // Defense & CBRN (11)
+    {
+      id: 'hud-btn-tools-compound-threat',
+      label: 'Compound Threat Matrix',
+      icon: '⚡',
+      category: 'Defense & CBRN',
+      badge: '84',
+      description: 'Cross-domain storm, cyber, blackout, and CME cascade correlation',
+      active: isCompoundThreatOpen,
+      onSelect: () => setIsCompoundThreatOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-cbrn-defense',
+      label: 'CBRN Fallout & PPE',
+      icon: '☣️',
+      category: 'Defense & CBRN',
+      badge: 'FALLOUT',
+      description: 'Nuclear fallout zones, blast overpressure, 7:10 decay law, and PPE protocols',
+      active: isCbrnModalOpen,
+      onSelect: () => setIsCbrnModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-cbrn-plume',
+      label: 'CBRN Plume Dispersion',
+      icon: '☣️',
+      category: 'Defense & CBRN',
+      badge: 'CBRN',
+      description: 'HPAC Gaussian downwind toxic dispersion and AEGL standoff zones',
+      active: isCbrnPlumeOpen,
+      onSelect: () => setIsCbrnPlumeOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-ballistic-defense',
+      label: 'Ballistic Defense & C-RAM',
+      icon: '🛡️',
+      category: 'Defense & CBRN',
+      badge: 'BMD',
+      description: 'RCS radar equation, Point-of-Origin back-azimuth, and kinetic intercept',
+      active: isBallisticDefenseOpen,
+      onSelect: () => setIsBallisticDefenseOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-tactical-ballistics',
+      label: 'Precision Ballistics',
+      icon: '💥',
+      category: 'Defense & CBRN',
+      badge: 'SOLVER',
+      description: 'G1/G7 ballistic solver and standoff danger fan projection',
+      active: isTacticalBallisticsOpen,
+      onSelect: () => setIsTacticalBallisticsOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-combat-air-patrol',
+      label: 'Combat Air Patrol & AAR',
+      icon: '✈️',
+      category: 'Defense & CBRN',
+      badge: 'CAP',
+      description: 'Breguet fuel flow, Bingo divert perimeter, and KC-46/KC-135 AAR orbits',
+      active: isCombatAirPatrolOpen,
+      onSelect: () => setIsCombatAirPatrolOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-swarm-c2',
+      label: 'Autonomous Swarm C2',
+      icon: '🛸',
+      category: 'Defense & CBRN',
+      badge: 'SWARM',
+      description: 'Multi-agent autonomous UAV fleet formation flight and coordinated search',
+      active: isSwarmC2Open,
+      onSelect: () => setIsSwarmC2Open(true),
+    },
+    {
+      id: 'hud-btn-tools-electronic-warfare',
+      label: 'EW C-UAS Interceptor',
+      icon: '📡',
+      category: 'Defense & CBRN',
+      badge: 'EW C-UAS',
+      description: 'C-UAS directional RF jammer, J/S link budget, and protocol takeover',
+      active: isElectronicWarfareOpen,
+      onSelect: () => setIsElectronicWarfareOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-hemp-shielding',
+      label: 'HEMP & Faraday Cage',
+      icon: '⚡',
+      category: 'Defense & CBRN',
+      badge: 'HEMP',
+      description: 'E1/E2/E3 EMP pulse hardening and Faraday cage attenuation calculator',
+      active: isHempShieldingOpen,
+      onSelect: () => setIsHempShieldingOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-undersea-sonar',
+      label: 'Undersea Sonar Warfare',
+      icon: '🌊',
+      category: 'Defense & CBRN',
+      badge: 'SONAR',
+      description: 'Mackenzie sound speed, SOFAR ducting, sonar equations, and convergence zones',
+      active: isUnderseaSonarOpen,
+      onSelect: () => setIsUnderseaSonarOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-tactical-egress',
+      label: 'Tactical Egress Corridors',
+      icon: '🧭',
+      category: 'Defense & CBRN',
+      badge: 'EGRESS',
+      description: 'Multi-hazard evacuation and Alpha/Bravo safe corridor route optimizer',
+      active: isTacticalEgressOpen,
+      onSelect: () => setIsTacticalEgressOpen(true),
+    },
+
+    // Comms, RF & Space (12)
+    {
+      id: 'hud-btn-tools-rtl-sdr',
+      label: 'RTL-SDR Spectrum',
+      icon: '📶',
+      category: 'Comms, RF & Space',
+      badge: 'SIGINT',
+      description: 'Live RF spectrum waterfall and ADS-B/AIS signal tracking',
+      active: isRtlSdrOpen,
+      onSelect: () => setIsRtlSdrOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-sigint',
+      label: 'Counter-Surveillance & EW',
+      icon: '🛡️',
+      category: 'Comms, RF & Space',
+      badge: 'SIGINT',
+      description: 'Master Radio Silence, Drone RemoteID radar, and acoustic gunshot detector',
+      active: isCounterSurveillanceOpen,
+      onSelect: () => setIsCounterSurveillanceOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-rf-shield',
+      label: 'RF Shield & EMCON 1-4',
+      icon: '🛡️',
+      category: 'Comms, RF & Space',
+      badge: 'EMCON',
+      description: 'GNSS spoofing/jamming detection and EMCON 1-4 emission control',
+      active: isRfShieldOpen,
+      onSelect: () => setIsRfShieldOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-mesh',
+      label: 'Meshtastic LoRa Mesh',
+      icon: '📡',
+      category: 'Comms, RF & Space',
+      badge: 'OFFGRID',
+      description: 'Off-grid decentralized BLE radio bridge, node map, and SOS broadcast',
+      active: isMeshtasticMeshOpen,
+      onSelect: () => setIsMeshtasticMeshOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-tactical-repeaters',
+      label: 'Ham & GMRS Repeaters',
+      icon: '📻',
+      category: 'Comms, RF & Space',
+      badge: 'COMMS',
+      description: '2m/70cm repeaters, CTCSS/PL tones, NOAA NWR, simplex, and RF viewshed',
+      active: isRepeaterModalOpen,
+      onSelect: () => setIsRepeaterModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-hf-skywave',
+      label: 'HF Skywave & NVIS',
+      icon: '📻',
+      category: 'Comms, RF & Space',
+      badge: 'HF NVIS',
+      description: 'NVIS ionospheric propagation, critical frequency (foF2), and skip zone solver',
+      active: isHfSkywaveOpen,
+      onSelect: () => setIsHfSkywaveOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-satcom-link',
+      label: 'MilSatcom Link Budget',
+      icon: '🛰️',
+      category: 'Comms, RF & Space',
+      badge: 'SATCOM',
+      description: 'Starlink Ka/Ku & WGS C/N0 carrier density and ITU-R rain fade solver',
+      active: isSatcomLinkOpen,
+      onSelect: () => setIsSatcomLinkOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-aprs-satellite',
+      label: 'Satellite & APRS Mesh',
+      icon: '🛰️',
+      category: 'Comms, RF & Space',
+      badge: 'SATELLITE',
+      description: '144.390 MHz AX.25, Iridium SBD, and unattended ground sensor mesh',
+      active: isAprsSatelliteOpen,
+      onSelect: () => setIsAprsSatelliteOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-space-domain',
+      label: 'Space Domain (SDA/COLA)',
+      icon: '🛰️',
+      category: 'Comms, RF & Space',
+      badge: 'SPACE',
+      description: 'SGP4 TLE orbits, recon pass blackout countdown, and Foster 2D COLA',
+      active: isSpaceDomainOpen,
+      onSelect: () => setIsSpaceDomainOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-p2p-sync',
+      label: 'P2P Tactical Sync',
+      icon: '🔄',
+      category: 'Comms, RF & Space',
+      badge: 'CRDT',
+      description: 'Zero-server decentralized WebRTC/CRDT mission synchronization',
+      active: isP2PSyncOpen,
+      onSelect: () => setIsP2PSyncOpen(true),
+    },
+    {
+      id: 'hud-btn-solar',
+      label: 'Solar Ephemeris',
+      icon: '☀️',
+      category: 'Comms, RF & Space',
+      description: 'Live sun azimuth, elevation angle, golden hour, and twilight timings',
+      active: showSolarPanel,
+      onSelect: () => {
+        if (showSolarPanel) {
+          setShowSolarPanel(false);
+        } else {
+          requireHomeLocation(
+            'Set your Home Location first to calculate accurate local Solar Ephemeris and Vitamin D Sun Windows.',
+            () => setShowSolarPanel(true)
+          );
+        }
+      },
+    },
+    {
+      id: 'hud-btn-sky-dome',
+      label: 'Celestial Dome',
+      icon: '🌌',
+      category: 'Comms, RF & Space',
+      description: '3D celestial hemisphere projecting real-time planetary, star, and lunar vectors',
+      active: showCelestialDome,
+      onSelect: () => {
+        if (showCelestialDome) {
+          setShowCelestialDome(false);
+        } else {
+          requireHomeLocation(
+            'Set your Home Location first to project the live celestial dome overhead at your coordinates.',
+            () => setShowCelestialDome(true)
+          );
+        }
+      },
+    },
+
+    // Air, Sea & Land Nav (10)
+    {
+      id: 'hud-btn-range-rings',
+      label: 'Range Rings',
+      icon: '🎯',
+      category: 'Air, Sea & Land Nav',
+      description: 'Tactical distance range rings (1km to 50km) centered on active viewport',
+      active: showRangeRings,
+      onSelect: () => {
+        if (showRangeRings) {
+          setShowRangeRings(false);
+        } else {
+          requireHomeLocation(
+            'Set your Home Location first so tactical range rings anchor to your real area.',
+            () => setShowRangeRings(true)
+          );
+        }
+      },
+    },
+    {
+      id: 'hud-btn-tools-airspace-safety',
+      label: 'Airspace Sentinel & ADS-B',
+      icon: '✈️',
+      category: 'Air, Sea & Land Nav',
+      badge: 'AIRSPACE',
+      description: 'ADS-B Mode-S intercept, separation buffer rings, and squawk alerts',
+      active: isAirspaceSafetyOpen,
+      onSelect: () => setIsAirspaceSafetyOpen(true),
+    },
+    {
+      id: 'hud-btn-aviation-safety',
+      label: 'Flight Safety & Risk',
+      icon: '✈️',
+      category: 'Air, Sea & Land Nav',
+      description: 'FAA/NTSB aviation incident analytics, terrain clearance, and flight hazards',
+      active: showAviationSafety,
+      onSelect: () => setShowAviationSafety(!showAviationSafety),
+    },
+    {
+      id: 'hud-btn-tools-uav-gcs',
+      label: 'MAVLink UAV GCS',
+      icon: '🛩️',
+      category: 'Air, Sea & Land Nav',
+      badge: 'DRONE',
+      description: 'Drone autopilot mission control and primary flight display',
+      active: isMavlinkGcsOpen,
+      onSelect: () => setIsMavlinkGcsOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-airdrop-carp',
+      label: 'Tactical Airdrop CARP',
+      icon: '🪂',
+      category: 'Air, Sea & Land Nav',
+      badge: 'AIRDROP',
+      description: 'Computed Air Release Point and canopy drift dispersion solver',
+      active: isAirdropCarpOpen,
+      onSelect: () => setIsAirdropCarpOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-maritime-nav',
+      label: 'Maritime & Bathymetry',
+      icon: '⚓',
+      category: 'Air, Sea & Land Nav',
+      badge: 'NAUTICAL',
+      description: 'NMEA 0183 sonar, under-keel clearance, and bathymetric depth contours',
+      active: isMaritimeNavOpen,
+      onSelect: () => setIsMaritimeNavOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-sar-iamsar',
+      label: 'Wilderness SAR Planner',
+      icon: '🧭',
+      category: 'Air, Sea & Land Nav',
+      badge: 'IAMSAR',
+      description: 'IAMSAR POA/POD/POS calculus and lost-person statistical dispersion',
+      active: isSarIamsarOpen,
+      onSelect: () => setIsSarIamsarOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-pdr',
+      label: 'Dead Reckoning (PDR)',
+      icon: '🧭',
+      category: 'Air, Sea & Land Nav',
+      badge: 'NAV',
+      description: 'PDR step counter, barometric altimeter, and solar ephemeris compass',
+      active: isDeadReckoningOpen,
+      onSelect: () => setIsDeadReckoningOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-subterranean-nav',
+      label: 'Subterranean Nav',
+      icon: '⛏️',
+      category: 'Air, Sea & Land Nav',
+      badge: 'UDR',
+      description: 'Zero-GPS dead reckoning, tunnel depth profiling, and air quality',
+      active: isSubterraneanOpen,
+      onSelect: () => setIsSubterraneanOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-cave-speleology',
+      label: 'Cave Speleology & KSPI',
+      icon: '🕳️',
+      category: 'Air, Sea & Land Nav',
+      badge: 'CAVES',
+      description: 'Known cave systems catalog, KSPI probable void predictor, and micro-LIDAR',
+      active: isCaveSpeleologyOpen,
+      onSelect: () => setIsCaveSpeleologyOpen(true),
+    },
+
+    // Cyber, OSINT & Recon (14)
+    {
+      id: 'hud-btn-tools-cyber-attacks',
+      label: 'Cyber Attack Sentinel',
+      icon: '⚡',
+      category: 'Cyber, OSINT & Recon',
+      badge: `${liveCyberAttacks.length}`,
+      description: 'Real-time cyber attack vectors, ballistic arcs, and incident dossiers',
+      active: isCyberSentinelOpen,
+      onSelect: () => setIsCyberSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-entity-graph',
+      label: 'Entity Link Graph',
+      icon: '🕸️',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'LINK-GRAPH',
+      description: 'Multi-domain observable clustering, relationship traversal, and attribution',
+      active: isEntityGraphOpen,
+      onSelect: () => setIsEntityGraphOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-kill-chain',
+      label: 'Kill-Chain Triage',
+      icon: '⚡',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'CHARLOTTE',
+      description: 'Bayesian alert deduplication and MITRE ATT&CK incident triage',
+      active: isKillChainTriageOpen,
+      onSelect: () => setIsKillChainTriageOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-attack-surface',
+      label: 'Attack-Surface Recon',
+      icon: '🌐',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'CENSYS',
+      description: 'Certificate Transparency logs, ASN routing, and exposed cloud assets',
+      active: isAttackSurfaceOpen,
+      onSelect: () => setIsAttackSurfaceOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-soar-playbooks',
+      label: 'SOAR Containment',
+      icon: '🛡️',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'XSOAR',
+      description: 'Automated host isolation, null-route rules, and signed SIEM webhooks',
+      active: isSoarPlaybooksOpen,
+      onSelect: () => setIsSoarPlaybooksOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-cyberchef',
+      label: 'Tactical CyberChef',
+      icon: '🔐',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'CRYPTO',
+      description: 'Base64/Hex, WebCrypto AES-GCM, ATAK CoT packaging, NMEA, and SHA-256',
+      active: isCyberChefOpen,
+      onSelect: () => setIsCyberChefOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-crime',
+      label: 'City & Neighborhood Crime',
+      icon: '🚨',
+      category: 'Cyber, OSINT & Recon',
+      description: 'Police dispatch 911 feed, precinct statistics, heatmaps, and safety scores',
+      active: showCityCrimePanel,
+      onSelect: () => {
+        if (showCityCrimePanel) {
+          setShowCityCrimePanel(false);
+        } else {
+          openCrimeView({ enableLayer: true, openPanel: true });
+        }
+      },
+    },
+    {
+      id: 'hud-btn-live-camera-feeds',
+      label: 'Global Live Video Cams',
+      icon: '🎥',
+      category: 'Cyber, OSINT & Recon',
+      description: 'Live streaming camera feeds, public DOT cams, and custom stream ingestion',
+      active: isCameraFeedModalOpen,
+      onSelect: () => setIsCameraFeedModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-thermal-optics',
+      label: 'Edge Vision EO/IR',
+      icon: '🎯',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'OPTICS',
+      description: 'Thermal EO/IR shaders and AI target track locking',
+      active: isThermalOpticsOpen,
+      onSelect: () => setIsThermalOpticsOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-acoustic-sentinel',
+      label: 'Acoustic Drone & Gunshot',
+      icon: '👂',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'SIGINT',
+      description: 'Drone harmonic fingerprinting and gunshot TDOA triangulation',
+      active: isAcousticSentinelOpen,
+      onSelect: () => setIsAcousticSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-geofences',
+      label: 'Geofence Sentinel',
+      icon: '🛡️',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'ALERTS',
+      description: 'Autonomous perimeter breach monitoring with Web Audio chimes',
+      active: isGeofenceSentinelOpen,
+      onSelect: () => setIsGeofenceSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-recon',
+      label: 'Field Recon Report',
+      icon: '📡',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'INTEL',
+      description: 'Submit tactical reconnaissance intelligence or verify field alerts',
+      active: showCitizenRecon,
+      onSelect: () => setShowCitizenRecon(true),
+    },
+    ...(IS_STORE_SUBMISSION_BUILD
+      ? []
+      : [
+          {
+            id: 'hud-btn-tools-sparrow-recon',
+            label: 'Sparrow Recon Sentry',
+            icon: '🦅',
+            category: 'Cyber, OSINT & Recon' as const,
+            badge: 'ADMIN',
+            description: 'Counter-surveillance beacon sniffing, ALPR choke-points, and ISR aircraft',
+            active: isSparrowReconOpen,
+            onSelect: () => setIsSparrowReconOpen(true),
+          },
+        ]),
+    {
+      id: 'hud-btn-tools-overwatch-ai',
+      label: 'Tactical AI Overwatch',
+      icon: '🤖',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'SLM',
+      description: 'Local air-gapped 5-paragraph OPORD intelligence synthesis',
+      active: isLocalSlmOpen,
+      onSelect: () => setIsLocalSlmOpen(true),
+    },
+
+    // Power & Infrastructure (5)
+    {
+      id: 'hud-btn-tools-outage-sentinel',
+      label: 'National Outage Sentinel',
+      icon: '📡',
+      category: 'Power & Infrastructure',
+      badge: 'OUTAGES',
+      description: 'Real-time Cloudflare, Starlink, AWS, cellular, and power grid disruptions',
+      active: isOutageSentinelOpen,
+      onSelect: () => setIsOutageSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-outage-cascade',
+      label: 'Outage Cascade Simulator',
+      icon: '⚡',
+      category: 'Power & Infrastructure',
+      badge: 'CASCADE',
+      description: 'Critical infrastructure graph modeling substation, line, and dam cascades',
+      active: isCascadeModalOpen,
+      onSelect: () => setIsCascadeModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-geomagnetic-grid',
+      label: 'Geomagnetic Grid (GIC)',
+      icon: '⚡',
+      category: 'Power & Infrastructure',
+      badge: 'GIC',
+      description: 'CME solar storm induction, transformer core saturation, and blackout risk',
+      active: isGeomagneticGridOpen,
+      onSelect: () => setIsGeomagneticGridOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-power-microgrid',
+      label: 'Power BMS & Solar Harvest',
+      icon: '⚡',
+      category: 'Power & Infrastructure',
+      badge: 'SOLAR',
+      description: 'LiFePO4 BMS battery telemetry, solar harvest forecasting, and load shedding',
+      active: isPowerGridOpen,
+      onSelect: () => setIsPowerGridOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-tactical-microgrid',
+      label: 'Expeditionary Microgrid',
+      icon: '🔋',
+      category: 'Power & Infrastructure',
+      badge: 'GRID',
+      description: 'Solar PV yield, LiFePO4 SoC curves, diesel genset, and 3-tier shedding',
+      active: isTacticalMicrogridOpen,
+      onSelect: () => setIsTacticalMicrogridOpen(true),
+    },
+
+    // Medical, Survival & Legal (17)
+    {
+      id: 'hud-btn-manuals',
+      label: 'Reference & Survival Hub',
+      icon: '📚',
+      category: 'Medical, Survival & Legal',
+      badge: 'MANUALS',
+      description: 'US Constitution, Civil Preparedness Manual, Food Calculator, and catalog',
+      active: showFieldManuals,
+      onSelect: () => setShowFieldManuals(!showFieldManuals),
+    },
+    {
+      id: 'hud-btn-tools-tccc',
+      label: 'TCCC Medicine & DOPE',
+      icon: '🩸',
+      category: 'Medical, Survival & Legal',
+      badge: 'TRAUMA',
+      description: 'TCCC M-A-R-C-H trauma wizard, tourniquet timer, and DOPE solver',
+      active: isTcccMedicalOpen,
+      onSelect: () => setIsTcccMedicalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-squad-vitals',
+      label: 'Squad Biometric Vitals',
+      icon: '❤️',
+      category: 'Medical, Survival & Legal',
+      badge: 'TRIAGE',
+      description: 'Squad ECG rhythms and automated TCCC casualty triage',
+      active: isBiometricTriageOpen,
+      onSelect: () => setIsBiometricTriageOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-alpine-physiology',
+      label: 'Alpine Physiology & AMS',
+      icon: '🏔️',
+      category: 'Medical, Survival & Legal',
+      badge: 'ALPINE',
+      description: 'Barometric lapse, alveolar PAO2, Lake Louise AMS triage, and O2 runtime',
+      active: isAlpinePhysiologyOpen,
+      onSelect: () => setIsAlpinePhysiologyOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-water-security',
+      label: 'Water Security & Triage',
+      icon: '💧',
+      category: 'Medical, Survival & Legal',
+      badge: 'WATER',
+      description: 'Hydrological stream yield (Q=Av), multi-barrier triage, and hydration',
+      active: isWaterSecurityOpen,
+      onSelect: () => setIsWaterSecurityOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-water-potability',
+      label: 'Water Potability Dossier',
+      icon: '💧',
+      category: 'Medical, Survival & Legal',
+      badge: 'PURIFY',
+      description: 'Contaminant scoring, pathogen vectors, and altitude purification protocols',
+      active: isWaterPotabilityOpen,
+      onSelect: () => setIsWaterPotabilityOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-medicinal-flora',
+      label: 'Native Flora & Naturopathy',
+      icon: '🌿',
+      category: 'Medical, Survival & Legal',
+      description: 'Medicinal plants, trees, active phytochemicals, and indications in viewport',
+      active: isFloraModalOpen,
+      onSelect: () => setIsFloraModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-constitutions',
+      label: 'US & State Constitutions',
+      icon: '📜',
+      category: 'Medical, Survival & Legal',
+      badge: 'SOVEREIGN',
+      description: 'Federal Constitution, all 50 State Constitutions, and 6 Territories',
+      active: isConstitutionalModalOpen,
+      onSelect: () => setIsConstitutionalModalOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-blacks-law',
+      label: "Black's Law & Maxims",
+      icon: '⚖️',
+      category: 'Medical, Survival & Legal',
+      badge: 'COMMON LAW',
+      description: "Black's Law Dictionary (1st/2nd/4th/6th ed.) and classical Latin maxims",
+      active: isBlacksLawOpen,
+      onSelect: () => setIsBlacksLawOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-mission-pack',
+      label: 'ATAK CoT & Mission Pack',
+      icon: '📦',
+      category: 'Medical, Survival & Legal',
+      badge: 'MIL-STD-2525',
+      description: 'ATAK CoT XML export/import, AES-256-GCM packages, and QR exchange',
+      active: showMissionPack,
+      onSelect: () => setShowMissionPack(true),
+    },
+    {
+      id: 'hud-btn-tools-field-notes',
+      label: 'Field Notes & Mission Log',
+      icon: '📝',
+      category: 'Medical, Survival & Legal',
+      badge: 'NOTES',
+      description: 'Local-first geotagged mission logs, FlatNotes sync, and Markdown export',
+      active: isFieldNotesOpen,
+      onSelect: () => setIsFieldNotesOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-tactical-blackbox',
+      label: 'Mission Black Box Replay',
+      icon: '📼',
+      category: 'Medical, Survival & Legal',
+      badge: 'REPLAY',
+      description: '4D forensic timeline scrubbing and kinetic mission replay',
+      active: isTacticalBlackBoxOpen,
+      onSelect: () => setIsTacticalBlackBoxOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-nomad-sentinel',
+      label: 'Project NOMAD Sentinel',
+      icon: '🧭',
+      category: 'Medical, Survival & Legal',
+      badge: 'APPLIANCE',
+      description: 'Local hardware appliance probe, Ollama AI, Kiwix ZIM, and Docker kit',
+      active: isNomadSentinelOpen,
+      onSelect: () => setIsNomadSentinelOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-vault',
+      label: 'Anti-Forensics Vault',
+      icon: '🔐',
+      category: 'Medical, Survival & Legal',
+      badge: 'CRYPTO',
+      description: 'AES-256-GCM encrypted notes, duress PIN, and panic zeroization',
+      active: isAntiForensicsOpen,
+      onSelect: () => setIsAntiForensicsOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-shamir-vault',
+      label: 'Shamir Crypto Vault',
+      icon: '🔐',
+      category: 'Medical, Survival & Legal',
+      badge: 'SHAMIR',
+      description: 'Air-gapped k-of-n secret sharing and anti-tamper zeroization',
+      active: isShamirVaultOpen,
+      onSelect: () => setIsShamirVaultOpen(true),
+    },
+    {
+      id: 'hud-btn-tools-security-clearance',
+      label: 'Compartmentalized RBAC',
+      icon: '🔒',
+      category: 'Medical, Survival & Legal',
+      badge: 'ZERO-TRUST',
+      description: 'Multi-level security clearance, FIDO2 passkey auth, and zero-trust locks',
+      active: isSecurityClearanceOpen,
+      onSelect: () => setIsSecurityClearanceOpen(true),
+    },
+    {
+      id: 'hud-btn-admin-reputation',
+      label: 'Crowdsource Admin & Trust',
+      icon: '🛡️',
+      category: 'Medical, Survival & Legal',
+      badge: 'ADMIN',
+      description: 'Moderate user submissions, view reporter reputation, and vouch history',
+      active: showAdminReputationModal,
+      onSelect: () => setShowAdminReputationModal(true),
+    },
+    {
+      id: 'hud-btn-alert-command-center',
+      label: 'Multi-Channel Alert Center',
+      icon: '🔔',
+      category: 'Cyber, OSINT & Recon',
+      badge: unreadAlertCount > 0 ? `${unreadAlertCount} NEW` : 'ARMED',
+      description: 'Configure Email, SMS, Browser/Mobile Push, Discord, Slack, Telegram, ntfy & Threat Rules',
+      active: isAlertCenterOpen,
+      onSelect: () => {
+        setAlertCenterInitialTab('feed');
+        setIsAlertCenterOpen(true);
+      },
+    },
+    {
+      id: 'hud-btn-maya-jarvis',
+      label: 'Maya 3D Co-Pilot',
+      icon: '💠',
+      category: 'Comms, RF & Space',
+      badge: '3D + VOICE',
+      description: 'Unified autonomous 3D avatar co-pilot for deep intelligence, forecasts, SITREPs, map control, and alerts',
+      active: isMayaHudExpanded,
+      onSelect: () => setIsMayaHudExpanded(prev => !prev),
+    },
+    {
+      id: 'hud-btn-setup-guide',
+      label: 'Setup & Operator Guide',
+      icon: '📘',
+      category: 'Medical, Survival & Legal',
+      badge: isHomeLocationConfigured(settings) ? 'GUIDE' : 'SETUP REQ',
+      description: 'Interactive onboarding checklist, Home Location setup, Solar/Alert calibration, and long-term playbook',
+      active: isSetupGuideOpen,
+      onSelect: () => openSetupGuide(isHomeLocationConfigured(settings) ? 'playbook' : 'home', null),
+    },
+  ];
+  const activeModulesCount = tacticalModuleItems.filter((item) => item.active).length;
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>
       <Map
+        key={`sphinx-map-${mapInstanceKey}`}
         ref={mapRef}
         initialViewState={viewState}
         reuseMaps={false}
@@ -2578,53 +4601,81 @@ export default function SphinxMap() {
         boxZoom={true}
         keyboard={true}
         style={{ width: '100%', height: '100%' }}
-        maxTileCacheSize={60}
+        maxTileCacheSize={80}
+        refreshExpiredTiles={false}
         transformRequest={transformRequest}
         dragRotate={true}
         touchPitch={true}
         touchZoomRotate={true}
         maxPitch={85}
         onError={(e) => {
-          if (e?.error?.message?.includes('glyphs') || (e as any)?.statusMessage?.includes('glyphs')) return;
+          const msg = e?.error?.message || (e as any)?.statusMessage || '';
+          if (msg.includes('glyphs')) return;
+          const srcId = (e as any)?.sourceId || '';
+          const isBasemapErr =
+            srcId === 'street-map' ||
+            srcId === 'dark-canvas-map' ||
+            srcId === 'satellite-imagery' ||
+            msg.includes('arcgisonline.com') ||
+            msg.includes('gibs.earthdata.nasa.gov') ||
+            msg.includes('mesonet.agron.iastate.edu');
+          if (isBasemapErr) {
+            const now = Date.now();
+            if (now - basemapErrorMetaRef.current.windowStart > 15000) {
+              basemapErrorMetaRef.current = { count: 1, windowStart: now };
+            } else {
+              basemapErrorMetaRef.current.count += 1;
+            }
+            if (basemapErrorMetaRef.current.count >= 4 && !basemapFallbackRef.current) {
+              console.warn('[Sphinx GL] Switching to fallback basemap tile provider after repeated tile errors');
+              setBasemapFallbackActive(true);
+            }
+          }
           console.error("MapLibre GL Error:", e);
-          if (e?.error?.message?.includes('WebGL') || (e as any)?.statusMessage?.includes('WebGL')) {
-            setIsWebGLSupported(false);
+          if (msg.includes('WebGL')) {
+            if (mapHasLoadedOnceRef.current) {
+              triggerWebGLRecovery('maplibre-webgl-error');
+            } else {
+              setIsWebGLSupported(false);
+            }
           }
         }}
         mapStyle={BASE_MAP_STYLE as any}
         onLoad={(e) => {
           const map = e.target;
+          mapHasLoadedOnceRef.current = true;
+          setIsRecoveringWebGL(false);
+          setWebglRecoveryFailed(false);
+          if (webglHealthyTimerRef.current) clearTimeout(webglHealthyTimerRef.current);
+          webglHealthyTimerRef.current = setTimeout(() => {
+            webglRecoveryAttemptsRef.current = 0;
+          }, 30000);
+
           if (typeof window !== 'undefined') {
             (window as any)._sphinxMap = map;
           }
           map.on('styleimagemissing', (evt: any) => {
-            const id = evt.id;
-            if (id === 'plane-icon' && !map.hasImage(id)) {
-              const img = new Image(24, 24);
-              img.onload = () => {
-                if (!map.hasImage(id)) map.addImage(id, img, { sdf: true });
-              };
-              img.src = 'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"/></svg>';
-            }
-            if (id === 'boat-icon' && !map.hasImage(id)) {
-              const img = new Image(24, 24);
-              img.onload = () => {
-                if (!map.hasImage(id)) map.addImage(id, img, { sdf: true });
-              };
-              img.src = 'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 9H9L12 2zm-8 9h16l-3 9H7l-3-9z"/></svg>';
+            if (evt.id === 'plane-icon' || evt.id === 'boat-icon') {
+              ensureMapIcons(map);
             }
           });
-          
-          if (!map.hasImage('plane-icon')) {
-            const img = new Image(24, 24);
-            img.onload = () => { if (!map.hasImage('plane-icon')) map.addImage('plane-icon', img, { sdf: true }); };
-            img.src = 'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5L21 16z"/></svg>';
-          }
-          if (!map.hasImage('boat-icon')) {
-            const bImg = new Image(24, 24);
-            bImg.onload = () => { if (!map.hasImage('boat-icon')) map.addImage('boat-icon', bImg, { sdf: true }); };
-            bImg.src = 'data:image/svg+xml;charset=utf-8,<svg width="24" height="24" viewBox="0 0 24 24" fill="%23ffffff" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 9H9L12 2zm-8 9h16l-3 9H7l-3-9z"/></svg>';
-          }
+          ensureMapIcons(map);
+
+          map.on('webglcontextlost', (evt: any) => {
+            evt?.originalEvent?.preventDefault?.();
+            console.warn('[Sphinx GL] WebGL context lost — recovering map renderer');
+            triggerWebGLRecovery('webglcontextlost');
+          });
+          map.on('webglcontextrestored', () => {
+            ensureMapIcons(map);
+            optimizeWaterAndLakeLabels(map);
+            reloadRasterSources(map);
+            try {
+              map.resize();
+              map.triggerRepaint?.();
+            } catch {}
+          });
+
           updateBbox();
           loadWatchtowerData();
           try {
@@ -2701,42 +4752,38 @@ export default function SphinxMap() {
         )}
         {isStreetMap && (
           <Source
+            key={`street-src-${basemapFallbackActive ? 'fb' : 'pri'}-${basemapReloadNonce}`}
             id="street-map"
             type="raster"
-            tiles={[
-              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-            ]}
+            tiles={streetTiles}
             tileSize={256}
             maxzoom={19}
           >
-            <Layer id="street-layer" type="raster" beforeId="geofence-fill" />
+            <Layer id="street-layer" type="raster" beforeId="basemap-top-anchor" />
           </Source>
         )}
 
         {isDarkCanvas && (
           <>
             <Source
+              key={`dark-src-${basemapFallbackActive ? 'fb' : 'pri'}-${basemapReloadNonce}`}
               id="dark-canvas-map"
               type="raster"
-              tiles={[
-                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
-              ]}
+              tiles={darkCanvasTiles}
               tileSize={256}
-              maxzoom={16}
+              maxzoom={basemapFallbackActive ? 19 : 16}
             >
-              <Layer id="dark-canvas-layer" type="raster" beforeId="geofence-fill" />
+              <Layer id="dark-canvas-layer" type="raster" beforeId="basemap-top-anchor" />
             </Source>
-            {settings.layers.labels && (
+            {settings.layers.labels && !basemapFallbackActive && (
               <Source
                 id="dark-canvas-labels"
                 type="raster"
-                tiles={[
-                  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
-                ]}
+                tiles={darkLabelsTiles}
                 tileSize={256}
                 maxzoom={16}
               >
-                <Layer id="dark-canvas-labels-layer" type="raster" beforeId="geofence-fill" paint={{ 'raster-opacity': 0.95 }} />
+                <Layer id="dark-canvas-labels-layer" type="raster" beforeId="basemap-top-anchor" paint={{ 'raster-opacity': 0.95 }} />
               </Source>
             )}
           </>
@@ -2744,25 +4791,17 @@ export default function SphinxMap() {
 
         {isSatellite && (
           <Source
-            key={settings.satellite_provider || 'hd_arcgis'}
+            key={`${settings.satellite_provider || 'hd_arcgis'}-${basemapFallbackActive ? 'fb' : 'pri'}-${basemapReloadNonce}`}
             id="satellite-imagery"
             type="raster"
-            tiles={[
-              settings.satellite_provider === 'nasa_viirs'
-                ? `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${satelliteDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`
-                : settings.satellite_provider === 'nasa_modis'
-                ? `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${satelliteDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`
-                : settings.satellite_provider === 'goes_live'
-                ? 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/goes-east-vis-1km/{z}/{x}/{y}.png'
-                : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-            ]}
+            tiles={satelliteTiles}
             tileSize={256}
             maxzoom={19}
           >
             <Layer
               id="satellite-layer"
               type="raster"
-              beforeId="geofence-fill"
+              beforeId="basemap-top-anchor"
               paint={{
                 'raster-opacity': settings.layers.solar_terminator ? 0.88 : 1.0,
                 'raster-brightness-min': settings.layers.solar_terminator ? 0.0 : 0.18,
@@ -2786,7 +4825,7 @@ export default function SphinxMap() {
             <Layer
               id="topography-raster-layer"
               type="raster"
-              beforeId="geofence-line"
+              beforeId="basemap-top-anchor"
               paint={{ 'raster-opacity': (topoProvider === 'elevation_heatmap') ? (topoOpacity ?? 0.85) : ((isStreetMap && topoProvider !== 'usgs_relief') ? 1.0 : (topoOpacity ?? 0.85)) }}
             />
           </Source>
@@ -2803,7 +4842,7 @@ export default function SphinxMap() {
             <Layer
               id="regular-topography-layer"
               type="raster"
-              beforeId="geofence-fill"
+              beforeId="basemap-top-anchor"
               paint={{ 'raster-opacity': 0.9 }}
             />
           </Source>
@@ -2815,7 +4854,7 @@ export default function SphinxMap() {
               <Layer
                 id="country-boundary-lines"
                 type="line"
-                beforeId="geofence-fill"
+                beforeId="basemap-top-anchor"
                 paint={{
                   'line-color': isSatellite ? '#fbbf24' : '#f59e0b',
                   'line-width': isSatellite ? 2 : 1.5,
@@ -2827,7 +4866,7 @@ export default function SphinxMap() {
               <Layer
                 id="state-boundary-lines"
                 type="line"
-                beforeId="geofence-fill"
+                beforeId="basemap-top-anchor"
                 paint={{
                   'line-color': isSatellite ? '#38bdf8' : '#cbd5e1',
                   'line-width': isSatellite ? 1.5 : 1,
@@ -2844,16 +4883,14 @@ export default function SphinxMap() {
             <Source
               id="map-roads-labels"
             type="raster"
-            tiles={[
-              'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'
-            ]}
+            tiles={roadsLabelsTiles}
             tileSize={256}
             maxzoom={19}
           >
             <Layer
               id="map-roads-labels-layer"
               type="raster"
-              beforeId="geofence-fill"
+              beforeId="basemap-top-anchor"
               paint={{
                 'raster-opacity': 1.0,
                 'raster-contrast': 0.25,
@@ -2864,16 +4901,14 @@ export default function SphinxMap() {
           <Source
             id="map-places-labels"
             type="raster"
-            tiles={[
-              'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
-            ]}
+            tiles={placesLabelsTiles}
             tileSize={256}
             maxzoom={19}
           >
             <Layer
               id="map-places-labels-layer"
               type="raster"
-              beforeId="geofence-fill"
+              beforeId="basemap-top-anchor"
               paint={{
                 'raster-opacity': 1.0,
                 'raster-contrast': 0.25,
@@ -3072,7 +5107,9 @@ export default function SphinxMap() {
               filter={['has', 'point_count']}
               layout={{
                 'text-field': '{point_count_abbreviated}',
-                'text-size': 11
+                'text-size': 11,
+                'text-allow-overlap': true,
+                'text-ignore-placement': true
               }}
               paint={{ 'text-color': '#ffffff' }}
             />
@@ -3082,8 +5119,8 @@ export default function SphinxMap() {
               type="circle" 
               filter={['!', ['has', 'point_count']]}
               paint={{ 
-                'circle-radius': 5.5, 
-                'circle-color': '#d946ef', 
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 9, 5.5, 13, 7.5, 16, 10], 
+                'circle-color': ['case', ['==', ['get', 'is_physical'], true], '#e879f9', '#a855f7'], 
                 'circle-stroke-color': '#ffffff', 
                 'circle-stroke-width': 1.5,
                 'circle-opacity': getOpacity('cell_towers', 0.95)
@@ -3749,7 +5786,7 @@ export default function SphinxMap() {
           />
         </Source>
 
-        {settings.layers.weather_pressure && (
+        {settings.layers.weather_pressure && isobarData && (
           <Source id="weather-isobars-source" type="geojson" data={isobarData}>
             <Layer
               id="weather-isobars-line"
@@ -5866,7 +7903,7 @@ export default function SphinxMap() {
               <div className="text-slate-100 text-sm font-sans w-full max-w-[min(460px,calc(100vw-32px))] max-h-[min(560px,calc(100vh-130px))] overflow-y-auto p-3 custom-scrollbar bg-slate-950/80 backdrop-blur-md border border-cyan-800/60 rounded-lg shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
               <h3 className="font-bold text-base border-b border-cyan-500/30 text-white mb-1.5 pb-1 uppercase tracking-wide">
                 {selectedFeature.properties.type === 'custom_pin' ? 'Custom Pin' :
-                 selectedFeature.properties.type === 'cell_tower' ? (selectedFeature.properties.is_physical ? 'Physical Mast' : 'Coverage Centroid') : 
+                 (selectedFeature.properties.type === 'cell_tower' || selectedFeature.layerId === 'cell-tower-layer') ? (selectedFeature.properties.is_physical ? 'Physical Cell Tower (FCC)' : 'Cell Coverage Centroid') : 
                  selectedFeature.properties.type === 'aircraft' ? 'Aircraft' :
                  selectedFeature.properties.type === 'spring' ? 'Natural Spring' : 
                  selectedFeature.properties.type === 'power' ? 'Power Infrastructure' :
@@ -5913,21 +7950,27 @@ export default function SphinxMap() {
                  'Data Point'}
               </h3>
               
-              {selectedFeature.properties.type === 'cell_tower' && (
-                <div className="space-y-1 mt-2">
-                  <p><strong>Radio:</strong> {selectedFeature.properties.radio || 'Unknown'}</p>
-                  <p><strong>Network:</strong> {selectedFeature.properties.net || 'Unknown'}</p>
-                  <p><strong>Cell ID/Name:</strong> {selectedFeature.properties.cell || 'Unknown'}</p>
-                  {selectedFeature.properties.is_physical && (
-                    <>
-                      <p><strong>Structure:</strong> {selectedFeature.properties.structure_type || 'Unknown'}</p>
-                      <p><strong>Height AGL:</strong> {selectedFeature.properties.height ? `${selectedFeature.properties.height}m` : 'Unknown'}</p>
-                      <p><strong>Lighting:</strong> {selectedFeature.properties.lighting || 'Unknown'}</p>
-                    </>
-                  )}
-                  {selectedFeature.properties.range && !selectedFeature.properties.is_physical && <p><strong>Coverage Range:</strong> {selectedFeature.properties.range}m</p>}
-                </div>
-              )}
+              {(selectedFeature.properties.type === 'cell_tower' || selectedFeature.layerId === 'cell-tower-layer') && (() => {
+                const rawHeight = Number(selectedFeature.properties.height);
+                const validHeight = Number.isFinite(rawHeight) && rawHeight > 0 && rawHeight <= 1000 ? rawHeight : null;
+                return (
+                  <div className="space-y-1 mt-2">
+                    <p><strong>Radio:</strong> {selectedFeature.properties.radio || 'Unknown'}</p>
+                    <p><strong>Carrier / Owner:</strong> {selectedFeature.properties.net || 'Unknown'}</p>
+                    <p><strong>ASR / Cell ID:</strong> {selectedFeature.properties.cell || 'Unknown'}</p>
+                    {selectedFeature.properties.is_physical && (
+                      <>
+                        <p><strong>Structure:</strong> {selectedFeature.properties.structure_type || 'Unknown'}</p>
+                        <p><strong>Height AGL:</strong> {validHeight ? `${validHeight}m` : 'Not reported'}</p>
+                        <p><strong>Lighting:</strong> {selectedFeature.properties.lighting || 'Unknown'}</p>
+                      </>
+                    )}
+                    {selectedFeature.properties.range && !selectedFeature.properties.is_physical && (
+                      <p><strong>Coverage Range:</strong> {selectedFeature.properties.range}m</p>
+                    )}
+                  </div>
+                );
+              })()}
               
               {selectedFeature.properties.type === 'aircraft' && (() => {
                 const altM = selectedFeature.properties.altitude || 0;
@@ -6945,6 +8988,28 @@ export default function SphinxMap() {
                 </div>
               )}
 
+              {selectedFeature.layerId === 'sentinel-alert-feature' && (
+                <div className="space-y-1.5 mt-2 font-mono text-xs">
+                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-amber-500/40">
+                    <span className="font-bold text-sm text-amber-300">{selectedFeature.properties.name}</span>
+                    {selectedFeature.properties.severity && (
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-200 font-bold border border-amber-500/60 shrink-0">
+                        {selectedFeature.properties.severity}
+                      </span>
+                    )}
+                  </div>
+                  {selectedFeature.properties.category && (
+                    <p className="text-[10px] text-cyan-300 uppercase tracking-wider font-bold">{selectedFeature.properties.category}</p>
+                  )}
+                  {selectedFeature.properties.description && (
+                    <p className="text-slate-200 text-[11px] leading-relaxed">{selectedFeature.properties.description}</p>
+                  )}
+                  {selectedFeature.properties.actionText && (
+                    <p className="text-cyan-200 text-[11px] font-semibold">Next step: {selectedFeature.properties.actionText}</p>
+                  )}
+                </div>
+              )}
+
               {(selectedFeature.layerId === 'strategic-facilities-point' || selectedFeature.properties.facilityType) && (
                 <div className="space-y-1.5 mt-2 font-mono text-xs">
                   <div className="flex items-center justify-between pb-1 border-b border-purple-500/40">
@@ -7151,8 +9216,11 @@ export default function SphinxMap() {
                 lng: Number(resort.lng),
                 address: `${resort.name} Resort`
               });
-              setShowDirections(true);
               setSelectedSnowboardResort(null);
+              requireHomeLocation(
+                'Set your Home Location first so directions start from your real location.',
+                () => setShowDirections(true)
+              );
             }}
             onFocusPistes={(resort) => {
               if (mapRef.current) {
@@ -7212,6 +9280,38 @@ export default function SphinxMap() {
         {/* Built-in MapLibre Navigation Control (Zoom + Interactive Compass Heading Needle) */}
         <NavigationControl position="top-right" style={{ marginTop: 75, marginRight: 14 }} showCompass={true} showZoom={true} visualizePitch={true} />
       </Map>
+
+      {(isRecoveringWebGL || webglRecoveryFailed) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2 rounded-lg border font-mono text-xs shadow-xl backdrop-blur-md ${
+            webglRecoveryFailed
+              ? 'bg-red-950/90 border-red-500/60 text-red-100 pointer-events-auto'
+              : 'bg-slate-950/90 border-cyan-500/50 text-cyan-200 pointer-events-none'
+          }`}
+        >
+          <span>
+            {webglRecoveryFailed
+              ? 'GPU map renderer paused after repeated WebGL context losses.'
+              : 'Restoring GPU map context...'}
+          </span>
+          {webglRecoveryFailed && (
+            <button
+              type="button"
+              onClick={() => {
+                webglRecoveryAttemptsRef.current = 0;
+                setWebglRecoveryFailed(false);
+                setIsRecoveringWebGL(true);
+                setMapInstanceKey((k) => k + 1);
+              }}
+              className="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-semibold transition-colors"
+            >
+              Reload Map Renderer
+            </button>
+          )}
+        </div>
+      )}
 
       {alerts.length > 0 && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-[0.5vw] pointer-events-none">
@@ -7628,7 +9728,19 @@ export default function SphinxMap() {
               {renderLayerBadge(visibleCounts.disasters, 'disasters', 'text-red-500')}
             </div>
 
-            <div title={DATA_POINTS_TOOLTIPS['crime_live']} className={`flex justify-between items-center cursor-pointer hover:bg-white/5 p-1.5 rounded transition-colors ${!settings.layers.crime_live ? 'opacity-50' : ''}`} onClick={() => toggleLayer('crime_live')} onMouseEnter={() => setHoveredLegendLayer('crime_live')} onMouseLeave={() => setHoveredLegendLayer(null)}>
+            <div
+              title={DATA_POINTS_TOOLTIPS['crime_live']}
+              className={`flex justify-between items-center cursor-pointer hover:bg-white/5 p-1.5 rounded transition-colors ${!settings.layers.crime_live ? 'opacity-50' : ''}`}
+              onClick={() => {
+                if (settings.layers.crime_live) {
+                  toggleLayer('crime_live');
+                } else {
+                  openCrimeView({ enableLayer: true, openPanel: false });
+                }
+              }}
+              onMouseEnter={() => setHoveredLegendLayer('crime_live')}
+              onMouseLeave={() => setHoveredLegendLayer(null)}
+            >
               <span className="flex items-center gap-3">
                 <button 
                   type="button" 
@@ -7645,7 +9757,10 @@ export default function SphinxMap() {
                       <button
                         type="button"
                         data-testid="sidebar-crime-city-pill"
-                        onClick={(e) => { e.stopPropagation(); setShowCityCrimePanel(true); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openCrimeView({ enableLayer: true, openPanel: true });
+                        }}
                         className="text-[9px] px-1 bg-red-950/80 text-red-300 hover:text-white rounded border border-red-800 transition-colors"
                         title="Open City & Neighborhood Crime Intelligence"
                       >
@@ -7665,8 +9780,10 @@ export default function SphinxMap() {
                 if (settings.tier === 'free') {
                   setTierUpgradeTrigger('crime_heatmap');
                   setShowTierUpgrade(true);
-                } else {
+                } else if (settings.layers.crime_heatmap) {
                   toggleLayer('crime_heatmap');
+                } else {
+                  openCrimeView({ enableLayer: false, enableHeatmap: true, openPanel: false });
                 }
               }} 
               onMouseEnter={() => setHoveredLegendLayer('crime_heatmap')} 
@@ -8457,41 +10574,65 @@ export default function SphinxMap() {
         }}
         className="fixed z-30 flex flex-nowrap items-start justify-between gap-2 sm:gap-4 pointer-events-none transition-all duration-300 ease-in-out"
       >
-        {/* Left C2 Group: Search bar positioned ABOVE Sphinx OS dropdown */}
+        {/* Left C2 Group: Search bar ABOVE [SPHINX OS dropdown + Ask Maya], directly above Data Points */}
         <div className="flex flex-col items-start gap-1.5 shrink-0 pointer-events-none">
-          <div className="pointer-events-auto order-2 flex items-center gap-1.5 sm:gap-2 shrink-0 bg-black/85 border border-cyan-800/80 px-2 sm:px-2.5 py-1.5 rounded-lg backdrop-blur-md shadow-[0_0_15px_rgba(8,145,178,0.3)]">
-            <h1 className="text-xs sm:text-sm font-bold text-cyan-400 tracking-widest whitespace-nowrap">{headerTier === 'mobile' ? 'SPHINX' : 'SPHINX OS'}</h1>
-          <button
-            type="button"
-            data-testid="hud-btn-tier-pill"
-            onClick={() => {
-              setTierUpgradeTrigger(null);
-              setShowTierUpgrade(true);
-            }}
-            className={`relative group text-[9px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold border transition-all hover:scale-105 ${settings.tier === 'sovereign' ? 'bg-purple-950 text-purple-300 border-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]' : settings.tier === 'pro' ? 'bg-cyan-950 text-cyan-300 border-cyan-500 shadow-[0_0_10px_rgba(6,182,212,0.4)]' : 'bg-slate-800 text-gray-300 border-gray-600 hover:text-white'}`}
-            title="View Tier Entitlements & Live Simulator"
-          >
-            {(settings.tier || 'free').toUpperCase()}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">VIEW TIER ENTITLEMENTS</span>
-          </button>
-          <button 
-            type="button"
-            data-testid="hud-btn-toggle-legend"
-            onClick={() => setIsLegendCollapsed(!isLegendCollapsed)}
-            className="relative group text-cyan-400 hover:text-white transition-colors p-0.5 sm:p-1 text-xs sm:text-sm font-bold flex items-center gap-1"
-            title={isLegendCollapsed ? "Open Tactical Layers Sidebar" : "Collapse Tactical Layers Sidebar"}
-          >
-            <span>{isLegendCollapsed ? '▶' : '▼'}</span>
-            {(headerTier === 'full' || headerTier === 'standard') && (
-              <span className="text-[11px] font-semibold text-cyan-300">
-                DATA
-              </span>
-            )}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-              {isLegendCollapsed ? 'OPEN TACTICAL LAYERS' : 'COLLAPSE TACTICAL LAYERS'}
-            </span>
-          </button>
-        </div>
+          <div className="order-2 flex items-center gap-1.5 sm:gap-2 shrink-0 pointer-events-none">
+            <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0 bg-black/85 border border-cyan-800/80 px-2 sm:px-2.5 py-1.5 rounded-lg backdrop-blur-md shadow-[0_0_15px_rgba(8,145,178,0.3)]">
+              <h1 className="text-xs sm:text-sm font-bold text-cyan-400 tracking-widest whitespace-nowrap">{headerTier === 'mobile' ? 'SPHINX' : 'SPHINX OS'}</h1>
+              <button
+                type="button"
+                data-testid="hud-btn-tier-pill"
+                onClick={() => {
+                  setTierUpgradeTrigger(null);
+                  setShowTierUpgrade(true);
+                }}
+                className={`relative group text-[9px] px-1.5 sm:px-2 py-0.5 rounded-full font-bold border transition-all hover:scale-105 ${settings.tier === 'sovereign' ? 'bg-purple-950 text-purple-300 border-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]' : settings.tier === 'pro' ? 'bg-cyan-950 text-cyan-300 border-cyan-500 shadow-[0_0_10px_rgba(6,182,212,0.4)]' : 'bg-slate-800 text-gray-300 border-gray-600 hover:text-white'}`}
+                title="View Tier Entitlements & Live Simulator"
+              >
+                {(settings.tier || 'free').toUpperCase()}
+                <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">VIEW TIER ENTITLEMENTS</span>
+              </button>
+              <button 
+                type="button"
+                data-testid="hud-btn-toggle-legend"
+                onClick={() => setIsLegendCollapsed(!isLegendCollapsed)}
+                className="relative group text-cyan-400 hover:text-white transition-colors p-0.5 sm:p-1 text-xs sm:text-sm font-bold flex items-center gap-1"
+                title={isLegendCollapsed ? "Open Tactical Layers Sidebar" : "Collapse Tactical Layers Sidebar"}
+              >
+                <span>{isLegendCollapsed ? '▶' : '▼'}</span>
+                {(headerTier === 'full' || headerTier === 'standard') && (
+                  <span className="text-[11px] font-semibold text-cyan-300">
+                    DATA
+                  </span>
+                )}
+                <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
+                  {isLegendCollapsed ? 'OPEN TACTICAL LAYERS' : 'COLLAPSE TACTICAL LAYERS'}
+                </span>
+              </button>
+            </div>
+
+            {/* Unified Ask Maya 3D Co-Pilot Launcher (right of SPHINX OS, above Data Points, below Search bar) */}
+            <button
+              type="button"
+              data-testid="hud-btn-maya-jarvis"
+              onClick={() => setIsMayaHudExpanded(prev => !prev)}
+              className={`pointer-events-auto relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                isMayaHudExpanded
+                  ? 'bg-indigo-950/95 border-cyan-400 text-white shadow-[0_0_18px_rgba(34,211,238,0.45)]'
+                  : 'bg-black/85 border-indigo-500/75 text-indigo-100 hover:border-cyan-400 hover:bg-indigo-950/80 shadow-[0_0_15px_rgba(99,102,241,0.3)]'
+              }`}
+              title="Ask Maya — 3D Autonomous Co-Pilot (Ctrl+J)"
+            >
+              <img
+                src={typeof window !== 'undefined' && window.location.pathname.startsWith('/sphinx') ? '/sphinx/maya_logo_final.png' : '/maya_logo_final.png'}
+                alt="Maya"
+                className="w-4 h-4 sm:w-5 sm:h-5 rounded-full object-cover border border-cyan-400/80 shrink-0"
+              />
+              <span className="font-bold whitespace-nowrap">{headerTier === 'mobile' ? 'Maya' : 'Ask Maya'}</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+              <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-indigo-300 border border-indigo-500/70 shadow-[0_0_12px_rgba(129,140,248,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ASK MAYA 3D CO-PILOT (CTRL+J)</span>
+            </button>
+          </div>
 
         <div 
           className="pointer-events-auto order-1 w-48 sm:w-60 md:w-72 lg:w-80 xl:w-96 2xl:w-[420px] max-w-[calc(100vw-32px)] transition-all duration-200"
@@ -8499,7 +10640,6 @@ export default function SphinxMap() {
           <GeocodingSearch 
             placeholder={headerTier === 'full' || headerTier === 'standard' ? "Search locations..." : "Search..."} 
             onLocationSelected={(loc) => {
-              console.log('[SphinxMap] onLocationSelected:', loc);
               const targetZoom = loc.zoom || (loc.category === 'lake' ? 12 : loc.category === 'ski_resort' ? 13.5 : 14);
               if (mapRef.current) {
                 mapRef.current.flyTo({ center: [loc.lon, loc.lat], zoom: targetZoom, duration: 2200 });
@@ -8570,51 +10710,47 @@ export default function SphinxMap() {
 
               const locationName = (loc.name && loc.name !== 'Unknown') ? loc.name : (loc.city || (loc.postcode ? `Area ${loc.postcode}` : 'Selected Area'));
               if (settings.layers.crime_live || showCityCrimePanel) {
-                handleSelectCityCrime(locationName, loc.lat, loc.lon);
-                setShowCityCrimePanel(true);
+                if (!isDefaultUnsetHomeLocation({ lat: loc.lat, lon: loc.lon })) {
+                  handleSelectCityCrime(locationName, loc.lat, loc.lon);
+                  setShowCityCrimePanel(true);
+                }
               }
             }} 
           />
         </div>
       </div>
 
-      <div id="sphinx-hud-launcher" className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-visible flex-nowrap py-0.5 justify-end z-20">
-        <button
-          type="button"
-          data-testid="hud-scroll-left"
-          onClick={() => scrollHud('left')}
-          className="hidden md:flex items-center justify-center w-5 h-7 rounded bg-black/85 hover:bg-cyan-950 border border-cyan-800/60 text-cyan-400 text-xs shrink-0 transition-colors"
-          title="Scroll HUD tools left"
-        >
-          ‹
-        </button>
-        <div 
-          ref={hudScrollRef}
-          onWheel={(e) => {
-            if (e.deltaY !== 0 && e.currentTarget) {
-              e.currentTarget.scrollLeft += e.deltaY;
-            }
-          }}
-          className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-x-auto no-scrollbar scroll-smooth py-0.5 px-0.5"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          {/* 0. Sphinx Tactical AI Launcher */}
-          <button 
+      <div
+        id="sphinx-hud-launcher"
+        role="toolbar"
+        aria-label="Command bar"
+        className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 flex-wrap justify-end py-0.5 z-20"
+      >
+          {/* 0c. Multi-Channel Alert Command Center */}
+          <button
             type="button"
-            data-testid="hud-btn-sphinx-ai"
-            onClick={() => setShowAIAssistant(!showAIAssistant)}
-            className={`relative group px-2 sm:px-3 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-              showAIAssistant
-                ? 'bg-cyan-900 border-cyan-400 text-cyan-100 shadow-[0_0_18px_rgba(6,182,212,0.7)] animate-pulse'
-                : 'bg-black/85 border-cyan-700/80 text-cyan-300 hover:bg-cyan-950/80 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
+            data-testid="hud-btn-alert-center"
+            onClick={() => {
+              setAlertCenterInitialTab('feed');
+              setIsAlertCenterOpen(true);
+            }}
+            className={`relative group px-2 sm:px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer ${
+              criticalAlertCount > 0
+                ? 'bg-red-950/90 border-red-400 text-red-100 shadow-[0_0_16px_rgba(239,68,68,0.65)] animate-pulse'
+                : isAlertCenterOpen
+                  ? 'bg-amber-950/90 border-amber-400 text-amber-100'
+                  : 'bg-black/85 border-amber-800/80 text-amber-300 hover:bg-amber-950/70'
             }`}
-            title="Launch Sphinx Tactical AI Intelligence Analyst (Crime in any city, Aviation crash analytics, Map telemetry)"
+            title="Multi-Channel Tactical Alert Command Center (Email, SMS, Desktop/Mobile Push, Webhooks)"
           >
-            <span className="text-sm">🧠</span>
-            {headerTier === 'full' && <span className="font-bold">SPHINX AI</span>}
-            {(headerTier === 'standard' || headerTier === 'compact') && <span className="font-bold">AI</span>}
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">LAUNCH SPHINX AI INTELLIGENCE ASSISTANT</span>
+            <Bell size={14} className="shrink-0" />
+            {headerTier === 'full' && <span className="font-bold">ALERTS</span>}
+            {unreadAlertCount > 0 && (
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${criticalAlertCount > 0 ? 'bg-red-600 text-white' : 'bg-amber-500 text-black'}`}>
+                {unreadAlertCount > 99 ? '99+' : unreadAlertCount}
+              </span>
+            )}
+            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">MULTI-CHANNEL ALERT COMMAND CENTER</span>
           </button>
 
           {/* Mission Presets Dropdown */}
@@ -8622,7 +10758,12 @@ export default function SphinxMap() {
             <button 
               type="button"
               data-testid="hud-btn-mission-presets"
-              onClick={() => setShowMissionPresets(!showMissionPresets)}
+              aria-haspopup="menu"
+              aria-expanded={showMissionPresets}
+              onClick={() => {
+                setShowToolsMenu(false);
+                setShowMissionPresets(!showMissionPresets);
+              }}
               className={`relative group px-2 sm:px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1 sm:gap-1.5 shrink-0 ${
                 showMissionPresets || activePresetId
                   ? 'bg-purple-950/90 border-purple-400 text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.5)]'
@@ -8630,13 +10771,13 @@ export default function SphinxMap() {
               }`}
               title="Tactical Mission Presets (Airspace, Maritime, Disaster, Topo Recon, Full Spectrum)"
             >
-              <span>🎯</span>
+              <span aria-hidden="true">🎯</span>
               {(headerTier === 'full' || headerTier === 'standard') && (
                 <span className="font-bold">
                   {activePresetId ? MISSION_PRESETS.find(p => p.id === activePresetId)?.name.split(' ')[0] : 'PRESETS'}
                 </span>
               )}
-              <span className="text-[10px] text-purple-300">▼</span>
+              <span aria-hidden="true" className="text-[10px] text-purple-300">▼</span>
               <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-purple-300 border border-purple-500/70 shadow-[0_0_12px_rgba(168,85,247,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TACTICAL MISSION PRESETS</span>
             </button>
 
@@ -8644,7 +10785,7 @@ export default function SphinxMap() {
               <div className="absolute top-full mt-2 right-0 w-72 bg-black/95 border border-purple-500/80 rounded-xl shadow-[0_4px_25px_rgba(168,85,247,0.4)] backdrop-blur-md p-2 font-mono text-xs z-50 space-y-1">
                 <div className="text-[10px] font-bold text-purple-300 px-2 py-1 uppercase tracking-wider flex justify-between border-b border-purple-900/60">
                   <span>SITUATIONAL MISSION PROFILES</span>
-                  <button onClick={() => setShowMissionPresets(false)} className="text-gray-400 hover:text-white">✕</button>
+                  <button type="button" onClick={() => setShowMissionPresets(false)} className="text-gray-400 hover:text-white">✕</button>
                 </div>
                 {MISSION_PRESETS.map((preset) => (
                   <button
@@ -8659,7 +10800,7 @@ export default function SphinxMap() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold flex items-center gap-1.5 text-xs text-purple-200">
-                        <span>{preset.icon}</span> {preset.name}
+                        <span aria-hidden="true">{preset.icon}</span> {preset.name}
                       </span>
                       <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800">
                         {preset.basemap}
@@ -8672,53 +10813,6 @@ export default function SphinxMap() {
             )}
           </div>
 
-          {/* Tactical Audio & Binaural Launcher */}
-          <button 
-            type="button"
-            data-testid="hud-btn-tactical-audio"
-            onClick={() => setShowTacticalAudio(!showTacticalAudio)}
-            className={`relative group px-2 sm:px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-              showTacticalAudio || isAudioEnginePlaying
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/80 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
-            }`}
-            title="Tactical Audio & Binaural Entrainment Engine (40Hz Gamma, 7.83Hz Schumann, Sub-Bass Drone)"
-          >
-            <span>🎧</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-bold">AUDIO</span>}
-            {isAudioEnginePlaying && (
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
-            )}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TACTICAL BINAURAL & AUDIO HUD</span>
-          </button>
-
-          {/* Threats Overview */}
-          <button type="button" data-testid="hud-btn-threat-overview" onClick={() => handleJumpTo({ lat: 39.8283, lon: -98.5795, zoom: 4.2 })} className="relative group bg-black/85 px-2.5 py-1.5 rounded-lg border border-amber-600/80 shadow-[0_0_12px_rgba(245,158,11,0.35)] backdrop-blur-md hover:bg-amber-950/60 transition-colors font-mono text-amber-300 text-xs sm:text-sm flex items-center gap-1.5 shrink-0" title="Swoop to continental threats overview">
-            <span>🛰️</span>
-            {headerTier === 'full' && <span className="font-semibold">Threats ({visibleCounts.wildfires || 0})</span>}
-            {(headerTier === 'standard' || headerTier === 'compact') && <span className="font-semibold">({visibleCounts.wildfires || 0})</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ZOOM TO CONTINENTAL THREATS OVERVIEW</span>
-          </button>
-
-          {/* Cyber Attack Sentinel Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-cyber-sentinel"
-            onClick={() => setIsCyberSentinelOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isCyberSentinelOpen
-                ? 'bg-red-950/90 border-red-500 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-700/80 text-red-400 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-            }`}
-            title="Cyber Attack Sentinel: Real-time attack vectors, ballistic trajectory arcs & historical incident dossiers"
-          >
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span className="text-sm">⚡</span>
-            {headerTier === 'full' && <span className="font-semibold">Cyber ({liveCyberAttacks.length})</span>}
-            {(headerTier === 'standard' || headerTier === 'compact') && <span className="font-semibold">CYBER</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-red-300 border border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN REAL-TIME CYBER ATTACK RADAR & HISTORICAL ARCHIVE</span>
-          </button>
-
           {/* 1. Live Refresh */}
           <button 
             type="button"
@@ -8728,67 +10822,54 @@ export default function SphinxMap() {
             className="relative group bg-black/85 px-2.5 py-1.5 rounded-lg border border-cyan-700 shadow-[0_0_12px_rgba(6,182,212,0.35)] backdrop-blur-md hover:bg-cyan-950/60 transition-colors font-mono text-cyan-300 text-xs sm:text-sm flex items-center gap-1.5 shrink-0"
             title="Seamlessly refresh all live OSINT data without page reload"
           >
-            <RefreshCw size={13} className={isRefreshing ? "animate-spin text-cyan-400" : "text-cyan-400"} />
-            {headerTier === 'full' && <span className="font-semibold">{isRefreshing ? 'Refreshing...' : 'Live Refresh'}</span>}
+            <RefreshCw size={13} aria-hidden="true" className={isRefreshing ? "animate-spin text-cyan-400" : "text-cyan-400"} />
+            {headerTier === 'full' && <span className="font-semibold">{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>}
             {headerTier === 'standard' && <span className="font-semibold">{isRefreshing ? '...' : 'Refresh'}</span>}
             {lastRefreshedAt && <span className="text-[10px] text-cyan-400/80 font-mono hidden 2xl:inline">[{lastRefreshedAt}]</span>}
             <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">REFRESH ALL LIVE SENSORS & SATELLITE DATA</span>
           </button>
 
-          {/* 4. Weather & Wind */}
+          {/* 4. Traffic Routing */}
           <button 
             type="button"
-            data-testid="hud-btn-wind-storms"
-            onClick={() => { setShowAppleWeatherHud(!showAppleWeatherHud); if (!settings.layers.wind_hud) toggleLayer('wind_hud'); }}
+            data-testid="hud-btn-routing"
+            onClick={() => {
+              if (showDirections) {
+                setShowDirections(false);
+              } else {
+                requireHomeLocation(
+                  'Set your Home Location first so Bug-Out & Directions routes start from your real location.',
+                  () => setShowDirections(true)
+                );
+              }
+            }}
             className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              showAppleWeatherHud || settings.layers.wind_hud
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(14,165,233,0.5)]'
-                : 'bg-black/80 border-gray-800 text-gray-400 hover:text-white hover:bg-gray-900/60'
+              showDirections
+                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(8,145,178,0.5)]'
+                : 'bg-black/80 border-cyan-950/80 text-cyan-400 hover:bg-cyan-950/40'
             }`}
-            title={`Toggle Apple Weather & Barometer HUD: ${currentWeatherVector.windSpeedKnots}kt @ ${currentWeatherVector.windDirectionDeg}°`}
+            title="Tactical Route Planning & Traffic"
           >
-            <span>💨</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Wind</span>}
-            {headerTier === 'full' && <span className="text-[11px] text-cyan-300 font-mono">{currentWeatherVector.windSpeedKnots}kt</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-sky-300 border border-sky-500/70 shadow-[0_0_12px_rgba(14,165,233,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN APPLE WEATHER & BAROMETER TELEMETRY HUD</span>
+            <span aria-hidden="true">🧭</span>
+            {(headerTier === 'full' || headerTier === 'standard') && <span>Routing</span>}
+            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(8,145,178,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN ROUTE PLANNING & HAZARD-AVOIDANCE ENGINE</span>
           </button>
 
-          {/* Weather Sentinel: Historical, Current & Projected Rain/Snow */}
+          {/* 5. Drop Pin */}
           <button 
             type="button"
-            data-testid="hud-btn-weather-sentinel"
-            onClick={() => setIsWeatherSentinelOpen(true)}
+            data-testid="hud-btn-drop-pin"
+            onClick={() => setIsDroppingPin(!isDroppingPin)}
             className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isWeatherSentinelOpen
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
+              isDroppingPin 
+                ? 'bg-purple-900/90 border-purple-400 text-white shadow-[0_0_20px_rgba(168,85,247,0.8)] animate-pulse' 
+                : 'bg-black/80 border-purple-950/80 text-purple-400 hover:bg-purple-950/40'
             }`}
-            title="Weather Sentinel: Track historical ERA5 reanalysis, live rain & snow telemetry, and projected precipitation forecasts"
+            title="Drop a custom tactical pin on the map"
           >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <CloudRain size={13} className="text-cyan-400" />
-            {headerTier === 'full' && <span className="font-semibold">Precip/WX</span>}
-            {(headerTier === 'standard' || headerTier === 'compact') && <span className="font-semibold">WX</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">HISTORICAL, CURRENT & PROJECTED WEATHER (RAIN & SNOW)</span>
-          </button>
-
-          {/* Cross-Domain Compound Threat Matrix */}
-          <button
-            type="button"
-            data-testid="hud-btn-compound-threat"
-            onClick={() => setIsCompoundThreatOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isCompoundThreatOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-800/80 text-red-400 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.3)]'
-            }`}
-            title="Compound Threat Matrix: Cross-domain storm, cyber, blackout & CME cascade correlation"
-          >
-            <span className="w-2 h-2 rounded-full bg-red-400 animate-ping" />
-            <span>⚡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Threat Matrix</span>}
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-red-950 text-red-300 border border-red-700 font-mono font-bold">84</span>
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-red-300 border border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">CROSS-DOMAIN COMPOUND THREAT MATRIX (STORMS, CYBER, BLACKOUTS, CME)</span>
+            <span aria-hidden="true">📍</span>
+            {(headerTier === 'full' || headerTier === 'standard') && <span>{isDroppingPin ? 'Cancel' : 'Pin'}</span>}
+            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-purple-300 border border-purple-500/70 shadow-[0_0_12px_rgba(168,85,247,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">{isDroppingPin ? 'CANCEL TACTICAL PIN PLACEMENT' : 'DROP CUSTOM TACTICAL PIN ON MAP'}</span>
           </button>
 
           {/* Tactical Field Mode (Air-Gapped) Toggle Button */}
@@ -8806,705 +10887,31 @@ export default function SphinxMap() {
             }`}
             title="Tactical Field Mode: 100% zero-connectivity air-gapped operations using local vector map packs"
           >
-            <span>🛰️</span>
+            <span aria-hidden="true">🛰️</span>
             {(headerTier === 'full' || headerTier === 'standard') && (
               <span className="font-semibold">{fieldModeActive ? 'AIR-GAPPED' : 'Field Mode'}</span>
             )}
             <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE AIR-GAPPED TACTICAL FIELD MODE & OFFLINE VECTOR MAPS</span>
           </button>
 
-          {/* Autonomous Geofence Sentinel */}
+          {/* Tactical Audio & Binaural Launcher */}
           <button
             type="button"
-            data-testid="hud-btn-geofences"
-            onClick={() => setIsGeofenceSentinelOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isGeofenceSentinelOpen
+            data-testid="hud-btn-tactical-audio"
+            onClick={() => setShowTacticalAudio(!showTacticalAudio)}
+            className={`relative group px-2 sm:px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1 sm:gap-1.5 shrink-0 ${
+              showTacticalAudio || isAudioEnginePlaying
                 ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
+                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/80 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
             }`}
-            title="Autonomous Geofence Sentinel: Perimeter breach monitoring with Web Audio chimes"
+            title="Tactical Audio & Binaural Entrainment Engine (40Hz Gamma, 7.83Hz Schumann, Sub-Bass Drone)"
           >
-            <span>🛡️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Geofences</span>}
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-700 font-mono font-bold">2 Alert</span>
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">AUTONOMOUS GEOFENCE SENTINEL & PERIMETER BREACH ALERTS</span>
-          </button>
-
-          {/* Local Tactical AI / SLM Overwatch Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-overwatch-ai"
-            onClick={() => setIsLocalSlmOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isLocalSlmOpen
-                ? 'bg-amber-950/90 border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.6)]'
-                : 'bg-black/85 border-amber-800/80 text-amber-300 hover:bg-amber-950/60 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
-            }`}
-            title="Local Tactical AI Overwatch: Air-gapped 5-paragraph OPORD synthesis"
-          >
-            <span>🤖</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Overwatch</span>}
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-700 font-mono font-bold">SLM</span>
-          </button>
-
-          {/* RTL-SDR Spectrum Waterfall Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-rtl-sdr"
-            onClick={() => setIsRtlSdrOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isRtlSdrOpen
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
-            }`}
-            title="RTL-SDR Spectrum: Live RF spectrum waterfall & ADS-B/AIS tracking"
-          >
-            <span>📶</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">RTL-SDR</span>}
-          </button>
-
-          {/* MAVLink UAV GCS Autopilot Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-uav-gcs"
-            onClick={() => setIsMavlinkGcsOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isMavlinkGcsOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="MAVLink UAV GCS: Drone autopilot & primary flight display"
-          >
-            <span>🛩️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">UAV GCS</span>}
-          </button>
-
-          {/* Biometric Operator Telemetry Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-squad-vitals"
-            onClick={() => setIsBiometricTriageOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isBiometricTriageOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-800/80 text-red-300 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-            }`}
-            title="Biometric Vitals: Squad ECG rhythms & automated TCCC casualty triage"
-          >
-            <span>❤️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Vitals</span>}
-          </button>
-
-          {/* P2P Tactical Sync Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-p2p-sync"
-            onClick={() => setIsP2PSyncOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isP2PSyncOpen
-                ? 'bg-purple-950/90 border-purple-400 text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.6)]'
-                : 'bg-black/85 border-purple-800/80 text-purple-300 hover:bg-purple-950/60 shadow-[0_0_12px_rgba(168,85,247,0.35)]'
-            }`}
-            title="P2P Tactical Sync: Zero-server decentralized WebRTC/CRDT sync"
-          >
-            <span>🔄</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">P2P Sync</span>}
-          </button>
-
-          {/* Acoustic Drone & Gunshot Detection Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-acoustic-sentinel"
-            onClick={() => setIsAcousticSentinelOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAcousticSentinelOpen
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
-            }`}
-            title="Acoustic Sentinel: Drone harmonics & gunshot TDOA triangulation"
-          >
-            <span>👂</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Acoustic</span>}
-          </button>
-
-          {/* Edge Vision & EO/IR Thermal Recon Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-thermal-optics"
-            onClick={() => setIsThermalOpticsOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isThermalOpticsOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="Edge Vision EO/IR: Thermal shaders & AI target track locking"
-          >
-            <span>🎯</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Thermal EO</span>}
-          </button>
-
-          {/* Precision Tactical Ballistics Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-tactical-ballistics"
-            onClick={() => setIsTacticalBallisticsOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isTacticalBallisticsOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-800/80 text-red-300 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-            }`}
-            title="Tactical Ballistics: G1/G7 solver & standoff danger fan"
-          >
-            <span>💥</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Ballistics</span>}
-          </button>
-
-          {/* Global Satellite & APRS Tracking Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-aprs-satellite"
-            onClick={() => setIsAprsSatelliteOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAprsSatelliteOpen
-                ? 'bg-purple-950/90 border-purple-400 text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.6)]'
-                : 'bg-black/85 border-purple-800/80 text-purple-300 hover:bg-purple-950/60 shadow-[0_0_12px_rgba(168,85,247,0.35)]'
-            }`}
-            title="APRS & Satellite: 144.390 MHz AX.25, Iridium SBD, & UGS mesh"
-          >
-            <span>🛰️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">APRS/Sat</span>}
-          </button>
-
-          {/* Mission Black Box 4D Replay Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-tactical-blackbox"
-            onClick={() => setIsTacticalBlackBoxOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isTacticalBlackBoxOpen
-                ? 'bg-amber-950/90 border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.6)]'
-                : 'bg-black/85 border-amber-800/80 text-amber-300 hover:bg-amber-950/60 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
-            }`}
-            title="Mission Black Box: 4D forensic timeline scrubbing & kinetic replay"
-          >
-            <span>📼</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Black Box</span>}
-          </button>
-
-          {/* RF Spectrum Shield & EMCON Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-rf-shield"
-            onClick={() => setIsRfShieldOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isRfShieldOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="RF Spectrum Shield: GNSS spoofing/jamming detection & EMCON 1-4 emission control"
-          >
-            <span>🛡️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">RF Shield</span>}
-          </button>
-
-          {/* Subterranean Dead Reckoning Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-subterranean-nav"
-            onClick={() => setIsSubterraneanOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSubterraneanOpen
-                ? 'bg-orange-950/90 border-orange-400 text-orange-200 shadow-[0_0_15px_rgba(249,115,22,0.6)]'
-                : 'bg-black/85 border-orange-800/80 text-orange-300 hover:bg-orange-950/60 shadow-[0_0_12px_rgba(249,115,22,0.35)]'
-            }`}
-            title="Subterranean Nav: Zero-GPS dead reckoning, tunnel depth profiling, & air quality"
-          >
-            <span>⛏️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Sub-Nav</span>}
-          </button>
-
-          {/* Expeditionary Power Microgrid Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-power-microgrid"
-            onClick={() => setIsPowerGridOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isPowerGridOpen
-                ? 'bg-yellow-950/90 border-yellow-400 text-yellow-200 shadow-[0_0_15px_rgba(234,179,8,0.6)]'
-                : 'bg-black/85 border-yellow-800/80 text-yellow-300 hover:bg-yellow-950/60 shadow-[0_0_12px_rgba(234,179,8,0.35)]'
-            }`}
-            title="Power Microgrid: LiFePO4 BMS battery telemetry, solar harvest forecasting, & load shedding"
-          >
-            <span>⚡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Microgrid</span>}
-          </button>
-
-          {/* Maritime Navigation & Bathymetry Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-maritime-nav"
-            onClick={() => setIsMaritimeNavOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isMaritimeNavOpen
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
-            }`}
-            title="Maritime Nav: NMEA 0183 sonar, under-keel clearance, & bathymetric depth contours"
-          >
-            <span>⚓</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Maritime</span>}
-          </button>
-
-          {/* Airspace Sentinel & ADS-B Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-airspace-safety"
-            onClick={() => setIsAirspaceSafetyOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAirspaceSafetyOpen
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(56,189,248,0.6)]'
-                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(56,189,248,0.35)]'
-            }`}
-            title="Airspace Sentinel: ADS-B Mode-S intercept, separation buffer rings, & squawk alerts"
-          >
-            <span>✈️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Airspace</span>}
-          </button>
-
-          {/* Autonomous Swarm C2 Fleet Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-swarm-c2"
-            onClick={() => setIsSwarmC2Open(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSwarmC2Open
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
-            }`}
-            title="Swarm C2: Multi-agent autonomous UAV fleet formation flight & coordinated search"
-          >
-            <span>🛸</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Swarm C2</span>}
-          </button>
-
-          {/* Wilderness SAR & IAMSAR Probability Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-sar-iamsar"
-            onClick={() => setIsSarIamsarOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSarIamsarOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="Wilderness SAR: IAMSAR POA/POD/POS calculus & lost person statistical dispersion"
-          >
-            <span>🧭</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">SAR/IAMSAR</span>}
-          </button>
-
-          {/* Tactical Shamir Crypto Vault Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-shamir-vault"
-            onClick={() => setIsShamirVaultOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isShamirVaultOpen
-                ? 'bg-purple-950/90 border-purple-400 text-purple-200 shadow-[0_0_15px_rgba(168,85,247,0.6)]'
-                : 'bg-black/85 border-purple-800/80 text-purple-300 hover:bg-purple-950/60 shadow-[0_0_12px_rgba(168,85,247,0.35)]'
-            }`}
-            title="Shamir Crypto Vault: Air-gapped k-of-n secret sharing & anti-tamper zeroization"
-          >
-            <span>🔐</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Shamir S3</span>}
-          </button>
-
-          {/* Multi-Domain Seismic & Infrasound Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-seismic-array"
-            onClick={() => setIsSeismicInfrasoundOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSeismicInfrasoundOpen
-                ? 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.6)]'
-                : 'bg-black/85 border-rose-800/80 text-rose-300 hover:bg-rose-950/60 shadow-[0_0_12px_rgba(244,63,94,0.35)]'
-            }`}
-            title="Seismic & Infrasound: Geophone ground vibration classification & blast infrasound monitor"
-          >
-            <span>〰️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Seismic/Infra</span>}
-          </button>
-
-          {/* Airdrop CARP / HARP Solver Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-airdrop-carp"
-            onClick={() => setIsAirdropCarpOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAirdropCarpOpen
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(14,165,233,0.6)]'
-                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(14,165,233,0.35)]'
-            }`}
-            title="Airdrop CARP: Computed Air Release Point & canopy drift dispersion solver"
-          >
-            <span>🪂</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Airdrop CARP</span>}
-          </button>
-
-          {/* CBRN Plume Dispersion Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-cbrn-plume"
-            onClick={() => setIsCbrnPlumeOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isCbrnPlumeOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-800/80 text-red-300 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-            }`}
-            title="CBRN Plume: HPAC Gaussian downwind toxic dispersion & AEGL standoff zones"
-          >
-            <span>☣️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">CBRN Plume</span>}
-          </button>
-
-          {/* Electronic Warfare C-UAS Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-electronic-warfare"
-            onClick={() => setIsElectronicWarfareOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isElectronicWarfareOpen
-                ? 'bg-rose-950/90 border-rose-400 text-rose-200 shadow-[0_0_15px_rgba(244,63,94,0.6)]'
-                : 'bg-black/85 border-rose-800/80 text-rose-300 hover:bg-rose-950/60 shadow-[0_0_12px_rgba(244,63,94,0.35)]'
-            }`}
-            title="Electronic Warfare: C-UAS directional RF jammer, J/S link budget & protocol takeover"
-          >
-            <span>📡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">EW C-UAS</span>}
-          </button>
-
-          {/* Tactical HF Skywave NVIS Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-hf-skywave"
-            onClick={() => setIsHfSkywaveOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isHfSkywaveOpen
-                ? 'bg-blue-950/90 border-blue-400 text-blue-200 shadow-[0_0_15px_rgba(59,130,246,0.6)]'
-                : 'bg-black/85 border-blue-800/80 text-blue-300 hover:bg-blue-950/60 shadow-[0_0_12px_rgba(59,130,246,0.35)]'
-            }`}
-            title="Tactical HF: NVIS ionospheric propagation, critical frequency (foF2) & skip zone solver"
-          >
-            <span>📻</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">HF Skywave</span>}
-          </button>
-
-          {/* MilSatcom & Starlink Link Budget Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-satcom-link"
-            onClick={() => setIsSatcomLinkOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSatcomLinkOpen
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(14,165,233,0.6)]'
-                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(14,165,233,0.35)]'
-            }`}
-            title="MilSatcom Link Budget: Starlink Ka/Ku & WGS C/N0 carrier density & ITU-R rain fade"
-          >
-            <span>🛰️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">MilSatcom</span>}
-          </button>
-
-          {/* Expeditionary Water Security Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-water-security"
-            onClick={() => setIsWaterSecurityOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isWaterSecurityOpen
-                ? 'bg-teal-950/90 border-teal-400 text-teal-200 shadow-[0_0_15px_rgba(20,184,166,0.6)]'
-                : 'bg-black/85 border-teal-800/80 text-teal-300 hover:bg-teal-950/60 shadow-[0_0_12px_rgba(20,184,166,0.35)]'
-            }`}
-            title="Water Security: Hydrological stream yield (Q=Av), multi-barrier triage & squad hydration"
-          >
-            <span>💧</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Water Security</span>}
-          </button>
-
-          {/* Subterranean Speleology & Cave Explorer Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-cave-speleology"
-            onClick={() => setIsCaveSpeleologyOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isCaveSpeleologyOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="Cave Speleology: Known cave systems catalog, KSPI probable void predictor & Micro-LIDAR SLAM"
-          >
-            <span>🕳️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Caves/KSPI</span>}
-          </button>
-
-          {/* Space Domain Awareness (SDA) Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-space-domain"
-            onClick={() => setIsSpaceDomainOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isSpaceDomainOpen
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(56,189,248,0.6)]'
-                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(56,189,248,0.35)]'
-            }`}
-            title="Space Domain (SDA): SGP4 TLE orbits, recon pass blackout countdown & Foster 2D COLA assessment"
-          >
-            <span>🛰️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">SDA Space</span>}
-          </button>
-
-          {/* Ballistic Missile Defense & C-RAM Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-ballistic-defense"
-            onClick={() => setIsBallisticDefenseOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isBallisticDefenseOpen
-                ? 'bg-red-950/90 border-red-400 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.6)]'
-                : 'bg-black/85 border-red-800/80 text-red-300 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.35)]'
-            }`}
-            title="Ballistic Defense: RCS radar equation, Point-of-Origin (POO) back-azimuth & kinetic intercept"
-          >
-            <span>🛡️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">BMD Defense</span>}
-          </button>
-
-          {/* Combat Air Patrol & AAR Tanker Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-combat-air-patrol"
-            onClick={() => setIsCombatAirPatrolOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isCombatAirPatrolOpen
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.6)]'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.35)]'
-            }`}
-            title="Combat Air Patrol: Breguet fuel flow, Bingo divert perimeter & KC-46/KC-135 AAR orbits"
-          >
-            <span>✈️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">CAP/AAR</span>}
-          </button>
-
-          {/* Geomagnetically Induced Current Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-geomagnetic-grid"
-            onClick={() => setIsGeomagneticGridOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isGeomagneticGridOpen
-                ? 'bg-amber-950/90 border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.6)]'
-                : 'bg-black/85 border-amber-800/80 text-amber-300 hover:bg-amber-950/60 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
-            }`}
-            title="Geomagnetic Grid (GIC): CME solar storm induction, transformer core saturation & blackout risk"
-          >
-            <span>⚡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">GIC Grid</span>}
-          </button>
-
-          {/* Undersea Sonar Warfare Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-undersea-sonar"
-            onClick={() => setIsUnderseaSonarOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isUnderseaSonarOpen
-                ? 'bg-blue-950/90 border-blue-400 text-blue-200 shadow-[0_0_15px_rgba(59,130,246,0.6)]'
-                : 'bg-black/85 border-blue-800/80 text-blue-300 hover:bg-blue-950/60 shadow-[0_0_12px_rgba(59,130,246,0.35)]'
-            }`}
-            title="Undersea Acoustic Warfare: Mackenzie sound speed, SOFAR ducting, sonar equations & CZ zones"
-          >
-            <span>🌊</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Sonar</span>}
-          </button>
-
-          {/* WUI Firestorm Evacuation Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-wui-firestorm"
-            onClick={() => setIsWuiFirestormOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isWuiFirestormOpen
-                ? 'bg-orange-950/90 border-orange-400 text-orange-200 shadow-[0_0_15px_rgba(249,115,22,0.6)]'
-                : 'bg-black/85 border-orange-800/80 text-orange-300 hover:bg-orange-950/60 shadow-[0_0_12px_rgba(249,115,22,0.35)]'
-            }`}
-            title="WUI Firestorm & PyroCb: Albini ember spotting, Byram intensity & convective smoke plume"
-          >
-            <span>🔥</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">WUI Fire</span>}
-          </button>
-
-          {/* HEMP Multi-Burst Hardening Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-hemp-shielding"
-            onClick={() => setIsHempShieldingOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isHempShieldingOpen
-                ? 'bg-violet-950/90 border-violet-400 text-violet-200 shadow-[0_0_15px_rgba(139,92,246,0.6)]'
-                : 'bg-black/85 border-violet-800/80 text-violet-300 hover:bg-violet-950/60 shadow-[0_0_12px_rgba(139,92,246,0.35)]'
-            }`}
-            title="HEMP Hardening: E1 fast prompt, E2 intermediate, E3 heave & Faraday cage attenuation"
-          >
-            <span>⚡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">HEMP E1-3</span>}
-          </button>
-
-          {/* Tactical Expeditionary Microgrid Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-tactical-microgrid"
-            onClick={() => setIsTacticalMicrogridOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isTacticalMicrogridOpen
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.6)]'
-                : 'bg-black/85 border-emerald-800/80 text-emerald-300 hover:bg-emerald-950/60 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-            }`}
-            title="Expeditionary Microgrid: Solar PV yield, LiFePO4 SoC curves, diesel genset & 3-tier shedding"
-          >
-            <span>🔋</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Microgrid</span>}
-          </button>
-
-          {/* Alpine High-Altitude Physiology Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-alpine-physiology"
-            onClick={() => setIsAlpinePhysiologyOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAlpinePhysiologyOpen
-                ? 'bg-teal-950/90 border-teal-400 text-teal-200 shadow-[0_0_15px_rgba(20,184,166,0.6)]'
-                : 'bg-black/85 border-teal-800/80 text-teal-300 hover:bg-teal-950/60 shadow-[0_0_12px_rgba(20,184,166,0.35)]'
-            }`}
-            title="Alpine Physiology: Barometric lapse, alveolar PAO2, Lake Louise AMS triage & O2 bottle run-time"
-          >
-            <span>🏔️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Alpine O2</span>}
-          </button>
-
-          {/* National Outage Sentinel Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-outage-sentinel"
-            onClick={() => setIsOutageSentinelOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isOutageSentinelOpen
-                ? 'bg-amber-950/90 border-amber-400 text-amber-200 shadow-[0_0_15px_rgba(245,158,11,0.6)]'
-                : 'bg-black/85 border-amber-800/80 text-amber-300 hover:bg-amber-950/60 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
-            }`}
-            title="National Outage Sentinel: Real-time Cloudflare, Starlink, AWS, Cellular & Power grid disruptions"
-          >
-            <span>📡</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Outages</span>}
-          </button>
-
-          {/* Toxic Detonation & Atmospheric Fallout Food Sentinel Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-toxic-fallout"
-            onClick={() => setIsToxicDetonationOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isToxicDetonationOpen
-                ? 'bg-red-950/90 border-red-500 text-red-200 shadow-[0_0_15px_rgba(239,68,68,0.7)] animate-pulse'
-                : 'bg-black/85 border-red-800/80 text-red-300 hover:bg-red-950/60 shadow-[0_0_12px_rgba(239,68,68,0.4)]'
-            }`}
-            title="Toxic Detonation & Fallout Food Sentinel: Lead azide, chemical, radiological blasts & agricultural food supply impacts"
-          >
-            <span>☣️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Toxic Fallout</span>}
-          </button>
-
-          {/* Global Multi-Hazard & Food Sentinel Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-global-hazards"
-            onClick={() => setIsGlobalHazardOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isGlobalHazardOpen
-                ? 'bg-cyan-950/90 border-cyan-500 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.7)] animate-pulse'
-                : 'bg-black/85 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60 shadow-[0_0_12px_rgba(6,182,212,0.4)]'
-            }`}
-            title="Global Multi-Hazard Sentinel: Blasts, megaquakes, tsunamis, volcanic ash, pandemics, water bacteria, sewer crises & farm food supply defense"
-          >
-            <span>🌐</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Global Hazards</span>}
-          </button>
-
-          {/* Atmospheric, NEXRAD Radar & Satellite Sentinel Button */}
-          <button
-            type="button"
-            data-testid="hud-btn-atmospheric-radar"
-            onClick={() => setIsAtmosphericRadarOpen(true)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isAtmosphericRadarOpen
-                ? 'bg-sky-950/90 border-sky-400 text-sky-200 shadow-[0_0_15px_rgba(14,165,233,0.7)] animate-pulse'
-                : 'bg-black/85 border-sky-800/80 text-sky-300 hover:bg-sky-950/60 shadow-[0_0_12px_rgba(14,165,233,0.4)]'
-            }`}
-            title="Atmospheric, NEXRAD Doppler Radar & Satellite Sentinel: NOAA WSR-88D stations, GOES water vapor jet stream tracking, and RF towers"
-          >
-            <span>🌪️</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-semibold">Radar & Sat</span>}
-          </button>
-
-          {/* 4. Traffic Routing */}
-          <button 
-            type="button"
-            data-testid="hud-btn-routing"
-            onClick={() => setShowDirections(!showDirections)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              showDirections
-                ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(8,145,178,0.5)]'
-                : 'bg-black/80 border-cyan-950/80 text-cyan-400 hover:bg-cyan-950/40'
-            }`}
-            title="Tactical Route Planning & Traffic"
-          >
-            <span>🧭</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span>Routing</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(8,145,178,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN ROUTE PLANNING & HAZARD-AVOIDANCE ENGINE</span>
-          </button>
-
-          {/* 5. Drop Pin */}
-          <button 
-            type="button"
-            data-testid="hud-btn-drop-pin"
-            onClick={() => setIsDroppingPin(!isDroppingPin)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              isDroppingPin 
-                ? 'bg-purple-900/90 border-purple-400 text-white shadow-[0_0_20px_rgba(168,85,247,0.8)] animate-pulse' 
-                : 'bg-black/80 border-purple-950/80 text-purple-400 hover:bg-purple-950/40'
-            }`}
-            title="Drop a custom tactical pin on the map"
-          >
-            <span>📍</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span>{isDroppingPin ? 'Cancel' : 'Pin'}</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-purple-300 border border-purple-500/70 shadow-[0_0_12px_rgba(168,85,247,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">{isDroppingPin ? 'CANCEL TACTICAL PIN PLACEMENT' : 'DROP CUSTOM TACTICAL PIN ON MAP'}</span>
-          </button>
-
-          {/* Reference Materials / Constitution Direct HUD Button */}
-          <button 
-            type="button"
-            data-testid="hud-btn-reference-materials"
-            onClick={() => setShowFieldManuals(!showFieldManuals)}
-            className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-              showFieldManuals 
-                ? 'bg-emerald-950/90 border-emerald-400 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.5)]' 
-                : 'bg-black/80 border-emerald-950/80 text-emerald-400 hover:bg-emerald-950/40'
-            }`}
-            title="Reference Materials: Full US Constitution, Bill of Rights, Civil Preparedness Manual, Survival Hub, Food Calculator & Master Catalog"
-          >
-            <span>📚</span>
-            {(headerTier === 'full' || headerTier === 'standard') && <span>Reference</span>}
-            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(16,185,129,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN US CONSTITUTION, CIVIL PREPAREDNESS & MANUALS</span>
+            <span aria-hidden="true">🎧</span>
+            {(headerTier === 'full' || headerTier === 'standard') && <span className="font-bold">Audio</span>}
+            {isAudioEnginePlaying && (
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+            )}
+            <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TACTICAL BINAURAL & AUDIO HUD</span>
           </button>
 
           {/* Radio Silence / Passive Recon Alert Indicator */}
@@ -9516,1021 +10923,84 @@ export default function SphinxMap() {
               className="relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 bg-red-950/90 border-red-500 text-red-300 animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.6)]"
               title="PASSIVE RECON INTERLOCK ACTIVE: Transmitter circuits silenced. Click for EW Suite."
             >
-              <span>🔇</span>
+              <span aria-hidden="true">🔇</span>
               {(headerTier === 'full' || headerTier === 'standard') && <span className="font-bold tracking-wider">SILENCE</span>}
               <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-red-300 border border-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">PASSIVE RECON ACTIVE - CLICK TO CONFIGURE EW</span>
             </button>
           )}
-        </div>
 
-        <button
-          type="button"
-          data-testid="hud-scroll-right"
-          onClick={() => scrollHud('right')}
-          className="hidden md:flex items-center justify-center w-5 h-7 rounded bg-black/85 hover:bg-cyan-950 border border-cyan-800/60 text-cyan-400 text-xs shrink-0 transition-colors"
-          title="Scroll HUD tools right"
-        >
-          ›
-        </button>
-
-        {/* Pinned Right Command Anchors (Never cut off, always on-screen) */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 pl-1 z-30">
-          {/* 6. Tactical Tools Popover Dropdown */}
-          <div className="relative">
+          {/* Categorized & Searchable Tactical Defense Menu */}
+          <div className="relative shrink-0">
             <button
+              ref={toolsTriggerRef}
               type="button"
               data-testid="hud-btn-tools-menu"
+              aria-haspopup="dialog"
+              aria-expanded={showToolsMenu}
               onClick={(e) => {
                 e.stopPropagation();
-                setShowToolsMenu(prev => !prev);
+                setShowMissionPresets(false);
+                setShowToolsMenu((prev) => !prev);
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
               }}
               className={`relative group px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 ${
-                showToolsMenu || showSolarPanel || showFieldManuals || showRangeRings || showCelestialDome || showCityCrimePanel || settings.layers.fire_spread_forecast || settings.layers.crime_live || settings.layers.solar_terminator || isChemicalModalOpen
+                showToolsMenu || activeModulesCount > 0
                   ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.4)]'
                   : 'bg-black/80 border-gray-800 text-gray-300 hover:text-white hover:bg-gray-900/60'
               }`}
-              title="Tactical OSINT Tools & Ephemeris"
+              title="Open categorized & searchable Tactical Defense menu"
             >
-              <span>🛠️</span>
-              {headerTier !== 'mobile' && <span>Tools</span>}
-              <ChevronDown size={14} className={`transition-transform duration-200 ${showToolsMenu ? 'rotate-180 text-cyan-400' : 'text-gray-400'}`} />
-              <span className="pointer-events-none absolute top-full mt-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN TACTICAL OSINT TOOLS & SIMULATORS</span>
+              <span aria-hidden="true">🛠️</span>
+              {headerTier !== 'mobile' && <span className="font-semibold">Tactical</span>}
+              {activeModulesCount > 0 && (
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cyan-900 text-cyan-200 border border-cyan-500/70 font-bold">
+                  {activeModulesCount}
+                </span>
+              )}
+              <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-200 ${showToolsMenu ? 'rotate-180 text-cyan-400' : 'text-gray-400'}`} />
+              <span className="pointer-events-none absolute top-full mt-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN TACTICAL DEFENSE</span>
             </button>
 
-            {showToolsMenu && (
-              <div 
-                style={{
-                  maxHeight: `${Math.min(520, Math.max(260, windowDimensions.height - 90))}px`
-                }}
-                data-testid="hud-tools-dropdown"
-                className="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-24px)] bg-black/98 border border-cyan-500/80 rounded-xl shadow-[0_12px_40px_rgba(0,0,0,0.95)] backdrop-blur-2xl p-2 z-[100] flex flex-col gap-1 font-mono text-xs overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 pointer-events-auto"
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-cyan-400 border-b border-cyan-900/50 flex justify-between items-center mb-1">
-                  <span>Tactical Systems</span>
-                  <button onClick={() => setShowToolsMenu(false)} className="text-gray-400 hover:text-white text-xs">✕</button>
-                </div>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-range-rings"
-                  title="Distance range rings centered on active viewport (1km, 5km, 10km, 25km, 50km tactical radiuses)"
-                  onClick={() => { setShowRangeRings(!showRangeRings); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showRangeRings ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🎯</span> Range Rings</span>
-                  {showRangeRings && <span className="text-[10px] text-red-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-solar"
-                  title="Solar ephemeris calculator showing live sun azimuth, elevation angle, golden hour, and twilight timings"
-                  onClick={() => { setShowSolarPanel(!showSolarPanel); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showSolarPanel ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☀️</span> Solar Ephemeris</span>
-                  {showSolarPanel && <span className="text-[10px] text-amber-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-sky-dome"
-                  title="3D celestial hemisphere dome projecting real-time planetary positions, stars, and lunar vectors"
-                  onClick={() => { setShowCelestialDome(!showCelestialDome); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showCelestialDome ? 'bg-indigo-950/80 text-indigo-300 border border-indigo-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌌</span> Celestial Dome</span>
-                  {showCelestialDome && <span className="text-[10px] text-indigo-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-sun-moon"
-                  title="Live day/night terminator shadow curve with real-time subsolar and sublunar nadir tracking"
-                  onClick={() => { toggleLayer('solar_terminator'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.solar_terminator ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☀️🌙</span> Sun, Moon & Day/Night Shadow</span>
-                  {settings.layers.solar_terminator && <span className="text-[10px] text-amber-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-live-camera-feeds"
-                  title="Global live streaming camera feeds with tactical HUD overlay, public DOT cams, and custom stream ingestion"
-                  onClick={() => { setIsCameraFeedModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCameraFeedModalOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-500/60 shadow-[0_0_12px_rgba(6,182,212,0.4)]' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🎥</span> Global Live Video Cams</span>
-                  {isCameraFeedModalOpen && <span className="text-[10px] text-cyan-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-manuals"
-                  title="Reference Materials & Survival Hub: Full US Constitution, Bill of Rights, Civil Preparedness Manual, TCCC Medicine, Food Calculator & 30-Tab Logistics Catalog"
-                  onClick={() => { setShowFieldManuals(!showFieldManuals); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showFieldManuals ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/80 shadow-[0_0_12px_rgba(16,185,129,0.4)]' : 'bg-emerald-950/20 border border-emerald-900/50 hover:bg-emerald-900/30 text-emerald-300'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📚</span> Reference Materials & Survival Hub</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">{showFieldManuals ? 'ACTIVE' : 'CONSTITUTION & MANUALS'}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-mission-pack"
-                  title="ATAK CoT XML export/import, AES-256-GCM encrypted mission packages, and air-gapped animated QR code exchange"
-                  onClick={() => { setShowMissionPack(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showMissionPack ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📦</span> ATAK CoT & Mission Pack</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">MIL-STD-2525</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-weather-forecast"
-                  title="Multi-horizon meteorological forecast with precipitation prob, barometric trend, and cloud cover"
-                  onClick={() => { setShowWeatherWind(!showWeatherWind); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showWeatherWind ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📊</span> Multi-Horizon Weather</span>
-                  {showWeatherWind && <span className="text-[10px] text-sky-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-apple-weather"
-                  title="Apple WeatherKit precision telemetry: local barometric pressure, dew point, wind vectors, and UV index"
-                  onClick={() => { setShowAppleWeatherHud(!showAppleWeatherHud); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showAppleWeatherHud ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📱</span> Apple Weather & Barometer</span>
-                  {showAppleWeatherHud && <span className="text-[10px] text-sky-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-aviation-safety"
-                  title="FAA/NTSB aviation incident analytics, terrain clearance risk, and near-surface flight hazards"
-                  onClick={() => { setShowAviationSafety(!showAviationSafety); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showAviationSafety ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>✈️</span> Flight Safety & Risk</span>
-                  {showAviationSafety && <span className="text-[10px] text-sky-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-crime"
-                  title="City police dispatch 911 incident feed, localized crime classification, and neighborhood danger indexes"
-                  onClick={() => { setShowCityCrimePanel(!showCityCrimePanel); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showCityCrimePanel ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🚨</span> City Crime Intel</span>
-                  {showCityCrimePanel && <span className="text-[10px] text-red-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-recon"
-                  title="Submit tactical reconnaissance intelligence, surveillance reports, or verify field alerts"
-                  onClick={() => { setShowCitizenRecon(true); setShowToolsMenu(false); }}
-                  className="px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors hover:bg-amber-950/40 text-amber-300"
-                >
-                  <span className="flex items-center gap-2"><span>📡</span> Field Recon Report</span>
-                  <span className="text-[10px] text-amber-500 font-bold">INTEL</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-zero-blind-spot"
-                  title="Zero-Blind-Spot HUD overlay highlighting visual surveillance deadzones, camera blindspots, and radar gaps"
-                  onClick={() => { toggleLayer('zero_blind_spot_hud'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.zero_blind_spot_hud ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Zero-Blind-Spot HUD</span>
-                  {settings.layers.zero_blind_spot_hud && <span className="text-[10px] text-purple-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-homebuyer-safety"
-                  title="Homebuyer environmental due diligence audit for EPA Superfund sites, toxic plumes, and chemical hazard buffers"
-                  onClick={() => { setIsHomebuyerModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isHomebuyerModalOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☣️</span> Homebuyer Toxic Plume Audit</span>
-                  <span className="text-[10px] text-red-400 font-bold">DUE DILIGENCE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-chemical-spraying"
-                  title="Chemical Spraying & Eradication Tracker: Monitor aerial crop dusting, glyphosate treatments, and soil eradication"
-                  onClick={() => { setIsChemicalModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isChemicalModalOpen || settings.layers.chemical_spraying ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🧪</span> Chemical Spraying & Eradication</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">TRACKER</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-flood-simulator"
-                  title="Flood Maps & Dam Inundation Simulator: FEMA 100/500-yr flood zones and downstream hydrodynamic dam breach models"
-                  onClick={() => { setIsFloodModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isFloodModalOpen || settings.layers.flood_zones || settings.layers.dam_inundation ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌊</span> Flood Maps & Dam Inundation</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">SIMULATOR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-medicinal-flora"
-                  title="Native Flora & Naturopathy: Explore medicinal plants, trees, herbs, active phytochemicals, and homeopathic indications in viewport"
-                  onClick={() => { setIsFloraModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isFloraModalOpen || settings.layers.medicinal_flora ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌿</span> Native Flora & Naturopathy</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">{settings.layers.medicinal_flora ? "ACTIVE" : "EXPLORE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-farms-ranches"
-                  title="Farms, Ranches & Bee Apiaries Directory: Locate local agriculture, livestock ranches, honey farms, and inventories"
-                  onClick={() => { toggleLayer('farms_ranches'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.farms_ranches ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🚜</span> Farms & Ranches Directory</span>
-                  <span className="text-[10px] text-amber-400 font-bold">{settings.layers.farms_ranches ? "ACTIVE" : "TOGGLE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-toxic-fallout"
-                  title="Global Toxic Detonation & Atmospheric Fallout Food Sentinel: Lead azide, chemical, radiological blasts & farm contamination"
-                  onClick={() => { setIsToxicDetonationOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isToxicDetonationOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☣️</span> Toxic Fallout & Food Sentinel</span>
-                  <span className="text-[10px] text-red-400 font-bold">FALLOUT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-global-hazards"
-                  title="Global Multi-Hazard Catastrophes, Toxic Blasts, Pandemics, Disasters & Farm Food Sentinel"
-                  onClick={() => { setIsGlobalHazardOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isGlobalHazardOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌐</span> Global Hazard Sentinel</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">HAZARDS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-atmospheric-radar"
-                  title="Atmospheric, NEXRAD Doppler Radar & Satellite Sentinel: NOAA WSR-88D stations, GOES water vapor jet stream tracking, and RF towers"
-                  onClick={() => { setIsAtmosphericRadarOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAtmosphericRadarOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌪️</span> Radar & Satellite Sentinel</span>
-                  <span className="text-[10px] text-sky-400 font-bold">NEXRAD</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-fuel-pipelines"
-                  title="Continental Fuel Pipelines: Colonial and Plantation refined petroleum arteries supplying 45%+ of East Coast fuel"
-                  onClick={() => { toggleLayer('fuel_pipelines'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.fuel_pipelines ? 'bg-yellow-950/80 text-yellow-300 border border-yellow-700/60' : 'hover:bg-yellow-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⛽</span> Fuel Pipelines</span>
-                  <span className="text-[10px] text-yellow-400 font-bold">{settings.layers.fuel_pipelines ? "ACTIVE" : "TOGGLE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-water-aqueducts"
-                  title="Major Water Aqueducts: California Aqueduct, LA Aqueduct, Central Arizona Project, and All-American Canal"
-                  onClick={() => { toggleLayer('water_aqueducts'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.water_aqueducts ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>💧</span> Major Aqueducts</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">{settings.layers.water_aqueducts ? "ACTIVE" : "TOGGLE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-strategic-facilities"
-                  title="Strategic Energy & Radars: Strategic Petroleum Reserves, refineries, nuclear dry casks, and PAVE PAWS radars"
-                  onClick={() => { toggleLayer('strategic_facilities'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.strategic_facilities ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Strategic Energy & Radars</span>
-                  <span className="text-[10px] text-purple-400 font-bold">{settings.layers.strategic_facilities ? "ACTIVE" : "TOGGLE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-outage-cascade"
-                  title="Critical Infrastructure Interdependency Graph & Outage Cascade Simulator: Model substation, power line & dam failure cascades"
-                  onClick={() => { setIsCascadeModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCascadeModalOpen ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Infrastructure Outage Simulator</span>
-                  <span className="text-[10px] text-purple-400 font-bold">CASCADE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-outage-sentinel"
-                  title="National Service Outage Sentinel: Real-time Cloudflare, Starlink, AWS, Cellular & Power grid disruptions"
-                  onClick={() => { setIsOutageSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isOutageSentinelOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📡</span> National Outage Sentinel</span>
-                  <span className="text-[10px] text-amber-400 font-bold">OUTAGES</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-regular-topo"
-                  title="Regular Topography: OpenTopoMap contour lines, elevation relief, trail systems, and physical terrain without the color heatmap"
-                  onClick={() => {
-                    const nextVal = !settings.layers.regular_topography;
-                    updateSettings({ ...settings, layers: { ...settings.layers, regular_topography: nextVal } });
-                    setShowToolsMenu(false);
-                  }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.regular_topography ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🗺️</span> Regular Topography (Contours)</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">{settings.layers.regular_topography ? "ACTIVE" : "TOGGLE"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-topography-elevation"
-                  title="Elevation Heatmap & Hypsometric Relief: Hypsometric color tinting up to 29k ft, USGS 3D terrain elevation, and alpine summits"
-                  onClick={() => { setIsTopoModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTopoModalOpen || settings.layers.elevation_topography ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🏔️</span> Elevation Heatmap & Controller</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">{settings.layers.elevation_topography ? "ACTIVE" : "CONTROLLER"}</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-snowboard-trails"
-                  title="Snowboard & Ski Resorts: Over 6,000 global alpine ski resorts with piste difficulty runs and ski lift cableways"
-                  onClick={() => { toggleLayer('snowboard_trails'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.snowboard_trails ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🏂</span> Snowboard & Ski Resorts (6,000+)</span>
-                  {settings.layers.snowboard_trails && <span className="text-[10px] text-cyan-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-fire-spread"
-                  title="Fire Spread Forecast: Computational fire progression simulation forecasting perimeter expansion over 1h to 12h"
-                  onClick={() => { toggleLayer('fire_spread_forecast'); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${settings.layers.fire_spread_forecast ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔥</span> Fire Spread Forecast</span>
-                  {settings.layers.fire_spread_forecast && <span className="text-[10px] text-red-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-crime-intel"
-                  title="Neighborhood Crime Intel: Drill down into precinct statistics, incident heatmaps, and local safety scores"
-                  onClick={() => {
-                    setShowCityCrimePanel(!showCityCrimePanel);
-                    if (!settings.layers.crime_live) {
-                      updateSettings({ layers: { ...settings.layers, crime_live: true } });
-                    }
-                    setShowToolsMenu(false);
-                  }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${showCityCrimePanel || settings.layers.crime_live ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🚨</span> City & Neighborhood Crime</span>
-                  {(showCityCrimePanel || settings.layers.crime_live) && <span className="text-[10px] text-red-400 font-bold">ACTIVE</span>}
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-admin-reputation"
-                  title="Crowdsource Administration & Trust Scores: Moderate user submissions, view reporter reputation, and vouch history"
-                  onClick={() => { setShowAdminReputationModal(true); setShowToolsMenu(false); }}
-                  className="px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors hover:bg-cyan-950/40 text-cyan-300"
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Crowdsource Admin & Scores</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">ADMIN</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-disclaimers"
-                  title="Global Intelligence Disclaimers & Analytics Limitations: Statutory disclosures, sensor revisit latency, heuristic boundaries & expat legal defense"
-                  onClick={() => { setIsDisclaimersModalOpen(true); setShowToolsMenu(false); }}
-                  className="px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors hover:bg-amber-950/40 text-amber-300"
-                >
-                  <span className="flex items-center gap-2"><span>⚖️</span> Data & Analytics Disclaimers</span>
-                  <span className="text-[10px] text-amber-400 font-bold">LEGAL</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-constitutions"
-                  title="Constitutional & Sovereign Law Repository: Federal Constitution, all 50 State Constitutions, 6 Territories, and Independent State Grounds"
-                  onClick={() => { setIsConstitutionalModalOpen(true); setShowToolsMenu(false); }}
-                  className="px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors hover:bg-amber-950/40 text-amber-300"
-                >
-                  <span className="flex items-center gap-2"><span>📜</span> US & State Constitutions</span>
-                  <span className="text-[10px] text-amber-400 font-bold">SOVEREIGN</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-blacks-law"
-                  title="Black's Law Dictionary & Maxims: 1st, 2nd, 4th, 6th editions, statutory vs common law definitions, and classical Latin maxims"
-                  onClick={() => { setIsBlacksLawOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isBlacksLawOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚖️</span> Black's Law & Maxims</span>
-                  <span className="text-[10px] text-amber-400 font-bold">COMMON LAW</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-water-potability"
-                  title="Natural Water Source Potability & Field Dossier: Bio-chemical contaminant scoring, pathogen vectors, and altitude-adjusted purification protocols"
-                  onClick={() => { setIsWaterPotabilityOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isWaterPotabilityOpen ? 'bg-blue-950/80 text-blue-300 border border-blue-700/60' : 'hover:bg-blue-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>💧</span> Water Potability & Field Dossier</span>
-                  <span className="text-[10px] text-blue-400 font-bold">PURIFY</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tactical-repeaters"
-                  title="Tactical Ham & GMRS Repeaters: 2m/70cm VHF/UHF repeaters, CTCSS/PL tones, NOAA NWR, emergency simplex frequencies, and RF viewshed"
-                  onClick={() => { setIsRepeaterModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isRepeaterModalOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📻</span> Ham & GMRS Tactical Repeaters</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">COMMS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-space-weather"
-                  title="Space Weather, Solar Flares & EMP Monitor: NOAA SWPC Kp index 0-9, solar storm G1-G5 alerts, power grid GIC risk, and HF radio blackouts"
-                  onClick={() => { setIsSpaceWeatherOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSpaceWeatherOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☀️</span> Space Weather & EMP Monitor</span>
-                  <span className="text-[10px] text-amber-400 font-bold">SOLAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-cbrn-defense"
-                  title="CBRN Fallout & Chemical Plume Simulator: Nuclear fallout zones, 20/5/1 psi overpressure, Gaussian wind dispersion, 7:10 decay law, and PPE protocols"
-                  onClick={() => { setIsCbrnModalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCbrnModalOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☣️</span> CBRN Fallout & Plume Defense</span>
-                  <span className="text-[10px] text-red-400 font-bold">FALLOUT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-cyberchef"
-                  title="Tactical CyberChef & Crypto: Base64/Hex encoding, WebCrypto AES-GCM 256, ATAK CoT XML packaging, NMEA GPS parsing, and SHA-256 hash verifier"
-                  onClick={() => { setIsCyberChefOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCyberChefOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔐</span> Tactical CyberChef &amp; Crypto</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">CRYPTO</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-field-notes"
-                  title="Tactical Field Notes & Mission Log: Local-first geotagged mission logs, FlatNotes sync, map-pin fly-to, and Markdown export"
-                  onClick={() => { setIsFieldNotesOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isFieldNotesOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📝</span> Field Notes &amp; Mission Log</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">NOTES</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-nomad-sentinel"
-                  title="Project NOMAD Sentinel: Local hardware appliance probe, Ollama AI, Kiwix ZIM server status, and 1-click Docker Compose field kit generator"
-                  onClick={() => { setIsNomadSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isNomadSentinelOpen ? 'bg-blue-950/80 text-blue-300 border border-blue-700/60' : 'hover:bg-blue-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🧭</span> Project NOMAD Sentinel Link</span>
-                  <span className="text-[10px] text-blue-400 font-bold">APPLIANCE</span>
-                </button>
-                {!IS_STORE_SUBMISSION_BUILD && (
-                  <button 
-                    type="button" 
-                    data-testid="hud-btn-tools-sparrow-recon"
-                    title="Sparrow Recon Sentry (ADMIN ONLY): Counter-surveillance beacon sniffing, ALPR choke-point detection, and government surveillance aircraft tracker"
-                    onClick={() => { setIsSparrowReconOpen(true); setShowToolsMenu(false); }}
-                    className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSparrowReconOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                  >
-                    <span className="flex items-center gap-2"><span>🦅</span> Sparrow Recon Sentry</span>
-                    <span className="text-[10px] text-red-400 font-bold">ADMIN</span>
-                  </button>
-                )}
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-mesh"
-                  title="Meshtastic LoRa Mesh: Off-grid decentralized BLE radio bridge, node map & SOS broadcast"
-                  onClick={() => { setIsMeshtasticMeshOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isMeshtasticMeshOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📡</span> Meshtastic LoRa Mesh</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">OFFGRID</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-pdr"
-                  title="Dead Reckoning & Sensor Fusion: PDR step counter, barometric altimeter & solar ephemeris compass"
-                  onClick={() => { setIsDeadReckoningOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isDeadReckoningOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🧭</span> Dead Reckoning (PDR)</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">NAV</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-sigint"
-                  title="Counter-Surveillance & EW: Master Radio Silence, Drone RemoteID radar & acoustic gunshot detector"
-                  onClick={() => { setIsCounterSurveillanceOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCounterSurveillanceOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Counter-Surveillance & EW</span>
-                  <span className="text-[10px] text-red-400 font-bold">SIGINT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tccc"
-                  title="Tactical Medicine & Ballistics: TCCC M-A-R-C-H wizard, tourniquet timer & DOPE solver"
-                  onClick={() => { setIsTcccMedicalOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTcccMedicalOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🩸</span> TCCC Medicine & DOPE</span>
-                  <span className="text-[10px] text-rose-400 font-bold">TRAUMA</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-vault"
-                  title="Cryptographic Vault & Anti-Forensics: AES-256-GCM encrypted notes, duress PIN & panic zeroization"
-                  onClick={() => { setIsAntiForensicsOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAntiForensicsOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔐</span> Anti-Forensics Vault</span>
-                  <span className="text-[10px] text-amber-400 font-bold">CRYPTO</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-cyber-attacks"
-                  title="Cyber Attack Sentinel: Real-time attack vectors, ballistic trajectory arcs & historical incident dossiers"
-                  onClick={() => { setIsCyberSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCyberSentinelOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Cyber Attack Sentinel</span>
-                  <span className="text-[10px] text-red-400 font-bold">RADAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-weather-sentinel"
-                  title="Weather Sentinel: Historical ERA5 reanalysis, live rain & snow telemetry, and projected precipitation forecasts"
-                  onClick={() => { setIsWeatherSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isWeatherSentinelOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌧️</span> Weather & Precip Sentinel</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">ATMOS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-compound-threat"
-                  title="Cross-Domain Compound Threat Matrix: Multi-hazard cascade analysis"
-                  onClick={() => { setIsCompoundThreatOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCompoundThreatOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Compound Threat Matrix</span>
-                  <span className="text-[10px] text-red-400 font-bold">CASCADE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-geofences"
-                  title="Autonomous Geofence Sentinel: Perimeter breach watchdog and Web Audio chimes"
-                  onClick={() => { setIsGeofenceSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isGeofenceSentinelOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Geofence Sentinel & Chimes</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">AUDIO</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tactical-egress"
-                  title="Multi-Hazard Evacuation & Corridor Route Optimizer: Alpha & Bravo safe corridors"
-                  onClick={() => { setIsTacticalEgressOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTacticalEgressOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🧭</span> Tactical Egress Corridors</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">EGRESS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-overwatch-ai"
-                  title="Local Tactical AI Overwatch: Air-gapped 5-paragraph OPORD synthesis"
-                  onClick={() => { setIsLocalSlmOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isLocalSlmOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🤖</span> Tactical AI Overwatch</span>
-                  <span className="text-[10px] text-amber-400 font-bold">SLM</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-rtl-sdr"
-                  title="RTL-SDR Spectrum: Live RF spectrum waterfall & ADS-B/AIS tracking"
-                  onClick={() => { setIsRtlSdrOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isRtlSdrOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📶</span> RTL-SDR Spectrum</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">SIGINT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-uav-gcs"
-                  title="MAVLink UAV GCS: Drone autopilot & primary flight display"
-                  onClick={() => { setIsMavlinkGcsOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isMavlinkGcsOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛩️</span> MAVLink UAV GCS</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">DRONE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-squad-vitals"
-                  title="Biometric Vitals: Squad ECG rhythms & automated TCCC casualty triage"
-                  onClick={() => { setIsBiometricTriageOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isBiometricTriageOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>❤️</span> Squad Biometric Vitals</span>
-                  <span className="text-[10px] text-red-400 font-bold">TRIAGE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-p2p-sync"
-                  title="P2P Tactical Sync: Zero-server decentralized WebRTC/CRDT sync"
-                  onClick={() => { setIsP2PSyncOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isP2PSyncOpen ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔄</span> P2P Tactical Sync</span>
-                  <span className="text-[10px] text-purple-400 font-bold">CRDT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-acoustic-sentinel"
-                  title="Acoustic Sentinel: Drone harmonics & gunshot TDOA triangulation"
-                  onClick={() => { setIsAcousticSentinelOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAcousticSentinelOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>👂</span> Acoustic Drone & Gunshot</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">SIGINT</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-thermal-optics"
-                  title="Edge Vision EO/IR: Thermal shaders & AI target track locking"
-                  onClick={() => { setIsThermalOpticsOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isThermalOpticsOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🎯</span> Edge Vision EO/IR Thermal</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">OPTICS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tactical-ballistics"
-                  title="Tactical Ballistics: G1/G7 solver & standoff danger fan"
-                  onClick={() => { setIsTacticalBallisticsOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTacticalBallisticsOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>💥</span> Precision Ballistics Standoff</span>
-                  <span className="text-[10px] text-red-400 font-bold">SOLVER</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-aprs-satellite"
-                  title="APRS & Satellite: 144.390 MHz AX.25, Iridium SBD, & UGS mesh"
-                  onClick={() => { setIsAprsSatelliteOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAprsSatelliteOpen ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛰️</span> Satellite & APRS Mesh</span>
-                  <span className="text-[10px] text-purple-400 font-bold">SATELLITE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tactical-blackbox"
-                  title="Mission Black Box: 4D forensic timeline scrubbing & kinetic replay"
-                  onClick={() => { setIsTacticalBlackBoxOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTacticalBlackBoxOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📼</span> Mission Black Box 4D Replay</span>
-                  <span className="text-[10px] text-amber-400 font-bold">REPLAY</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-rf-shield"
-                  title="RF Spectrum Shield: GNSS spoofing/jamming detection & EMCON 1-4 emission control"
-                  onClick={() => { setIsRfShieldOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isRfShieldOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> RF Shield & EMCON 1-4</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">EMCON</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-subterranean-nav"
-                  title="Subterranean Nav: Zero-GPS dead reckoning, tunnel depth profiling, & air quality"
-                  onClick={() => { setIsSubterraneanOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSubterraneanOpen ? 'bg-orange-950/80 text-orange-300 border border-orange-700/60' : 'hover:bg-orange-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⛏️</span> Subterranean Dead Reckoning</span>
-                  <span className="text-[10px] text-orange-400 font-bold">UDR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-power-microgrid"
-                  title="Power Microgrid: LiFePO4 BMS battery telemetry, solar harvest forecasting, & load shedding"
-                  onClick={() => { setIsPowerGridOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isPowerGridOpen ? 'bg-yellow-950/80 text-yellow-300 border border-yellow-700/60' : 'hover:bg-yellow-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Expeditionary Power BMS</span>
-                  <span className="text-[10px] text-yellow-400 font-bold">SOLAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-maritime-nav"
-                  title="Maritime Nav: NMEA 0183 sonar, under-keel clearance, & bathymetric depth contours"
-                  onClick={() => { setIsMaritimeNavOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isMaritimeNavOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚓</span> Maritime & Bathymetry</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">NAUTICAL</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-airspace-safety"
-                  title="Airspace Sentinel: ADS-B Mode-S intercept, separation buffer rings, & squawk alerts"
-                  onClick={() => { setIsAirspaceSafetyOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAirspaceSafetyOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>✈️</span> Airspace Sentinel & ADS-B</span>
-                  <span className="text-[10px] text-sky-400 font-bold">AIRSPACE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-swarm-c2"
-                  title="Swarm C2: Multi-agent autonomous UAV fleet formation flight & coordinated search"
-                  onClick={() => { setIsSwarmC2Open(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSwarmC2Open ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛸</span> Autonomous Swarm C2</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">SWARM</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-sar-iamsar"
-                  title="Wilderness SAR: IAMSAR POA/POD/POS calculus & lost person statistical dispersion"
-                  onClick={() => { setIsSarIamsarOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSarIamsarOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🧭</span> Wilderness SAR Planner</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">IAMSAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-shamir-vault"
-                  title="Shamir Crypto Vault: Air-gapped k-of-n secret sharing & anti-tamper zeroization"
-                  onClick={() => { setIsShamirVaultOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isShamirVaultOpen ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔐</span> Shamir Crypto Vault</span>
-                  <span className="text-[10px] text-purple-400 font-bold">SHAMIR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-seismic-array"
-                  title="Seismic & Infrasound: Geophone ground vibration classification & blast infrasound monitor"
-                  onClick={() => { setIsSeismicInfrasoundOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSeismicInfrasoundOpen ? 'bg-rose-950/80 text-rose-300 border border-rose-700/60' : 'hover:bg-rose-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>〰️</span> Seismic & Infrasound</span>
-                  <span className="text-[10px] text-rose-400 font-bold">SEISMIC</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-airdrop-carp"
-                  title="Airdrop CARP: Computed Air Release Point & canopy drift dispersion solver"
-                  onClick={() => { setIsAirdropCarpOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAirdropCarpOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🪂</span> Tactical Airdrop CARP</span>
-                  <span className="text-[10px] text-sky-400 font-bold">AIRDROP</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-cbrn-plume"
-                  title="CBRN Plume: HPAC Gaussian downwind toxic dispersion & AEGL standoff zones"
-                  onClick={() => { setIsCbrnPlumeOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCbrnPlumeOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>☣️</span> CBRN Plume Dispersion</span>
-                  <span className="text-[10px] text-red-400 font-bold">CBRN</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-electronic-warfare"
-                  title="Electronic Warfare: C-UAS directional RF jammer, J/S link budget & protocol takeover"
-                  onClick={() => { setIsElectronicWarfareOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isElectronicWarfareOpen ? 'bg-rose-950/80 text-rose-300 border border-rose-700/60' : 'hover:bg-rose-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📡</span> EW C-UAS Interceptor</span>
-                  <span className="text-[10px] text-rose-400 font-bold">EW C-UAS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-hf-skywave"
-                  title="Tactical HF: NVIS ionospheric propagation, critical frequency (foF2) & skip zone solver"
-                  onClick={() => { setIsHfSkywaveOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isHfSkywaveOpen ? 'bg-blue-950/80 text-blue-300 border border-blue-700/60' : 'hover:bg-blue-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>📻</span> HF Skywave & NVIS</span>
-                  <span className="text-[10px] text-blue-400 font-bold">HF NVIS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-satcom-link"
-                  title="MilSatcom Link Budget: Starlink Ka/Ku & WGS C/N0 carrier density & ITU-R rain fade"
-                  onClick={() => { setIsSatcomLinkOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSatcomLinkOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛰️</span> MilSatcom Link Budget</span>
-                  <span className="text-[10px] text-sky-400 font-bold">SATCOM</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-water-security"
-                  title="Water Security: Hydrological stream yield (Q=Av), multi-barrier triage & squad hydration"
-                  onClick={() => { setIsWaterSecurityOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isWaterSecurityOpen ? 'bg-teal-950/80 text-teal-300 border border-teal-700/60' : 'hover:bg-teal-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>💧</span> Water Security & Triage</span>
-                  <span className="text-[10px] text-teal-400 font-bold">WATER</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-cave-speleology"
-                  title="Cave Speleology: Known cave systems catalog, KSPI probable void predictor & Micro-LIDAR SLAM"
-                  onClick={() => { setIsCaveSpeleologyOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCaveSpeleologyOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🕳️</span> Cave Speleology & KSPI</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">CAVES</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-space-domain"
-                  title="Space Domain (SDA): SGP4 TLE orbits, recon pass blackout countdown & Foster 2D COLA assessment"
-                  onClick={() => { setIsSpaceDomainOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSpaceDomainOpen ? 'bg-sky-950/80 text-sky-300 border border-sky-700/60' : 'hover:bg-sky-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛰️</span> Space Domain (SDA/COLA)</span>
-                  <span className="text-[10px] text-sky-400 font-bold">SPACE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-ballistic-defense"
-                  title="Ballistic Defense: RCS radar equation, Point-of-Origin (POO) back-azimuth & kinetic intercept"
-                  onClick={() => { setIsBallisticDefenseOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isBallisticDefenseOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> Ballistic Defense & C-RAM</span>
-                  <span className="text-[10px] text-red-400 font-bold">BMD</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-combat-air-patrol"
-                  title="Combat Air Patrol: Breguet fuel flow, Bingo divert perimeter & KC-46/KC-135 AAR orbits"
-                  onClick={() => { setIsCombatAirPatrolOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isCombatAirPatrolOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>✈️</span> Combat Air Patrol & AAR</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">CAP</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-geomagnetic-grid"
-                  title="Geomagnetic Grid (GIC): CME solar storm induction, transformer core saturation & blackout risk"
-                  onClick={() => { setIsGeomagneticGridOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isGeomagneticGridOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Geomagnetic Current (GIC)</span>
-                  <span className="text-[10px] text-amber-400 font-bold">GIC</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-undersea-sonar"
-                  title="Undersea Acoustic Warfare: Mackenzie sound speed, SOFAR ducting, sonar equations & CZ zones"
-                  onClick={() => { setIsUnderseaSonarOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isUnderseaSonarOpen ? 'bg-blue-950/80 text-blue-300 border border-blue-700/60' : 'hover:bg-blue-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌊</span> Undersea Sonar Warfare</span>
-                  <span className="text-[10px] text-blue-400 font-bold">SONAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-wui-firestorm"
-                  title="WUI Firestorm & PyroCb: Albini ember spotting, Byram intensity & convective smoke plume"
-                  onClick={() => { setIsWuiFirestormOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isWuiFirestormOpen ? 'bg-orange-950/80 text-orange-300 border border-orange-700/60' : 'hover:bg-orange-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔥</span> WUI Firestorm & PyroCb</span>
-                  <span className="text-[10px] text-orange-400 font-bold">WUI FIRE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-hemp-shielding"
-                  title="HEMP Hardening: E1 fast prompt, E2 intermediate, E3 heave & Faraday cage attenuation"
-                  onClick={() => { setIsHempShieldingOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isHempShieldingOpen ? 'bg-violet-950/80 text-violet-300 border border-violet-700/60' : 'hover:bg-violet-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> HEMP & Faraday Cage</span>
-                  <span className="text-[10px] text-violet-400 font-bold">HEMP</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-tactical-microgrid"
-                  title="Expeditionary Microgrid: Solar PV yield, LiFePO4 SoC curves, diesel genset & 3-tier shedding"
-                  onClick={() => { setIsTacticalMicrogridOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isTacticalMicrogridOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔋</span> Expeditionary Microgrid</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">GRID</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-alpine-physiology"
-                  title="Alpine Physiology: Barometric lapse, alveolar PAO2, Lake Louise AMS triage & O2 bottle run-time"
-                  onClick={() => { setIsAlpinePhysiologyOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAlpinePhysiologyOpen ? 'bg-teal-950/80 text-teal-300 border border-teal-700/60' : 'hover:bg-teal-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🏔️</span> Alpine Physiology & AMS</span>
-                  <span className="text-[10px] text-teal-400 font-bold">ALPINE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-entity-graph"
-                  title="Entity-Resolution Link Graph: Multi-domain observable clustering, relationship traversal & attribution"
-                  onClick={() => { setIsEntityGraphOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isEntityGraphOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🕸️</span> Entity Link Graph (Maltego/Gotham)</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">LINK-GRAPH</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-kill-chain"
-                  title="AI Kill-Chain Correlation: Bayesian alert deduplication & MITRE ATT&CK incident triage"
-                  onClick={() => { setIsKillChainTriageOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isKillChainTriageOpen ? 'bg-red-950/80 text-red-300 border border-red-700/60' : 'hover:bg-red-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚡</span> Kill-Chain Triage (Charlotte AI)</span>
-                  <span className="text-[10px] text-red-400 font-bold">CHARLOTTE</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-attack-surface"
-                  title="Attack-Surface Recon: Certificate Transparency logs, ASN routing & exposed cloud assets"
-                  onClick={() => { setIsAttackSurfaceOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isAttackSurfaceOpen ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60' : 'hover:bg-amber-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🌐</span> Attack-Surface Recon (Censys/Wiz)</span>
-                  <span className="text-[10px] text-amber-400 font-bold">CENSYS</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-soar-playbooks"
-                  title="SOAR Containment: Automated host isolation, null-route rules & signed SIEM webhook dispatch"
-                  onClick={() => { setIsSoarPlaybooksOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSoarPlaybooksOpen ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60' : 'hover:bg-purple-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🛡️</span> SOAR Containment (XSOAR)</span>
-                  <span className="text-[10px] text-purple-400 font-bold">XSOAR</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-tools-security-clearance"
-                  title="Compartmentalized Clearance: Multi-Level Security, FIDO2 passkey auth & zero-trust locks"
-                  onClick={() => { setIsSecurityClearanceOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSecurityClearanceOpen ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-700/60' : 'hover:bg-emerald-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>🔒</span> Compartmentalized RBAC & Locks</span>
-                  <span className="text-[10px] text-emerald-400 font-bold">ZERO-TRUST</span>
-                </button>
-                <button 
-                  type="button" 
-                  data-testid="hud-btn-settings"
-                  title="System Configuration: Customize UI theme, map projection, coordinate formats, and cursor styles"
-                  onClick={() => { setIsSettingsOpen(true); setShowToolsMenu(false); }}
-                  className={`px-2.5 py-2 rounded-lg text-left flex items-center justify-between transition-colors ${isSettingsOpen ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60' : 'hover:bg-cyan-950/40 text-gray-200'}`}
-                >
-                  <span className="flex items-center gap-2"><span>⚙️</span> System Settings & Cursor</span>
-                  <span className="text-[10px] text-cyan-400 font-bold">CONFIG</span>
-                </button>
-              </div>
-            )}
+            <TacticalModulesMenu
+              open={showToolsMenu}
+              onClose={() => {
+                setShowToolsMenu(false);
+                requestAnimationFrame(() => toolsTriggerRef.current?.focus());
+              }}
+              items={tacticalModuleItems}
+              maxHeight={Math.min(560, Math.max(280, windowDimensions.height - 96))}
+              isLegendCollapsed={isLegendCollapsed}
+              onOpenDataLegend={() => setIsLegendCollapsed(false)}
+            />
           </div>
 
-          {/* 7. Settings & Cursor */}
+          {/* 7. Setup Guide & Calibration */}
+          <button
+            type="button"
+            data-testid="hud-btn-setup-guide"
+            onClick={() => openSetupGuide(isHomeLocationConfigured(settings) ? 'playbook' : 'home', null)}
+            className={`relative group px-2 sm:px-2.5 py-1.5 rounded-lg border backdrop-blur-md transition-all font-mono text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer ${
+              !isHomeLocationConfigured(settings)
+                ? 'bg-amber-950/85 border-amber-400/80 text-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
+                : isSetupGuideOpen
+                  ? 'bg-cyan-950/90 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.4)]'
+                  : 'bg-black/80 border-gray-800 text-gray-300 hover:text-white hover:bg-gray-900/60'
+            }`}
+            title="Open SPHINX Setup Checklist & Long-Term Operator Guide"
+          >
+            <span aria-hidden="true">📘</span>
+            {headerTier !== 'mobile' && <span className="font-semibold">Guide</span>}
+            {!isHomeLocationConfigured(settings) && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+            )}
+            <span className="pointer-events-none absolute top-full mt-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
+              {isHomeLocationConfigured(settings) ? 'SPHINX OPERATOR GUIDE & PLAYBOOK' : 'COMPLETE HOME & ALERT SETUP'}
+            </span>
+          </button>
+
+          {/* 8. Settings & Cursor */}
           <button 
             type="button"
             data-testid="hud-btn-settings-header"
@@ -10542,11 +11012,10 @@ export default function SphinxMap() {
             }`}
             title="System Settings & Cursor Customization"
           >
-            <span>⚙️</span>
+            <span aria-hidden="true">⚙️</span>
             {headerTier === 'full' && <span>Settings</span>}
             <span className="pointer-events-none absolute top-full mt-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">OPEN SYSTEM SETTINGS & CURSOR CUSTOMIZATION</span>
           </button>
-        </div>
       </div>
     </div>
       
@@ -10587,6 +11056,11 @@ export default function SphinxMap() {
           <DirectionsPanel 
             onRouteCalculated={setDirectionsResult} 
             currentCenter={{ lat: viewState.latitude, lng: viewState.longitude }}
+            homeLocation={settings.home_location}
+            homeLocationName={settings.home_location_name}
+            homeLocationConfigured={isHomeLocationConfigured(settings)}
+            homeLocations={settings.home_locations}
+            onOpenSetupGuide={() => openSetupGuide('home', 'Set your Home Location so Bug-Out & Directions starts from your real home base.')}
             savedLocations={settings.saved_locations}
             customPins={settings.custom_pins}
             onStartPickMode={(target) => setPickingRoutingPoint(target)}
@@ -10604,7 +11078,16 @@ export default function SphinxMap() {
 
       {showSolarPanel && (
         <SolarPanel 
-          currentCenter={{ lat: viewState.latitude, lng: viewState.longitude }}
+          currentCenter={
+            isHomeLocationConfigured(settings) && isDefaultUnsetHomeLocation({ lat: viewState.latitude, lon: viewState.longitude })
+              ? { lat: settings.home_location.lat, lng: settings.home_location.lon }
+              : { lat: viewState.latitude, lng: viewState.longitude }
+          }
+          homeLocationConfigured={isHomeLocationConfigured(settings)}
+          onOpenSetupGuide={() => {
+            setShowSolarPanel(false);
+            openSetupGuide('home', 'Set your Home Location first to calculate accurate local Solar Ephemeris and Vitamin D Sun Windows.');
+          }}
           onClose={() => setShowSolarPanel(false)}
         />
       )}
@@ -10613,6 +11096,10 @@ export default function SphinxMap() {
         isOpen={showFieldManuals}
         onClose={() => setShowFieldManuals(false)}
         currentTier={settings.tier || 'free'}
+        homeLocation={settings.home_location}
+        homeLocationConfigured={isHomeLocationConfigured(settings)}
+        alternateLocations={settings.home_locations}
+        currentViewCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
         onUpgradeTier={() => {
           setTierUpgradeTrigger('offline_survival_vault');
           setShowTierUpgrade(true);
@@ -10650,8 +11137,8 @@ export default function SphinxMap() {
           onClose={() => setShowWeatherWind(false)}
           onOpenAIWithQuery={(q) => {
             setShowWeatherWind(false);
-            setAiInitialQuery(q);
-            setShowAIAssistant(true);
+            setMayaIncomingQuery(q);
+            setIsMayaHudExpanded(true);
           }}
         />
       )}
@@ -10663,10 +11150,11 @@ export default function SphinxMap() {
             right: windowDimensions.width < 640 ? '8px' : '16px',
             maxHeight: `calc(100vh - ${windowDimensions.width < 640 ? 120 : 130}px)`
           }}
-          className="fixed z-35 overflow-y-auto no-scrollbar animate-in fade-in slide-in-from-top-3 duration-200 pointer-events-auto"
+          className="fixed z-35 overflow-y-auto overflow-x-hidden no-scrollbar animate-in fade-in slide-in-from-top-3 duration-200 pointer-events-auto"
         >
           <AppleWeatherHud 
-            metrics={appleWeatherMetrics} 
+            metrics={appleWeatherMetrics}
+            currentCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
             onClose={() => setShowAppleWeatherHud(false)} 
             onToggleLayer={(layer) => toggleLayer(layer as any)}
             activeLayers={{
@@ -10685,8 +11173,8 @@ export default function SphinxMap() {
           onClose={() => setShowAviationSafety(false)}
           onOpenAI={(q) => {
             setShowAviationSafety(false);
-            setAiInitialQuery(q);
-            setShowAIAssistant(true);
+            setMayaIncomingQuery(q);
+            setIsMayaHudExpanded(true);
           }}
           onToggleAircraftLayer={() => toggleLayer('aircraft')}
           isAircraftLayerActive={settings.layers.aircraft}
@@ -10707,10 +11195,26 @@ export default function SphinxMap() {
         updateSettings={updateSettings} 
         currentViewState={{ lat: viewState.latitude, lon: viewState.longitude, zoom: viewState.zoom }}
         onJumpTo={handleJumpTo}
+        onHomeLocationChanged={applyActivatedHomeLocation}
         onOpenAdminReputation={() => setShowAdminReputationModal(true)}
+        onOpenSetupGuide={(step) => {
+          openSetupGuide(step || (isHomeLocationConfigured(settings) ? 'playbook' : 'home'), null);
+        }}
+        onOpenAlertCenter={(tab) => {
+          setAlertCenterInitialTab(tab || 'feed');
+          setIsAlertCenterOpen(true);
+        }}
       />
 
-      <SentinelAlertBanner onJumpTo={(lat, lon, zoom) => handleJumpTo({ lat, lon, zoom: zoom || 14 })} />
+      <SentinelAlertBanner
+        onJumpTo={(lat, lon, zoom) => handleJumpTo({ lat, lon, zoom: zoom || 14 })}
+        onInspectAlert={handleInspectAlert}
+        onOpenAlertsCenter={() => setIsAlertCenterOpen(true)}
+        onAskMaya={(alert) => {
+          setMayaIncomingQuery(`Analyze this ${alert.severity} ${alert.type} alert: ${alert.title}. ${alert.description}`);
+          setIsMayaHudExpanded(true);
+        }}
+      />
 
       {settings.layers.zero_blind_spot_hud && (
         <ZeroBlindSpotAnalyticsHUD
@@ -10776,7 +11280,7 @@ export default function SphinxMap() {
         isOpen={isChemicalModalOpen}
         onClose={() => setIsChemicalModalOpen(false)}
         selectedIncidentId={selectedSprayIncidentId}
-        currentCenterCoords={[viewState.longitude, viewState.latitude]}
+        currentCenterCoords={[resolvedOperatorCoords.lon, resolvedOperatorCoords.lat]}
         onSelectIncident={(incidentId) => {
           setSelectedSprayIncidentId(incidentId);
           const inc = ChemicalSprayingEngine.getAllIncidents().find(i => i.id === incidentId);
@@ -10877,25 +11381,58 @@ export default function SphinxMap() {
           activeCityCrime={activeCityCrime}
           onSelectCity={handleSelectCityCrime}
           onSelectNeighborhood={handleSelectNeighborhood}
-          onToggleCrimeLayer={() => toggleLayer('crime_live')}
+          onToggleCrimeLayer={() => {
+            if (settings.layers.crime_live) {
+              toggleLayer('crime_live');
+            } else {
+              openCrimeView({ enableLayer: true, openPanel: true });
+            }
+          }}
           isCrimeLayerActive={settings.layers.crime_live}
           onToggleHeatmapLayer={() => {
             if (settings.tier === 'free') {
               setTierUpgradeTrigger('crime_heatmap');
               setShowTierUpgrade(true);
-            } else {
+            } else if (settings.layers.crime_heatmap) {
               toggleLayer('crime_heatmap');
+            } else {
+              openCrimeView({ enableLayer: false, enableHeatmap: true, openPanel: true });
             }
           }}
           isHeatmapLayerActive={settings.layers.crime_heatmap}
           onOpenAI={(q) => {
             setShowCityCrimePanel(false);
-            setAiInitialQuery(q);
-            setShowAIAssistant(true);
+            setMayaIncomingQuery(q);
+            setIsMayaHudExpanded(true);
           }}
           onClose={() => setShowCityCrimePanel(false)}
-          currentCoords={crimeFocusCoords || { lat: viewState.latitude, lon: viewState.longitude }}
-          onPinpointCurrentView={() => updateCityCrimeForLocation(viewState.latitude, viewState.longitude, undefined, true)}
+          currentCoords={
+            crimeFocusCoords && !isDefaultUnsetHomeLocation(crimeFocusCoords)
+              ? crimeFocusCoords
+              : isHomeLocationConfigured(settings) && isDefaultUnsetHomeLocation({ lat: viewState.latitude, lon: viewState.longitude })
+                ? { lat: settings.home_location.lat, lon: settings.home_location.lon }
+                : !isDefaultUnsetHomeLocation({ lat: viewState.latitude, lon: viewState.longitude })
+                  ? { lat: viewState.latitude, lon: viewState.longitude }
+                  : undefined
+          }
+          homeLocationConfigured={isHomeLocationConfigured(settings)}
+          onOpenSetupGuide={() => {
+            setShowCityCrimePanel(false);
+            openSetupGuide('home', 'Set your Home Location first to load local crime & safety telemetry for your area.');
+          }}
+          onPinpointCurrentView={() => {
+            if (isDefaultUnsetHomeLocation({ lat: viewState.latitude, lon: viewState.longitude })) {
+              requireHomeLocation(
+                'Pan to a real location or set your Home Location first instead of the US-center placeholder.',
+                (homeLoc) => {
+                  handleJumpTo({ lat: homeLoc.lat, lon: homeLoc.lon, zoom: Math.max(homeLoc.zoom || 11, 11) });
+                  updateCityCrimeForLocation(homeLoc.lat, homeLoc.lon, settings.home_location_name, true);
+                }
+              );
+              return;
+            }
+            updateCityCrimeForLocation(viewState.latitude, viewState.longitude, undefined, true);
+          }}
         />
       )}
 
@@ -10914,27 +11451,6 @@ export default function SphinxMap() {
         featureTrigger={tierUpgradeTrigger}
       />
 
-      <SphinxAIAssistant
-        isOpen={showAIAssistant}
-        onClose={() => setShowAIAssistant(false)}
-        mapContext={{
-          center: { lat: viewState.latitude, lon: viewState.longitude },
-          zoom: viewState.zoom,
-          city: activeCityCrime?.city || 'Chicago',
-          layerCounts: {
-            wildfires: visibleCounts.wildfires || 0,
-            earthquakes: visibleCounts.earthquakes || 0,
-            aircraft: visibleCounts.aircraft || 0,
-            vessels: visibleCounts.vessels || 0,
-            cables: visibleCounts.submarine_cables || 0
-          },
-          weather: currentWeatherVector
-        }}
-        initialQuery={aiInitialQuery}
-        onClearInitialQuery={() => setAiInitialQuery(undefined)}
-        onExecuteAction={handleExecuteMapAction}
-      />
-
       <GlobalDisclaimersModal
         isOpen={isDisclaimersModalOpen}
         onClose={() => setIsDisclaimersModalOpen(false)}
@@ -10950,21 +11466,21 @@ export default function SphinxMap() {
         onClose={() => setIsBlacksLawOpen(false)}
         onAskAI={(q) => {
           setIsBlacksLawOpen(false);
-          setAiInitialQuery(q);
-          setShowAIAssistant(true);
+          setMayaIncomingQuery(q);
+          setIsMayaHudExpanded(true);
         }}
       />
 
       <TacticalCyberChefModal
         isOpen={isCyberChefOpen}
         onClose={() => setIsCyberChefOpen(false)}
-        initialCoords={{ lat: viewState?.latitude || 37.7749, lon: viewState?.longitude || -122.4194 }}
+        initialCoords={resolvedOperatorCoords}
       />
 
       <TacticalFieldNotesModal
         isOpen={isFieldNotesOpen}
         onClose={() => setIsFieldNotesOpen(false)}
-        operatorCoords={{ lat: viewState?.latitude || 37.7749, lon: viewState?.longitude || -122.4194 }}
+        operatorCoords={resolvedOperatorCoords}
         onFlyTo={(lat, lon, zoom) => {
           setViewState((prev: any) => ({ ...prev, latitude: lat, longitude: lon, zoom: zoom || 14 }));
           setIsFieldNotesOpen(false);
@@ -10976,11 +11492,144 @@ export default function SphinxMap() {
         onClose={() => setIsNomadSentinelOpen(false)}
       />
 
+      <AlertCommandCenterModal
+        isOpen={isAlertCenterOpen}
+        initialTab={alertCenterInitialTab}
+        onClose={() => setIsAlertCenterOpen(false)}
+        onJumpTo={(lat, lon, zoom) => handleJumpTo({ lat, lon, zoom: zoom || 14 })}
+        onInspectAlert={handleInspectAlert}
+        homeLocationConfigured={isHomeLocationConfigured(settings)}
+        onOpenSetupGuide={(step) => {
+          setIsAlertCenterOpen(false);
+          openSetupGuide(step || 'home', null);
+        }}
+        onSetHomeToCurrentView={() =>
+          updateSettings({
+            home_location: {
+              lat: viewState.latitude,
+              lon: viewState.longitude,
+              zoom: viewState.zoom,
+            },
+            home_location_configured: true,
+          })
+        }
+        onAskMaya={(record) => {
+          setMayaIncomingQuery(`Analyze this ${record.severity} alert: ${record.title}. ${record.description}`);
+          setIsMayaHudExpanded(true);
+        }}
+        onRunNearbyScan={(radiusKm): NearbyPoiScanGroup[] =>
+          alertDispatchEngine.scanNearbyWaypointsAndInfrastructure(
+            {
+              publicLandFeatures,
+              campsiteFeatures,
+              trailFeatures,
+              springFeatures,
+              emergencyFeatures,
+              powerFeatures,
+              cellTowerFeatures,
+              dataCenterFeatures,
+              landingPointFeatures,
+              aviationFeatures,
+              radarFeatures,
+              toxicSiteFeatures,
+              cameraFeatures,
+              obscuraFeatures,
+              homeLocation: settings.home_location || FALLBACK_UNSET_HOME_COORDS,
+              homeLocationConfigured: isHomeLocationConfigured(settings),
+              viewportCenter: { lat: viewState.latitude, lon: viewState.longitude },
+            },
+            radiusKm
+          )
+        }
+        onTriggerWeatherBriefing={async () => {
+          const anchor = resolveAlertAnchor(
+            alertDispatchEngine.getPreferences().referenceMode,
+            settings.home_location,
+            { lat: viewState.latitude, lon: viewState.longitude },
+            isHomeLocationConfigured(settings)
+          );
+          if (isDefaultUnsetHomeLocation(anchor)) {
+            openSetupGuide('home', 'Set your Home Location first so weather briefings reflect your real area.');
+            return null;
+          }
+          return alertDispatchEngine.evaluateLiveWeatherUpdates(
+            anchor.lat,
+            anchor.lon,
+            settings.home_location_name || appleWeatherMetrics.locationName,
+            { forceBriefing: true }
+          );
+        }}
+        homeLocation={settings.home_location || FALLBACK_UNSET_HOME_COORDS}
+        currentCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
+      />
+
+      <SetupGuideModal
+        isOpen={isSetupGuideOpen}
+        onClose={() => {
+          setIsSetupGuideOpen(false);
+          setSetupGuideReason(null);
+          pendingHomeActionRef.current = null;
+        }}
+        initialStep={setupGuideStep}
+        promptReason={setupGuideReason}
+        settings={settings}
+        updateSettings={updateSettings}
+        currentViewState={{ lat: viewState.latitude, lon: viewState.longitude, zoom: viewState.zoom }}
+        onHomeSaved={handleHomeSavedFromGuide}
+        onOpenAlertCenter={(tab) => {
+          setAlertCenterInitialTab(tab || 'feed');
+          setIsAlertCenterOpen(true);
+        }}
+        onOpenSettings={() => {
+          setIsSetupGuideOpen(false);
+          setIsSettingsOpen(true);
+        }}
+        onOpenSolarHud={() => {
+          setIsSetupGuideOpen(false);
+          setShowSolarPanel(true);
+        }}
+        onOpenMaya={() => {
+          setIsSetupGuideOpen(false);
+          setIsMayaHudExpanded(true);
+        }}
+      />
+
+      <MayaJarvisHud
+        isExpanded={isMayaHudExpanded}
+        onToggleExpand={setIsMayaHudExpanded}
+        hasElevationHeatmap={Boolean(settings.layers.elevation_topography)}
+        context={{
+          center: { lat: viewState.latitude, lon: viewState.longitude },
+          zoom: viewState.zoom,
+          pitch: viewState.pitch,
+          city: activeCityCrime?.city,
+          homeLocation: settings.home_location,
+          basemapMode: settings.basemap_mode,
+          activeLayers: settings.layers as Record<string, boolean | undefined>,
+          layerCounts: {
+            wildfires: visibleCounts.wildfires || 0,
+            earthquakes: visibleCounts.earthquakes || 0,
+            aircraft: visibleCounts.aircraft || 0,
+            vessels: visibleCounts.vessels || 0,
+            cellTowers: visibleCounts.cellTowers || 0,
+            cameras: visibleCounts.cameras || 0,
+            cables: visibleCounts.submarine_cables || 0,
+            disasters: visibleCounts.disasters || 0,
+          },
+          weather: currentWeatherVector,
+          unreadAlerts: unreadAlertCount,
+          activeAlertsCount: criticalAlertCount,
+        }}
+        onExecuteAction={handleMayaAction}
+        incomingQuery={mayaIncomingQuery}
+        onClearIncomingQuery={() => setMayaIncomingQuery(null)}
+      />
+
       {!IS_STORE_SUBMISSION_BUILD && (
         <SparrowReconModal
           isOpen={isSparrowReconOpen}
           onClose={() => setIsSparrowReconOpen(false)}
-          operatorCoords={{ lat: viewState?.latitude || 37.7749, lon: viewState?.longitude || -122.4194 }}
+          operatorCoords={resolvedOperatorCoords}
           onFlyTo={(lat, lon, zoom) => {
             setViewState((prev: any) => ({ ...prev, latitude: lat, longitude: lon, zoom: zoom || 14 }));
             setIsSparrowReconOpen(false);
@@ -10988,257 +11637,297 @@ export default function SphinxMap() {
         />
       )}
 
-      <div className="fixed bottom-2 sm:bottom-2.5 left-0 right-0 z-50 flex justify-center pointer-events-none px-1 sm:px-2 max-w-full">
-        <div 
-          data-testid="bottom-tactical-dock" 
-          style={{
-            transform: dockScale < 1 ? `scale(${dockScale})` : undefined,
-            transformOrigin: 'bottom center'
-          }}
-          className="pointer-events-auto flex flex-nowrap items-center justify-center gap-0.5 sm:gap-1 md:gap-1.5 lg:gap-2 bg-black/95 p-1 sm:p-1.5 lg:p-2 rounded-xl border border-cyan-900/80 shadow-[0_4px_30px_rgba(0,0,0,0.95)] backdrop-blur-md font-mono text-[10px] sm:text-xs shrink-0 select-none whitespace-nowrap transition-transform duration-150"
+      <div
+        className="fixed bottom-2 sm:bottom-2.5 inset-x-0 z-50 flex justify-center pointer-events-none px-2 sm:px-3"
+        style={{
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          paddingLeft: 'max(0.5rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(0.5rem, env(safe-area-inset-right, 0px))'
+        }}
+      >
+        <div
+          data-testid="bottom-tactical-dock"
+          role="toolbar"
+          aria-label="Map controls"
+          className="pointer-events-auto max-w-full flex flex-wrap items-center justify-center gap-x-1 gap-y-1 sm:gap-x-1.5 bg-black/95 p-1 sm:p-1.5 rounded-xl border border-cyan-900/80 shadow-[0_4px_30px_rgba(0,0,0,0.95)] backdrop-blur-md font-mono text-[10px] sm:text-[11px] select-none"
         >
-        <button 
-          type="button"
-          data-testid="btn-street-map"
-          onClick={() => updateSettings({ basemap_mode: 'street', layers: { ...settings.layers, satellite: false } })}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 sm:gap-1.5 shrink-0 ${isStreetMap ? 'bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold shadow-[0_0_10px_rgba(34,211,238,0.3)]' : 'text-gray-400 hover:text-white'}`}
-          title="Switch base map to Esri World Street cartography"
-        >
-          <span>🗺️</span> <span className="hidden 2xl:inline">STREET MAP</span><span className="hidden md:inline 2xl:hidden">STREET</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO ESRI WORLD STREET CARTOGRAPHY</span>
-        </button>
-        <button 
-          type="button"
-          data-testid="btn-dark-map"
-          onClick={() => updateSettings({ basemap_mode: 'dark', layers: { ...settings.layers, satellite: false } })}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 sm:gap-1.5 shrink-0 ${isDarkCanvas ? 'bg-indigo-950 border border-indigo-400 text-indigo-300 font-bold shadow-[0_0_10px_rgba(129,140,248,0.4)]' : 'text-gray-400 hover:text-white'}`}
-          title="Switch base map to Esri Dark Gray Canvas (tactical high contrast)"
-        >
-          <span>🌌</span> <span className="hidden 2xl:inline">TACTICAL DARK</span><span className="hidden md:inline 2xl:hidden">DARK</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-indigo-300 border border-indigo-500/70 shadow-[0_0_12px_rgba(129,140,248,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO ESRI DARK GRAY CANVAS (HIGH CONTRAST)</span>
-        </button>
-        <button 
-          type="button"
-          data-testid="btn-satellite-map"
-          onClick={() => updateSettings({ basemap_mode: 'satellite', layers: { ...settings.layers, satellite: true } })}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 sm:gap-1.5 shrink-0 ${isSatellite ? 'bg-sky-950 border border-sky-400 text-sky-300 font-bold shadow-[0_0_10px_rgba(56,189,248,0.4)]' : 'text-gray-400 hover:text-white'}`}
-          title="Switch base map to high-resolution true-color satellite imagery"
-        >
-          <span>🛰️</span> <span className="hidden 2xl:inline">SATELLITE</span><span className="hidden md:inline 2xl:hidden">SAT</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-sky-300 border border-sky-500/70 shadow-[0_0_12px_rgba(56,189,248,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO HIGH-RES SATELLITE IMAGERY</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button 
-          type="button"
-          data-testid="btn-day-night-filter"
-          onClick={() => {
-            const nextEngaged = !isAutoSolarEngaged;
-            updateSettings({
-              basemap_mode: isSatellite ? 'satellite' : (nextEngaged ? (isSunCurrentlyUp ? 'street' : 'dark') : 'street'),
-              layers: {
-                ...settings.layers,
-                solar_terminator: nextEngaged
-              }
-            });
-          }}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 sm:gap-1.5 shrink-0 ${
-            isAutoSolarEngaged 
-              ? 'bg-amber-950/90 border border-amber-400 text-amber-300 font-bold shadow-[0_0_10px_rgba(251,191,36,0.4)]' 
-              : 'text-gray-400 hover:text-white border border-transparent'
-          }`}
-          title={isAutoSolarEngaged ? "Day/Night Simulation active (tracks astronomical sun position) — click to lock daylight" : "Lock map to daylight — click to engage Day/Night Simulation"}
-        >
-          <Lightbulb className={`w-3.5 h-3.5 transition-colors ${isAutoSolarEngaged ? 'fill-amber-300 text-amber-300' : 'text-gray-400 group-hover:text-amber-200'}`} />
-          <span className="hidden xl:inline">{isAutoSolarEngaged ? (isLocalNight ? 'SIM (NIGHT)' : 'SIM (DAY)') : 'DAYLIGHT'}</span>
-          <span className="hidden sm:inline xl:hidden">{isAutoSolarEngaged ? (isLocalNight ? 'SIM (NIGHT)' : 'SIM (DAY)') : 'DAY'}</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            {isAutoSolarEngaged ? 'DAY/NIGHT SIMULATION ACTIVE (CLICK FOR DAYLIGHT)' : 'ENGAGE DAY/NIGHT SIMULATION'}
-          </span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button 
-          type="button"
-          data-testid="btn-topo-map"
-          onClick={() => {
-            const next = !settings.layers.elevation_topography;
-            updateSettings({ layers: { ...settings.layers, elevation_topography: next } });
-          }}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 sm:gap-1.5 shrink-0 ${settings.layers.elevation_topography ? 'bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold shadow-[0_0_10px_rgba(52,211,153,0.4)]' : 'text-gray-400 hover:text-white'}`}
-          title="Toggle Elevation & Topography overlay across the entire map"
-        >
-          <span>🏔️</span> <span className="hidden xl:inline">ELEVATION</span><span className="hidden sm:inline xl:hidden">ELEV</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(52,211,153,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE TOPOGRAPHY & ELEVATION OVERLAY (INDEPENDENT OF BASE MAP)</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button 
-          type="button"
-          data-testid="btn-toggle-labels"
-          onClick={() => updateSettings({ layers: { ...settings.layers, labels: !settings.layers.labels } })}
-          className={`relative group px-1.5 sm:px-2 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 shrink-0 ${settings.layers.labels ? 'bg-emerald-950/80 border border-emerald-400 text-emerald-300 font-bold shadow-[0_0_8px_rgba(52,211,153,0.3)]' : 'text-gray-500 hover:text-gray-300'}`}
-          title="Toggle city, lake, ocean, and place labels"
-        >
-          <span>🏷️</span> <span className="hidden xl:inline">LABELS</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(52,211,153,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE CITY NAMES, ROADS & LANDMARK LABELS</span>
-        </button>
-        <button 
-          type="button"
-          data-testid="btn-toggle-boundaries"
-          onClick={() => updateSettings({ layers: { ...settings.layers, boundaries: !settings.layers.boundaries } })}
-          className={`relative group px-1.5 sm:px-2 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 shrink-0 ${settings.layers.boundaries ? 'bg-amber-950/80 border border-amber-400 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]' : 'text-gray-500 hover:text-gray-300'}`}
-          title="Toggle state/provincial lines and country international boundaries"
-        >
-          <span>🌐</span> <span className="hidden xl:inline">BORDERS</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE STATE & INTERNATIONAL COUNTRY BORDERS</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button 
-          type="button"
-          data-testid="btn-toggle-3d-pitch"
-          onClick={() => {
-            if (mapRef.current) {
-              const currentPitch = mapRef.current.getPitch();
-              const target = currentPitch > 25 ? 0 : 50;
-              mapRef.current.easeTo({ pitch: target, duration: 1200 });
-              setIs3DView(target > 25);
-            }
-          }}
-          className={`relative group px-1.5 sm:px-2 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 shrink-0 ${is3DView ? 'bg-purple-950/90 border border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.5)]' : 'text-gray-400 hover:text-white'}`}
-          title="Toggle 3D AR Perspective View (50° Tactical Pitch)"
-        >
-          <span>🕶️</span> <span className="hidden 2xl:inline">3D AR</span><span className="hidden lg:inline 2xl:hidden">3D</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-purple-300 border border-purple-500/70 shadow-[0_0_12px_rgba(168,85,247,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE 3D TACTICAL PERSPECTIVE (50° TILT)</span>
-        </button>
-        <button
-          type="button"
-          data-testid="btn-rotate-ccw"
-          onClick={() => {
-            if (mapRef.current) {
-              const current = mapRef.current.getBearing();
-              const next = Math.round(current - 15);
-              mapRef.current.easeTo({ bearing: next, duration: 300 });
-              setCurrentBearing(next);
-            }
-          }}
-          className="relative group p-1 sm:p-1.5 font-mono text-[10px] sm:text-xs rounded text-gray-400 hover:text-cyan-300 hover:bg-white/10 transition-colors shrink-0"
-          title="Rotate map counter-clockwise (-15°)"
-        >
-          <RotateCcw size={12} />
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ROTATE MAP 15° COUNTER-CLOCKWISE</span>
-        </button>
-        <button
-          type="button"
-          data-testid="btn-reset-orientation"
-          onClick={() => {
-            if (mapRef.current) {
-              mapRef.current.easeTo({ bearing: 0, pitch: 0, duration: 1000 });
-              setCurrentBearing(0);
-              setIs3DView(false);
-            }
-          }}
-          className={`relative group px-1.5 sm:px-2 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded transition-all flex items-center gap-1 shrink-0 ${currentBearing !== 0 ? 'bg-cyan-950/90 border border-cyan-400 text-cyan-300 font-bold shadow-[0_0_12px_rgba(34,211,238,0.5)]' : 'text-gray-400 hover:text-white'}`}
-          title="Click to reset North (0°) | Drag with Right-Click or Ctrl+Left-Click to orient anywhere"
-        >
-          <Compass size={13} className={`transition-transform duration-300 ${currentBearing !== 0 ? 'text-cyan-400' : 'text-gray-400'}`} style={{ transform: `rotate(${-currentBearing}deg)` }} />
-          <span>{currentBearing !== 0 ? `${(360 + (currentBearing % 360)) % 360}°` : ''}</span>
-          <span className="hidden xl:inline">{currentBearing === 0 ? 'NORTH' : ''}</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            {currentBearing !== 0 ? `RESET NORTH (${(360 + (currentBearing % 360)) % 360}°) [RIGHT-DRAG TO ROTATE ANY DIRECTION]` : 'ALIGNED NORTH (RIGHT-DRAG TO ROTATE ANY DIRECTION)'}
-          </span>
-        </button>
-        <button
-          type="button"
-          data-testid="btn-rotate-cw"
-          onClick={() => {
-            if (mapRef.current) {
-              const current = mapRef.current.getBearing();
-              const next = Math.round(current + 15);
-              mapRef.current.easeTo({ bearing: next, duration: 300 });
-              setCurrentBearing(next);
-            }
-          }}
-          className="relative group p-1 sm:p-1.5 font-mono text-[10px] sm:text-xs rounded text-gray-400 hover:text-cyan-300 hover:bg-white/10 transition-colors shrink-0"
-          title="Rotate map clockwise (+15°)"
-        >
-          <RotateCw size={12} />
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ROTATE MAP 15° CLOCKWISE</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button 
-          type="button"
-          data-testid="btn-live-feed"
-          title="Switch to real-time live telemetry feed and active event tracking"
-          onClick={() => setTimeframe('live')}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider border rounded-lg transition-colors shrink-0 ${timeframe === 'live' ? 'bg-cyan-950 border-cyan-400 text-cyan-300 font-bold shadow-[0_0_10px_rgba(34,211,238,0.3)]' : 'bg-black/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-        >
-          <span>⚡</span> <span className="hidden 2xl:inline">LIVE FEED</span><span className="hidden md:inline 2xl:hidden">LIVE</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH TO REAL-TIME LIVE SENSOR STREAM</span>
-        </button>
-        <button 
-          type="button"
-          data-testid="btn-historical"
-          title="Switch to historical archives and past operational intelligence timeline"
-          onClick={() => setTimeframe('historical')}
-          className={`relative group px-1.5 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider border rounded-lg transition-colors shrink-0 ${timeframe === 'historical' ? 'bg-orange-950 border-orange-400 text-orange-300 font-bold shadow-[0_0_10px_rgba(249,115,22,0.4)]' : 'bg-black/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-        >
-          <span>📜</span> <span className="hidden 2xl:inline">HISTORICAL</span><span className="hidden md:inline 2xl:hidden">HIST</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-orange-300 border border-orange-500/70 shadow-[0_0_12px_rgba(249,115,22,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH TO HISTORICAL INTELLIGENCE ARCHIVE</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button
-          type="button"
-          data-testid="btn-community-report"
-          onClick={() => {
-            setReportCoordinates([viewState.longitude, viewState.latitude]);
-            setIsReportModalOpen(true);
-          }}
-          className="relative group px-2 sm:px-3 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded border border-emerald-500/80 bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 font-bold shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all flex items-center gap-1 shrink-0"
-          title="Submit a crowdsourced report for a camera, tower, road closure, spring, or hazard (Elevates after 3 vouches)"
-        >
-          <span>📢</span>
-          <span className="hidden xl:inline">REPORT</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(16,185,129,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SUBMIT CROWDSOURCED FIELD INTEL REPORT</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button
-          type="button"
-          data-testid="btn-global-disclaimers"
-          onClick={() => setIsDisclaimersModalOpen(true)}
-          className="relative group px-2 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded border border-amber-500/80 bg-amber-950/80 hover:bg-amber-900/90 text-amber-300 font-bold shadow-[0_0_10px_rgba(245,158,11,0.3)] transition-all flex items-center gap-1 shrink-0"
-          title="Data & Analytics Limitations: Statutory disclosures, sensor revisit latency, heuristic boundaries & expat defense"
-        >
-          <span>⚖️</span>
-          <span className="hidden 2xl:inline">DISCLAIMERS</span><span className="hidden xl:inline 2xl:hidden">DISC</span>
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">VIEW SENSOR LIMITATIONS & STATUTORY DISCLAIMERS</span>
-        </button>
-        <div className="h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
-        <button
-          type="button"
-          data-testid="btn-pin-threat-radar"
-          onClick={() => {
-            setSelectedRadarPinId(null);
-            setIsPinThreatRadarOpen(true);
-          }}
-          className={`relative group px-2 sm:px-2.5 py-1 sm:py-1.5 font-mono text-[10px] sm:text-xs tracking-wider rounded border transition-all flex items-center gap-1 shrink-0 ${
-            threatRadarSummary.threatenedPins > 0
-              ? 'border-red-500/90 bg-red-950/90 hover:bg-red-900 text-red-300 font-bold shadow-[0_0_12px_rgba(239,68,68,0.4)] animate-pulse'
-              : 'border-cyan-800/80 bg-cyan-950/60 hover:bg-cyan-900/80 text-cyan-300'
-          }`}
-          title="Pin Threat Radar: Proximity hazard detection for custom survival caches, safehouses & refuges"
-        >
-          <span>{threatRadarSummary.threatenedPins > 0 ? '🚨' : '🛡️'}</span>
-          <span className="hidden xl:inline">{threatRadarSummary.threatenedPins > 0 ? `THREATS (${threatRadarSummary.threatenedPins})` : `RADAR (${threatRadarSummary.totalPins})`}</span>
-          <span className="hidden sm:inline xl:hidden">{threatRadarSummary.threatenedPins > 0 ? 'THREATS' : 'RADAR'}</span>
-          {threatRadarSummary.threatenedPins > 0 && (
-            <span className="sm:hidden px-1 rounded-full bg-red-600 text-white font-bold text-[8px] leading-tight">
-              {threatRadarSummary.threatenedPins}
-            </span>
-          )}
-          <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
-            {threatRadarSummary.threatenedPins > 0 ? `${threatRadarSummary.threatenedPins} PINS THREATENED — OPEN RADAR` : 'SCAN PROXIMITY HAZARDS FOR CUSTOM PINS & REFUGES'}
-          </span>
-        </button>
+          <div role="group" aria-label="Base maps" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-street-map"
+              aria-label="Street map"
+              aria-pressed={isStreetMap}
+              onClick={() => updateSettings({ basemap_mode: 'street', layers: { ...settings.layers, satellite: false } })}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${isStreetMap ? 'bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold shadow-[0_0_10px_rgba(34,211,238,0.3)]' : 'text-gray-400 hover:text-white'}`}
+              title="Switch base map to Esri World Street cartography"
+            >
+              <span aria-hidden="true">🗺️</span> <span className="hidden 2xl:inline">STREET MAP</span><span className="hidden md:inline 2xl:hidden">STREET</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO ESRI WORLD STREET CARTOGRAPHY</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-dark-map"
+              aria-label="Tactical dark map"
+              aria-pressed={isDarkCanvas}
+              onClick={() => updateSettings({ basemap_mode: 'dark', layers: { ...settings.layers, satellite: false } })}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${isDarkCanvas ? 'bg-indigo-950 border border-indigo-400 text-indigo-300 font-bold shadow-[0_0_10px_rgba(129,140,248,0.4)]' : 'text-gray-400 hover:text-white'}`}
+              title="Switch base map to Esri Dark Gray Canvas (tactical high contrast)"
+            >
+              <span aria-hidden="true">🌌</span> <span className="hidden 2xl:inline">TACTICAL DARK</span><span className="hidden md:inline 2xl:hidden">DARK</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-indigo-300 border border-indigo-500/70 shadow-[0_0_12px_rgba(129,140,248,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO ESRI DARK GRAY CANVAS (HIGH CONTRAST)</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-satellite-map"
+              aria-label="Satellite imagery"
+              aria-pressed={isSatellite}
+              onClick={() => updateSettings({ basemap_mode: 'satellite', layers: { ...settings.layers, satellite: true } })}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${isSatellite ? 'bg-sky-950 border border-sky-400 text-sky-300 font-bold shadow-[0_0_10px_rgba(56,189,248,0.4)]' : 'text-gray-400 hover:text-white'}`}
+              title="Switch base map to high-resolution true-color satellite imagery"
+            >
+              <span aria-hidden="true">🛰️</span> <span className="hidden 2xl:inline">SATELLITE</span><span className="hidden md:inline 2xl:hidden">SAT</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-sky-300 border border-sky-500/70 shadow-[0_0_12px_rgba(56,189,248,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH BASE MAP TO HIGH-RES SATELLITE IMAGERY</span>
+            </button>
+          </div>
+          <div role="separator" aria-orientation="vertical" className="hidden sm:block h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
+          <div role="group" aria-label="Lighting and terrain" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-day-night-filter"
+              aria-label="Solar auto day/night tracking"
+              aria-pressed={isAutoSolarEngaged}
+              onClick={() => {
+                const nextEngaged = !isAutoSolarEngaged;
+                updateSettings({
+                  basemap_mode: isSatellite ? 'satellite' : (nextEngaged ? (isSunCurrentlyUp ? 'street' : 'dark') : 'street'),
+                  layers: {
+                    ...settings.layers,
+                    solar_terminator: nextEngaged
+                  }
+                });
+              }}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
+                isAutoSolarEngaged
+                  ? 'bg-amber-950/90 border border-amber-400 text-amber-300 font-bold shadow-[0_0_10px_rgba(251,191,36,0.4)]'
+                  : 'text-gray-400 hover:text-white border border-transparent'
+              }`}
+              title={isAutoSolarEngaged ? "Solar Auto Day/Night active (tracks astronomical sun position) — click to lock perpetual daylight" : "Lock map to constant daylight — click to engage Solar Auto Day/Night tracking"}
+            >
+              <Lightbulb aria-hidden="true" className={`w-3.5 h-3.5 transition-colors ${isAutoSolarEngaged ? 'fill-amber-300 text-amber-300' : 'text-gray-400 group-hover:text-amber-200'}`} />
+              <span className="hidden 2xl:inline">{isAutoSolarEngaged ? (isLocalNight ? 'AUTO (NIGHT)' : 'AUTO (DAY)') : 'DAYLIGHT'}</span>
+              <span className="hidden sm:inline 2xl:hidden">{isAutoSolarEngaged ? (isLocalNight ? 'NIGHT' : 'DAY') : 'DAY'}</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
+                {isAutoSolarEngaged ? 'SOLAR AUTO DAY/NIGHT ACTIVE (CLICK FOR PERPETUAL DAYLIGHT)' : 'ENGAGE SOLAR AUTO DAY/NIGHT TRACKING'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-topo-map"
+              aria-label="Elevation and topography overlay"
+              aria-pressed={settings.layers.elevation_topography}
+              onClick={() => {
+                const next = !settings.layers.elevation_topography;
+                updateSettings({ layers: { ...settings.layers, elevation_topography: next } });
+              }}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${settings.layers.elevation_topography ? 'bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold shadow-[0_0_10px_rgba(52,211,153,0.4)]' : 'text-gray-400 hover:text-white'}`}
+              title="Toggle Elevation & Topography overlay across the entire map"
+            >
+              <span aria-hidden="true">🏔️</span> <span className="hidden 2xl:inline">ELEVATION</span><span className="hidden sm:inline 2xl:hidden">ELEV</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(52,211,153,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE TOPOGRAPHY & ELEVATION OVERLAY (INDEPENDENT OF BASE MAP)</span>
+            </button>
+          </div>
+          <div role="separator" aria-orientation="vertical" className="hidden sm:block h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
+          <div role="group" aria-label="Map overlays" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-toggle-labels"
+              aria-label="Toggle map labels"
+              aria-pressed={settings.layers.labels}
+              onClick={() => updateSettings({ layers: { ...settings.layers, labels: !settings.layers.labels } })}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${settings.layers.labels ? 'bg-emerald-950/80 border border-emerald-400 text-emerald-300 font-bold shadow-[0_0_8px_rgba(52,211,153,0.3)]' : 'text-gray-500 hover:text-gray-300'}`}
+              title="Toggle city, lake, ocean, and place labels"
+            >
+              <span aria-hidden="true">🏷️</span> <span className="hidden xl:inline">LABELS</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(52,211,153,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE CITY NAMES, ROADS & LANDMARK LABELS</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-toggle-boundaries"
+              aria-label="Toggle map borders"
+              aria-pressed={settings.layers.boundaries}
+              onClick={() => updateSettings({ layers: { ...settings.layers, boundaries: !settings.layers.boundaries } })}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${settings.layers.boundaries ? 'bg-amber-950/80 border border-amber-400 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]' : 'text-gray-500 hover:text-gray-300'}`}
+              title="Toggle state/provincial lines and country international boundaries"
+            >
+              <span aria-hidden="true">🌐</span> <span className="hidden xl:inline">BORDERS</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE STATE & INTERNATIONAL COUNTRY BORDERS</span>
+            </button>
+          </div>
+          <div role="separator" aria-orientation="vertical" className="hidden sm:block h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
+          <div role="group" aria-label="3D and orientation" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-toggle-3d-pitch"
+              aria-label="Toggle 3D perspective"
+              aria-pressed={is3DView}
+              onClick={() => {
+                if (mapRef.current) {
+                  const currentPitch = mapRef.current.getPitch();
+                  const target = currentPitch > 25 ? 0 : 50;
+                  mapRef.current.easeTo({ pitch: target, duration: 1200 });
+                  setIs3DView(target > 25);
+                }
+              }}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${is3DView ? 'bg-purple-950/90 border border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.5)]' : 'text-gray-400 hover:text-white'}`}
+              title="Toggle 3D AR Perspective View (50° Tactical Pitch)"
+            >
+              <span aria-hidden="true">🕶️</span> <span className="hidden 2xl:inline">3D AR</span><span className="hidden lg:inline 2xl:hidden">3D</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-purple-300 border border-purple-500/70 shadow-[0_0_12px_rgba(168,85,247,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">TOGGLE 3D TACTICAL PERSPECTIVE (50° TILT)</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-rotate-ccw"
+              aria-label="Rotate map 15 degrees counter-clockwise"
+              onClick={() => {
+                if (mapRef.current) {
+                  const current = mapRef.current.getBearing();
+                  const next = Math.round(current - 15);
+                  mapRef.current.easeTo({ bearing: next, duration: 300 });
+                  setCurrentBearing(next);
+                }
+              }}
+              className="relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] rounded text-gray-400 hover:text-cyan-300 hover:bg-white/10 transition-colors flex items-center justify-center whitespace-nowrap shrink-0"
+              title="Rotate map counter-clockwise (-15°)"
+            >
+              <RotateCcw size={12} aria-hidden="true" />
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ROTATE MAP 15° COUNTER-CLOCKWISE</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-reset-orientation"
+              aria-label="Reset map orientation to North"
+              onClick={() => {
+                if (mapRef.current) {
+                  mapRef.current.easeTo({ bearing: 0, pitch: 0, duration: 1000 });
+                  setCurrentBearing(0);
+                  setIs3DView(false);
+                }
+              }}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${currentBearing !== 0 ? 'bg-cyan-950/90 border border-cyan-400 text-cyan-300 font-bold shadow-[0_0_12px_rgba(34,211,238,0.5)]' : 'text-gray-400 hover:text-white'}`}
+              title="Click to reset North (0°) | Drag with Right-Click or Ctrl+Left-Click to orient anywhere"
+            >
+              <Compass size={13} aria-hidden="true" className={`transition-transform duration-300 ${currentBearing !== 0 ? 'text-cyan-400' : 'text-gray-400'}`} style={{ transform: `rotate(${-currentBearing}deg)` }} />
+              <span>{currentBearing !== 0 ? `${(360 + (currentBearing % 360)) % 360}°` : ''}</span>
+              <span className="hidden xl:inline">{currentBearing === 0 ? 'NORTH' : ''}</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
+                {currentBearing !== 0 ? `RESET NORTH (${(360 + (currentBearing % 360)) % 360}°) [RIGHT-DRAG TO ROTATE ANY DIRECTION]` : 'ALIGNED NORTH (RIGHT-DRAG TO ROTATE ANY DIRECTION)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-rotate-cw"
+              aria-label="Rotate map 15 degrees clockwise"
+              onClick={() => {
+                if (mapRef.current) {
+                  const current = mapRef.current.getBearing();
+                  const next = Math.round(current + 15);
+                  mapRef.current.easeTo({ bearing: next, duration: 300 });
+                  setCurrentBearing(next);
+                }
+              }}
+              className="relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] rounded text-gray-400 hover:text-cyan-300 hover:bg-white/10 transition-colors flex items-center justify-center whitespace-nowrap shrink-0"
+              title="Rotate map clockwise (+15°)"
+            >
+              <RotateCw size={12} aria-hidden="true" />
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">ROTATE MAP 15° CLOCKWISE</span>
+            </button>
+          </div>
+          <div role="separator" aria-orientation="vertical" className="hidden sm:block h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
+          <div role="group" aria-label="Telemetry timeframe" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-live-feed"
+              aria-label="Live telemetry feed"
+              aria-pressed={timeframe === 'live'}
+              title="Switch to real-time live telemetry feed and active event tracking"
+              onClick={() => setTimeframe('live')}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider border rounded-lg transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${timeframe === 'live' ? 'bg-cyan-950 border-cyan-400 text-cyan-300 font-bold shadow-[0_0_10px_rgba(34,211,238,0.3)]' : 'bg-black/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+            >
+              <span aria-hidden="true">⚡</span> <span className="hidden 2xl:inline">LIVE FEED</span><span className="hidden md:inline 2xl:hidden">LIVE</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(34,211,238,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH TO REAL-TIME LIVE SENSOR STREAM</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-historical"
+              aria-label="Historical intelligence archive"
+              aria-pressed={timeframe === 'historical'}
+              title="Switch to historical archives and past operational intelligence timeline"
+              onClick={() => setTimeframe('historical')}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider border rounded-lg transition-colors flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${timeframe === 'historical' ? 'bg-orange-950 border-orange-400 text-orange-300 font-bold shadow-[0_0_10px_rgba(249,115,22,0.4)]' : 'bg-black/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+            >
+              <span aria-hidden="true">📜</span> <span className="hidden 2xl:inline">HISTORICAL</span><span className="hidden md:inline 2xl:hidden">HIST</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 sm:left-1/2 sm:-translate-x-1/2 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-orange-300 border border-orange-500/70 shadow-[0_0_12px_rgba(249,115,22,0.4)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SWITCH TO HISTORICAL INTELLIGENCE ARCHIVE</span>
+            </button>
+          </div>
+          <div role="separator" aria-orientation="vertical" className="hidden sm:block h-4 sm:h-5 w-px bg-cyan-900/60 mx-0.5 shrink-0" />
+          <div role="group" aria-label="Reports and alerts" className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="btn-community-report"
+              aria-label="Submit crowdsourced field intel report"
+              onClick={() => {
+                setReportCoordinates([viewState.longitude, viewState.latitude]);
+                setIsReportModalOpen(true);
+              }}
+              className="relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded border border-emerald-500/80 bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 font-bold shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
+              title="Submit a crowdsourced report for a camera, tower, road closure, spring, or hazard (Elevates after 3 vouches)"
+            >
+              <span aria-hidden="true">📢</span>
+              <span className="hidden xl:inline">REPORT</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-emerald-300 border border-emerald-500/70 shadow-[0_0_12px_rgba(16,185,129,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">SUBMIT CROWDSOURCED FIELD INTEL REPORT</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-global-disclaimers"
+              aria-label="View sensor limitations and statutory disclaimers"
+              onClick={() => setIsDisclaimersModalOpen(true)}
+              className="relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded border border-amber-500/80 bg-amber-950/80 hover:bg-amber-900/90 text-amber-300 font-bold shadow-[0_0_10px_rgba(245,158,11,0.3)] transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0"
+              title="Data & Analytics Limitations: Statutory disclosures, sensor revisit latency, heuristic boundaries & expat defense"
+            >
+              <span aria-hidden="true">⚖️</span>
+              <span className="hidden 2xl:inline">DISCLAIMERS</span><span className="hidden xl:inline 2xl:hidden">DISC</span>
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-amber-300 border border-amber-500/70 shadow-[0_0_12px_rgba(245,158,11,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">VIEW SENSOR LIMITATIONS & STATUTORY DISCLAIMERS</span>
+            </button>
+            <button
+              type="button"
+              data-testid="btn-pin-threat-radar"
+              aria-label={threatRadarSummary.threatenedPins > 0 ? `Pin threat radar: ${threatRadarSummary.threatenedPins} pins threatened` : `Pin threat radar (${threatRadarSummary.totalPins} pins)`}
+              onClick={() => {
+                setSelectedRadarPinId(null);
+                setIsPinThreatRadarOpen(true);
+              }}
+              className={`relative group px-1.5 sm:px-2 py-1 min-h-[28px] min-w-[28px] font-mono text-[10px] sm:text-[11px] tracking-wider rounded border transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
+                threatRadarSummary.threatenedPins > 0
+                  ? 'border-red-500/90 bg-red-950/90 hover:bg-red-900 text-red-300 font-bold shadow-[0_0_12px_rgba(239,68,68,0.4)] animate-pulse'
+                  : 'border-cyan-800/80 bg-cyan-950/60 hover:bg-cyan-900/80 text-cyan-300'
+              }`}
+              title="Pin Threat Radar: Proximity hazard detection for custom survival caches, safehouses & refuges"
+            >
+              <span aria-hidden="true">{threatRadarSummary.threatenedPins > 0 ? '🚨' : '🛡️'}</span>
+              <span className="hidden xl:inline">{threatRadarSummary.threatenedPins > 0 ? `THREATS (${threatRadarSummary.threatenedPins})` : `RADAR (${threatRadarSummary.totalPins})`}</span>
+              <span className="hidden sm:inline xl:hidden">{threatRadarSummary.threatenedPins > 0 ? 'THREATS' : 'RADAR'}</span>
+              {threatRadarSummary.threatenedPins > 0 && (
+                <span className="sm:hidden px-1 rounded-full bg-red-600 text-white font-bold text-[8px] leading-tight">
+                  {threatRadarSummary.threatenedPins}
+                </span>
+              )}
+              <span className="pointer-events-none absolute bottom-full mb-2 right-0 whitespace-nowrap rounded bg-black/95 px-2 py-0.5 text-[10px] font-mono font-bold tracking-wider text-cyan-300 border border-cyan-500/70 shadow-[0_0_12px_rgba(6,182,212,0.5)] opacity-0 group-hover:opacity-100 transition-opacity duration-150 z-50">
+                {threatRadarSummary.threatenedPins > 0 ? `${threatRadarSummary.threatenedPins} PINS THREATENED — OPEN RADAR` : 'SCAN PROXIMITY HAZARDS FOR CUSTOM PINS & REFUGES'}
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
 
       {pinCreationMode && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 9999, backdropFilter: 'blur(4px)' }}>
@@ -11366,7 +12055,12 @@ export default function SphinxMap() {
         <WindHudWidget 
           weatherVector={currentWeatherVector}
           onClose={() => updateSettings({ layers: { ...settings.layers, wind_hud: false } })}
-          onOpenDeepForecast={() => setShowWeatherWind(true)}
+          onOpenDeepForecast={() =>
+            requireHomeLocation(
+              'Set your Home Location first for accurate local multi-horizon weather forecasts.',
+              () => setShowWeatherWind(true)
+            )
+          }
         />
       )}
       <CommunityReportModal
@@ -11419,12 +12113,12 @@ export default function SphinxMap() {
       <DeadReckoningModal
         isOpen={isDeadReckoningOpen}
         onClose={() => setIsDeadReckoningOpen(false)}
-        mapCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
+        mapCenter={resolvedOperatorCoords}
       />
       <MeshtasticMeshModal
         isOpen={isMeshtasticMeshOpen}
         onClose={() => setIsMeshtasticMeshOpen(false)}
-        mapCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
+        mapCenter={resolvedOperatorCoords}
       />
       <CounterSurveillanceModal
         isOpen={isCounterSurveillanceOpen}
@@ -11771,7 +12465,7 @@ export default function SphinxMap() {
             mapRef.current.flyTo({ center: coords, zoom: 11, duration: 1800 });
           }
         }}
-        subCoords={[viewState.longitude, viewState.latitude]}
+        subCoords={[resolvedOperatorCoords.lon, resolvedOperatorCoords.lat]}
       />
       <WuiFirestormModal
         isOpen={isWuiFirestormOpen}

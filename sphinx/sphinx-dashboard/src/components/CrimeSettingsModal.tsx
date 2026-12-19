@@ -12,32 +12,58 @@ const SUPPORTED_ODP_REGIONS = [
   { name: 'Denver, CO (DPD)', zip: '80202' },
 ];
 
+interface WatchLocation {
+  id: number;
+  name: string;
+  zip: string;
+  type: string;
+  source: string;
+}
+
+const CRIME_WATCH_ZIPS_STORAGE_KEY = 'sphinx_crime_watch_zips_v1';
+
 export const CrimeSettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const [locations, setLocations] = useState([
-    { id: 1, name: 'Home (Fallback)', zip: '96150', type: 'home', source: 'Generic RSS' },
-    { id: 2, name: 'Office (Fallback)', zip: '89460', type: 'office', source: 'Generic RSS' },
-    { id: 3, name: 'School', zip: '', type: 'school', source: 'None' }
-  ]);
+  const [locations, setLocations] = useState<WatchLocation[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(CRIME_WATCH_ZIPS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  });
   const [newZip, setNewZip] = useState('');
   const [newName, setNewName] = useState('');
   const [selectedOdp, setSelectedOdp] = useState('');
+
+  const persistLocations = (next: WatchLocation[]) => {
+    setLocations(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(CRIME_WATCH_ZIPS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+    }
+  };
 
   const addLocation = (isOdp = false) => {
     if (isOdp && selectedOdp) {
       const region = SUPPORTED_ODP_REGIONS.find(r => r.zip === selectedOdp);
       if (region) {
-        setLocations([...locations, { id: Date.now(), name: region.name, zip: region.zip, type: 'custom', source: 'Direct ODP' }]);
+        persistLocations([...locations, { id: Date.now(), name: region.name, zip: region.zip, type: 'custom', source: 'Direct ODP' }]);
       }
       setSelectedOdp('');
     } else if (newZip && newName) {
-      setLocations([...locations, { id: Date.now(), name: newName, zip: newZip, type: 'custom', source: 'Generic RSS' }]);
+      persistLocations([...locations, { id: Date.now(), name: newName, zip: newZip, type: 'custom', source: 'Generic RSS' }]);
       setNewZip('');
       setNewName('');
     }
   };
 
   const removeLocation = (id: number) => {
-    setLocations(locations.filter(loc => loc.id !== id));
+    persistLocations(locations.filter(loc => loc.id !== id));
   };
 
   return (
@@ -53,6 +79,11 @@ export const CrimeSettingsModal: React.FC<{ onClose: () => void }> = ({ onClose 
         </div>
 
         <div className="space-y-4 mb-6">
+          {locations.length === 0 && (
+            <div className="bg-black/50 border border-gray-800 p-3 rounded text-xs text-gray-400 font-mono">
+              No custom ZIP feeds configured. Add your own ZIP code or select a Direct ODP city below (otherwise Crime Intel uses your Home Location or active map area).
+            </div>
+          )}
           {locations.map(loc => (
             <div key={loc.id} className="flex justify-between items-center bg-black/50 border border-gray-800 p-3 rounded">
               <div>

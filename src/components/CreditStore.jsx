@@ -284,7 +284,7 @@ const CreditStore = ({ isOpen, onClose }) => {
                         <div className="bg-gradient-to-br from-secondary/10 to-primary/10 border-2 border-primary rounded-2xl p-8 text-center">
                             <div className="text-6xl mb-4">🤖</div>
                             <h3 className="text-3xl font-bold text-foreground mb-2">AI Ship Companion</h3>
-                            <p className="text-muted-foreground mb-6">Your personal co-pilot powered by Screenpipe & Gemini</p>
+                            <p className="text-muted-foreground mb-6">Your personal co-pilot powered by sentAIent</p>
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                                 <div className="bg-background/50 rounded-xl p-4">

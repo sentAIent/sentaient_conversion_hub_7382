@@ -39,6 +39,8 @@ import {
 } from '../lib/directionsService';
 import { UserTier } from '../lib/useSettings';
 import { VEHICLE_PROFILES } from '../lib/routing/bugOutRoutingEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
+import { resolveUserLocation } from '../lib/geo/resolveUserLocation';
 
 export interface RoutePoint {
   label: string;
@@ -49,6 +51,11 @@ export interface RoutePoint {
 interface DirectionsPanelProps {
   onRouteCalculated: (result: DirectionsResult | null) => void;
   currentCenter?: { lat: number; lng: number };
+  homeLocation?: { lat: number; lon: number; zoom?: number };
+  homeLocationName?: string;
+  homeLocationConfigured?: boolean;
+  homeLocations?: Array<{ id: string; name: string; lat: number; lon: number; zoom?: number }>;
+  onOpenSetupGuide?: () => void;
   savedLocations?: Array<{ id: string; name: string; lat: number; lon: number }>;
   customPins?: Array<{ id: string; label: string; lat: number; lon: number }>;
   onStartPickMode?: (target: 'origin' | 'destination') => void;
@@ -81,6 +88,11 @@ const PRESET_HUBS: RoutePoint[] = [
 export function DirectionsPanel({
   onRouteCalculated,
   currentCenter,
+  homeLocation,
+  homeLocationName,
+  homeLocationConfigured,
+  homeLocations = [],
+  onOpenSetupGuide,
   savedLocations = [],
   customPins = [],
   onStartPickMode,
@@ -90,21 +102,64 @@ export function DirectionsPanel({
   currentTier = 'free',
   onRequireUpgrade
 }: DirectionsPanelProps) {
+  const initialOrigin: RoutePoint | null =
+    homeLocationConfigured && homeLocation && !isDefaultUnsetHomeLocation(homeLocation)
+      ? {
+          label: homeLocationName || 'Home Location',
+          lng: homeLocation.lon,
+          lat: homeLocation.lat
+        }
+      : currentCenter && !isDefaultUnsetHomeLocation(currentCenter)
+        ? {
+            label: `Map Center (${currentCenter.lat.toFixed(4)}, ${currentCenter.lng.toFixed(4)})`,
+            lng: currentCenter.lng,
+            lat: currentCenter.lat
+          }
+        : null;
+
   // Origin & Destination state
-  const [origin, setOrigin] = useState<RoutePoint>({
-    label: 'Washington D.C. (HQ)',
-    lng: -77.0369,
-    lat: 38.9072
-  });
-  const [destination, setDestination] = useState<RoutePoint>({
-    label: 'Baltimore Harbor, MD',
-    lng: -76.6122,
-    lat: 39.2904
-  });
+  const [origin, setOrigin] = useState<RoutePoint | null>(initialOrigin);
+  const [destination, setDestination] = useState<RoutePoint | null>(null);
 
   // Text inputs & autocomplete dropdowns
-  const [originInput, setOriginInput] = useState('Washington D.C. (HQ)');
-  const [destInput, setDestInput] = useState('Baltimore Harbor, MD');
+  const [originInput, setOriginInput] = useState(initialOrigin?.label || '');
+  const [destInput, setDestInput] = useState('');
+
+  const prevHomeRef = useRef<{ lat: number; lon: number } | null>(
+    homeLocationConfigured && homeLocation && !isDefaultUnsetHomeLocation(homeLocation)
+      ? { lat: homeLocation.lat, lon: homeLocation.lon }
+      : null
+  );
+
+  useEffect(() => {
+    if (
+      homeLocationConfigured &&
+      homeLocation &&
+      !isDefaultUnsetHomeLocation(homeLocation)
+    ) {
+      const prev = prevHomeRef.current;
+      const changed =
+        !prev ||
+        Math.abs(prev.lat - homeLocation.lat) > 0.0005 ||
+        Math.abs(prev.lon - homeLocation.lon) > 0.0005;
+      const originWasPreviousHome = Boolean(
+        origin &&
+          prev &&
+          Math.abs(origin.lat - prev.lat) < 0.0005 &&
+          Math.abs(origin.lng - prev.lon) < 0.0005
+      );
+      if (!origin || (changed && originWasPreviousHome)) {
+        const homePoint: RoutePoint = {
+          label: homeLocationName || 'Home Location',
+          lng: homeLocation.lon,
+          lat: homeLocation.lat,
+        };
+        setOrigin(homePoint);
+        setOriginInput(homePoint.label);
+      }
+      prevHomeRef.current = { lat: homeLocation.lat, lon: homeLocation.lon };
+    }
+  }, [origin, homeLocationConfigured, homeLocation?.lat, homeLocation?.lon, homeLocationName]);
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeSuggestion[]>([]);
   const [destSuggestions, setDestSuggestions] = useState<GeocodeSuggestion[]>([]);
   const [activeDropdown, setActiveDropdown] = useState<'origin' | 'dest' | null>(null);
@@ -267,25 +322,22 @@ export function DirectionsPanel({
     setShowPresetsMenu(null);
   };
 
-  const handleUseMyLocation = (target: 'origin' | 'dest') => {
-    if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
-      return;
+  const handleUseMyLocation = async (target: 'origin' | 'dest') => {
+    setErrorMessage(null);
+    try {
+      const res = await resolveUserLocation();
+      const point: RoutePoint = {
+        label: res.label || 'Current Location',
+        lng: res.lon,
+        lat: res.lat,
+      };
+      setPointDirectly(point, target);
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message ||
+          'Unable to detect location automatically. Search an address/city or use Map Center.'
+      );
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const point: RoutePoint = {
-          label: 'Current GPS Location',
-          lng: pos.coords.longitude,
-          lat: pos.coords.latitude
-        };
-        setPointDirectly(point, target);
-      },
-      (err) => {
-        alert(`Could not acquire GPS position: ${err.message}`);
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
   };
 
   const handleUseMapCenter = (target: 'origin' | 'dest') => {
@@ -302,12 +354,14 @@ export function DirectionsPanel({
   };
 
   const handleSwap = () => {
-    const prevOrigin = { ...origin };
-    const prevDest = { ...destination };
+    const prevOrigin = origin ? { ...origin } : null;
+    const prevDest = destination ? { ...destination } : null;
+    const prevOriginText = originInput;
+    const prevDestText = destInput;
     setOrigin(prevDest);
-    setOriginInput(prevDest.label);
+    setOriginInput(prevDest ? prevDest.label : prevDestText);
     setDestination(prevOrigin);
-    setDestInput(prevOrigin.label);
+    setDestInput(prevOrigin ? prevOrigin.label : prevOriginText);
   };
 
   const toggleAvoidance = (key: keyof AvoidanceOptions) => {
@@ -343,13 +397,17 @@ export function DirectionsPanel({
         travelMode,
         routingStrategy,
         waypoints.map(w => ({ lng: w.lng, lat: w.lat })),
-        avoidanceOptions
+        avoidanceOptions,
+        selectedVehicle
       );
       setResult(res);
-      setSelectedAltId(routingStrategy === 'bug_out' ? 'opt-bug-out' :
-                        (routingStrategy === 'stealth' || routingStrategy === 'flock_hopper') ? 'opt-stealth' :
-                        routingStrategy === 'shortest' ? 'opt-shortest' :
-                        routingStrategy === 'eco_no_tolls' ? 'opt-eco' : 'opt-fastest');
+      const preferredAltId =
+        routingStrategy === 'bug_out' ? 'opt-bug-out' :
+        (routingStrategy === 'stealth' || routingStrategy === 'flock_hopper') ? 'opt-stealth' :
+        routingStrategy === 'shortest' ? 'opt-shortest' :
+        routingStrategy === 'eco_no_tolls' ? 'opt-eco' : 'opt-fastest';
+      const matchedAlt = res.alternativeRoutes?.find(a => a.id === preferredAltId) || res.alternativeRoutes?.[0];
+      setSelectedAltId(matchedAlt?.id || preferredAltId);
       onRouteCalculated(res);
     } catch (e: any) {
       console.error('Directions error:', e);
@@ -542,6 +600,34 @@ export function DirectionsPanel({
                 <MapPin size={12} className="text-emerald-400" /> ORIGIN
               </span>
               <div className="flex items-center gap-1">
+                {homeLocationConfigured && homeLocation && !isDefaultUnsetHomeLocation(homeLocation) ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPointDirectly(
+                        {
+                          label: homeLocationName || 'Home Location',
+                          lng: homeLocation.lon,
+                          lat: homeLocation.lat,
+                        },
+                        'origin'
+                      )
+                    }
+                    className="px-1.5 py-0.5 rounded bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/50 text-emerald-300 text-[10px] flex items-center gap-1 transition-colors"
+                    title="Use configured Home Location"
+                  >
+                    Home
+                  </button>
+                ) : onOpenSetupGuide ? (
+                  <button
+                    type="button"
+                    onClick={onOpenSetupGuide}
+                    className="px-1.5 py-0.5 rounded bg-amber-950/60 hover:bg-amber-900/70 border border-amber-700/50 text-amber-300 text-[10px] flex items-center gap-1 transition-colors"
+                    title="Configure your Home Location"
+                  >
+                    Set Home
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => handleUseMyLocation('origin')}
@@ -595,6 +681,7 @@ export function DirectionsPanel({
               {originInput && (
                 <button
                   onClick={() => {
+                    setOrigin(null);
                     setOriginInput('');
                     setOriginSuggestions([]);
                   }}
@@ -624,6 +711,44 @@ export function DirectionsPanel({
             {/* Origin Presets Dropdown */}
             {showPresetsMenu === 'origin' && (
               <div className="absolute right-0 top-full mt-1 w-64 bg-black/95 border border-cyan-700/80 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto p-1">
+                {homeLocations.length > 0 ? (
+                  <>
+                    <div className="px-2 py-1 text-[10px] font-bold text-emerald-400 border-b border-emerald-900/50">HOME LOCATIONS</div>
+                    {homeLocations.map((hl) => (
+                      <button
+                        key={hl.id}
+                        onClick={() =>
+                          setPointDirectly(
+                            { label: hl.name, lng: hl.lon, lat: hl.lat },
+                            'origin'
+                          )
+                        }
+                        className="w-full text-left px-2 py-1.5 hover:bg-emerald-950/60 rounded text-xs text-emerald-300 font-semibold transition-colors"
+                      >
+                        {hl.name}
+                      </button>
+                    ))}
+                  </>
+                ) : homeLocationConfigured && homeLocation && !isDefaultUnsetHomeLocation(homeLocation) ? (
+                  <>
+                    <div className="px-2 py-1 text-[10px] font-bold text-emerald-400 border-b border-emerald-900/50">HOME ANCHOR</div>
+                    <button
+                      onClick={() =>
+                        setPointDirectly(
+                          {
+                            label: homeLocationName || 'Home Location',
+                            lng: homeLocation.lon,
+                            lat: homeLocation.lat,
+                          },
+                          'origin'
+                        )
+                      }
+                      className="w-full text-left px-2 py-1.5 hover:bg-emerald-950/60 rounded text-xs text-emerald-300 font-semibold transition-colors"
+                    >
+                      {homeLocationName || 'Home Location'}
+                    </button>
+                  </>
+                ) : null}
                 <div className="px-2 py-1 text-[10px] font-bold text-cyan-400 border-b border-cyan-900/50">STRATEGIC HUBS</div>
                 {PRESET_HUBS.map((hub, i) => (
                   <button
@@ -707,6 +832,7 @@ export function DirectionsPanel({
               {destInput && (
                 <button
                   onClick={() => {
+                    setDestination(null);
                     setDestInput('');
                     setDestSuggestions([]);
                   }}
@@ -736,6 +862,25 @@ export function DirectionsPanel({
             {/* Destination Presets Dropdown */}
             {showPresetsMenu === 'dest' && (
               <div className="absolute right-0 top-full mt-1 w-64 bg-black/95 border border-cyan-700/80 rounded-lg shadow-2xl z-50 max-h-56 overflow-y-auto p-1">
+                {homeLocations.length > 0 && (
+                  <>
+                    <div className="px-2 py-1 text-[10px] font-bold text-emerald-400 border-b border-emerald-900/50">HOME LOCATIONS</div>
+                    {homeLocations.map((hl) => (
+                      <button
+                        key={hl.id}
+                        onClick={() =>
+                          setPointDirectly(
+                            { label: hl.name, lng: hl.lon, lat: hl.lat },
+                            'dest'
+                          )
+                        }
+                        className="w-full text-left px-2 py-1.5 hover:bg-emerald-950/60 rounded text-xs text-emerald-300 font-semibold transition-colors"
+                      >
+                        {hl.name}
+                      </button>
+                    ))}
+                  </>
+                )}
                 <div className="px-2 py-1 text-[10px] font-bold text-cyan-400 border-b border-cyan-900/50">STRATEGIC HUBS</div>
                 {PRESET_HUBS.map((hub, i) => (
                   <button

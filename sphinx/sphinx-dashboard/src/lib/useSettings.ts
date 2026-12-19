@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-
-// Using a hardcoded demo user ID until auth is implemented
-const DEMO_USER_ID = '00000000-0000-0000-0000-000000000000';
+import { getSphinxApiUrl } from './apiConfig';
 
 export interface LocationState {
   lat: number;
@@ -13,6 +11,12 @@ export interface LocationState {
 export interface SavedLocation extends LocationState {
   id: string;
   name: string;
+}
+
+export interface HomeLocationPreset extends LocationState {
+  id: string;
+  name: string;
+  createdAt?: string;
 }
 
 export interface CustomPin {
@@ -37,6 +41,10 @@ export interface CursorSettings {
 
 export interface UserSettings {
   home_location: LocationState;
+  home_location_configured?: boolean;
+  home_location_name?: string;
+  home_locations?: HomeLocationPreset[];
+  active_home_location_id?: string | null;
   saved_locations: SavedLocation[];
   custom_pins: CustomPin[];
   default_timeframe: 'live' | 'historical';
@@ -121,6 +129,10 @@ export interface UserSettings {
 
 const DEFAULT_SETTINGS: UserSettings = {
   home_location: { lat: 39.8283, lon: -98.5795, zoom: 4.2 },
+  home_location_configured: false,
+  home_location_name: '',
+  home_locations: [],
+  active_home_location_id: null,
   saved_locations: [],
   custom_pins: [],
   default_timeframe: 'live',
@@ -209,6 +221,182 @@ const DEFAULT_SETTINGS: UserSettings = {
 
 const STORAGE_KEY = 'sphinx_user_settings_v1';
 
+export function isHomeLocationConfigured(
+  settings?: Pick<UserSettings, 'home_location' | 'home_location_configured'> | null
+): boolean {
+  if (!settings?.home_location) return false;
+  if (settings.home_location_configured === true) return true;
+  if (settings.home_location_configured === false) return false;
+  const { lat, lon } = settings.home_location;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+  const isKansasDefault = Math.abs(lat - 39.8283) < 0.02 && Math.abs(lon - -98.5795) < 0.02;
+  return !isKansasDefault;
+}
+
+export function normalizeHomeLocations(
+  settings: Pick<
+    UserSettings,
+    'home_location' | 'home_location_configured' | 'home_location_name' | 'home_locations' | 'active_home_location_id'
+  >
+): { home_locations: HomeLocationPreset[]; active_home_location_id: string | null } {
+  const existing = Array.isArray(settings.home_locations)
+    ? settings.home_locations.filter(
+        (h): h is HomeLocationPreset =>
+          Boolean(h && typeof h.id === 'string' && h.id && Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lon)))
+      )
+    : [];
+
+  if (existing.length === 0) {
+    if (isHomeLocationConfigured(settings)) {
+      const seeded: HomeLocationPreset = {
+        id: 'home_primary',
+        name: (settings.home_location_name || '').trim() || 'Primary Home',
+        lat: Number(settings.home_location.lat),
+        lon: Number(settings.home_location.lon),
+        zoom: Number.isFinite(Number(settings.home_location.zoom)) && Number(settings.home_location.zoom) > 0
+          ? Number(settings.home_location.zoom)
+          : 11,
+      };
+      return {
+        home_locations: [seeded],
+        active_home_location_id: seeded.id,
+      };
+    }
+    return {
+      home_locations: [],
+      active_home_location_id: null,
+    };
+  }
+
+  const activeId = settings.active_home_location_id;
+  if (activeId && existing.some((h) => h.id === activeId)) {
+    return { home_locations: existing, active_home_location_id: activeId };
+  }
+
+  if (isHomeLocationConfigured(settings)) {
+    const hLat = Number(settings.home_location.lat);
+    const hLon = Number(settings.home_location.lon);
+    const coordMatch = existing.find(
+      (h) => Math.abs(h.lat - hLat) < 0.001 && Math.abs(h.lon - hLon) < 0.001
+    );
+    if (coordMatch) {
+      return { home_locations: existing, active_home_location_id: coordMatch.id };
+    }
+  }
+
+  return { home_locations: existing, active_home_location_id: null };
+}
+
+export function upsertHomeLocationPreset(
+  settings: UserSettings,
+  preset: { id?: string; name: string; lat: number; lon: number; zoom?: number },
+  makeActive = true
+): Partial<UserSettings> {
+  const norm = normalizeHomeLocations(settings);
+  const cleanName = (preset.name || '').trim() || `Home ${norm.home_locations.length + 1}`;
+  const cleanZoom =
+    Number.isFinite(Number(preset.zoom)) && Number(preset.zoom) > 0 ? Number(preset.zoom) : 11;
+
+  const targetId =
+    preset.id && norm.home_locations.some((h) => h.id === preset.id)
+      ? preset.id
+      : `home_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+  const existingIdx = norm.home_locations.findIndex((h) => h.id === targetId);
+  const entry: HomeLocationPreset = {
+    id: targetId,
+    name: cleanName,
+    lat: Number(preset.lat),
+    lon: Number(preset.lon),
+    zoom: cleanZoom,
+    createdAt: existingIdx >= 0 ? norm.home_locations[existingIdx].createdAt : new Date().toISOString(),
+  };
+
+  const nextList =
+    existingIdx >= 0
+      ? norm.home_locations.map((h, i) => (i === existingIdx ? entry : h))
+      : [...norm.home_locations, entry];
+
+  if (!makeActive) {
+    return {
+      home_locations: nextList,
+      active_home_location_id: norm.active_home_location_id,
+    };
+  }
+
+  return {
+    home_locations: nextList,
+    active_home_location_id: entry.id,
+    home_location: { lat: entry.lat, lon: entry.lon, zoom: entry.zoom },
+    home_location_name: entry.name,
+    home_location_configured: true,
+  };
+}
+
+export function activateHomeLocationPreset(
+  settings: UserSettings,
+  id: string
+): { updates: Partial<UserSettings>; preset: HomeLocationPreset } | null {
+  const norm = normalizeHomeLocations(settings);
+  const preset = norm.home_locations.find((h) => h.id === id);
+  if (!preset) return null;
+
+  return {
+    preset,
+    updates: {
+      home_locations: norm.home_locations,
+      active_home_location_id: preset.id,
+      home_location: { lat: preset.lat, lon: preset.lon, zoom: preset.zoom },
+      home_location_name: preset.name,
+      home_location_configured: true,
+    },
+  };
+}
+
+export function removeHomeLocationPreset(
+  settings: UserSettings,
+  id: string
+): { updates: Partial<UserSettings>; nextActive: HomeLocationPreset | null } {
+  const norm = normalizeHomeLocations(settings);
+  const remaining = norm.home_locations.filter((h) => h.id !== id);
+  const wasActive = norm.active_home_location_id === id;
+
+  if (!wasActive) {
+    return {
+      updates: {
+        home_locations: remaining,
+        active_home_location_id: norm.active_home_location_id,
+      },
+      nextActive: remaining.find((h) => h.id === norm.active_home_location_id) || null,
+    };
+  }
+
+  if (remaining.length > 0) {
+    const next = remaining[0];
+    return {
+      updates: {
+        home_locations: remaining,
+        active_home_location_id: next.id,
+        home_location: { lat: next.lat, lon: next.lon, zoom: next.zoom },
+        home_location_name: next.name,
+        home_location_configured: true,
+      },
+      nextActive: next,
+    };
+  }
+
+  return {
+    updates: {
+      home_locations: [],
+      active_home_location_id: null,
+      home_location: { lat: 39.8283, lon: -98.5795, zoom: 4.2 },
+      home_location_name: '',
+      home_location_configured: false,
+    },
+    nextActive: null,
+  };
+}
+
 export function useSettings() {
   const [settings, setSettings] = useState<UserSettings>(() => {
     if (typeof window !== 'undefined') {
@@ -216,13 +404,18 @@ export function useSettings() {
         const local = localStorage.getItem(STORAGE_KEY);
         if (local) {
           const parsed = JSON.parse(local);
-          return {
+          const merged: UserSettings = {
             ...DEFAULT_SETTINGS,
             ...parsed,
             basemap_mode: parsed.basemap_mode || (parsed.layers?.satellite ? 'satellite' : 'street'),
             layers: { ...DEFAULT_SETTINGS.layers, ...(parsed.layers || {}) },
             cursor: { ...DEFAULT_SETTINGS.cursor, ...(parsed.cursor || {}) }
           };
+          merged.home_location_configured = isHomeLocationConfigured(merged);
+          const norm = normalizeHomeLocations(merged);
+          merged.home_locations = norm.home_locations;
+          merged.active_home_location_id = norm.active_home_location_id;
+          return merged;
         }
       } catch (e) {}
     }
@@ -234,10 +427,10 @@ export function useSettings() {
     let isMounted = true;
     async function loadSettings() {
       try {
-        const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-        if (!isLocal) return;
+        const pinsUrl = getSphinxApiUrl('/api/profile/pins');
+        if (!pinsUrl) return;
 
-        const pRes = await fetch('http://127.0.0.1:3117/api/profile/pins', { signal: AbortSignal.timeout(300) });
+        const pRes = await fetch(pinsUrl, { signal: AbortSignal.timeout(300) });
         if (pRes.ok) {
           const pData = await pRes.json();
           if (pData.pins && Array.isArray(pData.pins)) {
@@ -262,10 +455,16 @@ export function useSettings() {
         return;
       }
       try {
+        const { data: authData } = await supabase.auth.getUser();
+        const authUid = authData?.user?.id;
+        if (!authUid) {
+          if (isMounted) setLoading(false);
+          return;
+        }
         const { data, error } = await supabase
           .from('user_settings')
           .select('*')
-          .eq('id', DEMO_USER_ID)
+          .eq('id', authUid)
           .single();
 
         if (error && error.code !== 'PGRST116') {
@@ -273,8 +472,15 @@ export function useSettings() {
         }
 
         if (data) {
-          const remoteSettings: UserSettings = {
+          const remoteBase: UserSettings = {
             home_location: data.home_location,
+            home_location_configured: isHomeLocationConfigured({
+              home_location: data.home_location,
+              home_location_configured: data.home_location_configured,
+            }),
+            home_location_name: data.home_location_name || '',
+            home_locations: Array.isArray(data.home_locations) ? data.home_locations : [],
+            active_home_location_id: data.active_home_location_id || null,
             saved_locations: data.saved_locations || [],
             custom_pins: data.custom_pins || [],
             default_timeframe: data.default_timeframe,
@@ -282,6 +488,12 @@ export function useSettings() {
             layers: { ...DEFAULT_SETTINGS.layers, ...(data.layers || {}) },
             clustering_enabled: data.clustering_enabled ?? DEFAULT_SETTINGS.clustering_enabled,
             cursor: { ...DEFAULT_SETTINGS.cursor, ...(data.cursor || {}) }
+          };
+          const normRemote = normalizeHomeLocations(remoteBase);
+          const remoteSettings: UserSettings = {
+            ...remoteBase,
+            home_locations: normRemote.home_locations,
+            active_home_location_id: normRemote.active_home_location_id,
           };
           if (isMounted) {
             setSettings(remoteSettings);
@@ -304,7 +516,18 @@ export function useSettings() {
     let latestSettings: UserSettings | null = null;
     setSettings(prev => {
       const mergedLayers = updates.layers ? { ...prev.layers, ...updates.layers } : prev.layers;
-      const nextSettings = { ...prev, ...updates, layers: mergedLayers };
+      const inferredConfigured =
+        typeof updates.home_location_configured === 'boolean'
+          ? updates.home_location_configured
+          : updates.home_location
+            ? true
+            : prev.home_location_configured;
+      const nextSettings: UserSettings = {
+        ...prev,
+        ...updates,
+        home_location_configured: inferredConfigured,
+        layers: mergedLayers,
+      };
       latestSettings = nextSettings;
       if (typeof window !== 'undefined') {
         try {
@@ -314,9 +537,10 @@ export function useSettings() {
       return nextSettings;
     });
 
-    if (updates.custom_pins && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    const syncUrl = updates.custom_pins ? getSphinxApiUrl('/api/profile/sync') : null;
+    if (syncUrl && updates.custom_pins) {
       try {
-        fetch('http://127.0.0.1:3117/api/profile/sync', {
+        fetch(syncUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ custom_pins: updates.custom_pins }),
@@ -328,12 +552,18 @@ export function useSettings() {
     if (!isSupabaseConfigured() || !latestSettings) return;
 
     try {
+      const { data: authData } = await supabase.auth.getUser();
+      const authUid = authData?.user?.id;
+      if (!authUid) return;
       const s = latestSettings as UserSettings;
       await supabase
         .from('user_settings')
         .upsert({
-          id: DEMO_USER_ID,
+          id: authUid,
           home_location: s.home_location,
+          home_location_configured: s.home_location_configured,
+          home_locations: s.home_locations,
+          active_home_location_id: s.active_home_location_id,
           saved_locations: s.saved_locations,
           custom_pins: s.custom_pins,
           default_timeframe: s.default_timeframe,

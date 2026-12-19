@@ -120,14 +120,28 @@ export function AuthProvider({ children }) {
                     const subDocPromise = getDoc(doc(db, "subscriptions", user.uid));
                     const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 2500));
 
-                    const [userDoc, subDoc] = await Promise.race([
-                        Promise.all([userDocPromise, subDocPromise]),
+                    const [userRes, subRes] = await Promise.race([
+                        Promise.allSettled([userDocPromise, subDocPromise]),
                         timeoutPromise
                     ]);
-                    
+
+                    const userDoc = userRes?.status === 'fulfilled' ? userRes.value : null;
+                    const subDoc = subRes?.status === 'fulfilled' ? subRes.value : null;
+
+                    if (
+                        userRes?.status === 'rejected' &&
+                        subRes?.status === 'rejected' &&
+                        (userRes.reason?.code === 'permission-denied' ||
+                            subRes.reason?.code === 'permission-denied' ||
+                            userRes.reason?.message?.includes('Missing or insufficient permissions') ||
+                            subRes.reason?.message?.includes('Missing or insufficient permissions'))
+                    ) {
+                        console.debug("Firestore profile/subscription docs unavailable under current rules; using authenticated session profile.");
+                    }
+
                     const userData = userDoc && userDoc.exists() ? userDoc.data() : {};
                     const subData = subDoc && subDoc.exists() ? subDoc.data() : {};
-                    
+
                     // Merge subscription data to ensure we have the 'lifetime' or 'plan' tier 
                     // accessible directly on currentUser object
                     const mergedSubscription = {
@@ -147,7 +161,7 @@ export function AuthProvider({ children }) {
                     } else {
                         secureStorage.removeItem('sentaient_lifetime_access');
                     }
-                    
+
                     mergedSubscription.isAiCompanionActive = isAiCompanionActive;
 
                     setCurrentUser({ 
@@ -157,9 +171,9 @@ export function AuthProvider({ children }) {
                     });
                 } catch (err) {
                     if (err?.code === 'permission-denied' || err?.message?.includes('Missing or insufficient permissions')) {
-                        console.warn("User data access restricted by Firestore permissions. Continuing with authenticated user profile.");
-                    } else {
-                        console.error("Error fetching user data:", err);
+                        console.debug("Firestore access restricted by rules. Continuing with authenticated user profile.");
+                    } else if (err?.message !== 'Firestore timeout') {
+                        console.debug("Unable to fetch extended Firestore profile:", err?.message || err);
                     }
                     setCurrentUser(user);
                     secureStorage.removeItem('sentaient_lifetime_access');

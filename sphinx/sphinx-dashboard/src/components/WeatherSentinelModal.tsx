@@ -107,6 +107,7 @@ export const WeatherSentinelModal: React.FC<WeatherSentinelModalProps> = ({
   // Modal navigation tabs
   const [activeTab, setActiveTab] = useState<WeatherSentinelTab>('live');
   const [forecastHorizon, setForecastHorizon] = useState<ForecastHorizon>('60min');
+  const [selectedHourlyDayIdx, setSelectedHourlyDayIdx] = useState<number>(0);
 
   // Units (Strictly button/chip controlled)
   const [tempUnit, setTempUnit] = useState<TempUnit>('F');
@@ -180,6 +181,10 @@ export const WeatherSentinelModal: React.FC<WeatherSentinelModalProps> = ({
       loadWeatherData(selectedCoords.lat, selectedCoords.lon, selectedCoords.name);
     }
   }, [isOpen, selectedCoords.lat, selectedCoords.lon, selectedCoords.name, loadWeatherData]);
+
+  useEffect(() => {
+    setSelectedHourlyDayIdx(0);
+  }, [selectedCoords.lat, selectedCoords.lon]);
 
   // Auto-refresh interval (every 60s if active)
   useEffect(() => {
@@ -925,7 +930,7 @@ export const WeatherSentinelModal: React.FC<WeatherSentinelModalProps> = ({
                     }`}
                     data-testid="weather-horizon-48h"
                   >
-                    48-Hour Hourly Breakdown
+                    Hourly by Day (Today–10D)
                   </button>
 
                   <button
@@ -1022,77 +1027,145 @@ export const WeatherSentinelModal: React.FC<WeatherSentinelModalProps> = ({
                 </div>
               )}
 
-              {/* SUBVIEW 2: 48-HOUR HOURLY TIMELINE TABLE */}
-              {forecastHorizon === '48h' && (
-                <div className="space-y-3" data-testid="weather-projected-48h">
-                  <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                    <span>Showing next 48 hours of projected hourly accumulation</span>
-                    <span>Scroll horizontally / vertically for full sequence</span>
-                  </div>
+              {/* SUBVIEW 2: HOURLY BY DAY (TODAY THROUGH +10 DAYS OUT) */}
+              {forecastHorizon === '48h' && (() => {
+                const days = telemetry?.hourlyByDay || [];
+                const activeDay = days[Math.min(selectedHourlyDayIdx, Math.max(0, days.length - 1))];
+                const displayHours = activeDay?.hours || telemetry?.hourly48 || [];
 
-                  <div className="max-h-96 overflow-y-auto border border-slate-800 rounded-xl bg-slate-950">
-                    <table className="w-full text-left text-xs font-mono border-collapse">
-                      <thead className="sticky top-0 bg-slate-900/95 border-b border-slate-800 text-[11px] text-slate-400 z-10">
-                        <tr>
-                          <th className="p-2.5">TIME</th>
-                          <th className="p-2.5">CONDITION</th>
-                          <th className="p-2.5">TEMP</th>
-                          <th className="p-2.5">PRECIP %</th>
-                          <th className="p-2.5 text-blue-400">RAIN ACCUM</th>
-                          <th className="p-2.5 text-cyan-300">SNOWFALL ACCUM</th>
-                          <th className="p-2.5 text-indigo-300">SNOW DEPTH</th>
-                          <th className="p-2.5">WIND</th>
-                          <th className="p-2.5">FREEZING LVL</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/60">
-                        {(telemetry?.hourly48 || []).map((hour, idx) => {
-                          const hasPrecip = hour.rainIn > 0 || hour.snowfallIn > 0;
+                return (
+                  <div className="space-y-3" data-testid="weather-projected-48h">
+                    {/* 11-Day Selector Strip */}
+                    {days.length > 0 && (
+                      <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-11 gap-1.5">
+                        {days.map((d, idx) => {
+                          const isSelected = idx === selectedHourlyDayIdx;
                           return (
-                            <tr 
-                              key={idx}
-                              className={`hover:bg-slate-900/60 transition-colors ${hasPrecip ? 'bg-cyan-950/20' : ''}`}
+                            <button
+                              key={d.date}
+                              type="button"
+                              onClick={() => setSelectedHourlyDayIdx(idx)}
+                              className={`p-2 rounded-xl border text-left font-mono transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-sky-950/90 border-sky-400 text-white shadow-[0_0_12px_rgba(56,189,248,0.3)]'
+                                  : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600'
+                              }`}
                             >
-                              <td className="p-2.5 font-bold text-slate-300 whitespace-nowrap">{hour.hourLabel}</td>
-                              <td className="p-2.5 text-slate-300">{hour.conditionText}</td>
-                              <td className="p-2.5 font-bold text-amber-200">{formatTemp(hour.tempF)}</td>
-                              <td className="p-2.5">
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  hour.precipProb > 50 ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'text-slate-400'
-                                }`}>
-                                  {hour.precipProb}%
-                                </span>
-                              </td>
-                              <td className="p-2.5 text-blue-300 font-bold">
-                                {hour.rainIn > 0 ? formatPrecipDepth(hour.rainIn) : <span className="text-slate-600">—</span>}
-                              </td>
-                              <td className="p-2.5 text-cyan-300 font-bold">
-                                {hour.snowfallIn > 0 ? (
-                                  <span className="flex items-center gap-1">
-                                    <Snowflake size={12} className="text-cyan-400" />
-                                    {formatPrecipDepth(hour.snowfallIn)}
+                              <div className="flex items-center justify-between text-[11px] font-bold">
+                                <span className={isSelected ? 'text-sky-300' : 'text-slate-200'}>{d.shortLabel}</span>
+                                <span>{d.icon}</span>
+                              </div>
+                              <div className="text-[9px] text-slate-500">{d.date.slice(5)}</div>
+                              <div className="text-[10px] mt-1 flex items-center justify-between">
+                                <span className="text-amber-300 font-bold">{formatTemp(d.tempMaxF)}</span>
+                                <span className="text-slate-400">{formatTemp(d.tempMinF)}</span>
+                              </div>
+                              <div className="text-[9px] text-cyan-300 mt-0.5 flex items-center justify-between">
+                                <span>{d.precipProbMax}%</span>
+                                {(d.snowSumIn > 0 || d.rainSumIn > 0) && (
+                                  <span className="font-bold">
+                                    {d.snowSumIn > 0 ? `❄️${formatPrecipDepth(d.snowSumIn)}` : `💧${formatPrecipDepth(d.rainSumIn)}`}
                                   </span>
-                                ) : (
-                                  <span className="text-slate-600">—</span>
                                 )}
-                              </td>
-                              <td className="p-2.5 text-indigo-200">
-                                {hour.snowDepthIn > 0 ? formatPrecipDepth(hour.snowDepthIn) : <span className="text-slate-600">0</span>}
-                              </td>
-                              <td className="p-2.5 text-slate-300 whitespace-nowrap">
-                                {formatSpeed(hour.windSpeedMph)} (G{formatSpeed(hour.windGustMph)})
-                              </td>
-                              <td className="p-2.5 text-slate-400 whitespace-nowrap">
-                                {formatAlt(hour.freezingAltitudeFt)}
-                              </td>
-                            </tr>
+                              </div>
+                            </button>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </div>
+                    )}
+
+                    {/* Selected Day Summary Strip */}
+                    {activeDay && (
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+                        <div>
+                          <div className="text-cyan-300 font-bold">
+                            {activeDay.icon} {activeDay.dayLabel} ({activeDay.date}) — {activeDay.conditionText}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            24-Hour Sequence ({activeDay.hours.length}h) • High {formatTemp(activeDay.tempMaxF)} / Low {formatTemp(activeDay.tempMinF)}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                          <span>Peak Wind: <strong className="text-emerald-300">{formatSpeed(activeDay.maxWindMph)}</strong> (G{formatSpeed(activeDay.maxGustMph)})</span>
+                          <span>Total Rain: <strong className="text-blue-300">{formatPrecipDepth(activeDay.rainSumIn)}</strong></span>
+                          <span>Total Snow: <strong className="text-cyan-300">{formatPrecipDepth(activeDay.snowSumIn)}</strong></span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="max-h-96 overflow-y-auto overflow-x-auto border border-slate-800 rounded-xl bg-slate-950">
+                      <table className="w-full text-left text-xs font-mono border-collapse">
+                        <thead className="sticky top-0 bg-slate-900/95 border-b border-slate-800 text-[11px] text-slate-400 z-10">
+                          <tr>
+                            <th className="p-2.5">TIME</th>
+                            <th className="p-2.5">CONDITION</th>
+                            <th className="p-2.5">TEMP</th>
+                            <th className="p-2.5">FEELS LIKE</th>
+                            <th className="p-2.5">PRECIP %</th>
+                            <th className="p-2.5 text-blue-400">RAIN</th>
+                            <th className="p-2.5 text-cyan-300">SNOWFALL</th>
+                            <th className="p-2.5 text-indigo-300">SNOW DEPTH</th>
+                            <th className="p-2.5">CLOUDS</th>
+                            <th className="p-2.5">WIND &amp; DIR</th>
+                            <th className="p-2.5">FREEZING LVL</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/60">
+                          {displayHours.map((hour, idx) => {
+                            const hasPrecip = hour.rainIn > 0 || hour.snowfallIn > 0;
+                            return (
+                              <tr 
+                                key={`${hour.time}-${idx}`}
+                                className={`hover:bg-slate-900/60 transition-colors ${hasPrecip ? 'bg-cyan-950/20' : ''}`}
+                              >
+                                <td className="p-2.5 font-bold text-slate-300 whitespace-nowrap">{hour.hourLabel}</td>
+                                <td className="p-2.5 text-slate-300 whitespace-nowrap">
+                                  <span className="mr-1.5">{hour.icon}</span>
+                                  {hour.conditionText}
+                                </td>
+                                <td className="p-2.5 font-bold text-amber-200 whitespace-nowrap">{formatTemp(hour.tempF)}</td>
+                                <td className="p-2.5 text-slate-300 whitespace-nowrap">{formatTemp(hour.feelsLikeF)}</td>
+                                <td className="p-2.5">
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    hour.precipProb > 50 ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'text-slate-400'
+                                  }`}>
+                                    {hour.precipProb}%
+                                  </span>
+                                </td>
+                                <td className="p-2.5 text-blue-300 font-bold whitespace-nowrap">
+                                  {hour.rainIn > 0 ? formatPrecipDepth(hour.rainIn) : <span className="text-slate-600">—</span>}
+                                </td>
+                                <td className="p-2.5 text-cyan-300 font-bold whitespace-nowrap">
+                                  {hour.snowfallIn > 0 ? (
+                                    <span className="flex items-center gap-1">
+                                      <Snowflake size={12} className="text-cyan-400" />
+                                      {formatPrecipDepth(hour.snowfallIn)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-600">—</span>
+                                  )}
+                                </td>
+                                <td className="p-2.5 text-indigo-200 whitespace-nowrap">
+                                  {hour.snowDepthIn > 0 ? formatPrecipDepth(hour.snowDepthIn) : <span className="text-slate-600">0</span>}
+                                </td>
+                                <td className="p-2.5 text-slate-300 whitespace-nowrap">
+                                  {hour.cloudCoverPct ?? 0}%
+                                </td>
+                                <td className="p-2.5 text-slate-300 whitespace-nowrap">
+                                  {hour.windDirCardinal} {formatSpeed(hour.windSpeedMph)} (G{formatSpeed(hour.windGustMph)})
+                                </td>
+                                <td className="p-2.5 text-slate-400 whitespace-nowrap">
+                                  {formatAlt(hour.freezingAltitudeFt)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* SUBVIEW 3: 14-DAY CUMULATIVE OUTLOOK */}
               {forecastHorizon === '14d' && (
@@ -1136,54 +1209,63 @@ export const WeatherSentinelModal: React.FC<WeatherSentinelModalProps> = ({
 
                   {/* 14 Day Grid Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-7 gap-2.5">
-                    {(telemetry?.daily14 || []).map((day, idx) => (
-                      <div 
-                        key={idx}
-                        className="p-3 bg-slate-900/80 border border-slate-800 rounded-xl hover:border-cyan-500/50 transition-all font-mono text-xs flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between text-slate-400 mb-1">
-                            <span className="font-bold text-cyan-300">{day.dayLabel}</span>
-                            <span className="text-[10px] text-slate-500">{day.date.slice(5)}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-300 truncate" title={day.conditionText}>
-                            {day.conditionText}
+                    {(telemetry?.daily14 || []).map((day, idx) => {
+                      const canViewHourly = idx < (telemetry?.hourlyByDay?.length || 11);
+                      return (
+                        <div 
+                          key={idx}
+                          onClick={() => {
+                            if (canViewHourly) {
+                              setSelectedHourlyDayIdx(idx);
+                              setForecastHorizon('48h');
+                            }
+                          }}
+                          className={`p-3 bg-slate-900/80 border border-slate-800 rounded-xl hover:border-cyan-500/50 transition-all font-mono text-xs flex flex-col justify-between ${canViewHourly ? 'cursor-pointer' : ''}`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between text-slate-400 mb-1">
+                              <span className="font-bold text-cyan-300">{day.dayLabel}</span>
+                              <span className="text-[10px] text-slate-500">{day.date.slice(5)}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 truncate" title={day.conditionText}>
+                              {day.icon} {day.conditionText}
+                            </div>
+
+                            <div className="my-2 flex items-baseline justify-between">
+                              <span className="text-sm font-bold text-amber-300">{formatTemp(day.tempMaxF)}</span>
+                              <span className="text-xs text-slate-500">{formatTemp(day.tempMinF)}</span>
+                            </div>
                           </div>
 
-                          <div className="my-2 flex items-baseline justify-between">
-                            <span className="text-sm font-bold text-amber-300">{formatTemp(day.tempMaxF)}</span>
-                            <span className="text-xs text-slate-500">{formatTemp(day.tempMinF)}</span>
+                          <div className="border-t border-slate-800 pt-2 space-y-1 text-[11px]">
+                            <div className="flex items-center justify-between">
+                              <span className="text-blue-400 flex items-center gap-1">
+                                <CloudRain size={11} />
+                                Rain:
+                              </span>
+                              <span className="font-bold text-blue-200">
+                                {day.rainSumIn > 0 ? formatPrecipDepth(day.rainSumIn) : '0'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between">
+                              <span className="text-cyan-300 flex items-center gap-1">
+                                <Snowflake size={11} />
+                                Snow:
+                              </span>
+                              <span className="font-bold text-cyan-200">
+                                {day.snowfallSumIn > 0 ? formatPrecipDepth(day.snowfallSumIn) : '0'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                              <span>{canViewHourly ? 'Hourly 24h →' : 'Precip Prob:'}</span>
+                              <span className="font-semibold text-sky-400">{day.precipProbMax}%</span>
+                            </div>
                           </div>
                         </div>
-
-                        <div className="border-t border-slate-800 pt-2 space-y-1 text-[11px]">
-                          <div className="flex items-center justify-between">
-                            <span className="text-blue-400 flex items-center gap-1">
-                              <CloudRain size={11} />
-                              Rain:
-                            </span>
-                            <span className="font-bold text-blue-200">
-                              {day.rainSumIn > 0 ? formatPrecipDepth(day.rainSumIn) : '0'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between">
-                            <span className="text-cyan-300 flex items-center gap-1">
-                              <Snowflake size={11} />
-                              Snow:
-                            </span>
-                            <span className="font-bold text-cyan-200">
-                              {day.snowfallSumIn > 0 ? formatPrecipDepth(day.snowfallSumIn) : '0'}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
-                            <span>Precip Prob:</span>
-                            <span className="font-semibold text-sky-400">{day.precipProbMax}%</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}

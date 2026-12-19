@@ -14,32 +14,84 @@ import {
   Sparkles,
   Layers,
   Sliders,
-  GripVertical
+  GripVertical,
+  Bell,
+  Repeat,
+  Check
 } from 'lucide-react';
+import {
+  calculateSolarPosition as engineSolarPos,
+  computeDailySolarSchedule as engineDailySchedule,
+  computeOptimalSunWindow,
+  computeSpectralBandWindows,
+  FITZPATRICK_PROFILES,
+  FitzpatrickType,
+  getFitzpatrickProfile,
+  SPECTRAL_BAND_ORDER,
+  SpectralBandId,
+} from '../lib/solar/sunExposureEngine';
+import {
+  alertDispatchEngine,
+  AlertPreferences,
+  createDefaultSpectralBandAlerts,
+  isDefaultUnsetHomeLocation,
+} from '../lib/alerts/alertDispatchEngine';
+import { SpaceWeatherEngine, SpaceWeatherTelemetry } from '../lib/space/spaceWeatherEngine';
 
 interface SolarPanelProps {
   currentCenter?: { lat: number; lng: number };
+  homeLocationConfigured?: boolean;
+  onOpenSetupGuide?: () => void;
   onClose: () => void;
 }
 
-// Fitzpatrick skin type profiles for safe vitamin D exposure
-const FITZPATRICK_TYPES = [
-  { type: 1, name: 'Type I (Very Fair)', desc: 'Always burns, never tans', baseMinutes: 8 },
-  { type: 2, name: 'Type II (Fair)', desc: 'Burns easily, tans minimally', baseMinutes: 12 },
-  { type: 3, name: 'Type III (Medium / Olive)', desc: 'Burns moderately, tans gradually', baseMinutes: 18 },
-  { type: 4, name: 'Type IV (Olive / Brown)', desc: 'Burns rarely, tans easily', baseMinutes: 25 },
-  { type: 5, name: 'Type V (Dark Brown)', desc: 'Very rarely burns, deeply pigmented', baseMinutes: 38 },
-  { type: 6, name: 'Type VI (Deeply Pigmented)', desc: 'Never burns, deeply pigmented', baseMinutes: 55 }
-];
+const FITZPATRICK_TYPES = FITZPATRICK_PROFILES.map((p) => ({
+  type: p.numericType,
+  letter: p.type,
+  name: p.name,
+  desc: p.desc,
+  baseMinutes: p.baseMinutes,
+}));
 
-export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
-  // Use map center or fallback to user coordinates
-  const lat = currentCenter ? currentCenter.lat : 38.9072;
-  const lon = currentCenter ? currentCenter.lng : -77.0369;
+export function SolarPanel({ currentCenter, homeLocationConfigured, onOpenSetupGuide, onClose }: SolarPanelProps) {
+  const needsHomeSetup =
+    !currentCenter || (homeLocationConfigured === false && isDefaultUnsetHomeLocation(currentCenter));
+  const lat = currentCenter ? currentCenter.lat : 0;
+  const lon = currentCenter ? currentCenter.lng : 0;
 
   const [activeTab, setActiveTab] = useState<'photobiology' | 'space_weather' | 'schedule'>('photobiology');
-  const [selectedSkinType, setSelectedSkinType] = useState(3);
+  const [alertPrefs, setAlertPrefs] = useState<AlertPreferences>(() => alertDispatchEngine.getPreferences());
+  const selectedSkinType = getFitzpatrickProfile(alertPrefs.solar.skinType).numericType;
+  const setSelectedSkinType = (num: number) => {
+    const profile = getFitzpatrickProfile(num);
+    alertDispatchEngine.updatePreferences({
+      solar: { ...alertDispatchEngine.getPreferences().solar, skinType: profile.type },
+    });
+  };
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [liveSpaceWeather, setLiveSpaceWeather] = useState<SpaceWeatherTelemetry | null>(null);
+  const [spaceWeatherBusy, setSpaceWeatherBusy] = useState(false);
+
+  const loadLiveSpaceWeather = async (forceRefresh = false) => {
+    setSpaceWeatherBusy(true);
+    try {
+      const data = await SpaceWeatherEngine.fetchLiveTelemetry(forceRefresh);
+      setLiveSpaceWeather(data);
+    } finally {
+      setSpaceWeatherBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'space_weather' && !liveSpaceWeather) {
+      loadLiveSpaceWeather(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    setAlertPrefs(alertDispatchEngine.getPreferences());
+    return alertDispatchEngine.subscribePreferences((next) => setAlertPrefs({ ...next }));
+  }, []);
 
   // Window sizing & position state
   const [size, setSize] = useState({ width: 440, height: 580 });
@@ -216,109 +268,55 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
     return () => clearInterval(timer);
   }, []);
 
-  // Compute solar position and optical parameters
+  // Compute solar position and optical parameters via shared sunExposureEngine
   const calculateSolarPosition = (latitude: number, longitude: number, date: Date) => {
-    const rad = Math.PI / 180;
-    const deg = 180 / Math.PI;
-
-    const startOfYear = new Date(date.getFullYear(), 0, 0);
-    const diff = date.getTime() - startOfYear.getTime();
-    const dayOfYear = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-    // 1. Solar Declination (Spencer/Cooper model)
-    const declination = 23.45 * Math.sin(rad * ((360 / 365) * (284 + dayOfYear)));
-
-    // 2. Equation of Time (EoT) in minutes
-    const B = (360 / 365) * (dayOfYear - 81) * rad;
-    const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-
-    // 3. Solar Time & Hour Angle
-    const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
-    const solarTimeHours = (utcHours + longitude / 15 + eot / 60 + 24) % 24;
-    const hourAngle = (solarTimeHours - 12) * 15;
-
-    // 4. Solar Zenith & Elevation Angle
-    const sinLat = Math.sin(latitude * rad);
-    const cosLat = Math.cos(latitude * rad);
-    const sinDec = Math.sin(declination * rad);
-    const cosDec = Math.cos(declination * rad);
-    const cosOmega = Math.cos(hourAngle * rad);
-
-    const cosZenith = sinLat * sinDec + cosLat * cosDec * cosOmega;
-    const zenithDeg = Math.acos(Math.max(-1, Math.min(1, cosZenith))) * deg;
-    const elevationDeg = 90 - zenithDeg;
-
-    // 5. Optical Air Mass (Kasten-Young model)
-    const airMass = elevationDeg > 0
-      ? 1 / (Math.sin(elevationDeg * rad) + 0.50572 * Math.pow(elevationDeg + 6.07995, -1.6364))
-      : 0;
-
-    // Approximate clear-sky UV Index
-    const estimatedUVI = elevationDeg > 5
-      ? Math.max(0, (Math.sin(elevationDeg * rad) * 11) - 0.5)
-      : 0;
-
+    const r = engineSolarPos(latitude, longitude, date, 0);
     return {
-      elevation: elevationDeg,
-      zenith: zenithDeg,
-      airMass: parseFloat(airMass.toFixed(2)),
-      estimatedUVI: parseFloat(estimatedUVI.toFixed(1))
+      elevation: r.elevation,
+      zenith: r.zenith,
+      airMass: r.airMass,
+      estimatedUVI: r.clearSkyUVI,
     };
   };
 
   // Compute full diurnal schedule of window crossing times
   const computeDailySchedule = (latitude: number, longitude: number, date: Date) => {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const day = date.getDate();
-
-    let sunrise: Date | null = null;
-    let blueStart: Date | null = null;
-    let uvaStart: Date | null = null;
-    let uvbStart: Date | null = null;
-    let solarZenith: Date | null = null;
-    let uvbEnd: Date | null = null;
-    let uvaEnd: Date | null = null;
-    let blueEnd: Date | null = null;
-    let sunset: Date | null = null;
-    let peakElevation = -90;
-
-    for (let m = 0; m < 1440; m += 3) {
-      const sample = new Date(year, month, day, Math.floor(m / 60), m % 60);
-      const pos = calculateSolarPosition(latitude, longitude, sample);
-
-      if (pos.elevation > peakElevation) {
-        peakElevation = pos.elevation;
-        solarZenith = sample;
-      }
-
-      if (pos.elevation >= 0 && !sunrise) sunrise = sample;
-      if (pos.elevation >= 10 && !blueStart) blueStart = sample;
-      if (pos.elevation >= 15 && !uvaStart) uvaStart = sample;
-      if (pos.elevation >= 35 && !uvbStart) uvbStart = sample;
-
-      if (solarZenith && pos.elevation < 35 && uvbStart && !uvbEnd) uvbEnd = sample;
-      if (solarZenith && pos.elevation < 15 && uvaStart && !uvaEnd) uvaEnd = sample;
-      if (solarZenith && pos.elevation < 10 && blueStart && !blueEnd) blueEnd = sample;
-      if (solarZenith && pos.elevation < 0 && sunrise && !sunset) sunset = sample;
-    }
-
-    return {
-      sunrise,
-      blueStart,
-      uvaStart,
-      uvbStart,
-      solarZenith,
-      peakElevation,
-      uvbEnd,
-      uvaEnd,
-      blueEnd,
-      sunset
-    };
+    return engineDailySchedule(latitude, longitude, date);
   };
 
   const pos = calculateSolarPosition(lat, lon, currentTime);
   const schedule = computeDailySchedule(lat, lon, currentTime);
+  const sunWindow = computeOptimalSunWindow({
+    lat,
+    lon,
+    skinType: alertPrefs.solar.skinType as FitzpatrickType,
+    preWindowLeadMinutes: alertPrefs.solar.preWindowLeadMinutes,
+    closingWarningMinutes: alertPrefs.solar.closingWarningMinutes,
+    now: currentTime,
+  });
+  const sunRule = alertPrefs.rules.optimal_sun_window;
+  const sunCompletedToday = alertDispatchEngine.isSunCompletedToday();
+  const bandWindows = computeSpectralBandWindows({
+    lat,
+    lon,
+    preWindowLeadMinutes: alertPrefs.solar.preWindowLeadMinutes,
+    closingWarningMinutes: alertPrefs.solar.closingWarningMinutes,
+    now: currentTime,
+  });
+  const defaultBandCfgs = createDefaultSpectralBandAlerts();
+  const bandConfigs = alertPrefs.solar.spectralBands || defaultBandCfgs;
+  const armedBandCount = SPECTRAL_BAND_ORDER.filter((b) => bandConfigs[b]?.enabled).length;
+  const allBandsArmed = armedBandCount === SPECTRAL_BAND_ORDER.length;
+  const sharedRepeatInterval = SPECTRAL_BAND_ORDER.every(
+    (b) =>
+      bandConfigs[b]?.enabled &&
+      (bandConfigs[b]?.reminderEnabled ? bandConfigs[b]?.intervalMinutes : 0) ===
+        (bandConfigs.nir?.reminderEnabled ? bandConfigs.nir?.intervalMinutes : 0)
+  )
+    ? bandConfigs.nir?.reminderEnabled
+      ? bandConfigs.nir?.intervalMinutes
+      : 0
+    : null;
 
   const formatTime = (d: Date | null) => {
     if (!d) return 'None (Seasonal)';
@@ -362,7 +360,7 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
         userSelect: isDragging || activeResizeDir ? 'none' : 'auto'
       }}
-      className="fixed top-0 left-0 bg-black/95 backdrop-blur-md border border-amber-600/70 rounded-xl shadow-[0_0_35px_rgba(245,158,11,0.35)] text-white font-mono text-xs overflow-hidden flex flex-col z-40 group"
+      className="fixed top-0 left-0 bg-[#040914]/95 backdrop-blur-2xl border border-amber-500/45 rounded-2xl shadow-[0_14px_45px_rgba(245,158,11,0.28)] text-white font-mono text-xs overflow-hidden flex flex-col z-40 group"
     >
       {/* 8-Way Resize Handles */}
       <div 
@@ -411,10 +409,10 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
         onPointerDown={handleDragStart}
         className="bg-amber-950/60 px-3.5 py-2.5 border-b border-amber-600/50 flex justify-between items-center cursor-grab active:cursor-grabbing select-none transition-colors hover:bg-amber-950/80"
       >
-        <div className="flex items-center gap-2 text-amber-400 font-bold tracking-wider text-sm">
+        <div className="flex items-center gap-2 text-amber-400 font-bold tracking-wider text-xs sm:text-sm min-w-0">
           <GripVertical size={15} className="text-amber-500/60 shrink-0" />
           <Sun size={17} className="text-amber-400 animate-spin-slow shrink-0" />
-          <span className="truncate">SOLAR FREQ &amp; SPACE WEATHER</span>
+          <span className="leading-tight">SOLAR &amp; SPACE WEATHER</span>
         </div>
         <button 
           onClick={onClose} 
@@ -449,6 +447,22 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
 
       {/* Body */}
       <div className="p-3.5 space-y-3.5 flex-1 min-h-0 overflow-y-auto">
+        {needsHomeSetup && (
+          <div className="p-3 rounded-lg bg-amber-950/50 border border-amber-500/60 flex items-center justify-between gap-2 text-[11px]">
+            <div className="text-amber-200 leading-snug">
+              Home Location is not set yet. Set your location so solar angles and Sun Windows reflect where you actually live.
+            </div>
+            {onOpenSetupGuide && (
+              <button
+                type="button"
+                onClick={onOpenSetupGuide}
+                className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold shrink-0 transition-colors"
+              >
+                Set Home
+              </button>
+            )}
+          </div>
+        )}
         {/* Real-time Solar Gauge Overview */}
         <div className="p-3 bg-gradient-to-br from-amber-950/30 to-black border border-amber-800/40 rounded-lg space-y-2">
           <div className="flex justify-between items-center text-[11px]">
@@ -488,65 +502,317 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
         {/* TAB 1: SPECTRAL PHOTOBIOLOGY BANDS */}
         {activeTab === 'photobiology' && (
           <div className="space-y-2">
-            <div className="text-[11px] font-bold text-amber-400 flex items-center gap-1 mb-1">
-              <Layers size={12} /> ACTIVE SOLAR FREQUENCY BANDS
+            {/* Sun Window Alerts & Recurring Reminders */}
+            <div className="p-2.5 bg-amber-950/25 border border-amber-700/60 rounded-lg space-y-2">
+              <div className="flex justify-between items-center text-[11px]">
+                <span className="text-amber-300 font-bold flex items-center gap-1.5">
+                  <Bell size={12} /> OPTIMAL SUN WINDOW ALERTS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => alertDispatchEngine.updateRule('optimal_sun_window', { enabled: !sunRule?.enabled })}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                    sunRule?.enabled
+                      ? 'bg-amber-500 text-black border-amber-300'
+                      : 'bg-slate-900 border-slate-700 text-gray-400'
+                  }`}
+                >
+                  {sunRule?.enabled ? 'ARMED' : 'MUTED'}
+                </button>
+              </div>
+              <div className="flex justify-between items-center text-[10px] text-gray-300">
+                <span>Window: <strong className="text-white">{sunWindow.windowRangeLabel}</strong></span>
+                <span className="text-amber-300 font-bold">~{sunWindow.recommendedMinutes}m rec</span>
+              </div>
+              <div className="flex items-center justify-between gap-1 text-[10px]">
+                <span className="text-gray-400 flex items-center gap-1">
+                  <Repeat size={11} className="text-amber-400" /> Remind:
+                </span>
+                <div className="flex gap-1">
+                  {[0, 10, 15, 30, 60].map((m) => {
+                    const active = m === 0 ? !sunRule?.reminder?.enabled : Boolean(sunRule?.reminder?.enabled && sunRule?.reminder?.intervalMinutes === m);
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() =>
+                          alertDispatchEngine.updateRuleReminder(
+                            'optimal_sun_window',
+                            m === 0 ? { enabled: false } : { enabled: true, intervalMinutes: m }
+                          )
+                        }
+                        className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
+                          active ? 'bg-amber-950 border-amber-400 text-amber-200' : 'bg-black/60 border-gray-800 text-gray-400'
+                        }`}
+                      >
+                        {m === 0 ? 'Off' : `${m}m`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  sunCompletedToday
+                    ? alertDispatchEngine.clearSunExposureCompleteToday()
+                    : alertDispatchEngine.markSunExposureCompleteToday()
+                }
+                className={`w-full py-1.5 rounded text-[10px] font-bold border flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  sunCompletedToday
+                    ? 'bg-emerald-950/70 border-emerald-500 text-emerald-300'
+                    : 'bg-amber-500 hover:bg-amber-400 border-amber-300 text-black'
+                }`}
+              >
+                <Check size={12} />
+                <span>{sunCompletedToday ? 'Sun Exposure Completed Today (Reset)' : 'Got My Sun Today'}</span>
+              </button>
             </div>
 
-            {/* NIR Band */}
-            <div className={`p-2 rounded-lg border flex justify-between items-center transition-all ${pos.elevation > 0 ? 'bg-rose-950/30 border-rose-600/60' : 'bg-black/50 border-gray-800 opacity-60'}`}>
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
-                  <span className="font-bold text-rose-300">NIR-A / NIR-B (700 - 1400 nm)</span>
+            {/* All-Bands Master Header & Quick Recurring Bar */}
+            <div className="pt-1 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
+                  <Layers size={12} />
+                  <span>ACTIVE SOLAR FREQUENCY BANDS</span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-600/50 text-amber-200 text-[9px]">
+                    {armedBandCount}/4 ARMED
+                  </span>
                 </div>
-                <div className="text-[10px] text-gray-400">Mitochondrial Melatonin via Cytochrome c Oxidase</div>
+                <button
+                  type="button"
+                  data-testid="btn-toggle-all-spectral-bands"
+                  onClick={() =>
+                    alertDispatchEngine.setAllSpectralBandAlerts({ enabled: !allBandsArmed })
+                  }
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                    allBandsArmed
+                      ? 'bg-emerald-950 border-emerald-500 text-emerald-200'
+                      : 'bg-amber-950/60 hover:bg-amber-900/70 border-amber-500/70 text-amber-200'
+                  }`}
+                >
+                  {allBandsArmed ? 'Mute All Bands' : 'Alert All Bands'}
+                </button>
               </div>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pos.elevation > 0 ? 'bg-rose-900/60 text-rose-300 border border-rose-500/40' : 'bg-gray-800 text-gray-500'}`}>
-                {pos.elevation > 0 ? 'ACTIVE' : 'INACTIVE'}
-              </span>
+
+              <div className="px-2 py-1.5 rounded-lg bg-black/50 border border-amber-900/40 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                <span className="text-gray-400 flex items-center gap-1">
+                  <Repeat size={11} className="text-amber-400" /> All Bands Repeat:
+                </span>
+                <div className="flex items-center gap-1">
+                  {[
+                    { label: 'Once', value: 0 },
+                    { label: '15m', value: 15 },
+                    { label: '30m', value: 30 },
+                    { label: '60m', value: 60 },
+                  ].map((opt) => {
+                    const active = sharedRepeatInterval === opt.value;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        data-testid={`btn-all-bands-repeat-${opt.value}`}
+                        onClick={() =>
+                          alertDispatchEngine.setAllSpectralBandAlerts(
+                            opt.value === 0
+                              ? { enabled: true, reminderEnabled: false, intervalMinutes: 0 }
+                              : { enabled: true, reminderEnabled: true, intervalMinutes: opt.value }
+                          )
+                        }
+                        className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
+                          active
+                            ? 'bg-amber-500 text-black border-amber-300'
+                            : 'bg-slate-900 border-slate-700 text-gray-300 hover:border-amber-500/60'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Circadian Blue Band */}
-            <div className={`p-2 rounded-lg border flex justify-between items-center transition-all ${pos.elevation >= 10 ? 'bg-cyan-950/30 border-cyan-600/60' : 'bg-black/50 border-gray-800 opacity-60'}`}>
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>
-                  <span className="font-bold text-cyan-300">Circadian Blue (460 - 490 nm)</span>
-                </div>
-                <div className="text-[10px] text-gray-400">ipRGC Melanopsin SCN Cortisol Entrainment</div>
-              </div>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pos.elevation >= 10 ? 'bg-cyan-900/60 text-cyan-300 border border-cyan-500/40' : 'bg-gray-800 text-gray-500'}`}>
-                {pos.elevation >= 10 ? 'ACTIVE' : 'INACTIVE'}
-              </span>
-            </div>
+            {SPECTRAL_BAND_ORDER.map((bandId: SpectralBandId) => {
+              const win = bandWindows[bandId];
+              const cfg = bandConfigs[bandId] || defaultBandCfgs[bandId];
+              const isOpenNow = win.status === 'open' || win.status === 'closing_soon';
+              const bandDoneToday = alertDispatchEngine.isSpectralBandCompletedToday(bandId);
 
-            {/* UVA Band */}
-            <div className={`p-2 rounded-lg border flex justify-between items-center transition-all ${pos.elevation >= 15 ? 'bg-yellow-950/30 border-yellow-600/60' : 'bg-black/50 border-gray-800 opacity-60'}`}>
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block"></span>
-                  <span className="font-bold text-yellow-300">UVA (315 - 400 nm)</span>
-                </div>
-                <div className="text-[10px] text-gray-400">Nitric Oxide (NO) Mobilization & Vasodilation</div>
-              </div>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pos.elevation >= 15 ? 'bg-yellow-900/60 text-yellow-300 border border-yellow-500/40' : 'bg-gray-800 text-gray-500'}`}>
-                {pos.elevation >= 15 ? 'ACTIVE' : 'INACTIVE'}
-              </span>
-            </div>
+              const themeMap: Record<
+                SpectralBandId,
+                {
+                  activeCard: string;
+                  dot: string;
+                  title: string;
+                  activeBadge: string;
+                  activeRepeat: string;
+                }
+              > = {
+                nir: {
+                  activeCard: 'bg-rose-950/30 border-rose-600/60',
+                  dot: 'bg-rose-500',
+                  title: 'text-rose-300',
+                  activeBadge: 'bg-rose-900/70 text-rose-200 border border-rose-500/50',
+                  activeRepeat: 'bg-rose-950 border-rose-400 text-rose-200',
+                },
+                blue: {
+                  activeCard: 'bg-cyan-950/30 border-cyan-600/60',
+                  dot: 'bg-cyan-400',
+                  title: 'text-cyan-300',
+                  activeBadge: 'bg-cyan-900/70 text-cyan-200 border border-cyan-500/50',
+                  activeRepeat: 'bg-cyan-950 border-cyan-400 text-cyan-200',
+                },
+                uva: {
+                  activeCard: 'bg-yellow-950/30 border-yellow-600/60',
+                  dot: 'bg-yellow-400',
+                  title: 'text-yellow-300',
+                  activeBadge: 'bg-yellow-900/70 text-yellow-200 border border-yellow-500/50',
+                  activeRepeat: 'bg-yellow-950 border-yellow-400 text-yellow-200',
+                },
+                uvb: {
+                  activeCard: 'bg-amber-950/40 border-amber-500/80 shadow-[0_0_10px_rgba(245,158,11,0.2)]',
+                  dot: isOpenNow ? 'bg-amber-400 animate-ping' : 'bg-amber-400',
+                  title: 'text-amber-300',
+                  activeBadge: 'bg-amber-500 text-black font-extrabold border border-amber-300',
+                  activeRepeat: 'bg-amber-950 border-amber-400 text-amber-200',
+                },
+              };
+              const th = themeMap[bandId];
 
-            {/* UVB Band */}
-            <div className={`p-2 rounded-lg border flex justify-between items-center transition-all ${pos.elevation >= 35 ? 'bg-amber-950/40 border-amber-500/80 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-black/50 border-gray-800 opacity-60'}`}>
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 inline-block animate-ping"></span>
-                  <span className="font-bold text-amber-300">UVB (290 - 315 nm) — Vitamin D3</span>
+              const statusText =
+                win.status === 'closing_soon'
+                  ? `CLOSING (${win.minutesUntilClose}m)`
+                  : win.status === 'open'
+                    ? 'ACTIVE'
+                    : win.status === 'pre_window'
+                      ? `SOON (${win.minutesUntilOpen}m)`
+                      : win.status === 'before_window'
+                        ? 'UPCOMING'
+                        : win.status === 'passed'
+                          ? 'ENDED'
+                          : 'SEASONAL';
+
+              const timingHint =
+                isOpenNow && win.minutesUntilClose !== null
+                  ? `${win.minutesUntilClose >= 60 ? `${Math.floor(win.minutesUntilClose / 60)}h ${win.minutesUntilClose % 60}m` : `${win.minutesUntilClose}m`} left`
+                  : (win.status === 'before_window' || win.status === 'pre_window') && win.minutesUntilOpen !== null
+                    ? `Starts in ${win.minutesUntilOpen >= 60 ? `${Math.floor(win.minutesUntilOpen / 60)}h ${win.minutesUntilOpen % 60}m` : `${win.minutesUntilOpen}m`}`
+                    : win.durationMinutes > 0
+                      ? `${Math.floor(win.durationMinutes / 60)}h ${win.durationMinutes % 60}m window`
+                      : null;
+
+              const currentRepeatVal = cfg.reminderEnabled ? cfg.intervalMinutes : 0;
+
+              return (
+                <div
+                  key={bandId}
+                  data-testid={`spectral-band-card-${bandId}`}
+                  className={`p-2.5 rounded-lg border space-y-1.5 transition-all ${
+                    isOpenNow ? th.activeCard : 'bg-black/50 border-gray-800'
+                  }`}
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`w-2 h-2 rounded-full inline-block shrink-0 ${th.dot}`} />
+                        <span className={`font-bold text-[11px] ${th.title}`}>{win.name}</span>
+                      </div>
+                      <div className="text-[10px] text-gray-400">{win.benefit}</div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                        isOpenNow ? th.activeBadge : 'bg-gray-800/90 text-gray-400 border border-gray-700'
+                      }`}
+                    >
+                      {statusText}
+                    </span>
+                  </div>
+
+                  {/* Time Period Window Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 rounded bg-black/50 border border-white/5 text-[10px]">
+                    <span className="flex items-center gap-1.5 text-slate-200">
+                      <Clock size={11} className="text-amber-400 shrink-0" />
+                      <span>Period: <strong className="text-white">{win.rangeLabel}</strong></span>
+                    </span>
+                    {timingHint && <span className="text-gray-400">{timingHint}</span>}
+                  </div>
+
+                  {/* Individual Band Alert & Recurring Interval Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 text-[10px]">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-testid={`band-alert-toggle-${bandId}`}
+                        onClick={() =>
+                          alertDispatchEngine.updateSpectralBandAlert(bandId, { enabled: !cfg.enabled })
+                        }
+                        className={`px-2 py-0.5 rounded border font-bold flex items-center gap-1 cursor-pointer ${
+                          cfg.enabled
+                            ? 'bg-emerald-950/80 border-emerald-500 text-emerald-200'
+                            : 'bg-slate-900 border-slate-700 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Bell size={10} />
+                        <span>{cfg.enabled ? 'Alert ON' : 'Alert OFF'}</span>
+                      </button>
+                      {cfg.enabled && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            bandDoneToday
+                              ? alertDispatchEngine.clearSpectralBandCompletedToday(bandId)
+                              : alertDispatchEngine.markSpectralBandCompletedToday(bandId)
+                          }
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer ${
+                            bandDoneToday
+                              ? 'bg-emerald-900/60 border-emerald-400 text-emerald-200'
+                              : 'bg-slate-900 border-slate-700 text-gray-300 hover:border-emerald-500'
+                          }`}
+                          title="Pause alerts for this band for the rest of today"
+                        >
+                          {bandDoneToday ? '✓ Done Today' : '✓ Done'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <span className="text-gray-500">Repeat:</span>
+                      {[
+                        { label: 'Once', value: 0 },
+                        { label: '15m', value: 15 },
+                        { label: '30m', value: 30 },
+                        { label: '60m', value: 60 },
+                      ].map((opt) => {
+                        const active = cfg.enabled && currentRepeatVal === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            data-testid={`band-repeat-${bandId}-${opt.value}`}
+                            onClick={() =>
+                              alertDispatchEngine.updateSpectralBandAlert(
+                                bandId,
+                                opt.value === 0
+                                  ? { enabled: true, reminderEnabled: false, intervalMinutes: 0 }
+                                  : { enabled: true, reminderEnabled: true, intervalMinutes: opt.value }
+                              )
+                            }
+                            className={`px-1.5 py-0.5 rounded border font-bold cursor-pointer ${
+                              active
+                                ? th.activeRepeat
+                                : 'bg-black/60 border-gray-800 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[10px] text-gray-400">7-DHC Pre-Vitamin D3 Photoisomerization (Elevation &gt; 35°)</div>
-              </div>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pos.elevation >= 35 ? 'bg-amber-500 text-black font-extrabold' : 'bg-gray-800 text-gray-500'}`}>
-                {pos.elevation >= 35 ? 'ACTIVE' : 'INACTIVE'}
-              </span>
-            </div>
+              );
+            })}
 
             {/* Fitzpatrick Exposure Calibration */}
             <div className="mt-3 p-2.5 bg-black/70 border border-amber-900/50 rounded-lg space-y-2">
@@ -610,6 +876,10 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
                 <span className="text-gray-300 font-bold">{formatTime(schedule.uvaEnd)}</span>
               </div>
               <div className="flex justify-between items-center p-2 bg-black/60 border border-gray-800 rounded">
+                <span className="text-cyan-400 font-semibold">Circadian Blue End (&lt;10°)</span>
+                <span className="text-gray-300 font-bold">{formatTime(schedule.blueEnd)}</span>
+              </div>
+              <div className="flex justify-between items-center p-2 bg-black/60 border border-gray-800 rounded">
                 <span className="text-rose-400 font-semibold">Sunset (NIR Dusk Priming)</span>
                 <span className="text-gray-300 font-bold">{formatTime(schedule.sunset)}</span>
               </div>
@@ -617,54 +887,110 @@ export function SolarPanel({ currentCenter, onClose }: SolarPanelProps) {
           </div>
         )}
 
-        {/* TAB 3: SOLAR RF & NOAA SPACE WEATHER */}
+        {/* TAB 3: SOLAR RF & NOAA SPACE WEATHER (LIVE SWPC) */}
         {activeTab === 'space_weather' && (
           <div className="space-y-2.5">
-            <div className="text-[11px] font-bold text-amber-400 flex items-center gap-1 mb-1">
-              <Radio size={12} /> SOLAR RF FLUX & SPACE WEATHER MONITOR
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="p-2.5 bg-black/70 border border-amber-900/50 rounded-lg">
-                <div className="text-[10px] text-gray-400">10.7cm SOLAR FLUX (2800 MHz)</div>
-                <div className="text-lg font-bold text-amber-300 mt-1">168 sfu</div>
-                <div className="text-[9px] text-gray-500 mt-0.5">High Solar Cycle 25 Activity</div>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                <Radio size={12} /> SOLAR RF FLUX &amp; SPACE WEATHER
               </div>
-              <div className="p-2.5 bg-black/70 border border-amber-900/50 rounded-lg">
-                <div className="text-[10px] text-gray-400">PLANETARY K-INDEX (Kp)</div>
-                <div className="text-lg font-bold text-emerald-400 mt-1">2.3 (Quiet)</div>
-                <div className="text-[9px] text-gray-500 mt-0.5">Geomagnetic Field Stable</div>
-              </div>
-            </div>
-
-            <div className="p-2.5 bg-black/70 border border-cyan-900/50 rounded-lg space-y-2">
-              <div className="text-[11px] text-cyan-300 font-bold flex items-center gap-1">
-                <Activity size={12} /> NOAA SPACE WEATHER SCALES
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
-                <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
-                  <div className="text-gray-400">RADIO (R)</div>
-                  <div className="font-bold text-emerald-400">R0 (None)</div>
-                </div>
-                <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
-                  <div className="text-gray-400">RADIATION (S)</div>
-                  <div className="font-bold text-emerald-400">S0 (None)</div>
-                </div>
-                <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
-                  <div className="text-gray-400">GEOMAGNETIC (G)</div>
-                  <div className="font-bold text-emerald-400">G0 (None)</div>
-                </div>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                    liveSpaceWeather?.source === 'noaa_swpc_live'
+                      ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
+                      : 'bg-slate-900 border-slate-700 text-gray-400'
+                  }`}
+                >
+                  {liveSpaceWeather?.source === 'noaa_swpc_live' ? 'LIVE NOAA SWPC' : spaceWeatherBusy ? 'SYNCING...' : 'OFFLINE CACHE'}
+                </span>
+                <button
+                  type="button"
+                  disabled={spaceWeatherBusy}
+                  onClick={() => loadLiveSpaceWeather(true)}
+                  className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[9px] font-bold text-cyan-300 cursor-pointer disabled:opacity-50"
+                >
+                  {spaceWeatherBusy ? '...' : 'Refresh'}
+                </button>
               </div>
             </div>
 
-            <div className="p-2.5 bg-amber-950/20 border border-amber-800/40 rounded-lg space-y-1">
-              <div className="text-[10px] text-amber-300 font-bold flex items-center gap-1">
-                <Zap size={11} /> HF PROPAGATION (3 - 30 MHz):
-              </div>
-              <p className="text-[10px] text-gray-400 leading-relaxed">
-                Daytime ionospheric D-region absorption is normal. Maximum Usable Frequency (MUF) peaking around 28 MHz. Solar flare X-ray flux in background B/C-class range.
-              </p>
-            </div>
+            {(() => {
+              const sw = liveSpaceWeather || SpaceWeatherEngine.getCurrentTelemetry();
+              const kpColor =
+                sw.kpIndex >= 7
+                  ? 'text-red-400'
+                  : sw.kpIndex >= 5
+                    ? 'text-amber-400'
+                    : 'text-emerald-400';
+              const scaleBadgeColor = (val: number) =>
+                val >= 4
+                  ? 'text-red-400'
+                  : val >= 2
+                    ? 'text-amber-400'
+                    : val === 1
+                      ? 'text-cyan-300'
+                      : 'text-emerald-400';
+              return (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="p-2.5 bg-black/70 border border-amber-900/50 rounded-lg">
+                      <div className="text-[10px] text-gray-400">10.7cm SOLAR FLUX (2800 MHz)</div>
+                      <div className="text-lg font-bold text-amber-300 mt-1">
+                        {sw.solarFlux107Sfu !== null ? `${sw.solarFlux107Sfu} sfu` : '— sfu'}
+                      </div>
+                      <div className="text-[9px] text-gray-500 mt-0.5">
+                        Solar Wind: {sw.solarWindSpeedKmS} km/s
+                      </div>
+                    </div>
+                    <div className="p-2.5 bg-black/70 border border-amber-900/50 rounded-lg">
+                      <div className="text-[10px] text-gray-400">PLANETARY K-INDEX (Kp)</div>
+                      <div className={`text-lg font-bold mt-1 ${kpColor}`}>
+                        {sw.kpIndex.toFixed(1)} ({sw.gScale >= 1 ? `G${sw.gScale} Storm` : 'Quiet'})
+                      </div>
+                      <div className="text-[9px] text-gray-500 mt-0.5">
+                        {sw.stormTitle}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 bg-black/70 border border-cyan-900/50 rounded-lg space-y-2">
+                    <div className="text-[11px] text-cyan-300 font-bold flex items-center justify-between gap-1">
+                      <span className="flex items-center gap-1">
+                        <Activity size={12} /> NOAA SPACE WEATHER SCALES
+                      </span>
+                      <span className="text-[9px] text-gray-500">
+                        Aurora &gt;{sw.auroraVisibilityLatMin}°N
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                      <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
+                        <div className="text-gray-400">RADIO (R)</div>
+                        <div className={`font-bold ${scaleBadgeColor(sw.rScale)}`}>{sw.rText}</div>
+                      </div>
+                      <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
+                        <div className="text-gray-400">RADIATION (S)</div>
+                        <div className={`font-bold ${scaleBadgeColor(sw.sScale)}`}>{sw.sText}</div>
+                      </div>
+                      <div className="p-1 bg-slate-900/90 rounded border border-gray-800">
+                        <div className="text-gray-400">GEOMAGNETIC (G)</div>
+                        <div className={`font-bold ${scaleBadgeColor(sw.gScale)}`}>{sw.gText}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 bg-amber-950/20 border border-amber-800/40 rounded-lg space-y-1">
+                    <div className="text-[10px] text-amber-300 font-bold flex items-center gap-1">
+                      <Zap size={11} /> HF PROPAGATION (3 - 30 MHz):
+                    </div>
+                    <p className="text-[10px] text-gray-300 leading-relaxed">{sw.hfSummary}</p>
+                    <p className="text-[9px] text-gray-500">
+                      GNSS Drift Estimate: ±{sw.gnssDriftMeters.toFixed(1)}m • Updated {new Date(sw.observedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
       </div>

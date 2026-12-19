@@ -20,11 +20,11 @@ export class DisastersService {
     
     console.log(`[Sphinx Disasters] Fetching NASA EONET events (status=${status})`);
     
+    let timeoutId;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      timeoutId = setTimeout(() => controller.abort(), 8000);
       const response = await fetch(`${this.nasaUrl}?status=${status}&days=${days}`, { signal: controller.signal });
-      clearTimeout(timeoutId);
       
       if (!response.ok) throw new Error(`NASA EONET Error: ${response.status}`);
       const data = await response.json();
@@ -58,6 +58,8 @@ export class DisastersService {
     } catch (error) {
       console.error('[Sphinx Disasters] Failed to fetch NASA data:', error.message);
       return this.cache[cacheKey]?.data || { type: 'FeatureCollection', features: [] };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 
@@ -73,11 +75,11 @@ export class DisastersService {
     
     console.log(`[Sphinx Disasters] Fetching USGS Earthquakes from ${endpoint}`);
     
+    let timeoutId;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      timeoutId = setTimeout(() => controller.abort(), 8000);
       const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
       
       if (!response.ok) throw new Error(`USGS Error: ${response.status}`);
       const data = await response.json();
@@ -93,6 +95,8 @@ export class DisastersService {
     } catch (error) {
       console.error('[Sphinx Disasters] Failed to fetch USGS data:', error.message);
       return this.cache[cacheKey]?.data || { type: 'FeatureCollection', features: [] };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 }

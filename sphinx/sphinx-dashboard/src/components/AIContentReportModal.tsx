@@ -13,7 +13,7 @@ export const AIContentReportModal: React.FC<AIContentReportModalProps> = ({
   isOpen,
   onClose,
   flaggedContent = '',
-  sourceModel = 'Gemini 1.5 Pro Tactical'
+  sourceModel = 'sentAIent Tactical AI'
 }) => {
   const [category, setCategory] = useState<'hallucination' | 'safety' | 'offensive' | 'other'>('hallucination');
   const [details, setDetails] = useState('');

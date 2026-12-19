@@ -27,6 +27,8 @@ export const STRIPE_PRODUCTS = {
 
   proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, mode: 'subscription', interval: 'month', credits: 2000 },
   aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, mode: 'subscription', interval: 'month' },
+  sphinx_pro_tactical: { name: 'SPHINX Pro Tactical', price: 29, mode: 'subscription', interval: 'month' },
+  sphinx_sovereign_sentinel: { name: 'SPHINX Sovereign Sentinel', price: 99, mode: 'subscription', interval: 'month' },
 };
 
 const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com';

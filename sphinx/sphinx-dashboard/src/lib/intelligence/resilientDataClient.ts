@@ -3,6 +3,8 @@
 // Prevents network hangs, handles Chrome Private Network Access blocks, and ensures
 // the dashboard is 100% resilient with immediate fallback to bundled baseline datasets.
 
+import { getSphinxApiBaseUrl, isSphinxApiUrl } from '../apiConfig';
+
 export interface ResilientFetchOptions {
   timeoutMs?: number;
   headers?: Record<string, string>;
@@ -10,25 +12,75 @@ export interface ResilientFetchOptions {
 }
 
 export class ResilientDataClient {
-  private static localServerDownUntil = 0;
+  private static endpointCooldowns = new Map<string, number>();
   private static cachedBaseline: any = null;
   private static inflightBaselinePromise: Promise<any> | null = null;
 
-  /**
-   * Check if running in a local browser environment and local server is not known to be down.
-   */
-  public static isLocalServerViable(): boolean {
-    if (typeof window === 'undefined') return false;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-    if (Date.now() < this.localServerDownUntil) return false;
-    return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  public static tagOfflineBaselinePayload<T>(payload: T): T {
+    if (!payload || typeof payload !== 'object') return payload;
+    const obj: any = Array.isArray(payload) ? [...payload] : { ...(payload as any) };
+    if (!Array.isArray(obj)) {
+      obj._isOfflineBaseline = true;
+      if (Array.isArray(obj.features)) {
+        obj.features = obj.features.map((f: any) =>
+          f && typeof f === 'object'
+            ? {
+                ...f,
+                isOfflineBaseline: true,
+                properties: {
+                  ...(f.properties || {}),
+                  isOfflineBaseline: true,
+                  feed_source: f.properties?.feed_source || 'offline_static_baseline',
+                },
+              }
+            : f
+        );
+      }
+    }
+    return obj as T;
+  }
+
+  private static isStaticDataUrl(url?: string): boolean {
+    if (!url) return false;
+    return (
+      url.includes('/sphinx/data/') ||
+      url.startsWith('/data/') ||
+      (/\.(geojson|json)(\?|$)/i.test(url) && !isSphinxApiUrl(url))
+    );
+  }
+
+  private static getCooldownKey(url?: string): string {
+    if (!url) return 'default';
+    try {
+      const base =
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : getSphinxApiBaseUrl() || 'https://sentaient.com';
+      const parsed = new URL(url, base);
+      return parsed.pathname || 'default';
+    } catch {
+      return url.split('?')[0] || 'default';
+    }
   }
 
   /**
-   * Circuit breaker: trip the local server for 60 seconds on any connection refusal or timeout
+   * Check if running in a browser environment with a configured SPHINX backend and endpoint not in cooldown.
    */
-  public static tripCircuitBreaker(durationMs = 300000): void {
-    this.localServerDownUntil = Date.now() + durationMs;
+  public static isLocalServerViable(url?: string): boolean {
+    if (typeof window === 'undefined') return false;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+    const key = this.getCooldownKey(url);
+    const downUntil = this.endpointCooldowns.get(key) || 0;
+    if (Date.now() < downUntil) return false;
+    return Boolean(getSphinxApiBaseUrl());
+  }
+
+  /**
+   * Circuit breaker: trip cooldown for a specific endpoint on timeout or error (default 15s)
+   */
+  public static tripCircuitBreaker(durationMs = 15000, url?: string): void {
+    const key = this.getCooldownKey(url);
+    this.endpointCooldowns.set(key, Date.now() + durationMs);
   }
 
   /**
@@ -54,29 +106,35 @@ export class ResilientDataClient {
     fallbackUrl?: string,
     options: ResilientFetchOptions = {}
   ): Promise<T | null> {
-    const timeoutMs = options.timeoutMs ?? (primaryUrl.includes('3117') ? 300 : 1500);
+    const isSphinxEndpoint = isSphinxApiUrl(primaryUrl);
+    const timeoutMs = options.timeoutMs ?? (isSphinxEndpoint ? 300 : 1500);
 
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
-    // Try primary if not tripped and online
-    if (!isOffline && (this.isLocalServerViable() || !primaryUrl.includes('3117'))) {
+    // Try primary if not in cooldown and online
+    if (!isOffline && (this.isLocalServerViable(primaryUrl) || !isSphinxEndpoint)) {
+      let timer: ReturnType<typeof setTimeout> | null = null;
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        timer = setTimeout(() => controller.abort(), timeoutMs);
 
         const res = await fetch(primaryUrl, {
           signal: controller.signal,
           headers: options.headers
         });
-        clearTimeout(timer);
 
         if (res.ok) {
-          return (await res.json()) as T;
+          const parsed = (await res.json()) as T;
+          return this.isStaticDataUrl(primaryUrl)
+            ? this.tagOfflineBaselinePayload(parsed)
+            : parsed;
         } else {
-          if (primaryUrl.includes('3117')) this.tripCircuitBreaker();
+          if (isSphinxEndpoint) this.tripCircuitBreaker(15000, primaryUrl);
         }
       } catch (err) {
-        if (primaryUrl.includes('3117')) this.tripCircuitBreaker();
+        if (isSphinxEndpoint) this.tripCircuitBreaker(15000, primaryUrl);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
 
@@ -91,7 +149,8 @@ export class ResilientDataClient {
           res = await fetch(altFallback);
         }
         if (res.ok) {
-          return (await res.json()) as T;
+          const parsed = (await res.json()) as T;
+          return this.tagOfflineBaselinePayload(parsed);
         }
       } catch (err) {
         // Fallback failed
@@ -137,6 +196,20 @@ export class ResilientDataClient {
    */
   public static async getAircraftBaseline(): Promise<any> {
     const data = await this.getWatchtowerBaseline();
-    return { features: data?.aircraft || [] };
+    const raw = Array.isArray(data?.aircraft) ? data.aircraft : [];
+    const features = raw.map((f: any) =>
+      f && typeof f === 'object'
+        ? {
+            ...f,
+            isOfflineBaseline: true,
+            properties: {
+              ...(f.properties || {}),
+              isOfflineBaseline: true,
+              feed_source: f.properties?.feed_source || 'offline_watchtower_baseline',
+            },
+          }
+        : f
+    );
+    return { features, _isOfflineBaseline: true };
   }
 }

@@ -13,7 +13,7 @@ export const AIConsentModal: React.FC<AIConsentModalProps> = ({
   isOpen,
   onClose,
   onConsentGranted,
-  providerName = 'Google Gemini & Anthropic Claude'
+  providerName = 'sentAIent AI'
 }) => {
   const [consentStored, setConsentStored] = useState(false);
   const [allowTelemetryContext, setAllowTelemetryContext] = useState(false);

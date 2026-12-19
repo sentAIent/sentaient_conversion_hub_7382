@@ -16,9 +16,10 @@ export class LightningService {
       return this.filterByBbox(this.cache, bboxStr);
     }
 
+    let timeout;
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
+      timeout = setTimeout(() => controller.abort(), 4000);
 
       const res = await fetch('https://data.blitzortung.org/Data/Protected/stroke_data.json', {
         headers: {
@@ -26,7 +27,6 @@ export class LightningService {
         },
         signal: controller.signal
       });
-      clearTimeout(timeout);
 
       if (res.ok) {
         const raw = await res.json();
@@ -68,6 +68,8 @@ export class LightningService {
       }
     } catch (err) {
       // Fallback below
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
 
     // Offline / Tactical simulation fallback: active thunderstorm clusters

@@ -1,3 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "echo \"Deploying prebuilt dist...\""
   publish = "dist"
@@ -133,6 +135,42 @@
   force = true
 
 [[redirects]]
+  from = "/api/account/delete"
+  to = "/.netlify/functions/delete-account"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/alerts/profile"
+  to = "/.netlify/functions/alert-profile"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/alerts/monitor/*"
+  to = "/.netlify/functions/alert-monitor-scheduled"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/alerts/*"
+  to = "/.netlify/functions/alert-dispatch"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya/tts/*"
+  to = "/.netlify/functions/maya-tts"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya/tts"
+  to = "/.netlify/functions/maya-tts"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/fantasy-quant"
   to = "https://fantasyquant.com/"
   status = 301
@@ -263,7 +301,7 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-XSS-Protection = "1; mode=block"
-    Permissions-Policy = "geolocation=(), microphone=(self \"https://sentaient.com\"), camera=(self \"https://sentaient.com\"), autoplay=(self \"https://sentaient.com\"), payment=(), usb=()"
+    Permissions-Policy = "geolocation=(self), microphone=(self \"https://sentaient.com\"), camera=(self \"https://sentaient.com\"), autoplay=(self \"https://sentaient.com\"), payment=(), usb=()"
     Cache-Control = "public, max-age=0, must-revalidate"
 
 [[headers]]
@@ -316,6 +354,10 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["livekit-server-sdk", "crawlee"]
+  included_files = ["matrix/server/stripe-catalog.json"]
+
+[functions."alert-monitor-scheduled"]
+  schedule = "*/5 * * * *"
 
 [[edge_functions]]
   path = "/embed/*"

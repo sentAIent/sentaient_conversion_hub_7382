@@ -27,14 +27,14 @@ const INDICATORS = {
 // This JSON endpoint returns ~50 items; OData $orderby is ignored by
 // the server, so we sort client-side by PublicationDate descending.
 export async function getOutbreakNews() {
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(DON_API, {
       signal: controller.signal,
       headers: { 'User-Agent': 'Crucix/1.0' },
     });
-    clearTimeout(timer);
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -66,6 +66,8 @@ export async function getOutbreakNews() {
     }));
   } catch (e) {
     return { error: e.message };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

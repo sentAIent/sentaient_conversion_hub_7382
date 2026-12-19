@@ -1,6 +1,7 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Lock, Unlock, Key, Code, Hash, Compass, Copy, Check, RefreshCw, Sparkles, AlertCircle } from 'lucide-react';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 
 interface TacticalCyberChefModalProps {
   isOpen: boolean;
@@ -11,8 +12,9 @@ interface TacticalCyberChefModalProps {
 export const TacticalCyberChefModal: React.FC<TacticalCyberChefModalProps> = ({
   isOpen,
   onClose,
-  initialCoords = { lat: 37.7749, lon: -122.4194 }
+  initialCoords
 }) => {
+  const hasRealInitialCoords = Boolean(initialCoords && !isDefaultUnsetHomeLocation(initialCoords));
   const [activeTab, setActiveTab] = useState<'ENCODING' | 'AES_CRYPTO' | 'ATAK_COT' | 'NMEA_GPS' | 'HASHING'>('ENCODING');
   const [inputText, setInputText] = useState('');
   const [outputText, setOutputText] = useState('');
@@ -25,9 +27,16 @@ export const TacticalCyberChefModal: React.FC<TacticalCyberChefModalProps> = ({
 
   // CoT XML State
   const [callsign, setCallsign] = useState('ALPHA-01');
-  const [cotLat, setCotLat] = useState(initialCoords.lat.toString());
-  const [cotLon, setCotLon] = useState(initialCoords.lon.toString());
+  const [cotLat, setCotLat] = useState(hasRealInitialCoords ? initialCoords!.lat.toString() : '');
+  const [cotLon, setCotLon] = useState(hasRealInitialCoords ? initialCoords!.lon.toString() : '');
   const [cotType, setCotType] = useState('a-f-G-U-C');
+
+  useEffect(() => {
+    if (isOpen && initialCoords && !isDefaultUnsetHomeLocation(initialCoords)) {
+      setCotLat(initialCoords.lat.toString());
+      setCotLon(initialCoords.lon.toString());
+    }
+  }, [isOpen, initialCoords?.lat, initialCoords?.lon]);
 
   if (!isOpen) return null;
 
@@ -160,6 +169,10 @@ export const TacticalCyberChefModal: React.FC<TacticalCyberChefModalProps> = ({
   // 3. ATAK CoT XML Generation
   const handleGenerateCot = () => {
     setErrorMsg('');
+    if (!cotLat.trim() || !cotLon.trim()) {
+      setErrorMsg('Enter Latitude and Longitude (or set your Home Location first) to package CoT XML.');
+      return;
+    }
     const now = new Date();
     const stale = new Date(now.getTime() + 10 * 60 * 1000);
     const xml = `<?xml version="1.0" standalone="yes"?>

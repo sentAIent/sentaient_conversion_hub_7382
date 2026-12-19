@@ -12,6 +12,7 @@ import {
 import {
   CotMeshRelayEngine, TacticalSquadNode, TacticalCotMarker, CotType
 } from '../lib/mesh/cotMeshRelayEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 
 interface MeshtasticMeshModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export function MeshtasticMeshModal({ isOpen, onClose, mapCenter }: MeshtasticMe
   const [squadNodes, setSquadNodes] = useState<TacticalSquadNode[]>([]);
   const [cotMarkers, setCotMarkers] = useState<TacticalCotMarker[]>([]);
   const [copiedCot, setCopiedCot] = useState(false);
+  const [coordWarning, setCoordWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,6 +40,12 @@ export function MeshtasticMeshModal({ isOpen, onClose, mapCenter }: MeshtasticMe
     setSquadNodes(CotMeshRelayEngine.getSquadNodes());
     setCotMarkers(CotMeshRelayEngine.getMarkers());
   }, [isOpen]);
+
+  useEffect(() => {
+    if (mapCenter && !isDefaultUnsetHomeLocation(mapCenter)) {
+      setCoordWarning(null);
+    }
+  }, [mapCenter?.lat, mapCenter?.lon]);
 
   const refreshCot = () => {
     setSquadNodes(CotMeshRelayEngine.getSquadNodes());
@@ -54,13 +62,16 @@ export function MeshtasticMeshModal({ isOpen, onClose, mapCenter }: MeshtasticMe
   };
 
   const handleDropMarker = (type: CotType, label: string, notes: string) => {
-    const lat = mapCenter?.lat || 47.6080;
-    const lon = mapCenter?.lon || -122.3310;
+    if (!mapCenter || isDefaultUnsetHomeLocation(mapCenter)) {
+      setCoordWarning('Set your Home Location or pan the map to a real coordinate before broadcasting SOS or dropping a CoT marker.');
+      return;
+    }
+    setCoordWarning(null);
     CotMeshRelayEngine.addMarker({
       callsign: label.toUpperCase().replace(/\s+/g, '-'),
       type,
       label,
-      coordinates: [lon, lat],
+      coordinates: [mapCenter.lon, mapCenter.lat],
       createdBy: 'OPERATOR',
       notes
     });
@@ -94,9 +105,12 @@ export function MeshtasticMeshModal({ isOpen, onClose, mapCenter }: MeshtasticMe
   };
 
   const handleBroadcastSos = () => {
-    const lat = mapCenter?.lat || 37.7749;
-    const lon = mapCenter?.lon || -122.4194;
-    MeshtasticBleBridge.broadcastSosBeacon(lat, lon);
+    if (!mapCenter || isDefaultUnsetHomeLocation(mapCenter)) {
+      setCoordWarning('Set your Home Location or pan the map to a real coordinate before broadcasting SOS or dropping a CoT marker.');
+      return;
+    }
+    setCoordWarning(null);
+    MeshtasticBleBridge.broadcastSosBeacon(mapCenter.lat, mapCenter.lon);
     setMessages(MeshtasticBleBridge.getMessages());
   };
 
@@ -191,6 +205,12 @@ export function MeshtasticMeshModal({ isOpen, onClose, mapCenter }: MeshtasticMe
             MIL-STD-2525D / CoT XML v2.0
           </span>
         </div>
+
+        {coordWarning && (
+          <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-lg bg-amber-950/60 border border-amber-500/60 text-amber-200 text-xs font-mono">
+            {coordWarning}
+          </div>
+        )}
 
         {/* Content Body */}
         {activeView === 'cot' ? (

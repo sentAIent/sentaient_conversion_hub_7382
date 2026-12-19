@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PerimeterTripwirePanel } from './defense/PerimeterTripwirePanel';
 import { ShieldAlert, Cpu } from 'lucide-react';
+import { getSphinxApiUrl } from '../lib/apiConfig';
 
 export function BaseDefensePanel({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'tripwires' | 'actuators'>('tripwires');
@@ -8,8 +9,13 @@ export function BaseDefensePanel({ onClose }: { onClose: () => void }) {
 
   const triggerAction = async (action: string) => {
     try {
+      const endpoint = getSphinxApiUrl('/api/defense/home-assistant');
+      if (!endpoint) {
+        setStatus('UNCONFIGURED: Set NEXT_PUBLIC_SPHINX_API_URL or connect local sphinx-core relay.');
+        return;
+      }
       setStatus(`Executing ${action}...`);
-      const res = await fetch(`http://localhost:3117/api/defense/home-assistant`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action })

@@ -1,133 +1,705 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (matches Firebase Auth UID)
+    // Fields:
+    //   - username: string (required on create, <= 64 chars)
+    //   - email: string (required on create, valid email, 5..254 chars)
+    //   - displayName: string (required on create, <= 100 chars)
+    //   - aetherCredits: int (required on create, 0..1000; server-managed on update)
+    //   - totalCreditsEarned: int (required on create, == 0; server-managed on update)
+    //   - totalCreditsSpent: number (required on create, == 0; >= 0)
+    //   - upgrades: map {thruster, armor, shield, weapon, scanner, collector} (int 1..10)
+    //   - subscription: map {isProPilot, isAiCompanionActive, planId, startDate, endDate, monthlyCreditsGranted} (server-managed on update)
+    //   - stats: map {totalPlayTime, gemsCollected, hazardsAvoided, missionsCompleted, upgradesUnlocked, highScore} (number >= 0)
+    //   - shipConfig: map {selectedShip, unlockedShips, selectedSkin, unlockedSkins}
+    //   - createdAt: string (required on create, <= 64 chars, immutable)
+    //   - lastLogin: string (required on create, <= 64 chars)
+    //   - lastSaved: string | null (required on create, <= 64 chars if string)
+    //   - lastPurchaseAt, role, admin, isAdmin: server-only (forbidden on client create, immutable on update)
+    //
+    // Subcollections:
+    //   - users/{uid}/mixes/{mixId}
+    //   - users/{uid}/audioLibrary/{audioId}
+    //   - users/{uid}/sphinx_settings/{docId}
+    //   - users/{uid}/progress/{docId}
+    //   - users/{uid}/journal/{docId}
+    //   - users/{uid}/presets/{docId}
+    //   - users/{uid}/analytics/{docId}
+    //   - users/{uid}/settings/{docId}
+    //   Owner-scoped read/write with map/key-count bounds (<= 50 keys), string limits, and optional UID guardrails.
+    //
+    // Collection: sphinx_alert_profiles
+    // Document ID: {profileId}
+    //   - All client reads and writes denied (Admin SDK only; contains PII & notification API keys).
+    //
+    // Collection: subscriptions
+    // Document ID: {uid} (matches Firebase Auth UID)
+    //   - Read-only for owner; writes denied to clients (Admin SDK webhooks only).
+    //
+    // Collection: orders / credit_transactions
+    // Document ID: auto-id
+    // Fields:
+    //   - userId: string (owner UID)
+    //   - Read-only where resource.data.userId == request.auth.uid; writes denied to clients.
+    //
+    // Collection: deletion_requests
+    //   - All client reads and writes denied (Admin SDK only).
+    //
+    // Collection: customers/{uid} (+ checkout_sessions, subscriptions, payments)
+    //   - Stripe Extension rules requiring request.auth != null && request.auth.uid == uid.
+    //
+    // Collection: presence_sessions/{sessionId}
+    // Fields:
+    //   - uid: string (required, matches request.auth.uid, immutable on update)
+    //   - status: string (optional, <= 64 chars)
+    //
+    // Collection: referrals/{refId}
+    // Fields:
+    //   - referrerUid: string (required, immutable, != referredUid)
+    //   - referredUid: string (required, immutable, != referrerUid)
+    //   - status: string (cannot be set to 'approved' by client on create or update)
+    //
+    // Collection: icebreaker_waitlist/{docId}
+    // Fields:
+    //   - email: string (required, valid email, 5..254 chars)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: analytics/{docId}
+    //   - Append-only public event creation with strict field/type/size limits.
+    //
+    // Collection: feedback/{docId}
+    // Fields:
+    //   - experience, best_feature: string (required, 1..64 chars)
+    //   - nps_score: number | null (optional, 0..10)
+    //   - rating: number (optional, 1..5)
+    //   - Optional bounded metadata fields (app, id, liked, suggestions, use_case, feelings,
+    //     favorite_visuals, improvements, competitors_used, trigger_type, timestamp,
+    //     createdAt, userId, userEmail, userAgent, screenSize).
+    //   - Append-only create; read/delete restricted to admins; update denied.
+    //
+    // Collection: inquiries/{docId}
+    // Fields:
+    //   - name: string (required, 1..200 chars)
+    //   - email: string (required, valid email, 5..254 chars)
+    //   - organization: string (required, 1..200 chars)
+    //   - Optional bounded metadata fields (group_size, details, type, source, url,
+    //     status='new', timestamp, createdAt, userAgent).
+    //   - Append-only create; read/delete restricted to admins; update denied.
+    //
+    // Collection: email_subscribers/{docId}
+    // Fields:
+    //   - email: string (required, valid email, 5..254 chars)
+    //   - Optional bounded fields (passType, source, complianceVerifiedAt, createdAt, userAgent, url).
+    //   - Append-only create; read/delete restricted to admins; update denied (no open PII reads).
+    //
+    // Collection: registered_emails/{docId}
+    // Fields:
+    //   - email: string (required, valid email matching authenticated user token email)
+    //   - registeredAt: timestamp (optional)
+    //   - Authenticated create only; read restricted to admins; update/delete denied.
+    //
+    // Collection: discount_usage/{docId}
+    // Fields:
+    //   - code: string (required, 1..64 chars)
+    //   - tier: string (required, 1..64 chars)
+    //   - uid / userId: string (at least one required, matches request.auth.uid)
+    //   - userEmail: valid email matching token email | null (optional)
+    //   - appliedAt: timestamp (optional)
+    //   - Authenticated create; read by admin or owner only; update/delete denied.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
     function isAdmin() {
-      return request.auth != null && (
-        request.auth.token.email == 'bleonard@sentaient.com' ||
-        request.auth.token.email == 'admin@sentaient.com' ||
-        request.auth.token.admin == true
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        (request.auth.token.email == 'admin@sentaient.com' &&
+         request.auth.token.email_verified == true)
       );
     }
-    
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isNonNegNumber(val) {
+      return val is number && val >= 0;
+    }
+
+    function isMatchingAuthEmail(email) {
+      return isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        email.lower() == request.auth.token.email.lower();
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUpgradeLevel(val) {
+      return val is int && val >= 1 && val <= 10;
+    }
+
+    function isValidUpgrades(upgrades) {
+      return upgrades is map &&
+        upgrades.keys().hasOnly(['thruster', 'armor', 'shield', 'weapon', 'scanner', 'collector']) &&
+        (!('thruster' in upgrades) || isValidUpgradeLevel(upgrades.thruster)) &&
+        (!('armor' in upgrades) || isValidUpgradeLevel(upgrades.armor)) &&
+        (!('shield' in upgrades) || isValidUpgradeLevel(upgrades.shield)) &&
+        (!('weapon' in upgrades) || isValidUpgradeLevel(upgrades.weapon)) &&
+        (!('scanner' in upgrades) || isValidUpgradeLevel(upgrades.scanner)) &&
+        (!('collector' in upgrades) || isValidUpgradeLevel(upgrades.collector));
+    }
+
+    function isValidInitialSubscription(sub) {
+      return sub is map &&
+        sub.keys().hasOnly([
+          'isProPilot', 'isAiCompanionActive', 'planId',
+          'startDate', 'endDate', 'monthlyCreditsGranted'
+        ]) &&
+        !('sphinxTier' in sub) &&
+        sub.isProPilot == false &&
+        sub.isAiCompanionActive == false &&
+        sub.planId == null &&
+        sub.startDate == null &&
+        sub.endDate == null &&
+        sub.monthlyCreditsGranted == null;
+    }
+
+    function isValidStats(stats) {
+      return stats is map &&
+        stats.keys().hasOnly([
+          'totalPlayTime', 'gemsCollected', 'hazardsAvoided',
+          'missionsCompleted', 'upgradesUnlocked', 'highScore'
+        ]) &&
+        (!('totalPlayTime' in stats) || isNonNegNumber(stats.totalPlayTime)) &&
+        (!('gemsCollected' in stats) || isNonNegNumber(stats.gemsCollected)) &&
+        (!('hazardsAvoided' in stats) || isNonNegNumber(stats.hazardsAvoided)) &&
+        (!('missionsCompleted' in stats) || isNonNegNumber(stats.missionsCompleted)) &&
+        (!('upgradesUnlocked' in stats) || isNonNegNumber(stats.upgradesUnlocked)) &&
+        (!('highScore' in stats) || isNonNegNumber(stats.highScore));
+    }
+
+    function isValidShipConfig(shipConfig) {
+      return shipConfig is map &&
+        shipConfig.keys().hasOnly(['selectedShip', 'unlockedShips', 'selectedSkin', 'unlockedSkins']) &&
+        (!('selectedShip' in shipConfig) || (shipConfig.selectedShip is string && shipConfig.selectedShip.size() >= 1 && shipConfig.selectedShip.size() <= 64)) &&
+        (!('selectedSkin' in shipConfig) || (shipConfig.selectedSkin is string && shipConfig.selectedSkin.size() >= 1 && shipConfig.selectedSkin.size() <= 64)) &&
+        (!('unlockedShips' in shipConfig) || (shipConfig.unlockedShips is list && shipConfig.unlockedShips.size() <= 50)) &&
+        (!('unlockedSkins' in shipConfig) || (shipConfig.unlockedSkins is list && shipConfig.unlockedSkins.size() <= 50));
+    }
+
+    function isValidUserCreate(data) {
+      return hasRequiredFields([
+          'username', 'email', 'displayName',
+          'aetherCredits', 'totalCreditsEarned', 'totalCreditsSpent',
+          'upgrades', 'subscription', 'stats', 'shipConfig',
+          'createdAt', 'lastLogin', 'lastSaved'
+        ]) &&
+        hasOnlyAllowedFields([
+          'username', 'email', 'displayName',
+          'aetherCredits', 'totalCreditsEarned', 'totalCreditsSpent',
+          'upgrades', 'subscription', 'stats', 'shipConfig',
+          'createdAt', 'lastLogin', 'lastSaved'
+        ]) &&
+        !('admin' in data) &&
+        !('isAdmin' in data) &&
+        !('role' in data) &&
+        data.username is string && data.username.size() <= 64 &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        data.aetherCredits is int && data.aetherCredits >= 0 && data.aetherCredits <= 1000 &&
+        data.totalCreditsEarned is int && data.totalCreditsEarned == 0 &&
+        data.totalCreditsSpent is int && data.totalCreditsSpent == 0 &&
+        isValidUpgrades(data.upgrades) &&
+        isValidInitialSubscription(data.subscription) &&
+        isValidStats(data.stats) &&
+        isValidShipConfig(data.shipConfig) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.lastLogin is string && data.lastLogin.size() <= 64 &&
+        (data.lastSaved == null || (data.lastSaved is string && data.lastSaved.size() <= 64));
+    }
+
+    function isValidUserUpdate(data) {
+      return areImmutableFieldsUnchanged([
+          'subscription', 'aetherCredits', 'totalCreditsEarned',
+          'lastPurchaseAt', 'role', 'admin', 'isAdmin', 'createdAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'username', 'email', 'displayName',
+          'aetherCredits', 'totalCreditsEarned', 'totalCreditsSpent',
+          'upgrades', 'subscription', 'stats', 'shipConfig',
+          'createdAt', 'lastLogin', 'lastSaved',
+          'lastPurchaseAt', 'role', 'admin', 'isAdmin'
+        ]) &&
+        (!('username' in data) || (data.username is string && data.username.size() <= 64)) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+        (!('totalCreditsSpent' in data) || isNonNegNumber(data.totalCreditsSpent)) &&
+        (!('upgrades' in data) || isValidUpgrades(data.upgrades)) &&
+        (!('stats' in data) || isValidStats(data.stats)) &&
+        (!('shipConfig' in data) || isValidShipConfig(data.shipConfig)) &&
+        (!('lastLogin' in data) || (data.lastLogin is string && data.lastLogin.size() <= 64)) &&
+        (!('lastSaved' in data) || data.lastSaved == null || (data.lastSaved is string && data.lastSaved.size() <= 64));
+    }
+
+    function isValidUserSubcollectionDoc(data, uid) {
+      return data is map &&
+        data.keys().size() <= 50 &&
+        (!('uid' in data) || data.uid == uid) &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200));
+    }
+
+    function isValidSphinxSettingsDoc(data, uid) {
+      return data.keys().size() >= 1 &&
+        data.keys().size() <= 40 &&
+        (!('uid' in data) || (data.uid is string && data.uid == uid)) &&
+        !('role' in data) &&
+        !('admin' in data) &&
+        !('isAdmin' in data) &&
+        !('subscription' in data) &&
+        !('sphinxTier' in data) &&
+        (!('tier' in data) || data.tier == 'free') &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('theme' in data) || (data.theme is string && data.theme.size() <= 64)) &&
+        (!('basemap_mode' in data) || (data.basemap_mode is string && data.basemap_mode.size() <= 64)) &&
+        (!('satellite_provider' in data) || (data.satellite_provider is string && data.satellite_provider.size() <= 64)) &&
+        (!('default_timeframe' in data) || (data.default_timeframe is string && data.default_timeframe.size() <= 64)) &&
+        (!('clustering_enabled' in data) || data.clustering_enabled is bool) &&
+        (!('home_location' in data) || (data.home_location is map && data.home_location.keys().size() <= 10)) &&
+        (!('saved_locations' in data) || (data.saved_locations is list && data.saved_locations.size() <= 100)) &&
+        (!('custom_pins' in data) || (data.custom_pins is list && data.custom_pins.size() <= 200)) &&
+        (!('layers' in data) || (data.layers is map && data.layers.keys().size() <= 150)) &&
+        (!('cursor' in data) || (data.cursor is map && data.cursor.keys().size() <= 10)) &&
+        (!('preferences' in data) || (data.preferences is map && data.preferences.keys().size() <= 50)) &&
+        (!('settings' in data) || (data.settings is map && data.settings.keys().size() <= 50)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidCheckoutSession(data, uid) {
+      return data.keys().size() >= 1 &&
+        data.keys().size() <= 30 &&
+        (!('success_url' in data) || isValidUrl(data.success_url)) &&
+        (!('cancel_url' in data) || isValidUrl(data.cancel_url)) &&
+        (!('client_reference_id' in data) || data.client_reference_id == uid) &&
+        (!('mode' in data) || (data.mode in ['payment', 'subscription', 'setup']));
+    }
+
+    function isValidPublicGalleryItem(data) {
+      return data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.keys().size() <= 25 &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 200)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        (!('authorName' in data) || (data.authorName is string && data.authorName.size() <= 100)) &&
+        (!('url' in data) || isValidUrl(data.url)) &&
+        (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+        (!('tags' in data) || (data.tags is list && data.tags.size() <= 20));
+    }
+
+    function isValidPresenceSession(data) {
+      return data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.keys().size() <= 20 &&
+        (!('status' in data) || (data.status is string && data.status.size() <= 64)) &&
+        (!('room' in data) || (data.room is string && data.room.size() <= 128));
+    }
+
+    function isValidReferralCreate(data) {
+      return hasRequiredFields(['referrerUid', 'referredUid']) &&
+        data.keys().size() <= 15 &&
+        data.referrerUid is string && data.referrerUid.size() > 0 && data.referrerUid.size() <= 128 &&
+        data.referredUid is string && data.referredUid.size() > 0 && data.referredUid.size() <= 128 &&
+        data.referrerUid != data.referredUid &&
+        (data.referrerUid == request.auth.uid || data.referredUid == request.auth.uid) &&
+        (!('referrerId' in data) || (data.referrerId is string && data.referrerId == data.referrerUid)) &&
+        (!('status' in data) || data.status == 'pending') &&
+        !('approvedAt' in data);
+    }
+
+    function isValidReferralUpdate() {
+      let data = request.resource.data;
+      return areImmutableFieldsUnchanged(['referrerUid', 'referredUid', 'referrerId', 'approvedAt', 'createdAt']) &&
+        data.keys().size() <= 15 &&
+        data.referrerUid == resource.data.referrerUid &&
+        data.referredUid == resource.data.referredUid &&
+        (!('status' in data) || (data.status != 'approved' && (!('status' in resource.data) || data.status == resource.data.status)));
+    }
+
+    function isValidWaitlistEntry(data) {
+      return hasRequiredFields(['email', 'timestamp']) &&
+        hasOnlyAllowedFields(['email', 'timestamp']) &&
+        isValidEmail(data.email) &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().size() >= 1 &&
+        data.keys().size() <= 20 &&
+        hasOnlyAllowedFields([
+          'event', 'event_name', 'eventName', 'type', 'category',
+          'label', 'path', 'url', 'referrer', 'timestamp',
+          'uid', 'sessionId', 'properties', 'metadata', 'value'
+        ]) &&
+        (('event' in data) || ('event_name' in data) || ('eventName' in data) || ('type' in data)) &&
+        (!('event' in data) || (data.event is string && data.event.size() >= 1 && data.event.size() <= 100)) &&
+        (!('event_name' in data) || (data.event_name is string && data.event_name.size() >= 1 && data.event_name.size() <= 100)) &&
+        (!('eventName' in data) || (data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 100)) &&
+        (!('type' in data) || (data.type is string && data.type.size() >= 1 && data.type.size() <= 100)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 100)) &&
+        (!('label' in data) || (data.label is string && data.label.size() <= 200)) &&
+        (!('path' in data) || (data.path is string && data.path.size() <= 500)) &&
+        (!('url' in data) || (data.url is string && data.url.size() <= 2000)) &&
+        (!('referrer' in data) || (data.referrer is string && data.referrer.size() <= 2000)) &&
+        (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128)) &&
+        (!('timestamp' in data) || data.timestamp is timestamp || (data.timestamp is string && data.timestamp.size() <= 64)) &&
+        (!('uid' in data) || data.uid == null || (isAuthenticated() && data.uid == request.auth.uid)) &&
+        (!('value' in data) || data.value is number || (data.value is string && data.value.size() <= 256)) &&
+        (!('properties' in data) || (data.properties is map && data.properties.keys().size() <= 15)) &&
+        (!('metadata' in data) || (data.metadata is map && data.metadata.keys().size() <= 15));
+    }
+
+    function isValidFeedback(data) {
+      return hasRequiredFields(['experience', 'best_feature']) &&
+        hasOnlyAllowedFields([
+          'id', 'app', 'rating', 'liked', 'suggestions', 'nps_score',
+          'experience', 'best_feature', 'use_case', 'feelings',
+          'favorite_visuals', 'improvements', 'competitors_used',
+          'trigger_type', 'timestamp', 'createdAt', 'userId',
+          'userEmail', 'userAgent', 'screenSize'
+        ]) &&
+        data.experience is string && data.experience.size() >= 1 && data.experience.size() <= 64 &&
+        data.best_feature is string && data.best_feature.size() >= 1 && data.best_feature.size() <= 64 &&
+        (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+        (!('app' in data) || (data.app is string && data.app.size() <= 64)) &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
+        (!('liked' in data) || (data.liked is string && data.liked.size() <= 1000)) &&
+        (!('suggestions' in data) || (data.suggestions is string && data.suggestions.size() <= 5000)) &&
+        (!('nps_score' in data) || data.nps_score == null || (data.nps_score is number && data.nps_score >= 0 && data.nps_score <= 10)) &&
+        (!('use_case' in data) || (data.use_case is string && data.use_case.size() <= 128)) &&
+        (!('feelings' in data) || (data.feelings is list && data.feelings.size() <= 20)) &&
+        (!('favorite_visuals' in data) || (data.favorite_visuals is string && data.favorite_visuals.size() <= 500)) &&
+        (!('improvements' in data) || (data.improvements is string && data.improvements.size() <= 5000)) &&
+        (!('competitors_used' in data) || (data.competitors_used is string && data.competitors_used.size() <= 256)) &&
+        (!('trigger_type' in data) || (data.trigger_type is string && data.trigger_type.size() <= 64)) &&
+        (!('timestamp' in data) || data.timestamp is timestamp || (data.timestamp is string && data.timestamp.size() <= 64)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('userId' in data) || data.userId == 'anonymous' || (isAuthenticated() && data.userId == request.auth.uid)) &&
+        (!('userEmail' in data) || data.userEmail == null || (isValidEmail(data.userEmail) && isMatchingAuthEmail(data.userEmail))) &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 512)) &&
+        (!('screenSize' in data) || (data.screenSize is string && data.screenSize.size() <= 64));
+    }
+
+    function isValidInquiry(data) {
+      return hasRequiredFields(['name', 'email', 'organization']) &&
+        hasOnlyAllowedFields([
+          'name', 'email', 'organization', 'group_size', 'details',
+          'type', 'source', 'url', 'status', 'timestamp', 'createdAt', 'userAgent'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        isValidEmail(data.email) &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 200 &&
+        (!('group_size' in data) || (data.group_size is string && data.group_size.size() <= 64)) &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 5000)) &&
+        (!('type' in data) || (data.type is string && data.type.size() <= 64)) &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 64)) &&
+        (!('url' in data) || (data.url is string && data.url.size() <= 2048)) &&
+        (!('status' in data) || data.status == 'new') &&
+        (!('timestamp' in data) || data.timestamp is timestamp || (data.timestamp is string && data.timestamp.size() <= 64)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 512));
+    }
+
+    function isValidEmailSubscriber(data) {
+      return hasRequiredFields(['email']) &&
+        hasOnlyAllowedFields([
+          'email', 'passType', 'source', 'complianceVerifiedAt',
+          'createdAt', 'userAgent', 'url'
+        ]) &&
+        isValidEmail(data.email) &&
+        (!('passType' in data) || (data.passType is string && data.passType.size() <= 64)) &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 100)) &&
+        (!('complianceVerifiedAt' in data) || data.complianceVerifiedAt == null || (data.complianceVerifiedAt is string && data.complianceVerifiedAt.size() <= 64)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 512)) &&
+        (!('url' in data) || (data.url is string && data.url.size() <= 2048));
+    }
+
+    function isValidRegisteredEmail(data) {
+      return hasRequiredFields(['email']) &&
+        hasOnlyAllowedFields(['email', 'registeredAt']) &&
+        isValidEmail(data.email) &&
+        isMatchingAuthEmail(data.email) &&
+        (!('registeredAt' in data) || data.registeredAt is timestamp);
+    }
+
+    function isValidDiscountUsage(data) {
+      return hasRequiredFields(['code', 'tier']) &&
+        hasOnlyAllowedFields(['code', 'tier', 'uid', 'userId', 'userEmail', 'appliedAt']) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 64 &&
+        data.tier is string && data.tier.size() >= 1 && data.tier.size() <= 64 &&
+        (('uid' in data) || ('userId' in data)) &&
+        (!('uid' in data) || (data.uid is string && data.uid == request.auth.uid)) &&
+        (!('userId' in data) || (data.userId is string && data.userId == request.auth.uid)) &&
+        (!('userEmail' in data) || data.userEmail == null || (isValidEmail(data.userEmail) && isMatchingAuthEmail(data.userEmail))) &&
+        (!('appliedAt' in data) || data.appliedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
     // ICEBREAKER WAITLIST
     match /icebreaker_waitlist/{docId} {
-      // allow anyone to join, but only validate the basic structure
-      allow create: if true;
-      // ONLY admins can read/delete the waitlist (Row Level Security Check)
+      allow create: if isValidWaitlistEntry(request.resource.data);
       allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // SUBSCRIPTIONS (Admin SDK webhooks manage subscriptions)
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // ORDERS & CREDIT TRANSACTIONS (Server-managed ledgers)
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /credit_transactions/{txId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // DATA DELETION REQUESTS (Admin SDK only)
+    match /deletion_requests/{reqId} {
+      allow read, write: if false;
+    }
+
+    // SPHINX ALERT PROFILES (Admin SDK only — contains user emails, phone numbers, and notification API keys)
+    match /sphinx_alert_profiles/{profileId} {
+      allow read, write: if false;
     }
 
     // STRIPE EXTENSION RULES
     match /customers/{uid} {
-      allow read: if request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow write: if false;
 
       match /checkout_sessions/{id} {
-        allow read, write: if request.auth.uid == uid;
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidCheckoutSession(request.resource.data, uid);
       }
       match /subscriptions/{id} {
-        allow read: if request.auth.uid == uid;
+        allow read: if isOwner(uid);
+        allow write: if false;
       }
       match /payments/{id} {
-        allow read: if request.auth.uid == uid;
+        allow read: if isOwner(uid);
+        allow write: if false;
       }
     }
 
     match /products/{id} {
       allow read: if true;
-      match /prices/{id} {
+      allow write: if false;
+      match /prices/{priceId} {
         allow read: if true;
+        allow write: if false;
       }
-      match /tax_rates/{id} {
+      match /tax_rates/{taxRateId} {
         allow read: if true;
+        allow write: if false;
       }
     }
 
     // PUBLIC DATA
     match /stats/{docId} {
       allow read: if true;
+      allow write: if false;
     }
-    
+
     match /presets/{presetId} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAuthenticated() && request.auth.token.admin == true;
     }
 
     match /soundscapes/{id} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+      allow write: if isAuthenticated() && request.auth.token.admin == true;
     }
 
     match /public_gallery/{id} {
       allow read: if true;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidPublicGalleryItem(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        isValidPublicGalleryItem(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
-    // USER PRIVATE DATA (recursive covers mixes, audioLibrary, progress, journal, presets, analytics, settings)
+    // USER PRIVATE DATA (explicit owner-scoped subcollections with bounds)
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserCreate(request.resource.data);
+      allow update: if isOwner(uid) && isValidUserUpdate(request.resource.data);
+      allow delete: if false;
 
-      match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /mixes/{mixId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /audioLibrary/{audioId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /sphinx_settings/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) &&
+          docId.size() <= 128 &&
+          isValidSphinxSettingsDoc(request.resource.data, uid);
+      }
+
+      // MindWave subcollections
+      match /progress/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /journal/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /presets/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /analytics/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
+      }
+
+      match /settings/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserSubcollectionDoc(request.resource.data, uid);
       }
     }
 
     // APP INFRASTRUCTURE
     match /presence_sessions/{sessionId} {
-      // Allow read/write if the user's uid matches the document's uid
-      allow read, write: if request.auth.uid == resource.data.uid || request.auth.uid == request.resource.data.uid;
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidPresenceSession(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        isValidPresenceSession(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
     }
 
     match /referrals/{refId} {
-      allow create: if request.auth != null;
-      allow read, update: if request.auth.uid == resource.data.referrerUid || request.auth.uid == resource.data.referredUid;
+      allow read: if isAuthenticated() &&
+        (resource.data.referrerUid == request.auth.uid || resource.data.referredUid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidReferralCreate(request.resource.data);
+      allow update: if isAuthenticated() &&
+        (resource.data.referrerUid == request.auth.uid || resource.data.referredUid == request.auth.uid) &&
+        isValidReferralUpdate();
+      allow delete: if false;
     }
 
     match /analytics/{docId} {
-      // Allow appending analytics data but not reading or deleting
-      allow create: if true;
+      allow create: if isValidAnalyticsEvent(request.resource.data);
       allow read, update, delete: if false;
     }
 
     match /feedback/{docId} {
-      // Allow MindWave feedback submissions with required fields and optional bounded NPS score
-      allow create: if request.resource.data.keys().hasAll(['experience', 'best_feature'])
-        && (
-          !('nps_score' in request.resource.data)
-          || request.resource.data.nps_score == null
-          || (
-            request.resource.data.nps_score is number
-            && request.resource.data.nps_score >= 0
-            && request.resource.data.nps_score <= 10
-          )
-        );
+      // Allow MindWave feedback submissions with strict field, type, and size validation
+      allow create: if isValidFeedback(request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;
     }
 
     match /inquiries/{docId} {
-      allow create: if request.resource.data.keys().hasAll(['name', 'email', 'organization']);
+      allow create: if isValidInquiry(request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;
     }
 
     match /email_subscribers/{docId} {
-      allow get: if true;
-      allow create: if request.resource.data.email is string && request.resource.data.email.size() > 3;
-      allow list, delete: if isAdmin();
+      allow create: if isValidEmailSubscriber(request.resource.data);
+      allow read, delete: if isAdmin();
       allow update: if false;
     }
 
     match /registered_emails/{docId} {
-      allow get: if true;
-      allow create: if request.auth != null;
-      allow list, update, delete: if false;
+      allow create: if isAuthenticated() && isValidRegisteredEmail(request.resource.data);
+      allow read: if isAdmin();
+      allow update, delete: if false;
     }
 
     match /discount_usage/{docId} {
-      allow create: if request.auth != null;
-      allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidDiscountUsage(request.resource.data);
+      allow read: if isAdmin() || (
+        isAuthenticated() && (
+          ('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+          ('userId' in resource.data && resource.data.userId == request.auth.uid)
+        )
+      );
       allow update, delete: if false;
+    }
+
+    // DENY-ALL CATCH-ALL
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

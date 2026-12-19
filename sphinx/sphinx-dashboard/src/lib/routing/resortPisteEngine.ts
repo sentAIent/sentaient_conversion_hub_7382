@@ -137,9 +137,10 @@ export class ResortPisteEngine {
       let elements: any[] = [];
 
       for (const mirror of this.OVERPASS_MIRRORS) {
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 1500);
+          timeoutId = setTimeout(() => controller.abort(), 1500);
 
           const res = await fetch(mirror, {
             method: 'POST',
@@ -147,7 +148,6 @@ export class ResortPisteEngine {
             body: `data=${encodeURIComponent(query)}`,
             signal: controller.signal
           });
-          clearTimeout(timeoutId);
 
           if (res.ok) {
             const data = await res.json();
@@ -158,6 +158,8 @@ export class ResortPisteEngine {
           }
         } catch (e) {
           // Fall through to next mirror
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       }
 

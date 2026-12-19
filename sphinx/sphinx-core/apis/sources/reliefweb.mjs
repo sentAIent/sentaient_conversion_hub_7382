@@ -14,9 +14,10 @@ const HDX_BASE = 'https://data.humdata.org/api/3/action';
 // POST-based search for reports (ReliefWeb API v1 POST format)
 async function rwPost(endpoint, body) {
   const url = `${BASE}/${endpoint}?appname=${APPNAME}`;
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -26,7 +27,6 @@ async function rwPost(endpoint, body) {
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    clearTimeout(timer);
     if (!res.ok) {
       const errBody = await res.text().catch(() => '');
       throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -34,6 +34,8 @@ async function rwPost(endpoint, body) {
     return await res.json();
   } catch (e) {
     return { error: e.message, source: url };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

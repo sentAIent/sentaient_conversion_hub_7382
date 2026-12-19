@@ -47,33 +47,41 @@ export class StripeService {
      * @param {string} userId The Supabase user ID
      * @returns {Promise<string>} The checkout session URL
      */
-    async createAiCompanionCheckoutSession(userId) {
+    async createAiCompanionCheckoutSession(userId, origin = 'https://sentaient.com') {
         if (!this.stripe) {
-            console.warn('[StripeBilling] Stripe client not initialized. Mocking checkout URL.');
-            return 'https://mock.stripe.com/checkout/ai_companion';
+            throw new Error('Stripe secret key is not configured for AI Companion checkout.');
         }
 
-        try {
-            const session = await this.stripe.checkout.sessions.create({
-                payment_method_types: ['card'],
-                mode: 'subscription',
-                line_items: [{
-                    // You'll need to create this product/price in your Stripe Dashboard
-                    price: 'price_ai_companion_monthly', 
-                    quantity: 1,
-                }],
-                metadata: {
-                    userId: userId,
-                    planId: 'prod_ai_companion_monthly'
+        const priceId = typeof process !== 'undefined' ? process.env.STRIPE_AI_COMPANION_PRICE_ID : null;
+        const lineItem = priceId
+            ? { price: priceId, quantity: 1 }
+            : {
+                price_data: {
+                    currency: 'usd',
+                    unit_amount: 1999,
+                    product_data: {
+                        name: 'AI Desktop Companion Subscription',
+                        description: 'Proactive AI Companion with local Screenpipe & voice copilot.',
+                    },
+                    recurring: { interval: 'month' },
                 },
-                success_url: `${typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com'}/dashboard?ai_companion_success=true`,
-                cancel_url: `${typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com'}/store`,
-            });
-            return session.url;
-        } catch (err) {
-            console.error('[StripeBilling] Failed to create checkout session:', err.message);
-            throw err;
-        }
+                quantity: 1,
+            };
+
+        const session = await this.stripe.checkout.sessions.create({
+            payment_method_types: ['card'],
+            mode: 'subscription',
+            line_items: [lineItem],
+            ...(userId ? { client_reference_id: String(userId) } : {}),
+            metadata: {
+                userId: userId ? String(userId) : '',
+                productKey: 'aiCompanionMonthly',
+                planId: 'prod_ai_companion_monthly',
+            },
+            success_url: `${origin}/checkout-success?session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${origin}/pricing`,
+        });
+        return session.url;
     }
 }
 

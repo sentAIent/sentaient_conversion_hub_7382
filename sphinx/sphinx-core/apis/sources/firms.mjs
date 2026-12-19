@@ -39,13 +39,13 @@ async function fetchFires(opts = {}) {
       signal: controller.signal,
       headers: { 'User-Agent': 'Crucix/1.0' },
     });
-    clearTimeout(timer);
     if (!res.ok) return { error: `HTTP ${res.status}` };
     const text = await res.text();
     return parseCSV(text);
   } catch (e) {
-    clearTimeout(timer);
     return { error: e.message };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

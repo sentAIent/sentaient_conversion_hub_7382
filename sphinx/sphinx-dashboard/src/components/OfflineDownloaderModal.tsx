@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { getSphinxApiUrl } from '../lib/apiConfig';
+import { OfflineMapPackEngine } from '../lib/survival/offlineMapPackEngine';
 
 interface Props {
   isOpen: boolean;
@@ -17,10 +19,12 @@ export function OfflineDownloaderModal({ isOpen, onClose, bbox, clientId }: Prop
 
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    if (jobId && status?.status !== 'completed') {
+    if (jobId && jobId !== 'browser-local' && status?.status !== 'completed') {
       interval = setInterval(async () => {
         try {
-          const res = await fetch(`http://127.0.0.1:3117/api/cache/region/status/${jobId}`);
+          const statusUrl = getSphinxApiUrl(`/api/cache/region/status/${jobId}`);
+          if (!statusUrl) return;
+          const res = await fetch(statusUrl);
           if (res.ok) {
             const data = await res.json();
             setStatus(data);
@@ -49,7 +53,33 @@ export function OfflineDownloaderModal({ isOpen, onClose, bbox, clientId }: Prop
     }
 
     try {
-      const res = await fetch('http://127.0.0.1:3117/api/cache/region/enqueue', {
+      const enqueueUrl = getSphinxApiUrl('/api/cache/region/enqueue');
+      if (!enqueueUrl) {
+        const parsed = String(bbox || '').split(',').map(Number);
+        if (parsed.length !== 4 || parsed.some((n) => !Number.isFinite(n))) {
+          setError('Invalid bounding box. Zoom to a map area first.');
+          return;
+        }
+        setJobId('browser-local');
+        setStatus({ status: 'downloading', progress: 0, detail: 'Starting browser CacheStorage download...' });
+        const res = await OfflineMapPackEngine.cacheCustomBbox(
+          [parsed[0], parsed[1], parsed[2], parsed[3]],
+          maxZoom,
+          (pct, detail) => setStatus({ status: 'downloading', progress: pct, detail })
+        );
+        if (!res.ok) {
+          setJobId(null);
+          setError(res.error || 'Offline browser tile caching failed.');
+          return;
+        }
+        setStatus({
+          status: 'completed',
+          progress: 100,
+          detail: `Cached ${res.tileCount} tiles (${(res.actualBytes / (1024 * 1024)).toFixed(2)} MB)${res.weatherCached ? ' + 7d weather' : ''} in browser storage.`,
+        });
+        return;
+      }
+      const res = await fetch(enqueueUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

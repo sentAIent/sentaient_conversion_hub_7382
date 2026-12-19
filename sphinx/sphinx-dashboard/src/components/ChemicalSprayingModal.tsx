@@ -1,12 +1,13 @@
 "use client";
 import React, { useState, useMemo } from 'react';
-import { 
-  ChemicalSprayingEngine, 
-  ChemicalProfile, 
-  SprayIncident, 
-  EradicationEvaluation, 
-  KNOWN_CHEMICAL_PROFILES 
+import {
+  ChemicalSprayingEngine,
+  ChemicalProfile,
+  SprayIncident,
+  EradicationEvaluation,
+  KNOWN_CHEMICAL_PROFILES
 } from '../lib/intelligence/chemicalSprayingEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 import { 
   FlaskConical, 
   AlertTriangle, 
@@ -37,9 +38,17 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
   isOpen,
   onClose,
   selectedIncidentId,
-  currentCenterCoords = [-98.5795, 39.8283],
+  currentCenterCoords,
   onSelectIncident
 }) => {
+  const isValidCenter = (coords?: [number, number] | null): coords is [number, number] =>
+    Boolean(
+      coords &&
+        Number.isFinite(coords[0]) &&
+        Number.isFinite(coords[1]) &&
+        !isDefaultUnsetHomeLocation({ lat: coords[1], lon: coords[0] })
+    );
+
   const [activeTab, setActiveTab] = useState<'details' | 'list' | 'report'>('details');
   const [activeIncidentId, setActiveIncidentId] = useState<string>(
     selectedIncidentId || 'spray-ca-central-valley-01'
@@ -49,7 +58,10 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
   // Report Form State (NO SLIDERS - Pure steppers & preset chips)
   const [reportChemicalId, setReportChemicalId] = useState<string>('glyphosate');
   const [reportLocationName, setReportLocationName] = useState<string>('');
-  const [reportCoordinates, setReportCoordinates] = useState<[number, number]>(currentCenterCoords);
+  const [reportCoordinates, setReportCoordinates] = useState<[number, number] | null>(() =>
+    isValidCenter(currentCenterCoords) ? currentCenterCoords : null
+  );
+  const [reportError, setReportError] = useState<string | null>(null);
   const [reportRadiusMiles, setReportRadiusMiles] = useState<number>(5.0);
   const [reportDosage, setReportDosage] = useState<string>('32 oz / acre');
   const [reportTarget, setReportTarget] = useState<string>('Agricultural Desiccation');
@@ -67,6 +79,15 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
       setActiveTab('details');
     }
   }, [selectedIncidentId]);
+
+  React.useEffect(() => {
+    if (isValidCenter(currentCenterCoords)) {
+      setReportCoordinates(currentCenterCoords);
+      setReportError(null);
+    } else {
+      setReportCoordinates(null);
+    }
+  }, [currentCenterCoords?.[0], currentCenterCoords?.[1]]);
 
   const allIncidents = useMemo(() => {
     return ChemicalSprayingEngine.getAllIncidents();
@@ -99,6 +120,11 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
 
   const handleReportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!reportCoordinates) {
+      setReportError('Set your Home Location or pan the map to a real coordinate before logging a spray report.');
+      return;
+    }
+    setReportError(null);
     const newId = `user-spray-${Date.now()}`;
     const newIncident: SprayIncident = {
       id: newId,
@@ -614,8 +640,14 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
                     <input
                       type="text"
                       readOnly
-                      value={`${reportCoordinates[1].toFixed(4)}, ${reportCoordinates[0].toFixed(4)}`}
-                      className="w-full bg-black/60 border border-gray-800 rounded-lg p-2 text-xs text-emerald-400 font-mono"
+                      value={
+                        reportCoordinates
+                          ? `${reportCoordinates[1].toFixed(4)}, ${reportCoordinates[0].toFixed(4)}`
+                          : 'Unset — Set Home or Pan Map'
+                      }
+                      className={`w-full bg-black/60 border border-gray-800 rounded-lg p-2 text-xs font-mono ${
+                        reportCoordinates ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
                     />
                   </div>
                 </div>
@@ -726,10 +758,16 @@ export const ChemicalSprayingModal: React.FC<ChemicalSprayingModalProps> = ({
                 </div>
 
                 {/* Submit Action */}
+                {reportError && (
+                  <div className="p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/60 text-amber-200 text-xs">
+                    {reportError}
+                  </div>
+                )}
                 <button
                   type="submit"
                   data-testid="btn-submit-chemical-spray"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs tracking-wider uppercase transition-all shadow-[0_0_20px_rgba(16,185,129,0.4)]"
+                  disabled={!reportCoordinates}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs tracking-wider uppercase transition-all shadow-[0_0_20px_rgba(16,185,129,0.4)] disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Log Spray Incident & Start Eradication Countdown
                 </button>

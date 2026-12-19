@@ -905,7 +905,7 @@ export class CyberAttackSentinelStream {
   private maxActive: number = 45;
   private timer: ReturnType<typeof setInterval> | null = null;
   private listeners: Array<(attacks: LiveCyberAttack[]) => void> = [];
-  private pollingRateMs: number = 2000;
+  private pollingRateMs: number = 5000;
 
   constructor() {
     // Pre-populate with realistic baseline attacks
@@ -914,7 +914,7 @@ export class CyberAttackSentinelStream {
     }
   }
 
-  public start(rateMs: number = 2000) {
+  public start(rateMs: number = this.pollingRateMs) {
     this.pollingRateMs = rateMs;
     this.stop();
     this.timer = setInterval(() => {
@@ -951,12 +951,21 @@ export class CyberAttackSentinelStream {
   public subscribe(cb: (attacks: LiveCyberAttack[]) => void): () => void {
     this.listeners.push(cb);
     cb(this.getAttacks());
+    if (typeof window !== 'undefined' && !this.timer) {
+      this.start(this.pollingRateMs);
+    }
     return () => {
       this.listeners = this.listeners.filter(l => l !== cb);
+      if (this.listeners.length === 0) {
+        this.stop();
+      }
     };
   }
 
   private tick() {
+    if (this.listeners.length === 0) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
     // Generate 1-3 new attacks
     const count = Math.floor(Math.random() * 3) + 1;
     const newAttacks: LiveCyberAttack[] = [];
@@ -986,9 +995,6 @@ let singletonSentinel: CyberAttackSentinelStream | null = null;
 export function getCyberAttackSentinel(): CyberAttackSentinelStream {
   if (!singletonSentinel) {
     singletonSentinel = new CyberAttackSentinelStream();
-    if (typeof window !== 'undefined') {
-      singletonSentinel.start(2000);
-    }
   }
   return singletonSentinel;
 }

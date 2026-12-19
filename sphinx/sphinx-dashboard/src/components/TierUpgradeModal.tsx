@@ -1,7 +1,8 @@
 "use client";
 import React, { useState } from 'react';
-import { Shield, Zap, Crown, Check, X, Sparkles, Navigation, Flame, Eye, Lock, ArrowRight } from 'lucide-react';
-import { UserTier, TIER_CONFIG, UserSettings } from '../lib/useSettings';
+import Link from 'next/link';
+import { Shield, Zap, Crown, Check, X, Sparkles, ArrowRight } from 'lucide-react';
+import { UserTier, TIER_CONFIG } from '../lib/useSettings';
 import { PaymentCheckoutModal } from './PaymentCheckoutModal';
 
 interface TierUpgradeModalProps {
@@ -19,8 +20,8 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
   onSelectTier,
   featureTrigger
 }) => {
-  const [selectedPlan, setSelectedPlan] = useState<'pro' | 'sovereign'>('pro');
   const [checkoutTier, setCheckoutTier] = useState<'pro' | 'sovereign' | null>(null);
+  const [billingStatusMsg, setBillingStatusMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -63,9 +64,10 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
   const notice = getTriggerNotice();
 
-  const handleUpgradeSim = (tier: UserTier) => {
-    onSelectTier(tier);
-    onClose();
+  const handleDowngradeToFree = () => {
+    if (currentTier === 'free') return;
+    onSelectTier('free');
+    setBillingStatusMsg('Local session switched to Free Citizen. Manage recurring billing directly in Stripe Customer Portal.');
   };
 
   return (
@@ -114,52 +116,14 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
         {/* Scrollable Comparison Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
-          {/* Quick Simulator Switcher for Dev / Testing */}
-          <div className="p-3 bg-black/60 border border-cyan-900/50 rounded-xl flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Zap size={15} className="text-amber-400" />
-              <span className="text-xs font-bold text-gray-200">LIVE TIER SIMULATOR:</span>
-              <span className="text-[11px] text-gray-400 hidden sm:inline">Instantly test the free vs pro experience:</span>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                data-testid="sim-tier-free"
-                onClick={() => handleUpgradeSim('free')}
-                className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
-                  currentTier === 'free'
-                    ? 'bg-slate-800 text-white border-slate-500 shadow-[0_0_8px_white]'
-                    : 'bg-black text-gray-400 border-gray-800 hover:text-white'
-                }`}
-              >
-                Free
-              </button>
-              <button
-                type="button"
-                data-testid="sim-tier-pro"
-                onClick={() => handleUpgradeSim('pro')}
-                className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
-                  currentTier === 'pro'
-                    ? 'bg-cyan-950 text-cyan-300 border-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.6)]'
-                    : 'bg-black text-cyan-400 border-cyan-900 hover:border-cyan-600'
-                }`}
-              >
-                Pro Tactical
-              </button>
-              <button
-                type="button"
-                data-testid="sim-tier-sovereign"
-                onClick={() => handleUpgradeSim('sovereign')}
-                className={`px-2.5 py-1 rounded text-xs font-bold border transition-all ${
-                  currentTier === 'sovereign'
-                    ? 'bg-purple-950 text-purple-300 border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.6)]'
-                    : 'bg-black text-purple-400 border-purple-900 hover:border-purple-600'
-                }`}
-              >
-                Sovereign Sentinel
+          {billingStatusMsg && (
+            <div className="p-3 bg-cyan-950/50 border border-cyan-500/40 rounded-xl text-xs text-cyan-200 flex items-center justify-between gap-2">
+              <span>{billingStatusMsg}</span>
+              <button type="button" onClick={() => setBillingStatusMsg(null)} className="text-gray-400 hover:text-white">
+                <X size={14} />
               </button>
             </div>
-          </div>
+          )}
 
           {/* Pricing Tier Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -217,11 +181,11 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => handleUpgradeSim('free')}
+                onClick={handleDowngradeToFree}
                 disabled={currentTier === 'free'}
                 className="mt-5 w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition-all border border-slate-700"
               >
-                {currentTier === 'free' ? 'Active Plan' : 'Select Free'}
+                {currentTier === 'free' ? 'Active Plan' : 'Switch to Free'}
               </button>
             </div>
 
@@ -369,35 +333,35 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3 bg-black/90 border-t border-cyan-900/60 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-400 shrink-0">
-          <div className="flex items-center gap-4">
-            <span>🔒 Local Encrypted Vault</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span>🔒 Secured via Stripe</span>
             <button
               type="button"
               data-testid="btn-restore-purchases"
               onClick={async () => {
+                setBillingStatusMsg(null);
                 const { storeKitService } = await import('../lib/billing/storeKitService');
                 const res = await storeKitService.restorePurchases();
-                if (res.tierId && res.tierId !== 'tier_free') {
+                if (res.success && res.tierId && res.tierId !== 'tier_free') {
                   onSelectTier(res.tierId === 'tier_sovereign' ? 'sovereign' : 'pro');
+                  setBillingStatusMsg('Active subscription restored.');
+                } else {
+                  setBillingStatusMsg(res.error || 'No restorable purchases found.');
                 }
               }}
               className="text-cyan-400 hover:text-cyan-300 underline font-semibold transition"
             >
               Restore Purchases
             </button>
-            <button
-              type="button"
-              data-testid="btn-sign-in-apple"
-              onClick={() => {
-                alert('Sign in with Apple session authenticated via Secure Enclave.');
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-gray-100 text-black font-semibold rounded-md transition text-[11px]"
-            >
-              <svg className="w-3 h-3 fill-current" viewBox="0 0 170 170">
-                <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.69-7.85-11.96-14.42-6.52-10.12-11.45-21.72-14.78-34.8-3.34-13.08-5-25.07-5-35.97 0-14.35 3.7-26.15 11.1-35.4 7.4-9.25 16.7-13.98 27.9-14.2 4.12 0 9.06 1.15 14.83 3.45 5.76 2.3 9.4 3.51 10.92 3.63 1.95-.33 5.92-1.63 11.9-3.9 5.98-2.29 10.92-3.32 14.83-3.11 11.96.65 21.64 4.89 29.04 12.71-10.43 6.31-15.54 15.11-15.32 26.4.22 8.91 3.69 16.31 10.43 22.2 6.74 5.87 14.67 9.13 23.8 9.78-2.17 6.52-4.99 13.04-8.48 19.56zM119.22 31.84c0-7.39 2.61-14.24 7.82-20.55 5.22-6.3 11.74-10.33 19.56-12.08.65 1.74.98 3.59.98 5.54 0 7.4-2.72 14.45-8.15 21.19-5.43 6.74-12.17 10.65-20.21 11.74v-5.84z"/>
-              </svg>
-              <span>Sign in with Apple</span>
-            </button>
+            <Link href="/privacy" className="text-gray-400 hover:text-white underline">
+              Privacy
+            </Link>
+            <Link href="/terms" className="text-gray-400 hover:text-white underline">
+              Terms
+            </Link>
+            <Link href="/delete-account" className="text-gray-400 hover:text-white underline">
+              Delete Account
+            </Link>
           </div>
           <button 
             type="button" 

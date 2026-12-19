@@ -37,7 +37,7 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
 }) => {
   const [activeTab, setActiveTab] = useState<'live' | 'historical' | 'sectors' | 'actors'>('live');
   const [liveAttacks, setLiveAttacks] = useState<LiveCyberAttack[]>([]);
-  const [pollingRateMs, setPollingRateMs] = useState<number>(2000);
+  const [pollingRateMs, setPollingRateMs] = useState<number>(5000);
   const [severityFilter, setSeverityFilter] = useState<'all' | CyberAttackSeverity>('all');
   const [searchFilter, setSearchFilter] = useState<string>('');
 
@@ -159,12 +159,12 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-cyan-950 border border-cyan-500/60 text-cyan-400">
                   DEFCON 2
                 </span>
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-950 border border-red-500/60 text-red-400 animate-pulse">
-                  LIVE TELEMETRY
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-950 border border-amber-500/60 text-amber-300">
+                  SIMULATED LIVE ARCS • VERIFIED ARCHIVE
                 </span>
               </div>
               <p className="text-[11px] text-gray-400">
-                Real-time ballistic attack trajectory arcs & landmark historical cyber warfare archive
+                Simulated real-time attack arc visualizer (non-alerting) &amp; verified historical cyber warfare archive
               </p>
             </div>
           </div>

@@ -11,6 +11,7 @@ export interface MeshMessage {
 
 class OfflineMeshService {
   private channel: BroadcastChannel | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private nodeId: string = '';
   private onlinePeers: Set<string> = new Set();
   private listeners: Array<(msg: MeshMessage) => void> = [];
@@ -23,12 +24,28 @@ class OfflineMeshService {
         this.channel = new BroadcastChannel('sphinx_tactical_mesh_v1');
         this.channel.onmessage = (event) => this.handleMessage(event.data);
         
-        // Announce node presence & broadcast heartbeat
+        // Announce node presence & broadcast heartbeat (skip when tab hidden)
         this.broadcastHeartbeat();
-        setInterval(() => this.broadcastHeartbeat(), 8000);
+        this.heartbeatTimer = setInterval(() => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+          this.broadcastHeartbeat();
+        }, 8000);
       } catch (e) {
         console.warn('BroadcastChannel not supported in this environment');
       }
+    }
+  }
+
+  public dispose(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.channel) {
+      try {
+        this.channel.close();
+      } catch {}
+      this.channel = null;
     }
   }
 
@@ -104,4 +121,5 @@ class OfflineMeshService {
   }
 }
 
-export const offlineMesh = new OfflineMeshService();
+const meshGlobal = globalThis as typeof globalThis & { __sphinxOfflineMesh?: OfflineMeshService };
+export const offlineMesh = meshGlobal.__sphinxOfflineMesh ?? (meshGlobal.__sphinxOfflineMesh = new OfflineMeshService());
