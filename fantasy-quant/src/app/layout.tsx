@@ -43,6 +43,7 @@ import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import AnalyticsRouteTracker from "@/components/analytics/AnalyticsRouteTracker";
 import { ToastProvider } from "@/components/common/ToastProvider";
 import GlobalFooter from "@/components/navigation/GlobalFooter";
+import CategorizedMegaNavbar from "@/components/navigation/CategorizedMegaNavbar";
 
 const JarvisChat = dynamic(() => import("@/components/chat/JarvisChat"));
 const MayaQuantPopup = dynamic(() => import("@/components/maya/MayaQuantPopup"));
@@ -118,6 +119,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_SCHEMA) }}
         />
+        <script src="https://sentaient.com/maya-concierge.js" data-maya-app="fantasy" async />
       </head>
       <body className="min-h-full flex flex-col">
         <a
@@ -133,6 +135,7 @@ export default function RootLayout({
                 <BetSlipProvider>
                   <AnalyticsRouteTracker />
                   <UniversalMobileBridge />
+                  <CategorizedMegaNavbar />
                   <div id="main-content" role="main" className="flex-1 flex flex-col">
                     {children}
                   </div>

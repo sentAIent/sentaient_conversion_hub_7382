@@ -79,6 +79,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <script src="https://sentaient.com/maya-concierge.js" data-maya-app="liquid" async />
       </head>
       <body className="min-h-full flex bg-gray-50">
         <a

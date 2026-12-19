@@ -127,6 +127,39 @@ class TacticalSentinelEngine {
     }
   }
 
+  private normalizeSpeechPhrase(phrase: string): string {
+    return String(phrase || '')
+      .replace(/\bSPHINX\b/g, 'Sphinx')
+      .replace(/\bOSINT\b/gi, 'oh-sint')
+      .replace(/\bSIGINT\b/gi, 'sig-int')
+      .replace(/\bFIRMS\b/g, 'firms')
+      .replace(/\bALPR\b/g, 'A L P R')
+      .replace(/\bADS-B\b/gi, 'A D S B')
+      .trim();
+  }
+
+  private pickNaturalVoice(): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    if (!voices.length) return null;
+    const roboticNoveltyRx =
+      /\b(fred|ralph|albert|trinoids|zarvox|whisper|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|pipe\s*organ|superstar|bad news|bahh|wobble|reed|rocko|sandy|shelley|flo|eddy|grandma|grandpa|junior|kathy|princess|espeak|eloquence|compact)\b/i;
+    const english = voices.filter((v) => /^en/i.test(v.lang || ''));
+    const pool = (english.length ? english : voices).filter((v) => !roboticNoveltyRx.test(v.name || ''));
+    const candidates = pool.length ? pool : english.length ? english : voices;
+    return [...candidates].sort((a, b) => {
+      const score = (name: string) => {
+        const nm = String(name || '').toLowerCase();
+        if (/online\s*\(natural\)|natural|neural/i.test(nm)) return 100;
+        if (/premium|enhanced|siri/i.test(nm)) return 85;
+        if (/google/i.test(nm)) return 75;
+        if (/\b(samantha|daniel|ava|allison|aria|guy|jenny)\b/i.test(nm)) return 65;
+        return 10;
+      };
+      return score(b.name) - score(a.name);
+    })[0] || null;
+  }
+
   /**
    * Tactical Voice Advisory using Speech Synthesis
    */
@@ -134,9 +167,14 @@ class TacticalSentinelEngine {
     if (this.isMuted || !this.speechAvailable || typeof window === 'undefined') return;
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(phrase);
-      utterance.rate = 1.05;
-      utterance.pitch = 0.95;
+      const utterance = new SpeechSynthesisUtterance(this.normalizeSpeechPhrase(phrase));
+      const voice = this.pickNaturalVoice();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang || 'en-US';
+      }
+      utterance.rate = 1.02;
+      utterance.pitch = 0.98;
       utterance.volume = 0.85;
       window.speechSynthesis.speak(utterance);
     } catch (e) {}

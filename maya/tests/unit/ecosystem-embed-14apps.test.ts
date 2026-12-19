@@ -244,12 +244,44 @@ describe('14-App Embedded Maya Platform, First-Party Trust Tier & Cloud Sync', (
       ['../pyramid/index.html', 'data-maya-app="pyramid"'],
       ['../sphinx/sphinx-dashboard/src/app/layout.tsx', 'data-maya-app="sphinx"'],
       ['../dist/sphinx/index.html', 'data-maya-app="sphinx"'],
+      ['../dist/contango/index.html', 'data-maya-app="contango"'],
+      ['../dist/legaleagle/index.html', 'data-maya-app="legal"'],
+      ['../dist/lightspeed/index.html', 'data-maya-app="lightspeed"'],
+      ['../lim_clone/frontend/index.html', 'data-maya-app="contango"'],
+      ['../snowboarders-paradise/index.html', 'data-maya-app="elevate"'],
+      ['../autopilot/app/layout.tsx', 'data-maya-app="autopilot"'],
+      ['../finance_app/src/app/layout.tsx', 'data-maya-app="liquid"'],
+      ['../fantasy-quant/src/app/layout.tsx', 'data-maya-app="fantasy"'],
+      ['../icebreaker/admin-dashboard/index.html', 'data-maya-app="icebreaker"'],
     ];
 
     for (const [relPath, attr] of htmlExpectations) {
       const content = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
       expect(content, `Missing Maya concierge script in ${relPath}`).toContain('/maya-concierge.js');
       expect(content, `Missing ${attr} in ${relPath}`).toContain(attr);
+    }
+
+    const headerFiles = [
+      '../lightspeed/public/_headers',
+      '../lightspeed/netlify.toml',
+      '../pyramid/public/_headers',
+      '../pyramid/dist/_headers',
+      '../legaleagle/public/_headers',
+      '../legaleagle/netlify.toml',
+      '../fantasy-quant/public/_headers',
+      '../fantasy-quant-mobile/public/_headers',
+      '../finance_app/public/_headers',
+      '../lim_clone/public/_headers',
+      '../lim_clone/frontend/public/_headers',
+      '../lim_clone/frontend/dist/_headers',
+      '../icebreaker/mobile/public/_headers',
+      '../icebreaker/b2b-portal/public/_headers',
+      '../icebreaker/b2b-portal/netlify.toml',
+    ];
+    for (const relPath of headerFiles) {
+      const content = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      expect(content, `${relPath} must not set X-Frame-Options DENY`).not.toMatch(/X-Frame-Options\s*[:=]\s*["']?DENY/i);
+      expect(content, `${relPath} must allow sentaient.com script/frame`).toContain('https://sentaient.com');
     }
 
     const mindwaveHtml = fs.readFileSync(path.resolve(process.cwd(), '../mindwave.html'), 'utf8');

@@ -25,114 +25,149 @@ function loadLocalEnvKeys() {
   }
 }
 
+function createLocalFunctionsMiddleware() {
+  loadLocalEnvKeys();
+  if (!process.env.GEMINI_API_KEY && process.env.VITE_GEMINI_API_KEY) {
+    process.env.GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY;
+  }
+  if (!process.env.OPENAI_API_KEY && process.env.VITE_OPENAI_API_KEY) {
+    process.env.OPENAI_API_KEY = process.env.VITE_OPENAI_API_KEY;
+  }
+  const fnMap = {
+    '/api/maya-agent': path.resolve(__dirname, 'netlify/functions/maya-agent.js'),
+    '/api/maya-speech': path.resolve(__dirname, 'netlify/functions/maya-speech.js'),
+    '/api/maya-transcribe': path.resolve(__dirname, 'netlify/functions/maya-transcribe.js'),
+    '/api/maya-app-config': path.resolve(__dirname, 'netlify/functions/maya-app-config.js'),
+    '/api/maya-cloud-sync': path.resolve(__dirname, 'netlify/functions/maya-cloud-sync.js'),
+    '/api/social-publish': path.resolve(__dirname, 'netlify/functions/social-publish.js'),
+    '/api/autopilot-dispatch': path.resolve(__dirname, 'netlify/functions/autopilot-dispatch.js'),
+    '/api/admin/integrations': path.resolve(__dirname, 'netlify/functions/admin-integrations.js'),
+    '/api/enterprise/live-avatar/session': path.resolve(__dirname, 'netlify/functions/live-avatar-session.js'),
+    '/api/feedback-reward': path.resolve(__dirname, 'netlify/functions/feedback-reward.js'),
+    '/api/contact-inquiry': path.resolve(__dirname, 'netlify/functions/contact-inquiry.js'),
+    '/api/passport': path.resolve(__dirname, 'netlify/functions/passport-api.js'),
+    '/api/ecosystem-sandbox': path.resolve(__dirname, 'netlify/functions/ecosystem-sandbox.js'),
+    '/api/ecosystem/orchestrate': path.resolve(__dirname, 'netlify/functions/ecosystem-orchestrate.js'),
+    '/api/ecosystem-orchestrate': path.resolve(__dirname, 'netlify/functions/ecosystem-orchestrate.js'),
+    '/api/assessment-lead': path.resolve(__dirname, 'netlify/functions/assessment-lead.js'),
+    '/api/analytics': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
+    '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
+    '/api/stripe-checkout': path.resolve(__dirname, 'netlify/functions/stripe-checkout.js'),
+    '/api/delete-account': path.resolve(__dirname, 'netlify/functions/delete-account.js'),
+  };
+  return (req, res, next) => {
+    const rawUrl = req.url || '';
+    const parsedUrl = new URL(rawUrl, 'http://localhost');
+    const urlPath = parsedUrl.pathname;
+    if (urlPath === '/api/telemetry/crash') {
+      res.statusCode = 204;
+      return res.end();
+    }
+    if (urlPath === '/api/telemetry') {
+      const telemPath = path.resolve(__dirname, 'public/pyramid_telemetry.json');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      if (fs.existsSync(telemPath)) {
+        return fs.createReadStream(telemPath).pipe(res);
+      }
+      return res.end(JSON.stringify({ total_treasury_balance_dollars: 14890.5, pillars: [] }));
+    }
+    let fnPath = fnMap[urlPath];
+    if (!fnPath && urlPath.startsWith('/api/ecosystem/')) {
+      fnPath = fnMap['/api/ecosystem-sandbox'];
+    }
+    if (!fnPath || !fs.existsSync(fnPath)) return next();
+
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      try {
+        delete require.cache[fnPath];
+        const mod = require(fnPath);
+        const queryStringParameters = Object.fromEntries(parsedUrl.searchParams.entries());
+        const result = await mod.handler({
+          httpMethod: req.method,
+          headers: req.headers,
+          queryStringParameters,
+          body: Buffer.concat(chunks).toString('utf8'),
+        });
+        res.statusCode = result.statusCode || 200;
+        if (result.headers) {
+          for (const [k, v] of Object.entries(result.headers)) {
+            res.setHeader(k, v);
+          }
+        }
+        res.end(result.body || '');
+      } catch (err) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: false, error: err?.message || 'Local function error' }));
+      }
+    });
+  };
+}
+
+function createStaticSubappsMiddleware(isPreview) {
+  const roots = isPreview ? ['dist', 'public'] : ['public', 'dist'];
+  return (req, res, next) => {
+    const rawUrl = req.url || '';
+    const qIndex = rawUrl.indexOf('?');
+    const urlPath = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
+    const query = qIndex === -1 ? '' : rawUrl.slice(qIndex);
+    if (urlPath === '/mindwave/') {
+      res.statusCode = 301;
+      res.setHeader('Location', `/mindwave${query}`);
+      return res.end();
+    }
+    if (urlPath === '/mindwave') {
+      req.url = `/mindwave.html${query}`;
+      return next();
+    }
+    if (urlPath.startsWith('/avatars/') || urlPath.startsWith('/maya/')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    }
+    if (isPreview && (urlPath === '/embed/maya' || urlPath === '/embed/maya/')) {
+      const embedFile = path.resolve(__dirname, 'dist/embed/maya/index.html');
+      if (fs.existsSync(embedFile)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return fs.createReadStream(embedFile).pipe(res);
+      }
+    }
+    const subapps = ['maya', 'sphinx', 'legaleagle', 'contango', 'lightspeed', 'liquid', 'icebreaker', 'icebusiness', 'iceadmin', 'interstellar-game'];
+    for (const app of subapps) {
+      if (urlPath === `/${app}` || urlPath === `/${app}/`) {
+        for (const baseDir of roots) {
+          const filePath = path.resolve(__dirname, `${baseDir}/${app}/index.html`);
+          if (fs.existsSync(filePath)) {
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            return fs.createReadStream(filePath).pipe(res);
+          }
+        }
+      }
+    }
+    next();
+  };
+}
+
 export default defineConfig({
   plugins: [
     {
       name: 'serve-local-maya-functions',
       configureServer(server) {
-        loadLocalEnvKeys();
-        if (!process.env.GEMINI_API_KEY && process.env.VITE_GEMINI_API_KEY) {
-          process.env.GEMINI_API_KEY = process.env.VITE_GEMINI_API_KEY;
-        }
-        if (!process.env.OPENAI_API_KEY && process.env.VITE_OPENAI_API_KEY) {
-          process.env.OPENAI_API_KEY = process.env.VITE_OPENAI_API_KEY;
-        }
-        const fnMap = {
-          '/api/maya-agent': path.resolve(__dirname, 'netlify/functions/maya-agent.js'),
-          '/api/maya-speech': path.resolve(__dirname, 'netlify/functions/maya-speech.js'),
-          '/api/maya-transcribe': path.resolve(__dirname, 'netlify/functions/maya-transcribe.js'),
-          '/api/feedback-reward': path.resolve(__dirname, 'netlify/functions/feedback-reward.js'),
-          '/api/contact-inquiry': path.resolve(__dirname, 'netlify/functions/contact-inquiry.js'),
-          '/api/passport': path.resolve(__dirname, 'netlify/functions/passport-api.js'),
-          '/api/ecosystem-sandbox': path.resolve(__dirname, 'netlify/functions/ecosystem-sandbox.js'),
-          '/api/ecosystem-orchestrate': path.resolve(__dirname, 'netlify/functions/ecosystem-orchestrate.js'),
-          '/api/assessment-lead': path.resolve(__dirname, 'netlify/functions/assessment-lead.js'),
-          '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
-          '/api/stripe-checkout': path.resolve(__dirname, 'netlify/functions/stripe-checkout.js'),
-          '/api/delete-account': path.resolve(__dirname, 'netlify/functions/delete-account.js'),
-        };
-        server.middlewares.use((req, res, next) => {
-          const rawUrl = req.url || '';
-          const parsedUrl = new URL(rawUrl, 'http://localhost');
-          const urlPath = parsedUrl.pathname;
-          if (urlPath === '/api/telemetry/crash') {
-            res.statusCode = 204;
-            return res.end();
-          }
-          if (urlPath === '/api/telemetry') {
-            const telemPath = path.resolve(__dirname, 'public/pyramid_telemetry.json');
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'application/json');
-            if (fs.existsSync(telemPath)) {
-              return fs.createReadStream(telemPath).pipe(res);
-            }
-            return res.end(JSON.stringify({ total_treasury_balance_dollars: 14890.5, pillars: [] }));
-          }
-          const fnPath = fnMap[urlPath];
-          if (!fnPath || !fs.existsSync(fnPath)) return next();
-
-          const chunks = [];
-          req.on('data', (c) => chunks.push(c));
-          req.on('end', async () => {
-            try {
-              delete require.cache[fnPath];
-              const mod = require(fnPath);
-              const queryStringParameters = Object.fromEntries(parsedUrl.searchParams.entries());
-              const result = await mod.handler({
-                httpMethod: req.method,
-                headers: req.headers,
-                queryStringParameters,
-                body: Buffer.concat(chunks).toString('utf8'),
-              });
-              res.statusCode = result.statusCode || 200;
-              if (result.headers) {
-                for (const [k, v] of Object.entries(result.headers)) {
-                  res.setHeader(k, v);
-                }
-              }
-              res.end(result.body || '');
-            } catch (err) {
-              res.statusCode = 500;
-              res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ ok: false, error: err?.message || 'Local function error' }));
-            }
-          });
-        });
+        server.middlewares.use(createLocalFunctionsMiddleware());
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(createLocalFunctionsMiddleware());
       },
     },
     {
       name: 'serve-static-subapps',
       configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          const rawUrl = req.url || '';
-          const qIndex = rawUrl.indexOf('?');
-          const urlPath = qIndex === -1 ? rawUrl : rawUrl.slice(0, qIndex);
-          const query = qIndex === -1 ? '' : rawUrl.slice(qIndex);
-          if (urlPath === '/mindwave/') {
-            res.statusCode = 301;
-            res.setHeader('Location', `/mindwave${query}`);
-            return res.end();
-          }
-          if (urlPath === '/mindwave') {
-            req.url = `/mindwave.html${query}`;
-            return next();
-          }
-          if (urlPath.startsWith('/avatars/') || urlPath.startsWith('/maya/')) {
-            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-          }
-          const subapps = ['maya', 'sphinx', 'legaleagle', 'contango', 'lightspeed', 'icebreaker', 'icebusiness', 'iceadmin'];
-          for (const app of subapps) {
-            if (urlPath === `/${app}` || urlPath === `/${app}/`) {
-              const filePath = path.resolve(__dirname, `public/${app}/index.html`);
-              if (fs.existsSync(filePath)) {
-                res.setHeader('Content-Type', 'text/html; charset=utf-8');
-                return fs.createReadStream(filePath).pipe(res);
-              }
-            }
-          }
-          next();
-        });
-      }
+        server.middlewares.use(createStaticSubappsMiddleware(false));
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(createStaticSubappsMiddleware(true));
+      },
     },
     react(),
     // sri(), // Temporarily disabled: crashes behind network proxies when fetching external CDN hashes

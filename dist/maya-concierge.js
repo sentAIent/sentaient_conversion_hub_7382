@@ -30,6 +30,7 @@
     rawAttr = rawAttr.slice(0, 32768);
   }
   var appAttr = (scriptEl && scriptEl.getAttribute('data-maya-app')) || '';
+  var bottomAttr = (scriptEl && scriptEl.getAttribute('data-maya-bottom-offset')) || '';
 
   var parsedConfig = {};
   if (rawAttr) {
@@ -71,7 +72,19 @@
     ? String(parsedConfig.color || parsedConfig.brandPrimaryColor)
     : '#6366f1';
   var position = parsedConfig.position === 'bottom-left' ? 'bottom-left' : 'bottom-right';
-  var bottomOffset = Math.max(12, Math.min(200, Number(parsedConfig.bottomOffset) || 20));
+  var normalizedAppId = String(appId || '').toLowerCase();
+  var isNarrowViewport = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 768;
+  var defaultAppBottom =
+    normalizedAppId === 'sphinx'
+      ? 62
+      : normalizedAppId === 'fantasy' && isNarrowViewport
+        ? 68
+        : 20;
+  var explicitBottom = Number(bottomAttr || parsedConfig.bottomOffset);
+  var bottomOffset = Math.max(
+    12,
+    Math.min(200, Number.isFinite(explicitBottom) && explicitBottom > 0 ? explicitBottom : defaultAppBottom)
+  );
   var siteName = cleanText(parsedConfig.siteName || (appId ? 'Maya • ' + appId : ''), 80, 'AI Concierge');
   var delaySec = Math.max(0, Math.min(60, Number(parsedConfig.delay || parsedConfig.proactiveGreetingDelaySeconds || 4) || 4));
   var greetingText = cleanText(
@@ -119,7 +132,7 @@
   var container = document.createElement('div');
   container.id = 'sentaient-maya-embed-root';
   container.style.position = 'fixed';
-  container.style.bottom = bottomOffset + 'px';
+  container.style.bottom = 'calc(' + bottomOffset + 'px + env(safe-area-inset-bottom, 0px))';
   container.style[position === 'bottom-left' ? 'left' : 'right'] = '20px';
   container.style.display = 'flex';
   container.style.flexDirection = 'column';

@@ -53,6 +53,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD_SCHEMA) }}
         />
+        <script src="https://sentaient.com/maya-concierge.js" data-maya-app="autopilot" async />
       </head>
       <body className="flex h-screen overflow-hidden bg-[#202733]">
         <AuthProvider>

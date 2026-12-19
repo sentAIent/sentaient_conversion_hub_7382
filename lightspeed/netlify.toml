@@ -2,13 +2,13 @@
   for = "/*"
   [headers.values]
     # Restrict where resources can be loaded from to prevent XSS attacks.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.anthropic.com; img-src 'self' data: https:; font-src 'self' data: https:;"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com https://sentaient.com https://www.sentaient.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://sentaient.com https://www.sentaient.com https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.anthropic.com; img-src 'self' data: https:; font-src 'self' data: https:; frame-src 'self' https://sentaient.com https://www.sentaient.com; frame-ancestors 'self';"
     
     # Enforce HTTPS on all connections to the site for the next year (including subdomains)
     Strict-Transport-Security = "max-age=31536000; includeSubDomains; preload"
     
     # Prevent clickjacking by not allowing the site to be embedded in an iframe on external domains
-    X-Frame-Options = "DENY"
+    X-Frame-Options = "SAMEORIGIN"
     
     # Prevent browsers from MIME-sniffing a response away from the declared content-type
     X-Content-Type-Options = "nosniff"
