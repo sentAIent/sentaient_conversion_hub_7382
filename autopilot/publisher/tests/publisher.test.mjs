@@ -1077,8 +1077,9 @@ test('detectDirectPublishers reports ready vs missing platforms accurately', () 
 test('publishCampaign routes ready platforms to direct APIs with zero Upload-Post calls and extracts live URLs', async () => {
   const originalFetch = globalThis.fetch;
   const calledUrls = [];
+  let fbFeedAccessToken = null;
 
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
     const urlStr = String(url);
     calledUrls.push(urlStr);
 
@@ -1088,7 +1089,14 @@ test('publishCampaign routes ready platforms to direct APIs with zero Upload-Pos
         headers: { 'x-restli-id': 'urn:li:share:999888777' },
       });
     }
+    if (urlStr.includes('graph.facebook.com/v21.0/215095011697482?fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'derived_page_token_123', id: '215095011697482' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     if (urlStr.includes('graph.facebook.com/v21.0/215095011697482/feed')) {
+      fbFeedAccessToken = init?.body?.get?.('access_token') || null;
       return new Response(JSON.stringify({ id: '215095011697482_555666777' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -1135,6 +1143,7 @@ test('publishCampaign routes ready platforms to direct APIs with zero Upload-Pos
     assert.ok(liveUrls[0].url.includes('urn%3Ali%3Ashare%3A999888777'));
     assert.equal(liveUrls[1].platform, 'facebook');
     assert.ok(liveUrls[1].url.includes('215095011697482_555666777'));
+    assert.equal(fbFeedAccessToken, 'derived_page_token_123');
   } finally {
     globalThis.fetch = originalFetch;
   }

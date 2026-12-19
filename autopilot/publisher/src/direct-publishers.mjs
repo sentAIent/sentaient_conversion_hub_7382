@@ -328,6 +328,23 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
   }
 }
 
+async function resolveFacebookPageAccessToken(token, pageId) {
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}?fields=access_token&access_token=${encodeURIComponent(token)}`
+    );
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (typeof data?.access_token === 'string' && data.access_token.trim()) {
+        return data.access_token.trim();
+      }
+    }
+  } catch {
+    // Fall back to the provided token if it is already a direct Page Access Token
+  }
+  return token;
+}
+
 export async function publishDirectFacebook({ brand, copy, media, env = process.env } = {}) {
   const token = getMetaToken(env);
   const pageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
@@ -336,6 +353,7 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
   }
 
   try {
+    const pageToken = await resolveFacebookPageAccessToken(token, pageId);
     const caption = String(copy?.shortPost || copy?.videoCaption || '').trim();
     const hasCard = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
     const hasVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
@@ -345,20 +363,20 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
     if (hasVideo && !hasCard) {
       endpointType = 'videos';
       const fd = new FormData();
-      fd.append('access_token', token);
+      fd.append('access_token', pageToken);
       fd.append('description', caption);
       fd.append('source', new Blob([fs.readFileSync(media.videoPath)], { type: getMimeType(media.videoPath) }), path.basename(media.videoPath));
       res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/videos`, { method: 'POST', body: fd });
     } else if (hasCard) {
       endpointType = 'photos';
       const fd = new FormData();
-      fd.append('access_token', token);
+      fd.append('access_token', pageToken);
       fd.append('caption', caption);
       fd.append('source', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
       res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, { method: 'POST', body: fd });
     } else {
       const fd = new FormData();
-      fd.append('access_token', token);
+      fd.append('access_token', pageToken);
       fd.append('message', caption);
       if (copy?.primaryWebUrl) fd.append('link', copy.primaryWebUrl);
       res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/feed`, { method: 'POST', body: fd });
