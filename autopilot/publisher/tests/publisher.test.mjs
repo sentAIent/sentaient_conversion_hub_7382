@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { REPO_ROOT } from '../src/env.mjs';
+import { REPO_ROOT, resolveSupabaseApiKey } from '../src/env.mjs';
 import { buildTrackingUrl, buildMayaHandoffUrl, buildWebAppHandoffUrl } from '../src/utm.mjs';
 import { loadBrandCatalog, buildWeightedCycle, selectBrandAndAngle } from '../src/rotation.mjs';
 import { enforceCopyConstraints, buildFallbackCampaign } from '../src/generator.mjs';
@@ -1147,4 +1147,44 @@ test('publishCampaign routes ready platforms to direct APIs with zero Upload-Pos
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('resolveSupabaseApiKey prioritizes new sb_secret_ and sb_publishable_ keys over legacy JWT keys', () => {
+  assert.equal(resolveSupabaseApiKey({}), null);
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_SECRET_KEY: 'sb_secret_new_key',
+      SUPABASE_SERVICE_ROLE_KEY: 'legacy_service_role_jwt',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_secret_new_key'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_SERVICE_ROLE_KEY: 'legacy_service_role_jwt',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+    }),
+    'legacy_service_role_jwt'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_publishable_new_key'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_generic',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_publishable_generic'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'legacy_anon_jwt'
+  );
 });

@@ -170,13 +170,19 @@ export async function uploadMediaToPublicUrl({ filePath, runId = `ap_${Date.now(
   }
 
   const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY || env.AUTOPILOT_LIBRARY_SUPABASE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    env.SUPABASE_PUBLISHABLE_KEY ||
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!isValidSecret(supabaseKey) || !supabaseUrl || supabaseUrl.includes('dummy.supabase.co')) {
     return {
       ok: false,
       url: null,
       provider: 'no_storage_configured',
-      error: 'Instagram Graph API requires a public HTTPS media URL. Configure SUPABASE_SERVICE_ROLE_KEY or AUTOPILOT_PUBLIC_MEDIA_BASE_URL.',
+      error: 'Instagram Graph API requires a public HTTPS media URL. Configure SUPABASE_SECRET_KEY (sb_secret_...) or AUTOPILOT_PUBLIC_MEDIA_BASE_URL.',
     };
   }
 
