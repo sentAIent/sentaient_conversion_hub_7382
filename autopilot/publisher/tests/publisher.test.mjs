@@ -71,6 +71,11 @@ import {
   evaluateContentRules,
   formatRulesForPrompt,
 } from '../src/rules-engine.mjs';
+import {
+  isValidSecret,
+  detectDirectPublishers,
+  extractLiveUrlsFromResults,
+} from '../src/direct-publishers.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -1015,5 +1020,122 @@ test('universal translator detects modalities, converts SRT/VTT subtitles, and g
     assert.ok(fs.existsSync(res.manifestPath));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('isValidSecret rejects placeholders and short strings while accepting real tokens', () => {
+  assert.equal(isValidSecret(''), false);
+  assert.equal(isValidSecret('short'), false);
+  assert.equal(isValidSecret('your_meta_token'), false);
+  assert.equal(isValidSecret('placeholder_123456'), false);
+  assert.equal(isValidSecret('dummy_key_999999'), false);
+  assert.equal(isValidSecret('test_token_12345'), false);
+  assert.equal(isValidSecret('REAL_OAUTH_TOKEN_XYZ_987654321'), true);
+});
+
+test('detectDirectPublishers reports ready vs missing platforms accurately', () => {
+  const emptyStatus = detectDirectPublishers({});
+  assert.equal(emptyStatus.readyPlatforms.length, 0);
+  assert.equal(emptyStatus.statuses.linkedin.ready, false);
+  assert.equal(emptyStatus.statuses.facebook.ready, false);
+  assert.equal(emptyStatus.statuses.instagram.ready, false);
+  assert.equal(emptyStatus.statuses.bluesky.ready, false);
+  assert.equal(emptyStatus.statuses.youtube.ready, false);
+  assert.equal(emptyStatus.statuses.x.ready, false);
+  assert.equal(emptyStatus.statuses.telegram.ready, false);
+
+  const partialStatus = detectDirectPublishers({
+    LINKEDIN_ACCESS_TOKEN: 'li_real_token_123456',
+    META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+    FACEBOOK_PAGE_ID: '215095011697482',
+    INSTAGRAM_ACCOUNT_ID: '178414000000000',
+    BLUESKY_HANDLE: 'sentaient.bsky.social',
+    BLUESKY_APP_PASSWORD: 'bsky-app-pass-987654321',
+    YOUTUBE_CLIENT_ID: 'yt_client_id_real',
+    YOUTUBE_CLIENT_SECRET: 'yt_client_secret_real',
+    YOUTUBE_REFRESH_TOKEN: 'yt_refresh_token_real',
+    X_ACCESS_TOKEN: 'x_real_access_token_123',
+    TELEGRAM_BOT_TOKEN: '123456:REAL_BOT_TOKEN',
+    TELEGRAM_CHAT_ID: '@sentaient',
+  });
+  assert.deepEqual(
+    partialStatus.readyPlatforms.sort(),
+    ['bluesky', 'facebook', 'instagram', 'linkedin', 'telegram', 'x', 'youtube']
+  );
+
+  // Placeholder meta token must NOT mark FB or IG ready
+  const placeholderStatus = detectDirectPublishers({
+    META_ACCESS_TOKEN: 'your_meta_token_here',
+    INSTAGRAM_ACCOUNT_ID: '178414000000000',
+    LINKEDIN_ACCESS_TOKEN: 'placeholder_token',
+  });
+  assert.equal(placeholderStatus.statuses.facebook.ready, false);
+  assert.equal(placeholderStatus.statuses.instagram.ready, false);
+  assert.equal(placeholderStatus.statuses.linkedin.ready, false);
+});
+
+test('publishCampaign routes ready platforms to direct APIs with zero Upload-Post calls and extracts live URLs', async () => {
+  const originalFetch = globalThis.fetch;
+  const calledUrls = [];
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    calledUrls.push(urlStr);
+
+    if (urlStr === 'https://api.linkedin.com/rest/posts') {
+      return new Response('', {
+        status: 201,
+        headers: { 'x-restli-id': 'urn:li:share:999888777' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/215095011697482/feed')) {
+      return new Response(JSON.stringify({ id: '215095011697482_555666777' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL in direct-only mock: ${urlStr}`);
+  };
+
+  try {
+    const result = await publishCampaign({
+      brand: { id: 'sentaient', name: 'SentAIent', webUrl: 'https://sentaient.com' },
+      format: { id: 'text_insight' },
+      copy: {
+        hook: 'Direct publish test',
+        shortPost: 'Testing direct official API publishing.',
+        linkedinPost: 'Testing direct LinkedIn publishing.',
+        videoCaption: 'Testing direct video caption.',
+      },
+      media: {},
+      dryRun: false,
+      platformsOverride: ['linkedin', 'facebook'],
+      apiKey: 'should_not_be_called_key_12345',
+      env: {
+        AUTOPILOT_PUBLISHER_MODE: 'direct_first',
+        LINKEDIN_ACCESS_TOKEN: 'li_real_test_token_123456',
+        LINKEDIN_AUTHOR_URN: 'urn:li:organization:103042291',
+        META_PAGE_ACCESS_TOKEN: 'meta_real_test_token_123456',
+        FACEBOOK_PAGE_ID: '215095011697482',
+      },
+    });
+
+    assert.equal(result.overallStatus, 'published');
+    assert.deepEqual(result.directPlatformsUsed, ['linkedin', 'facebook']);
+    assert.deepEqual(result.uploadPostFallbackPlatformsUsed, []);
+    assert.equal(
+      calledUrls.some((u) => u.includes('upload-post')),
+      false,
+      'Upload-Post should not be called when all requested platforms succeed directly'
+    );
+
+    const liveUrls = extractLiveUrlsFromResults(result.results);
+    assert.equal(liveUrls.length, 2);
+    assert.equal(liveUrls[0].platform, 'linkedin');
+    assert.ok(liveUrls[0].url.includes('urn%3Ali%3Ashare%3A999888777'));
+    assert.equal(liveUrls[1].platform, 'facebook');
+    assert.ok(liveUrls[1].url.includes('215095011697482_555666777'));
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

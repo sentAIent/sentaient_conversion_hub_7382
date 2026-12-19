@@ -6,6 +6,7 @@ import { loadBrandCatalog } from './rotation.mjs';
 import { MAYA_AVATAR_ROSTER } from './maya-avatars.mjs';
 import { renderBrandedImage } from './media.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
+import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 import { requestApprovalWebhook, notifyPublishWebhook } from './approval-gate.mjs';
 import { persistRunReport } from './persistence.mjs';
@@ -713,7 +714,7 @@ async function main() {
         status: publishResult.overallStatus,
         platforms: publishResult.platformsAttempted || args.platforms,
         requestIds,
-        liveUrls: [],
+        liveUrls: extractLiveUrlsFromResults(publishResult?.results),
         publishedAt: new Date().toISOString(),
         logFile: persisted.logFile,
         evaluatedAt: null,

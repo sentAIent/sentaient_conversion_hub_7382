@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
+import { detectDirectPublishers } from './direct-publishers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PUBLISHER_ROOT = path.resolve(__dirname, '..');
@@ -79,5 +80,6 @@ export function loadPublisherEnv() {
     hasLibrarySupabase: Boolean(
       process.env.AUTOPILOT_LIBRARY_SUPABASE_URL && process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY
     ),
+    directPlatformsReady: detectDirectPublishers(process.env).readyPlatforms,
   };
 }

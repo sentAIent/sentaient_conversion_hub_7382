@@ -1,5 +1,6 @@
 import { UploadPost } from 'upload-post';
 import { fetchUploadPostProfiles } from './check-accounts.mjs';
+import { detectDirectPublishers, publishViaDirectApis } from './direct-publishers.mjs';
 
 export const VIDEO_PLATFORMS = [
   'tiktok',
@@ -534,7 +535,8 @@ export function narrowCallForSinglePlatform(call, platform) {
 }
 
 /**
- * Publishes a campaign via Upload-Post or constructs an exact dry-run preview.
+ * Publishes a campaign using direct official platform APIs first ($0/mo, no Upload-Post quota),
+ * automatically falling back to Upload-Post only for platforms lacking direct tokens or on failure.
  * Never returns simulated success when live publishing lacks credentials/accounts.
  */
 export async function publishCampaign({
@@ -547,11 +549,47 @@ export async function publishCampaign({
   platformsOverride = [],
   runId = `ap_${Date.now()}`,
   apiKey = process.env.UPLOAD_POST_API_KEY,
+  preferDirect = true,
+  allowUploadPostFallback = true,
+  env = process.env,
 }) {
+  const publisherMode = String(env.AUTOPILOT_PUBLISHER_MODE || 'direct_first').trim().toLowerCase();
+  const useDirect = Boolean(preferDirect && publisherMode !== 'upload_post_only');
+  const useUploadPostFallback = Boolean(allowUploadPostFallback && publisherMode !== 'direct_only');
+
+  const directStatus = detectDirectPublishers(env);
+  const requestedList = (platformsOverride || []).map((p) => String(p || '').trim().toLowerCase()).filter(Boolean);
+  const directCandidates = requestedList.length > 0
+    ? requestedList.filter((p) => directStatus.statuses[p]?.ready)
+    : directStatus.readyPlatforms;
+
+  // Check if Upload-Post lookup is even needed (dry-run preview, or fallback platforms remain)
   let profilesData = { profiles: [] };
   let profileLookupError = null;
+  let directOutcome = { attemptedPlatforms: [], succeededPlatforms: [], failedPlatforms: [], skippedPlatforms: [], results: [] };
 
-  if (apiKey) {
+  if (!dryRun && useDirect && directCandidates.length > 0) {
+    directOutcome = await publishViaDirectApis({
+      platforms: directCandidates,
+      brand,
+      format,
+      copy,
+      media,
+      runId,
+      env,
+      dryRun: false,
+    });
+  }
+
+  const directSucceededSet = new Set(directOutcome.succeededPlatforms);
+  const remainingRequested = requestedList.length > 0
+    ? requestedList.filter((p) => !directSucceededSet.has(p))
+    : [];
+  const needUploadPost = dryRun
+    ? Boolean(apiKey && useUploadPostFallback)
+    : Boolean(useUploadPostFallback && apiKey && (requestedList.length === 0 || remainingRequested.length > 0));
+
+  if (needUploadPost) {
     try {
       profilesData = await fetchUploadPostProfiles(apiKey);
     } catch (err) {
@@ -567,7 +605,7 @@ export async function publishCampaign({
   const activePreviewOrLivePlatforms =
     target.connectedPlatforms.length > 0 ? target.connectedPlatforms : DEFAULT_PREVIEW_PLATFORMS;
   const { facebookPageId, targetLinkedinPageId } =
-    apiKey && target.connectedPlatforms.length > 0
+    needUploadPost && apiKey && target.connectedPlatforms.length > 0
       ? await resolvePageTargets({
           apiKey,
           username: target.username,
@@ -577,6 +615,10 @@ export async function publishCampaign({
       : { facebookPageId: null, targetLinkedinPageId: null };
 
   if (dryRun) {
+    const directPlannedPlatforms = useDirect ? directCandidates : [];
+    const fallbackPreviewPlatforms = useUploadPostFallback
+      ? activePreviewOrLivePlatforms.filter((p) => !directPlannedPlatforms.includes(p))
+      : [];
     const plan = buildUploadPlan({
       profileUser: target.username,
       connectedPlatforms: activePreviewOrLivePlatforms,
@@ -592,152 +634,178 @@ export async function publishCampaign({
 
     return {
       overallStatus: 'dry_run',
+      publishMode: publisherMode,
       formatId: plan.formatId,
-      connectedAccountsReady: target.connectedPlatforms.length > 0,
+      connectedAccountsReady: directStatus.readyPlatforms.length > 0 || target.connectedPlatforms.length > 0,
+      directReadyPlatforms: directStatus.readyPlatforms,
+      directPlannedPlatforms,
+      uploadPostFallbackPlatforms: fallbackPreviewPlatforms,
       profileUser: target.username,
       profileFound: target.profileFound,
       facebookPageId,
       targetLinkedinPageId,
       profileLookupError,
-      platformsAttempted: plan.activePlatforms,
+      platformsAttempted: Array.from(new Set([...directPlannedPlatforms, ...plan.activePlatforms])),
       plannedCalls: plan.calls,
       note:
-        target.connectedPlatforms.length > 0
+        directStatus.readyPlatforms.length > 0
+          ? `Dry-run: direct APIs ready for [${directStatus.readyPlatforms.join(', ')}]; Upload-Post kept as fallback.`
+          : target.connectedPlatforms.length > 0
           ? 'Dry-run only; no live posts sent.'
-          : 'Upload-Post currently has 0 connected profiles/accounts; link social accounts via `npm --prefix autopilot/publisher run connect` or app.upload-post.com before live publishing.',
+          : 'No direct API tokens or connected Upload-Post profiles found yet.',
     };
   }
 
-  if (!apiKey) {
+  // Execute Upload-Post fallback ONLY for platforms not already published directly
+  const fallbackTargets = useUploadPostFallback && apiKey && !profileLookupError && target.connectedPlatforms.length > 0
+    ? (requestedList.length > 0
+        ? remainingRequested.filter((p) => target.connectedPlatforms.map((c) => c.toLowerCase()).includes(p))
+        : target.connectedPlatforms.filter((p) => !directSucceededSet.has(p.toLowerCase())))
+    : [];
+
+  const allResults = [...directOutcome.results];
+  const uploadPostPlatformsUsed = [];
+
+  if (directOutcome.results.length === 0 && !apiKey) {
     return {
       overallStatus: 'blocked_no_credentials',
+      publishMode: publisherMode,
       connectedAccountsReady: false,
-      error: 'UPLOAD_POST_API_KEY is not configured.',
+      directReadyPlatforms: directStatus.readyPlatforms,
+      error: 'Neither direct platform API credentials nor UPLOAD_POST_API_KEY are configured.',
       platformsAttempted: [],
       results: [],
     };
   }
 
-  if (profileLookupError) {
+  if (directOutcome.results.length === 0 && profileLookupError && fallbackTargets.length === 0) {
     return {
       overallStatus: 'failed',
+      publishMode: publisherMode,
       connectedAccountsReady: false,
+      directReadyPlatforms: directStatus.readyPlatforms,
       error: `Upload-Post profile lookup failed: ${profileLookupError}`,
       platformsAttempted: [],
       results: [],
     };
   }
 
-  if (target.connectedPlatforms.length === 0) {
-    return {
-      overallStatus: 'blocked_no_accounts',
-      connectedAccountsReady: false,
+  if (fallbackTargets.length > 0) {
+    const plan = buildUploadPlan({
       profileUser: target.username,
-      error:
-        'Upload-Post has 0 connected social accounts for this profile. Connect accounts in Upload-Post dashboard or run `npm --prefix autopilot/publisher run connect`.',
-      platformsAttempted: [],
-      results: [],
+      connectedPlatforms: target.connectedPlatforms,
+      brand,
+      format,
+      copy,
+      media,
+      requestedPlatforms: fallbackTargets,
+      runId,
+      facebookPageId,
+      targetLinkedinPageId,
+    });
+
+    const client = new UploadPost(apiKey);
+    const executeCall = async (c) => {
+      if (c.method === 'upload') return client.upload(c.mediaPath, c.options);
+      if (c.method === 'uploadPhotos') return client.uploadPhotos(c.mediaPaths, c.options);
+      return client.uploadText(c.options);
     };
-  }
 
-  const plan = buildUploadPlan({
-    profileUser: target.username,
-    connectedPlatforms: target.connectedPlatforms,
-    brand,
-    format,
-    copy,
-    media,
-    requestedPlatforms: platformsOverride,
-    runId,
-    facebookPageId,
-    targetLinkedinPageId,
-  });
-
-  if (plan.calls.length === 0) {
-    return {
-      overallStatus: 'blocked_no_matching_platforms',
-      connectedAccountsReady: true,
-      profileUser: target.username,
-      error: 'Requested platforms did not match any connected Upload-Post platforms.',
-      platformsAttempted: [],
-      results: [],
-    };
-  }
-
-  const client = new UploadPost(apiKey);
-  const executeCall = async (c) => {
-    if (c.method === 'upload') {
-      return client.upload(c.mediaPath, c.options);
-    }
-    if (c.method === 'uploadPhotos') {
-      return client.uploadPhotos(c.mediaPaths, c.options);
-    }
-    return client.uploadText(c.options);
-  };
-
-  const results = [];
-
-  for (const call of plan.calls) {
-    try {
-      const response = await executeCall(call);
-      results.push({
-        method: call.method,
-        platforms: call.platforms,
-        success: Boolean(response?.success ?? true),
-        response,
-      });
-    } catch (err) {
-      const errMsg = err?.message || String(err);
-      if (call.platforms.length > 1) {
-        console.warn(
-          `[UploadPost] Batched ${call.method} (${call.platforms.join(',')}) failed (${errMsg}); isolating per platform...`
-        );
-        for (const platform of call.platforms) {
-          const singleCall = narrowCallForSinglePlatform(call, platform);
-          try {
-            const response = await executeCall(singleCall);
-            results.push({
-              method: singleCall.method,
-              platforms: singleCall.platforms,
-              success: Boolean(response?.success ?? true),
-              response,
-            });
-          } catch (singleErr) {
-            results.push({
-              method: singleCall.method,
-              platforms: singleCall.platforms,
-              success: false,
-              error: singleErr?.message || String(singleErr),
-            });
-          }
-        }
-      } else {
-        results.push({
+    for (const call of plan.calls) {
+      uploadPostPlatformsUsed.push(...call.platforms);
+      try {
+        const response = await executeCall(call);
+        allResults.push({
           method: call.method,
+          provider: 'upload_post_fallback',
           platforms: call.platforms,
-          success: false,
-          error: errMsg,
+          success: Boolean(response?.success ?? true),
+          response,
         });
+      } catch (err) {
+        const errMsg = err?.message || String(err);
+        if (call.platforms.length > 1) {
+          console.warn(
+            `[UploadPost] Batched ${call.method} (${call.platforms.join(',')}) failed (${errMsg}); isolating per platform...`
+          );
+          for (const platform of call.platforms) {
+            const singleCall = narrowCallForSinglePlatform(call, platform);
+            try {
+              const response = await executeCall(singleCall);
+              allResults.push({
+                method: singleCall.method,
+                provider: 'upload_post_fallback',
+                platforms: singleCall.platforms,
+                success: Boolean(response?.success ?? true),
+                response,
+              });
+            } catch (singleErr) {
+              allResults.push({
+                method: singleCall.method,
+                provider: 'upload_post_fallback',
+                platforms: singleCall.platforms,
+                success: false,
+                error: singleErr?.message || String(singleErr),
+              });
+            }
+          }
+        } else {
+          allResults.push({
+            method: call.method,
+            provider: 'upload_post_fallback',
+            platforms: call.platforms,
+            success: false,
+            error: errMsg,
+          });
+        }
       }
     }
   }
 
-  const successCount = results.filter((r) => r.success).length;
+  if (allResults.length === 0) {
+    return {
+      overallStatus: target.connectedPlatforms.length === 0 ? 'blocked_no_accounts' : 'blocked_no_matching_platforms',
+      publishMode: publisherMode,
+      connectedAccountsReady: false,
+      directReadyPlatforms: directStatus.readyPlatforms,
+      profileUser: target.username,
+      error:
+        target.connectedPlatforms.length === 0
+          ? 'No ready direct API credentials or connected Upload-Post accounts matched.'
+          : 'Requested platforms did not match any configured direct or Upload-Post platforms.',
+      platformsAttempted: [],
+      results: [],
+    };
+  }
+
+  const platformOutcomes = new Map();
+  for (const r of allResults) {
+    for (const p of r.platforms || []) {
+      const key = String(p).toLowerCase();
+      if (r.success) platformOutcomes.set(key, true);
+      else if (!platformOutcomes.has(key)) platformOutcomes.set(key, false);
+    }
+  }
+  const succeededCount = Array.from(platformOutcomes.values()).filter(Boolean).length;
   const overallStatus =
-    successCount === results.length
+    succeededCount === platformOutcomes.size
       ? 'published'
-      : successCount > 0
+      : succeededCount > 0
       ? 'partial'
       : 'failed';
 
   return {
     overallStatus,
-    formatId: plan.formatId,
+    publishMode: publisherMode,
+    formatId: format?.id || media?.formatId || 'vertical_avatar_reel',
     connectedAccountsReady: true,
+    directReadyPlatforms: directStatus.readyPlatforms,
+    directPlatformsUsed: directOutcome.attemptedPlatforms,
+    uploadPostFallbackPlatformsUsed: Array.from(new Set(uploadPostPlatformsUsed)),
     profileUser: target.username,
     facebookPageId,
     targetLinkedinPageId,
-    platformsAttempted: plan.activePlatforms,
-    results,
+    platformsAttempted: Array.from(platformOutcomes.keys()),
+    results: allResults,
   };
 }

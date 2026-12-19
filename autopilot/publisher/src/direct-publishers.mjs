@@ -1,0 +1,826 @@
+import fs from 'fs';
+import path from 'path';
+import { createClient } from '@supabase/supabase-js';
+
+const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
+const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
+const DEFAULT_FACEBOOK_PAGE_ID = '215095011697482';
+const META_GRAPH_VERSION = 'v21.0';
+const LINKEDIN_API_VERSION = '202501';
+
+/**
+ * Validates that a credential string looks real (non-empty, >= 8 chars, not a placeholder).
+ */
+export function isValidSecret(val) {
+  const s = String(val ?? '').trim();
+  if (!s || s.length < 8) return false;
+  if (PLACEHOLDER_RE.test(s)) return false;
+  return true;
+}
+
+function getMimeType(filePath) {
+  const ext = path.extname(String(filePath || '')).toLowerCase();
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.mp4') return 'video/mp4';
+  if (ext === '.mov') return 'video/quicktime';
+  if (ext === '.webm') return 'video/webm';
+  return 'image/png';
+}
+
+function getMetaToken(env = process.env) {
+  if (isValidSecret(env.META_PAGE_ACCESS_TOKEN)) return env.META_PAGE_ACCESS_TOKEN.trim();
+  if (isValidSecret(env.FACEBOOK_PAGE_ACCESS_TOKEN)) return env.FACEBOOK_PAGE_ACCESS_TOKEN.trim();
+  if (isValidSecret(env.META_ACCESS_TOKEN)) return env.META_ACCESS_TOKEN.trim();
+  return null;
+}
+
+function getInstagramToken(env = process.env) {
+  if (isValidSecret(env.INSTAGRAM_ACCESS_TOKEN)) return env.INSTAGRAM_ACCESS_TOKEN.trim();
+  return getMetaToken(env);
+}
+
+function normalizeLinkedinUrn(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.startsWith('urn:li:')) return s;
+  if (/^\d+$/.test(s)) return `urn:li:organization:${s}`;
+  return s;
+}
+
+/**
+ * Inspects environment variables and reports readiness for all 7 direct official platform APIs.
+ */
+export function detectDirectPublishers(env = process.env) {
+  const liTokenOk = isValidSecret(env.LINKEDIN_ACCESS_TOKEN);
+  const liAuthor =
+    normalizeLinkedinUrn(env.LINKEDIN_AUTHOR_URN) ||
+    normalizeLinkedinUrn(env.LINKEDIN_ORG_ID) ||
+    (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true' ? null : DEFAULT_LINKEDIN_ORG_URN);
+
+  const metaToken = getMetaToken(env);
+  const fbPageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
+
+  const igToken = getInstagramToken(env);
+  const igAccountId = String(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '').trim();
+  const igReady = Boolean(igToken && igAccountId && !PLACEHOLDER_RE.test(igAccountId));
+
+  const bskyHandle = String(env.BLUESKY_HANDLE || '').trim();
+  const bskyPass = env.BLUESKY_APP_PASSWORD;
+  const bskyReady = Boolean(bskyHandle && isValidSecret(bskyPass) && !PLACEHOLDER_RE.test(bskyHandle));
+
+  const ytReady = Boolean(
+    isValidSecret(env.YOUTUBE_CLIENT_ID) &&
+    isValidSecret(env.YOUTUBE_CLIENT_SECRET) &&
+    isValidSecret(env.YOUTUBE_REFRESH_TOKEN)
+  );
+
+  const xReady = isValidSecret(env.X_ACCESS_TOKEN);
+
+  const tgChatId = String(env.TELEGRAM_CHAT_ID || '').trim();
+  const tgReady = Boolean(isValidSecret(env.TELEGRAM_BOT_TOKEN) && tgChatId && !PLACEHOLDER_RE.test(tgChatId));
+
+  const statuses = {
+    linkedin: {
+      ready: liTokenOk,
+      mode: liTokenOk ? 'direct_linkedin_api' : 'unconfigured',
+      missingVars: liTokenOk ? [] : ['LINKEDIN_ACCESS_TOKEN'],
+      notes: liAuthor ? `Target author: ${liAuthor}` : 'Resolves personal member URN via /v2/userinfo',
+    },
+    facebook: {
+      ready: Boolean(metaToken && fbPageId),
+      mode: metaToken && fbPageId ? 'direct_meta_graph' : 'unconfigured',
+      missingVars: [
+        ...(metaToken ? [] : ['META_PAGE_ACCESS_TOKEN']),
+        ...(fbPageId ? [] : ['FACEBOOK_PAGE_ID']),
+      ],
+      notes: `Target Facebook Page ID: ${fbPageId}`,
+    },
+    instagram: {
+      ready: igReady,
+      mode: igReady ? 'direct_meta_graph' : 'unconfigured',
+      missingVars: [
+        ...(igToken ? [] : ['META_PAGE_ACCESS_TOKEN']),
+        ...(igAccountId && !PLACEHOLDER_RE.test(igAccountId) ? [] : ['INSTAGRAM_ACCOUNT_ID']),
+      ],
+      notes: igReady
+        ? `Target IG Business ID: ${igAccountId} (uses public Supabase Storage URL)`
+        : 'Requires Meta Page token + IG Business/Creator Account ID',
+    },
+    bluesky: {
+      ready: bskyReady,
+      mode: bskyReady ? 'direct_atproto' : 'unconfigured',
+      missingVars: [
+        ...(bskyHandle && !PLACEHOLDER_RE.test(bskyHandle) ? [] : ['BLUESKY_HANDLE']),
+        ...(isValidSecret(bskyPass) ? [] : ['BLUESKY_APP_PASSWORD']),
+      ],
+      notes: bskyReady ? `Handle: ${bskyHandle}` : '1-minute setup via Bluesky Settings -> App Passwords',
+    },
+    youtube: {
+      ready: ytReady,
+      mode: ytReady ? 'direct_youtube_api' : 'unconfigured',
+      missingVars: [
+        ...(isValidSecret(env.YOUTUBE_CLIENT_ID) ? [] : ['YOUTUBE_CLIENT_ID']),
+        ...(isValidSecret(env.YOUTUBE_CLIENT_SECRET) ? [] : ['YOUTUBE_CLIENT_SECRET']),
+        ...(isValidSecret(env.YOUTUBE_REFRESH_TOKEN) ? [] : ['YOUTUBE_REFRESH_TOKEN']),
+      ],
+      notes: '10,000 free quota units/day (~6 Shorts/day)',
+    },
+    x: {
+      ready: xReady,
+      mode: xReady ? 'direct_x_api' : 'unconfigured',
+      missingVars: xReady ? [] : ['X_ACCESS_TOKEN'],
+      notes: 'Official X API v2 (up to 500 posts/month free tier)',
+    },
+    telegram: {
+      ready: tgReady,
+      mode: tgReady ? 'direct_telegram_bot' : 'unconfigured',
+      missingVars: [
+        ...(isValidSecret(env.TELEGRAM_BOT_TOKEN) ? [] : ['TELEGRAM_BOT_TOKEN']),
+        ...(tgChatId && !PLACEHOLDER_RE.test(tgChatId) ? [] : ['TELEGRAM_CHAT_ID']),
+      ],
+      notes: tgReady ? `Chat ID: ${tgChatId}` : 'Unlimited free channel/group posts via BotFather',
+    },
+  };
+
+  const readyPlatforms = Object.entries(statuses)
+    .filter(([, s]) => s.ready)
+    .map(([platform]) => platform);
+
+  return { readyPlatforms, statuses };
+}
+
+/**
+ * Uploads a local card image or video to a public HTTPS URL (required by Instagram Graph API).
+ * Supports AUTOPILOT_PUBLIC_MEDIA_BASE_URL or Supabase Storage public buckets.
+ */
+export async function uploadMediaToPublicUrl({ filePath, runId = `ap_${Date.now()}`, env = process.env } = {}) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return { ok: false, url: null, provider: 'missing_file', error: `File not found: ${filePath}` };
+  }
+
+  const fileName = path.basename(filePath);
+  const publicBase = String(env.AUTOPILOT_PUBLIC_MEDIA_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (publicBase && /^https:\/\//i.test(publicBase)) {
+    return {
+      ok: true,
+      url: `${publicBase}/${encodeURIComponent(runId)}/${encodeURIComponent(fileName)}`,
+      provider: 'configured_base_url',
+    };
+  }
+
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const supabaseKey = env.SUPABASE_SERVICE_ROLE_KEY || env.AUTOPILOT_LIBRARY_SUPABASE_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!isValidSecret(supabaseKey) || !supabaseUrl || supabaseUrl.includes('dummy.supabase.co')) {
+    return {
+      ok: false,
+      url: null,
+      provider: 'no_storage_configured',
+      error: 'Instagram Graph API requires a public HTTPS media URL. Configure SUPABASE_SERVICE_ROLE_KEY or AUTOPILOT_PUBLIC_MEDIA_BASE_URL.',
+    };
+  }
+
+  const bucket = String(env.AUTOPILOT_MEDIA_BUCKET || 'autopilot-media').trim();
+  const objectKey = `${runId}/${fileName}`;
+  const mimeType = getMimeType(filePath);
+  const bytes = fs.readFileSync(filePath);
+
+  try {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { error: uploadErr } = await supabase.storage
+      .from(bucket)
+      .upload(objectKey, bytes, { contentType: mimeType, upsert: true });
+
+    if (uploadErr) {
+      if (/bucket.*not.*found/i.test(uploadErr.message || '')) {
+        await supabase.storage.createBucket(bucket, { public: true }).catch(() => {});
+        const retry = await supabase.storage
+          .from(bucket)
+          .upload(objectKey, bytes, { contentType: mimeType, upsert: true });
+        if (retry.error) {
+          return { ok: false, url: null, provider: 'supabase_storage', error: retry.error.message };
+        }
+      } else {
+        return { ok: false, url: null, provider: 'supabase_storage', error: uploadErr.message };
+      }
+    }
+
+    const { data } = supabase.storage.from(bucket).getPublicUrl(objectKey);
+    if (!data?.publicUrl) {
+      return { ok: false, url: null, provider: 'supabase_storage', error: 'Supabase did not return a publicUrl.' };
+    }
+    return { ok: true, url: data.publicUrl, provider: `supabase_storage:${bucket}` };
+  } catch (err) {
+    return { ok: false, url: null, provider: 'supabase_storage', error: err?.message || String(err) };
+  }
+}
+
+async function resolveLinkedinAuthorUrn(token, env) {
+  const explicit = normalizeLinkedinUrn(env.LINKEDIN_AUTHOR_URN) || normalizeLinkedinUrn(env.LINKEDIN_ORG_ID);
+  if (explicit) return explicit;
+  if (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true') {
+    const res = await fetch('https://api.linkedin.com/v2/userinfo', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.sub) return `urn:li:person:${data.sub}`;
+    }
+  }
+  return DEFAULT_LINKEDIN_ORG_URN;
+}
+
+export async function publishDirectLinkedIn({ brand, copy, media, env = process.env } = {}) {
+  const token = env.LINKEDIN_ACCESS_TOKEN?.trim();
+  if (!isValidSecret(token)) {
+    return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: 'Missing LINKEDIN_ACCESS_TOKEN' };
+  }
+
+  try {
+    const author = await resolveLinkedinAuthorUrn(token, env);
+    const commentary = String(copy?.linkedinPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 2900);
+    const liHeaders = {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'LinkedIn-Version': LINKEDIN_API_VERSION,
+      'X-Restli-Protocol-Version': '2.0.0',
+    };
+
+    let mediaUrn = null;
+    const imagePath = media?.cardPath && fs.existsSync(media.cardPath) ? media.cardPath : null;
+    if (imagePath) {
+      const initRes = await fetch('https://api.linkedin.com/rest/images?action=initializeUpload', {
+        method: 'POST',
+        headers: liHeaders,
+        body: JSON.stringify({ initializeUploadRequest: { owner: author } }),
+      });
+      if (initRes.ok) {
+        const initData = await initRes.json().catch(() => null);
+        const uploadUrl = initData?.value?.uploadUrl;
+        const imageUrn = initData?.value?.image;
+        if (uploadUrl && imageUrn) {
+          const putRes = await fetch(uploadUrl, {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': getMimeType(imagePath),
+            },
+            body: fs.readFileSync(imagePath),
+          });
+          if (putRes.ok) {
+            mediaUrn = imageUrn;
+          }
+        }
+      }
+    }
+
+    const postBody = {
+      author,
+      commentary,
+      visibility: 'PUBLIC',
+      distribution: {
+        feedDistribution: 'MAIN_FEED',
+        targetEntities: [],
+        thirdPartyDistributionChannels: [],
+      },
+      lifecycleState: 'PUBLISHED',
+      isReshareDisabledByAuthor: false,
+      ...(mediaUrn
+        ? {
+            content: {
+              media: {
+                title: String(copy?.hook || brand?.name || 'SentAIent').slice(0, 120),
+                id: mediaUrn,
+              },
+            },
+          }
+        : {}),
+    };
+
+    const res = await fetch('https://api.linkedin.com/rest/posts', {
+      method: 'POST',
+      headers: liHeaders,
+      body: JSON.stringify(postBody),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        platform: 'linkedin',
+        provider: 'direct_linkedin_api',
+        success: false,
+        error: `LinkedIn API HTTP ${res.status}: ${errText.slice(0, 300)}`,
+      };
+    }
+
+    const postId = res.headers.get('x-restli-id') || null;
+    const postUrl = postId ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/` : null;
+    return {
+      platform: 'linkedin',
+      provider: 'direct_linkedin_api',
+      success: true,
+      postId,
+      postUrl,
+      response: { author, mediaAttached: Boolean(mediaUrn), status: res.status },
+    };
+  } catch (err) {
+    return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectFacebook({ brand, copy, media, env = process.env } = {}) {
+  const token = getMetaToken(env);
+  const pageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
+  if (!token || !pageId) {
+    return { platform: 'facebook', provider: 'direct_meta_graph', success: false, error: 'Missing Meta Page token or FACEBOOK_PAGE_ID' };
+  }
+
+  try {
+    const caption = String(copy?.shortPost || copy?.videoCaption || '').trim();
+    const hasCard = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
+    const hasVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
+
+    let res;
+    let endpointType = 'feed';
+    if (hasVideo && !hasCard) {
+      endpointType = 'videos';
+      const fd = new FormData();
+      fd.append('access_token', token);
+      fd.append('description', caption);
+      fd.append('source', new Blob([fs.readFileSync(media.videoPath)], { type: getMimeType(media.videoPath) }), path.basename(media.videoPath));
+      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/videos`, { method: 'POST', body: fd });
+    } else if (hasCard) {
+      endpointType = 'photos';
+      const fd = new FormData();
+      fd.append('access_token', token);
+      fd.append('caption', caption);
+      fd.append('source', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
+      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, { method: 'POST', body: fd });
+    } else {
+      const fd = new FormData();
+      fd.append('access_token', token);
+      fd.append('message', caption);
+      if (copy?.primaryWebUrl) fd.append('link', copy.primaryWebUrl);
+      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/feed`, { method: 'POST', body: fd });
+    }
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.error) {
+      return {
+        platform: 'facebook',
+        provider: 'direct_meta_graph',
+        success: false,
+        error: `Meta Graph FB HTTP ${res.status}: ${data?.error?.message || JSON.stringify(data || {}).slice(0, 260)}`,
+      };
+    }
+
+    const postId = data?.post_id || data?.id || null;
+    const postUrl = postId
+      ? endpointType === 'videos'
+        ? `https://www.facebook.com/reel/${postId}`
+        : `https://www.facebook.com/${postId}`
+      : null;
+
+    return {
+      platform: 'facebook',
+      provider: 'direct_meta_graph',
+      success: true,
+      postId,
+      postUrl,
+      response: { pageId, endpointType, raw: data },
+    };
+  } catch (err) {
+    return { platform: 'facebook', provider: 'direct_meta_graph', success: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectInstagram({ brand, copy, media, runId, env = process.env } = {}) {
+  const token = getInstagramToken(env);
+  const igId = String(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '').trim();
+  if (!token || !igId || PLACEHOLDER_RE.test(igId)) {
+    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing Meta token or INSTAGRAM_ACCOUNT_ID' };
+  }
+
+  const isVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath) && (!media?.cardPath || media?.formatId === 'vertical_avatar_reel'));
+  const filePath = isVideo ? media.videoPath : media?.cardPath;
+  if (!filePath || !fs.existsSync(filePath)) {
+    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'No media file available for Instagram post.' };
+  }
+
+  const hosted = await uploadMediaToPublicUrl({ filePath, runId, env });
+  if (!hosted.ok || !hosted.url) {
+    return {
+      platform: 'instagram',
+      provider: 'direct_meta_graph',
+      success: false,
+      error: hosted.error || 'Failed to upload Instagram media to public URL.',
+    };
+  }
+
+  try {
+    const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
+    const params = new URLSearchParams({ access_token: token, caption });
+    if (isVideo) {
+      params.set('media_type', 'REELS');
+      params.set('video_url', hosted.url);
+    } else {
+      params.set('image_url', hosted.url);
+    }
+
+    const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+      method: 'POST',
+      body: params,
+    });
+    const createData = await createRes.json().catch(() => null);
+    if (!createRes.ok || !createData?.id) {
+      return {
+        platform: 'instagram',
+        provider: 'direct_meta_graph',
+        success: false,
+        error: `IG container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+      };
+    }
+
+    const containerId = createData.id;
+    if (isVideo) {
+      for (let i = 0; i < 12; i += 1) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const pollRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
+        );
+        const pollData = await pollRes.json().catch(() => null);
+        if (pollData?.status_code === 'FINISHED') break;
+        if (pollData?.status_code === 'ERROR') {
+          return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Instagram video container processing failed.' };
+        }
+      }
+    }
+
+    const pubParams = new URLSearchParams({ access_token: token, creation_id: containerId });
+    const pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
+      method: 'POST',
+      body: pubParams,
+    });
+    const pubData = await pubRes.json().catch(() => null);
+    if (!pubRes.ok || !pubData?.id) {
+      return {
+        platform: 'instagram',
+        provider: 'direct_meta_graph',
+        success: false,
+        error: `IG publish HTTP ${pubRes.status}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
+      };
+    }
+
+    const postId = pubData.id;
+    let postUrl = null;
+    try {
+      const linkRes = await fetch(
+        `https://graph.facebook.com/${META_GRAPH_VERSION}/${postId}?fields=permalink&access_token=${encodeURIComponent(token)}`
+      );
+      const linkData = await linkRes.json().catch(() => null);
+      if (linkData?.permalink) postUrl = linkData.permalink;
+    } catch {
+      // Non-fatal permalink lookup
+    }
+
+    return {
+      platform: 'instagram',
+      provider: 'direct_meta_graph',
+      success: true,
+      postId,
+      postUrl,
+      response: { igId, hostedVia: hosted.provider, raw: pubData },
+    };
+  } catch (err) {
+    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: err?.message || String(err) };
+  }
+}
+
+function buildBlueskyFacets(text) {
+  const facets = [];
+  const encoder = new TextEncoder();
+  const urlRe = /https?:\/\/[^\s)]+/g;
+  let match;
+  while ((match = urlRe.exec(text)) !== null) {
+    const uri = match[0];
+    const byteStart = encoder.encode(text.slice(0, match.index)).length;
+    const byteEnd = byteStart + encoder.encode(uri).length;
+    facets.push({
+      index: { byteStart, byteEnd },
+      features: [{ $type: 'app.bsky.richtext.facet#link', uri }],
+    });
+  }
+  return facets;
+}
+
+export async function publishDirectBluesky({ brand, copy, media, env = process.env } = {}) {
+  const identifier = String(env.BLUESKY_HANDLE || '').trim();
+  const password = String(env.BLUESKY_APP_PASSWORD || '').trim();
+  if (!identifier || !isValidSecret(password)) {
+    return { platform: 'bluesky', provider: 'direct_atproto', success: false, error: 'Missing BLUESKY_HANDLE or BLUESKY_APP_PASSWORD' };
+  }
+
+  try {
+    const sessionRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const session = await sessionRes.json().catch(() => null);
+    if (!sessionRes.ok || !session?.accessJwt || !session?.did) {
+      return { platform: 'bluesky', provider: 'direct_atproto', success: false, error: `Bluesky auth HTTP ${sessionRes.status}` };
+    }
+
+    const postText = String(copy?.shortPost || copy?.xPost || '').trim().slice(0, 295);
+    const record = {
+      $type: 'app.bsky.feed.post',
+      text: postText,
+      facets: buildBlueskyFacets(postText),
+      createdAt: new Date().toISOString(),
+    };
+
+    if (media?.cardPath && fs.existsSync(media.cardPath)) {
+      const uploadRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${session.accessJwt}`,
+          'Content-Type': getMimeType(media.cardPath),
+        },
+        body: fs.readFileSync(media.cardPath),
+      });
+      const uploadData = await uploadRes.json().catch(() => null);
+      if (uploadRes.ok && uploadData?.blob) {
+        record.embed = {
+          $type: 'app.bsky.embed.images',
+          images: [{ alt: `${brand?.name || 'SentAIent'} — ${copy?.hook || ''}`.slice(0, 240), image: uploadData.blob }],
+        };
+      }
+    }
+
+    const recRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.accessJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        repo: session.did,
+        collection: 'app.bsky.feed.post',
+        record,
+      }),
+    });
+    const recData = await recRes.json().catch(() => null);
+    if (!recRes.ok || !recData?.uri) {
+      return { platform: 'bluesky', provider: 'direct_atproto', success: false, error: `Bluesky post HTTP ${recRes.status}` };
+    }
+
+    const rkey = String(recData.uri).split('/').pop();
+    const postUrl = rkey ? `https://bsky.app/profile/${identifier}/post/${rkey}` : null;
+    return { platform: 'bluesky', provider: 'direct_atproto', success: true, postId: recData.uri, postUrl, response: recData };
+  } catch (err) {
+    return { platform: 'bluesky', provider: 'direct_atproto', success: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectYouTube({ brand, copy, media, env = process.env } = {}) {
+  const videoPath = media?.videoPath && fs.existsSync(media.videoPath) ? media.videoPath : null;
+  if (!videoPath) {
+    return { platform: 'youtube', provider: 'direct_youtube_api', success: false, skipped: true, reason: 'Photo-only post; skipping YouTube video upload.' };
+  }
+  if (!isValidSecret(env.YOUTUBE_CLIENT_ID) || !isValidSecret(env.YOUTUBE_CLIENT_SECRET) || !isValidSecret(env.YOUTUBE_REFRESH_TOKEN)) {
+    return { platform: 'youtube', provider: 'direct_youtube_api', success: false, error: 'Missing YouTube OAuth credentials.' };
+  }
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: env.YOUTUBE_CLIENT_ID.trim(),
+        client_secret: env.YOUTUBE_CLIENT_SECRET.trim(),
+        refresh_token: env.YOUTUBE_REFRESH_TOKEN.trim(),
+        grant_type: 'refresh_token',
+      }),
+    });
+    const tokenData = await tokenRes.json().catch(() => null);
+    if (!tokenRes.ok || !tokenData?.access_token) {
+      return { platform: 'youtube', provider: 'direct_youtube_api', success: false, error: `YouTube OAuth refresh HTTP ${tokenRes.status}` };
+    }
+
+    const bytes = fs.readFileSync(videoPath);
+    const initRes = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Length': String(bytes.length),
+        'X-Upload-Content-Type': getMimeType(videoPath),
+      },
+      body: JSON.stringify({
+        snippet: {
+          title: String(copy?.youtubeTitle || `${copy?.hook || brand?.name || 'SentAIent'} #shorts`).slice(0, 98),
+          description: String(copy?.videoCaption || copy?.shortPost || '').slice(0, 4800),
+          categoryId: '28',
+        },
+        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false },
+      }),
+    });
+
+    const uploadUrl = initRes.headers.get('location');
+    if (!initRes.ok || !uploadUrl) {
+      return { platform: 'youtube', provider: 'direct_youtube_api', success: false, error: `YouTube init HTTP ${initRes.status}` };
+    }
+
+    const putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': getMimeType(videoPath) },
+      body: bytes,
+    });
+    const putData = await putRes.json().catch(() => null);
+    if (!putRes.ok || !putData?.id) {
+      return { platform: 'youtube', provider: 'direct_youtube_api', success: false, error: `YouTube upload HTTP ${putRes.status}` };
+    }
+
+    return {
+      platform: 'youtube',
+      provider: 'direct_youtube_api',
+      success: true,
+      postId: putData.id,
+      postUrl: `https://www.youtube.com/watch?v=${putData.id}`,
+      response: putData,
+    };
+  } catch (err) {
+    return { platform: 'youtube', provider: 'direct_youtube_api', success: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectX({ copy, env = process.env } = {}) {
+  const token = env.X_ACCESS_TOKEN?.trim();
+  if (!isValidSecret(token)) {
+    return { platform: 'x', provider: 'direct_x_api', success: false, error: 'Missing X_ACCESS_TOKEN' };
+  }
+  try {
+    const res = await fetch('https://api.twitter.com/2/tweets', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ text: String(copy?.xPost || copy?.shortPost || '').trim().slice(0, 280) }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.data?.id) {
+      return { platform: 'x', provider: 'direct_x_api', success: false, error: `X API HTTP ${res.status}` };
+    }
+    return {
+      platform: 'x',
+      provider: 'direct_x_api',
+      success: true,
+      postId: data.data.id,
+      postUrl: `https://x.com/i/web/status/${data.data.id}`,
+      response: data,
+    };
+  } catch (err) {
+    return { platform: 'x', provider: 'direct_x_api', success: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectTelegram({ copy, media, env = process.env } = {}) {
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
+  if (!isValidSecret(token) || !chatId) {
+    return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: 'Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID' };
+  }
+  try {
+    const caption = String(copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
+    let res;
+    if (media?.cardPath && fs.existsSync(media.cardPath)) {
+      const fd = new FormData();
+      fd.append('chat_id', chatId);
+      fd.append('caption', caption);
+      fd.append('photo', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
+      res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
+    } else {
+      res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text: caption }),
+      });
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: `Telegram HTTP ${res.status}` };
+    }
+    return {
+      platform: 'telegram',
+      provider: 'direct_telegram_bot',
+      success: true,
+      postId: String(data.result?.message_id || ''),
+      postUrl: null,
+      response: data,
+    };
+  } catch (err) {
+    return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: err?.message || String(err) };
+  }
+}
+
+const DIRECT_DISPATCHERS = {
+  linkedin: publishDirectLinkedIn,
+  facebook: publishDirectFacebook,
+  instagram: publishDirectInstagram,
+  bluesky: publishDirectBluesky,
+  youtube: publishDirectYouTube,
+  x: publishDirectX,
+  telegram: publishDirectTelegram,
+};
+
+/**
+ * Publishes to all requested platforms that have valid direct official API credentials.
+ */
+export async function publishViaDirectApis({
+  platforms = [],
+  brand,
+  format,
+  copy,
+  media,
+  runId,
+  env = process.env,
+  dryRun = false,
+} = {}) {
+  const detection = detectDirectPublishers(env);
+  const attemptedPlatforms = [];
+  const succeededPlatforms = [];
+  const failedPlatforms = [];
+  const skippedPlatforms = [];
+  const results = [];
+
+  for (const raw of platforms) {
+    const p = String(raw || '').trim().toLowerCase();
+    const dispatcher = DIRECT_DISPATCHERS[p];
+    if (!dispatcher || !detection.statuses[p]?.ready) {
+      skippedPlatforms.push(p);
+      continue;
+    }
+
+    attemptedPlatforms.push(p);
+    if (dryRun) {
+      results.push({
+        method: `direct:${p}`,
+        provider: detection.statuses[p].mode,
+        platforms: [p],
+        success: true,
+        dryRun: true,
+        notes: detection.statuses[p].notes,
+      });
+      succeededPlatforms.push(p);
+      continue;
+    }
+
+    const res = await dispatcher({ brand, format, copy, media, runId, env });
+    if (res.skipped) {
+      skippedPlatforms.push(p);
+      continue;
+    }
+
+    results.push({
+      method: `direct:${p}`,
+      provider: res.provider,
+      platforms: [p],
+      success: Boolean(res.success),
+      postId: res.postId || null,
+      postUrl: res.postUrl || null,
+      ...(res.error ? { error: res.error } : {}),
+      ...(res.response ? { response: res.response } : {}),
+    });
+
+    if (res.success) succeededPlatforms.push(p);
+    else failedPlatforms.push(p);
+  }
+
+  return {
+    attemptedPlatforms,
+    succeededPlatforms,
+    failedPlatforms,
+    skippedPlatforms,
+    results,
+  };
+}
+
+/**
+ * Normalizes immediate live URLs returned by direct platform publishers for ledger tracking.
+ */
+export function extractLiveUrlsFromResults(results = []) {
+  const urls = [];
+  for (const r of results || []) {
+    if (!r?.success || !r?.postUrl) continue;
+    const platform = r.platforms?.[0] || r.platform || 'unknown';
+    urls.push({
+      platform,
+      url: r.postUrl,
+      postId: r.postId || null,
+      status: 'completed',
+      provider: r.provider || 'direct_api',
+    });
+  }
+  return urls;
+}
