@@ -75,6 +75,8 @@ import {
   isValidSecret,
   detectDirectPublishers,
   extractLiveUrlsFromResults,
+  buildXOAuth1Header,
+  publishDirectX,
 } from '../src/direct-publishers.mjs';
 
 const EXPECTED_BRANDS = [
@@ -1187,4 +1189,59 @@ test('resolveSupabaseApiKey prioritizes new sb_secret_ and sb_publishable_ keys 
     }),
     'legacy_anon_jwt'
   );
+});
+
+test('buildXOAuth1Header and publishDirectX support permanent OAuth 1.0a signing', async () => {
+  const header = buildXOAuth1Header({
+    method: 'POST',
+    url: 'https://api.twitter.com/2/tweets',
+    apiKey: 'consumer_key_12345',
+    apiKeySecret: 'consumer_secret_12345',
+    accessToken: 'access_token_12345',
+    accessTokenSecret: 'access_secret_12345',
+    nonce: 'fixednonce123',
+    timestamp: '1700000000',
+  });
+  assert.ok(header.startsWith('OAuth '));
+  assert.ok(header.includes('oauth_consumer_key="consumer_key_12345"'));
+  assert.ok(header.includes('oauth_signature_method="HMAC-SHA1"'));
+  assert.ok(header.includes('oauth_nonce="fixednonce123"'));
+  assert.ok(header.includes('oauth_timestamp="1700000000"'));
+  assert.ok(header.includes('oauth_token="access_token_12345"'));
+  assert.match(header, /oauth_signature="[A-Za-z0-9%_-]+"/);
+
+  const oauth1Env = {
+    X_API_KEY: 'consumer_key_12345',
+    X_API_KEY_SECRET: 'consumer_secret_12345',
+    X_ACCESS_TOKEN: 'access_token_12345',
+    X_ACCESS_TOKEN_SECRET: 'access_secret_12345',
+  };
+  const status = detectDirectPublishers(oauth1Env);
+  assert.equal(status.statuses.x.ready, true);
+  assert.equal(status.statuses.x.mode, 'direct_x_oauth1a');
+
+  const originalFetch = globalThis.fetch;
+  let capturedAuth = null;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), 'https://api.twitter.com/2/tweets');
+    capturedAuth = init?.headers?.Authorization || null;
+    return new Response(JSON.stringify({ data: { id: '1888999000111' } }), {
+      status: 201,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  try {
+    const res = await publishDirectX({
+      copy: { xPost: 'Testing permanent OAuth 1.0a signing.' },
+      env: oauth1Env,
+    });
+    assert.equal(res.success, true);
+    assert.equal(res.provider, 'direct_x_oauth1a');
+    assert.equal(res.postId, '1888999000111');
+    assert.equal(res.postUrl, 'https://x.com/i/web/status/1888999000111');
+    assert.ok(capturedAuth && capturedAuth.startsWith('OAuth '));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

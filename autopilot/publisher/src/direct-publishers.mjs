@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
@@ -75,7 +76,14 @@ export function detectDirectPublishers(env = process.env) {
     isValidSecret(env.YOUTUBE_REFRESH_TOKEN)
   );
 
-  const xReady = isValidSecret(env.X_ACCESS_TOKEN);
+  const xOauth1Ready = Boolean(
+    isValidSecret(env.X_API_KEY) &&
+    isValidSecret(env.X_API_KEY_SECRET) &&
+    isValidSecret(env.X_ACCESS_TOKEN) &&
+    isValidSecret(env.X_ACCESS_TOKEN_SECRET)
+  );
+  const xBearerReady = isValidSecret(env.X_ACCESS_TOKEN) && !isValidSecret(env.X_ACCESS_TOKEN_SECRET);
+  const xReady = xOauth1Ready || xBearerReady;
 
   const tgChatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   const tgReady = Boolean(isValidSecret(env.TELEGRAM_BOT_TOKEN) && tgChatId && !PLACEHOLDER_RE.test(tgChatId));
@@ -128,9 +136,13 @@ export function detectDirectPublishers(env = process.env) {
     },
     x: {
       ready: xReady,
-      mode: xReady ? 'direct_x_api' : 'unconfigured',
-      missingVars: xReady ? [] : ['X_ACCESS_TOKEN'],
-      notes: 'Official X API v2 (up to 500 posts/month free tier)',
+      mode: xOauth1Ready ? 'direct_x_oauth1a' : xBearerReady ? 'direct_x_oauth2' : 'unconfigured',
+      missingVars: xReady ? [] : ['X_API_KEY', 'X_API_KEY_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_TOKEN_SECRET'],
+      notes: xOauth1Ready
+        ? 'Permanent OAuth 1.0a keys ready (never expires, up to 500 posts/mo free)'
+        : xBearerReady
+        ? 'OAuth 2.0 Bearer token configured (expires every 2h; OAuth 1.0a recommended)'
+        : 'Copy 4 permanent OAuth 1.0a keys from X Keys & Tokens tab (never expires)',
     },
     telegram: {
       ready: tgReady,
@@ -678,34 +690,122 @@ export async function publishDirectYouTube({ brand, copy, media, env = process.e
   }
 }
 
+function rfc3986Encode(str) {
+  return encodeURIComponent(String(str)).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/**
+ * Builds an RFC 5849 OAuth 1.0a HMAC-SHA1 Authorization header for permanent X API v2 keys.
+ */
+export function buildXOAuth1Header({
+  method,
+  url,
+  apiKey,
+  apiKeySecret,
+  accessToken,
+  accessTokenSecret,
+  nonce = crypto.randomBytes(16).toString('hex'),
+  timestamp = String(Math.floor(Date.now() / 1000)),
+}) {
+  const oauthParams = {
+    oauth_consumer_key: apiKey,
+    oauth_nonce: nonce,
+    oauth_signature_method: 'HMAC-SHA1',
+    oauth_timestamp: timestamp,
+    oauth_token: accessToken,
+    oauth_version: '1.0',
+  };
+
+  const paramString = Object.keys(oauthParams)
+    .sort()
+    .map((k) => `${rfc3986Encode(k)}=${rfc3986Encode(oauthParams[k])}`)
+    .join('&');
+
+  const signatureBase = [
+    method.toUpperCase(),
+    rfc3986Encode(url),
+    rfc3986Encode(paramString),
+  ].join('&');
+
+  const signingKey = `${rfc3986Encode(apiKeySecret)}&${rfc3986Encode(accessTokenSecret)}`;
+  const signature = crypto.createHmac('sha1', signingKey).update(signatureBase).digest('base64');
+
+  const headerParams = { ...oauthParams, oauth_signature: signature };
+  return (
+    'OAuth ' +
+    Object.keys(headerParams)
+      .sort()
+      .map((k) => `${rfc3986Encode(k)}="${rfc3986Encode(headerParams[k])}"`)
+      .join(', ')
+  );
+}
+
 export async function publishDirectX({ copy, env = process.env } = {}) {
-  const token = env.X_ACCESS_TOKEN?.trim();
-  if (!isValidSecret(token)) {
-    return { platform: 'x', provider: 'direct_x_api', success: false, error: 'Missing X_ACCESS_TOKEN' };
+  const apiKey = env.X_API_KEY?.trim();
+  const apiKeySecret = env.X_API_KEY_SECRET?.trim();
+  const accessToken = env.X_ACCESS_TOKEN?.trim();
+  const accessTokenSecret = env.X_ACCESS_TOKEN_SECRET?.trim();
+  const useOauth1 =
+    isValidSecret(apiKey) &&
+    isValidSecret(apiKeySecret) &&
+    isValidSecret(accessToken) &&
+    isValidSecret(accessTokenSecret);
+
+  if (!useOauth1 && !isValidSecret(accessToken)) {
+    return {
+      platform: 'x',
+      provider: 'direct_x_api',
+      success: false,
+      error: 'Missing X OAuth 1.0a keys (X_API_KEY, X_API_KEY_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET) or X_ACCESS_TOKEN.',
+    };
   }
+
+  const endpoint = 'https://api.twitter.com/2/tweets';
+  const authHeader = useOauth1
+    ? buildXOAuth1Header({
+        method: 'POST',
+        url: endpoint,
+        apiKey,
+        apiKeySecret,
+        accessToken,
+        accessTokenSecret,
+      })
+    : `Bearer ${accessToken}`;
+
   try {
-    const res = await fetch('https://api.twitter.com/2/tweets', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: authHeader,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ text: String(copy?.xPost || copy?.shortPost || '').trim().slice(0, 280) }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.data?.id) {
-      return { platform: 'x', provider: 'direct_x_api', success: false, error: `X API HTTP ${res.status}` };
+      const detail = data?.detail || data?.title || '';
+      return {
+        platform: 'x',
+        provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
+        success: false,
+        error: `X API HTTP ${res.status}${detail ? `: ${detail}` : ''}`,
+      };
     }
     return {
       platform: 'x',
-      provider: 'direct_x_api',
+      provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
       success: true,
       postId: data.data.id,
       postUrl: `https://x.com/i/web/status/${data.data.id}`,
       response: data,
     };
   } catch (err) {
-    return { platform: 'x', provider: 'direct_x_api', success: false, error: err?.message || String(err) };
+    return {
+      platform: 'x',
+      provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
+      success: false,
+      error: err?.message || String(err),
+    };
   }
 }
 
