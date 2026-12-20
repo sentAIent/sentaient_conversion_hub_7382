@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
@@ -76,6 +77,10 @@ export function detectDirectPublishers(env = process.env) {
     isValidSecret(env.YOUTUBE_REFRESH_TOKEN)
   );
 
+  const xOauth2RefreshReady = Boolean(
+    isValidSecret(env.X_CLIENT_ID) &&
+    isValidSecret(env.X_REFRESH_TOKEN)
+  );
   const xOauth1Ready = Boolean(
     isValidSecret(env.X_API_KEY) &&
     isValidSecret(env.X_API_KEY_SECRET) &&
@@ -83,7 +88,7 @@ export function detectDirectPublishers(env = process.env) {
     isValidSecret(env.X_ACCESS_TOKEN_SECRET)
   );
   const xBearerReady = isValidSecret(env.X_ACCESS_TOKEN) && !isValidSecret(env.X_ACCESS_TOKEN_SECRET);
-  const xReady = xOauth1Ready || xBearerReady;
+  const xReady = xOauth2RefreshReady || xOauth1Ready || xBearerReady;
 
   const tgChatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   const tgReady = Boolean(isValidSecret(env.TELEGRAM_BOT_TOKEN) && tgChatId && !PLACEHOLDER_RE.test(tgChatId));
@@ -136,13 +141,21 @@ export function detectDirectPublishers(env = process.env) {
     },
     x: {
       ready: xReady,
-      mode: xOauth1Ready ? 'direct_x_oauth1a' : xBearerReady ? 'direct_x_oauth2' : 'unconfigured',
-      missingVars: xReady ? [] : ['X_API_KEY', 'X_API_KEY_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_TOKEN_SECRET'],
-      notes: xOauth1Ready
-        ? 'Permanent OAuth 1.0a keys ready (never expires, up to 500 posts/mo free)'
+      mode: xOauth2RefreshReady
+        ? 'direct_x_oauth2_refresh'
+        : xOauth1Ready
+        ? 'direct_x_oauth1a'
         : xBearerReady
-        ? 'OAuth 2.0 Bearer token configured (expires every 2h; OAuth 1.0a recommended)'
-        : 'Copy 4 permanent OAuth 1.0a keys from X Keys & Tokens tab (never expires)',
+        ? 'direct_x_oauth2'
+        : 'unconfigured',
+      missingVars: xReady ? [] : ['X_CLIENT_ID', 'X_CLIENT_SECRET', 'X_REFRESH_TOKEN'],
+      notes: xOauth2RefreshReady
+        ? 'OAuth 2.0 Refresh Token ready (auto-refreshes & persists rotated tokens)'
+        : xOauth1Ready
+        ? 'Permanent OAuth 1.0a keys ready'
+        : xBearerReady
+        ? 'OAuth 2.0 Bearer token configured'
+        : 'Paste X_CLIENT_ID, X_CLIENT_SECRET (if confidential), and X_REFRESH_TOKEN from console.x.com',
     },
     telegram: {
       ready: tgReady,
@@ -740,37 +753,194 @@ export function buildXOAuth1Header({
   );
 }
 
+const X_SECRETS_BUCKET = 'autopilot-secrets';
+const X_TOKEN_OBJECT_PATH = 'x-oauth-token.json';
+
+function getDefaultPublisherEnvPath() {
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.env');
+}
+
+function getSupabaseSecretClientConfig(env) {
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  if (!supabaseUrl || !isValidSecret(supabaseKey) || supabaseUrl.includes('dummy.supabase.co')) {
+    return null;
+  }
+  return { supabaseUrl, supabaseKey };
+}
+
+function persistRefreshTokenToEnvFile(envFilePath, newRefreshToken) {
+  if (!envFilePath || !fs.existsSync(envFilePath)) return false;
+  try {
+    const content = fs.readFileSync(envFilePath, 'utf-8');
+    if (/^X_REFRESH_TOKEN=.*$/m.test(content)) {
+      const updated = content.replace(/^X_REFRESH_TOKEN=.*$/m, `X_REFRESH_TOKEN=${newRefreshToken}`);
+      fs.writeFileSync(envFilePath, updated, 'utf-8');
+    } else {
+      const sep = content.endsWith('\n') ? '' : '\n';
+      fs.writeFileSync(envFilePath, `${content}${sep}X_REFRESH_TOKEN=${newRefreshToken}\n`, 'utf-8');
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refreshes an X OAuth 2.0 access token using X_CLIENT_ID + X_REFRESH_TOKEN
+ * (with optional Basic auth when X_CLIENT_SECRET is configured) and persists
+ * any rotated refresh token to local gitignored .env and/or private Supabase Storage.
+ */
+export async function refreshXOAuth2Token(env = process.env, { storePath = null } = {}) {
+  const clientId = String(env.X_CLIENT_ID || '').trim();
+  const clientSecret = String(env.X_CLIENT_SECRET || '').trim();
+  let currentRefreshToken = String(env.X_REFRESH_TOKEN || '').trim();
+
+  if (!isValidSecret(clientId) || !isValidSecret(currentRefreshToken)) {
+    return { ok: false, error: 'Missing X_CLIENT_ID or X_REFRESH_TOKEN.' };
+  }
+
+  // Load newer rotated refresh token from private Supabase Storage if configured
+  const sbCfg = getSupabaseSecretClientConfig(env);
+  if (sbCfg) {
+    try {
+      const supabase = createClient(sbCfg.supabaseUrl, sbCfg.supabaseKey);
+      const { data, error } = await supabase.storage.from(X_SECRETS_BUCKET).download(X_TOKEN_OBJECT_PATH);
+      if (!error && data) {
+        const parsed = JSON.parse(await data.text());
+        if (isValidSecret(parsed?.refresh_token)) {
+          currentRefreshToken = parsed.refresh_token.trim();
+        }
+      }
+    } catch {
+      // Fall back to env.X_REFRESH_TOKEN
+    }
+  }
+
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  if (isValidSecret(clientSecret)) {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+    headers.Authorization = `Basic ${basic}`;
+  }
+
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: currentRefreshToken,
+    client_id: clientId,
+  });
+
+  try {
+    const res = await fetch('https://api.twitter.com/2/oauth2/token', {
+      method: 'POST',
+      headers,
+      body,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.access_token) {
+      const detail = data?.error_description || data?.error || data?.detail || '';
+      return {
+        ok: false,
+        error: `X OAuth2 refresh HTTP ${res.status}${detail ? `: ${detail}` : ''}`,
+      };
+    }
+
+    const rotatedToken = isValidSecret(data.refresh_token) ? data.refresh_token.trim() : null;
+    if (rotatedToken) {
+      env.X_REFRESH_TOKEN = rotatedToken;
+
+      const targetEnvPath =
+        storePath || (env === process.env && process.env.CI !== 'true' ? getDefaultPublisherEnvPath() : null);
+      if (targetEnvPath) {
+        persistRefreshTokenToEnvFile(targetEnvPath, rotatedToken);
+      }
+
+      if (sbCfg) {
+        try {
+          const supabase = createClient(sbCfg.supabaseUrl, sbCfg.supabaseKey);
+          const payload = Buffer.from(
+            JSON.stringify({ refresh_token: rotatedToken, updated_at: new Date().toISOString() }, null, 2),
+            'utf-8'
+          );
+          const { error: uploadErr } = await supabase.storage
+            .from(X_SECRETS_BUCKET)
+            .upload(X_TOKEN_OBJECT_PATH, payload, { contentType: 'application/json', upsert: true });
+          if (uploadErr && /bucket.*not.*found/i.test(uploadErr.message || '')) {
+            await supabase.storage.createBucket(X_SECRETS_BUCKET, { public: false }).catch(() => {});
+            await supabase.storage
+              .from(X_SECRETS_BUCKET)
+              .upload(X_TOKEN_OBJECT_PATH, payload, { contentType: 'application/json', upsert: true });
+          }
+        } catch {
+          // Non-fatal storage persistence failure
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      accessToken: data.access_token,
+      refreshToken: rotatedToken || currentRefreshToken,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
 export async function publishDirectX({ copy, env = process.env } = {}) {
+  const clientId = env.X_CLIENT_ID?.trim();
+  const refreshToken = env.X_REFRESH_TOKEN?.trim();
+  const useOauth2Refresh = isValidSecret(clientId) && isValidSecret(refreshToken);
+
   const apiKey = env.X_API_KEY?.trim();
   const apiKeySecret = env.X_API_KEY_SECRET?.trim();
   const accessToken = env.X_ACCESS_TOKEN?.trim();
   const accessTokenSecret = env.X_ACCESS_TOKEN_SECRET?.trim();
   const useOauth1 =
+    !useOauth2Refresh &&
     isValidSecret(apiKey) &&
     isValidSecret(apiKeySecret) &&
     isValidSecret(accessToken) &&
     isValidSecret(accessTokenSecret);
 
-  if (!useOauth1 && !isValidSecret(accessToken)) {
+  if (!useOauth2Refresh && !useOauth1 && !isValidSecret(accessToken)) {
     return {
       platform: 'x',
       provider: 'direct_x_api',
       success: false,
-      error: 'Missing X OAuth 1.0a keys (X_API_KEY, X_API_KEY_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET) or X_ACCESS_TOKEN.',
+      error: 'Missing X credentials (X_CLIENT_ID + X_REFRESH_TOKEN, OAuth 1.0a keys, or X_ACCESS_TOKEN).',
     };
   }
 
   const endpoint = 'https://api.twitter.com/2/tweets';
-  const authHeader = useOauth1
-    ? buildXOAuth1Header({
-        method: 'POST',
-        url: endpoint,
-        apiKey,
-        apiKeySecret,
-        accessToken,
-        accessTokenSecret,
-      })
-    : `Bearer ${accessToken}`;
+  let authHeader;
+  let provider;
+
+  if (useOauth2Refresh) {
+    provider = 'direct_x_oauth2_refresh';
+    const refreshed = await refreshXOAuth2Token(env);
+    if (!refreshed.ok || !refreshed.accessToken) {
+      return {
+        platform: 'x',
+        provider,
+        success: false,
+        error: refreshed.error || 'Failed to refresh X OAuth 2.0 access token.',
+      };
+    }
+    authHeader = `Bearer ${refreshed.accessToken}`;
+  } else if (useOauth1) {
+    provider = 'direct_x_oauth1a';
+    authHeader = buildXOAuth1Header({
+      method: 'POST',
+      url: endpoint,
+      apiKey,
+      apiKeySecret,
+      accessToken,
+      accessTokenSecret,
+    });
+  } else {
+    provider = 'direct_x_oauth2';
+    authHeader = `Bearer ${accessToken}`;
+  }
 
   try {
     const res = await fetch(endpoint, {
@@ -786,14 +956,14 @@ export async function publishDirectX({ copy, env = process.env } = {}) {
       const detail = data?.detail || data?.title || '';
       return {
         platform: 'x',
-        provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
+        provider,
         success: false,
         error: `X API HTTP ${res.status}${detail ? `: ${detail}` : ''}`,
       };
     }
     return {
       platform: 'x',
-      provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
+      provider,
       success: true,
       postId: data.data.id,
       postUrl: `https://x.com/i/web/status/${data.data.id}`,
@@ -802,7 +972,7 @@ export async function publishDirectX({ copy, env = process.env } = {}) {
   } catch (err) {
     return {
       platform: 'x',
-      provider: useOauth1 ? 'direct_x_oauth1a' : 'direct_x_oauth2',
+      provider,
       success: false,
       error: err?.message || String(err),
     };

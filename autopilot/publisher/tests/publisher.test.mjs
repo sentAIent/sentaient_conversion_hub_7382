@@ -76,6 +76,7 @@ import {
   detectDirectPublishers,
   extractLiveUrlsFromResults,
   buildXOAuth1Header,
+  refreshXOAuth2Token,
   publishDirectX,
 } from '../src/direct-publishers.mjs';
 
@@ -1243,5 +1244,68 @@ test('buildXOAuth1Header and publishDirectX support permanent OAuth 1.0a signing
     assert.ok(capturedAuth && capturedAuth.startsWith('OAuth '));
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test('refreshXOAuth2Token and publishDirectX support OAuth 2.0 refresh token rotation', async () => {
+  const oauth2Env = {
+    X_CLIENT_ID: 'x_client_id_real_12345',
+    X_CLIENT_SECRET: 'x_client_secret_real_12345',
+    X_REFRESH_TOKEN: 'old_refresh_token_12345',
+  };
+
+  const status = detectDirectPublishers(oauth2Env);
+  assert.equal(status.statuses.x.ready, true);
+  assert.equal(status.statuses.x.mode, 'direct_x_oauth2_refresh');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_x_oauth_'));
+  const tmpEnvPath = path.join(tmpDir, '.env');
+  fs.writeFileSync(tmpEnvPath, 'X_REFRESH_TOKEN=old_refresh_token_12345\n', 'utf-8');
+
+  const originalFetch = globalThis.fetch;
+  let capturedBasic = null;
+  let capturedTweetAuth = null;
+
+  globalThis.fetch = async (url, init) => {
+    const urlStr = String(url);
+    if (urlStr === 'https://api.twitter.com/2/oauth2/token') {
+      capturedBasic = init?.headers?.Authorization || null;
+      return new Response(
+        JSON.stringify({
+          access_token: 'fresh_bearer_token_999',
+          refresh_token: 'rotated_refresh_token_999',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (urlStr === 'https://api.twitter.com/2/tweets') {
+      capturedTweetAuth = init?.headers?.Authorization || null;
+      return new Response(JSON.stringify({ data: { id: '1999888777666' } }), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${urlStr}`);
+  };
+
+  try {
+    const refreshed = await refreshXOAuth2Token(oauth2Env, { storePath: tmpEnvPath });
+    assert.equal(refreshed.ok, true);
+    assert.equal(refreshed.accessToken, 'fresh_bearer_token_999');
+    assert.equal(oauth2Env.X_REFRESH_TOKEN, 'rotated_refresh_token_999');
+    assert.ok(capturedBasic && capturedBasic.startsWith('Basic '));
+    assert.ok(fs.readFileSync(tmpEnvPath, 'utf-8').includes('X_REFRESH_TOKEN=rotated_refresh_token_999'));
+
+    const res = await publishDirectX({
+      copy: { xPost: 'Testing OAuth 2.0 refresh token publishing.' },
+      env: oauth2Env,
+    });
+    assert.equal(res.success, true);
+    assert.equal(res.provider, 'direct_x_oauth2_refresh');
+    assert.equal(res.postId, '1999888777666');
+    assert.equal(capturedTweetAuth, 'Bearer fresh_bearer_token_999');
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
