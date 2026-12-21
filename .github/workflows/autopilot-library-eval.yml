@@ -2,9 +2,9 @@ name: Autopilot Paced Library Drip & Performance Eval
 
 on:
   schedule:
-    # Paced 3x/day drip (spaced 8h apart: 11pm, 7am, 3pm PT = 7, 15, 23 UTC) -> 66 items over ~22 days (~3.1 weeks)
-    - cron: '0 7,15,23 * * *'
-    # Recurring performance eval & projection calibration 2h after publish slots
+    # Accelerated 6x/day drip (every 4h UTC) -> clears ~50 S-grade pieces in ~8 days & ~63 A/S-grade in ~10.5 days, then stops cleanly once drained
+    - cron: '0 2,6,10,14,18,22 * * *'
+    # Recurring performance eval & projection calibration 3x/day
     - cron: '0 9,17,1 * * *'
   workflow_dispatch:
     inputs:
@@ -41,7 +41,7 @@ concurrency:
 
 jobs:
   library_drip:
-    if: github.event.schedule == '0 7,15,23 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
+    if: github.event.schedule == '0 2,6,10,14,18,22 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

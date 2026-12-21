@@ -571,6 +571,7 @@ async function main() {
     ? { allowed: true, liveIn24h: 0, lastBrandId: null }
     : checkRateLimitSafety({
         ledgerEntries: ledger.entries,
+        maxPer24h: 7,
         forceCooldown: args.forceCooldown,
       });
 
