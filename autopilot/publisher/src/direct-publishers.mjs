@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
-import { resolveBrandPlatformTargets } from './account-routing.mjs';
+import { parseIdList, resolveBrandPlatformTargets } from './account-routing.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
 const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
@@ -75,8 +75,13 @@ export function detectDirectPublishers(env = process.env) {
   const fbPageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
 
   const igToken = getInstagramToken(env);
-  const igAccountId = String(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '').trim();
-  const igReady = Boolean(igToken && igAccountId && !PLACEHOLDER_RE.test(igAccountId));
+  const igIds = Array.from(
+    new Set([
+      ...parseIdList(env.INSTAGRAM_ALWAYS_PUBLISH_IDS || env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || ''),
+      ...parseIdList(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || ''),
+    ])
+  );
+  const igReady = Boolean(igToken && igIds.length > 0);
 
   const bskyHandle = String(env.BLUESKY_HANDLE || '').trim();
   const bskyPass = env.BLUESKY_APP_PASSWORD;
@@ -125,11 +130,11 @@ export function detectDirectPublishers(env = process.env) {
       mode: igReady ? 'direct_meta_graph' : 'unconfigured',
       missingVars: [
         ...(igToken ? [] : ['META_PAGE_ACCESS_TOKEN']),
-        ...(igAccountId && !PLACEHOLDER_RE.test(igAccountId) ? [] : ['INSTAGRAM_ACCOUNT_ID']),
+        ...(igIds.length > 0 ? [] : ['INSTAGRAM_ALWAYS_PUBLISH_IDS / INSTAGRAM_ACCOUNT_ID']),
       ],
       notes: igReady
-        ? `Target IG Business ID: ${igAccountId} (uses public Supabase Storage URL)`
-        : 'Requires Meta Page token + IG Business/Creator Account ID',
+        ? `Global IG target(s): ${igIds.join(', ')} (+ app-specific accounts via brand routing)`
+        : 'Requires Meta Page token + IG Business/Creator Account ID(s)',
     },
     bluesky: {
       ready: bskyReady,

@@ -151,8 +151,11 @@ function getGlobalDefaults(platform, env = process.env) {
   switch (platform) {
     case 'facebook':
       return parseIdList(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID);
-    case 'instagram':
-      return parseIdList(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '');
+    case 'instagram': {
+      const alwaysIds = parseIdList(env.INSTAGRAM_ALWAYS_PUBLISH_IDS || env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || '');
+      const primaryIds = parseIdList(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '');
+      return Array.from(new Set([...alwaysIds, ...primaryIds]));
+    }
     case 'linkedin':
       return parseIdList(env.LINKEDIN_AUTHOR_URN || env.LINKEDIN_ORG_ID || '');
     case 'telegram':
@@ -209,13 +212,24 @@ export function resolveBrandPlatformTargets({
   const profileEntry = getJsonEntryForBrand(loadedProfiles, brandId);
   const profileSocial = brand?.socialAccounts || profileEntry?.socialAccounts || null;
 
-  const envCrossPost =
-    brandKey && String(env[`AUTOPILOT_CROSSPOST_DEFAULT_${brandKey}`] || '').trim().toLowerCase() === 'true';
-  const alsoPostToDefault = Boolean(
-    envCrossPost ||
-    jsonEntry?.alsoPostToDefault === true ||
-    profileSocial?.alsoPostToDefault === true
-  );
+  const envCrossPostRaw = brandKey ? String(env[`AUTOPILOT_CROSSPOST_DEFAULT_${brandKey}`] || '').trim().toLowerCase() : '';
+  const envCrossPost = envCrossPostRaw === 'true';
+  const explicitlyDisabled =
+    envCrossPostRaw === 'false' ||
+    jsonEntry?.alsoPostToDefault === false ||
+    profileSocial?.alsoPostToDefault === false;
+  const igAlwaysCrosspost =
+    p === 'instagram' &&
+    (parseIdList(env.INSTAGRAM_ALWAYS_PUBLISH_IDS || env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || '').length > 0 ||
+      String(env.AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS || '').trim().toLowerCase() === 'true');
+  const alsoPostToDefault =
+    !explicitlyDisabled &&
+    Boolean(
+      envCrossPost ||
+      jsonEntry?.alsoPostToDefault === true ||
+      profileSocial?.alsoPostToDefault === true ||
+      igAlwaysCrosspost
+    );
 
   let targets = [];
   let source = 'global_default';
@@ -242,8 +256,9 @@ export function resolveBrandPlatformTargets({
   }
 
   if (alsoPostToDefault && source !== 'global_default' && globalDefaults.length > 0) {
-    const merged = new Set(targets);
-    for (const defId of globalDefaults) merged.add(defId);
+    const merged = igAlwaysCrosspost
+      ? new Set([...globalDefaults, ...targets])
+      : new Set([...targets, ...globalDefaults]);
     targets = Array.from(merged);
   }
 

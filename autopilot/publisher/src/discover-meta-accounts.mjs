@@ -1,5 +1,6 @@
 import { loadPublisherEnv } from './env.mjs';
 import { isValidSecret } from './direct-publishers.mjs';
+import { parseBrandAccountsJson, parseIdList } from './account-routing.mjs';
 
 const META_GRAPH_VERSION = 'v21.0';
 
@@ -61,6 +62,42 @@ for (const page of pages) {
     ...(ig?.id ? { instagramAccountIds: [ig.id] } : {}),
     alsoPostToDefault: false,
   };
+}
+
+// Also verify every configured Instagram Business Account ID directly
+const configuredIgIds = new Set([
+  ...parseIdList(process.env.INSTAGRAM_ALWAYS_PUBLISH_IDS || process.env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || ''),
+  ...parseIdList(process.env.INSTAGRAM_ACCOUNT_ID || process.env.IG_USER_ID || ''),
+]);
+for (const [k, v] of Object.entries(process.env)) {
+  if (/^INSTAGRAM_ACCOUNT_ID_[A-Z0-9_]+$/.test(k)) {
+    for (const id of parseIdList(v)) configuredIgIds.add(id);
+  }
+}
+const jsonAccounts = parseBrandAccountsJson(process.env.AUTOPILOT_BRAND_ACCOUNTS_JSON);
+for (const entry of Object.values(jsonAccounts)) {
+  for (const id of parseIdList(entry?.instagramAccountIds || entry?.instagramAccountId || '')) {
+    configuredIgIds.add(id);
+  }
+}
+
+if (configuredIgIds.size > 0) {
+  console.log('\n--- Configured Instagram Business Account Verification ---');
+  for (const igId of configuredIgIds) {
+    try {
+      const igRes = await fetch(
+        `https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}?fields=id,username,name&access_token=${encodeURIComponent(token)}`
+      );
+      const igData = await igRes.json().catch(() => null);
+      if (igRes.ok && igData?.id) {
+        console.log(`- ✅ ${igId} -> @${igData.username || igData.name || 'unknown'} (${igData.name || 'no name'})`);
+      } else {
+        console.log(`- ⚠️ ${igId} -> ${igData?.error?.message || `HTTP ${igRes.status}`}`);
+      }
+    } catch (err) {
+      console.log(`- ⚠️ ${igId} -> ${err?.message || String(err)}`);
+    }
+  }
 }
 
 if (pages.length > 0) {

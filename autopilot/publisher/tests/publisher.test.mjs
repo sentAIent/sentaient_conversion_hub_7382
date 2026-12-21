@@ -1504,3 +1504,38 @@ test('publishDirectFacebook and publishDirectInstagram fan out across multiple a
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('INSTAGRAM_ALWAYS_PUBLISH_IDS always includes @sentaient.ai + @sentaient.sai plus app-specific IG account while respecting isolated clients', () => {
+  const igEnv = {
+    INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,178414999999999',
+    AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'true',
+    INSTAGRAM_ACCOUNT_ID_LIQUID: '17841452346572262',
+    AUTOPILOT_BRAND_ACCOUNTS_JSON: JSON.stringify({
+      external_client: {
+        instagramAccountIds: ['178414888888888'],
+        alsoPostToDefault: false,
+      },
+    }),
+  };
+
+  // App with its own IG account -> @sentaient.ai + @sentaient.sai + @liquid_financial
+  const liquid = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'liquid' }, env: igEnv });
+  assert.deepEqual(liquid.targets, ['17841467094169108', '178414999999999', '17841452346572262']);
+  assert.equal(liquid.alsoPostToDefault, true);
+
+  // App without its own IG account -> both global accounts
+  const interstellar = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'interstellar' }, env: igEnv });
+  assert.deepEqual(interstellar.targets, ['17841467094169108', '178414999999999']);
+
+  // External client brand with explicit alsoPostToDefault: false stays isolated
+  const client = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'external_client' }, env: igEnv });
+  assert.deepEqual(client.targets, ['178414888888888']);
+  assert.equal(client.alsoPostToDefault, false);
+
+  const status = detectDirectPublishers({
+    META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+    INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,178414999999999',
+  });
+  assert.equal(status.statuses.instagram.ready, true);
+  assert.ok(status.statuses.instagram.notes.includes('178414999999999'));
+});
