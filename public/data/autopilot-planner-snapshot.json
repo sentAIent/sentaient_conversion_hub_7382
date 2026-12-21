@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-18T21:28:04.830Z",
-  "totalHistoricalRuns": 36,
+  "generatedAt": "2026-12-21T02:49:37.494Z",
+  "totalHistoricalRuns": 37,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 23,
+    "totalRuns": 19,
     "livePublished": 3,
-    "partialPublished": 1,
-    "dryRuns": 14,
-    "avgScore": 98,
+    "partialPublished": 2,
+    "dryRuns": 9,
+    "avgScore": 97.4,
     "brandBreakdown": [
       {
         "id": "sentaient",
         "label": "SentAIent",
-        "count": 10,
+        "count": 8,
         "liveCount": 2,
         "avgScore": 100
       },
@@ -21,6 +21,13 @@
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
+        "id": "interstellar",
+        "label": "Interstellar",
+        "count": 2,
         "liveCount": 1,
         "avgScore": 95
       },
@@ -41,31 +48,17 @@
       {
         "id": "maya",
         "label": "Maya",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "icebreaker",
-        "label": "Icebreaker",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "interstellar",
-        "label": "Interstellar",
         "count": 1,
         "liveCount": 0,
-        "avgScore": 95
+        "avgScore": 100
       }
     ],
     "formatBreakdown": [
       {
         "id": "library_editorial_card",
         "label": "library_editorial_card",
-        "count": 9,
-        "liveCount": 2,
+        "count": 10,
+        "liveCount": 3,
         "avgScore": 95
       },
       {
@@ -78,21 +71,7 @@
       {
         "id": "morning_podcast_briefing",
         "label": "Executive Podcast Briefing",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "four_voice_council",
-        "label": "4-Voice AI Avatar Council",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "ugc_creator_short",
-        "label": "UGC Creator Short",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -101,56 +80,56 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 19,
-        "liveCount": 4,
-        "avgScore": 98.2
+        "count": 15,
+        "liveCount": 5,
+        "avgScore": 97.3
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 19,
+        "count": 14,
         "liveCount": 4,
-        "avgScore": 98.2
+        "avgScore": 97.5
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 18,
-        "liveCount": 3,
-        "avgScore": 98.1
+        "count": 14,
+        "liveCount": 4,
+        "avgScore": 97.1
       },
       {
         "id": "youtube",
         "label": "youtube",
-        "count": 12,
+        "count": 7,
         "liveCount": 2,
         "avgScore": 100
       },
       {
         "id": "tiktok",
         "label": "tiktok",
-        "count": 11,
+        "count": 6,
         "liveCount": 1,
         "avgScore": 100
       },
       {
         "id": "x",
         "label": "x",
-        "count": 7,
+        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "threads",
         "label": "threads",
-        "count": 7,
+        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "reddit",
         "label": "reddit",
-        "count": 7,
+        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -161,7 +140,7 @@
         "name": "Icebreaker",
         "category": "Social Discovery & Real-World Connection",
         "weight": 2,
-        "recentRuns": 2,
+        "recentRuns": 0,
         "liveRuns": 0
       },
       {
@@ -176,14 +155,6 @@
         "id": "maya",
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
-        "weight": 1,
-        "recentRuns": 2,
-        "liveRuns": 0
-      },
-      {
-        "id": "interstellar",
-        "name": "Interstellar",
-        "category": "Interactive Space Exploration Web App",
         "weight": 1,
         "recentRuns": 1,
         "liveRuns": 0
@@ -208,26 +179,26 @@
     "topBrand": {
       "id": "sentaient",
       "label": "SentAIent",
-      "count": 10,
+      "count": 8,
       "liveCount": 2,
       "avgScore": 100
     },
     "topFormat": {
       "id": "library_editorial_card",
       "label": "library_editorial_card",
-      "count": 9,
-      "liveCount": 2,
+      "count": 10,
+      "liveCount": 3,
       "avgScore": 95
     },
-    "focusSummary": "23 total runs (3 live, 1 partial, 14 dry-run) averaging 98/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "19 total runs (3 live, 2 partial, 9 dry-run) averaging 97.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 36,
+    "totalRuns": 37,
     "livePublished": 3,
-    "partialPublished": 1,
+    "partialPublished": 2,
     "dryRuns": 27,
-    "avgScore": 98.5,
+    "avgScore": 98.4,
     "brandBreakdown": [
       {
         "id": "sentaient",
@@ -240,6 +211,13 @@
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
+        "id": "interstellar",
+        "label": "Interstellar",
+        "count": 2,
         "liveCount": 1,
         "avgScore": 95
       },
@@ -270,29 +248,22 @@
         "count": 4,
         "liveCount": 0,
         "avgScore": 96.3
-      },
-      {
-        "id": "interstellar",
-        "label": "Interstellar",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 95
       }
     ],
     "formatBreakdown": [
+      {
+        "id": "library_editorial_card",
+        "label": "library_editorial_card",
+        "count": 10,
+        "liveCount": 3,
+        "avgScore": 95
+      },
       {
         "id": "vertical_avatar_reel",
         "label": "Maya Avatar 9:16 Reel",
         "count": 12,
         "liveCount": 2,
         "avgScore": 99.2
-      },
-      {
-        "id": "library_editorial_card",
-        "label": "library_editorial_card",
-        "count": 9,
-        "liveCount": 2,
-        "avgScore": 95
       },
       {
         "id": "ugc_creator_short",
@@ -327,9 +298,9 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 31,
-        "liveCount": 4,
-        "avgScore": 98.9
+        "count": 32,
+        "liveCount": 5,
+        "avgScore": 98.8
       },
       {
         "id": "instagram",
@@ -341,9 +312,9 @@
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 30,
-        "liveCount": 3,
-        "avgScore": 98.8
+        "count": 31,
+        "liveCount": 4,
+        "avgScore": 98.7
       },
       {
         "id": "youtube",
@@ -407,14 +378,6 @@
         "liveRuns": 0
       },
       {
-        "id": "interstellar",
-        "name": "Interstellar",
-        "category": "Interactive Space Exploration Web App",
-        "weight": 1,
-        "recentRuns": 1,
-        "liveRuns": 0
-      },
-      {
         "id": "sphinx",
         "name": "Sphinx",
         "category": "AI Geospatial & Intelligence Radar",
@@ -439,16 +402,70 @@
       "avgScore": 100
     },
     "topFormat": {
-      "id": "vertical_avatar_reel",
-      "label": "Maya Avatar 9:16 Reel",
-      "count": 12,
-      "liveCount": 2,
-      "avgScore": 99.2
+      "id": "library_editorial_card",
+      "label": "library_editorial_card",
+      "count": 10,
+      "liveCount": 3,
+      "avgScore": 95
     },
-    "focusSummary": "36 total runs (3 live, 1 partial, 27 dry-run) averaging 98.5/100. Top focus: SentAIent via Maya Avatar 9:16 Reel. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "37 total runs (3 live, 2 partial, 27 dry-run) averaging 98.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
+      "2026-12-21": {
+        "key": "2026-12-21",
+        "label": "2026-12-21",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 95,
+        "brands": [
+          {
+            "id": "interstellar",
+            "name": "Interstellar",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "library_editorial_card",
+            "name": "library_editorial_card",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "linkedin",
+          "facebook"
+        ],
+        "topFocusSummary": "1 run (1 live) led by Interstellar (library_editorial_card).",
+        "runs": [
+          {
+            "id": "ap_interstellar_1797821376673",
+            "timestamp": "2026-12-21T02:49:36.673Z",
+            "dayKey": "2026-12-21",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "partial",
+            "platforms": [
+              "linkedin",
+              "facebook"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          }
+        ]
+      },
       "2026-12-18": {
         "key": "2026-12-18",
         "label": "2026-12-18",
@@ -1811,6 +1828,60 @@
       }
     },
     "byWeek": {
+      "2026-W52": {
+        "key": "2026-W52",
+        "label": "Week 2026-W52",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 95,
+        "brands": [
+          {
+            "id": "interstellar",
+            "name": "Interstellar",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "library_editorial_card",
+            "name": "library_editorial_card",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "linkedin",
+          "facebook"
+        ],
+        "topFocusSummary": "1 run (1 live) led by Interstellar (library_editorial_card).",
+        "runs": [
+          {
+            "id": "ap_interstellar_1797821376673",
+            "timestamp": "2026-12-21T02:49:36.673Z",
+            "dayKey": "2026-12-21",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "partial",
+            "platforms": [
+              "linkedin",
+              "facebook"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          }
+        ]
+      },
       "2026-W51": {
         "key": "2026-W51",
         "label": "Week 2026-W51",
@@ -3031,14 +3102,14 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 36,
-        "liveCount": 4,
-        "avgScore": 98.5,
+        "count": 37,
+        "liveCount": 5,
+        "avgScore": 98.4,
         "brands": [
           {
             "id": "interstellar",
             "name": "Interstellar",
-            "count": 1
+            "count": 2
           },
           {
             "id": "sentaient",
@@ -3075,7 +3146,7 @@
           {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
-            "count": 9
+            "count": 10
           },
           {
             "id": "vertical_avatar_reel",
@@ -3113,8 +3184,34 @@
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "36 runs (4 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "37 runs (5 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_interstellar_1797821376673",
+            "timestamp": "2026-12-21T02:49:36.673Z",
+            "dayKey": "2026-12-21",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "partial",
+            "platforms": [
+              "linkedin",
+              "facebook"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          },
           {
             "id": "ap_interstellar_1797629284487",
             "timestamp": "2026-12-18T21:28:04.488Z",
@@ -4254,34 +4351,6 @@
       "webUrl": "https://sentaient.com/icebreaker"
     },
     {
-      "id": "interstellar__ugc_creator_short",
-      "brandId": "interstellar",
-      "brandName": "Interstellar",
-      "brandCategory": "Interactive Space Exploration Web App",
-      "accentHex": "#6366F1",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "elena_rostova",
-      "avatarName": "Elena Rostova",
-      "angleId": "problem_solution_hook",
-      "angleLabel": "Problem -> Instant Web Solution",
-      "suggestedHook": "I Tried Interstellar in Safari — No Download",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (UGC Creator Short)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/interstellar"
-    },
-    {
       "id": "legaleagle__ugc_creator_short",
       "brandId": "legaleagle",
       "brandName": "Legal Eagle",
@@ -4394,34 +4463,6 @@
       "webUrl": "https://sentaient.com/sphinx"
     },
     {
-      "id": "interstellar__landscape_spokesperson",
-      "brandId": "interstellar",
-      "brandName": "Interstellar",
-      "brandCategory": "Interactive Space Exploration Web App",
-      "accentHex": "#6366F1",
-      "formatId": "landscape_spokesperson",
-      "formatLabel": "16:9 Spokesperson Broadcast",
-      "avatarId": "elena_rostova",
-      "avatarName": "Elena Rostova",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Interstellar Live Demo: Zero Install Required",
-      "platforms": [
-        "youtube",
-        "linkedin",
-        "facebook",
-        "instagram"
-      ],
-      "potentialScore": 87,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (16:9 Spokesperson Broadcast)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/interstellar"
-    },
-    {
       "id": "legaleagle__landscape_spokesperson",
       "brandId": "legaleagle",
       "brandName": "Legal Eagle",
@@ -4476,6 +4517,62 @@
       ],
       "trendTitle": null,
       "webUrl": "https://sentaient.com/maya"
+    },
+    {
+      "id": "mindwave__landscape_spokesperson",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "brandCategory": "Neuroscience & Focus Audio",
+      "accentHex": "#8B5CF6",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "dr_maya_lin",
+      "avatarName": "Dr. Maya Lin",
+      "angleId": "web_launch_no_wait",
+      "angleLabel": "Live on Web Now — Zero App Store Wait",
+      "suggestedHook": "MindWave Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 87,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Untapped over trailing 30d",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/mindwave.html"
+    },
+    {
+      "id": "sphinx__landscape_spokesperson",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "brandCategory": "AI Geospatial & Intelligence Radar",
+      "accentHex": "#10B981",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "marcus_cole",
+      "avatarName": "Marcus Cole",
+      "angleId": "founder_build_in_public",
+      "angleLabel": "Build in Public / Ecosystem Velocity",
+      "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 87,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Untapped over trailing 30d",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/sphinx"
     }
   ],
   "presetPlans": {
@@ -4487,7 +4584,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "09:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4509,7 +4606,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "12:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4531,17 +4628,17 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "16:00",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -4553,17 +4650,17 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "19:30",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -4583,7 +4680,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4605,7 +4702,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4627,30 +4724,8 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-19",
+          "date": "2026-12-22",
           "timeUtc": "09:30",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 4,
-          "date": "2026-12-19",
-          "timeUtc": "16:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
           "brandName": "Legal Eagle",
@@ -4670,9 +4745,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 5,
-          "date": "2026-12-20",
-          "timeUtc": "09:30",
+          "slotNumber": 4,
+          "date": "2026-12-22",
+          "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
           "brandName": "Maya",
@@ -4692,9 +4767,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 6,
-          "date": "2026-12-20",
-          "timeUtc": "16:30",
+          "slotNumber": 5,
+          "date": "2026-12-23",
+          "timeUtc": "09:30",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
           "brandName": "MindWave",
@@ -4714,9 +4789,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 7,
-          "date": "2026-12-21",
-          "timeUtc": "09:30",
+          "slotNumber": 6,
+          "date": "2026-12-23",
+          "timeUtc": "16:30",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
           "brandName": "Sphinx",
@@ -4736,30 +4811,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
-          "date": "2026-12-21",
-          "timeUtc": "16:30",
-          "optionId": "interstellar__landscape_spokesperson",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "landscape_spokesperson",
-          "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Interstellar Live Demo: Zero Install Required",
-          "platforms": [
-            "youtube",
-            "linkedin",
-            "facebook",
-            "instagram"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 9,
-          "date": "2026-12-22",
+          "slotNumber": 7,
+          "date": "2026-12-24",
           "timeUtc": "09:30",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -4780,8 +4833,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 10,
-          "date": "2026-12-22",
+          "slotNumber": 8,
+          "date": "2026-12-24",
           "timeUtc": "16:30",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -4802,8 +4855,52 @@
           "status": "planned"
         },
         {
+          "slotNumber": 9,
+          "date": "2026-12-25",
+          "timeUtc": "09:30",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2026-12-25",
+          "timeUtc": "16:30",
+          "optionId": "sphinx__landscape_spokesperson",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
           "slotNumber": 11,
-          "date": "2026-12-23",
+          "date": "2026-12-26",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4825,7 +4922,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2026-12-23",
+          "date": "2026-12-26",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4847,17 +4944,17 @@
         },
         {
           "slotNumber": 13,
-          "date": "2026-12-24",
+          "date": "2026-12-27",
           "timeUtc": "09:30",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -4869,17 +4966,17 @@
         },
         {
           "slotNumber": 14,
-          "date": "2026-12-24",
+          "date": "2026-12-27",
           "timeUtc": "16:30",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -4899,7 +4996,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-18",
+          "date": "2026-12-21",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4921,7 +5018,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-19",
+          "date": "2026-12-22",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4943,29 +5040,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-20",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 4,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4986,8 +5061,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 5,
-          "date": "2026-12-22",
+          "slotNumber": 4,
+          "date": "2026-12-24",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5008,8 +5083,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 6,
-          "date": "2026-12-23",
+          "slotNumber": 5,
+          "date": "2026-12-25",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5030,8 +5105,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 7,
-          "date": "2026-12-24",
+          "slotNumber": 6,
+          "date": "2026-12-26",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5052,30 +5127,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
-          "date": "2026-12-25",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__landscape_spokesperson",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "landscape_spokesperson",
-          "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Interstellar Live Demo: Zero Install Required",
-          "platforms": [
-            "youtube",
-            "linkedin",
-            "facebook",
-            "instagram"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 9,
-          "date": "2026-12-26",
+          "slotNumber": 7,
+          "date": "2026-12-27",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5096,8 +5149,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 10,
-          "date": "2026-12-27",
+          "slotNumber": 8,
+          "date": "2026-12-28",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5118,8 +5171,52 @@
           "status": "planned"
         },
         {
+          "slotNumber": 9,
+          "date": "2026-12-29",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2026-12-30",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__landscape_spokesperson",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
           "slotNumber": 11,
-          "date": "2026-12-28",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5141,7 +5238,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2026-12-29",
+          "date": "2027-01-01",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5163,29 +5260,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2026-12-30",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 14,
-          "date": "2026-12-31",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5206,8 +5281,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 15,
-          "date": "2027-01-01",
+          "slotNumber": 14,
+          "date": "2027-01-03",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5228,8 +5303,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 16,
-          "date": "2027-01-02",
+          "slotNumber": 15,
+          "date": "2027-01-04",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5250,8 +5325,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 17,
-          "date": "2027-01-03",
+          "slotNumber": 16,
+          "date": "2027-01-05",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5272,30 +5347,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 18,
-          "date": "2027-01-04",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__landscape_spokesperson",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "landscape_spokesperson",
-          "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Interstellar Live Demo: Zero Install Required",
-          "platforms": [
-            "youtube",
-            "linkedin",
-            "facebook",
-            "instagram"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 19,
-          "date": "2027-01-05",
+          "slotNumber": 17,
+          "date": "2027-01-06",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5316,8 +5369,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 20,
-          "date": "2027-01-06",
+          "slotNumber": 18,
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5338,8 +5391,52 @@
           "status": "planned"
         },
         {
+          "slotNumber": 19,
+          "date": "2027-01-08",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 20,
+          "date": "2027-01-09",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__landscape_spokesperson",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
           "slotNumber": 21,
-          "date": "2027-01-07",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5361,7 +5458,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-08",
+          "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5383,29 +5480,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-09",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__ugc_creator_short",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried Interstellar in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 24,
-          "date": "2027-01-10",
+          "date": "2027-01-12",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5426,8 +5501,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 25,
-          "date": "2027-01-11",
+          "slotNumber": 24,
+          "date": "2027-01-13",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5448,8 +5523,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 26,
-          "date": "2027-01-12",
+          "slotNumber": 25,
+          "date": "2027-01-14",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5470,8 +5545,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 27,
-          "date": "2027-01-13",
+          "slotNumber": 26,
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5492,30 +5567,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 28,
-          "date": "2027-01-14",
-          "timeUtc": "10:00",
-          "optionId": "interstellar__landscape_spokesperson",
-          "brandId": "interstellar",
-          "brandName": "Interstellar",
-          "formatId": "landscape_spokesperson",
-          "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "elena_rostova",
-          "avatarName": "Elena Rostova",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Interstellar Live Demo: Zero Install Required",
-          "platforms": [
-            "youtube",
-            "linkedin",
-            "facebook",
-            "instagram"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 29,
-          "date": "2027-01-15",
+          "slotNumber": 27,
+          "date": "2027-01-16",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5536,8 +5589,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 30,
-          "date": "2027-01-16",
+          "slotNumber": 28,
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5548,6 +5601,50 @@
           "avatarName": "Nadia Al-Mansoor",
           "angleId": "problem_solution_hook",
           "suggestedHook": "Maya Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 29,
+          "date": "2027-01-18",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 30,
+          "date": "2027-01-19",
+          "timeUtc": "10:00",
+          "optionId": "sphinx__landscape_spokesperson",
+          "brandId": "sphinx",
+          "brandName": "Sphinx",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "marcus_cole",
+          "avatarName": "Marcus Cole",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
           "platforms": [
             "youtube",
             "linkedin",

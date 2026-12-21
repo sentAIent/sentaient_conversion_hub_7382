@@ -78,6 +78,8 @@ import {
   buildXOAuth1Header,
   refreshXOAuth2Token,
   publishDirectX,
+  publishDirectInstagram,
+  publishDirectTelegram,
 } from '../src/direct-publishers.mjs';
 
 const EXPECTED_BRANDS = [
@@ -1304,6 +1306,74 @@ test('refreshXOAuth2Token and publishDirectX support OAuth 2.0 refresh token rot
     assert.equal(res.provider, 'direct_x_oauth2_refresh');
     assert.equal(res.postId, '1999888777666');
     assert.equal(capturedTweetAuth, 'Bearer fresh_bearer_token_999');
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectInstagram auto-resolves real IG Business ID and publishDirectTelegram rejects bot username', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_tg_'));
+  const imgPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(imgPath, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  const originalFetch = globalThis.fetch;
+  const calledUrls = [];
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    calledUrls.push(urlStr);
+    if (urlStr.includes('graph.facebook.com/v21.0/215095011697482?fields=instagram_business_account')) {
+      return new Response(JSON.stringify({ instagram_business_account: { id: '178414999888777' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/178414999888777/media_publish')) {
+      return new Response(JSON.stringify({ id: '998877665544' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/178414999888777/media')) {
+      return new Response(JSON.stringify({ id: 'container_123' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/998877665544?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/TEST123/' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${urlStr}`);
+  };
+
+  try {
+    const igRes = await publishDirectInstagram({
+      copy: { shortPost: 'Auto-resolved IG test.' },
+      media: { cardPath: imgPath },
+      runId: 'test_ig_resolve',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+        FACEBOOK_PAGE_ID: '215095011697482',
+        INSTAGRAM_ACCOUNT_ID: '215095011697482',
+        AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+      },
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.postUrl, 'https://www.instagram.com/p/TEST123/');
+    assert.ok(calledUrls.some((u) => u.includes('/178414999888777/media')));
+
+    const tgRes = await publishDirectTelegram({
+      copy: { shortPost: 'Should reject bot self-username.' },
+      env: {
+        TELEGRAM_BOT_TOKEN: '123456:REAL_BOT_TOKEN_987654',
+        TELEGRAM_CHAT_ID: 'sentAIent_AutoPilotbot',
+      },
+    });
+    assert.equal(tgRes.success, false);
+    assert.match(tgRes.error, /bot username/i);
   } finally {
     globalThis.fetch = originalFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

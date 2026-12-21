@@ -8,7 +8,17 @@ const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|ch
 const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
 const DEFAULT_FACEBOOK_PAGE_ID = '215095011697482';
 const META_GRAPH_VERSION = 'v21.0';
-const LINKEDIN_API_VERSION = '202501';
+
+function getLinkedinApiVersion(env = process.env) {
+  const override = String(env.LINKEDIN_API_VERSION || '').trim();
+  if (/^\d{6}$/.test(override)) return override;
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - 2);
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}${month}`;
+}
 
 /**
  * Validates that a credential string looks real (non-empty, >= 8 chars, not a placeholder).
@@ -273,7 +283,7 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
     const liHeaders = {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      'LinkedIn-Version': LINKEDIN_API_VERSION,
+      'LinkedIn-Version': getLinkedinApiVersion(env),
       'X-Restli-Protocol-Version': '2.0.0',
     };
 
@@ -443,11 +453,35 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
   }
 }
 
+async function resolveInstagramBusinessId(token, env) {
+  const fbPageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
+  const configured = String(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '').trim();
+  if (configured && !PLACEHOLDER_RE.test(configured) && configured !== fbPageId) {
+    return configured;
+  }
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${fbPageId}?fields=instagram_business_account&access_token=${encodeURIComponent(token)}`
+    );
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const resolved = data?.instagram_business_account?.id;
+      if (resolved) return String(resolved).trim();
+    }
+  } catch {
+    // Fall through to configured value
+  }
+  return configured && !PLACEHOLDER_RE.test(configured) ? configured : null;
+}
+
 export async function publishDirectInstagram({ brand, copy, media, runId, env = process.env } = {}) {
   const token = getInstagramToken(env);
-  const igId = String(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '').trim();
-  if (!token || !igId || PLACEHOLDER_RE.test(igId)) {
-    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing Meta token or INSTAGRAM_ACCOUNT_ID' };
+  if (!token) {
+    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing Meta token for Instagram' };
+  }
+  const igId = await resolveInstagramBusinessId(token, env);
+  if (!igId || PLACEHOLDER_RE.test(igId)) {
+    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing or unresolvable INSTAGRAM_ACCOUNT_ID' };
   }
 
   const isVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath) && (!media?.cardPath || media?.formatId === 'vertical_avatar_reel'));
@@ -981,9 +1015,23 @@ export async function publishDirectX({ copy, env = process.env } = {}) {
 
 export async function publishDirectTelegram({ copy, media, env = process.env } = {}) {
   const token = env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
+  let chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   if (!isValidSecret(token) || !chatId) {
     return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: 'Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID' };
+  }
+  const isNumericChatId = /^-?\d+$/.test(chatId);
+  if (!isNumericChatId) {
+    if (chatId.replace(/^@/, '').toLowerCase().endsWith('bot')) {
+      return {
+        platform: 'telegram',
+        provider: 'direct_telegram_bot',
+        success: false,
+        error: `TELEGRAM_CHAT_ID ("${chatId}") looks like a bot username. Bots cannot message themselves — set it to your Telegram channel @username or numeric chat ID.`,
+      };
+    }
+    if (!chatId.startsWith('@')) {
+      chatId = `@${chatId}`;
+    }
   }
   try {
     const caption = String(copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
@@ -1003,7 +1051,8 @@ export async function publishDirectTelegram({ copy, media, env = process.env } =
     }
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.ok) {
-      return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: `Telegram HTTP ${res.status}` };
+      const desc = data?.description ? `: ${data.description}` : '';
+      return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: `Telegram HTTP ${res.status}${desc}` };
     }
     return {
       platform: 'telegram',

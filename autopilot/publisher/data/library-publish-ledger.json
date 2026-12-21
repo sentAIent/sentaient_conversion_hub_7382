@@ -343,6 +343,95 @@
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797629284490.json",
       "evaluatedAt": null,
       "actualMetrics": null
+    },
+    {
+      "runId": "lib_interstellar_1797821369918",
+      "libraryId": "ap_1794660105147_xdddm",
+      "dedupeKey": "interstellar::next generation space simulation gaming mechanics",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Next-generation space simulation gaming mechanics",
+      "libraryScore": 96,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 7.1,
+        "vtr": 57,
+        "views": 6621,
+        "shares": 77,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": 5774,
+        "calibration": {
+          "status": "underperforming",
+          "actualViews": 5774,
+          "calibratedAt": "2026-11-14T12:58:33.881Z",
+          "accuracyScore": 87,
+          "varianceViews": -847,
+          "projectedViews": 6621,
+          "variancePercent": -12.8,
+          "learningTakeaway": "Trailed AI projection by -12.8%. Hook retention drop-off; tighten opening 3 seconds and clarify CTA in future prompts."
+        },
+        "impressions": 13103,
+        "projections": {
+          "projectedCTR": 7.1,
+          "projectedVTR": 57,
+          "projectedViews": 6621,
+          "modelConfidence": 95,
+          "projectedShares": 77,
+          "projectedImpressions": 15228,
+          "projectedEngagementRate": 5.3
+        },
+        "engagementRate": 4.8,
+        "projectedViews": 6621,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "LinkedIn": {
+            "views": 4304,
+            "engagementRate": 6.4,
+            "specificMetricLabel": "Lead Inquiries",
+            "specificMetricValue": "53"
+          },
+          "Twitter / X": {
+            "views": 2317,
+            "engagementRate": 4.2,
+            "specificMetricLabel": "Profile Clicks",
+            "specificMetricValue": "470"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "linkedin",
+        "facebook"
+      ],
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279005694252989",
+          "postId": "215095011697482_122279005694252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540609996389072896/",
+          "postId": "urn:li:share:7540609996389072896",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-21T02:49:37.493Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797821376675.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
     }
   ]
 }
