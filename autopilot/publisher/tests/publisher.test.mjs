@@ -78,9 +78,11 @@ import {
   buildXOAuth1Header,
   refreshXOAuth2Token,
   publishDirectX,
+  publishDirectFacebook,
   publishDirectInstagram,
   publishDirectTelegram,
 } from '../src/direct-publishers.mjs';
+import { resolveBrandPlatformTargets } from '../src/account-routing.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -1374,6 +1376,129 @@ test('publishDirectInstagram auto-resolves real IG Business ID and publishDirect
     });
     assert.equal(tgRes.success, false);
     assert.match(tgRes.error, /bot username/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('resolveBrandPlatformTargets resolves per-brand env, JSON, socialAccounts, and cross-posting defaults', () => {
+  const baseEnv = {
+    FACEBOOK_PAGE_ID: '215095011697482',
+    INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+    FACEBOOK_PAGE_ID_ICEBREAKER: '998877665544',
+    INSTAGRAM_ACCOUNT_ID_ICEBREAKER: '178414000111222',
+    AUTOPILOT_CROSSPOST_DEFAULT_ICEBREAKER: 'true',
+    AUTOPILOT_BRAND_ACCOUNTS_JSON: JSON.stringify({
+      mindwave: {
+        facebookPageIds: ['555444333222'],
+        instagramAccountIds: ['178414000333444', '178414000555666'],
+        alsoPostToDefault: false,
+      },
+    }),
+  };
+
+  // Per-brand env + cross-post default
+  const iceFb = resolveBrandPlatformTargets({ platform: 'facebook', brand: { id: 'icebreaker' }, env: baseEnv });
+  assert.deepEqual(iceFb.targets, ['998877665544', '215095011697482']);
+  assert.equal(iceFb.alsoPostToDefault, true);
+  assert.equal(iceFb.source, 'env:FACEBOOK_PAGE_ID_ICEBREAKER');
+
+  // AUTOPILOT_BRAND_ACCOUNTS_JSON multi-account
+  const mwIg = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'mindwave' }, env: baseEnv });
+  assert.deepEqual(mwIg.targets, ['178414000333444', '178414000555666']);
+  assert.equal(mwIg.alsoPostToDefault, false);
+
+  // Brand profile socialAccounts fallback
+  const spFb = resolveBrandPlatformTargets({
+    platform: 'facebook',
+    brand: { id: 'sphinx', socialAccounts: { facebookPageIds: ['777888999000'], alsoPostToDefault: true } },
+    env: baseEnv,
+  });
+  assert.deepEqual(spFb.targets, ['777888999000', '215095011697482']);
+  assert.equal(spFb.source, 'profile:sphinx.socialAccounts');
+
+  // Global default fallback when brand has no override
+  const defIg = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'interstellar' }, env: baseEnv });
+  assert.deepEqual(defIg.targets, ['17841467094169108']);
+  assert.equal(defIg.source, 'global_default');
+});
+
+test('publishDirectFacebook and publishDirectInstagram fan out across multiple accounts and extract all live URLs', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_multi_meta_'));
+  const imgPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(imgPath, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  const originalFetch = globalThis.fetch;
+  const calledUrls = [];
+
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calledUrls.push(u);
+    if (u.includes('?fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'derived_tok' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/111111/feed')) {
+      return new Response(JSON.stringify({ id: '111111_101' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/222222/feed')) {
+      return new Response(JSON.stringify({ id: '222222_202' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414111/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_post_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414222/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_post_2' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414111/media')) {
+      return new Response(JSON.stringify({ id: 'c_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414222/media')) {
+      return new Response(JSON.stringify({ id: 'c_2' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/ig_post_1?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/MULTI1/' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/ig_post_2?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/MULTI2/' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  };
+
+  try {
+    const multiEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+      FACEBOOK_PAGE_ID_ICEBREAKER: '111111,222222',
+      INSTAGRAM_ACCOUNT_ID_ICEBREAKER: '178414111,178414222',
+      AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+    };
+
+    const fbRes = await publishDirectFacebook({
+      brand: { id: 'icebreaker', name: 'Icebreaker' },
+      copy: { shortPost: 'Multi-page FB test.' },
+      media: {},
+      env: multiEnv,
+    });
+    assert.equal(fbRes.success, true);
+    assert.equal(fbRes.accountResults.length, 2);
+
+    const igRes = await publishDirectInstagram({
+      brand: { id: 'icebreaker', name: 'Icebreaker' },
+      copy: { shortPost: 'Multi-account IG test.' },
+      media: { cardPath: imgPath },
+      runId: 'multi_ig_test',
+      env: multiEnv,
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.accountResults.length, 2);
+
+    const liveUrls = extractLiveUrlsFromResults([
+      { ...fbRes, platforms: ['facebook'] },
+      { ...igRes, platforms: ['instagram'] },
+    ]);
+    assert.equal(liveUrls.length, 4);
+    assert.ok(liveUrls.some((u) => u.accountId === '178414111' && u.url.includes('MULTI1')));
+    assert.ok(liveUrls.some((u) => u.accountId === '178414222' && u.url.includes('MULTI2')));
   } finally {
     globalThis.fetch = originalFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });

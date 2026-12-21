@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
+import { resolveBrandPlatformTargets } from './account-routing.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
 const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
@@ -272,13 +273,19 @@ async function resolveLinkedinAuthorUrn(token, env) {
 }
 
 export async function publishDirectLinkedIn({ brand, copy, media, env = process.env } = {}) {
-  const token = env.LINKEDIN_ACCESS_TOKEN?.trim();
+  const routing = resolveBrandPlatformTargets({ platform: 'linkedin', brand, env });
+  const token = (routing.tokenOverride || env.LINKEDIN_ACCESS_TOKEN)?.trim();
   if (!isValidSecret(token)) {
     return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: 'Missing LINKEDIN_ACCESS_TOKEN' };
   }
 
+  const effectiveEnv =
+    routing.source !== 'global_default' && routing.targets[0]
+      ? { ...env, LINKEDIN_AUTHOR_URN: routing.targets[0] }
+      : env;
+
   try {
-    const author = await resolveLinkedinAuthorUrn(token, env);
+    const author = await resolveLinkedinAuthorUrn(token, effectiveEnv);
     const commentary = String(copy?.linkedinPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 2900);
     const liHeaders = {
       Authorization: `Bearer ${token}`,
@@ -387,70 +394,103 @@ async function resolveFacebookPageAccessToken(token, pageId) {
 }
 
 export async function publishDirectFacebook({ brand, copy, media, env = process.env } = {}) {
-  const token = getMetaToken(env);
-  const pageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
-  if (!token || !pageId) {
+  const routing = resolveBrandPlatformTargets({ platform: 'facebook', brand, env });
+  const token = routing.tokenOverride || getMetaToken(env);
+  const pageIds = routing.targets;
+  if (!token || pageIds.length === 0) {
     return { platform: 'facebook', provider: 'direct_meta_graph', success: false, error: 'Missing Meta Page token or FACEBOOK_PAGE_ID' };
   }
 
-  try {
-    const pageToken = await resolveFacebookPageAccessToken(token, pageId);
-    const caption = String(copy?.shortPost || copy?.videoCaption || '').trim();
-    const hasCard = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
-    const hasVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
+  const caption = String(copy?.shortPost || copy?.videoCaption || '').trim();
+  const hasCard = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
+  const hasVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
+  const accountResults = [];
 
-    let res;
-    let endpointType = 'feed';
-    if (hasVideo && !hasCard) {
-      endpointType = 'videos';
-      const fd = new FormData();
-      fd.append('access_token', pageToken);
-      fd.append('description', caption);
-      fd.append('source', new Blob([fs.readFileSync(media.videoPath)], { type: getMimeType(media.videoPath) }), path.basename(media.videoPath));
-      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/videos`, { method: 'POST', body: fd });
-    } else if (hasCard) {
-      endpointType = 'photos';
-      const fd = new FormData();
-      fd.append('access_token', pageToken);
-      fd.append('caption', caption);
-      fd.append('source', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
-      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, { method: 'POST', body: fd });
-    } else {
-      const fd = new FormData();
-      fd.append('access_token', pageToken);
-      fd.append('message', caption);
-      if (copy?.primaryWebUrl) fd.append('link', copy.primaryWebUrl);
-      res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/feed`, { method: 'POST', body: fd });
-    }
+  for (const pageId of pageIds) {
+    try {
+      const pageToken = await resolveFacebookPageAccessToken(token, pageId);
+      let res;
+      let endpointType = 'feed';
+      if (hasVideo && !hasCard) {
+        endpointType = 'videos';
+        const fd = new FormData();
+        fd.append('access_token', pageToken);
+        fd.append('description', caption);
+        fd.append('source', new Blob([fs.readFileSync(media.videoPath)], { type: getMimeType(media.videoPath) }), path.basename(media.videoPath));
+        res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/videos`, { method: 'POST', body: fd });
+      } else if (hasCard) {
+        endpointType = 'photos';
+        const fd = new FormData();
+        fd.append('access_token', pageToken);
+        fd.append('caption', caption);
+        fd.append('source', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
+        res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, { method: 'POST', body: fd });
+      } else {
+        const fd = new FormData();
+        fd.append('access_token', pageToken);
+        fd.append('message', caption);
+        if (copy?.primaryWebUrl) fd.append('link', copy.primaryWebUrl);
+        res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/feed`, { method: 'POST', body: fd });
+      }
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok || data?.error) {
-      return {
-        platform: 'facebook',
-        provider: 'direct_meta_graph',
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.error) {
+        accountResults.push({
+          accountId: pageId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: `Meta Graph FB HTTP ${res.status}: ${data?.error?.message || JSON.stringify(data || {}).slice(0, 260)}`,
+        });
+        continue;
+      }
+
+      const postId = data?.post_id || data?.id || null;
+      const postUrl = postId
+        ? endpointType === 'videos'
+          ? `https://www.facebook.com/reel/${postId}`
+          : `https://www.facebook.com/${postId}`
+        : null;
+
+      accountResults.push({
+        accountId: pageId,
+        success: true,
+        postId,
+        postUrl,
+        response: { pageId, endpointType, raw: data },
+      });
+    } catch (err) {
+      accountResults.push({
+        accountId: pageId,
         success: false,
-        error: `Meta Graph FB HTTP ${res.status}: ${data?.error?.message || JSON.stringify(data || {}).slice(0, 260)}`,
-      };
+        postId: null,
+        postUrl: null,
+        error: err?.message || String(err),
+      });
     }
+  }
 
-    const postId = data?.post_id || data?.id || null;
-    const postUrl = postId
-      ? endpointType === 'videos'
-        ? `https://www.facebook.com/reel/${postId}`
-        : `https://www.facebook.com/${postId}`
-      : null;
-
+  const successes = accountResults.filter((r) => r.success);
+  if (successes.length === 0) {
     return {
       platform: 'facebook',
       provider: 'direct_meta_graph',
-      success: true,
-      postId,
-      postUrl,
-      response: { pageId, endpointType, raw: data },
+      success: false,
+      error: accountResults.map((r) => `[${r.accountId}] ${r.error}`).join('; '),
+      ...(accountResults.length > 1 ? { accountResults } : {}),
     };
-  } catch (err) {
-    return { platform: 'facebook', provider: 'direct_meta_graph', success: false, error: err?.message || String(err) };
   }
+
+  const primary = successes[0];
+  return {
+    platform: 'facebook',
+    provider: 'direct_meta_graph',
+    success: true,
+    postId: primary.postId,
+    postUrl: primary.postUrl,
+    response: primary.response,
+    ...(accountResults.length > 1 ? { accountResults } : {}),
+  };
 }
 
 async function resolveInstagramBusinessId(token, env) {
@@ -475,12 +515,25 @@ async function resolveInstagramBusinessId(token, env) {
 }
 
 export async function publishDirectInstagram({ brand, copy, media, runId, env = process.env } = {}) {
-  const token = getInstagramToken(env);
+  const routing = resolveBrandPlatformTargets({ platform: 'instagram', brand, env });
+  const token = routing.tokenOverride || getInstagramToken(env);
   if (!token) {
     return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing Meta token for Instagram' };
   }
-  const igId = await resolveInstagramBusinessId(token, env);
-  if (!igId || PLACEHOLDER_RE.test(igId)) {
+
+  let igIds = routing.targets.filter((id) => id && !PLACEHOLDER_RE.test(id));
+  if (igIds.length === 0) {
+    const resolved = await resolveInstagramBusinessId(token, env);
+    if (resolved) igIds = [resolved];
+  } else if (igIds.length === 1) {
+    const fbPageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
+    if (igIds[0] === fbPageId) {
+      const resolved = await resolveInstagramBusinessId(token, env);
+      if (resolved) igIds = [resolved];
+    }
+  }
+
+  if (igIds.length === 0) {
     return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing or unresolvable INSTAGRAM_ACCOUNT_ID' };
   }
 
@@ -490,6 +543,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'No media file available for Instagram post.' };
   }
 
+  // Upload media ONCE and reuse the same public URL across all target IG accounts
   const hosted = await uploadMediaToPublicUrl({ filePath, runId, env });
   if (!hosted.ok || !hosted.url) {
     return {
@@ -500,83 +554,130 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     };
   }
 
-  try {
-    const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
-    const params = new URLSearchParams({ access_token: token, caption });
-    if (isVideo) {
-      params.set('media_type', 'REELS');
-      params.set('video_url', hosted.url);
-    } else {
-      params.set('image_url', hosted.url);
-    }
+  const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
+  const accountResults = [];
 
-    const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
-      method: 'POST',
-      body: params,
-    });
-    const createData = await createRes.json().catch(() => null);
-    if (!createRes.ok || !createData?.id) {
-      return {
-        platform: 'instagram',
-        provider: 'direct_meta_graph',
-        success: false,
-        error: `IG container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
-      };
-    }
+  for (const igId of igIds) {
+    try {
+      const params = new URLSearchParams({ access_token: token, caption });
+      if (isVideo) {
+        params.set('media_type', 'REELS');
+        params.set('video_url', hosted.url);
+      } else {
+        params.set('image_url', hosted.url);
+      }
 
-    const containerId = createData.id;
-    if (isVideo) {
-      for (let i = 0; i < 12; i += 1) {
-        await new Promise((r) => setTimeout(r, 5000));
-        const pollRes = await fetch(
-          `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
-        );
-        const pollData = await pollRes.json().catch(() => null);
-        if (pollData?.status_code === 'FINISHED') break;
-        if (pollData?.status_code === 'ERROR') {
-          return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Instagram video container processing failed.' };
+      const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+        method: 'POST',
+        body: params,
+      });
+      const createData = await createRes.json().catch(() => null);
+      if (!createRes.ok || !createData?.id) {
+        accountResults.push({
+          accountId: igId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: `IG container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+        });
+        continue;
+      }
+
+      const containerId = createData.id;
+      let processingFailed = false;
+      if (isVideo) {
+        for (let i = 0; i < 12; i += 1) {
+          await new Promise((r) => setTimeout(r, 5000));
+          const pollRes = await fetch(
+            `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
+          );
+          const pollData = await pollRes.json().catch(() => null);
+          if (pollData?.status_code === 'FINISHED') break;
+          if (pollData?.status_code === 'ERROR') {
+            processingFailed = true;
+            break;
+          }
         }
       }
-    }
+      if (processingFailed) {
+        accountResults.push({
+          accountId: igId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: 'Instagram video container processing failed.',
+        });
+        continue;
+      }
 
-    const pubParams = new URLSearchParams({ access_token: token, creation_id: containerId });
-    const pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
-      method: 'POST',
-      body: pubParams,
-    });
-    const pubData = await pubRes.json().catch(() => null);
-    if (!pubRes.ok || !pubData?.id) {
-      return {
-        platform: 'instagram',
-        provider: 'direct_meta_graph',
+      const pubParams = new URLSearchParams({ access_token: token, creation_id: containerId });
+      const pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
+        method: 'POST',
+        body: pubParams,
+      });
+      const pubData = await pubRes.json().catch(() => null);
+      if (!pubRes.ok || !pubData?.id) {
+        accountResults.push({
+          accountId: igId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: `IG publish HTTP ${pubRes.status}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
+        });
+        continue;
+      }
+
+      const postId = pubData.id;
+      let postUrl = null;
+      try {
+        const linkRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${postId}?fields=permalink&access_token=${encodeURIComponent(token)}`
+        );
+        const linkData = await linkRes.json().catch(() => null);
+        if (linkData?.permalink) postUrl = linkData.permalink;
+      } catch {
+        // Non-fatal permalink lookup
+      }
+
+      accountResults.push({
+        accountId: igId,
+        success: true,
+        postId,
+        postUrl,
+        response: { igId, hostedVia: hosted.provider, raw: pubData },
+      });
+    } catch (err) {
+      accountResults.push({
+        accountId: igId,
         success: false,
-        error: `IG publish HTTP ${pubRes.status}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
-      };
+        postId: null,
+        postUrl: null,
+        error: err?.message || String(err),
+      });
     }
+  }
 
-    const postId = pubData.id;
-    let postUrl = null;
-    try {
-      const linkRes = await fetch(
-        `https://graph.facebook.com/${META_GRAPH_VERSION}/${postId}?fields=permalink&access_token=${encodeURIComponent(token)}`
-      );
-      const linkData = await linkRes.json().catch(() => null);
-      if (linkData?.permalink) postUrl = linkData.permalink;
-    } catch {
-      // Non-fatal permalink lookup
-    }
-
+  const successes = accountResults.filter((r) => r.success);
+  if (successes.length === 0) {
     return {
       platform: 'instagram',
       provider: 'direct_meta_graph',
-      success: true,
-      postId,
-      postUrl,
-      response: { igId, hostedVia: hosted.provider, raw: pubData },
+      success: false,
+      error: accountResults.map((r) => `[${r.accountId}] ${r.error}`).join('; '),
+      ...(accountResults.length > 1 ? { accountResults } : {}),
     };
-  } catch (err) {
-    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: err?.message || String(err) };
   }
+
+  const primary = successes[0];
+  return {
+    platform: 'instagram',
+    provider: 'direct_meta_graph',
+    success: true,
+    postId: primary.postId,
+    postUrl: primary.postUrl,
+    response: primary.response,
+    ...(accountResults.length > 1 ? { accountResults } : {}),
+  };
 }
 
 function buildBlueskyFacets(text) {
@@ -1013,58 +1114,100 @@ export async function publishDirectX({ copy, env = process.env } = {}) {
   }
 }
 
-export async function publishDirectTelegram({ copy, media, env = process.env } = {}) {
-  const token = env.TELEGRAM_BOT_TOKEN?.trim();
-  let chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
-  if (!isValidSecret(token) || !chatId) {
+export async function publishDirectTelegram({ brand, copy, media, env = process.env } = {}) {
+  const routing = resolveBrandPlatformTargets({ platform: 'telegram', brand, env });
+  const token = (routing.tokenOverride || env.TELEGRAM_BOT_TOKEN)?.trim();
+  const chatTargets = routing.targets;
+  if (!isValidSecret(token) || chatTargets.length === 0) {
     return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: 'Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID' };
   }
-  const isNumericChatId = /^-?\d+$/.test(chatId);
-  if (!isNumericChatId) {
-    if (chatId.replace(/^@/, '').toLowerCase().endsWith('bot')) {
-      return {
-        platform: 'telegram',
-        provider: 'direct_telegram_bot',
+
+  const caption = String(copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
+  const accountResults = [];
+
+  for (let chatId of chatTargets) {
+    const isNumericChatId = /^-?\d+$/.test(chatId);
+    if (!isNumericChatId) {
+      if (chatId.replace(/^@/, '').toLowerCase().endsWith('bot')) {
+        accountResults.push({
+          accountId: chatId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: `TELEGRAM_CHAT_ID ("${chatId}") looks like a bot username. Bots cannot message themselves — set it to your Telegram channel @username or numeric chat ID.`,
+        });
+        continue;
+      }
+      if (!chatId.startsWith('@')) {
+        chatId = `@${chatId}`;
+      }
+    }
+    try {
+      let res;
+      if (media?.cardPath && fs.existsSync(media.cardPath)) {
+        const fd = new FormData();
+        fd.append('chat_id', chatId);
+        fd.append('caption', caption);
+        fd.append('photo', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
+        res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
+      } else {
+        res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: caption }),
+        });
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        const desc = data?.description ? `: ${data.description}` : '';
+        accountResults.push({
+          accountId: chatId,
+          success: false,
+          postId: null,
+          postUrl: null,
+          error: `Telegram HTTP ${res.status}${desc}`,
+        });
+        continue;
+      }
+      accountResults.push({
+        accountId: chatId,
+        success: true,
+        postId: String(data.result?.message_id || ''),
+        postUrl: null,
+        response: data,
+      });
+    } catch (err) {
+      accountResults.push({
+        accountId: chatId,
         success: false,
-        error: `TELEGRAM_CHAT_ID ("${chatId}") looks like a bot username. Bots cannot message themselves — set it to your Telegram channel @username or numeric chat ID.`,
-      };
-    }
-    if (!chatId.startsWith('@')) {
-      chatId = `@${chatId}`;
-    }
-  }
-  try {
-    const caption = String(copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
-    let res;
-    if (media?.cardPath && fs.existsSync(media.cardPath)) {
-      const fd = new FormData();
-      fd.append('chat_id', chatId);
-      fd.append('caption', caption);
-      fd.append('photo', new Blob([fs.readFileSync(media.cardPath)], { type: getMimeType(media.cardPath) }), path.basename(media.cardPath));
-      res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
-    } else {
-      res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text: caption }),
+        postId: null,
+        postUrl: null,
+        error: err?.message || String(err),
       });
     }
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.ok) {
-      const desc = data?.description ? `: ${data.description}` : '';
-      return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: `Telegram HTTP ${res.status}${desc}` };
-    }
+  }
+
+  const successes = accountResults.filter((r) => r.success);
+  if (successes.length === 0) {
     return {
       platform: 'telegram',
       provider: 'direct_telegram_bot',
-      success: true,
-      postId: String(data.result?.message_id || ''),
-      postUrl: null,
-      response: data,
+      success: false,
+      error: accountResults.map((r) => (accountResults.length > 1 ? `[${r.accountId}] ${r.error}` : r.error)).join('; '),
+      ...(accountResults.length > 1 ? { accountResults } : {}),
     };
-  } catch (err) {
-    return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: err?.message || String(err) };
   }
+
+  const primary = successes[0];
+  return {
+    platform: 'telegram',
+    provider: 'direct_telegram_bot',
+    success: true,
+    postId: primary.postId,
+    postUrl: primary.postUrl,
+    response: primary.response,
+    ...(accountResults.length > 1 ? { accountResults } : {}),
+  };
 }
 
 const DIRECT_DISPATCHERS = {
@@ -1132,6 +1275,7 @@ export async function publishViaDirectApis({
       success: Boolean(res.success),
       postId: res.postId || null,
       postUrl: res.postUrl || null,
+      ...(Array.isArray(res.accountResults) && res.accountResults.length > 0 ? { accountResults: res.accountResults } : {}),
       ...(res.error ? { error: res.error } : {}),
       ...(res.response ? { response: res.response } : {}),
     });
@@ -1155,8 +1299,23 @@ export async function publishViaDirectApis({
 export function extractLiveUrlsFromResults(results = []) {
   const urls = [];
   for (const r of results || []) {
-    if (!r?.success || !r?.postUrl) continue;
+    if (!r?.success) continue;
     const platform = r.platforms?.[0] || r.platform || 'unknown';
+    if (Array.isArray(r.accountResults) && r.accountResults.length > 0) {
+      for (const acc of r.accountResults) {
+        if (!acc?.success || !acc?.postUrl) continue;
+        urls.push({
+          platform,
+          accountId: acc.accountId || null,
+          url: acc.postUrl,
+          postId: acc.postId || null,
+          status: 'completed',
+          provider: r.provider || 'direct_api',
+        });
+      }
+      continue;
+    }
+    if (!r?.postUrl) continue;
     urls.push({
       platform,
       url: r.postUrl,

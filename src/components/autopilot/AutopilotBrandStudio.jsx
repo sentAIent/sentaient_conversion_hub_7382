@@ -86,6 +86,13 @@ export default function AutopilotBrandStudio({
         email: '',
         phone: '',
       },
+      socialAccounts: {
+        facebookPageIds: [],
+        instagramAccountIds: [],
+        linkedinAuthorUrn: '',
+        telegramChatIds: [],
+        alsoPostToDefault: false,
+      },
     };
     setSelectedId(slug);
     setDraft(fresh);
@@ -465,6 +472,109 @@ export default function AutopilotBrandStudio({
                 <option value="high_risk_only">High-Risk &amp; New Offers</option>
                 <option value="auto_after_plan">Auto-Publish Approved Plan</option>
               </select>
+            </label>
+          </div>
+
+          {/* Social Account Routing (Multi-Account Direct API) */}
+          <div className="rounded-xl bg-slate-950/75 border border-cyan-500/25 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-mono uppercase text-cyan-300 font-bold">
+                Social Account Routing (Multi-Account Direct API • $0/mo)
+              </div>
+              <span className="text-[10px] font-mono text-slate-400">
+                Leave blank to use SentAIent default accounts
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label className="space-y-1">
+                <span className="text-slate-300 font-semibold block">Facebook Page ID(s)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. 215095011697482, 998877665544"
+                  value={(draft.socialAccounts?.facebookPageIds || []).join(', ')}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      socialAccounts: {
+                        ...(draft.socialAccounts || {}),
+                        facebookPageIds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-300 font-semibold block">Instagram Business ID(s) (1784...)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. 17841467094169108"
+                  value={(draft.socialAccounts?.instagramAccountIds || []).join(', ')}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      socialAccounts: {
+                        ...(draft.socialAccounts || {}),
+                        instagramAccountIds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-300 font-semibold block">LinkedIn Author URN (optional override)</span>
+                <input
+                  type="text"
+                  placeholder="urn:li:organization:103042291"
+                  value={draft.socialAccounts?.linkedinAuthorUrn || ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      socialAccounts: {
+                        ...(draft.socialAccounts || {}),
+                        linkedinAuthorUrn: e.target.value.trim(),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-300 font-semibold block">Telegram Channel / Chat ID(s)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. @sentaient, 1475885654"
+                  value={(draft.socialAccounts?.telegramChatIds || []).join(', ')}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      socialAccounts: {
+                        ...(draft.socialAccounts || {}),
+                        telegramChatIds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+                />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.socialAccounts?.alsoPostToDefault)}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    socialAccounts: {
+                      ...(draft.socialAccounts || {}),
+                      alsoPostToDefault: e.target.checked,
+                    },
+                  })
+                }
+                className="rounded border-slate-600 bg-slate-900 text-cyan-400"
+              />
+              <span>Also cross-post to SentAIent default FB/IG/Telegram accounts (<code className="text-cyan-300">alsoPostToDefault</code>)</span>
             </label>
           </div>
 
