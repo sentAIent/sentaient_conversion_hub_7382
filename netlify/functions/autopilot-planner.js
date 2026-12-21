@@ -540,6 +540,212 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted, id: itemId, status: decision }) };
   }
 
+  if (action === 'discover_meta_accounts') {
+    const metaToken = (
+      process.env.META_PAGE_ACCESS_TOKEN ||
+      process.env.FACEBOOK_PAGE_ACCESS_TOKEN ||
+      process.env.META_ACCESS_TOKEN ||
+      ''
+    ).trim();
+    const graphVersion = 'v21.0';
+
+    if (!metaToken) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          live: false,
+          graphVersion,
+          pages: [],
+          instagramAccounts: [],
+          hint: 'META_PAGE_ACCESS_TOKEN is not set in Netlify env vars. Showing synced snapshot — run `npm --prefix autopilot/publisher run meta:accounts -- --sync` locally to refresh.',
+        }),
+      };
+    }
+
+    const pages = [];
+    const igMap = new Map();
+    const warnings = [];
+
+    try {
+      const pRes = await fetch(
+        `https://graph.facebook.com/${graphVersion}/me/accounts?fields=id,name,instagram_business_account{id,username,name}&limit=100&access_token=${encodeURIComponent(metaToken)}`
+      );
+      const pData = await pRes.json().catch(() => null);
+      if (pRes.ok && Array.isArray(pData?.data)) {
+        for (const p of pData.data) {
+          const ig = p.instagram_business_account || null;
+          pages.push({
+            id: String(p.id),
+            name: String(p.name || p.id),
+            linkedInstagramId: ig?.id ? String(ig.id) : null,
+            linkedInstagramUsername: ig?.username ? String(ig.username) : null,
+          });
+          if (ig?.id) {
+            igMap.set(String(ig.id), {
+              id: String(ig.id),
+              username: ig.username ? String(ig.username) : null,
+              name: ig.name ? String(ig.name) : null,
+              source: 'page_link',
+              verified: true,
+            });
+          }
+        }
+      } else {
+        warnings.push(pData?.error?.message || `Pages query HTTP ${pRes.status}`);
+      }
+    } catch (err) {
+      warnings.push(`Pages query error: ${err.message}`);
+    }
+
+    try {
+      const aRes = await fetch(
+        `https://graph.facebook.com/${graphVersion}/me/assigned_instagram_accounts?fields=id,username,name&limit=100&access_token=${encodeURIComponent(metaToken)}`
+      );
+      const aData = await aRes.json().catch(() => null);
+      if (aRes.ok && Array.isArray(aData?.data)) {
+        for (const ig of aData.data) {
+          const id = String(ig.id);
+          const prev = igMap.get(id);
+          igMap.set(id, {
+            id,
+            username: ig.username ? String(ig.username) : (prev?.username || null),
+            name: ig.name ? String(ig.name) : (prev?.name || null),
+            source: prev ? `${prev.source}+assigned` : 'assigned',
+            verified: true,
+          });
+        }
+      } else if (aData?.error?.message) {
+        warnings.push(aData.error.message);
+      }
+    } catch (err) {
+      warnings.push(`Assigned IG query error: ${err.message}`);
+    }
+
+    const instagramAccounts = [...igMap.values()].sort((a, b) =>
+      String(a.username || a.id).localeCompare(String(b.username || b.id))
+    );
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        live: true,
+        generatedAt: new Date().toISOString(),
+        graphVersion,
+        pages,
+        instagramAccounts,
+        warnings,
+      }),
+    };
+  }
+
+  if (action === 'save_brand_accounts') {
+    const raw = body.config;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return {
+        statusCode: 400,
+        headers: secHeaders,
+        body: JSON.stringify({ ok: false, error: 'Invalid brand accounts config object.' }),
+      };
+    }
+
+    const cleanIdList = (list) =>
+      [...new Set((Array.isArray(list) ? list : String(list || '').split(',')).map((s) => sanitizePromptInput(String(s || ''), 120).trim()).filter(Boolean))].slice(0, 50);
+
+    const g = raw.globalDefaults && typeof raw.globalDefaults === 'object' ? raw.globalDefaults : {};
+    const sanitizedGlobal = {
+      facebookPageIds: cleanIdList(g.facebookPageIds),
+      instagramAlwaysPublishIds: cleanIdList(g.instagramAlwaysPublishIds),
+      instagramAlwaysCrosspost: g.instagramAlwaysCrosspost !== false,
+    };
+
+    const sanitizedBrands = {};
+    const brandsIn = raw.brands && typeof raw.brands === 'object' && !Array.isArray(raw.brands) ? raw.brands : {};
+    for (const [k, v] of Object.entries(brandsIn).slice(0, 100)) {
+      const slug = sanitizePromptInput(String(k || ''), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!slug || !v || typeof v !== 'object') continue;
+      sanitizedBrands[slug] = {
+        instagramAccountIds: cleanIdList(v.instagramAccountIds),
+        handles: cleanIdList(v.handles),
+        ...(cleanIdList(v.facebookPageIds).length > 0 ? { facebookPageIds: cleanIdList(v.facebookPageIds) } : {}),
+        ...(v.linkedinAuthorUrn ? { linkedinAuthorUrn: sanitizePromptInput(String(v.linkedinAuthorUrn), 120).trim() } : {}),
+        ...(cleanIdList(v.telegramChatIds).length > 0 ? { telegramChatIds: cleanIdList(v.telegramChatIds) } : {}),
+        ...(typeof v.alsoPostToDefault === 'boolean' ? { alsoPostToDefault: v.alsoPostToDefault } : {}),
+      };
+    }
+
+    const normalized = {
+      version: sanitizePromptInput(String(raw.version || '1.0.0'), 24),
+      updatedAt: new Date().toISOString(),
+      globalDefaults: sanitizedGlobal,
+      brands: sanitizedBrands,
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    let persisted = false;
+    let storageError = null;
+
+    if (sbUrl && sbKey && !isPlaceholder) {
+      const headers = {
+        apikey: sbKey,
+        Authorization: `Bearer ${sbKey}`,
+      };
+      const payload = JSON.stringify(normalized, null, 2);
+      try {
+        let putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-accounts.json`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'x-upsert': 'true',
+          },
+          body: payload,
+        });
+        if (putRes.status === 404 || putRes.status === 400) {
+          // Ensure private bucket exists then retry once
+          await fetch(`${sbUrl}/storage/v1/bucket`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: 'autopilot-secrets', name: 'autopilot-secrets', public: false }),
+          }).catch(() => null);
+          putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-accounts.json`, {
+            method: 'POST',
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+              'x-upsert': 'true',
+            },
+            body: payload,
+          });
+        }
+        persisted = putRes.ok;
+        if (!putRes.ok) {
+          const errTxt = await putRes.text().catch(() => '');
+          storageError = `Supabase Storage HTTP ${putRes.status}${errTxt ? `: ${errTxt.slice(0, 180)}` : ''}`;
+        }
+      } catch (err) {
+        storageError = err.message;
+      }
+    }
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        persisted,
+        storage: persisted ? 'supabase:autopilot-secrets/brand-accounts.json' : 'local_only',
+        ...(storageError ? { warning: storageError } : {}),
+        config: normalized,
+      }),
+    };
+  }
+
   return {
     statusCode: 400,
     headers: secHeaders,

@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   Palette,
+  Share2,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -25,6 +26,7 @@ import AutopilotNotificationPanel from '../components/autopilot/AutopilotNotific
 import AutopilotCheckinBanner from '../components/autopilot/AutopilotCheckinBanner';
 import AutopilotRulesManager from '../components/autopilot/AutopilotRulesManager';
 import AutopilotBrandStudio from '../components/autopilot/AutopilotBrandStudio';
+import AutopilotAccountsRouting from '../components/autopilot/AutopilotAccountsRouting';
 import AutopilotResultsLab from '../components/autopilot/AutopilotResultsLab';
 import AutopilotTranslatorStudio from '../components/autopilot/AutopilotTranslatorStudio';
 import {
@@ -293,6 +295,7 @@ export default function AutopilotPlannerPage() {
             { id: 'results', label: 'Posts, Evals & Approvals', icon: BarChart3 },
             { id: 'rules', label: 'Rules & Conditions', icon: ShieldCheck },
             { id: 'brands', label: 'Theme, Logos & Brand Data', icon: Palette },
+            { id: 'accounts', label: 'Accounts & Routing', icon: Share2 },
             { id: 'translator', label: 'Translate & Dub (24 Langs)', icon: Globe },
             { id: 'notifications', label: 'Email / SMS / Push', icon: Bell },
           ].map((tab) => {
@@ -589,6 +592,8 @@ export default function AutopilotPlannerPage() {
                 }
               />
             )}
+
+            {activeTab === 'accounts' && <AutopilotAccountsRouting />}
 
             {activeTab === 'translator' && <AutopilotTranslatorStudio />}
 

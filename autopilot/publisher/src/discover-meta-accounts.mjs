@@ -1,7 +1,14 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { loadPublisherEnv } from './env.mjs';
 import { isValidSecret } from './direct-publishers.mjs';
 import { parseBrandAccountsJson, parseIdList } from './account-routing.mjs';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+const SYNC_OUTPUT_PATH = path.join(REPO_ROOT, 'public', 'data', 'autopilot-meta-discovery.json');
+const SHOULD_SYNC = process.argv.includes('--sync');
 const META_GRAPH_VERSION = 'v21.0';
 
 loadPublisherEnv();
@@ -37,6 +44,9 @@ console.log(`Found ${pages.length} accessible Facebook Page(s):\n`);
 const exampleEnvLines = [];
 const exampleJson = {};
 
+const discoveredPages = [];
+const igById = new Map();
+
 for (const page of pages) {
   const ig = page.instagram_business_account || null;
   const brandSlug = String(page.name || page.id)
@@ -46,6 +56,23 @@ for (const page of pages) {
   const jsonKey = String(page.name || page.id)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '');
+
+  discoveredPages.push({
+    id: String(page.id),
+    name: String(page.name || page.id),
+    linkedInstagramId: ig?.id ? String(ig.id) : null,
+    linkedInstagramUsername: ig?.username ? String(ig.username) : null,
+  });
+
+  if (ig?.id) {
+    igById.set(String(ig.id), {
+      id: String(ig.id),
+      username: ig.username ? String(ig.username) : null,
+      name: ig.name ? String(ig.name) : null,
+      source: 'page_link',
+      verified: true,
+    });
+  }
 
   console.log(`- Facebook Page: ${page.name} (FACEBOOK_PAGE_ID=${page.id})`);
   if (ig?.id) {
@@ -74,6 +101,15 @@ try {
   if (assignedIgs.length > 0) {
     console.log(`\n--- All Assigned Instagram Business Accounts (${assignedIgs.length}) ---`);
     for (const ig of assignedIgs) {
+      const id = String(ig.id);
+      const existing = igById.get(id);
+      igById.set(id, {
+        id,
+        username: ig.username ? String(ig.username) : (existing?.username || null),
+        name: ig.name ? String(ig.name) : (existing?.name || null),
+        source: existing ? `${existing.source}+assigned` : 'assigned',
+        verified: true,
+      });
       console.log(`- ✅ ${ig.id} -> @${ig.username || ig.name || 'unknown'}${ig.name ? ` (${ig.name})` : ''}`);
     }
   }
@@ -107,6 +143,15 @@ if (configuredIgIds.size > 0) {
       );
       const igData = await igRes.json().catch(() => null);
       if (igRes.ok && igData?.id) {
+        const id = String(igData.id);
+        const existing = igById.get(id);
+        igById.set(id, {
+          id,
+          username: igData.username ? String(igData.username) : (existing?.username || null),
+          name: igData.name ? String(igData.name) : (existing?.name || null),
+          source: existing?.source || 'configured',
+          verified: true,
+        });
         console.log(`- ✅ ${igId} -> @${igData.username || igData.name || 'unknown'} (${igData.name || 'no name'})`);
       } else {
         console.log(`- ⚠️ ${igId} -> ${igData?.error?.message || `HTTP ${igRes.status}`}`);
@@ -115,6 +160,52 @@ if (configuredIgIds.size > 0) {
       console.log(`- ⚠️ ${igId} -> ${err?.message || String(err)}`);
     }
   }
+}
+
+// Merge tracked config/brand-accounts.json handles so --sync captures all assigned accounts
+try {
+  const trackedCfgPath = path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'brand-accounts.json');
+  if (fs.existsSync(trackedCfgPath)) {
+    const trackedCfg = JSON.parse(fs.readFileSync(trackedCfgPath, 'utf-8'));
+    for (const [brandKey, entry] of Object.entries(trackedCfg?.brands || {})) {
+      const ids = Array.isArray(entry?.instagramAccountIds) ? entry.instagramAccountIds : [];
+      const handles = Array.isArray(entry?.handles) ? entry.handles : [];
+      ids.forEach((rawId, idx) => {
+        const id = String(rawId || '').trim();
+        if (!id) return;
+        const handle = handles[idx] ? String(handles[idx]).replace(/^@/, '') : null;
+        if (!igById.has(id)) {
+          igById.set(id, {
+            id,
+            username: handle,
+            name: null,
+            source: `brand_config:${brandKey}`,
+            verified: false,
+          });
+        } else if (!igById.get(id).username && handle) {
+          igById.set(id, { ...igById.get(id), username: handle });
+        }
+      });
+    }
+  }
+} catch {
+  // Non-fatal merge
+}
+
+if (SHOULD_SYNC) {
+  const instagramAccounts = [...igById.values()].sort((a, b) =>
+    String(a.username || a.id).localeCompare(String(b.username || b.id))
+  );
+  const snapshot = {
+    generatedAt: new Date().toISOString(),
+    graphVersion: META_GRAPH_VERSION,
+    pages: discoveredPages,
+    instagramAccounts,
+  };
+  fs.mkdirSync(path.dirname(SYNC_OUTPUT_PATH), { recursive: true });
+  fs.writeFileSync(SYNC_OUTPUT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf-8');
+  console.log(`\n✅ Synced discovery snapshot -> ${path.relative(REPO_ROOT, SYNC_OUTPUT_PATH)}`);
+  console.log(`   (${discoveredPages.length} Facebook Page(s), ${instagramAccounts.length} Instagram Business account(s))`);
 }
 
 if (pages.length > 0) {
