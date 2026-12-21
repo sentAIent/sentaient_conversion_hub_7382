@@ -63,6 +63,7 @@ import {
   checkRateLimitSafety,
   selectTopLibraryCandidates,
   makeDedupeKey,
+  mergeLedgerEntries,
 } from '../src/library-publisher.mjs';
 import { calibrateProjections } from '../src/performance-eval.mjs';
 import {
@@ -1693,4 +1694,26 @@ test('publishDirectTikTok supports binary video FILE_UPLOAD and PNG->JPG photo P
     globalThis.fetch = originalFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('mergeLedgerEntries deduplicates by runId and preserves richest liveUrls and newest entry', () => {
+  const local = [
+    { runId: 'run_1', publishedAt: '2026-12-20T01:00:00Z', liveUrls: [{ platform: 'facebook', url: 'https://fb/1' }] },
+    { runId: 'run_2', publishedAt: '2026-12-21T01:00:00Z', liveUrls: [{ platform: 'instagram', url: 'https://ig/2' }] },
+  ];
+  const remote = [
+    {
+      runId: 'run_1',
+      publishedAt: '2026-12-20T01:00:00Z',
+      liveUrls: [
+        { platform: 'facebook', url: 'https://fb/1' },
+        { platform: 'linkedin', url: 'https://li/1' },
+      ],
+    },
+    { runId: 'run_3', publishedAt: '2026-12-19T01:00:00Z', liveUrls: [] },
+  ];
+  const merged = mergeLedgerEntries(local, remote);
+  assert.equal(merged.length, 3);
+  assert.deepEqual(merged.map((e) => e.runId), ['run_3', 'run_1', 'run_2']);
+  assert.equal(merged[1].liveUrls.length, 2);
 });

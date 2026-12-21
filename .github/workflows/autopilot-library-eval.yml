@@ -32,9 +32,6 @@ on:
         default: false
         type: boolean
 
-permissions:
-  contents: write
-
 concurrency:
   group: autopilot-library-eval
   cancel-in-progress: false
@@ -104,17 +101,16 @@ jobs:
             ARGS="${ARGS} --dry-run"
           fi
           node autopilot/publisher/src/library-publisher.mjs ${ARGS}
-      - name: Persist Updated Deduplication Ledger & Snapshot
-        if: inputs.dry_run != true
-        run: |
-          git config user.name "SentAIent Autopilot Bot"
-          git config user.email "autopilot@sentaient.com"
-          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json public/data/autopilot-planner-snapshot.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(autopilot): persist library publish ledger [skip ci]"
-            git pull --rebase origin main || true
-            git push origin HEAD:main || true
-          fi
+      - name: Archive Publish Ledger Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autopilot-ledger-${{ github.run_number }}
+          path: |
+            autopilot/publisher/data/
+            public/data/autopilot-eval-report.json
+          retention-days: 14
+          if-no-files-found: ignore
 
   recurring_eval:
     runs-on: ubuntu-latest
@@ -138,16 +134,6 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node autopilot/publisher/src/performance-eval.mjs
-      - name: Persist Updated Eval Report
-        run: |
-          git config user.name "SentAIent Autopilot Bot"
-          git config user.email "autopilot@sentaient.com"
-          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(autopilot): update performance eval report [skip ci]"
-            git pull --rebase origin main || true
-            git push origin HEAD:main || true
-          fi
       - name: Archive Eval Report Artifact
         if: always()
         uses: actions/upload-artifact@v4

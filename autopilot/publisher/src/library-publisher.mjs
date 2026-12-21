@@ -307,6 +307,101 @@ export function savePublishLedger(ledger, ledgerPath = DEFAULT_LEDGER_PATH) {
   fs.writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2), 'utf-8');
 }
 
+const REMOTE_STATE_BUCKET = 'autopilot-secrets';
+const REMOTE_LEDGER_OBJECT = 'library-publish-ledger.json';
+
+function getRemoteStateClientConfig(env = process.env) {
+  const supabaseUrl =
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    env.VITE_SUPABASE_URL;
+  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) return null;
+  return { supabaseUrl, supabaseKey };
+}
+
+/**
+ * Pure merge helper: unions ledger entries by runId, keeping the richer/newer entry
+ * (more liveUrls, or newer evaluatedAt / publishedAt) in chronological order.
+ */
+export function mergeLedgerEntries(localEntries = [], remoteEntries = []) {
+  const byId = new Map();
+  for (const entry of [...(remoteEntries || []), ...(localEntries || [])]) {
+    if (!entry?.runId) continue;
+    const prev = byId.get(entry.runId);
+    if (!prev) {
+      byId.set(entry.runId, entry);
+      continue;
+    }
+    const prevUrls = Array.isArray(prev.liveUrls) ? prev.liveUrls.length : 0;
+    const nextUrls = Array.isArray(entry.liveUrls) ? entry.liveUrls.length : 0;
+    if (nextUrls > prevUrls) {
+      byId.set(entry.runId, entry);
+      continue;
+    }
+    if (nextUrls < prevUrls) continue;
+    const prevTs = new Date(prev.evaluatedAt || prev.publishedAt || 0).getTime();
+    const nextTs = new Date(entry.evaluatedAt || entry.publishedAt || 0).getTime();
+    if (nextTs >= prevTs) {
+      byId.set(entry.runId, entry);
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(a.publishedAt || 0).getTime() - new Date(b.publishedAt || 0).getTime()
+  );
+}
+
+/**
+ * Saves arbitrary JSON state to the private Supabase Storage bucket (`autopilot-secrets`)
+ * so scheduled GitHub Actions never need to `git push` back to `main` (0 Netlify deploy credits).
+ */
+export async function saveRemoteJsonState(objectPath, data, env = process.env) {
+  const cfg = getRemoteStateClientConfig(env);
+  if (!cfg) return false;
+  try {
+    const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    const payload = Buffer.from(JSON.stringify(data, null, 2), 'utf-8');
+    const { error } = await supabase.storage
+      .from(REMOTE_STATE_BUCKET)
+      .upload(objectPath, payload, { contentType: 'application/json', upsert: true });
+    if (error && /bucket.*not.*found/i.test(error.message || '')) {
+      await supabase.storage.createBucket(REMOTE_STATE_BUCKET, { public: false }).catch(() => {});
+      const retry = await supabase.storage
+        .from(REMOTE_STATE_BUCKET)
+        .upload(objectPath, payload, { contentType: 'application/json', upsert: true });
+      return !retry.error;
+    }
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadPublishLedgerSynced(ledgerPath = DEFAULT_LEDGER_PATH, env = process.env) {
+  const local = loadPublishLedger(ledgerPath);
+  const cfg = getRemoteStateClientConfig(env);
+  if (!cfg) return local;
+  try {
+    const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    const { data, error } = await supabase.storage
+      .from(REMOTE_STATE_BUCKET)
+      .download(REMOTE_LEDGER_OBJECT);
+    if (!error && data) {
+      const remote = JSON.parse(await data.text());
+      const merged = { entries: mergeLedgerEntries(local.entries, remote?.entries || []) };
+      return merged;
+    }
+  } catch {
+    // Graceful fallback to local disk
+  }
+  return local;
+}
+
+export async function savePublishLedgerSynced(ledger, ledgerPath = DEFAULT_LEDGER_PATH, env = process.env) {
+  savePublishLedger(ledger, ledgerPath);
+  return saveRemoteJsonState(REMOTE_LEDGER_OBJECT, ledger, env);
+}
+
 /**
  * Anti-ban & server-protection guard: checks 24h publish cap, minimum cooldown
  * between live posts, and last-published brand spacing before allowing any upload.
@@ -565,7 +660,7 @@ async function main() {
   const args = parseCliArgs(process.argv.slice(2));
   loadPublisherEnv();
   const catalog = loadBrandCatalog();
-  const ledger = loadPublishLedger();
+  const ledger = await loadPublishLedgerSynced();
 
   const safety = args.dryRun
     ? { allowed: true, liveIn24h: 0, lastBrandId: null }
@@ -721,7 +816,7 @@ async function main() {
         evaluatedAt: null,
         actualMetrics: null,
       });
-      savePublishLedger(ledger);
+      await savePublishLedgerSynced(ledger);
     }
 
     resultsSummary.push({

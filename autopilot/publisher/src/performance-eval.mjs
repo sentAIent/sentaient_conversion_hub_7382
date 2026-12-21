@@ -3,7 +3,12 @@ import path from 'path';
 import { UploadPost } from 'upload-post';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLISHER_ROOT, REPO_ROOT, loadPublisherEnv } from './env.mjs';
-import { DEFAULT_LEDGER_PATH, loadPublishLedger, savePublishLedger } from './library-publisher.mjs';
+import {
+  DEFAULT_LEDGER_PATH,
+  loadPublishLedgerSynced,
+  savePublishLedgerSynced,
+  saveRemoteJsonState,
+} from './library-publisher.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 
 export const DEFAULT_EVAL_CALIBRATION_PATH = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
@@ -209,7 +214,7 @@ function collectLedgerAndLogsEntries(ledger) {
 
 async function main() {
   loadPublisherEnv();
-  const ledger = loadPublishLedger();
+  const ledger = await loadPublishLedgerSynced();
   const entries = collectLedgerAndLogsEntries(ledger);
   const apiKey = process.env.UPLOAD_POST_API_KEY;
   const profileUser = process.env.UPLOAD_POST_USER || 'sentaient';
@@ -261,7 +266,7 @@ async function main() {
         lEntry.evaluatedAt = updated.evaluatedAt;
       }
     }
-    savePublishLedger(ledger);
+    await savePublishLedgerSynced(ledger);
   }
 
   let conversions = [];
@@ -312,6 +317,7 @@ async function main() {
   fs.writeFileSync(DEFAULT_EVAL_CALIBRATION_PATH, JSON.stringify(report, null, 2), 'utf-8');
   fs.mkdirSync(path.dirname(DEFAULT_PUBLIC_EVAL_REPORT_PATH), { recursive: true });
   fs.writeFileSync(DEFAULT_PUBLIC_EVAL_REPORT_PATH, JSON.stringify(report, null, 2), 'utf-8');
+  await saveRemoteJsonState('autopilot-eval-report.json', report);
 
   try {
     const snap = await generatePlannerSnapshot({ includeSupabase: false });
