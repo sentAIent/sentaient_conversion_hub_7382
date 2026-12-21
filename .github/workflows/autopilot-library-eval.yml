@@ -24,7 +24,7 @@ on:
       platforms:
         description: 'Comma-separated safe live platforms'
         required: true
-        default: 'instagram,facebook,linkedin'
+        default: 'instagram,facebook,linkedin,telegram'
         type: string
       dry_run:
         description: 'Dry run without posting live'
@@ -90,7 +90,7 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          ARGS="--limit 1 --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin' }} --approved"
+          ARGS="--limit 1 --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --approved"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="${ARGS} --dry-run"
           fi

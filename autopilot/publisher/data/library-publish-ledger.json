@@ -410,7 +410,8 @@
       "platforms": [
         "linkedin",
         "facebook",
-        "instagram"
+        "instagram",
+        "telegram"
       ],
       "requestIds": [],
       "liveUrls": [
@@ -434,6 +435,13 @@
           "postId": "17936564616432624",
           "status": "completed",
           "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "5",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
         }
       ],
       "publishedAt": "2026-12-21T02:49:37.493Z",
