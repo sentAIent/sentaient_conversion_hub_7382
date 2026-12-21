@@ -109,6 +109,16 @@ export function detectDirectPublishers(env = process.env) {
   const tgChatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   const tgReady = Boolean(isValidSecret(env.TELEGRAM_BOT_TOKEN) && tgChatId && !PLACEHOLDER_RE.test(tgChatId));
 
+  const ttRefreshReady = Boolean(
+    isValidSecret(env.TIKTOK_CLIENT_KEY) &&
+    isValidSecret(env.TIKTOK_CLIENT_SECRET) &&
+    isValidSecret(env.TIKTOK_REFRESH_TOKEN)
+  );
+  const ttBearerReady = isValidSecret(env.TIKTOK_ACCESS_TOKEN);
+  const ttReady = ttRefreshReady || ttBearerReady;
+  const ttPostMode = String(env.TIKTOK_POST_MODE || 'direct').trim().toLowerCase();
+  const ttPrivacy = String(env.TIKTOK_PRIVACY_LEVEL || 'PUBLIC_TO_EVERYONE').trim().toUpperCase();
+
   const statuses = {
     linkedin: {
       ready: liTokenOk,
@@ -181,6 +191,14 @@ export function detectDirectPublishers(env = process.env) {
         ...(tgChatId && !PLACEHOLDER_RE.test(tgChatId) ? [] : ['TELEGRAM_CHAT_ID']),
       ],
       notes: tgReady ? `Chat ID: ${tgChatId}` : 'Unlimited free channel/group posts via BotFather',
+    },
+    tiktok: {
+      ready: ttReady,
+      mode: ttRefreshReady ? 'direct_tiktok_oauth2_refresh' : ttBearerReady ? 'direct_tiktok_oauth2' : 'unconfigured',
+      missingVars: ttReady ? [] : ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REFRESH_TOKEN'],
+      notes: ttReady
+        ? `Mode: ${ttPostMode}, Privacy: ${ttPrivacy} (auto-refreshes & persists rotated tokens)`
+        : 'Add TIKTOK_CLIENT_KEY + TIKTOK_CLIENT_SECRET, then run: npm --prefix autopilot/publisher run tiktok:auth',
     },
   };
 
@@ -1223,6 +1241,331 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
   };
 }
 
+const TIKTOK_TOKEN_OBJECT_PATH = 'tiktok-oauth-token.json';
+
+function persistKeyToEnvFile(envFilePath, keyName, value) {
+  if (!envFilePath || !fs.existsSync(envFilePath)) return false;
+  try {
+    const content = fs.readFileSync(envFilePath, 'utf-8');
+    const re = new RegExp(`^${keyName}=.*$`, 'm');
+    if (re.test(content)) {
+      fs.writeFileSync(envFilePath, content.replace(re, `${keyName}=${value}`), 'utf-8');
+    } else {
+      const sep = content.endsWith('\n') ? '' : '\n';
+      fs.writeFileSync(envFilePath, `${content}${sep}${keyName}=${value}\n`, 'utf-8');
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refreshes a TikTok API v2 OAuth 2.0 access token using TIKTOK_CLIENT_KEY,
+ * TIKTOK_CLIENT_SECRET, and TIKTOK_REFRESH_TOKEN, persisting any rotated
+ * refresh token to local gitignored .env and/or private Supabase Storage.
+ */
+export async function refreshTikTokOAuth2Token(env = process.env, { storePath = null } = {}) {
+  const clientKey = String(env.TIKTOK_CLIENT_KEY || '').trim();
+  const clientSecret = String(env.TIKTOK_CLIENT_SECRET || '').trim();
+  let currentRefreshToken = String(env.TIKTOK_REFRESH_TOKEN || '').trim();
+
+  if (!isValidSecret(clientKey) || !isValidSecret(clientSecret) || !isValidSecret(currentRefreshToken)) {
+    return { ok: false, error: 'Missing TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, or TIKTOK_REFRESH_TOKEN.' };
+  }
+
+  const sbCfg = getSupabaseSecretClientConfig(env);
+  if (sbCfg) {
+    try {
+      const supabase = createClient(sbCfg.supabaseUrl, sbCfg.supabaseKey);
+      const { data, error } = await supabase.storage.from(X_SECRETS_BUCKET).download(TIKTOK_TOKEN_OBJECT_PATH);
+      if (!error && data) {
+        const parsed = JSON.parse(await data.text());
+        if (isValidSecret(parsed?.refresh_token)) {
+          currentRefreshToken = parsed.refresh_token.trim();
+        }
+      }
+    } catch {
+      // Fall back to env.TIKTOK_REFRESH_TOKEN
+    }
+  }
+
+  const body = new URLSearchParams({
+    client_key: clientKey,
+    client_secret: clientSecret,
+    grant_type: 'refresh_token',
+    refresh_token: currentRefreshToken,
+  });
+
+  try {
+    const res = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Cache-Control': 'no-cache',
+      },
+      body,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.access_token) {
+      const detail = data?.error_description || data?.error || data?.message || '';
+      return {
+        ok: false,
+        error: `TikTok OAuth2 refresh HTTP ${res.status}${detail ? `: ${detail}` : ''}`,
+      };
+    }
+
+    const rotatedToken = isValidSecret(data.refresh_token) ? data.refresh_token.trim() : null;
+    if (rotatedToken) {
+      env.TIKTOK_REFRESH_TOKEN = rotatedToken;
+
+      const targetEnvPath =
+        storePath || (env === process.env && process.env.CI !== 'true' ? getDefaultPublisherEnvPath() : null);
+      if (targetEnvPath) {
+        persistKeyToEnvFile(targetEnvPath, 'TIKTOK_REFRESH_TOKEN', rotatedToken);
+      }
+
+      if (sbCfg) {
+        try {
+          const supabase = createClient(sbCfg.supabaseUrl, sbCfg.supabaseKey);
+          const payload = Buffer.from(
+            JSON.stringify({ refresh_token: rotatedToken, updated_at: new Date().toISOString() }, null, 2),
+            'utf-8'
+          );
+          const { error: uploadErr } = await supabase.storage
+            .from(X_SECRETS_BUCKET)
+            .upload(TIKTOK_TOKEN_OBJECT_PATH, payload, { contentType: 'application/json', upsert: true });
+          if (uploadErr && /bucket.*not.*found/i.test(uploadErr.message || '')) {
+            await supabase.storage.createBucket(X_SECRETS_BUCKET, { public: false }).catch(() => {});
+            await supabase.storage
+              .from(X_SECRETS_BUCKET)
+              .upload(TIKTOK_TOKEN_OBJECT_PATH, payload, { contentType: 'application/json', upsert: true });
+          }
+        } catch {
+          // Non-fatal storage persistence failure
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      accessToken: data.access_token,
+      refreshToken: rotatedToken || currentRefreshToken,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Date.now()}`, env = process.env } = {}) {
+  const hasRefresh = Boolean(
+    isValidSecret(env.TIKTOK_CLIENT_KEY) &&
+    isValidSecret(env.TIKTOK_CLIENT_SECRET) &&
+    isValidSecret(env.TIKTOK_REFRESH_TOKEN)
+  );
+  const rawToken = isValidSecret(env.TIKTOK_ACCESS_TOKEN) ? env.TIKTOK_ACCESS_TOKEN.trim() : null;
+
+  if (!hasRefresh && !rawToken) {
+    return {
+      platform: 'tiktok',
+      provider: 'direct_tiktok_api',
+      success: false,
+      error: 'Missing TikTok credentials (TIKTOK_CLIENT_KEY + TIKTOK_CLIENT_SECRET + TIKTOK_REFRESH_TOKEN, or TIKTOK_ACCESS_TOKEN).',
+    };
+  }
+
+  const provider = hasRefresh ? 'direct_tiktok_oauth2_refresh' : 'direct_tiktok_oauth2';
+  let accessToken = rawToken;
+  if (hasRefresh) {
+    const refreshed = await refreshTikTokOAuth2Token(env);
+    if (!refreshed.ok || !refreshed.accessToken) {
+      return {
+        platform: 'tiktok',
+        provider,
+        success: false,
+        error: refreshed.error || 'Failed to refresh TikTok OAuth 2.0 access token.',
+      };
+    }
+    accessToken = refreshed.accessToken;
+  }
+
+  const postMode = String(env.TIKTOK_POST_MODE || 'direct').trim().toLowerCase();
+  const privacyLevel = String(env.TIKTOK_PRIVACY_LEVEL || 'PUBLIC_TO_EVERYONE').trim().toUpperCase();
+  const titleText = String(copy?.videoCaption || copy?.shortPost || copy?.hook || brand?.name || 'SentAIent').trim();
+  const videoPath = media?.videoPath && fs.existsSync(media.videoPath) ? media.videoPath : null;
+  const cardPath = media?.cardPath && fs.existsSync(media.cardPath) ? media.cardPath : null;
+
+  const authHeaders = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json; charset=UTF-8',
+  };
+
+  // --- Video path: FILE_UPLOAD (zero domain verification needed) ---
+  if (videoPath) {
+    try {
+      const bytes = fs.readFileSync(videoPath);
+      const videoSize = bytes.length;
+      const chunkSize = videoSize <= 64 * 1024 * 1024 ? videoSize : 10 * 1024 * 1024;
+      const totalChunkCount = Math.ceil(videoSize / chunkSize);
+
+      const initUrl =
+        postMode === 'inbox'
+          ? 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/'
+          : 'https://open.tiktokapis.com/v2/post/publish/video/init/';
+
+      const initBody = {
+        ...(postMode === 'inbox'
+          ? {}
+          : {
+              post_info: {
+                title: titleText.slice(0, 2200),
+                privacy_level: privacyLevel,
+                disable_duet: false,
+                disable_comment: false,
+                disable_stitch: false,
+              },
+            }),
+        source_info: {
+          source: 'FILE_UPLOAD',
+          video_size: videoSize,
+          chunk_size: chunkSize,
+          total_chunk_count: totalChunkCount,
+        },
+      };
+
+      const initRes = await fetch(initUrl, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(initBody),
+      });
+      const initData = await initRes.json().catch(() => null);
+      const errCode = initData?.error?.code;
+      if (!initRes.ok || (errCode && errCode !== 'ok') || !initData?.data?.upload_url) {
+        return {
+          platform: 'tiktok',
+          provider,
+          success: false,
+          error: `TikTok video init HTTP ${initRes.status}: ${initData?.error?.message || errCode || JSON.stringify(initData || {}).slice(0, 240)}`,
+        };
+      }
+
+      const { upload_url: uploadUrl, publish_id: publishId } = initData.data;
+      for (let i = 0; i < totalChunkCount; i += 1) {
+        const start = i * chunkSize;
+        const end = Math.min(start + chunkSize, videoSize);
+        const chunk = bytes.subarray(start, end);
+        const putRes = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': getMimeType(videoPath),
+            'Content-Length': String(chunk.length),
+            'Content-Range': `bytes ${start}-${end - 1}/${videoSize}`,
+          },
+          body: chunk,
+        });
+        if (!putRes.ok && putRes.status !== 201 && putRes.status !== 206) {
+          return {
+            platform: 'tiktok',
+            provider,
+            success: false,
+            error: `TikTok video chunk upload HTTP ${putRes.status} (chunk ${i + 1}/${totalChunkCount})`,
+          };
+        }
+      }
+
+      return {
+        platform: 'tiktok',
+        provider,
+        success: true,
+        postId: publishId || null,
+        postUrl: null,
+        response: { mode: postMode, mediaType: 'VIDEO', publishId, privacyLevel },
+      };
+    } catch (err) {
+      return { platform: 'tiktok', provider, success: false, error: err?.message || String(err) };
+    }
+  }
+
+  // --- Photo path: PULL_FROM_URL (auto-convert PNG -> JPEG since TikTok rejects PNG) ---
+  if (!cardPath) {
+    return {
+      platform: 'tiktok',
+      provider,
+      success: false,
+      error: 'No video or image file available for TikTok post.',
+    };
+  }
+
+  let tempJpgPath = null;
+  try {
+    let uploadFilePath = cardPath;
+    if (path.extname(cardPath).toLowerCase() === '.png') {
+      const { default: sharp } = await import('sharp');
+      tempJpgPath = path.join(path.dirname(cardPath), `${path.basename(cardPath, '.png')}_tiktok.jpg`);
+      await sharp(cardPath).jpeg({ quality: 92 }).toFile(tempJpgPath);
+      uploadFilePath = tempJpgPath;
+    }
+
+    const hosted = await uploadMediaToPublicUrl({ filePath: uploadFilePath, runId, env });
+    if (!hosted.ok || !hosted.url) {
+      return {
+        platform: 'tiktok',
+        provider,
+        success: false,
+        error: hosted.error || 'Failed to upload TikTok photo to public URL.',
+      };
+    }
+
+    const payload = {
+      media_type: 'PHOTO',
+      post_mode: postMode === 'inbox' ? 'MEDIA_UPLOAD' : 'DIRECT_POST',
+      post_info: {
+        title: String(copy?.hook || brand?.name || 'SentAIent').trim().slice(0, 90),
+        description: titleText.slice(0, 4000),
+        privacy_level: privacyLevel,
+        disable_comment: false,
+        auto_add_music: true,
+      },
+      source_info: {
+        source: 'PULL_FROM_URL',
+        photo_cover_index: 0,
+        photo_images: [hosted.url],
+      },
+    };
+
+    const res = await fetch('https://open.tiktokapis.com/v2/post/publish/content/init/', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    const errCode = data?.error?.code;
+    if (!res.ok || (errCode && errCode !== 'ok') || !data?.data?.publish_id) {
+      return {
+        platform: 'tiktok',
+        provider,
+        success: false,
+        error: `TikTok photo init HTTP ${res.status}: ${data?.error?.message || errCode || JSON.stringify(data || {}).slice(0, 240)}`,
+      };
+    }
+
+    return {
+      platform: 'tiktok',
+      provider,
+      success: true,
+      postId: data.data.publish_id,
+      postUrl: null,
+      response: { mode: postMode, mediaType: 'PHOTO', publishId: data.data.publish_id, hostedVia: hosted.provider, privacyLevel },
+    };
+  } catch (err) {
+    return { platform: 'tiktok', provider, success: false, error: err?.message || String(err) };
+  } finally {
+    if (tempJpgPath && fs.existsSync(tempJpgPath)) {
+      try { fs.unlinkSync(tempJpgPath); } catch {}
+    }
+  }
+}
+
 const DIRECT_DISPATCHERS = {
   linkedin: publishDirectLinkedIn,
   facebook: publishDirectFacebook,
@@ -1231,6 +1574,7 @@ const DIRECT_DISPATCHERS = {
   youtube: publishDirectYouTube,
   x: publishDirectX,
   telegram: publishDirectTelegram,
+  tiktok: publishDirectTikTok,
 };
 
 /**

@@ -8,6 +8,7 @@
     "accounts": "node src/check-accounts.mjs",
     "direct:status": "node src/check-direct-apis.mjs",
     "meta:accounts": "node src/discover-meta-accounts.mjs",
+    "tiktok:auth": "node src/tiktok-auth.mjs",
     "connect": "node src/connect-accounts.mjs",
     "checkin": "node src/checkin.mjs",
     "library:publish": "node src/library-publisher.mjs",

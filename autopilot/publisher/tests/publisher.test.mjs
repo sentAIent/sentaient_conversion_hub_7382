@@ -77,10 +77,12 @@ import {
   extractLiveUrlsFromResults,
   buildXOAuth1Header,
   refreshXOAuth2Token,
+  refreshTikTokOAuth2Token,
   publishDirectX,
   publishDirectFacebook,
   publishDirectInstagram,
   publishDirectTelegram,
+  publishDirectTikTok,
 } from '../src/direct-publishers.mjs';
 import { loadBrandAccountsConfig, resolveBrandPlatformTargets } from '../src/account-routing.mjs';
 
@@ -1566,4 +1568,129 @@ test('brand-accounts.json maps all 15 SentAIent brands and fans out IG posts to 
     useConfigDefaults: true,
   });
   assert.deepEqual(ls.targets, ['17841467094169108', '17841466889608731', '17841414449074170', '17841447119034732']);
+});
+
+test('refreshTikTokOAuth2Token rotates and persists TikTok OAuth 2.0 refresh tokens', async () => {
+  const ttEnv = {
+    TIKTOK_CLIENT_KEY: 'tt_client_key_12345',
+    TIKTOK_CLIENT_SECRET: 'tt_client_secret_12345',
+    TIKTOK_REFRESH_TOKEN: 'tt_old_refresh_12345',
+    TIKTOK_POST_MODE: 'direct',
+    TIKTOK_PRIVACY_LEVEL: 'SELF_ONLY',
+  };
+
+  const status = detectDirectPublishers(ttEnv);
+  assert.equal(status.statuses.tiktok.ready, true);
+  assert.equal(status.statuses.tiktok.mode, 'direct_tiktok_oauth2_refresh');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tt_oauth_'));
+  const tmpEnvPath = path.join(tmpDir, '.env');
+  fs.writeFileSync(tmpEnvPath, 'TIKTOK_REFRESH_TOKEN=tt_old_refresh_12345\n', 'utf-8');
+
+  const originalFetch = globalThis.fetch;
+  let capturedBody = null;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), 'https://open.tiktokapis.com/v2/oauth/token/');
+    capturedBody = init?.body?.toString() || '';
+    return new Response(
+      JSON.stringify({
+        access_token: 'tt_fresh_access_999',
+        refresh_token: 'tt_rotated_refresh_999',
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  };
+
+  try {
+    const res = await refreshTikTokOAuth2Token(ttEnv, { storePath: tmpEnvPath });
+    assert.equal(res.ok, true);
+    assert.equal(res.accessToken, 'tt_fresh_access_999');
+    assert.equal(ttEnv.TIKTOK_REFRESH_TOKEN, 'tt_rotated_refresh_999');
+    assert.ok(capturedBody.includes('client_key=tt_client_key_12345'));
+    assert.ok(capturedBody.includes('grant_type=refresh_token'));
+    assert.ok(fs.readFileSync(tmpEnvPath, 'utf-8').includes('TIKTOK_REFRESH_TOKEN=tt_rotated_refresh_999'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectTikTok supports binary video FILE_UPLOAD and PNG->JPG photo PULL_FROM_URL', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tt_pub_'));
+  const videoPath = path.join(tmpDir, 'clip.mp4');
+  const pngPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(videoPath, Buffer.alloc(1024, 1));
+
+  // Create a valid tiny 8x8 PNG via sharp
+  const { default: sharp } = await import('sharp');
+  await sharp({
+    create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 212, b: 255, alpha: 1 } },
+  }).png().toFile(pngPath);
+
+  const originalFetch = globalThis.fetch;
+  let videoPutRange = null;
+  let photoPayload = null;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u === 'https://open.tiktokapis.com/v2/post/publish/video/init/') {
+      return new Response(
+        JSON.stringify({
+          data: { publish_id: 'v_pub_123', upload_url: 'https://upload.tiktok.example/chunk' },
+          error: { code: 'ok', message: '' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u === 'https://upload.tiktok.example/chunk') {
+      videoPutRange = init?.headers?.['Content-Range'] || null;
+      return new Response('', { status: 201 });
+    }
+    if (u === 'https://open.tiktokapis.com/v2/post/publish/content/init/') {
+      photoPayload = JSON.parse(init?.body || '{}');
+      return new Response(
+        JSON.stringify({
+          data: { publish_id: 'p_pub_456' },
+          error: { code: 'ok', message: '' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  };
+
+  try {
+    const ttEnv = {
+      TIKTOK_ACCESS_TOKEN: 'tt_bearer_token_12345',
+      TIKTOK_POST_MODE: 'direct',
+      TIKTOK_PRIVACY_LEVEL: 'SELF_ONLY',
+      AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+    };
+
+    const vidRes = await publishDirectTikTok({
+      brand: { id: 'interstellar', name: 'Interstellar' },
+      copy: { videoCaption: 'TikTok video upload test.' },
+      media: { videoPath },
+      env: ttEnv,
+    });
+    assert.equal(vidRes.success, true);
+    assert.equal(vidRes.postId, 'v_pub_123');
+    assert.equal(videoPutRange, 'bytes 0-1023/1024');
+
+    const imgRes = await publishDirectTikTok({
+      brand: { id: 'interstellar', name: 'Interstellar' },
+      copy: { hook: 'Interstellar Launch', shortPost: 'TikTok photo upload test.' },
+      media: { cardPath: pngPath },
+      runId: 'tt_photo_test',
+      env: ttEnv,
+    });
+    assert.equal(imgRes.success, true);
+    assert.equal(imgRes.postId, 'p_pub_456');
+    assert.equal(photoPayload.media_type, 'PHOTO');
+    assert.equal(photoPayload.post_mode, 'DIRECT_POST');
+    assert.ok(photoPayload.source_info.photo_images[0].endsWith('.jpg'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
