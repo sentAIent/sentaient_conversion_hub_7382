@@ -409,7 +409,8 @@
       "status": "published",
       "platforms": [
         "linkedin",
-        "facebook"
+        "facebook",
+        "instagram"
       ],
       "requestIds": [],
       "liveUrls": [
@@ -426,6 +427,13 @@
           "postId": "urn:li:share:7540609996389072896",
           "status": "completed",
           "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhMh--pFNrV/",
+          "postId": "17936564616432624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
         }
       ],
       "publishedAt": "2026-12-21T02:49:37.493Z",
