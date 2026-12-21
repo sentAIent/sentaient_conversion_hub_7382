@@ -616,18 +616,26 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
       }
 
       const pubParams = new URLSearchParams({ access_token: token, creation_id: containerId });
-      const pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
-        method: 'POST',
-        body: pubParams,
-      });
-      const pubData = await pubRes.json().catch(() => null);
-      if (!pubRes.ok || !pubData?.id) {
+      let pubRes = null;
+      let pubData = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
+          method: 'POST',
+          body: pubParams,
+        });
+        pubData = await pubRes.json().catch(() => null);
+        if (pubRes.ok && pubData?.id) break;
+        const msg = String(pubData?.error?.message || '');
+        if (!/media id is not available|not ready/i.test(msg) || attempt === 2) break;
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      if (!pubRes?.ok || !pubData?.id) {
         accountResults.push({
           accountId: igId,
           success: false,
           postId: null,
           postUrl: null,
-          error: `IG publish HTTP ${pubRes.status}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
+          error: `IG publish HTTP ${pubRes?.status || 0}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
         });
         continue;
       }

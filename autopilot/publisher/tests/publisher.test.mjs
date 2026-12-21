@@ -82,7 +82,7 @@ import {
   publishDirectInstagram,
   publishDirectTelegram,
 } from '../src/direct-publishers.mjs';
-import { resolveBrandPlatformTargets } from '../src/account-routing.mjs';
+import { loadBrandAccountsConfig, resolveBrandPlatformTargets } from '../src/account-routing.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -1538,4 +1538,32 @@ test('INSTAGRAM_ALWAYS_PUBLISH_IDS always includes @sentaient.ai + @sentaient.sa
   });
   assert.equal(status.statuses.instagram.ready, true);
   assert.ok(status.statuses.instagram.notes.includes('178414999999999'));
+});
+
+test('brand-accounts.json maps all 15 SentAIent brands and fans out IG posts to @sentaient.ai + @sentaient.sai + app account', () => {
+  const cfg = loadBrandAccountsConfig();
+  const expectedBrands = [
+    'sentaient', 'interstellar', 'fantasyquant', 'autopilot', 'lightspeed',
+    'pyramid', 'mindwave', 'icebreaker', 'legaleagle', 'contangoquant',
+    'liquid', 'elevate', 'maya', 'matrix', 'sphinx',
+  ];
+  for (const b of expectedBrands) {
+    assert.ok(Array.isArray(cfg.brands?.[b]?.instagramAccountIds) && cfg.brands[b].instagramAccountIds.length > 0, `Missing IG mapping for ${b}`);
+  }
+
+  const ice = resolveBrandPlatformTargets({
+    platform: 'instagram',
+    brand: { id: 'icebreaker' },
+    env: {},
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(ice.targets, ['17841467094169108', '17841466889608731', '17841441653563229']);
+
+  const ls = resolveBrandPlatformTargets({
+    platform: 'instagram',
+    brand: { id: 'lightspeed' },
+    env: {},
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(ls.targets, ['17841467094169108', '17841466889608731', '17841414449074170', '17841447119034732']);
 });

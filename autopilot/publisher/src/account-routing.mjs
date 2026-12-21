@@ -98,6 +98,23 @@ export function loadConfiguredBrandProfiles() {
   return merged;
 }
 
+/**
+ * Loads the tracked public account routing map from config/brand-accounts.json
+ * (no secrets — safe to commit and share with GitHub Actions).
+ */
+export function loadBrandAccountsConfig() {
+  try {
+    const cfgPath = path.join(PUBLISHER_ROOT, 'config', 'brand-accounts.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // Non-fatal config load error
+  }
+  return { globalDefaults: {}, brands: {} };
+}
+
 function getJsonEntryForBrand(map, brandId) {
   if (!map || !brandId) return null;
   const raw = String(brandId).trim();
@@ -147,14 +164,19 @@ function getPlatformConfigFields(platform) {
   }
 }
 
-function getGlobalDefaults(platform, env = process.env) {
+function getGlobalDefaults(platform, env = process.env, accountsConfig = null) {
   switch (platform) {
-    case 'facebook':
-      return parseIdList(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID);
+    case 'facebook': {
+      const envIds = parseIdList(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || '');
+      const cfgIds = parseIdList(accountsConfig?.globalDefaults?.facebookPageIds || []);
+      const combined = envIds.length > 0 ? envIds : cfgIds.length > 0 ? cfgIds : [DEFAULT_FACEBOOK_PAGE_ID];
+      return combined;
+    }
     case 'instagram': {
       const alwaysIds = parseIdList(env.INSTAGRAM_ALWAYS_PUBLISH_IDS || env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || '');
       const primaryIds = parseIdList(env.INSTAGRAM_ACCOUNT_ID || env.IG_USER_ID || '');
-      return Array.from(new Set([...alwaysIds, ...primaryIds]));
+      const cfgAlwaysIds = parseIdList(accountsConfig?.globalDefaults?.instagramAlwaysPublishIds || []);
+      return Array.from(new Set([...alwaysIds, ...cfgAlwaysIds, ...primaryIds]));
     }
     case 'linkedin':
       return parseIdList(env.LINKEDIN_AUTHOR_URN || env.LINKEDIN_ORG_ID || '');
@@ -189,6 +211,7 @@ export function resolveBrandPlatformTargets({
   brand,
   env = process.env,
   brandProfiles = null,
+  useConfigDefaults = env === process.env,
 } = {}) {
   const p = String(platform || '').trim().toLowerCase();
   const cfg = getPlatformConfigFields(p);
@@ -198,7 +221,8 @@ export function resolveBrandPlatformTargets({
 
   const brandId = String(brand?.id || '').trim();
   const brandKey = normalizeBrandKey(brandId);
-  const globalDefaults = getGlobalDefaults(p, env);
+  const accountsConfig = useConfigDefaults ? loadBrandAccountsConfig() : null;
+  const globalDefaults = getGlobalDefaults(p, env, accountsConfig);
 
   const tokenOverrideRaw =
     (brandKey && isValidValue(env[`${cfg.tokenPrefix}${brandKey}`]) && env[`${cfg.tokenPrefix}${brandKey}`].trim()) ||
@@ -208,26 +232,32 @@ export function resolveBrandPlatformTargets({
   const jsonMap = parseBrandAccountsJson(env.AUTOPILOT_BRAND_ACCOUNTS_JSON);
   const jsonEntry = getJsonEntryForBrand(jsonMap, brandId);
 
-  const loadedProfiles = brandProfiles || (env === process.env ? loadConfiguredBrandProfiles() : {});
+  const loadedProfiles = brandProfiles || (useConfigDefaults ? loadConfiguredBrandProfiles() : {});
   const profileEntry = getJsonEntryForBrand(loadedProfiles, brandId);
   const profileSocial = brand?.socialAccounts || profileEntry?.socialAccounts || null;
+  const configBrandEntry = accountsConfig ? getJsonEntryForBrand(accountsConfig.brands, brandId) : null;
 
   const envCrossPostRaw = brandKey ? String(env[`AUTOPILOT_CROSSPOST_DEFAULT_${brandKey}`] || '').trim().toLowerCase() : '';
   const envCrossPost = envCrossPostRaw === 'true';
+  const igGlobalCrosspostRaw = String(env.AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS || '').trim().toLowerCase();
   const explicitlyDisabled =
     envCrossPostRaw === 'false' ||
     jsonEntry?.alsoPostToDefault === false ||
-    profileSocial?.alsoPostToDefault === false;
+    profileSocial?.alsoPostToDefault === false ||
+    configBrandEntry?.alsoPostToDefault === false;
   const igAlwaysCrosspost =
     p === 'instagram' &&
+    igGlobalCrosspostRaw !== 'false' &&
     (parseIdList(env.INSTAGRAM_ALWAYS_PUBLISH_IDS || env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || '').length > 0 ||
-      String(env.AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS || '').trim().toLowerCase() === 'true');
+      igGlobalCrosspostRaw === 'true' ||
+      Boolean(accountsConfig?.globalDefaults?.instagramAlwaysCrosspost === true));
   const alsoPostToDefault =
     !explicitlyDisabled &&
     Boolean(
       envCrossPost ||
       jsonEntry?.alsoPostToDefault === true ||
       profileSocial?.alsoPostToDefault === true ||
+      configBrandEntry?.alsoPostToDefault === true ||
       igAlwaysCrosspost
     );
 
@@ -249,8 +279,14 @@ export function resolveBrandPlatformTargets({
         targets = profileTargets;
         source = `profile:${brandId}.socialAccounts`;
       } else {
-        targets = globalDefaults;
-        source = 'global_default';
+        const configTargets = extractTargetsFromObject(configBrandEntry, cfg.jsonKeys);
+        if (configTargets.length > 0) {
+          targets = configTargets;
+          source = `config:brand-accounts.json[${brandId}]`;
+        } else {
+          targets = globalDefaults;
+          source = 'global_default';
+        }
       }
     }
   }

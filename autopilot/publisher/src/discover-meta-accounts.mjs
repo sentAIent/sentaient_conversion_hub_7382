@@ -64,6 +64,23 @@ for (const page of pages) {
   };
 }
 
+// List all Instagram Business accounts assigned directly to the System User
+try {
+  const assignedRes = await fetch(
+    `https://graph.facebook.com/${META_GRAPH_VERSION}/me/assigned_instagram_accounts?fields=id,username,name&limit=100&access_token=${encodeURIComponent(token)}`
+  );
+  const assignedData = await assignedRes.json().catch(() => null);
+  const assignedIgs = Array.isArray(assignedData?.data) ? assignedData.data : [];
+  if (assignedIgs.length > 0) {
+    console.log(`\n--- All Assigned Instagram Business Accounts (${assignedIgs.length}) ---`);
+    for (const ig of assignedIgs) {
+      console.log(`- ✅ ${ig.id} -> @${ig.username || ig.name || 'unknown'}${ig.name ? ` (${ig.name})` : ''}`);
+    }
+  }
+} catch {
+  // Optional endpoint depending on token type
+}
+
 // Also verify every configured Instagram Business Account ID directly
 const configuredIgIds = new Set([
   ...parseIdList(process.env.INSTAGRAM_ALWAYS_PUBLISH_IDS || process.env.AUTOPILOT_INSTAGRAM_GLOBAL_IDS || ''),
