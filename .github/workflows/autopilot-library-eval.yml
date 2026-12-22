@@ -35,6 +35,20 @@ on:
           - auto
           - library
           - new
+      ig_placements:
+        description: 'Instagram placements override (post, story, reel, or any combo)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - post,story
+          - post,story,reel
+          - story,reel
+          - post,reel
+          - post
+          - story
+          - reel
       dry_run:
         description: 'Dry run without posting live'
         required: true
@@ -113,7 +127,7 @@ jobs:
         run: |
           ARGS="--limit 1 --approved"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --source ${{ inputs.source || 'auto' }}"
+            ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
           fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="${ARGS} --dry-run"

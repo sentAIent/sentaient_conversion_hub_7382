@@ -41,6 +41,8 @@ const PRESET_DEFAULT = {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
+    instagramPlacements: ['post', 'story'],
+    instagramStoryFormat: 'image',
   },
   contentMix: {
     mode: 'hybrid',
@@ -924,6 +926,80 @@ export default function AutopilotScheduleSettings() {
               </span>
             </label>
           ))}
+        </div>
+
+        <div className="rounded-xl bg-slate-950/80 border border-fuchsia-500/30 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span className="block text-xs font-mono uppercase font-bold text-fuchsia-300">
+                Instagram Placements (Post · Story · Reel)
+              </span>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Publish every Instagram post as a <strong className="text-white">Post</strong>, <strong className="text-white">Story</strong>, <strong className="text-white">Reel</strong>, or any combination including all 3. When both Post and Reel are selected, Reels use <code className="text-cyan-300">share_to_feed=false</code> to keep your grid clean.
+              </p>
+            </div>
+            <select
+              value={config.platformRules?.instagramStoryFormat || 'image'}
+              onChange={(e) => updateRule({ instagramStoryFormat: e.target.value })}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white focus:outline-none focus:border-fuchsia-400"
+            >
+              <option value="image">Story Format: Crisp 9:16 Image (Fast)</option>
+              <option value="video">Story Format: 9:16 Video (With Reel)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'post', label: 'Feed Post' },
+              { id: 'story', label: 'Story (9:16)' },
+              { id: 'reel', label: 'Reel (9:16 Video)' },
+            ].map((pl) => {
+              const cur = Array.isArray(config.platformRules?.instagramPlacements) && config.platformRules.instagramPlacements.length > 0
+                ? config.platformRules.instagramPlacements
+                : ['post', 'story'];
+              const active = cur.includes(pl.id);
+              const toggle = () => {
+                const next = active ? cur.filter((x) => x !== pl.id) : [...cur, pl.id];
+                if (next.length === 0) return; // keep at least 1 placement active
+                updateRule({ instagramPlacements: ['post', 'story', 'reel'].filter((x) => next.includes(x)) });
+              };
+              return (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={toggle}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    active
+                      ? 'bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-100'
+                      : 'bg-slate-900 border-slate-800 text-slate-500 hover:border-slate-600'
+                  }`}
+                >
+                  {active ? '✓ ' : ''}{pl.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] font-mono uppercase text-slate-500 mr-1">Quick Presets:</span>
+            {[
+              { label: 'Post + Story', val: ['post', 'story'] },
+              { label: 'All 3 (Post + Story + Reel)', val: ['post', 'story', 'reel'] },
+              { label: 'Reel + Story', val: ['story', 'reel'] },
+              { label: 'Story Only', val: ['story'] },
+              { label: 'Post Only', val: ['post'] },
+              { label: 'Reel Only', val: ['reel'] },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => updateRule({ instagramPlacements: preset.val })}
+                className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-fuchsia-400/60 hover:text-fuchsia-200 cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

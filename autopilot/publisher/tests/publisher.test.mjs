@@ -109,6 +109,7 @@ import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
 import {
   DEFAULT_SCHEDULE_CONFIG,
   normalizeScheduleConfig,
+  normalizeInstagramPlacements,
   computeScheduledSlotMinutes,
   evaluateScheduleGate,
 } from '../src/schedule-config.mjs';
@@ -2220,4 +2221,130 @@ test('generateFreshBrandCandidate passes validateBrandContentIntegrity for ALL 1
     brandIds: ['elevate', 'mindwave', 'icebreaker'],
   });
   assert.equal(next, 'mindwave');
+});
+
+test('normalizeInstagramPlacements and schedule-config support post, story, reel, and all combinations', () => {
+  assert.deepEqual(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramPlacements, ['post', 'story']);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramStoryFormat, 'image');
+  assert.deepEqual(normalizeInstagramPlacements('post,story,reel'), ['post', 'story', 'reel']);
+  assert.deepEqual(normalizeInstagramPlacements(['story', 'STORY', 'invalid']), ['story']);
+  assert.deepEqual(normalizeInstagramPlacements(['reel', 'story']), ['reel', 'story']);
+  assert.deepEqual(normalizeInstagramPlacements([]), ['post', 'story']);
+
+  const cfg = normalizeScheduleConfig({
+    platformRules: { instagramPlacements: ['post', 'story', 'reel'], instagramStoryFormat: 'video' },
+  });
+  assert.deepEqual(cfg.platformRules.instagramPlacements, ['post', 'story', 'reel']);
+  assert.equal(cfg.platformRules.instagramStoryFormat, 'video');
+});
+
+test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+Story+Reel) across multiple IG accounts', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_multi_'));
+  const cardPath = path.join(tmpDir, 'card.jpg');
+  const storyPath = path.join(tmpDir, 'story.jpg');
+  const videoPath = path.join(tmpDir, 'reel.mp4');
+  fs.writeFileSync(cardPath, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+  fs.writeFileSync(storyPath, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+  fs.writeFileSync(videoPath, Buffer.from('fake-mp4-bytes'));
+
+  const originalFetch = globalThis.fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => originalSetTimeout(fn, 0);
+
+  const calls = [];
+  let seq = 1;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    const bodyStr = init?.body instanceof URLSearchParams ? init.body.toString() : String(init?.body || '');
+    calls.push({ url: u, method: init?.method || 'GET', body: bodyStr });
+
+    if (u.includes('/storage/v1/object/')) {
+      return new Response(JSON.stringify({ Key: 'ok' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/media') && init?.method === 'POST') {
+      return new Response(JSON.stringify({ id: `cont_${seq++}` }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('fields=status_code')) {
+      return new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/media_publish') && init?.method === 'POST') {
+      const id = `pub_${seq++}`;
+      return new Response(JSON.stringify({ id }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('fields=permalink')) {
+      const idMatch = u.match(/v21\.0\/([^?]+)/);
+      return new Response(JSON.stringify({ permalink: `https://www.instagram.com/p/${idMatch?.[1] || 'x'}/` }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL in IG multi-placement test: ${u}`);
+  };
+
+  try {
+    const baseEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_test_token_123456',
+      INSTAGRAM_ACCOUNT_ID: '178414000000001,178414000000002',
+      INSTAGRAM_ALWAYS_PUBLISH_IDS: '178414000000001,178414000000002',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://real-test.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+    };
+
+    // 1) Story-only: zero caption parameter allowed on STORIES
+    calls.length = 0;
+    const storyOnly = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'Caption should NOT appear on stories' },
+      media: { cardPath, storyPath, instagramPlacements: ['story'] },
+      runId: 'story_only_test',
+      env: baseEnv,
+    });
+    assert.equal(storyOnly.success, true);
+    assert.deepEqual(storyOnly.placementsPublished, ['story']);
+    assert.equal(storyOnly.accountResults.length, 2);
+    const storyContainers = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=STORIES'));
+    assert.equal(storyContainers.length, 2);
+    for (const sc of storyContainers) {
+      assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
+    }
+
+    // 2) All 3 (post + reel + story) across 2 IG accounts = 6 publishes; Reel sets share_to_feed=false
+    calls.length = 0;
+    const allThree = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      runId: 'all3_test',
+      env: baseEnv,
+    });
+    assert.equal(allThree.success, true);
+    assert.deepEqual(allThree.placementsPublished.sort(), ['post', 'reel', 'story']);
+    assert.equal(allThree.accountResults.length, 6);
+    const reelWithPost = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(reelWithPost.length, 2);
+    assert.ok(reelWithPost.every((r) => r.body.includes('share_to_feed=false')));
+
+    const liveUrls = extractLiveUrlsFromResults([{ ...allThree, platforms: ['instagram'] }]);
+    assert.equal(liveUrls.length, 6);
+    assert.deepEqual([...new Set(liveUrls.map((u) => u.placement))].sort(), ['post', 'reel', 'story']);
+
+    // 3) Story + Reel (no Feed Post): Reel sets share_to_feed=true so Reel still appears in Feed
+    calls.length = 0;
+    const storyReel = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { videoCaption: 'Story + Reel caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['story', 'reel'] },
+      runId: 'story_reel_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(storyReel.success, true);
+    assert.deepEqual(storyReel.placementsPublished.sort(), ['reel', 'story']);
+    const reelNoPost = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(reelNoPost.length, 1);
+    assert.ok(reelNoPost[0].body.includes('share_to_feed=true'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.setTimeout = originalSetTimeout;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

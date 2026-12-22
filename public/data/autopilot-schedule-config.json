@@ -35,7 +35,12 @@
   "platformRules": {
     "pairFacebookAndInstagram": true,
     "linkedinOnlyUnlessVisualSuitable": true,
-    "enforceBrandIntegrityGate": true
+    "enforceBrandIntegrityGate": true,
+    "instagramPlacements": [
+      "post",
+      "story"
+    ],
+    "instagramStoryFormat": "image"
   },
   "contentMix": {
     "mode": "hybrid",

@@ -10,6 +10,7 @@ import {
   renderEditorialCarousel,
   renderEditorialCover,
   renderEditorialMotionReel,
+  renderEditorialStory,
   selectVisualDirection,
 } from './editorial-studio.mjs';
 import { runVisualQualityGate } from './visual-qa.mjs';
@@ -25,6 +26,7 @@ import { validateBrandContentIntegrity } from './brand-integrity.mjs';
 import {
   evaluateScheduleGate,
   loadScheduleConfigSynced,
+  normalizeInstagramPlacements,
   saveScheduleConfigSynced,
 } from './schedule-config.mjs';
 import {
@@ -855,6 +857,7 @@ function parseCliArgs(argv) {
     archetype: getVal('--archetype', 'auto'),
     source: String(getVal('--source', 'auto')).trim().toLowerCase(),
     allowLowestTier: argv.includes('--allow-lowest-tier'),
+    igPlacements: getVal('--ig-placements', 'auto'),
     platforms: getVal('--platforms', 'instagram,facebook,linkedin,telegram')
       .split(',')
       .map((s) => s.trim().toLowerCase())
@@ -898,6 +901,13 @@ async function main() {
     : Math.min(scheduleCfg.minQualityScore, lowestTierThreshold);
   const effectivePlatforms = args.hasPlatformsArg ? args.platforms : scheduleCfg.platforms;
   const enforceBrandIntegrity = scheduleCfg.platformRules?.enforceBrandIntegrityGate !== false;
+  const activeIgPlacements =
+    args.igPlacements && String(args.igPlacements).toLowerCase() !== 'auto'
+      ? normalizeInstagramPlacements(args.igPlacements, ['post', 'story'])
+      : normalizeInstagramPlacements(scheduleCfg.platformRules?.instagramPlacements, ['post', 'story']);
+  const igStoryFormat =
+    String(scheduleCfg.platformRules?.instagramStoryFormat || 'image').toLowerCase() === 'video' ? 'video' : 'image';
+  console.log(`[LibraryPublisher] Active Instagram placements: ${activeIgPlacements.join(' + ')} (storyFormat=${igStoryFormat})`);
 
   const catalog = loadBrandCatalog();
   const ledger = await loadPublishLedgerSynced();
@@ -1104,6 +1114,14 @@ async function main() {
       formatOverride: args.format,
       archetypeOverride: args.archetype,
     });
+    const wantIgPost = activeIgPlacements.includes('post');
+    const wantIgReel = activeIgPlacements.includes('reel');
+    const wantIgStory = activeIgPlacements.includes('story');
+    if (wantIgPost && !wantIgReel && direction.postFormat === 'editorial_motion_reel') {
+      direction = { ...direction, postFormat: 'editorial_carousel' };
+    } else if (wantIgReel && !wantIgPost && args.format === 'auto') {
+      direction = { ...direction, postFormat: 'editorial_motion_reel' };
+    }
 
     const copy = {
       ...(ruleEval.sanitizedDraft || directedBaseCopy),
@@ -1125,6 +1143,8 @@ async function main() {
     const issueNumber = String((ledger.entries.filter((e) => !e.dryRun && e.status === 'published').length || 0) + 1).padStart(2, '0');
 
     const renderWithDirection = async (dir) => {
+      let baseMedia;
+      let storyBeatPngPath = null;
       if (dir.postFormat === 'editorial_carousel') {
         const res = await renderEditorialCarousel({
           archetypeId: dir.archetypeId,
@@ -1134,7 +1154,7 @@ async function main() {
           issueNumber,
           outDir,
         });
-        return {
+        baseMedia = {
           formatId: 'editorial_carousel',
           cardPath: res.coverPath,
           videoPath: null,
@@ -1147,8 +1167,7 @@ async function main() {
           musicDucked: false,
           usedFallbackAudio: false,
         };
-      }
-      if (dir.postFormat === 'editorial_motion_reel') {
+      } else if (dir.postFormat === 'editorial_motion_reel') {
         const res = await renderEditorialMotionReel({
           archetypeId: dir.archetypeId,
           creative,
@@ -1158,7 +1177,8 @@ async function main() {
           outDir,
           includeVoiceover: true,
         });
-        return {
+        storyBeatPngPath = res.storyBeatPngPath || null;
+        baseMedia = {
           formatId: 'editorial_motion_reel',
           cardPath: res.coverPath,
           videoPath: res.videoPath,
@@ -1171,31 +1191,71 @@ async function main() {
           musicDucked: false,
           usedFallbackAudio: !res.hasVoiceover,
         };
+      } else {
+        const cardPath = path.join(outDir, `${brandMeta.id}_editorial_poster.png`);
+        await renderEditorialCover({
+          width: 1080,
+          height: 1350,
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          isCarouselCover: false,
+          issueNumber,
+          outPath: cardPath,
+        });
+        baseMedia = {
+          formatId: 'editorial_poster',
+          cardPath,
+          videoPath: null,
+          landscapeVideoPath: null,
+          squareVideoPath: null,
+          carouselPaths: [],
+          durationSec: 0,
+          avatarRenderMode: `editorial:${dir.archetypeId}`,
+          captionsBurned: false,
+          musicDucked: false,
+          usedFallbackAudio: false,
+        };
       }
-      const cardPath = path.join(outDir, `${brandMeta.id}_editorial_poster.png`);
-      await renderEditorialCover({
-        width: 1080,
-        height: 1350,
-        archetypeId: dir.archetypeId,
-        creative,
-        brandMeta,
-        brandProfile,
-        isCarouselCover: false,
-        issueNumber,
-        outPath: cardPath,
-      });
+
+      // If BOTH Feed Post AND Reel are requested, also render the 9:16 Motion Reel
+      if (wantIgReel && !baseMedia.videoPath) {
+        const reelRes = await renderEditorialMotionReel({
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          outDir,
+          includeVoiceover: true,
+        });
+        storyBeatPngPath = reelRes.storyBeatPngPath || storyBeatPngPath;
+        baseMedia.videoPath = reelRes.videoPath;
+        baseMedia.durationSec = reelRes.durationSec;
+        baseMedia.usedFallbackAudio = !reelRes.hasVoiceover;
+      }
+
+      // If Story is requested, generate crisp 9:16 JPEG Story (reusing Reel 9:16 frame when available!)
+      let storyPath = null;
+      if (wantIgStory && !(igStoryFormat === 'video' && baseMedia.videoPath)) {
+        const storyRes = await renderEditorialStory({
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          outDir,
+          source9x16PngPath: storyBeatPngPath,
+        });
+        storyPath = storyRes.storyPath;
+      }
+
       return {
-        formatId: 'editorial_poster',
-        cardPath,
-        videoPath: null,
-        landscapeVideoPath: null,
-        squareVideoPath: null,
-        carouselPaths: [],
-        durationSec: 0,
-        avatarRenderMode: `editorial:${dir.archetypeId}`,
-        captionsBurned: false,
-        musicDucked: false,
-        usedFallbackAudio: false,
+        ...baseMedia,
+        storyPath,
+        instagramPlacements: activeIgPlacements,
+        instagramStoryFormat: igStoryFormat,
       };
     };
 
@@ -1312,6 +1372,8 @@ async function main() {
         visualArchetype: direction.archetypeId,
         colorPolarity: direction.colorPolarity,
         postFormat: direction.postFormat,
+        instagramPlacements: activeIgPlacements,
+        storyPath: media.storyPath || null,
         slideCount: media.carouselPaths?.length || 1,
         qaScore: qaReport.score,
         libraryScore: candidate.score,
@@ -1341,6 +1403,8 @@ async function main() {
       visualArchetype: direction.archetypeId,
       colorPolarity: direction.colorPolarity,
       postFormat: direction.postFormat,
+      instagramPlacements: activeIgPlacements,
+      storyPath: media.storyPath || null,
       slideCount: media.carouselPaths?.length || 1,
       qaScore: qaReport.score,
       qaPassed: qaReport.passed,

@@ -1323,9 +1323,62 @@ export async function renderEditorialMotionReel({
     videoPath,
     coverPath,
     framePaths,
+    storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
   };
+}
+
+/**
+ * Renders a crisp 1080x1920 (9:16) JPEG Instagram Story asset.
+ * Reuses an already-rendered 9:16 PNG frame (zero extra Chromium launch) when provided.
+ */
+export async function renderEditorialStory({
+  archetypeId = 'editorial_ivory_magazine',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  outDir,
+  source9x16PngPath = null,
+}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const storyPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.jpg`);
+
+  if (source9x16PngPath && fs.existsSync(source9x16PngPath)) {
+    await sharp(source9x16PngPath)
+      .resize(1080, 1920, { fit: 'cover', position: 'center' })
+      .jpeg({ quality: 92, mozjpeg: true })
+      .toFile(storyPath);
+    return { storyPath, reusedFrame: true };
+  }
+
+  const tmpPngPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.tmp.png`);
+  try {
+    const html = buildEditorialCoverHtml({
+      width: 1080,
+      height: 1920,
+      archetypeId,
+      creative,
+      brandMeta,
+      brandProfile,
+      isCarouselCover: false,
+      issueNumber,
+    });
+    await renderHtmlPagesWithChrome([{ html, width: 1080, height: 1920, outPath: tmpPngPath }]);
+    await sharp(tmpPngPath)
+      .resize(1080, 1920, { fit: 'cover', position: 'center' })
+      .jpeg({ quality: 92, mozjpeg: true })
+      .toFile(storyPath);
+  } finally {
+    try {
+      if (fs.existsSync(tmpPngPath)) fs.unlinkSync(tmpPngPath);
+    } catch {
+      // Non-fatal temp cleanup
+    }
+  }
+
+  return { storyPath, reusedFrame: false };
 }
 
 /**

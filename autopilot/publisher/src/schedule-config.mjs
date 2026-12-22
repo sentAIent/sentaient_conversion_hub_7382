@@ -10,6 +10,30 @@ export const REMOTE_SCHEDULE_OBJECT = 'schedule-config.json';
 const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+export const VALID_INSTAGRAM_PLACEMENTS = ['post', 'story', 'reel'];
+
+/**
+ * Normalizes Instagram placement selection (array or comma-separated string) into
+ * a deduplicated subset of ['post', 'story', 'reel'], supporting any combination
+ * including all 3. Falls back to `fallback` if empty/invalid.
+ */
+export function normalizeInstagramPlacements(raw, fallback = ['post', 'story']) {
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+    ? raw.split(/[,;\s]+/)
+    : [];
+  const allowed = new Set(VALID_INSTAGRAM_PLACEMENTS);
+  const cleaned = Array.from(
+    new Set(
+      list
+        .map((p) => String(p || '').trim().toLowerCase())
+        .filter((p) => allowed.has(p))
+    )
+  );
+  return cleaned.length > 0 ? cleaned : [...fallback];
+}
+
 export const DEFAULT_SCHEDULE_CONFIG = {
   version: '1.0.0',
   enabled: true,
@@ -33,6 +57,8 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
+    instagramPlacements: ['post', 'story'],
+    instagramStoryFormat: 'image',
   },
   contentMix: {
     mode: 'hybrid',
@@ -152,6 +178,8 @@ export function normalizeScheduleConfig(raw = {}) {
       pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
       linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
       enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+      instagramPlacements: normalizeInstagramPlacements(pr.instagramPlacements, base.platformRules.instagramPlacements),
+      instagramStoryFormat: String(pr.instagramStoryFormat || '').toLowerCase() === 'video' ? 'video' : 'image',
     },
     contentMix: {
       mode: mixMode,

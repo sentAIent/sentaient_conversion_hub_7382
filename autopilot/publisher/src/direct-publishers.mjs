@@ -1,7 +1,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import sharp from 'sharp';
 import { createClient } from '@supabase/supabase-js';
 import { parseIdList, resolveBrandPlatformTargets } from './account-routing.mjs';
 
@@ -606,6 +608,426 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
   );
   const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
   const accountResults = [];
+
+  const validPlacementSet = new Set(['post', 'story', 'reel']);
+  const requestedPlacementsRaw = Array.isArray(media?.instagramPlacements)
+    ? media.instagramPlacements
+    : [];
+  const requestedPlacementsOrdered = ['post', 'reel', 'story'].filter((p) =>
+    requestedPlacementsRaw.map((x) => String(x || '').trim().toLowerCase()).filter((x) => validPlacementSet.has(x)).includes(p)
+  );
+  const useMultiPlacement = requestedPlacementsOrdered.length > 0;
+
+  if (useMultiPlacement) {
+    const hasPost = requestedPlacementsOrdered.includes('post');
+    const hasReel = requestedPlacementsOrdered.includes('reel');
+    const hasStory = requestedPlacementsOrdered.includes('story');
+    const wantVideoStory = String(media?.instagramStoryFormat || 'image').toLowerCase() === 'video';
+    const hasCardFile = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
+    const hasVideoFile = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
+    const hasStoryFile = Boolean(media?.storyPath && fs.existsSync(media.storyPath));
+
+    const pollVideoContainer = async (containerId) => {
+      for (let i = 0; i < 12; i += 1) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const pollRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
+        );
+        const pollData = await pollRes.json().catch(() => null);
+        if (pollData?.status_code === 'FINISHED') return true;
+        if (pollData?.status_code === 'ERROR') return false;
+      }
+      return true;
+    };
+
+    const publishContainerWithRetry = async (igId, containerId) => {
+      const pubParams = new URLSearchParams({ access_token: token, creation_id: containerId });
+      let pubRes = null;
+      let pubData = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        pubRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media_publish`, {
+          method: 'POST',
+          body: pubParams,
+        });
+        pubData = await pubRes.json().catch(() => null);
+        if (pubRes.ok && pubData?.id) break;
+        const msg = String(pubData?.error?.message || '');
+        if (!/media id is not available|not ready/i.test(msg) || attempt === 2) break;
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      if (!pubRes?.ok || !pubData?.id) {
+        return {
+          ok: false,
+          error: `IG publish HTTP ${pubRes?.status || 0}: ${pubData?.error?.message || JSON.stringify(pubData || {}).slice(0, 260)}`,
+        };
+      }
+      const postId = pubData.id;
+      let postUrl = null;
+      try {
+        const linkRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${postId}?fields=permalink&access_token=${encodeURIComponent(token)}`
+        );
+        const linkData = await linkRes.json().catch(() => null);
+        if (linkData?.permalink) postUrl = linkData.permalink;
+      } catch {
+        // Non-fatal permalink lookup
+      }
+      return { ok: true, postId, postUrl, raw: pubData };
+    };
+
+    // Upload each needed asset ONCE and reuse across all IG accounts
+    let hostedFeedCarousel = [];
+    let hostedFeedImage = null;
+    let hostedReelVideo = null;
+    let hostedReelCover = null;
+    let hostedStoryImage = null;
+    let hostedStoryVideo = null;
+    let tempStoryJpg = null;
+
+    try {
+      if (hasPost) {
+        if (carouselFiles.length >= 2) {
+          for (let i = 0; i < carouselFiles.length; i += 1) {
+            const up = await uploadMediaToPublicUrl({ filePath: carouselFiles[i], runId: `${runId || 'ig'}_s${i + 1}`, env });
+            if (up.ok && up.url) hostedFeedCarousel.push(up);
+          }
+        }
+        if (hostedFeedCarousel.length < 2 && hasCardFile) {
+          const up = await uploadMediaToPublicUrl({ filePath: media.cardPath, runId: `${runId || 'ig'}_post`, env });
+          if (up.ok && up.url) hostedFeedImage = up;
+        }
+      }
+
+      if (hasReel && hasVideoFile) {
+        const up = await uploadMediaToPublicUrl({ filePath: media.videoPath, runId: `${runId || 'ig'}_reel`, env });
+        if (up.ok && up.url) hostedReelVideo = up;
+        if (hasCardFile) {
+          const cov = await uploadMediaToPublicUrl({ filePath: media.cardPath, runId: `${runId || 'ig'}_cover`, env });
+          if (cov.ok && cov.url) hostedReelCover = cov;
+        }
+      }
+
+      if (hasStory) {
+        if (wantVideoStory && hasVideoFile) {
+          hostedStoryVideo =
+            hostedReelVideo ||
+            (await (async () => {
+              const up = await uploadMediaToPublicUrl({ filePath: media.videoPath, runId: `${runId || 'ig'}_story_vid`, env });
+              return up.ok && up.url ? up : null;
+            })());
+        } else {
+          let storyFileToUpload = hasStoryFile ? media.storyPath : hasCardFile ? media.cardPath : null;
+          if (storyFileToUpload && /\.png$/i.test(storyFileToUpload)) {
+            tempStoryJpg = path.join(os.tmpdir(), `ig_story_${runId || Date.now()}.jpg`);
+            await sharp(storyFileToUpload)
+              .resize(1080, 1920, { fit: 'cover', position: 'center' })
+              .jpeg({ quality: 92, mozjpeg: true })
+              .toFile(tempStoryJpg);
+            storyFileToUpload = tempStoryJpg;
+          }
+          if (storyFileToUpload && fs.existsSync(storyFileToUpload)) {
+            const up = await uploadMediaToPublicUrl({ filePath: storyFileToUpload, runId: `${runId || 'ig'}_story`, env });
+            if (up.ok && up.url) hostedStoryImage = up;
+          }
+        }
+      }
+
+      for (const igId of igIds) {
+        for (const placement of requestedPlacementsOrdered) {
+          try {
+            if (placement === 'post') {
+              let containerId = null;
+              let mediaKind = 'IMAGE';
+              if (hostedFeedCarousel.length >= 2) {
+                mediaKind = 'CAROUSEL';
+                const childIds = [];
+                for (let i = 0; i < hostedFeedCarousel.length; i += 1) {
+                  const slideParams = new URLSearchParams({
+                    access_token: token,
+                    image_url: hostedFeedCarousel[i].url,
+                    is_carousel_item: 'true',
+                  });
+                  const childRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                    method: 'POST',
+                    body: slideParams,
+                  });
+                  const childData = await childRes.json().catch(() => null);
+                  if (!childRes.ok || !childData?.id) {
+                    throw new Error(`IG carousel item ${i + 1} HTTP ${childRes.status}: ${childData?.error?.message || JSON.stringify(childData || {}).slice(0, 220)}`);
+                  }
+                  childIds.push(childData.id);
+                }
+                const parentParams = new URLSearchParams({
+                  access_token: token,
+                  media_type: 'CAROUSEL',
+                  children: childIds.join(','),
+                  caption,
+                });
+                const parentRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                  method: 'POST',
+                  body: parentParams,
+                });
+                const parentData = await parentRes.json().catch(() => null);
+                if (!parentRes.ok || !parentData?.id) {
+                  accountResults.push({
+                    accountId: igId,
+                    placement: 'post',
+                    success: false,
+                    postId: null,
+                    postUrl: null,
+                    error: `IG carousel container HTTP ${parentRes.status}: ${parentData?.error?.message || JSON.stringify(parentData || {}).slice(0, 260)}`,
+                  });
+                  continue;
+                }
+                containerId = parentData.id;
+              } else if (hostedFeedImage?.url) {
+                const params = new URLSearchParams({
+                  access_token: token,
+                  caption,
+                  image_url: hostedFeedImage.url,
+                });
+                const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                  method: 'POST',
+                  body: params,
+                });
+                const createData = await createRes.json().catch(() => null);
+                if (!createRes.ok || !createData?.id) {
+                  accountResults.push({
+                    accountId: igId,
+                    placement: 'post',
+                    success: false,
+                    postId: null,
+                    postUrl: null,
+                    error: `IG post container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+                  });
+                  continue;
+                }
+                containerId = createData.id;
+              } else {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'post',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: 'No image or carousel media available for Instagram Feed post.',
+                });
+                continue;
+              }
+
+              const pub = await publishContainerWithRetry(igId, containerId);
+              if (!pub.ok) {
+                accountResults.push({ accountId: igId, placement: 'post', success: false, postId: null, postUrl: null, error: pub.error });
+                continue;
+              }
+              accountResults.push({
+                accountId: igId,
+                placement: 'post',
+                success: true,
+                postId: pub.postId,
+                postUrl: pub.postUrl,
+                response: {
+                  igId,
+                  placement: 'post',
+                  mediaKind,
+                  slideCount: mediaKind === 'CAROUSEL' ? hostedFeedCarousel.length : 1,
+                  hostedVia: mediaKind === 'CAROUSEL' ? hostedFeedCarousel[0]?.provider : hostedFeedImage?.provider,
+                  raw: pub.raw,
+                },
+              });
+            } else if (placement === 'reel') {
+              if (!hostedReelVideo?.url) {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'reel',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: 'No video file available for Instagram Reel placement.',
+                });
+                continue;
+              }
+              const params = new URLSearchParams({
+                access_token: token,
+                media_type: 'REELS',
+                video_url: hostedReelVideo.url,
+                caption,
+                share_to_feed: hasPost ? 'false' : 'true',
+              });
+              if (hostedReelCover?.url) params.set('cover_url', hostedReelCover.url);
+              const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                method: 'POST',
+                body: params,
+              });
+              const createData = await createRes.json().catch(() => null);
+              if (!createRes.ok || !createData?.id) {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'reel',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: `IG reel container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+                });
+                continue;
+              }
+              const ready = await pollVideoContainer(createData.id);
+              if (!ready) {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'reel',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: 'Instagram Reel video container processing failed.',
+                });
+                continue;
+              }
+              const pub = await publishContainerWithRetry(igId, createData.id);
+              if (!pub.ok) {
+                accountResults.push({ accountId: igId, placement: 'reel', success: false, postId: null, postUrl: null, error: pub.error });
+                continue;
+              }
+              accountResults.push({
+                accountId: igId,
+                placement: 'reel',
+                success: true,
+                postId: pub.postId,
+                postUrl: pub.postUrl,
+                response: {
+                  igId,
+                  placement: 'reel',
+                  mediaKind: 'REELS',
+                  shareToFeed: !hasPost,
+                  coverAttached: Boolean(hostedReelCover?.url),
+                  hostedVia: hostedReelVideo.provider,
+                  raw: pub.raw,
+                },
+              });
+            } else if (placement === 'story') {
+              const storyUrl = hostedStoryVideo?.url || hostedStoryImage?.url || null;
+              const isVideoStory = Boolean(hostedStoryVideo?.url);
+              if (!storyUrl) {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'story',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: 'No 9:16 image or video available for Instagram Story placement.',
+                });
+                continue;
+              }
+              // Meta Graph API STORIES must NOT include a `caption` parameter
+              const params = new URLSearchParams({
+                access_token: token,
+                media_type: 'STORIES',
+              });
+              if (isVideoStory) {
+                params.set('video_url', storyUrl);
+              } else {
+                params.set('image_url', storyUrl);
+              }
+              const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                method: 'POST',
+                body: params,
+              });
+              const createData = await createRes.json().catch(() => null);
+              if (!createRes.ok || !createData?.id) {
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'story',
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: `IG story container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+                });
+                continue;
+              }
+              if (isVideoStory) {
+                const ready = await pollVideoContainer(createData.id);
+                if (!ready) {
+                  accountResults.push({
+                    accountId: igId,
+                    placement: 'story',
+                    success: false,
+                    postId: null,
+                    postUrl: null,
+                    error: 'Instagram Story video container processing failed.',
+                  });
+                  continue;
+                }
+              }
+              const pub = await publishContainerWithRetry(igId, createData.id);
+              if (!pub.ok) {
+                accountResults.push({ accountId: igId, placement: 'story', success: false, postId: null, postUrl: null, error: pub.error });
+                continue;
+              }
+              accountResults.push({
+                accountId: igId,
+                placement: 'story',
+                success: true,
+                postId: pub.postId,
+                postUrl: pub.postUrl,
+                response: {
+                  igId,
+                  placement: 'story',
+                  mediaKind: 'STORIES',
+                  storyMediaType: isVideoStory ? 'VIDEO' : 'IMAGE',
+                  hostedVia: isVideoStory ? hostedStoryVideo.provider : hostedStoryImage.provider,
+                  raw: pub.raw,
+                },
+              });
+            }
+          } catch (err) {
+            accountResults.push({
+              accountId: igId,
+              placement,
+              success: false,
+              postId: null,
+              postUrl: null,
+              error: err?.message || String(err),
+            });
+          }
+        }
+      }
+    } finally {
+      if (tempStoryJpg) {
+        try {
+          if (fs.existsSync(tempStoryJpg)) fs.unlinkSync(tempStoryJpg);
+        } catch {
+          // Non-fatal cleanup
+        }
+      }
+    }
+
+    const successes = accountResults.filter((r) => r.success);
+    const placementsPublished = Array.from(new Set(successes.map((r) => r.placement).filter(Boolean)));
+    if (successes.length === 0) {
+      return {
+        platform: 'instagram',
+        provider: 'direct_meta_graph',
+        success: false,
+        placementsRequested: requestedPlacementsOrdered,
+        placementsPublished: [],
+        error: accountResults.map((r) => `[${r.accountId}:${r.placement}] ${r.error}`).join('; '),
+        accountResults,
+      };
+    }
+
+    const primary = successes[0];
+    return {
+      platform: 'instagram',
+      provider: 'direct_meta_graph',
+      success: true,
+      postId: primary.postId,
+      postUrl: primary.postUrl,
+      placementsRequested: requestedPlacementsOrdered,
+      placementsPublished,
+      response: primary.response,
+      accountResults,
+    };
+  }
 
   let hosted = null;
   let hostedCover = null;
@@ -1808,6 +2230,7 @@ export function extractLiveUrlsFromResults(results = []) {
         urls.push({
           platform,
           accountId: acc.accountId || null,
+          ...(acc.placement ? { placement: acc.placement } : {}),
           url: acc.postUrl,
           postId: acc.postId || null,
           status: 'completed',

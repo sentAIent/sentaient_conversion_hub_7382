@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-22T04:42:50.352Z",
+  "updatedAt": "2026-12-22T20:12:40.097Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -36,7 +36,12 @@
   "platformRules": {
     "pairFacebookAndInstagram": true,
     "linkedinOnlyUnlessVisualSuitable": true,
-    "enforceBrandIntegrityGate": true
+    "enforceBrandIntegrityGate": true,
+    "instagramPlacements": [
+      "post",
+      "story"
+    ],
+    "instagramStoryFormat": "image"
   },
   "contentMix": {
     "mode": "hybrid",

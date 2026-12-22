@@ -763,6 +763,8 @@ exports.handler = async (event) => {
         pairFacebookAndInstagram: true,
         linkedinOnlyUnlessVisualSuitable: true,
         enforceBrandIntegrityGate: true,
+        instagramPlacements: ['post', 'story'],
+        instagramStoryFormat: 'image',
       },
       contentMix: {
         mode: 'hybrid',
@@ -843,6 +845,14 @@ exports.handler = async (event) => {
 
     const dw = raw.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
     const pr = raw.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+    const validIgPlacements = new Set(['post', 'story', 'reel']);
+    const igPlacementsRaw = Array.isArray(pr.instagramPlacements)
+      ? pr.instagramPlacements
+      : typeof pr.instagramPlacements === 'string'
+      ? pr.instagramPlacements.split(/[,;\s]+/)
+      : [];
+    const igPlacements = [...new Set(igPlacementsRaw.map((p) => String(p || '').toLowerCase().trim()).filter((p) => validIgPlacements.has(p)))];
+    const igStoryFormat = String(pr.instagramStoryFormat || '').toLowerCase() === 'video' ? 'video' : 'image';
     const cm = raw.contentMix && typeof raw.contentMix === 'object' ? raw.contentMix : {};
     const validMixModes = new Set(['hybrid', 'library_only', 'new_only']);
     const mixMode = validMixModes.has(String(cm.mode || '').toLowerCase().trim())
@@ -890,6 +900,8 @@ exports.handler = async (event) => {
         pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
         linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
         enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+        instagramPlacements: igPlacements.length > 0 ? igPlacements : ['post', 'story'],
+        instagramStoryFormat: igStoryFormat,
       },
       contentMix: {
         mode: mixMode,
