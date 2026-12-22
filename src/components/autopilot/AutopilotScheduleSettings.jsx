@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   CheckCircle2,
   Clock,
+  Layers,
   Loader2,
   Moon,
   PauseCircle,
@@ -10,6 +12,7 @@ import {
   Save,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 
@@ -38,6 +41,16 @@ const PRESET_DEFAULT = {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
+  },
+  contentMix: {
+    mode: 'hybrid',
+    newContentEveryNPosts: 3,
+    tierOrder: 'highest_first',
+    lowestTierThreshold: 80,
+    lowestTierFloor: 70,
+    allowLowestTier: false,
+    notifyBeforeLowestTier: true,
+    lowestTierNotifiedAt: null,
   },
   brandBlacklist: [],
   pausedUntil: null,
@@ -183,6 +196,7 @@ export default function AutopilotScheduleSettings() {
             ...data.config,
             daytimeWindow: { ...hydrated.daytimeWindow, ...(data.config.daytimeWindow || {}) },
             platformRules: { ...hydrated.platformRules, ...(data.config.platformRules || {}) },
+            contentMix: { ...hydrated.contentMix, ...(data.config.contentMix || {}) },
           };
           src = data.source || 'supabase';
         }
@@ -265,6 +279,12 @@ export default function AutopilotScheduleSettings() {
     setConfig((prev) => ({
       ...prev,
       platformRules: { ...prev.platformRules, ...patch },
+    }));
+
+  const updateMix = (patch) =>
+    setConfig((prev) => ({
+      ...prev,
+      contentMix: { ...(prev.contentMix || PRESET_DEFAULT.contentMix), ...patch },
     }));
 
   const toggleInList = (field, value) =>
@@ -703,6 +723,166 @@ export default function AutopilotScheduleSettings() {
           </div>
         </section>
       </div>
+
+      {/* Content Mix & Rating Tier Drain Gate */}
+      <section className="rounded-2xl bg-slate-900/90 border border-indigo-500/30 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase text-indigo-300">
+              <Layers className="w-4 h-4" /> Content Mix &amp; Library Tier Drain
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Blend brand-new original posts with top-rated accumulated library content, draining <strong className="text-white">90–100% → 80–89%</strong> first and holding <strong className="text-amber-300">70–79%</strong> until you approve.
+            </p>
+          </div>
+          {config.contentMix?.lowestTierNotifiedAt && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[11px] font-mono text-amber-200">
+              <Bell className="w-3.5 h-3.5" />
+              <span>Alert sent {new Date(config.contentMix.lowestTierNotifiedAt).toLocaleDateString()}</span>
+              <button
+                type="button"
+                onClick={() => updateMix({ lowestTierNotifiedAt: null })}
+                className="underline hover:text-white cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="space-y-2.5">
+            <span className="text-[11px] font-mono uppercase text-slate-400">Publishing Source Mode</span>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'hybrid', label: 'Hybrid (Library + New)' },
+                { id: 'library_only', label: 'Library Only' },
+                { id: 'new_only', label: 'New Content Only' },
+              ].map((m) => {
+                const active = (config.contentMix?.mode || 'hybrid') === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => updateMix({ mode: m.id })}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      active
+                        ? 'bg-indigo-500/20 border-indigo-400 text-indigo-100'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {(config.contentMix?.mode || 'hybrid') === 'hybrid' && (
+            <div className="space-y-2.5">
+              <span className="text-[11px] font-mono uppercase text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-cyan-300" /> Fresh New Content Frequency
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { n: 2, label: 'Every 2nd (50%)' },
+                  { n: 3, label: 'Every 3rd (33%)' },
+                  { n: 4, label: 'Every 4th (25%)' },
+                  { n: 5, label: 'Every 5th (20%)' },
+                  { n: 6, label: 'Every 6th' },
+                ].map((opt) => {
+                  const active = Number(config.contentMix?.newContentEveryNPosts || 3) === opt.n;
+                  return (
+                    <button
+                      key={opt.n}
+                      type="button"
+                      onClick={() => updateMix({ newContentEveryNPosts: opt.n })}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                        active
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Visual 3-Stage Tier Drain Pipeline */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/35 p-3 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-mono font-bold text-emerald-300">
+              <span>1. S-TIER (90–100%)</span>
+              <span>AUTO FIRST</span>
+            </div>
+            <p className="text-[11px] text-slate-300">Highest-rated integrity-verified library gems drain strictly descending first.</p>
+          </div>
+          <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/35 p-3 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-mono font-bold text-cyan-300">
+              <span>2. A-TIER ({config.contentMix?.lowestTierThreshold ?? 80}–89%)</span>
+              <span>AUTO NEXT</span>
+            </div>
+            <p className="text-[11px] text-slate-300">Publishes automatically once every S-tier item is completed.</p>
+          </div>
+          <div
+            className={`rounded-xl border p-3 space-y-1 ${
+              config.contentMix?.allowLowestTier
+                ? 'bg-emerald-500/10 border-emerald-400/40'
+                : 'bg-amber-500/10 border-amber-400/40'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-between text-[11px] font-mono font-bold ${
+                config.contentMix?.allowLowestTier ? 'text-emerald-300' : 'text-amber-300'
+              }`}
+            >
+              <span>3. LOWEST ({config.contentMix?.lowestTierFloor ?? 70}–{(config.contentMix?.lowestTierThreshold ?? 80) - 1}%)</span>
+              <span>{config.contentMix?.allowLowestTier ? 'APPROVED' : 'HELD • NOTIFY'}</span>
+            </div>
+            <p className="text-[11px] text-slate-300">
+              {config.contentMix?.allowLowestTier
+                ? 'Approved to publish once higher tiers are complete.'
+                : 'Pauses & notifies you first before posting any lowest-tier piece.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <label className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={config.contentMix?.notifyBeforeLowestTier !== false}
+              onChange={(e) => updateMix({ notifyBeforeLowestTier: e.target.checked })}
+              className="mt-0.5 w-4 h-4 accent-amber-400"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-xs font-extrabold text-white">Notify Me Before Lowest Tier (70–79%)</span>
+              <span className="block text-[11px] text-slate-400 leading-snug">
+                Sends a one-time alert via Telegram (plus Email/SMS/Webhook when configured) as soon as all 80–100% posts are finished.
+              </span>
+            </span>
+          </label>
+
+          <label className="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={config.contentMix?.allowLowestTier === true}
+              onChange={(e) => updateMix({ allowLowestTier: e.target.checked })}
+              className="mt-0.5 w-4 h-4 accent-emerald-400"
+            />
+            <span className="space-y-0.5">
+              <span className="block text-xs font-extrabold text-white">Allow Lowest Tier (70–79%) Publishing</span>
+              <span className="block text-[11px] text-slate-400 leading-snug">
+                Keep OFF until notified. Toggle ON only when you want Autopilot to begin posting the 70–79% library tier.
+              </span>
+            </span>
+          </label>
+        </div>
+      </section>
 
       {/* Integrity Gate, Routing & Per-Brand Controls */}
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-5">

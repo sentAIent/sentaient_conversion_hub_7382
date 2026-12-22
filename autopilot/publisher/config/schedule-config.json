@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-22T02:54:04.453Z",
+  "updatedAt": "2026-12-22T04:42:50.352Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -37,6 +37,16 @@
     "pairFacebookAndInstagram": true,
     "linkedinOnlyUnlessVisualSuitable": true,
     "enforceBrandIntegrityGate": true
+  },
+  "contentMix": {
+    "mode": "hybrid",
+    "newContentEveryNPosts": 3,
+    "tierOrder": "highest_first",
+    "lowestTierThreshold": 80,
+    "lowestTierFloor": 70,
+    "allowLowestTier": false,
+    "notifyBeforeLowestTier": true,
+    "lowestTierNotifiedAt": null
   },
   "brandBlacklist": [],
   "pausedUntil": null

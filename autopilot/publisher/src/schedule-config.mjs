@@ -34,6 +34,16 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
   },
+  contentMix: {
+    mode: 'hybrid',
+    newContentEveryNPosts: 3,
+    tierOrder: 'highest_first',
+    lowestTierThreshold: 80,
+    lowestTierFloor: 70,
+    allowLowestTier: false,
+    notifyBeforeLowestTier: true,
+    lowestTierNotifiedAt: null,
+  },
   brandBlacklist: [],
   pausedUntil: null,
 };
@@ -57,6 +67,18 @@ export function normalizeScheduleConfig(raw = {}) {
   const base = DEFAULT_SCHEDULE_CONFIG;
   const dw = raw?.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
   const pr = raw?.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+  const cm = raw?.contentMix && typeof raw.contentMix === 'object' ? raw.contentMix : {};
+  const allowedModes = new Set(['hybrid', 'library_only', 'new_only']);
+  const mixMode = allowedModes.has(String(cm.mode || '').trim().toLowerCase())
+    ? String(cm.mode).trim().toLowerCase()
+    : base.contentMix.mode;
+  const lowestTierThreshold = clampInt(cm.lowestTierThreshold, 75, 95, base.contentMix.lowestTierThreshold);
+  const lowestTierFloor = clampInt(cm.lowestTierFloor, 60, lowestTierThreshold - 1, Math.min(base.contentMix.lowestTierFloor, lowestTierThreshold - 1));
+  let lowestTierNotifiedAt = null;
+  if (cm.lowestTierNotifiedAt) {
+    const dt = new Date(cm.lowestTierNotifiedAt);
+    if (!Number.isNaN(dt.getTime())) lowestTierNotifiedAt = dt.toISOString();
+  }
 
   const timezone = isValidTimezone(raw?.timezone) ? String(raw.timezone).trim() : base.timezone;
   const startHour = clampInt(dw.startHour, 0, 23, base.daytimeWindow.startHour);
@@ -130,6 +152,16 @@ export function normalizeScheduleConfig(raw = {}) {
       pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
       linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
       enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+    },
+    contentMix: {
+      mode: mixMode,
+      newContentEveryNPosts: clampInt(cm.newContentEveryNPosts, 2, 10, base.contentMix.newContentEveryNPosts),
+      tierOrder: 'highest_first',
+      lowestTierThreshold,
+      lowestTierFloor,
+      allowLowestTier: cm.allowLowestTier === true,
+      notifyBeforeLowestTier: cm.notifyBeforeLowestTier !== false,
+      lowestTierNotifiedAt,
     },
     brandBlacklist,
     pausedUntil,
@@ -256,12 +288,24 @@ export function evaluateScheduleGate({ config, now = new Date() } = {}) {
   }
 
   const tol = cfg.slotToleranceMinutes;
+  const dwStartMin = cfg.daytimeWindow.startHour * 60 + cfg.daytimeWindow.startMinute;
+  const dwEndMin = cfg.daytimeWindow.endHour * 60 + cfg.daytimeWindow.endMinute;
+  const isDaytimeSlot = (s) => {
+    if (!cfg.daytimeWindow.enabled) return false;
+    return dwEndMin >= dwStartMin ? s >= dwStartMin && s <= dwEndMin : s >= dwStartMin || s <= dwEndMin;
+  };
+  const daytimeTol =
+    cfg.daytimeWindow.enabled && cfg.daytimeWindow.intervalMinutes <= 30
+      ? Math.max(tol, Math.ceil(cfg.daytimeWindow.intervalMinutes / 2))
+      : tol;
+
   let matched = null;
   let bestDist = Infinity;
   for (const s of slots) {
+    const slotTol = isDaytimeSlot(s) ? daytimeTol : tol;
     const directDiff = Math.abs(local.minuteOfDay - s);
     const wrapDiff = Math.min(directDiff, 1440 - directDiff);
-    if (wrapDiff <= tol && wrapDiff < bestDist) {
+    if (wrapDiff <= slotTol && wrapDiff < bestDist) {
       bestDist = wrapDiff;
       matched = s;
     }

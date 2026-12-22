@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-22T02:10:38.484Z",
-  "totalHistoricalRuns": 39,
+  "generatedAt": "2026-12-22T03:21:52.892Z",
+  "totalHistoricalRuns": 40,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 20,
+    "totalRuns": 21,
     "livePublished": 4,
     "partialPublished": 2,
-    "dryRuns": 9,
-    "avgScore": 97,
+    "dryRuns": 10,
+    "avgScore": 96.4,
     "brandBreakdown": [
       {
         "id": "sentaient",
@@ -27,9 +27,9 @@
       {
         "id": "elevate",
         "label": "elevate",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       },
       {
         "id": "interstellar",
@@ -74,29 +74,36 @@
         "count": 2,
         "liveCount": 1,
         "avgScore": 95
+      },
+      {
+        "id": "editorial_poster",
+        "label": "editorial_poster",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 16,
+        "count": 17,
         "liveCount": 6,
-        "avgScore": 96.9
+        "avgScore": 96.2
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 15,
+        "count": 16,
         "liveCount": 5,
-        "avgScore": 97
+        "avgScore": 96.3
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 15,
+        "count": 16,
         "liveCount": 5,
-        "avgScore": 96.7
+        "avgScore": 95.9
       },
       {
         "id": "youtube",
@@ -115,9 +122,9 @@
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       },
       {
         "id": "x",
@@ -197,15 +204,15 @@
       "liveCount": 3,
       "avgScore": 95
     },
-    "focusSummary": "20 total runs (4 live, 2 partial, 9 dry-run) averaging 97/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "21 total runs (4 live, 2 partial, 10 dry-run) averaging 96.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 39,
+    "totalRuns": 40,
     "livePublished": 4,
     "partialPublished": 2,
-    "dryRuns": 28,
-    "avgScore": 98.2,
+    "dryRuns": 29,
+    "avgScore": 97.9,
     "brandBreakdown": [
       {
         "id": "sentaient",
@@ -224,9 +231,9 @@
       {
         "id": "elevate",
         "label": "elevate",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       },
       {
         "id": "interstellar",
@@ -313,29 +320,36 @@
         "count": 2,
         "liveCount": 0,
         "avgScore": 100
+      },
+      {
+        "id": "editorial_poster",
+        "label": "editorial_poster",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 34,
+        "count": 35,
         "liveCount": 6,
-        "avgScore": 98.5
+        "avgScore": 98.1
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 33,
+        "count": 34,
         "liveCount": 5,
-        "avgScore": 98.6
+        "avgScore": 98.2
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 33,
+        "count": 34,
         "liveCount": 5,
-        "avgScore": 98.5
+        "avgScore": 98.1
       },
       {
         "id": "youtube",
@@ -354,9 +368,9 @@
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       },
       {
         "id": "x",
@@ -436,24 +450,29 @@
       "liveCount": 3,
       "avgScore": 95
     },
-    "focusSummary": "39 total runs (4 live, 2 partial, 28 dry-run) averaging 98.2/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "40 total runs (4 live, 2 partial, 29 dry-run) averaging 97.9/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
       "2026-12-22": {
         "key": "2026-12-22",
         "label": "2026-12-22",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95,
+        "avgScore": 91.7,
         "brands": [
           {
             "id": "elevate",
             "name": "elevate",
-            "count": 2
+            "count": 3
           }
         ],
         "formats": [
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -466,8 +485,36 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "2 runs (1 live) led by elevate (editorial_carousel).",
+        "topFocusSummary": "3 runs (1 live) led by elevate (editorial_carousel).",
         "runs": [
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_elevate_1797905436633",
             "timestamp": "2026-12-22T02:10:36.633Z",
@@ -1945,14 +1992,14 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 3,
+        "count": 4,
         "liveCount": 2,
-        "avgScore": 95,
+        "avgScore": 92.5,
         "brands": [
           {
             "id": "elevate",
             "name": "elevate",
-            "count": 2
+            "count": 3
           },
           {
             "id": "interstellar",
@@ -1961,6 +2008,11 @@
           }
         ],
         "formats": [
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -1978,8 +2030,36 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "3 runs (2 live) led by elevate (editorial_carousel).",
+        "topFocusSummary": "4 runs (2 live) led by elevate (editorial_carousel).",
         "runs": [
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_elevate_1797905436633",
             "timestamp": "2026-12-22T02:10:36.633Z",
@@ -3284,14 +3364,14 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 39,
+        "count": 40,
         "liveCount": 6,
-        "avgScore": 98.2,
+        "avgScore": 97.9,
         "brands": [
           {
             "id": "elevate",
             "name": "elevate",
-            "count": 2
+            "count": 3
           },
           {
             "id": "interstellar",
@@ -3330,6 +3410,11 @@
           }
         ],
         "formats": [
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -3377,8 +3462,36 @@
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "39 runs (6 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "40 runs (6 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_elevate_1797905436633",
             "timestamp": "2026-12-22T02:10:36.633Z",

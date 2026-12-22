@@ -684,7 +684,7 @@ exports.handler = async (event) => {
       brands: sanitizedBrands,
     };
 
-    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
     const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
     let persisted = false;
@@ -764,10 +764,20 @@ exports.handler = async (event) => {
         linkedinOnlyUnlessVisualSuitable: true,
         enforceBrandIntegrityGate: true,
       },
+      contentMix: {
+        mode: 'hybrid',
+        newContentEveryNPosts: 3,
+        tierOrder: 'highest_first',
+        lowestTierThreshold: 80,
+        lowestTierFloor: 70,
+        allowLowestTier: false,
+        notifyBeforeLowestTier: true,
+        lowestTierNotifiedAt: null,
+      },
       brandBlacklist: [],
       pausedUntil: null,
     };
-    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
     const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
     if (sbUrl && sbKey && !isPlaceholder) {
@@ -781,7 +791,17 @@ exports.handler = async (event) => {
             return {
               statusCode: 200,
               headers: secHeaders,
-              body: JSON.stringify({ ok: true, source: 'supabase', config: { ...defaultCfg, ...remote } }),
+              body: JSON.stringify({
+                ok: true,
+                source: 'supabase',
+                config: {
+                  ...defaultCfg,
+                  ...remote,
+                  daytimeWindow: { ...defaultCfg.daytimeWindow, ...(remote.daytimeWindow || {}) },
+                  platformRules: { ...defaultCfg.platformRules, ...(remote.platformRules || {}) },
+                  contentMix: { ...defaultCfg.contentMix, ...(remote.contentMix || {}) },
+                },
+              }),
             };
           }
         }
@@ -823,6 +843,18 @@ exports.handler = async (event) => {
 
     const dw = raw.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
     const pr = raw.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+    const cm = raw.contentMix && typeof raw.contentMix === 'object' ? raw.contentMix : {};
+    const validMixModes = new Set(['hybrid', 'library_only', 'new_only']);
+    const mixMode = validMixModes.has(String(cm.mode || '').toLowerCase().trim())
+      ? String(cm.mode).toLowerCase().trim()
+      : 'hybrid';
+    const lowestTierThreshold = clamp(cm.lowestTierThreshold, 75, 95, 80);
+    const lowestTierFloor = clamp(cm.lowestTierFloor, 60, lowestTierThreshold - 1, Math.min(70, lowestTierThreshold - 1));
+    let lowestTierNotifiedAt = null;
+    if (cm.lowestTierNotifiedAt) {
+      const nDt = new Date(cm.lowestTierNotifiedAt);
+      if (!Number.isNaN(nDt.getTime())) lowestTierNotifiedAt = nDt.toISOString();
+    }
     const overnightSlots = [...new Set((Array.isArray(raw.overnightSlots) ? raw.overnightSlots : ['02:00']).map((s) => String(s || '').trim()).filter((s) => timeRe.test(s)))].sort().slice(0, 24);
     const activeDays = [...new Set((Array.isArray(raw.activeDays) ? raw.activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']).map((d) => String(d || '').toLowerCase().slice(0, 3)).filter((d) => validDays.has(d)))];
     const platforms = [...new Set((Array.isArray(raw.platforms) ? raw.platforms : ['instagram', 'facebook', 'linkedin', 'telegram']).map((p) => String(p || '').toLowerCase().trim()).filter((p) => validPlatforms.has(p)))];
@@ -859,11 +891,21 @@ exports.handler = async (event) => {
         linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
         enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
       },
+      contentMix: {
+        mode: mixMode,
+        newContentEveryNPosts: clamp(cm.newContentEveryNPosts, 2, 10, 3),
+        tierOrder: 'highest_first',
+        lowestTierThreshold,
+        lowestTierFloor,
+        allowLowestTier: cm.allowLowestTier === true,
+        notifyBeforeLowestTier: cm.notifyBeforeLowestTier !== false,
+        lowestTierNotifiedAt,
+      },
       brandBlacklist,
       pausedUntil,
     };
 
-    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
     const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
     let persisted = false;

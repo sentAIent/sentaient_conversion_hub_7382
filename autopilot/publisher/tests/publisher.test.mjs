@@ -34,7 +34,7 @@ import { selectTrendForBrand } from '../src/trends.mjs';
 import { buildKineticAssSubtitles, escapeAssFilterPath } from '../src/captions-audio.mjs';
 import { classifyCommentIntent, buildCommentReply } from '../src/comment-responder.mjs';
 import { pickOptimizedChoice } from '../src/optimizer.mjs';
-import { requestApprovalWebhook } from '../src/approval-gate.mjs';
+import { requestApprovalWebhook, notifyLowestTierReached } from '../src/approval-gate.mjs';
 import { dispatchOmnichannelExtras } from '../src/omnichannel-dispatch.mjs';
 import {
   extractWordVisemes,
@@ -66,7 +66,14 @@ import {
   mergeLedgerEntries,
   isSuitableForVisualSocial,
   resolveCandidatePlatforms,
+  partitionLibraryCandidatesByTier,
 } from '../src/library-publisher.mjs';
+import {
+  shouldGenerateFreshPost,
+  pickNextFreshBrand,
+  generateFreshBrandCandidate,
+} from '../src/fresh-content-generator.mjs';
+import { BRAND_INTEGRITY_RULES } from '../src/brand-integrity.mjs';
 import { calibrateProjections } from '../src/performance-eval.mjs';
 import {
   loadRulesConfig,
@@ -101,6 +108,7 @@ import {
 import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
 import {
   DEFAULT_SCHEDULE_CONFIG,
+  normalizeScheduleConfig,
   computeScheduledSlotMinutes,
   evaluateScheduleGate,
 } from '../src/schedule-config.mjs';
@@ -2056,7 +2064,9 @@ test('schedule-config enforces 5am-11pm every 30m + 2am overnight in Pacific Tim
 
   // Winter PST (UTC-8): 2026-12-21
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 14m)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:15:00Z') }).allowed, true);  // 09:15 PST (no daytime :15 dead zone)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:45:00Z') }).allowed, true);  // 09:45 PST (no daytime :45 dead zone)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 15m)
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:00:00Z') }).allowed, true);  // 23:00 PST
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
@@ -2072,4 +2082,142 @@ test('schedule-config enforces 5am-11pm every 30m + 2am overnight in Pacific Tim
   // pausedUntil blocks even during active slot
   const pausedCfg = { ...DEFAULT_SCHEDULE_CONFIG, pausedUntil: '2026-12-22T00:00:00Z' };
   assert.equal(evaluateScheduleGate({ config: pausedCfg, now: new Date('2026-12-21T20:00:00Z') }).allowed, false);
+});
+
+test('contentMix config normalizes defaults and clamps bounds safely', () => {
+  const def = normalizeScheduleConfig({});
+  assert.equal(def.contentMix.mode, 'hybrid');
+  assert.equal(def.contentMix.newContentEveryNPosts, 3);
+  assert.equal(def.contentMix.lowestTierThreshold, 80);
+  assert.equal(def.contentMix.lowestTierFloor, 70);
+  assert.equal(def.contentMix.allowLowestTier, false);
+  assert.equal(def.contentMix.notifyBeforeLowestTier, true);
+  assert.equal(def.contentMix.lowestTierNotifiedAt, null);
+
+  const clamped = normalizeScheduleConfig({
+    contentMix: {
+      mode: 'invalid_mode',
+      newContentEveryNPosts: 99,
+      lowestTierThreshold: 78,
+      lowestTierFloor: 90,
+      allowLowestTier: true,
+      notifyBeforeLowestTier: false,
+      lowestTierNotifiedAt: '2026-12-22T01:00:00.000Z',
+    },
+  });
+  assert.equal(clamped.contentMix.mode, 'hybrid');
+  assert.equal(clamped.contentMix.newContentEveryNPosts, 10);
+  assert.equal(clamped.contentMix.lowestTierThreshold, 78);
+  assert.equal(clamped.contentMix.lowestTierFloor, 77);
+  assert.equal(clamped.contentMix.allowLowestTier, true);
+  assert.equal(clamped.contentMix.notifyBeforeLowestTier, false);
+  assert.equal(clamped.contentMix.lowestTierNotifiedAt, '2026-12-22T01:00:00.000Z');
+});
+
+test('shouldGenerateFreshPost enforces hybrid cadence (Library -> Library -> New), mode toggles, and overrides', () => {
+  const mk = (origin, idx) => ({
+    status: 'published',
+    dryRun: false,
+    contentOrigin: origin,
+    publishedAt: new Date(Date.UTC(2026, 11, 21, idx, 0, 0)).toISOString(),
+  });
+  const mix = { mode: 'hybrid', newContentEveryNPosts: 3 };
+
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2)], contentMix: mix }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3), mk('library_archive', 4)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3), mk('library_archive', 4), mk('library_archive', 5)], contentMix: mix }), true);
+
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'library_only', newContentEveryNPosts: 2 } }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'new_only', newContentEveryNPosts: 5 } }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'library_only' }, sourceOverride: 'new' }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'new_only' }, sourceOverride: 'library' }), false);
+});
+
+test('partitionLibraryCandidatesByTier drains 90-100% then 80-89% and separates 70-79% lowest tier', () => {
+  const rawItems = [
+    { id: 'c74', brand_name: 'MindWave', title: 'Binaural alpha calm for evenings', overall_score: 74, content: 'Calm evening binaural beats support restful sleep and steady nervous system recovery.' },
+    { id: 'c88', brand_name: 'Fantasy Quant', title: 'DFS ownership leverage modeling', overall_score: 88, content: 'Monte Carlo simulations reveal winning fantasy football tournament roster leverage.' },
+    { id: 'c96', brand_name: 'Elevate', title: 'Alpine snowboarding edge control physics', overall_score: 96, content: 'Realistic 3D snowboarding physics make carving steep mountain powder lines feel authentic.' },
+    { id: 'c82', brand_name: 'Legal Eagle', title: 'Clause-by-clause indemnification review', overall_score: 82, content: 'Automated contract redlining flags risky indemnification clauses in commercial agreements.' },
+    { id: 'c91', brand_name: 'Icebreaker', title: 'Real-world coffee shop social discovery', overall_score: 91, content: 'Meet people at local coffee shops and networking events without awkwardness or endless swiping.' },
+    { id: 'c79', brand_name: 'Sphinx', title: 'Zero-trust perimeter threat alerts', overall_score: 79, content: 'Real-time threat intelligence shields smart home perimeters and API keys before impact.' },
+    { id: 'cbad', brand_name: 'Elevate', title: 'Dopamine equilibrium cognitive bandwidth', overall_score: 99, content: 'Stop trading your cognitive bandwidth for cheap dopamine hits every morning.' },
+  ];
+
+  const parted = partitionLibraryCandidatesByTier({
+    rawItems,
+    ledgerEntries: [],
+    lowestTierThreshold: 80,
+    lowestTierFloor: 70,
+  });
+
+  assert.deepEqual(parted.tierS.map((c) => c.libraryId), ['c96', 'c91']);
+  assert.deepEqual(parted.tierA.map((c) => c.libraryId), ['c88', 'c82']);
+  assert.deepEqual(parted.tierLowest.map((c) => c.libraryId), ['c79', 'c74']);
+  assert.deepEqual(parted.autoEligible.map((c) => c.libraryId), ['c96', 'c91', 'c88', 'c82']);
+  assert.deepEqual(parted.counts, { tier90Plus: 2, tier80To89: 2, tier70To79: 2 });
+});
+
+test('notifyLowestTierReached dispatches alert to configured Telegram and webhook channels', async () => {
+  const calls = [];
+  const mockFetch = async (url, init) => {
+    calls.push({ url: String(url), body: init?.body ? String(init.body) : '' });
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+
+  const res = await notifyLowestTierReached({
+    lowestTierCount: 23,
+    topSamples: [{ score: 79, brandName: 'Sphinx', title: 'Threat alert precision' }],
+    threshold: 80,
+    floor: 70,
+    env: {
+      TELEGRAM_BOT_TOKEN: '123456:TEST_TOKEN',
+      TELEGRAM_CHAT_ID: '1475885654',
+      SLACK_WEBHOOK_URL: 'https://hooks.slack.com/test/abc',
+    },
+    fetchImpl: mockFetch,
+  });
+
+  assert.deepEqual(res.notifiedChannels.sort(), ['slack', 'telegram']);
+  assert.equal(calls.length, 2);
+  assert.ok(res.message.includes('23 posts remain in the lowest tier (70–79%)'));
+  assert.ok(res.message.includes('Sphinx: Threat alert precision'));
+});
+
+test('generateFreshBrandCandidate passes validateBrandContentIntegrity for ALL 15 brands and rotates evenly', async () => {
+  const allBrands = Object.keys(BRAND_INTEGRITY_RULES);
+  assert.equal(allBrands.length, 15);
+
+  for (const brandId of allBrands) {
+    const cand = await generateFreshBrandCandidate({
+      brandId,
+      brandMeta: {
+        id: brandId,
+        name: BRAND_INTEGRITY_RULES[brandId].name,
+        webUrl: `https://sentaient.com/${brandId}`,
+      },
+      ledgerEntries: [],
+      skipLlm: true,
+    });
+    assert.equal(cand.contentOrigin, 'fresh_generated');
+    assert.equal(cand.grade, 'NEW');
+    const check = validateBrandContentIntegrity({
+      brandId,
+      title: cand.title,
+      bodyText: cand.bodyText,
+    });
+    assert.equal(check.valid, true, `Fresh candidate failed integrity for ${brandId}: ${check.reason}`);
+  }
+
+  const next = pickNextFreshBrand({
+    ledgerEntries: [
+      { brandId: 'elevate', contentOrigin: 'fresh_generated', status: 'published', publishedAt: '2026-12-21T10:00:00Z' },
+    ],
+    avoidBrandId: 'elevate',
+    brandIds: ['elevate', 'mindwave', 'icebreaker'],
+  });
+  assert.equal(next, 'mindwave');
 });

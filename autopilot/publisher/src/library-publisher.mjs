@@ -16,13 +16,22 @@ import { runVisualQualityGate } from './visual-qa.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
 import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
 import { buildTrackingUrl } from './utm.mjs';
-import { requestApprovalWebhook, notifyPublishWebhook } from './approval-gate.mjs';
+import { requestApprovalWebhook, notifyPublishWebhook, notifyLowestTierReached } from './approval-gate.mjs';
 import { persistRunReport } from './persistence.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 import { evaluateContentRules, loadRulesConfig } from './rules-engine.mjs';
 import { loadBrandAccountsConfig } from './account-routing.mjs';
 import { validateBrandContentIntegrity } from './brand-integrity.mjs';
-import { evaluateScheduleGate, loadScheduleConfigSynced } from './schedule-config.mjs';
+import {
+  evaluateScheduleGate,
+  loadScheduleConfigSynced,
+  saveScheduleConfigSynced,
+} from './schedule-config.mjs';
+import {
+  generateFreshBrandCandidate,
+  pickNextFreshBrand,
+  shouldGenerateFreshPost,
+} from './fresh-content-generator.mjs';
 
 export const DEFAULT_LEDGER_PATH = path.join(PUBLISHER_ROOT, 'data', 'library-publish-ledger.json');
 export const DEFAULT_MANIFEST_PATH = path.join(
@@ -554,6 +563,50 @@ export function selectTopLibraryCandidates({
   return deduped;
 }
 
+/**
+ * Partitions all unpublished, deduplicated, integrity-verified library candidates
+ * strictly highest-score first into S-tier (90-100%), A-tier (threshold-89%), and
+ * lowest tier (floor..threshold-1, default 70-79% held behind approval gate).
+ */
+export function partitionLibraryCandidatesByTier({
+  rawItems = [],
+  ledgerEntries = [],
+  brandFilter = null,
+  avoidBrandId = null,
+  enforceBrandIntegrity = true,
+  brandBlacklist = [],
+  lowestTierThreshold = 80,
+  lowestTierFloor = 70,
+} = {}) {
+  const all = selectTopLibraryCandidates({
+    rawItems,
+    ledgerEntries,
+    minScore: lowestTierFloor,
+    brandFilter,
+    avoidBrandId,
+    limit: 500,
+    enforceBrandIntegrity,
+    brandBlacklist,
+  });
+
+  const tierS = all.filter((c) => c.score >= 90);
+  const tierA = all.filter((c) => c.score >= lowestTierThreshold && c.score < 90);
+  const tierLowest = all.filter((c) => c.score >= lowestTierFloor && c.score < lowestTierThreshold);
+  const autoEligible = [...tierS, ...tierA];
+
+  return {
+    tierS,
+    tierA,
+    tierLowest,
+    autoEligible,
+    counts: {
+      tier90Plus: tierS.length,
+      tier80To89: tierA.length,
+      tier70To79: tierLowest.length,
+    },
+  };
+}
+
 const LINKEDIN_ONLY_BOILERPLATE_RE =
   /\b(sec\s+filing|board\s+resolution|rfp\s+compliance|procurement\s+policy|soc\s*2\s+audit\s+memo|quarterly\s+earnings\s+call|investor\s+relations\s+notice|merger\s+agreement)\b/i;
 
@@ -655,12 +708,27 @@ export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
   loadPublisherEnv();
   const byId = new Map();
 
-  const libUrl = process.env.AUTOPILOT_LIBRARY_SUPABASE_URL;
-  const libKey = process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY;
-  if (libUrl && libKey) {
+  const libUrl =
+    process.env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL;
+  const libKey =
+    process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!libUrl || !libKey) {
+    console.warn(
+      `[LibraryPublisher] Supabase library credentials missing (url=${Boolean(libUrl)}, key=${Boolean(libKey)}); using local manifest fallback only.`
+    );
+  } else {
     try {
       const sb = createClient(libUrl, libKey);
       const pageSize = 1000;
+      let supabaseRows = 0;
       for (let from = 0; from < 10000; from += pageSize) {
         const { data, error } = await sb
           .from('autopilot_content')
@@ -670,13 +738,20 @@ export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
           .order('id', { ascending: true })
           .range(from, from + pageSize - 1);
 
-        if (error || !Array.isArray(data) || data.length === 0) break;
+        if (error) {
+          console.error(`[LibraryPublisher] Supabase library query error (offset=${from}): ${error.message}`);
+          break;
+        }
+        if (!Array.isArray(data) || data.length === 0) break;
         for (const row of data) {
           byId.set(row.id, row);
         }
+        supabaseRows += data.length;
         if (data.length < pageSize) break;
       }
-    } catch {
+      console.log(`[LibraryPublisher] Fetched ${supabaseRows} library rows from Supabase (minScore>=${minScore}).`);
+    } catch (err) {
+      console.error(`[LibraryPublisher] Supabase library fetch exception: ${err?.message || err}`);
       // Fallback cleanly to local manifest
     }
   }
@@ -778,6 +853,8 @@ function parseCliArgs(argv) {
     brand: getVal('--brand', null),
     format: getVal('--format', 'auto'),
     archetype: getVal('--archetype', 'auto'),
+    source: String(getVal('--source', 'auto')).trim().toLowerCase(),
+    allowLowestTier: argv.includes('--allow-lowest-tier'),
     platforms: getVal('--platforms', 'instagram,facebook,linkedin,telegram')
       .split(',')
       .map((s) => s.trim().toLowerCase())
@@ -803,7 +880,22 @@ async function main() {
     console.log(`[LibraryPublisher] Schedule gate OK: ${gate.reason}`);
   }
 
-  const effectiveMinScore = args.hasMinScoreArg ? args.minScore : scheduleCfg.minQualityScore;
+  const contentMix = scheduleCfg.contentMix || {
+    mode: 'hybrid',
+    newContentEveryNPosts: 3,
+    tierOrder: 'highest_first',
+    lowestTierThreshold: 80,
+    lowestTierFloor: 70,
+    allowLowestTier: false,
+    notifyBeforeLowestTier: true,
+    lowestTierNotifiedAt: null,
+  };
+  const lowestTierThreshold = Number(contentMix.lowestTierThreshold) || 80;
+  const lowestTierFloor = Number(contentMix.lowestTierFloor) || 70;
+  const allowLowestTier = args.allowLowestTier || contentMix.allowLowestTier === true;
+  const effectiveMinScore = args.hasMinScoreArg
+    ? args.minScore
+    : Math.min(scheduleCfg.minQualityScore, lowestTierThreshold);
   const effectivePlatforms = args.hasPlatformsArg ? args.platforms : scheduleCfg.platforms;
   const enforceBrandIntegrity = scheduleCfg.platformRules?.enforceBrandIntegrityGate !== false;
 
@@ -824,17 +916,125 @@ async function main() {
     return;
   }
 
-  const rawItems = await fetchAccumulatedLibraryItems({ minScore: effectiveMinScore });
-  const selected = selectTopLibraryCandidates({
-    rawItems,
+  let selected = [];
+  let tierInventory = null;
+  const wantFresh = shouldGenerateFreshPost({
     ledgerEntries: ledger.entries,
-    minScore: effectiveMinScore,
-    brandFilter: args.brand,
-    avoidBrandId: safety.lastBrandId,
-    limit: args.limit,
-    enforceBrandIntegrity,
-    brandBlacklist: args.brand ? [] : scheduleCfg.brandBlacklist,
+    contentMix,
+    sourceOverride: args.source,
   });
+  const shouldFetchLibrary = args.source !== 'new' && contentMix.mode !== 'new_only';
+
+  if (shouldFetchLibrary) {
+    const fetchFloor = Math.min(effectiveMinScore, lowestTierFloor);
+    const rawItems = await fetchAccumulatedLibraryItems({ minScore: fetchFloor });
+    tierInventory = partitionLibraryCandidatesByTier({
+      rawItems,
+      ledgerEntries: ledger.entries,
+      brandFilter: args.brand,
+      avoidBrandId: safety.lastBrandId,
+      enforceBrandIntegrity,
+      brandBlacklist: args.brand ? [] : scheduleCfg.brandBlacklist,
+      lowestTierThreshold: effectiveMinScore,
+      lowestTierFloor,
+    });
+    console.log(
+      `[LibraryPublisher] Tier inventory: 90–100%=${tierInventory.counts.tier90Plus} | ${effectiveMinScore}–89%=${tierInventory.counts.tier80To89} | ${lowestTierFloor}–${effectiveMinScore - 1}%=${tierInventory.counts.tier70To79} (allowLowestTier=${allowLowestTier}, mode=${contentMix.mode})`
+    );
+  }
+
+  const pickFreshCandidates = async (count) => {
+    const picked = [];
+    let lastBrand = safety.lastBrandId;
+    const tempLedger = [...ledger.entries];
+    for (let i = 0; i < count; i += 1) {
+      const freshBrandId = pickNextFreshBrand({
+        ledgerEntries: tempLedger,
+        brandFilter: args.brand,
+        avoidBrandId: lastBrand,
+        brandBlacklist: args.brand ? [] : scheduleCfg.brandBlacklist,
+        brandIds: Object.keys(LIBRARY_BRAND_PROFILES),
+      });
+      const freshBrandMeta = resolveLibraryBrandMeta(freshBrandId, catalog);
+      const freshCandidate = await generateFreshBrandCandidate({
+        brandId: freshBrandId,
+        brandMeta: freshBrandMeta,
+        ledgerEntries: tempLedger,
+        skipLlm: args.skipLlm,
+      });
+      picked.push(freshCandidate);
+      lastBrand = freshBrandId;
+      tempLedger.push({
+        brandId: freshBrandId,
+        brandName: freshBrandMeta.name,
+        title: freshCandidate.title,
+        dedupeKey: freshCandidate.dedupeKey,
+        contentOrigin: 'fresh_generated',
+        status: 'published',
+        publishedAt: new Date().toISOString(),
+      });
+    }
+    return picked;
+  };
+
+  if (wantFresh) {
+    selected = await pickFreshCandidates(args.limit);
+    console.log(
+      `[LibraryPublisher] Content mix selected FRESH generated post (${selected.map((c) => `${c.brandName}: "${c.title}"`).join('; ')}).`
+    );
+  } else if (tierInventory && tierInventory.autoEligible.length > 0) {
+    selected = tierInventory.autoEligible.slice(0, args.limit).map((c) => ({
+      ...c,
+      contentOrigin: 'library_archive',
+    }));
+    console.log(
+      `[LibraryPublisher] Content mix selected TOP-TIER library post (${selected.map((c) => `[${c.score}%] ${c.brandName}: "${c.title}"`).join('; ')}).`
+    );
+  } else if (tierInventory && tierInventory.tierLowest.length > 0) {
+    if (allowLowestTier) {
+      selected = tierInventory.tierLowest.slice(0, args.limit).map((c) => ({
+        ...c,
+        contentOrigin: 'library_archive',
+      }));
+      console.log(
+        `[LibraryPublisher] Lowest tier (${lowestTierFloor}–${effectiveMinScore - 1}%) APPROVED — selected ${selected.length} item(s).`
+      );
+    } else {
+      console.log(
+        `[LibraryPublisher] HOLD: All >= ${effectiveMinScore}% library posts are drained! ${tierInventory.tierLowest.length} lowest-tier (${lowestTierFloor}–${effectiveMinScore - 1}%) posts are awaiting user approval in Settings.`
+      );
+      if (contentMix.notifyBeforeLowestTier !== false && !contentMix.lowestTierNotifiedAt && !args.dryRun) {
+        const alertRes = await notifyLowestTierReached({
+          lowestTierCount: tierInventory.tierLowest.length,
+          topSamples: tierInventory.tierLowest.slice(0, 3),
+          threshold: effectiveMinScore,
+          floor: lowestTierFloor,
+        });
+        console.log(
+          `[LibraryPublisher] Lowest-tier approval alert sent via: ${alertRes.notifiedChannels.join(', ') || 'none configured'}`
+        );
+        const updatedCfg = {
+          ...scheduleCfg,
+          contentMix: {
+            ...contentMix,
+            lowestTierNotifiedAt: new Date().toISOString(),
+          },
+        };
+        await saveScheduleConfigSynced(updatedCfg);
+      }
+      if (contentMix.mode === 'hybrid' && args.source !== 'library') {
+        selected = await pickFreshCandidates(args.limit);
+        console.log(
+          `[LibraryPublisher] Hybrid mode failover: publishing FRESH generated post while lowest tier awaits approval.`
+        );
+      } else {
+        return;
+      }
+    }
+  } else if (contentMix.mode === 'hybrid' && args.source !== 'library') {
+    selected = await pickFreshCandidates(args.limit);
+    console.log('[LibraryPublisher] Library drained; publishing FRESH generated post in hybrid mode.');
+  }
 
   if (selected.length === 0) {
     console.log('[LibraryPublisher] No unpublished integrity-verified library items match current threshold/filter.');
@@ -860,7 +1060,7 @@ async function main() {
         brand: brandMeta.id,
         platform: targetPlatforms[0] || args.platforms[0] || 'instagram',
         format: 'editorial_carousel',
-        content_source: 'library_archive',
+        content_source: candidate.contentOrigin || 'library_archive',
       },
       draft: baseCopy,
     });
@@ -893,7 +1093,7 @@ async function main() {
         brand: brandMeta.id,
         platform: args.platforms[0] || 'instagram',
         format: 'editorial_carousel',
-        content_source: 'library_archive',
+        content_source: candidate.contentOrigin || 'library_archive',
       },
       draft: directedBaseCopy,
     });
@@ -1096,6 +1296,15 @@ async function main() {
         runId,
         libraryId: candidate.libraryId,
         dedupeKey: candidate.dedupeKey,
+        contentOrigin: candidate.contentOrigin || 'library_archive',
+        ratingTier:
+          candidate.contentOrigin === 'fresh_generated'
+            ? 'new'
+            : candidate.score >= 90
+            ? '90-100'
+            : candidate.score >= 80
+            ? '80-89'
+            : '70-79',
         brandId: brandMeta.id,
         brandName: brandMeta.name,
         title: candidate.title,
@@ -1124,6 +1333,7 @@ async function main() {
     resultsSummary.push({
       runId,
       libraryId: candidate.libraryId,
+      contentOrigin: candidate.contentOrigin || 'library_archive',
       brand: brandMeta.name,
       grade: `${candidate.grade} (${candidate.score}/100)`,
       title: candidate.title,

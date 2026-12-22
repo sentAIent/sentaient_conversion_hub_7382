@@ -37,6 +37,16 @@
     "linkedinOnlyUnlessVisualSuitable": true,
     "enforceBrandIntegrityGate": true
   },
+  "contentMix": {
+    "mode": "hybrid",
+    "newContentEveryNPosts": 3,
+    "tierOrder": "highest_first",
+    "lowestTierThreshold": 80,
+    "lowestTierFloor": 70,
+    "allowLowestTier": false,
+    "notifyBeforeLowestTier": true,
+    "lowestTierNotifiedAt": null
+  },
   "brandBlacklist": [],
   "pausedUntil": null
 }
