@@ -15,6 +15,7 @@
 /api/social-publish /.netlify/functions/social-publish 200!
 /api/autopilot-dispatch /.netlify/functions/autopilot-dispatch 200!
 /api/autopilot-planner /.netlify/functions/autopilot-planner 200!
+/api/autopilot-translate /.netlify/functions/autopilot-translate 200!
 /api/matrix/stripe/* /.netlify/functions/stripe-checkout 200!
 /api/checkout/create /.netlify/functions/stripe-checkout 200!
 /api/webhooks/stripe /.netlify/functions/stripe-webhook 200!

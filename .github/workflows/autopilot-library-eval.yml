@@ -2,8 +2,8 @@ name: Autopilot Paced Library Drip & Performance Eval
 
 on:
   schedule:
-    # Accelerated 6x/day drip (every 4h UTC) -> clears ~50 S-grade pieces in ~8 days & ~63 A/S-grade in ~10.5 days, then stops cleanly once drained
-    - cron: '0 2,6,10,14,18,22 * * *'
+    # Hourly drip (24x/day on the hour UTC) -> clears all 52 S-grade pieces in ~2.2 days & all 181 A/S-grade pieces in ~7.5 days, then stops cleanly once drained
+    - cron: '0 * * * *'
     # Recurring performance eval & projection calibration 3x/day
     - cron: '0 9,17,1 * * *'
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
           - publish_and_eval
           - eval_only
       min_score:
-        description: 'Minimum library quality score (80+ = all 66 A/S-grade pieces; S-grade 90+ always publish first)'
+        description: 'Minimum library quality score (80+ = all 181 unique A/S-grade pieces; S-grade 90+ always publish first)'
         required: true
         default: '80'
         type: string
@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   library_drip:
-    if: github.event.schedule == '0 2,6,10,14,18,22 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
+    if: github.event.schedule == '0 * * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

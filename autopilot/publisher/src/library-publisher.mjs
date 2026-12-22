@@ -20,6 +20,7 @@ import { requestApprovalWebhook, notifyPublishWebhook } from './approval-gate.mj
 import { persistRunReport } from './persistence.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 import { evaluateContentRules, loadRulesConfig } from './rules-engine.mjs';
+import { loadBrandAccountsConfig } from './account-routing.mjs';
 
 export const DEFAULT_LEDGER_PATH = path.join(PUBLISHER_ROOT, 'data', 'library-publish-ledger.json');
 export const DEFAULT_MANIFEST_PATH = path.join(
@@ -504,6 +505,7 @@ export function selectTopLibraryCandidates({
       status: item?.status || 'ready',
       grade: item?.score_grade || item?.details?.scores?.grade || 'S',
       score,
+      platform: String(item?.platform || item?.details?.platform || '').trim().toLowerCase(),
       bodyText,
       projectedPerformance: item?.details?.performance || null,
       projectedScores: item?.details?.scores || null,
@@ -538,6 +540,93 @@ export function selectTopLibraryCandidates({
   return deduped;
 }
 
+const LINKEDIN_ONLY_BOILERPLATE_RE =
+  /\b(sec\s+filing|board\s+resolution|rfp\s+compliance|procurement\s+policy|soc\s*2\s+audit\s+memo|quarterly\s+earnings\s+call|investor\s+relations\s+notice|merger\s+agreement)\b/i;
+
+/**
+ * Determines whether a LinkedIn-tagged library item is also suitable for Instagram & Facebook.
+ * Because every SentAIent app has its own dedicated Instagram Business account, product,
+ * educational, strategic, and visual stories are cross-posted unless flagged as dry
+ * corporate-only compliance/legal/investor memos.
+ */
+export function isSuitableForVisualSocial({ candidate, brandMeta } = {}) {
+  const blob = `${candidate?.title || ''} ${candidate?.bodyText || ''}`;
+  if (LINKEDIN_ONLY_BOILERPLATE_RE.test(blob)) return false;
+
+  const brandAccounts = loadBrandAccountsConfig()?.brands || {};
+  const brandId = String(brandMeta?.id || candidate?.brandId || '').toLowerCase();
+  const hasBrandIg = Boolean(
+    brandAccounts[brandId]?.instagramAccountIds?.length > 0 ||
+    brandMeta?.socialAccounts?.instagramAccountIds?.length > 0
+  );
+  const type = String(candidate?.type || '').toLowerCase();
+  const score = Number(candidate?.score ?? 0);
+  if (hasBrandIg && (score >= 75 || type === 'social' || type === 'video' || type === 'blog')) {
+    return true;
+  }
+  return score >= 85;
+}
+
+/**
+ * Smart platform-affinity routing:
+ * - Anything designed for facebook OR instagram (or tiktok / blog / untagged) posts to BOTH instagram AND facebook.
+ * - LinkedIn-only content always posts to linkedin, and ALSO posts to instagram + facebook when suitable for visual social.
+ * - TikTok/Instagram-native content pairs instagram + facebook without forcing onto linkedin.
+ */
+export function resolveCandidatePlatforms({ candidate, requestedPlatforms = [], brandMeta = null } = {}) {
+  const reqList = Array.from(
+    new Set((requestedPlatforms || []).map((p) => String(p || '').trim().toLowerCase()).filter(Boolean))
+  );
+  if (reqList.length === 0) return [];
+  const req = new Set(reqList);
+
+  const rawTokens = String(candidate?.platform || '')
+    .toLowerCase()
+    .split(/[,;/\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const tags = new Set(rawTokens);
+
+  const hasIg = tags.has('instagram') || tags.has('ig') || tags.has('reels');
+  const hasFb = tags.has('facebook') || tags.has('fb');
+  const hasLi = tags.has('linkedin') || tags.has('li');
+  const hasTt = tags.has('tiktok') || tags.has('tt');
+  const isBlog = tags.has('blog') || String(candidate?.type || '').toLowerCase() === 'blog';
+  const untagged = tags.size === 0;
+
+  const out = new Set();
+  const addIfReq = (p) => {
+    if (req.has(p)) out.add(p);
+  };
+
+  if (hasIg || hasFb || hasTt || isBlog || untagged) {
+    // Guaranteed FB <-> IG pairing for anything designed for either FB, IG, TikTok, blog, or untagged
+    addIfReq('instagram');
+    addIfReq('facebook');
+    if (hasLi || isBlog || untagged) {
+      addIfReq('linkedin');
+    }
+    if (hasTt) addIfReq('tiktok');
+  } else if (hasLi) {
+    // LinkedIn-origin content (e.g. linkedin,twitter without instagram/facebook)
+    addIfReq('linkedin');
+    if (isSuitableForVisualSocial({ candidate, brandMeta })) {
+      addIfReq('instagram');
+      addIfReq('facebook');
+    }
+  } else {
+    for (const p of reqList) out.add(p);
+  }
+
+  // Always pass through auxiliary requested channels when enabled
+  for (const aux of ['telegram', 'tiktok', 'x', 'bluesky', 'youtube']) {
+    if (aux === 'tiktok' && !hasTt && !hasIg && !untagged) continue;
+    addIfReq(aux);
+  }
+
+  return out.size > 0 ? Array.from(out) : reqList;
+}
+
 export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
   loadPublisherEnv();
   const byId = new Map();
@@ -547,17 +636,21 @@ export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
   if (libUrl && libKey) {
     try {
       const sb = createClient(libUrl, libKey);
-      const { data, error } = await sb
-        .from('autopilot_content')
-        .select('id,title,brand_name,app_name,type,status,overall_score,score_grade,timestamp,platform,website_url,content,details')
-        .gte('overall_score', minScore)
-        .order('overall_score', { ascending: false })
-        .limit(300);
+      const pageSize = 1000;
+      for (let from = 0; from < 10000; from += pageSize) {
+        const { data, error } = await sb
+          .from('autopilot_content')
+          .select('id,title,brand_name,app_name,type,status,overall_score,score_grade,timestamp,platform,website_url,content,details')
+          .gte('overall_score', minScore)
+          .order('overall_score', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, from + pageSize - 1);
 
-      if (!error && Array.isArray(data)) {
+        if (error || !Array.isArray(data) || data.length === 0) break;
         for (const row of data) {
           byId.set(row.id, row);
         }
+        if (data.length < pageSize) break;
       }
     } catch {
       // Fallback cleanly to local manifest
@@ -677,7 +770,8 @@ async function main() {
     ? { allowed: true, liveIn24h: 0, lastBrandId: null }
     : checkRateLimitSafety({
         ledgerEntries: ledger.entries,
-        maxPer24h: 7,
+        maxPer24h: 25,
+        minCooldownMinutes: 45,
         forceCooldown: args.forceCooldown,
       });
 
@@ -707,12 +801,17 @@ async function main() {
 
   for (const candidate of selected) {
     const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
+    const targetPlatforms = resolveCandidatePlatforms({
+      candidate,
+      requestedPlatforms: args.platforms,
+      brandMeta,
+    });
     const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
     const ruleEvalPre = evaluateContentRules({
       config: rulesConfig,
       context: {
         brand: brandMeta.id,
-        platform: args.platforms[0] || 'instagram',
+        platform: targetPlatforms[0] || args.platforms[0] || 'instagram',
         format: 'editorial_carousel',
         content_source: 'library_archive',
       },
@@ -909,7 +1008,7 @@ async function main() {
         copy,
         media,
         dryRun: args.dryRun,
-        platformsOverride: args.platforms,
+        platformsOverride: targetPlatforms,
         runId,
       });
       if (!args.dryRun && publishResult.overallStatus === 'published') {
@@ -951,7 +1050,8 @@ async function main() {
         libraryGrade: candidate.grade,
         projectedPerformance: candidate.projectedPerformance,
         status: publishResult.overallStatus,
-        platforms: publishResult.platformsAttempted || args.platforms,
+        platforms: publishResult.platformsAttempted || targetPlatforms,
+        sourcePlatformTag: candidate.platform || null,
         requestIds,
         liveUrls: extractLiveUrlsFromResults(publishResult?.results),
         publishedAt: new Date().toISOString(),

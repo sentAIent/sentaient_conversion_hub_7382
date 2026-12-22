@@ -64,6 +64,8 @@ import {
   selectTopLibraryCandidates,
   makeDedupeKey,
   mergeLedgerEntries,
+  isSuitableForVisualSocial,
+  resolveCandidatePlatforms,
 } from '../src/library-publisher.mjs';
 import { calibrateProjections } from '../src/performance-eval.mjs';
 import {
@@ -1914,4 +1916,62 @@ test('runVisualQualityGate rejects truncated ellipsis headlines and accepts cris
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('resolveCandidatePlatforms pairs FB/IG, gates dry LinkedIn memos, and supports hourly cadence', () => {
+  const req = ['instagram', 'facebook', 'linkedin', 'telegram'];
+
+  // TikTok/IG item -> pairs IG + FB + telegram, does NOT force onto LinkedIn
+  const igNative = resolveCandidatePlatforms({
+    candidate: { brandId: 'mindwave', platform: 'tiktok,instagram', type: 'video', score: 95, title: '40Hz Focus', bodyText: 'Calm attention in minutes.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'mindwave' },
+  });
+  assert.equal(igNative.includes('instagram'), true);
+  assert.equal(igNative.includes('facebook'), true);
+  assert.equal(igNative.includes('telegram'), true);
+  assert.equal(igNative.includes('linkedin'), false);
+
+  // LinkedIn + Facebook -> pairs BOTH IG + FB + LinkedIn
+  const liFb = resolveCandidatePlatforms({
+    candidate: { brandId: 'sentaient', platform: 'linkedin,facebook', type: 'social', score: 92, title: 'Unified AI Suite', bodyText: 'All apps in your browser.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'sentaient' },
+  });
+  assert.deepEqual([...liFb].sort(), ['facebook', 'instagram', 'linkedin', 'telegram']);
+
+  // LinkedIn + Twitter product/visual item -> also routes to IG + FB since every app has an IG account
+  const liSuitable = resolveCandidatePlatforms({
+    candidate: { brandId: 'fantasyquant', platform: 'linkedin,twitter', type: 'social', score: 99, title: 'Game Theory in DFS', bodyText: 'Ownership leverage beats raw projections.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'fantasyquant' },
+  });
+  assert.equal(liSuitable.includes('linkedin'), true);
+  assert.equal(liSuitable.includes('instagram'), true);
+  assert.equal(liSuitable.includes('facebook'), true);
+  assert.equal(isSuitableForVisualSocial({ candidate: { brandId: 'fantasyquant', score: 99, title: 'Game Theory in DFS', bodyText: 'Ownership leverage beats projections.' }, brandMeta: { id: 'fantasyquant' } }), true);
+
+  // Dry B2B corporate compliance memo -> LinkedIn only (+ telegram), NOT IG/FB
+  const liDryMemo = resolveCandidatePlatforms({
+    candidate: { brandId: 'legaleagle', platform: 'linkedin,twitter', type: 'social', score: 90, title: 'Quarterly SEC Filing & Board Resolution', bodyText: 'Updated procurement policy and SOC 2 audit memo for enterprise counsel.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'legaleagle' },
+  });
+  assert.equal(liDryMemo.includes('linkedin'), true);
+  assert.equal(liDryMemo.includes('instagram'), false);
+  assert.equal(liDryMemo.includes('facebook'), false);
+
+  // Hourly safety cap allows 50m elapsed and 24 prior posts in 24h
+  const now = new Date('2026-12-21T18:00:00Z');
+  const hourlyOk = checkRateLimitSafety({
+    ledgerEntries: Array.from({ length: 24 }, (_, i) => ({
+      dryRun: false,
+      status: 'published',
+      publishedAt: new Date(now.getTime() - (50 + i * 55) * 60000).toISOString(),
+    })),
+    now,
+    maxPer24h: 25,
+    minCooldownMinutes: 45,
+  });
+  assert.equal(hourlyOk.allowed, true);
 });
