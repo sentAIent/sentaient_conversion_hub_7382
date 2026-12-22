@@ -40,15 +40,13 @@ jobs:
   library_drip:
     if: github.event.schedule == '0 2,6,10,14,18,22 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: autopilot/publisher/package-lock.json
-      - run: npm install --prefix autopilot/publisher
+      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
       - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
         env:
           CI: 'true'
@@ -120,9 +118,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: autopilot/publisher/package-lock.json
-      - run: npm install --prefix autopilot/publisher
+      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
       - name: Run Performance Eval & Projection Calibration
         env:
           CI: 'true'

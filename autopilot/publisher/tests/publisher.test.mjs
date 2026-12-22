@@ -86,6 +86,16 @@ import {
   publishDirectTikTok,
 } from '../src/direct-publishers.mjs';
 import { loadBrandAccountsConfig, resolveBrandPlatformTargets } from '../src/account-routing.mjs';
+import {
+  completeSentenceTrim,
+  buildCompactCoverHeadline,
+  buildDeterministicCreativePackage,
+} from '../src/creative-director.mjs';
+import {
+  EDITORIAL_ARCHETYPES,
+  POST_FORMATS,
+  selectVisualDirection,
+} from '../src/editorial-studio.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -1716,4 +1726,192 @@ test('mergeLedgerEntries deduplicates by runId and preserves richest liveUrls an
   assert.equal(merged.length, 3);
   assert.deepEqual(merged.map((e) => e.runId), ['run_3', 'run_1', 'run_2']);
   assert.equal(merged[1].liveUrls.length, 2);
+});
+
+test('creative director eliminates ellipsis truncation, hanging endings, and builds 5-slide carousels', () => {
+  const headline = buildCompactCoverHeadline(
+    'Real-time cybersecurity defense that blocks zero-day exploits before downtime.',
+    'LightSpeed',
+    40
+  );
+  assert.ok(headline.length > 8 && headline.length <= 40);
+  assert.equal(/\.\.\.|…/.test(headline), false);
+
+  const sub = completeSentenceTrim(
+    'Building a profitable DFS lineup is not just about finding the best raw projections. Ownership leverage wins tournaments.',
+    84
+  );
+  assert.equal(/\.\.\.|…/.test(sub), false);
+  assert.match(sub, /[.!?]$/);
+  assert.equal(/\b(about|finding|the|for|with)\.?$/i.test(sub), false);
+
+  const pkg = buildDeterministicCreativePackage({
+    candidate: {
+      title: 'Game theory and roster ownership leverage in DFS',
+      bodyText: 'Building a profitable DFS lineup is not just about finding the best raw projections. It is a masterclass in game theory. Sign up free today to dominate tournaments.',
+    },
+    brandMeta: {
+      id: 'fantasyquant',
+      name: 'Fantasy Quant',
+      webUrl: 'https://sentaient.com/fantasyquant',
+      category: 'Quantitative Sports Analytics',
+      tagline: 'Game-theory & Monte Carlo leverage modeling in your browser.',
+      hashtags: ['#FantasyQuant', '#SportsAnalytics'],
+    },
+  });
+  assert.equal(/\.\.\.|…/.test(pkg.coverHeadline), false);
+  assert.equal(/\.\.\.|…/.test(pkg.subheadline), false);
+  assert.equal(pkg.slides.length, 3);
+  assert.equal(/sign\s*up\s*free/i.test(pkg.captions.instagram), false);
+  assert.equal(/sign\s*up\s*free/i.test(pkg.captions.linkedin), false);
+  assert.ok(pkg.captions.instagram.length > 80);
+  assert.ok(pkg.captions.linkedin.length > 80);
+});
+
+test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 3 archetypes, and cycles formats', () => {
+  assert.equal(EDITORIAL_ARCHETYPES.length, 6);
+  assert.deepEqual(POST_FORMATS, ['editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+
+  // After a dark post, must pick non-dark and never repeat recent 3 archetypes
+  const d1 = selectVisualDirection({
+    brandId: 'mindwave',
+    ledgerEntries: [
+      { status: 'published', publishedAt: '2026-12-20T01:00:00Z', visualArchetype: 'sculptural_data_poster', colorPolarity: 'dark', postFormat: 'editorial_carousel' },
+      { status: 'published', publishedAt: '2026-12-19T01:00:00Z', visualArchetype: 'monolith_hardware_frame', colorPolarity: 'dark', postFormat: 'editorial_motion_reel' },
+      { status: 'published', publishedAt: '2026-12-18T01:00:00Z', visualArchetype: 'editorial_ivory_magazine', colorPolarity: 'light', postFormat: 'editorial_poster' },
+    ],
+  });
+  assert.notEqual(d1.colorPolarity, 'dark');
+  assert.notEqual(d1.archetypeId, 'sculptural_data_poster');
+  assert.notEqual(d1.archetypeId, 'monolith_hardware_frame');
+  assert.notEqual(d1.archetypeId, 'editorial_ivory_magazine');
+  assert.equal(d1.postFormat, 'editorial_poster');
+
+  const d2 = selectVisualDirection({
+    brandId: 'fantasyquant',
+    ledgerEntries: [
+      { status: 'published', publishedAt: '2026-12-21T01:00:00Z', visualArchetype: d1.archetypeId, colorPolarity: d1.colorPolarity, postFormat: d1.postFormat },
+      { status: 'published', publishedAt: '2026-12-20T01:00:00Z', visualArchetype: 'sculptural_data_poster', colorPolarity: 'dark', postFormat: 'editorial_carousel' },
+    ],
+  });
+  assert.equal(d2.postFormat, 'editorial_motion_reel');
+  assert.notEqual(d2.archetypeId, d1.archetypeId);
+});
+
+test('publishDirectInstagram supports native CAROUSEL multi-slide posts and FB attached_media carousels', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ig-carousel-test-'));
+  const s1 = path.join(tmpDir, 's1.png');
+  const s2 = path.join(tmpDir, 's2.png');
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  fs.writeFileSync(s1, tinyPng);
+  fs.writeFileSync(s2, tinyPng);
+
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push({ url: u, body: opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : opts.body });
+    if (u.includes('/storage/v1/object/')) {
+      return new Response(JSON.stringify({ Key: 'ok' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_pub_carousel_1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/media')) {
+      const b = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : {};
+      return new Response(JSON.stringify({ id: b.media_type === 'CAROUSEL' ? 'parent_123' : `child_${calls.length}` }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/CAROUSEL1/' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'page_tok_real_123456' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/photos')) {
+      return new Response(JSON.stringify({ id: `fb_photo_${calls.length}` }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/feed')) {
+      return new Response(JSON.stringify({ id: '215095011697482_carousel_99' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const igEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_token_1234567890',
+      INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+      INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108',
+      AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'false',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://example-proj.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+      FACEBOOK_PAGE_ID: '215095011697482',
+    };
+    const igRes = await publishDirectInstagram({
+      brand: { id: 'client_isolated' },
+      copy: { videoCaption: 'Swipe through 5 slides.' },
+      media: { formatId: 'editorial_carousel', cardPath: s1, carouselPaths: [s1, s2] },
+      runId: 'test_car_1',
+      env: igEnv,
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.postUrl, 'https://www.instagram.com/p/CAROUSEL1/');
+    assert.equal(igRes.response.mediaKind, 'CAROUSEL');
+    assert.equal(igRes.response.slideCount, 2);
+    const parentCall = calls.find((c) => c.body?.media_type === 'CAROUSEL');
+    assert.ok(parentCall, 'Expected parent CAROUSEL container call');
+    assert.equal(parentCall.body.children.split(',').length, 2);
+
+    const fbRes = await publishDirectFacebook({
+      brand: { id: 'client_isolated' },
+      copy: { shortPost: 'FB multi-photo carousel.' },
+      media: { formatId: 'editorial_carousel', cardPath: s1, carouselPaths: [s1, s2] },
+      env: igEnv,
+    });
+    assert.equal(fbRes.success, true);
+    assert.equal(fbRes.response.endpointType, 'carousel_feed');
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runVisualQualityGate rejects truncated ellipsis headlines and accepts crisp complete copy', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-trunc-test-'));
+  // Build a bright high-contrast PNG (> 15KB so file size gate passes)
+  const validPng = path.join(tmpDir, 'bright.png');
+  const sharpMod = (await import('sharp')).default;
+  await sharpMod({
+    create: { width: 1080, height: 1350, channels: 4, background: { r: 245, g: 241, b: 232, alpha: 1 } },
+  })
+    .composite([{
+      input: Buffer.from('<svg width="1080" height="1350" xmlns="http://www.w3.org/2000/svg"><rect x="120" y="300" width="840" height="750" rx="40" fill="#0B0E14"/><circle cx="540" cy="675" r="240" fill="#059669"/></svg>'),
+      top: 0,
+      left: 0,
+    }])
+    .png()
+    .toFile(validPng);
+
+  try {
+    const bad = await runVisualQualityGate({
+      imagePaths: [validPng],
+      brand: { id: 'lightspeed', name: 'LightSpeed' },
+      copy: { hook: 'Real-time cybersecurity defense that blocks zero-day...', subline: 'Your infrastructure is leaking data.' },
+      outDir: tmpDir,
+      geminiApiKey: null,
+    });
+    assert.equal(bad.passed, false);
+    assert.equal(bad.checks.noTruncatedCopy, false);
+
+    const good = await runVisualQualityGate({
+      imagePaths: [validPng],
+      brand: { id: 'lightspeed', name: 'LightSpeed' },
+      copy: { hook: 'Block Zero-Day Exploits First', subline: 'Autonomous runtime defense stops breaches before downtime.' },
+      outDir: tmpDir,
+      geminiApiKey: null,
+    });
+    assert.equal(good.passed, true);
+    assert.equal(good.checks.noTruncatedCopy, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

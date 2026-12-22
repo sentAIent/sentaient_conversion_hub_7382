@@ -424,9 +424,14 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
     return { platform: 'facebook', provider: 'direct_meta_graph', success: false, error: 'Missing Meta Page token or FACEBOOK_PAGE_ID' };
   }
 
-  const caption = String(copy?.shortPost || copy?.videoCaption || '').trim();
+  const caption = String(copy?.facebookPost || copy?.shortPost || copy?.videoCaption || '').trim();
   const hasCard = Boolean(media?.cardPath && fs.existsSync(media.cardPath));
   const hasVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath));
+  const carouselFiles = (Array.isArray(media?.carouselPaths) ? media.carouselPaths : [])
+    .filter((p) => p && fs.existsSync(p))
+    .slice(0, 10);
+  const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
+  const isReelVideo = hasVideo && (!hasCard || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'vertical_avatar_reel');
   const accountResults = [];
 
   for (const pageId of pageIds) {
@@ -434,7 +439,36 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
       const pageToken = await resolveFacebookPageAccessToken(token, pageId);
       let res;
       let endpointType = 'feed';
-      if (hasVideo && !hasCard) {
+      if (isCarousel) {
+        endpointType = 'carousel_feed';
+        const attached = [];
+        for (const slidePath of carouselFiles) {
+          const pfd = new FormData();
+          pfd.append('access_token', pageToken);
+          pfd.append('published', 'false');
+          pfd.append('source', new Blob([fs.readFileSync(slidePath)], { type: getMimeType(slidePath) }), path.basename(slidePath));
+          const pRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, { method: 'POST', body: pfd });
+          const pData = await pRes.json().catch(() => null);
+          if (pRes.ok && pData?.id) {
+            attached.push({ media_fbid: pData.id });
+          }
+        }
+        if (attached.length === 0) {
+          accountResults.push({
+            accountId: pageId,
+            success: false,
+            postId: null,
+            postUrl: null,
+            error: 'Meta Graph FB carousel upload produced 0 media_fbid items.',
+          });
+          continue;
+        }
+        const feedFd = new FormData();
+        feedFd.append('access_token', pageToken);
+        feedFd.append('message', caption);
+        attached.forEach((item, idx) => feedFd.append(`attached_media[${idx}]`, JSON.stringify(item)));
+        res = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/feed`, { method: 'POST', body: feedFd });
+      } else if (isReelVideo) {
         endpointType = 'videos';
         const fd = new FormData();
         fd.append('access_token', pageToken);
@@ -560,68 +594,145 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing or unresolvable INSTAGRAM_ACCOUNT_ID' };
   }
 
-  const isVideo = Boolean(media?.videoPath && fs.existsSync(media.videoPath) && (!media?.cardPath || media?.formatId === 'vertical_avatar_reel'));
-  const filePath = isVideo ? media.videoPath : media?.cardPath;
-  if (!filePath || !fs.existsSync(filePath)) {
-    return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'No media file available for Instagram post.' };
-  }
-
-  // Upload media ONCE and reuse the same public URL across all target IG accounts
-  const hosted = await uploadMediaToPublicUrl({ filePath, runId, env });
-  if (!hosted.ok || !hosted.url) {
-    return {
-      platform: 'instagram',
-      provider: 'direct_meta_graph',
-      success: false,
-      error: hosted.error || 'Failed to upload Instagram media to public URL.',
-    };
-  }
-
+  const carouselFiles = (Array.isArray(media?.carouselPaths) ? media.carouselPaths : [])
+    .filter((p) => p && fs.existsSync(p))
+    .slice(0, 10);
+  const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
+  const isVideo = Boolean(
+    !isCarousel &&
+    media?.videoPath &&
+    fs.existsSync(media.videoPath) &&
+    (!media?.cardPath || media?.formatId === 'vertical_avatar_reel' || media?.formatId === 'editorial_motion_reel')
+  );
   const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
   const accountResults = [];
 
+  let hosted = null;
+  let hostedCover = null;
+  let hostedCarouselUrls = [];
+
+  if (isCarousel) {
+    for (let i = 0; i < carouselFiles.length; i += 1) {
+      const up = await uploadMediaToPublicUrl({ filePath: carouselFiles[i], runId: `${runId || 'ig'}_s${i + 1}`, env });
+      if (!up.ok || !up.url) {
+        return {
+          platform: 'instagram',
+          provider: 'direct_meta_graph',
+          success: false,
+          error: up.error || `Failed to upload carousel slide ${i + 1} to public URL.`,
+        };
+      }
+      hostedCarouselUrls.push(up);
+    }
+  } else {
+    const filePath = isVideo ? media.videoPath : media?.cardPath;
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'No media file available for Instagram post.' };
+    }
+    // Upload media ONCE and reuse the same public URL across all target IG accounts
+    hosted = await uploadMediaToPublicUrl({ filePath, runId, env });
+    if (!hosted.ok || !hosted.url) {
+      return {
+        platform: 'instagram',
+        provider: 'direct_meta_graph',
+        success: false,
+        error: hosted.error || 'Failed to upload Instagram media to public URL.',
+      };
+    }
+    if (isVideo && media?.cardPath && fs.existsSync(media.cardPath)) {
+      const cov = await uploadMediaToPublicUrl({ filePath: media.cardPath, runId: `${runId || 'ig'}_cover`, env });
+      if (cov.ok && cov.url) hostedCover = cov;
+    }
+  }
+
   for (const igId of igIds) {
     try {
-      const params = new URLSearchParams({ access_token: token, caption });
-      if (isVideo) {
-        params.set('media_type', 'REELS');
-        params.set('video_url', hosted.url);
-      } else {
-        params.set('image_url', hosted.url);
-      }
-
-      const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
-        method: 'POST',
-        body: params,
-      });
-      const createData = await createRes.json().catch(() => null);
-      if (!createRes.ok || !createData?.id) {
-        accountResults.push({
-          accountId: igId,
-          success: false,
-          postId: null,
-          postUrl: null,
-          error: `IG container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
-        });
-        continue;
-      }
-
-      const containerId = createData.id;
+      let containerId = null;
       let processingFailed = false;
-      if (isVideo) {
-        for (let i = 0; i < 12; i += 1) {
-          await new Promise((r) => setTimeout(r, 5000));
-          const pollRes = await fetch(
-            `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
-          );
-          const pollData = await pollRes.json().catch(() => null);
-          if (pollData?.status_code === 'FINISHED') break;
-          if (pollData?.status_code === 'ERROR') {
-            processingFailed = true;
-            break;
+
+      if (isCarousel) {
+        const childIds = [];
+        for (let i = 0; i < hostedCarouselUrls.length; i += 1) {
+          const slideParams = new URLSearchParams({
+            access_token: token,
+            image_url: hostedCarouselUrls[i].url,
+            is_carousel_item: 'true',
+          });
+          const childRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+            method: 'POST',
+            body: slideParams,
+          });
+          const childData = await childRes.json().catch(() => null);
+          if (!childRes.ok || !childData?.id) {
+            throw new Error(`IG carousel item ${i + 1} HTTP ${childRes.status}: ${childData?.error?.message || JSON.stringify(childData || {}).slice(0, 220)}`);
+          }
+          childIds.push(childData.id);
+        }
+        const parentParams = new URLSearchParams({
+          access_token: token,
+          media_type: 'CAROUSEL',
+          children: childIds.join(','),
+          caption,
+        });
+        const parentRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+          method: 'POST',
+          body: parentParams,
+        });
+        const parentData = await parentRes.json().catch(() => null);
+        if (!parentRes.ok || !parentData?.id) {
+          accountResults.push({
+            accountId: igId,
+            success: false,
+            postId: null,
+            postUrl: null,
+            error: `IG carousel container HTTP ${parentRes.status}: ${parentData?.error?.message || JSON.stringify(parentData || {}).slice(0, 260)}`,
+          });
+          continue;
+        }
+        containerId = parentData.id;
+      } else {
+        const params = new URLSearchParams({ access_token: token, caption });
+        if (isVideo) {
+          params.set('media_type', 'REELS');
+          params.set('video_url', hosted.url);
+          if (hostedCover?.url) params.set('cover_url', hostedCover.url);
+        } else {
+          params.set('image_url', hosted.url);
+        }
+
+        const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+          method: 'POST',
+          body: params,
+        });
+        const createData = await createRes.json().catch(() => null);
+        if (!createRes.ok || !createData?.id) {
+          accountResults.push({
+            accountId: igId,
+            success: false,
+            postId: null,
+            postUrl: null,
+            error: `IG container HTTP ${createRes.status}: ${createData?.error?.message || JSON.stringify(createData || {}).slice(0, 260)}`,
+          });
+          continue;
+        }
+        containerId = createData.id;
+
+        if (isVideo) {
+          for (let i = 0; i < 12; i += 1) {
+            await new Promise((r) => setTimeout(r, 5000));
+            const pollRes = await fetch(
+              `https://graph.facebook.com/${META_GRAPH_VERSION}/${containerId}?fields=status_code&access_token=${encodeURIComponent(token)}`
+            );
+            const pollData = await pollRes.json().catch(() => null);
+            if (pollData?.status_code === 'FINISHED') break;
+            if (pollData?.status_code === 'ERROR') {
+              processingFailed = true;
+              break;
+            }
           }
         }
       }
+
       if (processingFailed) {
         accountResults.push({
           accountId: igId,
@@ -675,7 +786,14 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         success: true,
         postId,
         postUrl,
-        response: { igId, hostedVia: hosted.provider, raw: pubData },
+        response: {
+          igId,
+          mediaKind: isCarousel ? 'CAROUSEL' : (isVideo ? 'REELS' : 'IMAGE'),
+          slideCount: isCarousel ? hostedCarouselUrls.length : 1,
+          coverAttached: Boolean(hostedCover?.url),
+          hostedVia: isCarousel ? hostedCarouselUrls[0]?.provider : hosted?.provider,
+          raw: pubData,
+        },
       });
     } catch (err) {
       accountResults.push({
@@ -1153,7 +1271,12 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
     return { platform: 'telegram', provider: 'direct_telegram_bot', success: false, error: 'Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID' };
   }
 
-  const caption = String(copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
+  const caption = String(copy?.telegramPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 1020);
+  const carouselFiles = (Array.isArray(media?.carouselPaths) ? media.carouselPaths : [])
+    .filter((p) => p && fs.existsSync(p))
+    .slice(0, 10);
+  const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
+  const isReelVideo = Boolean(media?.formatId === 'editorial_motion_reel' && media?.videoPath && fs.existsSync(media.videoPath));
   const accountResults = [];
 
   for (let chatId of chatTargets) {
@@ -1175,7 +1298,27 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
     }
     try {
       let res;
-      if (media?.cardPath && fs.existsSync(media.cardPath)) {
+      if (isCarousel) {
+        const fd = new FormData();
+        fd.append('chat_id', chatId);
+        const mediaSpec = carouselFiles.map((filePath, idx) => {
+          const field = `slide_${idx}`;
+          fd.append(field, new Blob([fs.readFileSync(filePath)], { type: getMimeType(filePath) }), path.basename(filePath));
+          return {
+            type: 'photo',
+            media: `attach://${field}`,
+            ...(idx === 0 ? { caption } : {}),
+          };
+        });
+        fd.append('media', JSON.stringify(mediaSpec));
+        res = await fetch(`https://api.telegram.org/bot${token}/sendMediaGroup`, { method: 'POST', body: fd });
+      } else if (isReelVideo) {
+        const fd = new FormData();
+        fd.append('chat_id', chatId);
+        fd.append('caption', caption);
+        fd.append('video', new Blob([fs.readFileSync(media.videoPath)], { type: getMimeType(media.videoPath) }), path.basename(media.videoPath));
+        res = await fetch(`https://api.telegram.org/bot${token}/sendVideo`, { method: 'POST', body: fd });
+      } else if (media?.cardPath && fs.existsSync(media.cardPath)) {
         const fd = new FormData();
         fd.append('chat_id', chatId);
         fd.append('caption', caption);
@@ -1200,10 +1343,11 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
         });
         continue;
       }
+      const msgId = Array.isArray(data.result) ? data.result[0]?.message_id : data.result?.message_id;
       accountResults.push({
         accountId: chatId,
         success: true,
-        postId: String(data.result?.message_id || ''),
+        postId: String(msgId || ''),
         postUrl: null,
         response: data,
       });

@@ -4,7 +4,15 @@ import { createClient } from '@supabase/supabase-js';
 import { PUBLISHER_ROOT, REPO_ROOT, loadPublisherEnv } from './env.mjs';
 import { loadBrandCatalog } from './rotation.mjs';
 import { MAYA_AVATAR_ROSTER } from './maya-avatars.mjs';
-import { renderBrandedImage } from './media.mjs';
+import { directCreativePackage } from './creative-director.mjs';
+import {
+  EDITORIAL_ARCHETYPES,
+  renderEditorialCarousel,
+  renderEditorialCover,
+  renderEditorialMotionReel,
+  selectVisualDirection,
+} from './editorial-studio.mjs';
+import { runVisualQualityGate } from './visual-qa.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
 import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
 import { buildTrackingUrl } from './utm.mjs';
@@ -646,13 +654,16 @@ function parseCliArgs(argv) {
     limit: Math.max(1, Math.min(3, Number(getVal('--limit', '1')) || 1)),
     minScore: Math.max(70, Math.min(99, Number(getVal('--min-score', '88')) || 88)),
     brand: getVal('--brand', null),
-    platforms: getVal('--platforms', 'instagram,facebook,linkedin')
+    format: getVal('--format', 'auto'),
+    archetype: getVal('--archetype', 'auto'),
+    platforms: getVal('--platforms', 'instagram,facebook,linkedin,telegram')
       .split(',')
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean),
     requireApproval: argv.includes('--require-approval') || process.env.AUTOPILOT_REQUIRE_APPROVAL === 'true',
     approved: argv.includes('--approved') || process.env.AUTOPILOT_APPROVED === 'true',
     forceCooldown: argv.includes('--force-cooldown'),
+    skipLlm: argv.includes('--skip-llm'),
   };
 }
 
@@ -697,18 +708,61 @@ async function main() {
   for (const candidate of selected) {
     const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
     const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
-    const ruleEval = evaluateContentRules({
+    const ruleEvalPre = evaluateContentRules({
       config: rulesConfig,
       context: {
         brand: brandMeta.id,
-        platform: args.platforms[0] || 'linkedin',
-        format: 'library_editorial_card',
+        platform: args.platforms[0] || 'instagram',
+        format: 'editorial_carousel',
         content_source: 'library_archive',
       },
       draft: baseCopy,
     });
+    const brandProfile = ruleEvalPre.brandProfile || null;
+
+    const creative = await directCreativePackage({
+      candidate,
+      brandMeta,
+      brandProfile,
+      skipLlm: args.skipLlm,
+    });
+
+    const directedBaseCopy = {
+      ...baseCopy,
+      source: `editorial:${candidate.libraryId}:${creative.source}`,
+      hook: creative.coverHeadline,
+      subline: creative.subheadline,
+      voiceoverScript: creative.voiceoverScript,
+      shortPost: creative.captions.instagram,
+      videoCaption: creative.captions.instagram,
+      linkedinPost: creative.captions.linkedin,
+      facebookPost: creative.captions.facebook,
+      telegramPost: creative.captions.telegram,
+      xPost: creative.captions.x,
+    };
+
+    const ruleEval = evaluateContentRules({
+      config: rulesConfig,
+      context: {
+        brand: brandMeta.id,
+        platform: args.platforms[0] || 'instagram',
+        format: 'editorial_carousel',
+        content_source: 'library_archive',
+      },
+      draft: directedBaseCopy,
+    });
+
+    let direction = selectVisualDirection({
+      ledgerEntries: ledger.entries,
+      brandId: brandMeta.id,
+      formatOverride: args.format,
+      archetypeOverride: args.archetype,
+    });
+
     const copy = {
-      ...(ruleEval.sanitizedDraft || baseCopy),
+      ...(ruleEval.sanitizedDraft || directedBaseCopy),
+      hook: creative.coverHeadline,
+      subline: creative.subheadline,
       ruleEvaluation: {
         matchedRulesCount: ruleEval.matchedRules.length,
         autoFixesCount: ruleEval.autoFixes.length,
@@ -717,42 +771,125 @@ async function main() {
         approvalReasons: ruleEval.approvalReasons,
       },
     };
-    const brandProfile = ruleEval.brandProfile || null;
+
     const avatar = MAYA_AVATAR_ROSTER.find((a) => a.brandIds.includes(brandMeta.id)) || MAYA_AVATAR_ROSTER[0];
     const runId = `lib_${brandMeta.id}_${Date.now()}`;
     const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
     fs.mkdirSync(outDir, { recursive: true });
-    const cardPath = path.join(outDir, `${brandMeta.id}_library_card.png`);
+    const issueNumber = String((ledger.entries.filter((e) => !e.dryRun && e.status === 'published').length || 0) + 1).padStart(2, '0');
 
-    await renderBrandedImage({
-      width: 1080,
-      height: 1350,
+    const renderWithDirection = async (dir) => {
+      if (dir.postFormat === 'editorial_carousel') {
+        const res = await renderEditorialCarousel({
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          outDir,
+        });
+        return {
+          formatId: 'editorial_carousel',
+          cardPath: res.coverPath,
+          videoPath: null,
+          landscapeVideoPath: null,
+          squareVideoPath: null,
+          carouselPaths: res.slidePaths,
+          durationSec: 0,
+          avatarRenderMode: `editorial:${dir.archetypeId}`,
+          captionsBurned: false,
+          musicDucked: false,
+          usedFallbackAudio: false,
+        };
+      }
+      if (dir.postFormat === 'editorial_motion_reel') {
+        const res = await renderEditorialMotionReel({
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          outDir,
+          includeVoiceover: true,
+        });
+        return {
+          formatId: 'editorial_motion_reel',
+          cardPath: res.coverPath,
+          videoPath: res.videoPath,
+          landscapeVideoPath: null,
+          squareVideoPath: null,
+          carouselPaths: [],
+          durationSec: res.durationSec,
+          avatarRenderMode: `editorial_reel:${dir.archetypeId}`,
+          captionsBurned: false,
+          musicDucked: false,
+          usedFallbackAudio: !res.hasVoiceover,
+        };
+      }
+      const cardPath = path.join(outDir, `${brandMeta.id}_editorial_poster.png`);
+      await renderEditorialCover({
+        width: 1080,
+        height: 1350,
+        archetypeId: dir.archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        outPath: cardPath,
+      });
+      return {
+        formatId: 'editorial_poster',
+        cardPath,
+        videoPath: null,
+        landscapeVideoPath: null,
+        squareVideoPath: null,
+        carouselPaths: [],
+        durationSec: 0,
+        avatarRenderMode: `editorial:${dir.archetypeId}`,
+        captionsBurned: false,
+        musicDucked: false,
+        usedFallbackAudio: false,
+      };
+    };
+
+    let media = await renderWithDirection(direction);
+    let qaReport = await runVisualQualityGate({
+      videoPath: media.videoPath,
+      imagePaths: media.carouselPaths?.length ? [media.cardPath, ...media.carouselPaths.slice(1, 4)] : [media.cardPath],
+      durationSec: media.durationSec || 14,
       brand: brandMeta,
-      brandProfile,
-      angle: { id: 'library_top_rated', badge: `${brandMeta.category.toUpperCase()}` },
-      format: { id: 'library_editorial_card', label: `Grade ${candidate.grade} (${candidate.score}/100)` },
-      avatar,
-      hook: copy.hook,
-      subline: copy.subline,
-      ctaBannerText: brandProfile?.approvedCtas?.[0] || brandMeta.ctaLabel,
-      liveBadgeText: brandProfile?.theme?.badgeText || brandMeta.category.toUpperCase(),
-      heroRelPath: brandProfile?.assets?.heroAsset || brandMeta.heroAsset,
-      outPath: cardPath,
+      copy,
+      outDir,
+      minScore: 88,
+      geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
     });
 
-    const media = {
-      formatId: 'library_editorial_card',
-      cardPath,
-      videoPath: null,
-      landscapeVideoPath: null,
-      squareVideoPath: null,
-      carouselPaths: [],
-      durationSec: 0,
-      avatarRenderMode: 'editorial_card',
-      captionsBurned: false,
-      musicDucked: false,
-      usedFallbackAudio: false,
-    };
+    if (!qaReport.passed) {
+      const altArch = EDITORIAL_ARCHETYPES.find(
+        (a) => a.id !== direction.archetypeId && a.polarity !== 'dark'
+      );
+      if (altArch) {
+        direction = {
+          ...direction,
+          archetypeId: altArch.id,
+          archetypeLabel: altArch.label,
+          colorPolarity: altArch.polarity,
+        };
+        media = await renderWithDirection(direction);
+        qaReport = await runVisualQualityGate({
+          videoPath: media.videoPath,
+          imagePaths: media.carouselPaths?.length ? [media.cardPath, ...media.carouselPaths.slice(1, 4)] : [media.cardPath],
+          durationSec: media.durationSec || 14,
+          brand: brandMeta,
+          copy,
+          outDir,
+          minScore: 88,
+          geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+        });
+      }
+    }
+    const cardPath = media.cardPath;
 
     let publishResult;
     if (args.requireApproval && !args.approved && !args.dryRun) {
@@ -768,7 +905,7 @@ async function main() {
     } else {
       publishResult = await publishCampaign({
         brand: brandMeta,
-        format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
+        format: { id: direction.postFormat, label: `${direction.archetypeLabel} (${direction.postFormat})` },
         copy,
         media,
         dryRun: args.dryRun,
@@ -776,7 +913,7 @@ async function main() {
         runId,
       });
       if (!args.dryRun && publishResult.overallStatus === 'published') {
-        await notifyPublishWebhook({ runId, brand: brandMeta, format: { id: 'library_editorial_card' }, publishResult });
+        await notifyPublishWebhook({ runId, brand: brandMeta, format: { id: direction.postFormat }, publishResult });
       }
     }
 
@@ -786,8 +923,8 @@ async function main() {
 
     const persisted = await persistRunReport({
       brand: brandMeta,
-      angle: { id: 'library_top_rated' },
-      format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
+      angle: { id: 'editorial_studio' },
+      format: { id: direction.postFormat, label: direction.archetypeLabel },
       avatar,
       lang: 'en',
       copy,
@@ -804,6 +941,12 @@ async function main() {
         brandId: brandMeta.id,
         brandName: brandMeta.name,
         title: candidate.title,
+        coverHeadline: creative.coverHeadline,
+        visualArchetype: direction.archetypeId,
+        colorPolarity: direction.colorPolarity,
+        postFormat: direction.postFormat,
+        slideCount: media.carouselPaths?.length || 1,
+        qaScore: qaReport.score,
         libraryScore: candidate.score,
         libraryGrade: candidate.grade,
         projectedPerformance: candidate.projectedPerformance,
@@ -825,7 +968,15 @@ async function main() {
       brand: brandMeta.name,
       grade: `${candidate.grade} (${candidate.score}/100)`,
       title: candidate.title,
+      coverHeadline: creative.coverHeadline,
+      visualArchetype: direction.archetypeId,
+      colorPolarity: direction.colorPolarity,
+      postFormat: direction.postFormat,
+      slideCount: media.carouselPaths?.length || 1,
+      qaScore: qaReport.score,
+      qaPassed: qaReport.passed,
       cardPath,
+      videoPath: media.videoPath || null,
       status: publishResult.overallStatus,
       platformsAttempted: publishResult.platformsAttempted,
       requestIds,

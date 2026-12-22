@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
 
 const execFileAsync = promisify(execFile);
@@ -53,7 +54,27 @@ export async function extractVideoKeyframes({
   return keyframePaths;
 }
 
-function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
+const HANGING_TAIL_RE = /\b(about|finding|the|for|with|and|or|to|of|in|on|at|from|into|that|this)\s*$/i;
+
+async function auditThumbnailContrast(imgPath) {
+  try {
+    const stats = await sharp(imgPath).stats();
+    const channels = (stats.channels || []).slice(0, 3);
+    if (channels.length === 0) return { murky: false, mean: 128, stdev: 50 };
+    const mean = channels.reduce((s, c) => s + (c.mean || 0), 0) / channels.length;
+    const stdev = channels.reduce((s, c) => s + (c.stdev || 0), 0) / channels.length;
+    // Flag pitch-dark muddy low-contrast thumbnails (mean < 22 & stdev < 24)
+    return {
+      murky: mean < 22 && stdev < 24,
+      mean: Math.round(mean * 10) / 10,
+      stdev: Math.round(stdev * 10) / 10,
+    };
+  } catch {
+    return { murky: false, mean: 128, stdev: 50 };
+  }
+}
+
+async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   const blockingIssues = [];
   const notes = [];
   const validFiles = keyframePaths.filter((p) => fs.existsSync(p) && fs.statSync(p).size > 15000);
@@ -61,15 +82,35 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     blockingIssues.push('No non-empty visual frames available for QA audit');
   }
 
-  const copyBlob = [copy?.hook, copy?.subline, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
+  const hookText = String(copy?.hook || '').trim();
+  const sublineText = String(copy?.subline || '').trim();
+  const hasEllipsisTruncation = /\.\.\.|…/.test(hookText) || /\.\.\.|…/.test(sublineText);
+  const hasHangingSubline =
+    sublineText.length > 35 &&
+    !/[.!?]$/.test(sublineText) &&
+    HANGING_TAIL_RE.test(sublineText);
+
+  const contrastStats = validFiles[0] ? await auditThumbnailContrast(validFiles[0]) : { murky: false, mean: 0, stdev: 0 };
+
+  const copyBlob = [hookText, sublineText, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
   const checks = {
     noBoxyCutout: true,
     noGarbledText: true,
-    noTruncatedCopy: !/\.\.\.$/.test(String(copy?.hook || '').trim()),
+    noTruncatedCopy: !hasEllipsisTruncation && !hasHangingSubline,
     noFakeCtaButton: true,
     noDebugLabels: true,
-    lightingAndPolish: validFiles.length === keyframePaths.length,
+    lightingAndPolish: validFiles.length === keyframePaths.length && !contrastStats.murky,
   };
+
+  if (hasEllipsisTruncation) {
+    blockingIssues.push('Headline or subheadline contains ellipsis truncation (... or …).');
+  }
+  if (hasHangingSubline) {
+    blockingIssues.push('Subheadline appears cut off mid-sentence with a trailing hanging word.');
+  }
+  if (contrastStats.murky) {
+    blockingIssues.push(`Cover thumbnail is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
+  }
 
   for (const rule of FORBIDDEN_UI_PATTERNS) {
     if (rule.regex.test(copyBlob)) {
@@ -78,12 +119,8 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     }
   }
 
-  if (!checks.noTruncatedCopy) {
-    notes.push('Hook ends with ellipsis; consider shortening for complete headline impact.');
-  }
-
   const passedCount = Object.values(checks).filter(Boolean).length;
-  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 92;
+  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 94;
 
   return {
     score,
@@ -91,6 +128,7 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     blockingIssues,
     notes,
     checks,
+    contrastStats,
   };
 }
 
@@ -174,7 +212,7 @@ export async function runVisualQualityGate({
   const extracted = videoPath ? await extractVideoKeyframes({ videoPath, durationSec, outDir: safeOut }) : [];
   const keyframePaths = extracted.length > 0 ? extracted : imagePaths.filter((p) => p && fs.existsSync(p));
 
-  const deterministic = runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const deterministic = await runDeterministicFrameAudit({ keyframePaths, brand, copy });
   const vision = await runGeminiVisionAudit({ keyframePaths, brand, apiKey: geminiApiKey });
 
   let mode = 'deterministic_offline';
