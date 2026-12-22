@@ -746,6 +746,173 @@ exports.handler = async (event) => {
     };
   }
 
+  if (action === 'get_schedule_config') {
+    const defaultCfg = {
+      version: '1.0.0',
+      enabled: true,
+      timezone: 'America/Los_Angeles',
+      daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+      overnightSlots: ['02:00'],
+      activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      slotToleranceMinutes: 14,
+      maxPostsPer24h: 42,
+      minCooldownMinutes: 20,
+      minQualityScore: 80,
+      platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+      platformRules: {
+        pairFacebookAndInstagram: true,
+        linkedinOnlyUnlessVisualSuitable: true,
+        enforceBrandIntegrityGate: true,
+      },
+      brandBlacklist: [],
+      pausedUntil: null,
+    };
+    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    if (sbUrl && sbKey && !isPlaceholder) {
+      try {
+        const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (res.ok) {
+          const remote = await res.json().catch(() => null);
+          if (remote && typeof remote === 'object') {
+            return {
+              statusCode: 200,
+              headers: secHeaders,
+              body: JSON.stringify({ ok: true, source: 'supabase', config: { ...defaultCfg, ...remote } }),
+            };
+          }
+        }
+      } catch {
+        // Fallback to default config
+      }
+    }
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: true, source: 'default', config: defaultCfg }),
+    };
+  }
+
+  if (action === 'save_schedule_config') {
+    const raw = body.config;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return {
+        statusCode: 400,
+        headers: secHeaders,
+        body: JSON.stringify({ ok: false, error: 'Invalid schedule config object.' }),
+      };
+    }
+
+    const clamp = (v, min, max, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fb;
+    };
+    const timeRe = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    const validDays = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+    const validPlatforms = new Set(['instagram', 'facebook', 'linkedin', 'telegram', 'tiktok', 'x', 'bluesky', 'youtube']);
+
+    let timezone = sanitizePromptInput(String(raw.timezone || 'America/Los_Angeles'), 64).trim();
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+    } catch {
+      timezone = 'America/Los_Angeles';
+    }
+
+    const dw = raw.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
+    const pr = raw.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+    const overnightSlots = [...new Set((Array.isArray(raw.overnightSlots) ? raw.overnightSlots : ['02:00']).map((s) => String(s || '').trim()).filter((s) => timeRe.test(s)))].sort().slice(0, 24);
+    const activeDays = [...new Set((Array.isArray(raw.activeDays) ? raw.activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']).map((d) => String(d || '').toLowerCase().slice(0, 3)).filter((d) => validDays.has(d)))];
+    const platforms = [...new Set((Array.isArray(raw.platforms) ? raw.platforms : ['instagram', 'facebook', 'linkedin', 'telegram']).map((p) => String(p || '').toLowerCase().trim()).filter((p) => validPlatforms.has(p)))];
+    const brandBlacklist = [...new Set((Array.isArray(raw.brandBlacklist) ? raw.brandBlacklist : []).map((b) => sanitizePromptInput(String(b || ''), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '')).filter(Boolean))].slice(0, 50);
+
+    let pausedUntil = null;
+    if (raw.pausedUntil) {
+      const dt = new Date(raw.pausedUntil);
+      if (!Number.isNaN(dt.getTime())) pausedUntil = dt.toISOString();
+    }
+
+    const normalized = {
+      version: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      enabled: raw.enabled !== false,
+      timezone,
+      daytimeWindow: {
+        enabled: dw.enabled !== false,
+        startHour: clamp(dw.startHour, 0, 23, 5),
+        startMinute: clamp(dw.startMinute, 0, 59, 0),
+        endHour: clamp(dw.endHour, 0, 23, 23),
+        endMinute: clamp(dw.endMinute, 0, 59, 0),
+        intervalMinutes: clamp(dw.intervalMinutes, 15, 360, 30),
+      },
+      overnightSlots,
+      activeDays: activeDays.length > 0 ? activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      slotToleranceMinutes: clamp(raw.slotToleranceMinutes, 5, 29, 14),
+      maxPostsPer24h: clamp(raw.maxPostsPer24h, 1, 96, 42),
+      minCooldownMinutes: clamp(raw.minCooldownMinutes, 5, 240, 20),
+      minQualityScore: clamp(raw.minQualityScore, 70, 99, 80),
+      platforms: platforms.length > 0 ? platforms : ['instagram', 'facebook', 'linkedin', 'telegram'],
+      platformRules: {
+        pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
+        linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
+        enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+      },
+      brandBlacklist,
+      pausedUntil,
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    let persisted = false;
+    let storageError = null;
+
+    if (sbUrl && sbKey && !isPlaceholder) {
+      const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      const payload = JSON.stringify(normalized, null, 2);
+      try {
+        let putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+          body: payload,
+        });
+        if (putRes.status === 404 || putRes.status === 400) {
+          await fetch(`${sbUrl}/storage/v1/bucket`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: 'autopilot-secrets', name: 'autopilot-secrets', public: false }),
+          }).catch(() => null);
+          putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+            body: payload,
+          });
+        }
+        persisted = putRes.ok;
+        if (!putRes.ok) {
+          const errTxt = await putRes.text().catch(() => '');
+          storageError = `Supabase Storage HTTP ${putRes.status}${errTxt ? `: ${errTxt.slice(0, 180)}` : ''}`;
+        }
+      } catch (err) {
+        storageError = err.message;
+      }
+    }
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        persisted,
+        storage: persisted ? 'supabase:autopilot-secrets/schedule-config.json' : 'local_only',
+        ...(storageError ? { warning: storageError } : {}),
+        config: normalized,
+      }),
+    };
+  }
+
   return {
     statusCode: 400,
     headers: secHeaders,

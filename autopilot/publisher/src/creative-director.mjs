@@ -24,7 +24,7 @@ const HANGING_END_WORDS = new Set([
 const BRAND_HERO_STATS = {
   fantasyquant: { value: '10K+', label: 'MONTE CARLO SIMS' },
   lightspeed: { value: '0.4ms', label: 'THREAT RESPONSE' },
-  elevate: { value: '3.2×', label: 'DEEP WORK OUTPUT' },
+  elevate: { value: '60FPS', label: 'ALPINE 3D PHYSICS' },
   interstellar: { value: '60FPS', label: 'WEBGL ORBITAL SIM' },
   sphinx: { value: '24/7', label: 'RISK TELEMETRY' },
   mindwave: { value: '40Hz', label: 'FOCUS ENTRAINMENT' },
@@ -42,7 +42,7 @@ const BRAND_HERO_STATS = {
 const BRAND_SHORT_EYEBROWS = {
   fantasyquant: 'QUANT STRATEGY',
   lightspeed: 'CYBER DEFENSE',
-  elevate: 'PEAK FOCUS',
+  elevate: 'SNOWBOARDING 3D',
   interstellar: 'ORBITAL SIM',
   sphinx: 'THREAT INTEL',
   mindwave: 'NEURO ACOUSTICS',
@@ -87,8 +87,8 @@ const BRAND_CONTRASTS = {
     newWay: 'Continuous risk telemetry with instant containment.',
   },
   elevate: {
-    oldWay: 'Fragmented tasks and reactive context-switching.',
-    newWay: 'Structured focus blocks engineered for high output.',
+    oldWay: 'Flat arcade snow games with floaty, unrealistic board physics.',
+    newWay: 'True alpine carving physics, GPS mountain stats & viral edits.',
   },
   maya: {
     oldWay: 'Static text chatbots that lose visitor attention.',

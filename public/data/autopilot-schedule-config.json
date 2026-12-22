@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "enabled": true,
+  "timezone": "America/Los_Angeles",
+  "daytimeWindow": {
+    "enabled": true,
+    "startHour": 5,
+    "startMinute": 0,
+    "endHour": 23,
+    "endMinute": 0,
+    "intervalMinutes": 30
+  },
+  "overnightSlots": [
+    "02:00"
+  ],
+  "activeDays": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun"
+  ],
+  "slotToleranceMinutes": 14,
+  "maxPostsPer24h": 42,
+  "minCooldownMinutes": 20,
+  "minQualityScore": 80,
+  "platforms": [
+    "instagram",
+    "facebook",
+    "linkedin",
+    "telegram"
+  ],
+  "platformRules": {
+    "pairFacebookAndInstagram": true,
+    "linkedinOnlyUnlessVisualSuitable": true,
+    "enforceBrandIntegrityGate": true
+  },
+  "brandBlacklist": [],
+  "pausedUntil": null
+}

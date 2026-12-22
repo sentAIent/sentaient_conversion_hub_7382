@@ -1,0 +1,369 @@
+import fs from 'fs';
+import path from 'path';
+import { createClient } from '@supabase/supabase-js';
+import { PUBLISHER_ROOT } from './env.mjs';
+
+export const DEFAULT_SCHEDULE_CONFIG_PATH = path.join(PUBLISHER_ROOT, 'config', 'schedule-config.json');
+export const REMOTE_SCHEDULE_BUCKET = 'autopilot-secrets';
+export const REMOTE_SCHEDULE_OBJECT = 'schedule-config.json';
+
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const DEFAULT_SCHEDULE_CONFIG = {
+  version: '1.0.0',
+  enabled: true,
+  timezone: 'America/Los_Angeles',
+  daytimeWindow: {
+    enabled: true,
+    startHour: 5,
+    startMinute: 0,
+    endHour: 23,
+    endMinute: 0,
+    intervalMinutes: 30,
+  },
+  overnightSlots: ['02:00'],
+  activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+  slotToleranceMinutes: 14,
+  maxPostsPer24h: 42,
+  minCooldownMinutes: 20,
+  minQualityScore: 80,
+  platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+  platformRules: {
+    pairFacebookAndInstagram: true,
+    linkedinOnlyUnlessVisualSuitable: true,
+    enforceBrandIntegrityGate: true,
+  },
+  brandBlacklist: [],
+  pausedUntil: null,
+};
+
+function clampInt(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function isValidTimezone(tz) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: String(tz || '') });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeScheduleConfig(raw = {}) {
+  const base = DEFAULT_SCHEDULE_CONFIG;
+  const dw = raw?.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
+  const pr = raw?.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+
+  const timezone = isValidTimezone(raw?.timezone) ? String(raw.timezone).trim() : base.timezone;
+  const startHour = clampInt(dw.startHour, 0, 23, base.daytimeWindow.startHour);
+  const startMinute = clampInt(dw.startMinute, 0, 59, base.daytimeWindow.startMinute);
+  const endHour = clampInt(dw.endHour, 0, 23, base.daytimeWindow.endHour);
+  const endMinute = clampInt(dw.endMinute, 0, 59, base.daytimeWindow.endMinute);
+  const intervalMinutes = clampInt(dw.intervalMinutes, 15, 360, base.daytimeWindow.intervalMinutes);
+
+  const overnightSlots = Array.from(
+    new Set(
+      (Array.isArray(raw?.overnightSlots) ? raw.overnightSlots : base.overnightSlots)
+        .map((s) => String(s || '').trim())
+        .filter((s) => TIME_RE.test(s))
+    )
+  ).sort();
+
+  const activeDaysRaw = Array.isArray(raw?.activeDays) ? raw.activeDays : base.activeDays;
+  const activeDays = Array.from(
+    new Set(
+      activeDaysRaw
+        .map((d) => String(d || '').trim().toLowerCase().slice(0, 3))
+        .filter((d) => WEEKDAY_KEYS.includes(d))
+    )
+  );
+
+  const platformsRaw = Array.isArray(raw?.platforms) ? raw.platforms : base.platforms;
+  const allowedPlatforms = new Set(['instagram', 'facebook', 'linkedin', 'telegram', 'tiktok', 'x', 'bluesky', 'youtube']);
+  const platforms = Array.from(
+    new Set(
+      platformsRaw
+        .map((p) => String(p || '').trim().toLowerCase())
+        .filter((p) => allowedPlatforms.has(p))
+    )
+  );
+
+  const brandBlacklist = Array.from(
+    new Set(
+      (Array.isArray(raw?.brandBlacklist) ? raw.brandBlacklist : [])
+        .map((b) => String(b || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, ''))
+        .filter(Boolean)
+    )
+  );
+
+  let pausedUntil = null;
+  if (raw?.pausedUntil) {
+    const dt = new Date(raw.pausedUntil);
+    if (!Number.isNaN(dt.getTime())) pausedUntil = dt.toISOString();
+  }
+
+  return {
+    version: String(raw?.version || base.version),
+    updatedAt: raw?.updatedAt || new Date().toISOString(),
+    enabled: raw?.enabled !== false,
+    timezone,
+    daytimeWindow: {
+      enabled: dw.enabled !== false,
+      startHour,
+      startMinute,
+      endHour,
+      endMinute,
+      intervalMinutes,
+    },
+    overnightSlots,
+    activeDays: activeDays.length > 0 ? activeDays : base.activeDays,
+    slotToleranceMinutes: clampInt(raw?.slotToleranceMinutes, 5, 29, base.slotToleranceMinutes),
+    maxPostsPer24h: clampInt(raw?.maxPostsPer24h, 1, 96, base.maxPostsPer24h),
+    minCooldownMinutes: clampInt(raw?.minCooldownMinutes, 5, 240, base.minCooldownMinutes),
+    minQualityScore: clampInt(raw?.minQualityScore, 70, 99, base.minQualityScore),
+    platforms: platforms.length > 0 ? platforms : base.platforms,
+    platformRules: {
+      pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
+      linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
+      enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+    },
+    brandBlacklist,
+    pausedUntil,
+  };
+}
+
+/**
+ * Computes all scheduled minute-of-day offsets (0..1439) for a day in the configured timezone.
+ */
+export function computeScheduledSlotMinutes(config) {
+  const cfg = normalizeScheduleConfig(config);
+  const slotSet = new Set();
+
+  if (cfg.daytimeWindow.enabled) {
+    const startMin = cfg.daytimeWindow.startHour * 60 + cfg.daytimeWindow.startMinute;
+    const endMin = cfg.daytimeWindow.endHour * 60 + cfg.daytimeWindow.endMinute;
+    const step = Math.max(15, cfg.daytimeWindow.intervalMinutes);
+
+    if (endMin >= startMin) {
+      for (let m = startMin; m <= endMin; m += step) {
+        slotSet.add(m);
+      }
+    } else {
+      for (let m = startMin; m < 1440; m += step) slotSet.add(m);
+      for (let m = 0; m <= endMin; m += step) slotSet.add(m);
+    }
+  }
+
+  for (const hhmm of cfg.overnightSlots) {
+    const match = TIME_RE.exec(hhmm);
+    if (!match) continue;
+    slotSet.add(Number(match[1]) * 60 + Number(match[2]));
+  }
+
+  return Array.from(slotSet).sort((a, b) => a - b);
+}
+
+export function formatMinutesAsHHMM(totalMin) {
+  const norm = ((totalMin % 1440) + 1440) % 1440;
+  const h = Math.floor(norm / 60);
+  const m = norm % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function getLocalTimeParts(date, timezone = 'America/Los_Angeles') {
+  const tz = isValidTimezone(timezone) ? timezone : 'America/Los_Angeles';
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const parts = fmt.formatToParts(date);
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const weekday = String(map.weekday || 'mon').toLowerCase().slice(0, 3);
+  return {
+    timezone: tz,
+    weekday,
+    hour,
+    minute,
+    minuteOfDay: hour * 60 + minute,
+    hhmm: formatMinutesAsHHMM(hour * 60 + minute),
+  };
+}
+
+/**
+ * Evaluates whether `now` falls inside an active posting slot in the configured timezone
+ * (automatically DST-aware via Intl.DateTimeFormat).
+ */
+export function evaluateScheduleGate({ config, now = new Date() } = {}) {
+  const cfg = normalizeScheduleConfig(config);
+  const local = getLocalTimeParts(now, cfg.timezone);
+  const slots = computeScheduledSlotMinutes(cfg);
+
+  if (!cfg.enabled) {
+    return {
+      allowed: false,
+      reason: 'Publishing is disabled in Schedule & Settings.',
+      localTime: local,
+      matchedSlot: null,
+      nextSlot: null,
+      totalSlotsPerDay: slots.length,
+    };
+  }
+
+  if (cfg.pausedUntil) {
+    const pauseDt = new Date(cfg.pausedUntil);
+    if (!Number.isNaN(pauseDt.getTime()) && now.getTime() < pauseDt.getTime()) {
+      return {
+        allowed: false,
+        reason: `Publishing is paused until ${pauseDt.toISOString()}.`,
+        localTime: local,
+        matchedSlot: null,
+        nextSlot: pauseDt.toISOString(),
+        totalSlotsPerDay: slots.length,
+      };
+    }
+  }
+
+  if (!cfg.activeDays.includes(local.weekday)) {
+    return {
+      allowed: false,
+      reason: `Current day (${local.weekday.toUpperCase()} in ${cfg.timezone}) is disabled in Schedule & Settings.`,
+      localTime: local,
+      matchedSlot: null,
+      nextSlot: null,
+      totalSlotsPerDay: slots.length,
+    };
+  }
+
+  if (slots.length === 0) {
+    return {
+      allowed: false,
+      reason: 'No daytime or overnight posting slots are configured.',
+      localTime: local,
+      matchedSlot: null,
+      nextSlot: null,
+      totalSlotsPerDay: 0,
+    };
+  }
+
+  const tol = cfg.slotToleranceMinutes;
+  let matched = null;
+  let bestDist = Infinity;
+  for (const s of slots) {
+    const directDiff = Math.abs(local.minuteOfDay - s);
+    const wrapDiff = Math.min(directDiff, 1440 - directDiff);
+    if (wrapDiff <= tol && wrapDiff < bestDist) {
+      bestDist = wrapDiff;
+      matched = s;
+    }
+  }
+
+  const nextFuture = slots.find((s) => s > local.minuteOfDay);
+  const nextSlot = formatMinutesAsHHMM(nextFuture !== undefined ? nextFuture : slots[0]);
+
+  if (matched !== null) {
+    return {
+      allowed: true,
+      reason: `Matched scheduled slot ${formatMinutesAsHHMM(matched)} (${local.hhmm} ${cfg.timezone}).`,
+      localTime: local,
+      matchedSlot: formatMinutesAsHHMM(matched),
+      nextSlot,
+      totalSlotsPerDay: slots.length,
+    };
+  }
+
+  return {
+    allowed: false,
+    reason: `Outside scheduled posting window (${local.hhmm} ${cfg.timezone}). Next slot: ${nextSlot} ${cfg.timezone}.`,
+    localTime: local,
+    matchedSlot: null,
+    nextSlot,
+    totalSlotsPerDay: slots.length,
+  };
+}
+
+export function loadScheduleConfigLocal(configPath = DEFAULT_SCHEDULE_CONFIG_PATH) {
+  try {
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+      return normalizeScheduleConfig(parsed);
+    }
+  } catch {
+    // Non-fatal fallback
+  }
+  return normalizeScheduleConfig(DEFAULT_SCHEDULE_CONFIG);
+}
+
+/**
+ * Loads live Schedule & Settings from private Supabase Storage (`autopilot-secrets/schedule-config.json`),
+ * falling back cleanly to local `config/schedule-config.json`.
+ */
+export async function loadScheduleConfigSynced({
+  configPath = DEFAULT_SCHEDULE_CONFIG_PATH,
+  env = process.env,
+} = {}) {
+  const local = loadScheduleConfigLocal(configPath);
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) {
+    return local;
+  }
+  try {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { data, error } = await supabase.storage
+      .from(REMOTE_SCHEDULE_BUCKET)
+      .download(REMOTE_SCHEDULE_OBJECT);
+    if (!error && data) {
+      const remote = JSON.parse(await data.text());
+      return normalizeScheduleConfig(remote);
+    }
+  } catch {
+    // Graceful fallback to local config
+  }
+  return local;
+}
+
+/**
+ * Persists Schedule & Settings to local disk and private Supabase Storage (`autopilot-secrets/schedule-config.json`).
+ */
+export async function saveScheduleConfigSynced(
+  config,
+  { configPath = DEFAULT_SCHEDULE_CONFIG_PATH, env = process.env } = {}
+) {
+  const normalized = normalizeScheduleConfig({ ...config, updatedAt: new Date().toISOString() });
+  if (configPath) {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    fs.writeFileSync(configPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf-8');
+  }
+  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) {
+    return { persisted: false, config: normalized };
+  }
+  try {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const payload = Buffer.from(JSON.stringify(normalized, null, 2), 'utf-8');
+    let { error } = await supabase.storage
+      .from(REMOTE_SCHEDULE_BUCKET)
+      .upload(REMOTE_SCHEDULE_OBJECT, payload, { contentType: 'application/json', upsert: true });
+    if (error && /bucket.*not.*found/i.test(error.message || '')) {
+      await supabase.storage.createBucket(REMOTE_SCHEDULE_BUCKET, { public: false }).catch(() => {});
+      const retry = await supabase.storage
+        .from(REMOTE_SCHEDULE_BUCKET)
+        .upload(REMOTE_SCHEDULE_OBJECT, payload, { contentType: 'application/json', upsert: true });
+      error = retry.error;
+    }
+    return { persisted: !error, config: normalized, ...(error ? { error: error.message } : {}) };
+  } catch (err) {
+    return { persisted: false, config: normalized, error: err?.message || String(err) };
+  }
+}

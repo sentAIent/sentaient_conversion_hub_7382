@@ -233,7 +233,15 @@ function buildProceduralBrandArtSvg(brandId, accentColor) {
       <circle cx="515" cy="192" r="7" fill="${accentColor}"/>
     </svg>`;
   }
-  if (id === 'mindwave' || id === 'elevate') {
+  if (id === 'elevate') {
+    return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.6">
+      <polygon points="80,410 260,150 385,295 510,115 720,410" fill="${accentColor}" fill-opacity="0.14" stroke="${accentColor}" stroke-width="2.4" stroke-linejoin="round"/>
+      <polyline points="180,266 260,150 340,245" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.6"/>
+      <polyline points="435,220 510,115 595,235" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.65"/>
+      <path d="M120 385 Q240 315 360 350 T620 295 T760 270" fill="none" stroke="${accentColor}" stroke-width="1.4" stroke-dasharray="6 8" stroke-opacity="0.55"/>
+    </svg>`;
+  }
+  if (id === 'mindwave') {
     return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.6">
       <path d="M0 250 Q100 110 200 250 T400 250 T600 250 T800 250" fill="none" stroke="${accentColor}" stroke-width="2.4" stroke-opacity="0.72"/>
       <path d="M0 250 Q100 165 200 250 T400 250 T600 250 T800 250" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.4"/>

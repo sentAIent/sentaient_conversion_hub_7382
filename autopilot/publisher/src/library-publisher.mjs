@@ -21,6 +21,8 @@ import { persistRunReport } from './persistence.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 import { evaluateContentRules, loadRulesConfig } from './rules-engine.mjs';
 import { loadBrandAccountsConfig } from './account-routing.mjs';
+import { validateBrandContentIntegrity } from './brand-integrity.mjs';
+import { evaluateScheduleGate, loadScheduleConfigSynced } from './schedule-config.mjs';
 
 export const DEFAULT_LEDGER_PATH = path.join(PUBLISHER_ROOT, 'data', 'library-publish-ledger.json');
 export const DEFAULT_MANIFEST_PATH = path.join(
@@ -63,14 +65,14 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'elevate',
     name: 'Elevate',
     webUrl: 'https://sentaient.com/elevate',
-    heroAsset: 'public/connect_elevate_hero.jpg',
+    heroAsset: 'public/elevate_mountain_hero.jpg',
     logoAsset: 'public/elevate_logo_final.png',
     accentHex: '#38BDF8',
     bgHex: '#050914',
-    category: 'Peak Cognitive Flow & Execution',
-    tagline: 'Sustainable focus & high-velocity execution systems.',
-    ctaLabel: 'EXPLORE ELEVATE • SENTAIENT.COM',
-    hashtags: ['#Elevate', '#PeakFocus', '#SentAIent'],
+    category: '3D Snowboarding & Alpine Action',
+    tagline: '3D snowboarding physics, mountain telemetry & alpine adventure.',
+    ctaLabel: 'RIDE ELEVATE • SENTAIENT.COM',
+    hashtags: ['#ElevateSnowboarding', '#Snowboarding', '#AlpineGaming', '#SentAIent'],
   },
   interstellar: {
     id: 'interstellar',
@@ -470,20 +472,25 @@ export function selectTopLibraryCandidates({
   brandFilter = null,
   avoidBrandId = null,
   limit = 1,
+  enforceBrandIntegrity = true,
+  brandBlacklist = [],
 } = {}) {
   const completedEntries = (ledgerEntries || []).filter(
     (e) => !e.dryRun && (e.status === 'published' || e.status === 'partial' || e.status === 'awaiting_approval')
   );
   const publishedIds = new Set(completedEntries.map((e) => e.libraryId));
   const publishedKeys = new Set(completedEntries.map((e) => e.dedupeKey));
+  const blacklisted = new Set((brandBlacklist || []).map((b) => normalizeBrandKey(b)));
   const candidates = [];
 
   for (const item of rawItems) {
     const title = item?.title || item?.details?.title || '';
     const brandName = item?.brand_name || item?.details?.brandName || item?.app_name || 'SentAIent';
+    const brandId = normalizeBrandKey(brandName);
     const score = Number(item?.overall_score ?? item?.details?.scores?.overall ?? 0);
     if (!title || score < minScore) continue;
-    if (brandFilter && normalizeBrandKey(brandName) !== normalizeBrandKey(brandFilter)) continue;
+    if (brandFilter && brandId !== normalizeBrandKey(brandFilter)) continue;
+    if (blacklisted.has(brandId)) continue;
 
     const dedupeKey = makeDedupeKey(brandName, title);
     if (publishedIds.has(item.id) || publishedKeys.has(dedupeKey)) {
@@ -495,10 +502,17 @@ export function selectTopLibraryCandidates({
     );
     if (!bodyText || bodyText.length < 40) continue;
 
+    if (enforceBrandIntegrity) {
+      const integrity = validateBrandContentIntegrity({ brandId, title, bodyText });
+      if (!integrity.valid) {
+        continue;
+      }
+    }
+
     candidates.push({
       libraryId: item.id,
       dedupeKey,
-      brandId: normalizeBrandKey(brandName),
+      brandId,
       brandName,
       title: sanitizeLibraryCopy(title),
       type: item?.type || 'social',
@@ -573,7 +587,14 @@ export function isSuitableForVisualSocial({ candidate, brandMeta } = {}) {
  * - LinkedIn-only content always posts to linkedin, and ALSO posts to instagram + facebook when suitable for visual social.
  * - TikTok/Instagram-native content pairs instagram + facebook without forcing onto linkedin.
  */
-export function resolveCandidatePlatforms({ candidate, requestedPlatforms = [], brandMeta = null } = {}) {
+export function resolveCandidatePlatforms({
+  candidate,
+  requestedPlatforms = [],
+  brandMeta = null,
+  platformRules = {},
+} = {}) {
+  const pairFbIg = platformRules?.pairFacebookAndInstagram !== false;
+  const gateLiVisual = platformRules?.linkedinOnlyUnlessVisualSuitable !== false;
   const reqList = Array.from(
     new Set((requestedPlatforms || []).map((p) => String(p || '').trim().toLowerCase()).filter(Boolean))
   );
@@ -600,17 +621,20 @@ export function resolveCandidatePlatforms({ candidate, requestedPlatforms = [], 
   };
 
   if (hasIg || hasFb || hasTt || isBlog || untagged) {
-    // Guaranteed FB <-> IG pairing for anything designed for either FB, IG, TikTok, blog, or untagged
-    addIfReq('instagram');
-    addIfReq('facebook');
+    if (pairFbIg || isBlog || untagged) {
+      addIfReq('instagram');
+      addIfReq('facebook');
+    } else {
+      if (hasIg || hasTt) addIfReq('instagram');
+      if (hasFb) addIfReq('facebook');
+    }
     if (hasLi || isBlog || untagged) {
       addIfReq('linkedin');
     }
     if (hasTt) addIfReq('tiktok');
   } else if (hasLi) {
-    // LinkedIn-origin content (e.g. linkedin,twitter without instagram/facebook)
     addIfReq('linkedin');
-    if (isSuitableForVisualSocial({ candidate, brandMeta })) {
+    if (gateLiVisual && isSuitableForVisualSocial({ candidate, brandMeta })) {
       addIfReq('instagram');
       addIfReq('facebook');
     }
@@ -742,10 +766,15 @@ function parseCliArgs(argv) {
     const idx = argv.indexOf(flag);
     return idx !== -1 && argv[idx + 1] && !argv[idx + 1].startsWith('--') ? argv[idx + 1] : fallback;
   };
+  const hasMinScoreArg = argv.includes('--min-score');
+  const hasPlatformsArg = argv.includes('--platforms');
   return {
     dryRun: argv.includes('--dry-run'),
+    ignoreSchedule: argv.includes('--ignore-schedule'),
+    hasMinScoreArg,
+    hasPlatformsArg,
     limit: Math.max(1, Math.min(3, Number(getVal('--limit', '1')) || 1)),
-    minScore: Math.max(70, Math.min(99, Number(getVal('--min-score', '88')) || 88)),
+    minScore: Math.max(70, Math.min(99, Number(getVal('--min-score', '80')) || 80)),
     brand: getVal('--brand', null),
     format: getVal('--format', 'auto'),
     archetype: getVal('--archetype', 'auto'),
@@ -763,6 +792,21 @@ function parseCliArgs(argv) {
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
   loadPublisherEnv();
+  const scheduleCfg = await loadScheduleConfigSynced();
+
+  if (!args.dryRun && !args.ignoreSchedule) {
+    const gate = evaluateScheduleGate({ config: scheduleCfg, now: new Date() });
+    if (!gate.allowed) {
+      console.log(`[LibraryPublisher] Schedule gate skip: ${gate.reason}`);
+      return;
+    }
+    console.log(`[LibraryPublisher] Schedule gate OK: ${gate.reason}`);
+  }
+
+  const effectiveMinScore = args.hasMinScoreArg ? args.minScore : scheduleCfg.minQualityScore;
+  const effectivePlatforms = args.hasPlatformsArg ? args.platforms : scheduleCfg.platforms;
+  const enforceBrandIntegrity = scheduleCfg.platformRules?.enforceBrandIntegrityGate !== false;
+
   const catalog = loadBrandCatalog();
   const ledger = await loadPublishLedgerSynced();
 
@@ -770,8 +814,8 @@ async function main() {
     ? { allowed: true, liveIn24h: 0, lastBrandId: null }
     : checkRateLimitSafety({
         ledgerEntries: ledger.entries,
-        maxPer24h: 25,
-        minCooldownMinutes: 45,
+        maxPer24h: scheduleCfg.maxPostsPer24h,
+        minCooldownMinutes: scheduleCfg.minCooldownMinutes,
         forceCooldown: args.forceCooldown,
       });
 
@@ -780,18 +824,20 @@ async function main() {
     return;
   }
 
-  const rawItems = await fetchAccumulatedLibraryItems({ minScore: args.minScore });
+  const rawItems = await fetchAccumulatedLibraryItems({ minScore: effectiveMinScore });
   const selected = selectTopLibraryCandidates({
     rawItems,
     ledgerEntries: ledger.entries,
-    minScore: args.minScore,
+    minScore: effectiveMinScore,
     brandFilter: args.brand,
     avoidBrandId: safety.lastBrandId,
     limit: args.limit,
+    enforceBrandIntegrity,
+    brandBlacklist: args.brand ? [] : scheduleCfg.brandBlacklist,
   });
 
   if (selected.length === 0) {
-    console.log('[LibraryPublisher] No unpublished library items match current threshold/filter.');
+    console.log('[LibraryPublisher] No unpublished integrity-verified library items match current threshold/filter.');
     return;
   }
 
@@ -803,8 +849,9 @@ async function main() {
     const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
     const targetPlatforms = resolveCandidatePlatforms({
       candidate,
-      requestedPlatforms: args.platforms,
+      requestedPlatforms: effectivePlatforms,
       brandMeta,
+      platformRules: scheduleCfg.platformRules,
     });
     const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
     const ruleEvalPre = evaluateContentRules({
@@ -989,6 +1036,18 @@ async function main() {
       }
     }
     const cardPath = media.cardPath;
+
+    // Double safety belt: verify brand-content integrity on final directed copy before any publish
+    if (enforceBrandIntegrity) {
+      const preflightIntegrity = validateBrandContentIntegrity({
+        brandId: brandMeta.id,
+        title: `${candidate.title} ${copy.hook}`,
+        bodyText: `${candidate.bodyText} ${copy.subline}`,
+      });
+      if (!preflightIntegrity.valid) {
+        throw new Error(`[BrandIntegrityGate] HARD BLOCK before publish: ${preflightIntegrity.reason}`);
+      }
+    }
 
     let publishResult;
     if (args.requireApproval && !args.approved && !args.dryRun) {

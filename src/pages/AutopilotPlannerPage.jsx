@@ -17,6 +17,7 @@ import {
   Palette,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import AutopilotCheckinBanner from '../components/autopilot/AutopilotCheckinBann
 import AutopilotRulesManager from '../components/autopilot/AutopilotRulesManager';
 import AutopilotBrandStudio from '../components/autopilot/AutopilotBrandStudio';
 import AutopilotAccountsRouting from '../components/autopilot/AutopilotAccountsRouting';
+import AutopilotScheduleSettings from '../components/autopilot/AutopilotScheduleSettings';
 import AutopilotResultsLab from '../components/autopilot/AutopilotResultsLab';
 import AutopilotTranslatorStudio from '../components/autopilot/AutopilotTranslatorStudio';
 import {
@@ -296,6 +298,7 @@ export default function AutopilotPlannerPage() {
             { id: 'rules', label: 'Rules & Conditions', icon: ShieldCheck },
             { id: 'brands', label: 'Theme, Logos & Brand Data', icon: Palette },
             { id: 'accounts', label: 'Accounts & Routing', icon: Share2 },
+            { id: 'settings', label: 'Schedule & Settings', icon: SlidersHorizontal },
             { id: 'translator', label: 'Translate & Dub (24 Langs)', icon: Globe },
             { id: 'notifications', label: 'Email / SMS / Push', icon: Bell },
           ].map((tab) => {
@@ -594,6 +597,8 @@ export default function AutopilotPlannerPage() {
             )}
 
             {activeTab === 'accounts' && <AutopilotAccountsRouting />}
+
+            {activeTab === 'settings' && <AutopilotScheduleSettings />}
 
             {activeTab === 'translator' && <AutopilotTranslatorStudio />}
 

@@ -188,13 +188,13 @@
     {
       "id": "rule_mindwave_non_medical",
       "name": "MindWave Non-Medical Wellness Guardrail",
-      "description": "Ensures MindWave & Elevate avoid unapproved medical cure/diagnosis claims while highlighting acoustic focus and stress relief.",
+      "description": "Ensures MindWave avoids unapproved medical cure/diagnosis claims while highlighting acoustic focus and stress relief.",
       "category": "hard_block",
       "severity": "high",
       "enabled": true,
       "priority": 88,
       "conditions": [
-        { "variable": "brand", "operator": "in", "value": ["mindwave", "elevate"] }
+        { "variable": "brand", "operator": "in", "value": ["mindwave"] }
       ],
       "actions": {
         "promptInstruction": "Focus on binaural acoustics, focus rituals, and calm state transitions — avoid claiming to cure, treat, or diagnose medical conditions.",
@@ -695,6 +695,39 @@
       "forbiddenClaims": ["sign up free", "guaranteed prevention"],
       "voiceGuidelines": "Analytical, high-trust intelligence briefing style.",
       "hashtags": ["#Sphinx", "#ThreatIntel", "#RiskOps", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "elevate": {
+      "id": "elevate",
+      "name": "Elevate",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "consumer",
+      "webUrl": "https://sentaient.com/elevate",
+      "category": "3D Snowboarding & Alpine Action",
+      "theme": {
+        "accentHex": "#38BDF8",
+        "bgHex": "#050914",
+        "footerStyle": "editorial_glass",
+        "badgeText": "3D SNOWBOARDING & ALPINE ACTION"
+      },
+      "assets": {
+        "logoAsset": "public/elevate_logo_final.png",
+        "heroAsset": "public/elevate_mountain_hero.jpg",
+        "approvedGallery": ["public/elevate_mountain_hero.jpg"]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": ["3D snowboarding physics, alpine mountain telemetry, GPS vertical drop tracking, and action sports edits."],
+      "approvedCtas": ["RIDE ELEVATE • SENTAIENT.COM"],
+      "forbiddenClaims": ["sign up free", "dopamine", "binaural beats", "circadian rhythm", "cognitive stamina"],
+      "voiceGuidelines": "Bold, exhilarating alpine & snowboarding energy grounded in mountain physics.",
+      "hashtags": ["#ElevateSnowboarding", "#Snowboarding", "#AlpineGaming", "#SentAIent"],
       "approvalPolicy": {
         "approvalMode": "always",
         "approverName": "Brian Leonard",

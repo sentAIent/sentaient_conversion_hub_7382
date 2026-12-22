@@ -98,6 +98,12 @@ import {
   POST_FORMATS,
   selectVisualDirection,
 } from '../src/editorial-studio.mjs';
+import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
+import {
+  DEFAULT_SCHEDULE_CONFIG,
+  computeScheduledSlotMinutes,
+  evaluateScheduleGate,
+} from '../src/schedule-config.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -1974,4 +1980,96 @@ test('resolveCandidatePlatforms pairs FB/IG, gates dry LinkedIn memos, and suppo
     minCooldownMinutes: 45,
   });
   assert.equal(hourlyOk.allowed, true);
+});
+
+test('validateBrandContentIntegrity blocks cross-brand contamination for Elevate, Icebreaker, and PyRAmid', () => {
+  // Elevate MUST reject MindWave dopamine/circadian/neuroscience posts and suggest mindwave
+  const badElevate1 = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Dopamine equilibrium and high-velocity execution',
+    bodyText: 'Stop trading your long-term cognitive bandwidth for cheap dopamine hits.',
+  });
+  assert.equal(badElevate1.valid, false);
+  assert.equal(badElevate1.suggestedBrand, 'mindwave');
+
+  const badElevate2 = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Circadian alignment and cognitive stamina',
+    bodyText: 'Using circadian acoustic rhythms to optimize deep cognitive output.',
+  });
+  assert.equal(badElevate2.valid, false);
+
+  // Elevate MUST accept real snowboarding/mountain content
+  const goodElevate = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Snowboard simulation gaming and realistic mountain physics',
+    bodyText: 'Carve backcountry powder lines with realistic alpine physics and GPS vertical drop stats.',
+  });
+  assert.equal(goodElevate.valid, true);
+
+  // Icebreaker MUST reject cold-email SDR spam and accept IRL social discovery
+  const badIce = validateBrandContentIntegrity({
+    brandId: 'icebreaker',
+    title: 'Domain warm-up and inbox deliverability optimization',
+    bodyText: 'Autonomous SDR agents driving cold leads into high-ticket enterprise contracts.',
+  });
+  assert.equal(badIce.valid, false);
+  const goodIce = validateBrandContentIntegrity({
+    brandId: 'icebreaker',
+    title: 'Real-world location-based social networking',
+    bodyText: 'Meet people at coffee shops and networking events without awkwardness.',
+  });
+  assert.equal(goodIce.valid, true);
+
+  // PyRAmid MUST reject ancient Egyptian sacred geometry
+  const badPyr = validateBrandContentIntegrity({
+    brandId: 'pyramid',
+    title: 'Harmonic proportions and the golden ratio in sacred architecture',
+    bodyText: 'Exploring ancient Egyptian temple geometry across Giza.',
+  });
+  assert.equal(badPyr.valid, false);
+  const goodPyr = validateBrandContentIntegrity({
+    brandId: 'pyramid',
+    title: 'Autonomous business opportunity discovery and validation',
+    bodyText: 'AI ops brain turning market data into high-margin business ventures.',
+  });
+  assert.equal(goodPyr.valid, true);
+
+  // selectTopLibraryCandidates must quarantine contaminated Elevate dopamine item automatically
+  const picks = selectTopLibraryCandidates({
+    rawItems: [
+      { id: 'bad_el', brand_name: 'Elevate', title: 'Dopamine equilibrium and high-velocity execution', overall_score: 96, content: 'Dopamine hits drain your cognitive bandwidth every morning.' },
+      { id: 'good_el', brand_name: 'Elevate', title: 'Snowboard simulation gaming and realistic mountain physics', overall_score: 91, content: 'When simulation gaming matches real alpine mountain physics, carving powder feels unreal.' },
+    ],
+    ledgerEntries: [],
+    minScore: 80,
+    brandFilter: 'elevate',
+    limit: 5,
+  });
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].libraryId, 'good_el');
+});
+
+test('schedule-config enforces 5am-11pm every 30m + 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
+  const slots = computeScheduledSlotMinutes(DEFAULT_SCHEDULE_CONFIG);
+  assert.equal(slots.length, 38); // 37 daytime (05:00..23:00 inclusive) + 1 overnight (02:00)
+
+  // Winter PST (UTC-8): 2026-12-21
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 14m)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:00:00Z') }).allowed, true);  // 23:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+
+  // Summer PDT (UTC-7): 2026-07-15
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T12:00:00Z') }).allowed, true);  // 05:00 PDT
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T09:00:00Z') }).allowed, true);  // 02:00 PDT
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T08:00:00Z') }).allowed, false); // 01:00 PDT
+
+  // pausedUntil blocks even during active slot
+  const pausedCfg = { ...DEFAULT_SCHEDULE_CONFIG, pausedUntil: '2026-12-22T00:00:00Z' };
+  assert.equal(evaluateScheduleGate({ config: pausedCfg, now: new Date('2026-12-21T20:00:00Z') }).allowed, false);
 });

@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-21T02:49:37.494Z",
-  "totalHistoricalRuns": 37,
+  "generatedAt": "2026-12-22T02:10:38.484Z",
+  "totalHistoricalRuns": 39,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 19,
-    "livePublished": 3,
+    "totalRuns": 20,
+    "livePublished": 4,
     "partialPublished": 2,
     "dryRuns": 9,
-    "avgScore": 97.4,
+    "avgScore": 97,
     "brandBreakdown": [
       {
         "id": "sentaient",
@@ -21,6 +21,13 @@
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
+        "id": "elevate",
+        "label": "elevate",
+        "count": 2,
         "liveCount": 1,
         "avgScore": 95
       },
@@ -44,13 +51,6 @@
         "count": 3,
         "liveCount": 0,
         "avgScore": 95
-      },
-      {
-        "id": "maya",
-        "label": "Maya",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 100
       }
     ],
     "formatBreakdown": [
@@ -69,67 +69,74 @@
         "avgScore": 100
       },
       {
-        "id": "morning_podcast_briefing",
-        "label": "Executive Podcast Briefing",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 100
+        "id": "editorial_carousel",
+        "label": "editorial_carousel",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 95
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 15,
-        "liveCount": 5,
-        "avgScore": 97.3
+        "count": 16,
+        "liveCount": 6,
+        "avgScore": 96.9
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 14,
-        "liveCount": 4,
-        "avgScore": 97.5
+        "count": 15,
+        "liveCount": 5,
+        "avgScore": 97
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 14,
-        "liveCount": 4,
-        "avgScore": 97.1
+        "count": 15,
+        "liveCount": 5,
+        "avgScore": 96.7
       },
       {
         "id": "youtube",
         "label": "youtube",
-        "count": 7,
+        "count": 6,
         "liveCount": 2,
         "avgScore": 100
       },
       {
         "id": "tiktok",
         "label": "tiktok",
-        "count": 6,
+        "count": 5,
         "liveCount": 1,
         "avgScore": 100
       },
       {
+        "id": "telegram",
+        "label": "telegram",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
         "id": "x",
         "label": "x",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "threads",
         "label": "threads",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "reddit",
         "label": "reddit",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -156,7 +163,7 @@
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
         "weight": 1,
-        "recentRuns": 1,
+        "recentRuns": 0,
         "liveRuns": 0
       },
       {
@@ -190,15 +197,15 @@
       "liveCount": 3,
       "avgScore": 95
     },
-    "focusSummary": "19 total runs (3 live, 2 partial, 9 dry-run) averaging 97.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "20 total runs (4 live, 2 partial, 9 dry-run) averaging 97/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 37,
-    "livePublished": 3,
+    "totalRuns": 39,
+    "livePublished": 4,
     "partialPublished": 2,
-    "dryRuns": 27,
-    "avgScore": 98.4,
+    "dryRuns": 28,
+    "avgScore": 98.2,
     "brandBreakdown": [
       {
         "id": "sentaient",
@@ -211,6 +218,13 @@
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
+        "id": "elevate",
+        "label": "elevate",
+        "count": 2,
         "liveCount": 1,
         "avgScore": 95
       },
@@ -266,6 +280,13 @@
         "avgScore": 99.2
       },
       {
+        "id": "editorial_carousel",
+        "label": "editorial_carousel",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
         "id": "ugc_creator_short",
         "label": "UGC Creator Short",
         "count": 6,
@@ -298,23 +319,23 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 32,
-        "liveCount": 5,
-        "avgScore": 98.8
+        "count": 34,
+        "liveCount": 6,
+        "avgScore": 98.5
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 31,
-        "liveCount": 4,
-        "avgScore": 98.9
+        "count": 33,
+        "liveCount": 5,
+        "avgScore": 98.6
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 31,
-        "liveCount": 4,
-        "avgScore": 98.7
+        "count": 33,
+        "liveCount": 5,
+        "avgScore": 98.5
       },
       {
         "id": "youtube",
@@ -329,6 +350,13 @@
         "count": 23,
         "liveCount": 1,
         "avgScore": 100
+      },
+      {
+        "id": "telegram",
+        "label": "telegram",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 95
       },
       {
         "id": "x",
@@ -408,10 +436,96 @@
       "liveCount": 3,
       "avgScore": 95
     },
-    "focusSummary": "37 total runs (3 live, 2 partial, 27 dry-run) averaging 98.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "39 total runs (4 live, 2 partial, 28 dry-run) averaging 98.2/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
+      "2026-12-22": {
+        "key": "2026-12-22",
+        "label": "2026-12-22",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 95,
+        "brands": [
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 2
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 2
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "2 runs (1 live) led by elevate (editorial_carousel).",
+        "runs": [
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          }
+        ]
+      },
       "2026-12-21": {
         "key": "2026-12-21",
         "label": "2026-12-21",
@@ -1831,10 +1945,15 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 1,
-        "liveCount": 1,
+        "count": 3,
+        "liveCount": 2,
         "avgScore": 95,
         "brands": [
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 2
+          },
           {
             "id": "interstellar",
             "name": "Interstellar",
@@ -1843,17 +1962,80 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 2
+          },
+          {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
             "count": 1
           }
         ],
         "platforms": [
+          "instagram",
+          "facebook",
           "linkedin",
-          "facebook"
+          "telegram"
         ],
-        "topFocusSummary": "1 run (1 live) led by Interstellar (library_editorial_card).",
+        "topFocusSummary": "3 runs (2 live) led by elevate (editorial_carousel).",
         "runs": [
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_interstellar_1797821376673",
             "timestamp": "2026-12-21T02:49:36.673Z",
@@ -3102,10 +3284,15 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 37,
-        "liveCount": 5,
-        "avgScore": 98.4,
+        "count": 39,
+        "liveCount": 6,
+        "avgScore": 98.2,
         "brands": [
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 2
+          },
           {
             "id": "interstellar",
             "name": "Interstellar",
@@ -3144,6 +3331,11 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 2
+          },
+          {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
             "count": 10
@@ -3175,17 +3367,74 @@
           }
         ],
         "platforms": [
-          "linkedin",
-          "facebook",
           "instagram",
+          "facebook",
+          "linkedin",
+          "telegram",
           "tiktok",
           "youtube",
           "x",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "37 runs (5 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "39 runs (6 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_interstellar_1797821376673",
             "timestamp": "2026-12-21T02:49:36.673Z",
@@ -4584,7 +4833,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "09:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4606,7 +4855,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "12:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4628,7 +4877,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "16:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4650,7 +4899,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "19:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4680,7 +4929,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4702,7 +4951,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4724,7 +4973,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-22",
+          "date": "2026-12-23",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4746,7 +4995,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-22",
+          "date": "2026-12-23",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4768,7 +5017,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "09:30",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -4790,7 +5039,7 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "16:30",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -4812,7 +5061,7 @@
         },
         {
           "slotNumber": 7,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "09:30",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -4834,7 +5083,7 @@
         },
         {
           "slotNumber": 8,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "16:30",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -4856,7 +5105,7 @@
         },
         {
           "slotNumber": 9,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "09:30",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -4878,7 +5127,7 @@
         },
         {
           "slotNumber": 10,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "16:30",
           "optionId": "sphinx__landscape_spokesperson",
           "brandId": "sphinx",
@@ -4900,7 +5149,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4922,7 +5171,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4944,7 +5193,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4966,7 +5215,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4996,7 +5245,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-22",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5018,7 +5267,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-22",
+          "date": "2026-12-23",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5040,7 +5289,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5062,7 +5311,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5084,7 +5333,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5106,7 +5355,7 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5128,7 +5377,7 @@
         },
         {
           "slotNumber": 7,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5150,7 +5399,7 @@
         },
         {
           "slotNumber": 8,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5172,7 +5421,7 @@
         },
         {
           "slotNumber": 9,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5194,7 +5443,7 @@
         },
         {
           "slotNumber": 10,
-          "date": "2026-12-30",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
           "optionId": "sphinx__landscape_spokesperson",
           "brandId": "sphinx",
@@ -5216,7 +5465,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2026-12-31",
+          "date": "2027-01-01",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5238,7 +5487,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-01",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5260,7 +5509,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-02",
+          "date": "2027-01-03",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5282,7 +5531,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-03",
+          "date": "2027-01-04",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5304,7 +5553,7 @@
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-04",
+          "date": "2027-01-05",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5326,7 +5575,7 @@
         },
         {
           "slotNumber": 16,
-          "date": "2027-01-05",
+          "date": "2027-01-06",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5348,7 +5597,7 @@
         },
         {
           "slotNumber": 17,
-          "date": "2027-01-06",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5370,7 +5619,7 @@
         },
         {
           "slotNumber": 18,
-          "date": "2027-01-07",
+          "date": "2027-01-08",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5392,7 +5641,7 @@
         },
         {
           "slotNumber": 19,
-          "date": "2027-01-08",
+          "date": "2027-01-09",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5414,7 +5663,7 @@
         },
         {
           "slotNumber": 20,
-          "date": "2027-01-09",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
           "optionId": "sphinx__landscape_spokesperson",
           "brandId": "sphinx",
@@ -5436,7 +5685,7 @@
         },
         {
           "slotNumber": 21,
-          "date": "2027-01-10",
+          "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5458,7 +5707,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-11",
+          "date": "2027-01-12",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5480,7 +5729,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-12",
+          "date": "2027-01-13",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5502,7 +5751,7 @@
         },
         {
           "slotNumber": 24,
-          "date": "2027-01-13",
+          "date": "2027-01-14",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5524,7 +5773,7 @@
         },
         {
           "slotNumber": 25,
-          "date": "2027-01-14",
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5546,7 +5795,7 @@
         },
         {
           "slotNumber": 26,
-          "date": "2027-01-15",
+          "date": "2027-01-16",
           "timeUtc": "10:00",
           "optionId": "sphinx__ugc_creator_short",
           "brandId": "sphinx",
@@ -5568,7 +5817,7 @@
         },
         {
           "slotNumber": 27,
-          "date": "2027-01-16",
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5590,7 +5839,7 @@
         },
         {
           "slotNumber": 28,
-          "date": "2027-01-17",
+          "date": "2027-01-18",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5612,7 +5861,7 @@
         },
         {
           "slotNumber": 29,
-          "date": "2027-01-18",
+          "date": "2027-01-19",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5634,7 +5883,7 @@
         },
         {
           "slotNumber": 30,
-          "date": "2027-01-19",
+          "date": "2027-01-20",
           "timeUtc": "10:00",
           "optionId": "sphinx__landscape_spokesperson",
           "brandId": "sphinx",
