@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-23T03:42:24.278Z",
-  "totalHistoricalRuns": 44,
+  "generatedAt": "2026-12-23T21:55:52.618Z",
+  "totalHistoricalRuns": 45,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 25,
+    "totalRuns": 26,
     "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 10,
-    "avgScore": 95.4,
+    "dryRuns": 11,
+    "avgScore": 95,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -58,6 +58,13 @@
         "count": 3,
         "liveCount": 0,
         "avgScore": 95
+      },
+      {
+        "id": "pyramid",
+        "label": "pyramid",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
@@ -85,39 +92,39 @@
       {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 21,
+        "count": 22,
         "liveCount": 10,
-        "avgScore": 95
+        "avgScore": 94.5
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 20,
+        "count": 21,
         "liveCount": 9,
-        "avgScore": 95
+        "avgScore": 94.5
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 19,
+        "count": 20,
         "liveCount": 8,
-        "avgScore": 95.3
+        "avgScore": 94.8
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 7,
+        "count": 8,
         "liveCount": 5,
-        "avgScore": 90.7
+        "avgScore": 90
       },
       {
         "id": "youtube",
@@ -203,15 +210,15 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "25 total runs (8 live, 2 partial, 10 dry-run) averaging 95.4/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "26 total runs (8 live, 2 partial, 11 dry-run) averaging 95/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 44,
+    "totalRuns": 45,
     "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 29,
-    "avgScore": 97.2,
+    "dryRuns": 30,
+    "avgScore": 96.9,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -275,6 +282,13 @@
         "count": 4,
         "liveCount": 0,
         "avgScore": 96.3
+      },
+      {
+        "id": "pyramid",
+        "label": "pyramid",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
@@ -302,9 +316,9 @@
       {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
-        "count": 2,
+        "count": 3,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 91.7
       },
       {
         "id": "ugc_creator_short",
@@ -339,30 +353,30 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 39,
+        "count": 40,
         "liveCount": 10,
-        "avgScore": 97.3
+        "avgScore": 97
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 38,
+        "count": 39,
         "liveCount": 9,
-        "avgScore": 97.4
+        "avgScore": 97.1
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 37,
+        "count": 38,
         "liveCount": 8,
-        "avgScore": 97.6
+        "avgScore": 97.2
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 7,
+        "count": 8,
         "liveCount": 5,
-        "avgScore": 90.7
+        "avgScore": 90
       },
       {
         "id": "youtube",
@@ -448,17 +462,22 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "44 total runs (8 live, 2 partial, 29 dry-run) averaging 97.2/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "45 total runs (8 live, 2 partial, 30 dry-run) averaging 96.9/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
       "2026-12-23": {
         "key": "2026-12-23",
         "label": "2026-12-23",
-        "count": 4,
+        "count": 5,
         "liveCount": 4,
-        "avgScore": 90,
+        "avgScore": 89,
         "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
           {
             "id": "elevate",
             "name": "elevate",
@@ -472,6 +491,11 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 1
+          },
+          {
             "id": "editorial_poster",
             "name": "editorial_poster",
             "count": 4
@@ -483,8 +507,36 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "4 runs (4 live) led by elevate (editorial_poster).",
+        "topFocusSummary": "5 runs (4 live) led by elevate (editorial_poster).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
           {
             "id": "ap_elevate_1797997342593",
             "timestamp": "2026-12-23T03:42:22.593Z",
@@ -2136,10 +2188,15 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 8,
+        "count": 9,
         "liveCount": 6,
-        "avgScore": 91.3,
+        "avgScore": 90.6,
         "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
           {
             "id": "elevate",
             "name": "elevate",
@@ -2158,14 +2215,14 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 3
+          },
+          {
             "id": "editorial_poster",
             "name": "editorial_poster",
             "count": 5
-          },
-          {
-            "id": "editorial_carousel",
-            "name": "editorial_carousel",
-            "count": 2
           },
           {
             "id": "library_editorial_card",
@@ -2179,8 +2236,36 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "8 runs (6 live) led by elevate (editorial_poster).",
+        "topFocusSummary": "9 runs (6 live) led by elevate (editorial_poster).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
           {
             "id": "ap_elevate_1797997342593",
             "timestamp": "2026-12-23T03:42:22.593Z",
@@ -3624,10 +3709,15 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 44,
+        "count": 45,
         "liveCount": 10,
-        "avgScore": 97.2,
+        "avgScore": 96.9,
         "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
           {
             "id": "elevate",
             "name": "elevate",
@@ -3676,14 +3766,14 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 3
+          },
+          {
             "id": "editorial_poster",
             "name": "editorial_poster",
             "count": 5
-          },
-          {
-            "id": "editorial_carousel",
-            "name": "editorial_carousel",
-            "count": 2
           },
           {
             "id": "library_editorial_card",
@@ -3727,8 +3817,36 @@
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "44 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "45 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
           {
             "id": "ap_elevate_1797997342593",
             "timestamp": "2026-12-23T03:42:22.593Z",

@@ -1,21 +1,35 @@
 {
-  "generatedAt": "2026-12-21T02:49:37.494Z",
-  "totalHistoricalRuns": 37,
+  "generatedAt": "2026-12-23T21:55:52.618Z",
+  "totalHistoricalRuns": 45,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 19,
-    "livePublished": 3,
+    "totalRuns": 26,
+    "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 9,
-    "avgScore": 97.4,
+    "dryRuns": 11,
+    "avgScore": 95,
     "brandBreakdown": [
+      {
+        "id": "elevate",
+        "label": "elevate",
+        "count": 5,
+        "liveCount": 3,
+        "avgScore": 91
+      },
       {
         "id": "sentaient",
         "label": "SentAIent",
         "count": 8,
         "liveCount": 2,
         "avgScore": 100
+      },
+      {
+        "id": "sphinx",
+        "label": "Sphinx",
+        "count": 2,
+        "liveCount": 2,
+        "avgScore": 90
       },
       {
         "id": "fantasyquant",
@@ -46,14 +60,21 @@
         "avgScore": 95
       },
       {
-        "id": "maya",
-        "label": "Maya",
+        "id": "pyramid",
+        "label": "pyramid",
         "count": 1,
         "liveCount": 0,
-        "avgScore": 100
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
+      {
+        "id": "editorial_poster",
+        "label": "editorial_poster",
+        "count": 5,
+        "liveCount": 4,
+        "avgScore": 89
+      },
       {
         "id": "library_editorial_card",
         "label": "library_editorial_card",
@@ -69,67 +90,74 @@
         "avgScore": 100
       },
       {
-        "id": "morning_podcast_briefing",
-        "label": "Executive Podcast Briefing",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 100
+        "id": "editorial_carousel",
+        "label": "editorial_carousel",
+        "count": 3,
+        "liveCount": 1,
+        "avgScore": 91.7
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 15,
-        "liveCount": 5,
-        "avgScore": 97.3
+        "count": 22,
+        "liveCount": 10,
+        "avgScore": 94.5
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 14,
-        "liveCount": 4,
-        "avgScore": 97.5
+        "count": 21,
+        "liveCount": 9,
+        "avgScore": 94.5
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 14,
-        "liveCount": 4,
-        "avgScore": 97.1
+        "count": 20,
+        "liveCount": 8,
+        "avgScore": 94.8
+      },
+      {
+        "id": "telegram",
+        "label": "telegram",
+        "count": 8,
+        "liveCount": 5,
+        "avgScore": 90
       },
       {
         "id": "youtube",
         "label": "youtube",
-        "count": 7,
+        "count": 6,
         "liveCount": 2,
         "avgScore": 100
       },
       {
         "id": "tiktok",
         "label": "tiktok",
-        "count": 6,
+        "count": 5,
         "liveCount": 1,
         "avgScore": 100
       },
       {
         "id": "x",
         "label": "x",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "threads",
         "label": "threads",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "reddit",
         "label": "reddit",
-        "count": 2,
+        "count": 1,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -156,14 +184,6 @@
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
         "weight": 1,
-        "recentRuns": 1,
-        "liveRuns": 0
-      },
-      {
-        "id": "sphinx",
-        "name": "Sphinx",
-        "category": "AI Geospatial & Intelligence Radar",
-        "weight": 1,
         "recentRuns": 0,
         "liveRuns": 0
       },
@@ -177,35 +197,49 @@
       }
     ],
     "topBrand": {
-      "id": "sentaient",
-      "label": "SentAIent",
-      "count": 8,
-      "liveCount": 2,
-      "avgScore": 100
+      "id": "elevate",
+      "label": "elevate",
+      "count": 5,
+      "liveCount": 3,
+      "avgScore": 91
     },
     "topFormat": {
-      "id": "library_editorial_card",
-      "label": "library_editorial_card",
-      "count": 10,
-      "liveCount": 3,
-      "avgScore": 95
+      "id": "editorial_poster",
+      "label": "editorial_poster",
+      "count": 5,
+      "liveCount": 4,
+      "avgScore": 89
     },
-    "focusSummary": "19 total runs (3 live, 2 partial, 9 dry-run) averaging 97.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "26 total runs (8 live, 2 partial, 11 dry-run) averaging 95/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 37,
-    "livePublished": 3,
+    "totalRuns": 45,
+    "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 27,
-    "avgScore": 98.4,
+    "dryRuns": 30,
+    "avgScore": 96.9,
     "brandBreakdown": [
+      {
+        "id": "elevate",
+        "label": "elevate",
+        "count": 5,
+        "liveCount": 3,
+        "avgScore": 91
+      },
       {
         "id": "sentaient",
         "label": "SentAIent",
         "count": 13,
         "liveCount": 2,
         "avgScore": 100
+      },
+      {
+        "id": "sphinx",
+        "label": "Sphinx",
+        "count": 2,
+        "liveCount": 2,
+        "avgScore": 90
       },
       {
         "id": "fantasyquant",
@@ -248,9 +282,23 @@
         "count": 4,
         "liveCount": 0,
         "avgScore": 96.3
+      },
+      {
+        "id": "pyramid",
+        "label": "pyramid",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
+      {
+        "id": "editorial_poster",
+        "label": "editorial_poster",
+        "count": 5,
+        "liveCount": 4,
+        "avgScore": 89
+      },
       {
         "id": "library_editorial_card",
         "label": "library_editorial_card",
@@ -264,6 +312,13 @@
         "count": 12,
         "liveCount": 2,
         "avgScore": 99.2
+      },
+      {
+        "id": "editorial_carousel",
+        "label": "editorial_carousel",
+        "count": 3,
+        "liveCount": 1,
+        "avgScore": 91.7
       },
       {
         "id": "ugc_creator_short",
@@ -298,23 +353,30 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 32,
-        "liveCount": 5,
-        "avgScore": 98.8
+        "count": 40,
+        "liveCount": 10,
+        "avgScore": 97
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 31,
-        "liveCount": 4,
-        "avgScore": 98.9
+        "count": 39,
+        "liveCount": 9,
+        "avgScore": 97.1
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 31,
-        "liveCount": 4,
-        "avgScore": 98.7
+        "count": 38,
+        "liveCount": 8,
+        "avgScore": 97.2
+      },
+      {
+        "id": "telegram",
+        "label": "telegram",
+        "count": 8,
+        "liveCount": 5,
+        "avgScore": 90
       },
       {
         "id": "youtube",
@@ -378,14 +440,6 @@
         "liveRuns": 0
       },
       {
-        "id": "sphinx",
-        "name": "Sphinx",
-        "category": "AI Geospatial & Intelligence Radar",
-        "weight": 1,
-        "recentRuns": 0,
-        "liveRuns": 0
-      },
-      {
         "id": "legaleagle",
         "name": "Legal Eagle",
         "category": "AI Contract Review & Risk Analysis",
@@ -395,23 +449,326 @@
       }
     ],
     "topBrand": {
-      "id": "sentaient",
-      "label": "SentAIent",
-      "count": 13,
-      "liveCount": 2,
-      "avgScore": 100
+      "id": "elevate",
+      "label": "elevate",
+      "count": 5,
+      "liveCount": 3,
+      "avgScore": 91
     },
     "topFormat": {
-      "id": "library_editorial_card",
-      "label": "library_editorial_card",
-      "count": 10,
-      "liveCount": 3,
-      "avgScore": 95
+      "id": "editorial_poster",
+      "label": "editorial_poster",
+      "count": 5,
+      "liveCount": 4,
+      "avgScore": 89
     },
-    "focusSummary": "37 total runs (3 live, 2 partial, 27 dry-run) averaging 98.4/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "45 total runs (8 live, 2 partial, 30 dry-run) averaging 96.9/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
+      "2026-12-23": {
+        "key": "2026-12-23",
+        "label": "2026-12-23",
+        "count": 5,
+        "liveCount": 4,
+        "avgScore": 89,
+        "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 2
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 2
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 1
+          },
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 4
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "5 runs (4 live) led by elevate (editorial_poster).",
+        "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
+          {
+            "id": "ap_elevate_1797997342593",
+            "timestamp": "2026-12-23T03:42:22.593Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Game HUD Key Art",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Survive the Alaskan Whiteout",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Survive%20whiteouts%20on%20Alaskan%20snowboard%20spines",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797997221901",
+            "timestamp": "2026-12-23T03:40:21.901Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "See threats before they strike",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Proactive%20threat%20intelligence%20that%20spots%20perimeter%20risk%20before%20impact",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_elevate_1797995884435",
+            "timestamp": "2026-12-23T03:18:04.435Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Ride The Unforgiving Spine",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Mastering%20high%20consequence%20lines%20in%20technical%20alpine%20terrain",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797986489838",
+            "timestamp": "2026-12-23T00:41:29.838Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Outrun the shockwave",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Real-time%20natural%20disaster%20alerts%3A%20Knowing%20before%20the%20sirens%20sound.",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          }
+        ]
+      },
+      "2026-12-22": {
+        "key": "2026-12-22",
+        "label": "2026-12-22",
+        "count": 3,
+        "liveCount": 1,
+        "avgScore": 91.7,
+        "brands": [
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 3
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 1
+          },
+          {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 2
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "3 runs (1 live) led by elevate (editorial_carousel).",
+        "runs": [
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          }
+        ]
+      },
       "2026-12-21": {
         "key": "2026-12-21",
         "label": "2026-12-21",
@@ -1831,10 +2188,25 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 1,
-        "liveCount": 1,
-        "avgScore": 95,
+        "count": 9,
+        "liveCount": 6,
+        "avgScore": 90.6,
         "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 5
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 2
+          },
           {
             "id": "interstellar",
             "name": "Interstellar",
@@ -1843,17 +2215,252 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 3
+          },
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 5
+          },
+          {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
             "count": 1
           }
         ],
         "platforms": [
+          "instagram",
+          "facebook",
           "linkedin",
-          "facebook"
+          "telegram"
         ],
-        "topFocusSummary": "1 run (1 live) led by Interstellar (library_editorial_card).",
+        "topFocusSummary": "9 runs (6 live) led by elevate (editorial_poster).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
+          {
+            "id": "ap_elevate_1797997342593",
+            "timestamp": "2026-12-23T03:42:22.593Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Game HUD Key Art",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Survive the Alaskan Whiteout",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Survive%20whiteouts%20on%20Alaskan%20snowboard%20spines",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797997221901",
+            "timestamp": "2026-12-23T03:40:21.901Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "See threats before they strike",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Proactive%20threat%20intelligence%20that%20spots%20perimeter%20risk%20before%20impact",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_elevate_1797995884435",
+            "timestamp": "2026-12-23T03:18:04.435Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Ride The Unforgiving Spine",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Mastering%20high%20consequence%20lines%20in%20technical%20alpine%20terrain",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797986489838",
+            "timestamp": "2026-12-23T00:41:29.838Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Outrun the shockwave",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Real-time%20natural%20disaster%20alerts%3A%20Knowing%20before%20the%20sirens%20sound.",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_interstellar_1797821376673",
             "timestamp": "2026-12-21T02:49:36.673Z",
@@ -3102,10 +3709,25 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 37,
-        "liveCount": 5,
-        "avgScore": 98.4,
+        "count": 45,
+        "liveCount": 10,
+        "avgScore": 96.9,
         "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          },
+          {
+            "id": "elevate",
+            "name": "elevate",
+            "count": 5
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 2
+          },
           {
             "id": "interstellar",
             "name": "Interstellar",
@@ -3144,6 +3766,16 @@
         ],
         "formats": [
           {
+            "id": "editorial_carousel",
+            "name": "editorial_carousel",
+            "count": 3
+          },
+          {
+            "id": "editorial_poster",
+            "name": "editorial_poster",
+            "count": 5
+          },
+          {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
             "count": 10
@@ -3175,17 +3807,241 @@
           }
         ],
         "platforms": [
-          "linkedin",
-          "facebook",
           "instagram",
+          "facebook",
+          "linkedin",
+          "telegram",
           "tiktok",
           "youtube",
           "x",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "37 runs (5 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "45 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798055265953",
+            "timestamp": "2026-12-23T19:47:45.953Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Find Validated Revenue Faster",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
+          {
+            "id": "ap_elevate_1797997342593",
+            "timestamp": "2026-12-23T03:42:22.593Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Game HUD Key Art",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Survive the Alaskan Whiteout",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Survive%20whiteouts%20on%20Alaskan%20snowboard%20spines",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797997221901",
+            "timestamp": "2026-12-23T03:40:21.901Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "See threats before they strike",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Proactive%20threat%20intelligence%20that%20spots%20perimeter%20risk%20before%20impact",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_elevate_1797995884435",
+            "timestamp": "2026-12-23T03:18:04.435Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Ride The Unforgiving Spine",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Mastering%20high%20consequence%20lines%20in%20technical%20alpine%20terrain",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_sphinx_1797986489838",
+            "timestamp": "2026-12-23T00:41:29.838Z",
+            "dayKey": "2026-12-23",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "editorial_poster",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Outrun the shockwave",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=Real-time%20natural%20disaster%20alerts%3A%20Knowing%20before%20the%20sirens%20sound.",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_elevate_1797909712889",
+            "timestamp": "2026-12-22T03:21:52.889Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_poster",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 85,
+            "hook": "Digital survival",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Snowboard%20simulation%20gaming%20and%20realistic%20mountain%20physics",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797905436633",
+            "timestamp": "2026-12-22T02:10:36.633Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
+          {
+            "id": "ap_elevate_1797901630613",
+            "timestamp": "2026-12-22T01:07:10.613Z",
+            "dayKey": "2026-12-22",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "elevate",
+            "brandName": "Elevate",
+            "formatId": "editorial_carousel",
+            "formatLabel": "Swiss Color Flood",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 95,
+            "hook": "Dopamine equilibrium and high-velocity execution",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=elevate&topic=Dopamine%20equilibrium%20and%20high-velocity%20execution",
+            "websiteUrl": "https://sentaient.com/elevate"
+          },
           {
             "id": "ap_interstellar_1797821376673",
             "timestamp": "2026-12-21T02:49:36.673Z",
@@ -4435,34 +5291,6 @@
       "webUrl": "https://sentaient.com/mindwave.html"
     },
     {
-      "id": "sphinx__ugc_creator_short",
-      "brandId": "sphinx",
-      "brandName": "Sphinx",
-      "brandCategory": "AI Geospatial & Intelligence Radar",
-      "accentHex": "#10B981",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "marcus_cole",
-      "avatarName": "Marcus Cole",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "I Tried Sphinx in Safari — No Download",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (UGC Creator Short)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/sphinx"
-    },
-    {
       "id": "legaleagle__landscape_spokesperson",
       "brandId": "legaleagle",
       "brandName": "Legal Eagle",
@@ -4547,32 +5375,58 @@
       "webUrl": "https://sentaient.com/mindwave.html"
     },
     {
-      "id": "sphinx__landscape_spokesperson",
-      "brandId": "sphinx",
-      "brandName": "Sphinx",
-      "brandCategory": "AI Geospatial & Intelligence Radar",
-      "accentHex": "#10B981",
+      "id": "sentaient__ugc_creator_short",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "brandCategory": "AI Web App Ecosystem",
+      "accentHex": "#00D4FF",
+      "formatId": "ugc_creator_short",
+      "formatLabel": "UGC Creator Short",
+      "avatarId": "richard_thorne",
+      "avatarName": "Richard Thorne",
+      "angleId": "problem_solution_hook",
+      "angleLabel": "Problem -> Instant Web Solution",
+      "suggestedHook": "I Tried SentAIent in Safari — No Download",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 80,
+      "reasons": [
+        "2x flagship ecosystem priority",
+        "Fresh format gap (UGC Creator Short)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com"
+    },
+    {
+      "id": "sentaient__landscape_spokesperson",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "brandCategory": "AI Web App Ecosystem",
+      "accentHex": "#00D4FF",
       "formatId": "landscape_spokesperson",
       "formatLabel": "16:9 Spokesperson Broadcast",
-      "avatarId": "marcus_cole",
-      "avatarName": "Marcus Cole",
-      "angleId": "founder_build_in_public",
-      "angleLabel": "Build in Public / Ecosystem Velocity",
-      "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+      "avatarId": "richard_thorne",
+      "avatarName": "Richard Thorne",
+      "angleId": "feature_spotlight",
+      "angleLabel": "Core Feature Spotlight",
+      "suggestedHook": "SentAIent Live Demo: Zero Install Required",
       "platforms": [
         "youtube",
         "linkedin",
         "facebook",
         "instagram"
       ],
-      "potentialScore": 87,
+      "potentialScore": 78,
       "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
+        "2x flagship ecosystem priority",
         "Fresh format gap (16:9 Spokesperson Broadcast)"
       ],
       "trendTitle": null,
-      "webUrl": "https://sentaient.com/sphinx"
+      "webUrl": "https://sentaient.com"
     }
   ],
   "presetPlans": {
@@ -4584,7 +5438,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "09:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4606,7 +5460,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "12:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4628,7 +5482,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "16:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4650,7 +5504,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "19:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4680,7 +5534,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4702,7 +5556,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4724,7 +5578,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-22",
+          "date": "2026-12-24",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4746,7 +5600,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-22",
+          "date": "2026-12-24",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4768,7 +5622,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-23",
+          "date": "2026-12-25",
           "timeUtc": "09:30",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -4790,30 +5644,8 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-23",
+          "date": "2026-12-25",
           "timeUtc": "16:30",
-          "optionId": "sphinx__ugc_creator_short",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Sphinx in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 7,
-          "date": "2026-12-24",
-          "timeUtc": "09:30",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
           "brandName": "Legal Eagle",
@@ -4833,9 +5665,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
-          "date": "2026-12-24",
-          "timeUtc": "16:30",
+          "slotNumber": 7,
+          "date": "2026-12-26",
+          "timeUtc": "09:30",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
           "brandName": "Maya",
@@ -4855,9 +5687,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 9,
-          "date": "2026-12-25",
-          "timeUtc": "09:30",
+          "slotNumber": 8,
+          "date": "2026-12-26",
+          "timeUtc": "16:30",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
           "brandName": "MindWave",
@@ -4877,30 +5709,52 @@
           "status": "planned"
         },
         {
+          "slotNumber": 9,
+          "date": "2026-12-27",
+          "timeUtc": "09:30",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
           "slotNumber": 10,
-          "date": "2026-12-25",
+          "date": "2026-12-27",
           "timeUtc": "16:30",
-          "optionId": "sphinx__landscape_spokesperson",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
           "formatId": "landscape_spokesperson",
           "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
           "platforms": [
             "youtube",
             "linkedin",
             "facebook",
             "instagram"
           ],
-          "potentialScore": 87,
+          "potentialScore": 78,
           "status": "planned"
         },
         {
           "slotNumber": 11,
-          "date": "2026-12-26",
+          "date": "2026-12-28",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -4922,7 +5776,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2026-12-26",
+          "date": "2026-12-28",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -4944,7 +5798,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2026-12-27",
+          "date": "2026-12-29",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -4966,7 +5820,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2026-12-27",
+          "date": "2026-12-29",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -4996,7 +5850,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-21",
+          "date": "2026-12-23",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5018,7 +5872,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-22",
+          "date": "2026-12-24",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5040,7 +5894,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-23",
+          "date": "2026-12-25",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5062,7 +5916,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-24",
+          "date": "2026-12-26",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5084,7 +5938,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-25",
+          "date": "2026-12-27",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5106,29 +5960,7 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-26",
-          "timeUtc": "10:00",
-          "optionId": "sphinx__ugc_creator_short",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Sphinx in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 7,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5149,8 +5981,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 8,
-          "date": "2026-12-28",
+          "slotNumber": 7,
+          "date": "2026-12-29",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5171,8 +6003,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 9,
-          "date": "2026-12-29",
+          "slotNumber": 8,
+          "date": "2026-12-30",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5193,30 +6025,52 @@
           "status": "planned"
         },
         {
-          "slotNumber": 10,
-          "date": "2026-12-30",
+          "slotNumber": 9,
+          "date": "2026-12-31",
           "timeUtc": "10:00",
-          "optionId": "sphinx__landscape_spokesperson",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2027-01-01",
+          "timeUtc": "10:00",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
           "formatId": "landscape_spokesperson",
           "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
           "platforms": [
             "youtube",
             "linkedin",
             "facebook",
             "instagram"
           ],
-          "potentialScore": 87,
+          "potentialScore": 78,
           "status": "planned"
         },
         {
           "slotNumber": 11,
-          "date": "2026-12-31",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5238,7 +6092,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-01",
+          "date": "2027-01-03",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5260,7 +6114,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-02",
+          "date": "2027-01-04",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5282,7 +6136,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-03",
+          "date": "2027-01-05",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5304,7 +6158,7 @@
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-04",
+          "date": "2027-01-06",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5326,29 +6180,7 @@
         },
         {
           "slotNumber": 16,
-          "date": "2027-01-05",
-          "timeUtc": "10:00",
-          "optionId": "sphinx__ugc_creator_short",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Sphinx in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 17,
-          "date": "2027-01-06",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5369,8 +6201,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 18,
-          "date": "2027-01-07",
+          "slotNumber": 17,
+          "date": "2027-01-08",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5391,8 +6223,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 19,
-          "date": "2027-01-08",
+          "slotNumber": 18,
+          "date": "2027-01-09",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5413,30 +6245,52 @@
           "status": "planned"
         },
         {
-          "slotNumber": 20,
-          "date": "2027-01-09",
+          "slotNumber": 19,
+          "date": "2027-01-10",
           "timeUtc": "10:00",
-          "optionId": "sphinx__landscape_spokesperson",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 20,
+          "date": "2027-01-11",
+          "timeUtc": "10:00",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
           "formatId": "landscape_spokesperson",
           "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
           "platforms": [
             "youtube",
             "linkedin",
             "facebook",
             "instagram"
           ],
-          "potentialScore": 87,
+          "potentialScore": 78,
           "status": "planned"
         },
         {
           "slotNumber": 21,
-          "date": "2027-01-10",
+          "date": "2027-01-12",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5458,7 +6312,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-11",
+          "date": "2027-01-13",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5480,7 +6334,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-12",
+          "date": "2027-01-14",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5502,7 +6356,7 @@
         },
         {
           "slotNumber": 24,
-          "date": "2027-01-13",
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5524,7 +6378,7 @@
         },
         {
           "slotNumber": 25,
-          "date": "2027-01-14",
+          "date": "2027-01-16",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5546,29 +6400,7 @@
         },
         {
           "slotNumber": 26,
-          "date": "2027-01-15",
-          "timeUtc": "10:00",
-          "optionId": "sphinx__ugc_creator_short",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Sphinx in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 27,
-          "date": "2027-01-16",
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5589,8 +6421,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 28,
-          "date": "2027-01-17",
+          "slotNumber": 27,
+          "date": "2027-01-18",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5611,8 +6443,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 29,
-          "date": "2027-01-18",
+          "slotNumber": 28,
+          "date": "2027-01-19",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5633,25 +6465,47 @@
           "status": "planned"
         },
         {
-          "slotNumber": 30,
-          "date": "2027-01-19",
+          "slotNumber": 29,
+          "date": "2027-01-20",
           "timeUtc": "10:00",
-          "optionId": "sphinx__landscape_spokesperson",
-          "brandId": "sphinx",
-          "brandName": "Sphinx",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 30,
+          "date": "2027-01-21",
+          "timeUtc": "10:00",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
           "formatId": "landscape_spokesperson",
           "formatLabel": "16:9 Spokesperson Broadcast",
-          "avatarId": "marcus_cole",
-          "avatarName": "Marcus Cole",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Sphinx Live Demo: Zero Install Required",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
           "platforms": [
             "youtube",
             "linkedin",
             "facebook",
             "instagram"
           ],
-          "potentialScore": 87,
+          "potentialScore": 78,
           "status": "planned"
         }
       ]

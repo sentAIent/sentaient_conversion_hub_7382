@@ -5,11 +5,12 @@ import {
   CheckCircle2,
   ExternalLink,
   Lock,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { decideApprovalClient } from '../../services/autopilotPlannerApi';
+import { decideApprovalClient, syncLiveAnalyticsClient } from '../../services/autopilotPlannerApi';
 import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 export default function AutopilotResultsLab({
@@ -29,6 +30,21 @@ export default function AutopilotResultsLab({
   const [editingApproval, setEditingApproval] = useState({});
   const [approvalNotes, setApprovalNotes] = useState({});
   const [actionMsg, setActionMsg] = useState(null);
+  const [syncingAnalytics, setSyncingAnalytics] = useState(false);
+
+  const handleSyncAnalytics = async () => {
+    if (!isAdmin || syncingAnalytics) return;
+    setSyncingAnalytics(true);
+    setActionMsg(null);
+    const res = await syncLiveAnalyticsClient();
+    setSyncingAnalytics(false);
+    if (res.ok) {
+      setActionMsg(`Synced live Meta insights for ${res.data?.syncedCount ?? 0} post(s).`);
+      onRefreshApprovalQueue?.();
+    } else {
+      setActionMsg(res.error || 'Analytics sync unavailable.');
+    }
+  };
 
   const combinedPosts = useMemo(() => {
     const ledgerById = new Map();
@@ -146,11 +162,22 @@ export default function AutopilotResultsLab({
               Real Results vs Projections Across Social Channels
             </h2>
           </div>
-          {evalReport?.generatedAt && (
-            <span className="text-[11px] font-mono text-slate-400">
-              Last Eval: {new Date(evalReport.generatedAt).toLocaleString()}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {evalReport?.generatedAt && (
+              <span className="text-[11px] font-mono text-slate-400">
+                Last Eval: {new Date(evalReport.generatedAt).toLocaleString()}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={!isAdmin || syncingAnalytics}
+              onClick={handleSyncAnalytics}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer hover:bg-emerald-500/30 disabled:opacity-45"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingAnalytics ? 'animate-spin' : ''}`} />
+              {syncingAnalytics ? 'Syncing...' : 'Sync Live Analytics'}
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
@@ -161,24 +188,98 @@ export default function AutopilotResultsLab({
             </div>
           </div>
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3">
-            <div className="text-slate-400 font-mono text-[10px] uppercase">Views Calibration Multiplier</div>
+            <div className="text-slate-400 font-mono text-[10px] uppercase">Live Views / Reach</div>
             <div className="text-2xl font-extrabold text-cyan-300 mt-1">
-              {evalReport?.globalViewsMultiplier ?? 1}x
+              {(evalReport?.totals?.views ?? 0).toLocaleString()}
+              <span className="text-[11px] font-mono text-slate-400 ml-1.5">
+                ({(evalReport?.totals?.reach ?? 0).toLocaleString()} reach)
+              </span>
             </div>
           </div>
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3">
-            <div className="text-slate-400 font-mono text-[10px] uppercase">Engagement Multiplier</div>
+            <div className="text-slate-400 font-mono text-[10px] uppercase">Engagements &amp; Rate</div>
             <div className="text-2xl font-extrabold text-emerald-300 mt-1">
-              {evalReport?.globalEngagementMultiplier ?? 1}x
+              {(evalReport?.totals?.engagements ?? 0).toLocaleString()}
+              <span className="text-[11px] font-mono text-emerald-200/80 ml-1.5">
+                {evalReport?.totals?.avgEngagementRate ?? 0}%
+              </span>
             </div>
           </div>
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3">
-            <div className="text-slate-400 font-mono text-[10px] uppercase">Attributed Signups</div>
+            <div className="text-slate-400 font-mono text-[10px] uppercase">Calibration (Views / Eng)</div>
             <div className="text-2xl font-extrabold text-amber-300 mt-1">
-              {evalReport?.totalConversions ?? 0}
+              {evalReport?.globalViewsMultiplier ?? 1}x <span className="text-xs text-slate-400">/</span> {evalReport?.globalEngagementMultiplier ?? 1}x
             </div>
           </div>
         </div>
+
+        {/* Live 24h Safe-Ceiling Capacity Monitor */}
+        {evalReport?.rateLimitSnapshot?.limits && (
+          <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 text-xs">
+            <div className="font-mono text-[10px] text-cyan-300 uppercase">
+              Live 24h Safe-Ceiling Capacity Monitor
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {['linkedin', 'facebook', 'telegram'].map((p) => {
+                const used = evalReport.rateLimitSnapshot.usage?.platforms?.[p]?.count24h ?? 0;
+                const cap = evalReport.rateLimitSnapshot.limits?.[p]?.maxPer24h ?? 0;
+                const blocked = used >= cap && cap > 0;
+                return (
+                  <div key={p} className={`rounded-lg border p-2 ${blocked ? 'bg-rose-950/30 border-rose-500/40' : 'bg-slate-900 border-slate-800'}`}>
+                    <div className="flex justify-between font-mono text-[10px] uppercase">
+                      <span className="text-white font-bold">{p}</span>
+                      <span className={blocked ? 'text-rose-300' : 'text-emerald-300'}>{blocked ? 'CAPPED' : 'OPEN'}</span>
+                    </div>
+                    <div className="text-sm font-extrabold text-white mt-0.5">{used} / {cap}</div>
+                  </div>
+                );
+              })}
+              <div className="rounded-lg border p-2 bg-slate-900 border-slate-800">
+                <div className="flex justify-between font-mono text-[10px] uppercase">
+                  <span className="text-white font-bold">Conversions</span>
+                  <span className="text-amber-300">TOTAL</span>
+                </div>
+                <div className="text-sm font-extrabold text-amber-300 mt-0.5">{evalReport?.totalConversions ?? 0}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Per-Brand Leaderboard & Archetype Breakdown */}
+        {(evalReport?.brandLeaderboard?.length > 0 || evalReport?.archetypePerformance?.length > 0) && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            {evalReport?.brandLeaderboard?.length > 0 && (
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2">
+                <div className="font-mono text-[10px] uppercase text-emerald-300">Brand Analytics Leaderboard</div>
+                <div className="space-y-1.5">
+                  {evalReport.brandLeaderboard.slice(0, 8).map((b) => (
+                    <div key={b.brandId} className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-900 pb-1">
+                      <span className="font-bold text-white truncate">{b.brandName}</span>
+                      <span className="font-mono text-slate-300 shrink-0">
+                        {b.publishedCount} posts • {b.views.toLocaleString()} views • {b.engagements} eng • avg {b.avgLibraryScore}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {evalReport?.archetypePerformance?.length > 0 && (
+              <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2">
+                <div className="font-mono text-[10px] uppercase text-cyan-300">Visual Archetype &amp; Format Performance</div>
+                <div className="space-y-1.5">
+                  {evalReport.archetypePerformance.slice(0, 8).map((a) => (
+                    <div key={a.archetype} className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-900 pb-1">
+                      <span className="font-mono text-cyan-200 truncate">{a.archetype}</span>
+                      <span className="font-mono text-slate-300 shrink-0">
+                        {a.publishedCount}x • QA {a.avgQaScore} • {a.views.toLocaleString()} views
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Platform Delivery Summary */}
         {evalReport?.platformSummary?.length > 0 && (

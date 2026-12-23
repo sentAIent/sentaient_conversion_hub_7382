@@ -442,6 +442,153 @@ export async function savePublishLedgerSynced(ledger, ledgerPath = DEFAULT_LEDGE
 }
 
 /**
+ * Writes published/posted status, platforms, live URLs, and render metadata
+ * directly back onto the Supabase `autopilot_content` row (updating existing
+ * library rows or upserting tracking rows for fresh generated posts).
+ */
+export async function markLibraryItemPublishedInSupabase({
+  libraryId = null,
+  runId = null,
+  status = 'published',
+  platforms = [],
+  liveUrls = [],
+  publishedAt = new Date().toISOString(),
+  visualArchetype = null,
+  postFormat = null,
+  qaScore = 90,
+  coverHeadline = '',
+  brandName = 'SentAIent',
+  title = '',
+  content = '',
+  contentOrigin = 'library_archive',
+  env = process.env,
+  fetchImpl = fetch,
+} = {}) {
+  const sbUrl = String(
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+      env.NEXT_PUBLIC_SUPABASE_URL ||
+      env.SUPABASE_URL ||
+      env.VITE_SUPABASE_URL ||
+      DEFAULT_SUPABASE_PROJECT_URL
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const sbKey = String(
+    env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+      env.SUPABASE_SECRET_KEY ||
+      env.SUPABASE_SERVICE_ROLE_KEY ||
+      env.SUPABASE_SERVICE_KEY ||
+      ''
+  ).trim();
+
+  if (!sbUrl || !sbKey || /dummy\.supabase\.co/i.test(sbUrl)) {
+    return { ok: false, skipped: true, error: 'Missing Supabase service credentials.' };
+  }
+
+  const normalizedStatus = status === 'partial' ? 'partial' : 'published';
+  const isFreshId = !libraryId || String(libraryId).startsWith('fresh_') || contentOrigin === 'fresh_generated';
+  const targetId = isFreshId ? String(runId || libraryId || `post_${Date.now()}`) : String(libraryId);
+  const headers = {
+    apikey: sbKey,
+    Authorization: `Bearer ${sbKey}`,
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    let existingRow = null;
+    if (!isFreshId) {
+      const getRes = await fetchImpl(
+        `${sbUrl}/rest/v1/autopilot_content?id=eq.${encodeURIComponent(targetId)}&select=id,status,details&limit=1`,
+        { headers }
+      );
+      if (getRes.ok) {
+        const arr = await getRes.json().catch(() => []);
+        existingRow = Array.isArray(arr) ? arr[0] || null : null;
+      }
+    }
+
+    const baseDetails = existingRow?.details && typeof existingRow.details === 'object' ? existingRow.details : {};
+    const mergedDetails = {
+      ...baseDetails,
+      status: normalizedStatus,
+      publishCategory: 'posted',
+      publishedAt,
+      postedRunId: runId || baseDetails.postedRunId || null,
+      postedPlatforms: Array.isArray(platforms) && platforms.length ? platforms : baseDetails.postedPlatforms || [],
+      liveUrls: Array.isArray(liveUrls) && liveUrls.length ? liveUrls : baseDetails.liveUrls || [],
+      visualArchetype: visualArchetype || baseDetails.visualArchetype || null,
+      postFormat: postFormat || baseDetails.postFormat || null,
+      qaScore: qaScore ?? baseDetails.qaScore ?? null,
+      coverHeadline: coverHeadline || baseDetails.coverHeadline || '',
+      contentOrigin,
+    };
+
+    if (existingRow) {
+      const patchRes = await fetchImpl(
+        `${sbUrl}/rest/v1/autopilot_content?id=eq.${encodeURIComponent(targetId)}`,
+        {
+          method: 'PATCH',
+          headers: { ...headers, Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            status: normalizedStatus,
+            details: mergedDetails,
+          }),
+        }
+      );
+      if (!patchRes.ok) {
+        const txt = await patchRes.text().catch(() => '');
+        return { ok: false, id: targetId, mode: 'updated', error: `PATCH HTTP ${patchRes.status}: ${txt.slice(0, 160)}` };
+      }
+      return { ok: true, id: targetId, mode: 'updated', status: normalizedStatus };
+    }
+
+    // Insert tracking row for freshly generated posts or unmatched IDs
+    let nextContentNumber = Math.floor(Date.now() / 1000) % 2_000_000_000;
+    const maxRes = await fetchImpl(
+      `${sbUrl}/rest/v1/autopilot_content?select=content_number&order=content_number.desc&limit=1`,
+      { headers }
+    );
+    if (maxRes.ok) {
+      const maxArr = await maxRes.json().catch(() => []);
+      const topNum = Number(Array.isArray(maxArr) && maxArr[0]?.content_number);
+      if (Number.isFinite(topNum) && topNum >= 0) nextContentNumber = Math.trunc(topNum) + 1;
+    }
+
+    const scoreVal = Math.max(0, Math.min(100, Math.round(Number(qaScore) || 90)));
+    const upsertRow = {
+      content_number: nextContentNumber,
+      id: targetId,
+      piece_id: targetId,
+      timestamp: publishedAt,
+      type: 'social',
+      title: String(title || coverHeadline || targetId).slice(0, 280),
+      app_name: brandName,
+      brand_name: brandName,
+      content: String(content || coverHeadline || title || '').slice(0, 4000),
+      platform: Array.isArray(platforms) && platforms[0] ? String(platforms[0]) : 'multi',
+      status: normalizedStatus,
+      overall_score: scoreVal,
+      score_grade: scoreVal >= 90 ? 'S' : scoreVal >= 80 ? 'A' : 'B',
+      category: isFreshId ? 'fresh_generated' : 'library_archive',
+      details: mergedDetails,
+    };
+
+    const upRes = await fetchImpl(`${sbUrl}/rest/v1/autopilot_content?on_conflict=id`, {
+      method: 'POST',
+      headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(upsertRow),
+    });
+    if (!upRes.ok) {
+      const txt = await upRes.text().catch(() => '');
+      return { ok: false, id: targetId, mode: 'inserted', error: `UPSERT HTTP ${upRes.status}: ${txt.slice(0, 160)}` };
+    }
+    return { ok: true, id: targetId, mode: 'inserted', status: normalizedStatus };
+  } catch (err) {
+    return { ok: false, id: targetId, error: err?.message || String(err) };
+  }
+}
+
+/**
  * Anti-ban & server-protection guard: checks 24h publish cap, minimum cooldown
  * between live posts, and last-published brand spacing before allowing any upload.
  */
@@ -521,7 +668,12 @@ export function selectTopLibraryCandidates({
     if (blacklisted.has(brandId)) continue;
 
     const dedupeKey = makeDedupeKey(brandName, title);
-    if (publishedIds.has(item.id) || publishedKeys.has(dedupeKey)) {
+    if (
+      publishedIds.has(item.id) ||
+      publishedKeys.has(dedupeKey) ||
+      item?.details?.publishCategory === 'posted' ||
+      Boolean(item?.details?.postedRunId)
+    ) {
       continue;
     }
 
@@ -1512,6 +1664,30 @@ async function main() {
       const syncedOk = await savePublishLedgerSynced(ledger);
       if (!syncedOk) {
         console.error('[LibraryPublisher] ERROR: Failed to persist publish ledger to Supabase Storage — subsequent CI runs may repeat posts until SUPABASE_SECRET_KEY is configured!');
+      }
+      if (publishResult.overallStatus === 'published' || publishResult.overallStatus === 'partial') {
+        const dbSync = await markLibraryItemPublishedInSupabase({
+          libraryId: candidate.libraryId,
+          runId,
+          status: publishResult.overallStatus,
+          platforms: publishResult.platformsAttempted || targetPlatforms,
+          liveUrls: extractLiveUrlsFromResults(publishResult?.results),
+          publishedAt: new Date().toISOString(),
+          visualArchetype: direction.archetypeId,
+          postFormat: direction.postFormat,
+          qaScore: qaReport.score,
+          coverHeadline: creative.coverHeadline,
+          brandName: brandMeta.name,
+          title: candidate.title,
+          content: copy.caption || candidate.bodyText || creative.coverHeadline,
+          contentOrigin: candidate.contentOrigin || 'library_archive',
+          env: effectiveEnv,
+        });
+        if (!dbSync.ok && !dbSync.skipped) {
+          console.warn(`[LibraryPublisher] Supabase autopilot_content write-back warning: ${dbSync.error}`);
+        } else if (dbSync.ok) {
+          console.log(`[LibraryPublisher] Marked ${dbSync.id} as '${dbSync.status}' in Supabase autopilot_content (${dbSync.mode}).`);
+        }
       }
       const igFailed = (publishResult?.results || []).filter((r) => r.platforms?.includes('instagram') && !r.success);
       if (igFailed.length > 0) {

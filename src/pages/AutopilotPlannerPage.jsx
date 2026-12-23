@@ -13,6 +13,7 @@ import {
   Flame,
   Globe,
   Layers,
+  Library,
   Loader2,
   Lock,
   Palette,
@@ -21,6 +22,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  UserCheck,
 } from 'lucide-react';
 import Header from '../components/ui/Header';
 import AutopilotCalendarView from '../components/autopilot/AutopilotCalendarView';
@@ -32,6 +34,8 @@ import AutopilotAccountsRouting from '../components/autopilot/AutopilotAccountsR
 import AutopilotScheduleSettings from '../components/autopilot/AutopilotScheduleSettings';
 import AutopilotResultsLab from '../components/autopilot/AutopilotResultsLab';
 import AutopilotTranslatorStudio from '../components/autopilot/AutopilotTranslatorStudio';
+import AutopilotContentLibrary from '../components/autopilot/AutopilotContentLibrary';
+import AutopilotProfileManager from '../components/autopilot/AutopilotProfileManager';
 import {
   buildClientHorizonSchedule,
   loadPlannerState,
@@ -129,7 +133,7 @@ export default function AutopilotPlannerPage() {
   const initialTab = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState(() =>
-    ['planner', 'calendar', 'results', 'rules', 'brands', 'accounts', 'settings', 'translator', 'notifications'].includes(initialTab)
+    ['planner', 'library', 'calendar', 'results', 'rules', 'brands', 'profiles', 'accounts', 'settings', 'translator', 'notifications'].includes(initialTab)
       ? initialTab
       : 'planner'
   );
@@ -413,10 +417,12 @@ export default function AutopilotPlannerPage() {
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-2">
           {[
             { id: 'planner', label: 'Planner & Focus', icon: Flame },
+            { id: 'library', label: 'Content Library', icon: Library },
             { id: 'calendar', label: 'Historical Calendar', icon: Calendar },
-            { id: 'results', label: 'Posts, Evals & Approvals', icon: BarChart3 },
+            { id: 'results', label: 'Analytics, Evals & Approvals', icon: BarChart3 },
             { id: 'rules', label: 'Rules & Conditions', icon: ShieldCheck },
             { id: 'brands', label: 'Theme, Logos & Brand Data', icon: Palette },
+            { id: 'profiles', label: 'Social Profiles', icon: UserCheck },
             { id: 'accounts', label: 'Accounts & Routing', icon: Share2 },
             { id: 'settings', label: 'Schedule & Settings', icon: SlidersHorizontal },
             { id: 'translator', label: 'Translate & Dub (24 Langs)', icon: Globe },
@@ -707,6 +713,18 @@ export default function AutopilotPlannerPage() {
               </section>
             )}
               </>
+            )}
+
+            {activeTab === 'library' && (
+              <AutopilotContentLibrary isAdmin={isAdmin} />
+            )}
+
+            {activeTab === 'profiles' && (
+              <AutopilotProfileManager
+                brandProfiles={rulesConfig.brandProfiles || {}}
+                isAdmin={isAdmin}
+                onCreateMyBrand={openCreateMyBrand}
+              />
             )}
 
             {activeTab === 'calendar' && (

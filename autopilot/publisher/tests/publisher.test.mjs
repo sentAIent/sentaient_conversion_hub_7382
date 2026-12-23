@@ -3166,3 +3166,147 @@ test('connected 15-app media registry & smart selector cover all apps without re
   const demoVideoPath = getBrandDemoVideoPath('autopilot');
   assert.ok(demoVideoPath && demoVideoPath.endsWith('.mp4') && fs.existsSync(demoVideoPath), 'Expected existing demo.mp4 for AutoPilot');
 });
+
+test('brand profile manager enforces exact char limits, official API syncs, and read-only copy kits', async () => {
+  const {
+    SOCIAL_PROFILE_CAPABILITIES,
+    buildBrandProfileKit,
+    syncTelegramProfile,
+    syncFacebookPagePicture,
+    syncBlueskyProfile,
+  } = await import('../src/profile-manager.mjs');
+
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.telegram.apiMode, 'direct_api');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.bluesky.apiMode, 'direct_api');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.facebook.canEditAvatar, true);
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.facebook.canEditBio, false);
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.instagram.apiMode, 'copy_kit');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.tiktok.bioMaxChars, 80);
+
+  const kit = buildBrandProfileKit({
+    id: 'sphinx',
+    name: 'Sphinx',
+    category: 'Real Estate & Geospatial Intelligence',
+    webUrl: 'https://sentaient.com/sphinx',
+    approvedFacts: ['Instant parcel intel, severe weather radar, and site risk analysis built for real-world operators across every US county.'],
+    assets: { logoAsset: 'public/sphinx_logo_final.png' },
+  }, { handles: ['@sphinx_defense'] });
+
+  assert.ok(kit.bios.instagram.length <= 150);
+  assert.ok(kit.bios.tiktok.length <= 80);
+  assert.ok(kit.bios.x.length <= 160);
+  assert.ok(kit.bios.telegram.length <= 255);
+  assert.equal(kit.logoPath, '/sphinx_logo_final.png');
+
+  const tgCalls = [];
+  const fakeFetch = async (url, opts) => {
+    tgCalls.push({ url, method: opts?.method || 'GET' });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, accessJwt: 'jwt', did: 'did:plc:123', blob: { ref: 'b' }, value: {} }),
+    };
+  };
+
+  const tgRes = await syncTelegramProfile({ chatId: '@test', title: 'Sphinx', bio: 'Hello', botToken: 'tok123', fetchImpl: fakeFetch });
+  assert.equal(tgRes.ok, true);
+  assert.ok(tgCalls.some((c) => c.url.includes('setChatDescription')));
+  assert.ok(tgCalls.some((c) => c.url.includes('setChatTitle')));
+
+  const fbRes = await syncFacebookPagePicture({ pageId: '123', pageAccessToken: 'tok', logoUrl: 'https://sentaient.com/sphinx_logo_final.png', fetchImpl: fakeFetch });
+  assert.equal(fbRes.ok, true);
+  assert.deepEqual(fbRes.updatedFields, ['avatar']);
+
+  const bsRes = await syncBlueskyProfile({ handle: 'sentaient.bsky.social', appPassword: 'pw', displayName: 'Sphinx', bio: 'Bio', fetchImpl: fakeFetch });
+  assert.equal(bsRes.ok, true);
+  assert.deepEqual(bsRes.updatedFields, ['title', 'bio']);
+});
+
+test('markLibraryItemPublishedInSupabase, direct Meta metrics, and enriched calibrateProjections work cleanly', async () => {
+  const { markLibraryItemPublishedInSupabase } = await import('../src/library-publisher.mjs');
+  const { fetchDirectMetaMetricsForEntry, calibrateProjections } = await import('../src/performance-eval.mjs');
+
+  const calls = [];
+  const fakeSbFetch = async (url, opts) => {
+    calls.push({ url, method: opts?.method || 'GET', body: opts?.body ? JSON.parse(opts.body) : null });
+    if (opts?.method === 'PATCH') return { ok: true, status: 204, text: async () => '' };
+    return { ok: true, status: 200, json: async () => [{ id: 'ap_123', status: 'ready_to_publish', details: { scores: { overall: 94 } } }] };
+  };
+  const wb = await markLibraryItemPublishedInSupabase({
+    libraryId: 'ap_123',
+    runId: 'lib_sphinx_1',
+    status: 'published',
+    platforms: ['instagram', 'facebook'],
+    liveUrls: [{ platform: 'facebook', url: 'https://fb.com/1', postId: '111_222' }],
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_test' },
+    fetchImpl: fakeSbFetch,
+  });
+  assert.equal(wb.ok, true);
+  assert.equal(wb.mode, 'updated');
+  const patchCall = calls.find((c) => c.method === 'PATCH');
+  assert.equal(patchCall.body.status, 'published');
+  assert.equal(patchCall.body.details.publishCategory, 'posted');
+  assert.equal(patchCall.body.details.postedRunId, 'lib_sphinx_1');
+
+  const freshCalls = [];
+  const fakeFreshFetch = async (url, opts) => {
+    freshCalls.push({ url, method: opts?.method || 'GET', body: opts?.body ? JSON.parse(opts.body) : null });
+    if (url.includes('order=content_number.desc')) {
+      return { ok: true, status: 200, json: async () => [{ content_number: 1126 }] };
+    }
+    if (opts?.method === 'POST') return { ok: true, status: 201, text: async () => '' };
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  const wbFresh = await markLibraryItemPublishedInSupabase({
+    libraryId: 'fresh_test_1',
+    runId: 'lib_elevate_fresh_1',
+    brandName: 'Elevate',
+    title: 'Fresh Elevate Post',
+    status: 'published',
+    platforms: ['instagram'],
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_test' },
+    fetchImpl: fakeFreshFetch,
+  });
+  assert.equal(wbFresh.ok, true);
+  assert.equal(wbFresh.mode, 'inserted');
+  const postCall = freshCalls.find((c) => c.method === 'POST');
+  assert.equal(postCall.body.content_number, 1127);
+  assert.equal(postCall.body.details.publishCategory, 'posted');
+
+  const fakeMetaFetch = async (url) => {
+    if (url.includes('180000001?fields=')) return { ok: true, json: async () => ({ like_count: 12, comments_count: 3 }) };
+    if (url.includes('180000001/insights')) return { ok: true, json: async () => ({ data: [{ name: 'views', values: [{ value: 400 }] }, { name: 'reach', values: [{ value: 320 }] }, { name: 'saved', values: [{ value: 5 }] }] }) };
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+  const metrics = await fetchDirectMetaMetricsForEntry(
+    { liveUrls: [{ platform: 'instagram', postId: '180000001' }] },
+    { META_PAGE_ACCESS_TOKEN: 'meta_tok' },
+    fakeMetaFetch
+  );
+  assert.equal(metrics.views, 400);
+  assert.equal(metrics.reach, 320);
+  assert.equal(metrics.likes, 12);
+  assert.equal(metrics.engagements, 20);
+
+  const cal = calibrateProjections({
+    publishedEntries: [
+      {
+        runId: 'r1',
+        brandId: 'sphinx',
+        brandName: 'Sphinx',
+        title: 'Test Post',
+        visualArchetype: 'cinematic_action_poster',
+        libraryScore: 95,
+        qaScore: 94,
+        platforms: ['instagram'],
+        liveUrls: [{ platform: 'instagram', postId: '180000001' }],
+        actualMetrics: metrics,
+      },
+    ],
+  });
+  assert.equal(cal.totals.views, 400);
+  assert.equal(cal.totals.engagements, 20);
+  assert.equal(cal.brandLeaderboard[0].brandId, 'sphinx');
+  assert.equal(cal.archetypePerformance[0].archetype, 'cinematic_action_poster');
+  assert.equal(cal.topPerformingPosts[0].views, 400);
+});

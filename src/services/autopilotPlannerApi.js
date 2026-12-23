@@ -518,3 +518,110 @@ export function evaluateRulesClient({ rules = [], brandProfile = null, context =
 
   return { fullContext, matchedRules, promptDirectives, violations, autoFixes, sanitizedText, requiresApproval };
 }
+
+const PROFILE_KITS_STORAGE_KEY = 'sentaient_autopilot_profile_kits_v1';
+
+export async function loadBrandProfileKitsClient() {
+  const localKits = readJsonStorage(PROFILE_KITS_STORAGE_KEY, {});
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'get_brand_profile_kits' }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.ok) {
+        return {
+          ok: true,
+          kits: { ...localKits, ...(data.kits || {}) },
+          apiReadiness: data.apiReadiness || {},
+        };
+      }
+    }
+  } catch {
+    // Fallback to local
+  }
+  return { ok: true, kits: localKits, apiReadiness: {} };
+}
+
+export async function saveBrandProfileKitClient(brandId, kit) {
+  const existing = readJsonStorage(PROFILE_KITS_STORAGE_KEY, {});
+  writeJsonStorage(PROFILE_KITS_STORAGE_KEY, { ...existing, [brandId]: kit });
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'save_brand_profile_kit', brandId, kit }),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(res.ok && data?.ok), persisted: Boolean(data?.persisted), kit: data?.kit || kit, data };
+  } catch {
+    return { ok: true, persisted: false, kit };
+  }
+}
+
+export async function syncSocialProfileClient({ brandId, platforms, kit }) {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'sync_social_profile', brandId, platforms, kit }),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(res.ok && data?.ok), results: data?.results || [], error: data?.error || null };
+  } catch (err) {
+    return { ok: false, results: [], error: err.message };
+  }
+}
+
+export async function loadContentLibraryClient(filters = {}) {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'list_content_library', ...filters }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.ok && data?.ok) {
+      return { ok: true, items: data.items || [], totalFiltered: data.totalFiltered || 0, summary: data.summary || {} };
+    }
+    return { ok: false, items: [], totalFiltered: 0, summary: {}, error: data?.error || `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, items: [], totalFiltered: 0, summary: {}, error: err.message };
+  }
+}
+
+export async function updateContentItemMetaClient({ id, status, category, tags }) {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'update_content_item_meta', id, status, category, tags }),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(res.ok && data?.ok), data };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+export async function syncLiveAnalyticsClient() {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'run_analytics_sync' }),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(res.ok && data?.ok), data };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}

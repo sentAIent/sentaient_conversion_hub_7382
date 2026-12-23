@@ -267,7 +267,7 @@ exports.handler = async (event) => {
     (String(preAuth.email || '').toLowerCase() === 'review-demo@sentaient.com' ||
       preAuth.user?.app_metadata?.ai_processing_disabled === true ||
       preAuth.user?.app_metadata?.preview_only === true);
-  const READ_ONLY_ACTIONS = new Set(['get_schedule_config']);
+  const READ_ONLY_ACTIONS = new Set(['get_schedule_config', 'get_brand_profile_kits', 'list_content_library']);
   if ((isPreviewHeader || isDemoUser) && !READ_ONLY_ACTIONS.has(action)) {
     return {
       statusCode: 200,
@@ -296,6 +296,10 @@ exports.handler = async (event) => {
     'save_brand_accounts',
     'save_schedule_config',
     'trigger_publish_now',
+    'save_brand_profile_kit',
+    'sync_social_profile',
+    'update_content_item_meta',
+    'run_analytics_sync',
   ]);
   if (ADMIN_ONLY_ACTIONS.has(action) && !preAuth.isAdmin) {
     return {
@@ -1263,6 +1267,488 @@ exports.handler = async (event) => {
         }),
       };
     }
+  }
+
+  if (action === 'get_brand_profile_kits') {
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    let kits = {};
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      try {
+        const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (res.ok) {
+          const parsedKits = await res.json().catch(() => null);
+          if (parsedKits && typeof parsedKits === 'object') kits = parsedKits.kits || parsedKits;
+        }
+      } catch {
+        // Optional remote storage
+      }
+    }
+    const apiReadiness = {
+      telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+      bluesky: Boolean(process.env.BLUESKY_HANDLE && process.env.BLUESKY_APP_PASSWORD),
+      facebook: Boolean(process.env.FACEBOOK_PAGE_ID && process.env.META_PAGE_ACCESS_TOKEN),
+      youtube: Boolean(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET && process.env.YOUTUBE_REFRESH_TOKEN),
+      instagram: false,
+      linkedin: false,
+      x: false,
+      tiktok: false,
+    };
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: true, kits, apiReadiness }),
+    };
+  }
+
+  if (action === 'save_brand_profile_kit') {
+    const brandId = String(body.brandId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const kit = body.kit && typeof body.kit === 'object' ? body.kit : null;
+    if (!brandId || !kit) {
+      return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'brandId and kit are required.' }) };
+    }
+    const maxLengths = { telegram: 255, bluesky: 256, facebook: 101, youtube: 1000, instagram: 150, linkedin: 220, x: 160, tiktok: 80 };
+    const cleanBios = {};
+    for (const [plat, max] of Object.entries(maxLengths)) {
+      if (kit.bios && typeof kit.bios[plat] === 'string') {
+        cleanBios[plat] = kit.bios[plat].slice(0, max);
+      }
+    }
+    const normalizedKit = {
+      brandId,
+      displayName: sanitizePromptInput(String(kit.displayName || brandId), 80),
+      category: sanitizePromptInput(String(kit.category || ''), 80),
+      webUrl: /^https?:\/\//i.test(String(kit.webUrl || '')) ? String(kit.webUrl).trim().slice(0, 240) : 'https://sentaient.com',
+      logoPath: sanitizePromptInput(String(kit.logoPath || '/sentaient_logo_final.png'), 240),
+      bios: cleanBios,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    let persisted = false;
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      let allKits = {};
+      try {
+        const gRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, { headers });
+        if (gRes.ok) {
+          const gJson = await gRes.json().catch(() => null);
+          if (gJson && typeof gJson === 'object') allKits = gJson.kits || gJson;
+        }
+      } catch {}
+      allKits[brandId] = normalizedKit;
+      const putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify({ updatedAt: new Date().toISOString(), kits: allKits }, null, 2),
+      }).catch(() => null);
+      persisted = Boolean(putRes && putRes.ok);
+    }
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted, kit: normalizedKit }) };
+  }
+
+  if (action === 'sync_social_profile') {
+    const kit = body.kit && typeof body.kit === 'object' ? body.kit : {};
+    const requested = Array.isArray(body.platforms) ? body.platforms : ['telegram', 'facebook', 'bluesky', 'youtube'];
+    const logoPublicUrl = kit.logoPath
+      ? (String(kit.logoPath).startsWith('http') ? kit.logoPath : `https://sentaient.com/${String(kit.logoPath).replace(/^\/+/, '')}`)
+      : 'https://sentaient.com/sentaient_logo_final.png';
+    const results = [];
+
+    for (const rawPlat of requested) {
+      const plat = String(rawPlat || '').toLowerCase();
+      if (plat === 'telegram') {
+        if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) {
+          results.push({ ok: false, platform: 'telegram', status: 'not_configured', updatedFields: [], detail: 'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing.' });
+          continue;
+        }
+        const base = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
+        const updatedFields = [];
+        const errors = [];
+        if (kit.bios?.telegram) {
+          const r = await fetch(`${base}/setChatDescription`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, description: String(kit.bios.telegram).slice(0, 255) }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.ok !== false) updatedFields.push('bio'); else errors.push(j.description || `HTTP ${r.status}`);
+        }
+        if (kit.displayName) {
+          const r = await fetch(`${base}/setChatTitle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, title: String(kit.displayName).slice(0, 128) }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.ok !== false) updatedFields.push('title'); else errors.push(j.description || `HTTP ${r.status}`);
+        }
+        results.push({
+          ok: updatedFields.length > 0 && errors.length === 0,
+          platform: 'telegram',
+          status: updatedFields.length > 0 ? (errors.length === 0 ? 'synced' : 'partial') : 'error',
+          updatedFields,
+          detail: errors.length ? errors.join('; ') : `Updated ${updatedFields.join(', ')}.`,
+        });
+      } else if (plat === 'facebook') {
+        if (!process.env.FACEBOOK_PAGE_ID || !process.env.META_PAGE_ACCESS_TOKEN) {
+          results.push({ ok: false, platform: 'facebook', status: 'not_configured', updatedFields: [], detail: 'FACEBOOK_PAGE_ID or META_PAGE_ACCESS_TOKEN missing.' });
+          continue;
+        }
+        const params = new URLSearchParams({ picture: logoPublicUrl, access_token: process.env.META_PAGE_ACCESS_TOKEN });
+        const r = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(process.env.FACEBOOK_PAGE_ID)}/picture?${params.toString()}`, { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        results.push({
+          ok: r.ok && !j.error,
+          platform: 'facebook',
+          status: r.ok && !j.error ? 'synced' : 'error',
+          updatedFields: r.ok && !j.error ? ['avatar'] : [],
+          detail: r.ok && !j.error ? 'Updated Facebook Page picture via Graph API.' : (j?.error?.message || `HTTP ${r.status}`),
+        });
+      } else if (plat === 'bluesky') {
+        if (!process.env.BLUESKY_HANDLE || !process.env.BLUESKY_APP_PASSWORD) {
+          results.push({ ok: false, platform: 'bluesky', status: 'not_configured', updatedFields: [], detail: 'BLUESKY_HANDLE or BLUESKY_APP_PASSWORD missing.' });
+          continue;
+        }
+        const sRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: process.env.BLUESKY_HANDLE, password: process.env.BLUESKY_APP_PASSWORD }),
+        });
+        const sess = await sRes.json().catch(() => ({}));
+        if (!sRes.ok || !sess.accessJwt) {
+          results.push({ ok: false, platform: 'bluesky', status: 'error', updatedFields: [], detail: sess.message || `HTTP ${sRes.status}` });
+          continue;
+        }
+        const gRes = await fetch(`https://bsky.social/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(sess.did)}&collection=app.bsky.actor.profile&rkey=self`, {
+          headers: { Authorization: `Bearer ${sess.accessJwt}` },
+        });
+        const existing = gRes.ok ? ((await gRes.json().catch(() => ({})))?.value || {}) : {};
+        const nextRec = {
+          $type: 'app.bsky.actor.profile',
+          ...existing,
+          ...(kit.displayName ? { displayName: String(kit.displayName).slice(0, 64) } : {}),
+          ...(kit.bios?.bluesky ? { description: String(kit.bios.bluesky).slice(0, 256) } : {}),
+        };
+        const pRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.putRecord', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sess.accessJwt}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo: sess.did, collection: 'app.bsky.actor.profile', rkey: 'self', record: nextRec }),
+        });
+        const pJson = await pRes.json().catch(() => ({}));
+        results.push({
+          ok: pRes.ok && !pJson.error,
+          platform: 'bluesky',
+          status: pRes.ok && !pJson.error ? 'synced' : 'error',
+          updatedFields: pRes.ok && !pJson.error ? ['title', 'bio'] : [],
+          detail: pRes.ok && !pJson.error ? `Updated profile on @${process.env.BLUESKY_HANDLE}.` : (pJson.message || `HTTP ${pRes.status}`),
+        });
+      } else if (plat === 'youtube') {
+        if (!process.env.YOUTUBE_CLIENT_ID || !process.env.YOUTUBE_CLIENT_SECRET || !process.env.YOUTUBE_REFRESH_TOKEN) {
+          results.push({ ok: false, platform: 'youtube', status: 'not_configured', updatedFields: [], detail: 'YouTube OAuth credentials missing.' });
+          continue;
+        }
+        const tRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: process.env.YOUTUBE_CLIENT_ID,
+            client_secret: process.env.YOUTUBE_CLIENT_SECRET,
+            refresh_token: process.env.YOUTUBE_REFRESH_TOKEN,
+            grant_type: 'refresh_token',
+          }),
+        });
+        const tok = await tRes.json().catch(() => ({}));
+        if (!tRes.ok || !tok.access_token) {
+          results.push({ ok: false, platform: 'youtube', status: 'error', updatedFields: [], detail: tok.error_description || `Token HTTP ${tRes.status}` });
+          continue;
+        }
+        const cRes = await fetch('https://www.googleapis.com/youtube/v3/channels?part=id,brandingSettings&mine=true', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        const ch = (await cRes.json().catch(() => ({})))?.items?.[0];
+        if (!ch?.id) {
+          results.push({ ok: false, platform: 'youtube', status: 'error', updatedFields: [], detail: 'Unable to resolve YouTube channel ID.' });
+          continue;
+        }
+        const uRes = await fetch('https://www.googleapis.com/youtube/v3/channels?part=brandingSettings', {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: ch.id, brandingSettings: { channel: { ...(ch.brandingSettings?.channel || {}), description: String(kit.bios?.youtube || '').slice(0, 1000) } } }),
+        });
+        const uJson = await uRes.json().catch(() => ({}));
+        results.push({
+          ok: uRes.ok && !uJson.error,
+          platform: 'youtube',
+          status: uRes.ok && !uJson.error ? 'synced' : 'error',
+          updatedFields: uRes.ok && !uJson.error ? ['bio'] : [],
+          detail: uRes.ok && !uJson.error ? 'Updated YouTube channel description.' : (uJson?.error?.message || `HTTP ${uRes.status}`),
+        });
+      } else {
+        results.push({
+          ok: false,
+          platform: plat,
+          status: 'manual_copy_kit',
+          updatedFields: [],
+          detail: `${plat} official API is read-only for bio/avatar — use the 1-click Copy Kit.`,
+        });
+      }
+    }
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, results }) };
+  }
+
+  if (action === 'list_content_library') {
+    if (!cfg.enabled) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, items: [], summary: { total: 0, posted: 0, queuedS: 0, queuedA: 0, holdLowest: 0, archived: 0, byBrand: {} } }) };
+    }
+    const statusFilter = String(body.status || 'all').toLowerCase();
+    const tierFilter = String(body.tier || 'all').toLowerCase();
+    const brandFilter = String(body.brand || 'all').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const search = String(body.search || '').trim().toLowerCase();
+    const sortBy = String(body.sortBy || 'score_desc').toLowerCase();
+
+    let rows = [];
+    for (let from = 0; from < 2000; from += 1000) {
+      const r = await sbFetch(
+        cfg,
+        `autopilot_content?select=id,timestamp,type,title,brand_name,app_name,platform,status,overall_score,score_grade,category,views,impressions,engagement_rate,shares,variance_percent,calibration_status,learning_takeaway,website_url,details,created_at&order=overall_score.desc,id.asc&limit=1000&offset=${from}`
+      );
+      if (!Array.isArray(r.data) || r.data.length === 0) break;
+      rows.push(...r.data);
+      if (r.data.length < 1000) break;
+    }
+
+    // Load ledger from Supabase Storage to merge any posted items not yet written back
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const ledgerById = new Map();
+    const ledgerByKey = new Map();
+    const normBrand = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normTitle = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      try {
+        const lRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (lRes.ok) {
+          const lJson = await lRes.json().catch(() => ({}));
+          for (const e of lJson.entries || []) {
+            if (!e || e.dryRun || (e.status !== 'published' && e.status !== 'partial')) continue;
+            if (e.libraryId) ledgerById.set(e.libraryId, e);
+            if (e.brandName && e.title) ledgerByKey.set(`${normBrand(e.brandName)}::${normTitle(e.title)}`, e);
+          }
+        }
+      } catch {}
+    }
+
+    const summary = { total: 0, posted: 0, queuedS: 0, queuedA: 0, holdLowest: 0, archived: 0, byBrand: {} };
+    const enriched = rows.map((row) => {
+      const bName = row.brand_name || row.app_name || 'SentAIent';
+      const bKey = normBrand(bName);
+      const tKey = `${bKey}::${normTitle(row.title)}`;
+      const ledgerHit = ledgerById.get(row.id) || ledgerByKey.get(tKey) || null;
+      const details = row.details && typeof row.details === 'object' ? row.details : {};
+      const rawStatus = String(row.status || '').toLowerCase();
+      const score = Number(row.overall_score || 0);
+      const isPosted =
+        rawStatus === 'published' ||
+        rawStatus === 'partial' ||
+        details.publishCategory === 'posted' ||
+        Boolean(details.postedRunId) ||
+        Boolean(ledgerHit);
+      const isArchived = rawStatus === 'archived';
+      const publishStatus = isArchived
+        ? 'archived'
+        : isPosted
+        ? 'posted'
+        : score >= 80
+        ? 'queued'
+        : score >= 70
+        ? 'hold_lowest_tier'
+        : 'low_priority';
+      const ratingTier = score >= 90 ? '90-100' : score >= 80 ? '80-89' : score >= 70 ? '70-79' : '<70';
+
+      summary.total += 1;
+      if (!summary.byBrand[bKey]) summary.byBrand[bKey] = { brandId: bKey, brandName: bName, total: 0, posted: 0, queued: 0 };
+      summary.byBrand[bKey].total += 1;
+      if (isPosted) {
+        summary.posted += 1;
+        summary.byBrand[bKey].posted += 1;
+      } else if (isArchived) {
+        summary.archived += 1;
+      } else if (score >= 90) {
+        summary.queuedS += 1;
+        summary.byBrand[bKey].queued += 1;
+      } else if (score >= 80) {
+        summary.queuedA += 1;
+        summary.byBrand[bKey].queued += 1;
+      } else if (score >= 70) {
+        summary.holdLowest += 1;
+      }
+
+      return {
+        id: row.id,
+        title: row.title,
+        brandId: bKey,
+        brandName: bName,
+        type: row.type || 'social',
+        category: row.category || '',
+        platform: row.platform || '',
+        score,
+        grade: row.score_grade || (score >= 90 ? 'S' : score >= 80 ? 'A' : score >= 70 ? 'B' : 'C'),
+        ratingTier,
+        publishStatus,
+        rawStatus: row.status,
+        publishedAt: details.publishedAt || ledgerHit?.publishedAt || null,
+        postedPlatforms: details.postedPlatforms || ledgerHit?.platforms || [],
+        liveUrls: details.liveUrls || ledgerHit?.liveUrls || [],
+        visualArchetype: details.visualArchetype || ledgerHit?.visualArchetype || null,
+        tags: Array.isArray(details.tags) ? details.tags : [],
+        views: Number(row.views || ledgerHit?.actualMetrics?.views || 0),
+        impressions: Number(row.impressions || ledgerHit?.actualMetrics?.impressions || 0),
+        engagementRate: Number(row.engagement_rate || ledgerHit?.actualMetrics?.engagementRate || 0),
+        shares: Number(row.shares || ledgerHit?.actualMetrics?.shares || 0),
+        variancePercent: row.variance_percent ?? null,
+        timestamp: row.timestamp || row.created_at || null,
+      };
+    });
+
+    const filtered = enriched.filter((it) => {
+      if (statusFilter === 'posted' && it.publishStatus !== 'posted') return false;
+      if (statusFilter === 'queued' && it.publishStatus !== 'queued' && it.publishStatus !== 'hold_lowest_tier') return false;
+      if (statusFilter === 'archived' && it.publishStatus !== 'archived') return false;
+      if (tierFilter !== 'all' && it.ratingTier !== tierFilter) return false;
+      if (brandFilter && brandFilter !== 'all' && it.brandId !== brandFilter) return false;
+      if (search && !`${it.title} ${it.brandName} ${it.category} ${(it.tags || []).join(' ')}`.toLowerCase().includes(search)) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'recent_posted') return String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''));
+      if (sortBy === 'views_desc') return b.views - a.views || b.score - a.score;
+      if (sortBy === 'newest') return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+      return b.score - a.score;
+    });
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        totalFiltered: filtered.length,
+        items: filtered.slice(0, 200),
+        summary,
+      }),
+    };
+  }
+
+  if (action === 'update_content_item_meta') {
+    const id = String(body.id || '').trim();
+    if (!id) return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'id is required.' }) };
+    const existingRes = await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(id)}&select=id,status,category,details&limit=1`);
+    const existing = Array.isArray(existingRes.data) ? existingRes.data[0] : null;
+    if (!existing) return { statusCode: 404, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Content item not found.' }) };
+
+    const validStatuses = new Set(['ready_to_publish', 'published', 'partial', 'archived']);
+    const nextStatus = body.status && validStatuses.has(String(body.status)) ? String(body.status) : existing.status;
+    const nextCategory = typeof body.category === 'string' ? sanitizePromptInput(body.category, 60) : existing.category;
+    const nextDetails = { ...(existing.details && typeof existing.details === 'object' ? existing.details : {}) };
+    if (Array.isArray(body.tags)) {
+      nextDetails.tags = body.tags.map((t) => sanitizePromptInput(String(t || ''), 32)).filter(Boolean).slice(0, 10);
+    }
+    if (nextStatus === 'published') {
+      nextDetails.publishCategory = 'posted';
+      if (!nextDetails.publishedAt) nextDetails.publishedAt = new Date().toISOString();
+    } else if (nextStatus === 'ready_to_publish') {
+      nextDetails.publishCategory = 'queued';
+      delete nextDetails.postedRunId;
+    } else if (nextStatus === 'archived') {
+      nextDetails.publishCategory = 'archived';
+    }
+
+    const patchRes = await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: nextStatus, category: nextCategory, details: nextDetails }),
+    });
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: patchRes.ok, id, status: nextStatus, category: nextCategory, tags: nextDetails.tags || [] }) };
+  }
+
+  if (action === 'run_analytics_sync') {
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const token = (process.env.META_PAGE_ACCESS_TOKEN || '').trim();
+    if (!sbUrl || !sbKey) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Supabase service credentials not configured.' }) };
+    }
+    const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+    const lRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, { headers }).catch(() => null);
+    const ledger = lRes && lRes.ok ? await lRes.json().catch(() => ({ entries: [] })) : { entries: [] };
+    const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+    let syncedCount = 0;
+
+    if (token) {
+      for (const e of entries.slice(-20)) {
+        const metaLinks = (e.liveUrls || []).filter((l) => l?.postId && (l.platform === 'instagram' || l.platform === 'facebook') && !/^ci\d+_|^demo_|^dry_/i.test(String(l.postId)));
+        let views = 0; let impressions = 0; let reach = 0; let likes = 0; let comments = 0; let shares = 0; let saves = 0; let hits = 0;
+        for (const l of metaLinks) {
+          if (l.platform === 'instagram') {
+            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=like_count,comments_count&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (f && f.ok) { const d = await f.json().catch(() => ({})); likes += Number(d.like_count || 0); comments += Number(d.comments_count || 0); hits += 1; }
+            const ins = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}/insights?metric=views,reach,saved,shares&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (ins && ins.ok) {
+              const idata = await ins.json().catch(() => ({}));
+              for (const m of idata.data || []) {
+                const v = Number(m?.values?.[0]?.value ?? m?.total_value?.value ?? 0);
+                if (m.name === 'views') { views += v; impressions += v; }
+                else if (m.name === 'reach') reach += v;
+                else if (m.name === 'saved') saves += v;
+                else if (m.name === 'shares') shares += v;
+              }
+              hits += 1;
+            }
+          } else if (l.platform === 'facebook') {
+            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (f && f.ok) {
+              const d = await f.json().catch(() => ({}));
+              likes += Number(d?.likes?.summary?.total_count || 0);
+              comments += Number(d?.comments?.summary?.total_count || 0);
+              shares += Number(d?.shares?.count || 0);
+              hits += 1;
+            }
+          }
+        }
+        if (hits > 0) {
+          const engagements = likes + comments + shares + saves;
+          const denom = Math.max(reach, impressions, views);
+          e.actualMetrics = {
+            views, impressions, reach, likes, comments, shares, saves, engagements,
+            engagementRate: denom > 0 ? Math.round((engagements / denom) * 10000) / 100 : 0,
+            syncedAt: new Date().toISOString(),
+          };
+          e.evaluatedAt = e.actualMetrics.syncedAt;
+          syncedCount += 1;
+          const targetId = e.libraryId && !String(e.libraryId).startsWith('fresh_') ? e.libraryId : e.runId;
+          if (targetId) {
+            await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(targetId)}`, {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: JSON.stringify({ views, impressions, shares, engagement_rate: e.actualMetrics.engagementRate, actual_views: views }),
+            });
+          }
+        }
+      }
+      await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify(ledger, null, 2),
+      }).catch(() => null);
+    }
+
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, syncedCount, metaConfigured: Boolean(token), entriesCount: entries.length }) };
   }
 
   return {

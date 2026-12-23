@@ -70,6 +70,10 @@ test('autopilot-planner.js returns 403 for unauthenticated SentAIent mutations a
     'save_brand_accounts',
     'save_schedule_config',
     'trigger_publish_now',
+    'save_brand_profile_kit',
+    'sync_social_profile',
+    'update_content_item_meta',
+    'run_analytics_sync',
   ];
   for (const action of lockedActions) {
     const res = await plannerFn.handler({
