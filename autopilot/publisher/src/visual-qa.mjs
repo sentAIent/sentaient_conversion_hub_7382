@@ -92,7 +92,9 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     !/[.!?]$/.test(sublineText) &&
     HANGING_TAIL_RE.test(sublineText);
 
-  const contrastStats = validFiles[0] ? await auditThumbnailContrast(validFiles[0]) : { murky: false, mean: 0, stdev: 0 };
+  const contrastResults = await Promise.all(validFiles.map((fp) => auditThumbnailContrast(fp)));
+  const murkyIdx = contrastResults.findIndex((c) => c.murky);
+  const contrastStats = murkyIdx >= 0 ? contrastResults[murkyIdx] : (contrastResults[0] || { murky: false, mean: 0, stdev: 0 });
 
   const copyBlob = [hookText, sublineText, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
   const checks = {
@@ -111,7 +113,7 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     blockingIssues.push('Subheadline appears cut off mid-sentence with a trailing hanging word.');
   }
   if (contrastStats.murky) {
-    blockingIssues.push(`Cover thumbnail is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
+    blockingIssues.push(`Slide ${murkyIdx >= 0 ? murkyIdx + 1 : 1} is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
   }
 
   for (const rule of FORBIDDEN_UI_PATTERNS) {
@@ -155,10 +157,12 @@ Evaluate:
 5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
 6. prominentBrandLockup: Brand logo AND app name are large, unmistakably legible even on a small phone grid thumbnail, accompanied by a plain-English descriptor of what the app does.
 7. clearFeaturesAndBenefits: Clear hook backed up by specific, readable features and user benefits visible right on the creative.
-8. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
+8. highColorContrast: Every headline, subtext, label, pill, and footer across ALL slides has crisp, effortlessly readable contrast against its background (never dark text on dark backgrounds).
+9. noBakedBackgroundText: Zero unrelated baked-in background text (such as "Future of Data", "Lorem ipsum", clipped UI screenshots, or garbled AI letters) bleeding behind slide typography.
+10. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
 
 Return ONLY valid JSON:
-{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"lightingAndPolish":true}}`,
+{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"highColorContrast":true,"noBakedBackgroundText":true,"lightingAndPolish":true}}`,
       },
     ];
 

@@ -49,33 +49,33 @@ const CURATED_FRESH_BANK = {
   mindwave: [
     {
       angle: 'product_spotlight',
-      title: 'Calibrate deep focus with synchronized binaural brainwave acoustics',
-      bodyText: 'MindWave blends precision binaural beats, 40Hz gamma focus entrainment, and soothing acoustic cymatics in one calm studio. Instead of fighting noisy playlists, tune your nervous system for deep work, calm recovery, or restorative sleep in minutes.',
+      title: 'Deep focus soundscapes tuned in minutes',
+      bodyText: 'MindWave blends precision binaural beats, 40Hz gamma focus audio, and soothing visual waves in one calm studio. Instead of fighting noisy playlists, quiet racing thoughts for deep work or calm recovery in minutes. Press play right in your browser with zero clutter or loud distractions.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Why random focus playlists break your attention span every afternoon',
-      bodyText: 'Lyric-heavy tracks and abrupt tempo shifts pull your brain out of calm concentration. MindWave uses steady acoustic frequency entrainment and alpha-to-gamma transitions designed specifically for stress relief and sustained deep focus.',
+      title: 'Why random playlists break your focus',
+      bodyText: 'Lyric-heavy tracks and abrupt tempo shifts pull your mind out of calm concentration. MindWave uses steady acoustic frequencies designed for stress relief and sustained deep focus. Swap noisy afternoon fatigue for smooth, balanced soundscapes tuned to your pace.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Build a ninety-minute acoustic focus ritual with alpha and gamma waves',
-      bodyText: 'Open with five minutes of calming alpha frequencies to quiet mental clutter and steady your nervous system. Shift into gentle 40Hz gamma binaural entrainment for deep analytical work, then close with theta recovery acoustics.',
+      title: 'A 90-minute focus ritual that sticks',
+      bodyText: 'Open with five minutes of calming alpha soundscapes to clear mental clutter fast. Shift into steady 40Hz gamma audio when it is time for deep creative or analytical work. Close the block with gentle wind-down tones so your mind actually resets.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How dual-ear binaural beats support calm and restorative sleep',
-      bodyText: 'When each ear receives a slightly different acoustic frequency, the brain tracks the smooth difference rhythm. MindWave pairs clean stereo binaural tones with minimalist visual cymatics to guide effortless calm, mindfulness, and deeper sleep cycles.',
+      title: 'How stereo focus beats quiet racing minds',
+      bodyText: 'When each ear hears a slightly different smooth frequency, your brain naturally settles into that calm rhythm. MindWave pairs clean stereo binaural audio with luminous visual waves for deeper calm and rest. Put on headphones, press play, and let the room fade out.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Cranking volume to drown noise versus tuning true acoustic calm',
-      bodyText: 'Loud ambient tracks elevate fatigue rather than calming anxiety. MindWave focuses on gentle, balanced brainwave frequencies tuned for nervous system regulation, peaceful meditation, and crisp focus without ear strain.',
+      title: 'Stop blasting noise to cover stress',
+      bodyText: 'Loud ambient tracks often add ear fatigue instead of helping you unwind. MindWave focuses on gentle, balanced frequencies made for peaceful focus and calmer evenings. Notice how much easier deep work feels without constant vocal distractions.',
     },
     {
       angle: 'future_shift',
-      title: 'Personalized acoustic wellness tools are replacing passive noise apps',
-      bodyText: 'Listeners are moving beyond static rain loops toward intentional audio-visual neuro-wellness sessions. MindWave brings adaptive binaural focus, calm breath pacing, and evening delta sleep entrainment directly into your daily routine.',
+      title: 'Intentional sound replaces random noise',
+      bodyText: 'Listeners are trading endless background playlists for calm, structured audio sessions. MindWave brings focus soundscapes, peaceful breathing pace, and evening sleep audio into one browser tab. Build a calmer daily rhythm without digging through cluttered apps.',
     },
   ],
   icebreaker: [

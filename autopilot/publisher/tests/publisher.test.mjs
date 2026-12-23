@@ -104,7 +104,12 @@ import {
 import {
   EDITORIAL_ARCHETYPES,
   POST_FORMATS,
+  BANNED_POLLUTED_HERO_ASSETS,
+  BRAND_EDITORIAL_PALETTES,
+  computeContrastRatio,
+  pickAccessibleTextColor,
   buildEditorialCoverHtml,
+  buildCarouselSlideHtml,
   loadBrandCreativeDna,
   selectVisualDirection,
 } from '../src/editorial-studio.mjs';
@@ -2852,5 +2857,75 @@ test('platform-rate-limits hard-clamps caps, enforces 24h/cooldown/same-brand ce
   } finally {
     globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('editorial-studio enforces WCAG contrast, blocks polluted legacy hero assets, and fixes MindWave dangling/duplicate slide copy', () => {
+  // 1. Every brand darkAccent achieves >= 7.0:1 contrast on #050A14, and pickAccessibleTextColor achieves >= 7.0:1
+  for (const [brandId, pal] of Object.entries(BRAND_EDITORIAL_PALETTES)) {
+    const darkRatio = computeContrastRatio(pal.darkAccent, '#050A14');
+    assert.ok(darkRatio >= 7.0, `${brandId} darkAccent ${pal.darkAccent} contrast on #050A14 is ${darkRatio} (< 7.0)`);
+    const ctaText = pickAccessibleTextColor(pal.darkAccent);
+    const ctaRatio = computeContrastRatio(pal.darkAccent, ctaText);
+    assert.ok(ctaRatio >= 7.0, `${brandId} CTA text ${ctaText} on ${pal.darkAccent} is ${ctaRatio} (< 7.0)`);
+  }
+
+  // 2. Polluted legacy assets are blocked even if injected via brandProfile/brandMeta
+  const pollutedProfile = {
+    assets: {
+      heroAsset: 'public/mirror_lake_hero.jpg',
+      approvedGallery: ['public/mirror_lake_hero.jpg', 'public/ocean_hero.jpg', 'public/hero_slide_mindwave.jpg'],
+    },
+  };
+  const mwCreative = buildDeterministicCreativePackage({
+    candidate: {
+      title: 'Calibrate deep focus with synchronized binaural brainwave acoustics',
+      bodyText: 'MindWave blends precision binaural beats and soothing visual waves in one calm studio. Quiet racing thoughts fast without noisy playlists.',
+    },
+    brandMeta: {
+      id: 'mindwave',
+      name: 'MindWave',
+      webUrl: 'https://sentaient.com/mindwave',
+      heroAsset: 'public/mirror_lake_hero.jpg',
+      tagline: 'Focus, calm & deep-sleep soundscapes in your browser.',
+    },
+    brandProfile: pollutedProfile,
+  });
+
+  // Dangling modifiers must never terminate the headline
+  const lastWord = mwCreative.coverHeadline.split(/\s+/).pop().toLowerCase().replace(/[^a-z]/g, '');
+  assert.ok(!['binaural', 'synchronized', 'acoustic'].includes(lastWord), `Headline ended on dangling modifier: "${mwCreative.coverHeadline}"`);
+
+  // Slide 2 body, Slide 4 body, and Slide 4 takeaway must not repeat verbatim
+  assert.notEqual(mwCreative.slides[0].body, mwCreative.slides[2].body, 'Slide 2 and Slide 4 bodies must differ');
+  assert.notEqual(mwCreative.slides[0].body, mwCreative.slides[2].takeaway, 'Slide 2 body and Slide 4 takeaway must differ');
+
+  // Rendered cover & carousel endcard must never reference any banned polluted asset
+  const coverHtml = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    creative: mwCreative,
+    brandMeta: { id: 'mindwave', name: 'MindWave', webUrl: 'https://sentaient.com/mindwave' },
+    brandProfile: pollutedProfile,
+  });
+  const endcardHtml = buildCarouselSlideHtml({
+    archetypeId: 'monolith_hardware_frame',
+    slideKind: 'endcard',
+    slideNumber: 5,
+    totalSlides: 5,
+    creative: mwCreative,
+    brandMeta: { id: 'mindwave', name: 'MindWave', webUrl: 'https://sentaient.com/mindwave', tagline: 'Focus, calm & deep-sleep soundscapes.' },
+    brandProfile: pollutedProfile,
+  });
+  for (const bannedFile of BANNED_POLLUTED_HERO_ASSETS) {
+    assert.ok(!coverHtml.includes(bannedFile), `Cover HTML leaked banned asset: ${bannedFile}`);
+    assert.ok(!endcardHtml.includes(bannedFile), `Endcard HTML leaked banned asset: ${bannedFile}`);
+  }
+  assert.ok(endcardHtml.includes('color:#F8FAFC'), 'Endcard subtext must render crisp #F8FAFC on dark backgrounds');
+  assert.ok(coverHtml.includes('mindwave_focus_keyart.jpg') || coverHtml.includes('mindwave_calm_sanctuary.jpg') || coverHtml.includes('mindwave_sleep_waves.jpg'));
+
+  // Brand Creative DNA config itself must contain zero banned assets
+  const dnaRaw = fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8');
+  for (const bannedFile of BANNED_POLLUTED_HERO_ASSETS) {
+    assert.ok(!dnaRaw.includes(bannedFile), `brand-creative-dna.json still references banned asset: ${bannedFile}`);
   }
 });

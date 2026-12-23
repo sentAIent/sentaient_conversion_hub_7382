@@ -291,9 +291,18 @@
         "miracle cure"
       ],
       "heroGallery": [
-        "public/hero_slide_mindwave.jpg",
-        "public/mirror_lake_hero.jpg"
+        "public/mindwave_focus_keyart.jpg",
+        "public/mindwave_calm_sanctuary.jpg",
+        "public/mindwave_sleep_waves.jpg"
       ],
+      "slideCopy": {
+        "shiftKicker": "THE NOISE PROBLEM",
+        "shiftHeadline": "Why random playlists break focus",
+        "contrastKicker": "NOISE VS CALM",
+        "contrastHeadline": "The MindWave difference",
+        "edgeKicker": "DEEP FLOW",
+        "edgeHeadline": "Calm focus in five minutes"
+      },
       "hudMetrics": [
         {
           "label": "FOCUS",
@@ -404,8 +413,7 @@
         "sign up free"
       ],
       "heroGallery": [
-        "public/fantasy_quant_stadium.jpg",
-        "public/fantasy_quant_scoreboard.jpg"
+        "public/fantasy_quant_stadium.jpg"
       ],
       "hudMetrics": [
         {
@@ -577,8 +585,7 @@
         "guaranteed"
       ],
       "heroGallery": [
-        "public/legal_eagle_courtroom_bg.jpg",
-        "public/hero_slide_legaleagle.jpg"
+        "public/legal_eagle_courtroom_bg.jpg"
       ],
       "hudMetrics": [
         {
@@ -690,8 +697,7 @@
         "guaranteed yield"
       ],
       "heroGallery": [
-        "public/ocean_hero.jpg",
-        "public/mirror_lake_hero.jpg"
+        "public/liquid_treasury_ocean.jpg"
       ],
       "hudMetrics": [
         {
@@ -858,7 +864,6 @@
         "guaranteed reach"
       ],
       "heroGallery": [
-        "public/hero_slide_autopilot.jpg",
         "public/autopilot_command_center.jpg"
       ],
       "hudMetrics": [
@@ -915,8 +920,7 @@
         "synergy"
       ],
       "heroGallery": [
-        "public/human_centered_apps_hero.jpg",
-        "public/hero_apps_montage.jpg"
+        "public/human_centered_apps_hero.jpg"
       ],
       "hudMetrics": [
         {

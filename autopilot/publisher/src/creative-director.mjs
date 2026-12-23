@@ -21,6 +21,10 @@ const HANGING_END_WORDS = new Set([
   'just', 'only', 'also', 'very', 'more', 'most', 'not', 'no', 'than',
   'finding', 'building', 'creating', 'making', 'getting', 'using',
   'lower', 'higher', 'better', 'faster', 'smarter', 'keep', 'turn', 'give', 'take',
+  'binaural', 'synchronized', 'acoustic', 'autonomous', 'quantitative', 'predictive',
+  'personalized', 'real-time', 'digital', 'modern', 'global', 'instant', 'adaptive',
+  'advanced', 'strategic', 'commercial', 'backcountry', 'orbital', 'alpine',
+  'deep', 'calm', 'smart', 'live', 'clean', 'fast', 'new', 'old', 'true', 'real',
 ]);
 
 const BRAND_HERO_STATS = {
@@ -327,9 +331,23 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
   const heroStat = BRAND_HERO_STATS[brandId] || { value: 'LIVE', label: 'BROWSER NATIVE' };
   const contrastPair = BRAND_CONTRASTS[brandId] || BRAND_CONTRASTS.sentaient;
 
-  const shiftSentence = sentences[1] || sentences[0] || brandMeta?.tagline;
-  const edgeSentence = sentences[2] || sentences[1] || sentences[0] || brandMeta?.tagline;
-  const takeawaySentence = sentences[sentences.length - 1] || brandMeta?.tagline;
+  const benefitsPool = Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits.filter(Boolean) : [];
+  const normCmp = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 42);
+  const shiftSentence = sentences.find((s) => !s.toLowerCase().includes(lowerCover)) || sentences[0] || benefitsPool[0] || brandMeta?.tagline;
+  const shiftKey = normCmp(shiftSentence);
+  const edgeCandidate =
+    sentences.find((s) => normCmp(s) !== shiftKey && normCmp(s) !== normCmp(subheadline)) ||
+    (benefitsPool.length >= 2 ? `${benefitsPool[1]}. ${benefitsPool[2] || ''}`.trim() : null) ||
+    brandMeta?.tagline;
+  const edgeSentence = edgeCandidate;
+  const edgeKey = normCmp(edgeSentence);
+  const takeawayCandidate =
+    [...sentences].reverse().find((s) => normCmp(s) !== shiftKey && normCmp(s) !== edgeKey && normCmp(s) !== normCmp(subheadline)) ||
+    benefitsPool[2] ||
+    benefitsPool[1] ||
+    contrastPair.newWay ||
+    brandMeta?.tagline;
+  const takeawaySentence = takeawayCandidate;
   const slideCopy = brandDna?.slideCopy || {};
   const slides = [
     {

@@ -130,24 +130,75 @@ export function loadBrandCreativeDna(brandId = null) {
   };
 }
 
+// Permanent blocklist of legacy hero images that contain baked-in text, Lorem Ipsum, UI bezels, or AI gibberish
+export const BANNED_POLLUTED_HERO_ASSETS = new Set([
+  'mirror_lake_hero.jpg',
+  'ocean_hero.jpg',
+  'ocean_hero_backup.jpg',
+  'hero_slide_mindwave.jpg',
+  'hero_slide_legaleagle.jpg',
+  'hero_slide_autopilot.jpg',
+  'hero_apps_montage.jpg',
+  'fantasy_quant_scoreboard.jpg',
+]);
+
+function isPollutedHeroAsset(relPath) {
+  const base = path.basename(String(relPath || '')).toLowerCase();
+  return !base || BANNED_POLLUTED_HERO_ASSETS.has(base);
+}
+
 // Curated high-fashion pigment palettes per brand for rich, unmistakable profile grid diversity
-const BRAND_EDITORIAL_PALETTES = {
-  fantasyquant: { floodBg: '#047857', floodInk: '#FFFFFF', floodAccent: '#D9F99D', paperAccent: '#047857', darkAccent: '#34D399' },
-  lightspeed: { floodBg: '#D97706', floodInk: '#0A0D14', floodAccent: '#FEF3C7', paperAccent: '#B45309', darkAccent: '#FBBF24' },
-  mindwave: { floodBg: '#5B21B6', floodInk: '#FFFFFF', floodAccent: '#DDD6FE', paperAccent: '#6D28D9', darkAccent: '#C084FC' },
-  interstellar: { floodBg: '#0369A1', floodInk: '#FFFFFF', floodAccent: '#BAE6FD', paperAccent: '#0284C7', darkAccent: '#38BDF8' },
-  legaleagle: { floodBg: '#92400E', floodInk: '#FFFFFF', floodAccent: '#FDE68A', paperAccent: '#B45309', darkAccent: '#FBBF24' },
-  icebreaker: { floodBg: '#E11D48', floodInk: '#FFFFFF', floodAccent: '#FFE4E6', paperAccent: '#BE123C', darkAccent: '#FB7185' },
-  sphinx: { floodBg: '#0F766E', floodInk: '#FFFFFF', floodAccent: '#99F6E4', paperAccent: '#0F766E', darkAccent: '#2DD4BF' },
-  elevate: { floodBg: '#1D4ED8', floodInk: '#FFFFFF', floodAccent: '#DBEAFE', paperAccent: '#1D4ED8', darkAccent: '#60A5FA' },
-  maya: { floodBg: '#A21CAF', floodInk: '#FFFFFF', floodAccent: '#F5D0FE', paperAccent: '#A21CAF', darkAccent: '#E879F9' },
-  autopilot: { floodBg: '#059669', floodInk: '#FFFFFF', floodAccent: '#A7F3D0', paperAccent: '#047857', darkAccent: '#34D399' },
-  liquid: { floodBg: '#0E7490', floodInk: '#FFFFFF', floodAccent: '#CFFAFE', paperAccent: '#0E7490', darkAccent: '#22D3EE' },
-  contangoquant: { floodBg: '#B45309', floodInk: '#FFFFFF', floodAccent: '#FEF08A', paperAccent: '#92400E', darkAccent: '#FBBF24' },
-  matrix: { floodBg: '#065F46', floodInk: '#FFFFFF', floodAccent: '#6EE7B7', paperAccent: '#047857', darkAccent: '#10B981' },
-  pyramid: { floodBg: '#C2410C', floodInk: '#FFFFFF', floodAccent: '#FED7AA', paperAccent: '#C2410C', darkAccent: '#FB923C' },
-  sentaient: { floodBg: '#1E40AF', floodInk: '#FFFFFF', floodAccent: '#93C5FD', paperAccent: '#1D4ED8', darkAccent: '#38BDF8' },
+// All darkAccent values are calibrated for >= 7.0:1 WCAG contrast on #050A14 / #0B1222
+export const BRAND_EDITORIAL_PALETTES = {
+  fantasyquant: { floodBg: '#047857', floodInk: '#FFFFFF', floodAccent: '#D9F99D', paperAccent: '#047857', darkAccent: '#6EE7B7' },
+  lightspeed: { floodBg: '#D97706', floodInk: '#0A0D14', floodAccent: '#FEF3C7', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  mindwave: { floodBg: '#5B21B6', floodInk: '#FFFFFF', floodAccent: '#EDE9FE', paperAccent: '#5B21B6', darkAccent: '#D8B4FE' },
+  interstellar: { floodBg: '#0369A1', floodInk: '#FFFFFF', floodAccent: '#E0F2FE', paperAccent: '#0369A1', darkAccent: '#7DD3FC' },
+  legaleagle: { floodBg: '#92400E', floodInk: '#FFFFFF', floodAccent: '#FEF3C7', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  icebreaker: { floodBg: '#BE123C', floodInk: '#FFFFFF', floodAccent: '#FFE4E6', paperAccent: '#9F1239', darkAccent: '#FDA4AF' },
+  sphinx: { floodBg: '#0F766E', floodInk: '#FFFFFF', floodAccent: '#CCFBF1', paperAccent: '#0F766E', darkAccent: '#5EEAD4' },
+  elevate: { floodBg: '#1D4ED8', floodInk: '#FFFFFF', floodAccent: '#DBEAFE', paperAccent: '#1D4ED8', darkAccent: '#7DD3FC' },
+  maya: { floodBg: '#A21CAF', floodInk: '#FFFFFF', floodAccent: '#FAE8FF', paperAccent: '#86198F', darkAccent: '#F0ABFC' },
+  autopilot: { floodBg: '#047857', floodInk: '#FFFFFF', floodAccent: '#D1FAE5', paperAccent: '#047857', darkAccent: '#6EE7B7' },
+  liquid: { floodBg: '#0E7490', floodInk: '#FFFFFF', floodAccent: '#CFFAFE', paperAccent: '#0E7490', darkAccent: '#67E8F9' },
+  contangoquant: { floodBg: '#B45309', floodInk: '#FFFFFF', floodAccent: '#FEF08A', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  matrix: { floodBg: '#065F46', floodInk: '#FFFFFF', floodAccent: '#A7F3D0', paperAccent: '#065F46', darkAccent: '#34D399' },
+  pyramid: { floodBg: '#C2410C', floodInk: '#FFFFFF', floodAccent: '#FFEDD5', paperAccent: '#9A3412', darkAccent: '#FDBA74' },
+  sentaient: { floodBg: '#1E40AF', floodInk: '#FFFFFF', floodAccent: '#DBEAFE', paperAccent: '#1E40AF', darkAccent: '#7DD3FC' },
 };
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function relativeLuminance(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0.5;
+  const toLinear = (v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+export function computeContrastRatio(hex1, hex2) {
+  const l1 = relativeLuminance(hex1);
+  const l2 = relativeLuminance(hex2);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+export function pickAccessibleTextColor(bgHex, darkHex = '#050A14', lightHex = '#FFFFFF') {
+  return computeContrastRatio(bgHex, darkHex) >= computeContrastRatio(bgHex, lightHex) ? darkHex : lightHex;
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -430,18 +481,32 @@ function getSharedStyles(width, height) {
 
 function getHeroUrl(brandMeta, brandProfile, slideIndex = 0) {
   const dna = loadBrandCreativeDna(brandMeta?.id);
+  const filterClean = (arr) =>
+    Array.isArray(arr) ? arr.filter((p) => p && !isPollutedHeroAsset(p)) : [];
+
+  const metaGallery = filterClean(brandMeta?.heroGallery);
+  const dnaGallery = filterClean(dna?.heroGallery);
+  const profileGallery = filterClean(brandProfile?.assets?.approvedGallery);
+
+  // Prefer curated brand-creative-dna.json gallery over older content-rules galleries
   const gallery =
-    Array.isArray(brandMeta?.heroGallery) && brandMeta.heroGallery.length > 0
-      ? brandMeta.heroGallery
-      : Array.isArray(brandProfile?.assets?.approvedGallery) && brandProfile.assets.approvedGallery.length > 0
-      ? brandProfile.assets.approvedGallery
-      : Array.isArray(dna?.heroGallery) && dna.heroGallery.length > 0
-      ? dna.heroGallery
-      : [];
-  const chosen =
-    gallery.length > 0
-      ? gallery[Math.abs(Math.round(Number(slideIndex) || 0)) % gallery.length]
-      : (brandProfile?.assets?.heroAsset || brandMeta?.heroAsset || 'public/human_centered_apps_hero.jpg');
+    metaGallery.length > 0
+      ? metaGallery
+      : dnaGallery.length > 0
+      ? dnaGallery
+      : profileGallery;
+
+  let chosen = null;
+  if (gallery.length > 0) {
+    chosen = gallery[Math.abs(Math.round(Number(slideIndex) || 0)) % gallery.length];
+  } else {
+    const fallbacks = [
+      brandProfile?.assets?.heroAsset,
+      brandMeta?.heroAsset,
+      'public/human_centered_apps_hero.jpg',
+    ];
+    chosen = fallbacks.find((p) => p && !isPollutedHeroAsset(p)) || 'public/human_centered_apps_hero.jpg';
+  }
   const cleanRel = String(chosen).replace(/^public\//, '').replace(/^\/+/, '');
   return `/public/${cleanRel}`;
 }
@@ -489,12 +554,15 @@ function renderBrandHeroLockup({
     </div>`;
 }
 
-function renderBillboardFooter({ shortDomain, ctaVerb, domainColor, accentColor, ctaTextColor = '#050A14', borderColor = 'rgba(255,255,255,0.24)', ctaBg = null }) {
+function renderBillboardFooter({ shortDomain, ctaVerb, domainColor, accentColor, ctaTextColor = null, borderColor = 'rgba(255,255,255,0.28)', ctaBg = null }) {
   const btnBg = ctaBg || accentColor;
+  const safeCtaText = ctaTextColor || pickAccessibleTextColor(btnBg);
+  const isLightDomain = domainColor && /^#f|^#e|#fff/i.test(String(domainColor).trim());
+  const domainShadow = isLightDomain ? 'text-shadow:0 2px 12px rgba(0,0,0,0.55);' : '';
   return `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:2px solid ${borderColor};padding-top:18px;">
-      <div class="mono" style="font-size:28px;font-weight:700;letter-spacing:-0.01em;color:${domainColor};">${shortDomain}</div>
-      <div class="mono" style="font-size:20px;font-weight:800;letter-spacing:0.12em;color:${ctaTextColor};background:${btnBg};padding:16px 32px;border-radius:999px;flex-shrink:0;box-shadow:0 14px 32px rgba(0,0,0,0.32);">
+      <div class="mono" style="font-size:28px;font-weight:700;letter-spacing:-0.01em;color:${domainColor};${domainShadow}">${shortDomain}</div>
+      <div class="mono" style="font-size:20px;font-weight:800;letter-spacing:0.12em;color:${safeCtaText};background:${btnBg};padding:16px 32px;border-radius:999px;flex-shrink:0;box-shadow:0 14px 32px rgba(0,0,0,0.34);">
         ${ctaVerb}
       </div>
     </div>`;
@@ -529,7 +597,7 @@ function renderFeatureBenefitsBlock({
           ? `background:#FFFFFF;border:1.5px solid rgba(11,14,20,0.14);border-left:5px solid ${accentColor};color:#0B0E14;`
           : variant === 'color'
           ? `background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.32);border-left:5px solid ${accentColor};color:${textColor};`
-          : `background:rgba(4,9,20,0.84);border:1.5px solid rgba(255,255,255,0.22);border-left:5px solid ${accentColor};color:#F8FAFC;`;
+          : `background:rgba(4,9,20,0.92);border:1.5px solid rgba(255,255,255,0.28);border-left:5px solid ${accentColor};color:#FFFFFF;`;
       const checkBg = variant === 'light' ? `${accentColor}1E` : `${accentColor}30`;
       const checkFg = variant === 'light' ? accentColor : '#FFFFFF';
       return `
@@ -814,7 +882,7 @@ export function buildEditorialCoverHtml({
           ${renderBillboardFooter({
             shortDomain,
             ctaVerb,
-            domainColor: palette.darkAccent,
+            domainColor: '#FFFFFF',
             accentColor: palette.darkAccent,
           })}
         </div>
@@ -909,7 +977,7 @@ export function buildEditorialCoverHtml({
         ${renderBillboardFooter({
           shortDomain,
           ctaVerb,
-          domainColor: palette.darkAccent,
+          domainColor: '#FFFFFF',
           accentColor: palette.darkAccent,
         })}
       </div>`;
@@ -1025,7 +1093,7 @@ ${bodyHtml}
  * Builds HTML for carousel interior slides (2, 3, 4) and brand end-card (5)
  * matching the cover archetype's exact color polarity and design DNA.
  */
-function buildCarouselSlideHtml({
+export function buildCarouselSlideHtml({
   width = 1080,
   height = 1350,
   archetypeId,
@@ -1066,12 +1134,32 @@ function buildCarouselSlideHtml({
     ? '#0B0E14'
     : '#F8FAFC';
   const muted = isFullBleedPhotoSlide
-    ? 'rgba(226,232,240,0.86)'
+    ? '#E2E8F0'
     : isColorTheme
-    ? (slideKind === 'endcard' ? 'rgba(255,255,255,0.86)' : '#475569')
+    ? (slideKind === 'endcard' ? '#F8FAFC' : '#334155')
     : isLightTheme
-    ? '#475569'
-    : '#94A3B8';
+    ? '#334155'
+    : '#E2E8F0';
+  const contrastOldWayText = isFullBleedPhotoSlide
+    ? '#F1F5F9'
+    : isColorTheme
+    ? '#1E293B'
+    : isLightTheme
+    ? '#1E293B'
+    : '#F1F5F9';
+  const contrastOldWayLabel = isFullBleedPhotoSlide
+    ? '#CBD5E1'
+    : isColorTheme || isLightTheme
+    ? '#334155'
+    : '#CBD5E1';
+  const endcardSubColor = isFullBleedPhotoSlide
+    ? '#F8FAFC'
+    : isColorTheme
+    ? '#F8FAFC'
+    : isLightTheme
+    ? '#1E293B'
+    : '#F8FAFC';
+  const photoTextShadow = isFullBleedPhotoSlide ? 'text-shadow:0 3px 16px rgba(0,0,0,0.72);' : '';
   const accent = isFullBleedPhotoSlide
     ? palette.darkAccent
     : isColorTheme
@@ -1080,15 +1168,15 @@ function buildCarouselSlideHtml({
     ? palette.paperAccent
     : palette.darkAccent;
   const surface = isFullBleedPhotoSlide
-    ? 'rgba(6,11,24,0.68)'
+    ? 'rgba(5,10,22,0.88)'
     : isLightTheme || isColorTheme
     ? '#FFFFFF'
-    : 'rgba(255,255,255,0.05)';
+    : 'rgba(15,23,42,0.90)';
   const border = isFullBleedPhotoSlide
-    ? 'rgba(255,255,255,0.22)'
+    ? 'rgba(255,255,255,0.28)'
     : isLightTheme || isColorTheme
-    ? 'rgba(11,14,20,0.12)'
-    : 'rgba(255,255,255,0.14)';
+    ? 'rgba(11,14,20,0.16)'
+    : 'rgba(255,255,255,0.22)';
   const padX = isVerticalReel ? 76 : 78;
   const safeTop = isVerticalReel ? 168 : 78;
   const safeBottom = isVerticalReel ? 186 : 74;
@@ -1120,7 +1208,7 @@ function buildCarouselSlideHtml({
           ${escapeHtml(slideData.headline || 'Why the old playbook breaks')}
         </div>
         <div style="width:96px;height:5px;background:${accent};border-radius:99px;"></div>
-        <p style="font-size:${isVerticalReel ? 37 : 35}px;line-height:1.45;color:${ink};font-weight:500;max-width:94%;">
+        <p style="font-size:${isVerticalReel ? 37 : 35}px;line-height:1.45;color:${ink};font-weight:500;max-width:94%;${photoTextShadow}">
           ${escapeHtml(slideData.body || '')}
         </p>
       </div>
@@ -1139,8 +1227,8 @@ function buildCarouselSlideHtml({
         <!-- Double-bezel Old Way card -->
         <div style="padding:10px;border-radius:28px;background:${border};">
           <div style="background:${surface};border-radius:20px;padding:34px 36px;display:flex;flex-direction:column;gap:12px;">
-            <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.16em;color:${muted};">✕  THE OLD WAY</span>
-            <p style="font-size:${isVerticalReel ? 31 : 29}px;line-height:1.36;color:${muted};font-weight:500;">${escapeHtml(slideData.oldWay || '')}</p>
+            <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.16em;color:${contrastOldWayLabel};">✕  THE OLD WAY</span>
+            <p style="font-size:${isVerticalReel ? 31 : 29}px;line-height:1.36;color:${contrastOldWayText};font-weight:600;">${escapeHtml(slideData.oldWay || '')}</p>
           </div>
         </div>
 
@@ -1161,7 +1249,7 @@ function buildCarouselSlideHtml({
         <div class="grotesk" style="font-size:${isVerticalReel ? 70 : 64}px;line-height:1.04;font-weight:700;letter-spacing:-0.03em;color:${ink};">
           ${escapeHtml(slideData.headline || 'What compounds from here')}
         </div>
-        <p style="font-size:${isVerticalReel ? 35 : 33}px;line-height:1.45;color:${ink};font-weight:500;">
+        <p style="font-size:${isVerticalReel ? 35 : 33}px;line-height:1.45;color:${ink};font-weight:500;${photoTextShadow}">
           ${escapeHtml(slideData.body || '')}
         </p>
         <div style="border-left:7px solid ${accent};padding:22px 28px;background:${surface};border-radius:0 18px 18px 0;border-top:1px solid ${border};border-right:1px solid ${border};border-bottom:1px solid ${border};">
@@ -1183,19 +1271,19 @@ function buildCarouselSlideHtml({
         <div style="width:146px;height:146px;border-radius:36px;background:#0B0E14;border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;padding:22px;box-shadow:0 32px 64px rgba(0,0,0,0.28);">
           <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
         </div>
-        <div class="grotesk" style="font-size:${isVerticalReel ? 82 : 76}px;line-height:1.0;font-weight:700;letter-spacing:-0.03em;color:${ink};">
+        <div class="grotesk" style="font-size:${isVerticalReel ? 82 : 76}px;line-height:1.0;font-weight:700;letter-spacing:-0.03em;color:${ink};${photoTextShadow}">
           ${brandName}
         </div>
-        <p style="font-size:${isVerticalReel ? 31 : 28}px;line-height:1.42;color:${muted};max-width:82%;">
+        <p style="font-size:${isVerticalReel ? 32 : 30}px;line-height:1.42;color:${endcardSubColor};font-weight:500;max-width:84%;${photoTextShadow}">
           ${escapeHtml(brandMeta?.tagline || creative?.subheadline || '')}
         </p>
         <div style="width:96px;height:4px;background:${accent};border-radius:99px;"></div>
-        <div class="mono" style="font-size:26px;font-weight:700;letter-spacing:0.04em;color:${ink};padding:18px 34px;border-radius:999px;border:2px solid ${isColorTheme ? palette.floodAccent : accent};background:${isColorTheme ? 'rgba(0,0,0,0.16)' : surface};">
+        <div class="mono" style="font-size:26px;font-weight:700;letter-spacing:0.04em;color:${isFullBleedPhotoSlide ? '#FFFFFF' : ink};padding:18px 34px;border-radius:999px;border:2.5px solid ${isColorTheme ? palette.floodAccent : accent};background:${isFullBleedPhotoSlide ? 'rgba(5,10,22,0.92)' : (isColorTheme ? 'rgba(0,0,0,0.28)' : surface)};box-shadow:0 16px 36px rgba(0,0,0,0.38);">
           ${shortDomain}
         </div>
       </div>
       <div style="text-align:center;">
-        <span class="mono" style="font-size:15px;letter-spacing:0.2em;color:${muted};">PART OF THE SENTAIENT AI ECOSYSTEM</span>
+        <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.2em;color:${muted};${photoTextShadow}">PART OF THE SENTAIENT AI ECOSYSTEM</span>
       </div>`;
   }
 
@@ -1210,7 +1298,7 @@ ${getBaseFontHead()}
   <div style="position:relative;width:${width}px;height:${height}px;background:${bg};color:${ink};overflow:hidden;">
     ${isFullBleedPhotoSlide
       ? `<img src="${slideHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.12);" alt="" />
-         <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(3,7,18,0.74) 0%, rgba(3,7,18,0.52) 45%, rgba(3,7,18,0.88) 100%);"></div>`
+         <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(3,7,18,0.84) 0%, rgba(3,7,18,0.68) 46%, rgba(3,7,18,0.94) 100%);"></div>`
       : ''}
     <div style="position:relative;width:${width}px;height:${height}px;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
       ${(isLightTheme || isColorTheme) && slideKind !== 'endcard' ? '<div class="grain"></div>' : ''}

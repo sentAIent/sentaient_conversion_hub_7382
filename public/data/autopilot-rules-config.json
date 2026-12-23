@@ -433,8 +433,7 @@
         "logoAsset": "public/fantasyquant_logo_final.png",
         "heroAsset": "public/fantasy_quant_stadium.jpg",
         "approvedGallery": [
-          "public/fantasy_quant_stadium.jpg",
-          "public/fantasy_quant_scoreboard.jpg"
+          "public/fantasy_quant_stadium.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -469,11 +468,11 @@
       },
       "assets": {
         "logoAsset": "public/mindwave-lotus-clean.png",
-        "heroAsset": "public/hero_slide_mindwave.jpg",
+        "heroAsset": "public/mindwave_focus_keyart.jpg",
         "approvedGallery": [
-          "public/hero_slide_mindwave.jpg",
-          "public/ocean_hero.jpg",
-          "public/mirror_lake_hero.jpg"
+          "public/mindwave_focus_keyart.jpg",
+          "public/mindwave_calm_sanctuary.jpg",
+          "public/mindwave_sleep_waves.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -584,8 +583,7 @@
         "logoAsset": "public/legal_eagle_logo.png",
         "heroAsset": "public/legal_eagle_courtroom_bg.jpg",
         "approvedGallery": [
-          "public/legal_eagle_courtroom_bg.jpg",
-          "public/hero_slide_legaleagle.jpg"
+          "public/legal_eagle_courtroom_bg.jpg"
         ]
       },
       "verifiedOffers": [],

@@ -123,7 +123,9 @@
       },
       "trendKeywords": ["focus", "neuroscience", "sleep", "meditation", "adhd", "productivity"],
       "heroAssets": [
-        "public/hero_slide_mindwave.jpg"
+        "public/mindwave_focus_keyart.jpg",
+        "public/mindwave_calm_sanctuary.jpg",
+        "public/mindwave_sleep_waves.jpg"
       ],
       "logoAsset": "public/mindwave-logo-clean.png",
       "category": "Neuroscience & Focus Audio",
@@ -267,7 +269,6 @@
       },
       "trendKeywords": ["contract", "legal", "nda", "terms", "compliance", "lawsuit"],
       "heroAssets": [
-        "public/hero_slide_legaleagle.jpg",
         "public/legal_eagle_courtroom_bg.jpg"
       ],
       "logoAsset": "public/legal_eagle_logo.png",
