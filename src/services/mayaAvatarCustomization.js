@@ -498,14 +498,27 @@ export function captureAvatarRigRestState(root, vrm) {
 
 function setBoneWorldFactor(bone, factorX, factorY, factorZ) {
   if (!bone || !bone.scale || !bone.userData?.__restScale) return;
+  const safeX = Number.isFinite(factorX) ? THREE.MathUtils.clamp(factorX, 0.35, 2.5) : 1.0;
+  const safeY = Number.isFinite(factorY) ? THREE.MathUtils.clamp(factorY, 0.35, 2.5) : 1.0;
+  const safeZ = Number.isFinite(factorZ) ? THREE.MathUtils.clamp(factorZ, 0.35, 2.5) : 1.0;
   const localFactor = mapWorldScaleToLocal(
-    new THREE.Vector3(factorX, factorY, factorZ),
+    new THREE.Vector3(safeX, safeY, safeZ),
     bone.userData.__restWorldQuat
   );
+  if (
+    !Number.isFinite(localFactor.x) ||
+    !Number.isFinite(localFactor.y) ||
+    !Number.isFinite(localFactor.z)
+  ) {
+    return;
+  }
+  const lx = THREE.MathUtils.clamp(localFactor.x, 0.35, 2.5);
+  const ly = THREE.MathUtils.clamp(localFactor.y, 0.35, 2.5);
+  const lz = THREE.MathUtils.clamp(localFactor.z, 0.35, 2.5);
   bone.scale.set(
-    bone.userData.__restScale.x * localFactor.x,
-    bone.userData.__restScale.y * localFactor.y,
-    bone.userData.__restScale.z * localFactor.z
+    bone.userData.__restScale.x * lx,
+    bone.userData.__restScale.y * ly,
+    bone.userData.__restScale.z * lz
   );
 }
 

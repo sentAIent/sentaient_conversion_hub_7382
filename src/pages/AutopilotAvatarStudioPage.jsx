@@ -114,7 +114,7 @@ export default function AutopilotAvatarStudioPage() {
   const [avatarUrl, setAvatarUrl] = useState(
     () => loadSelectedAvatar() || '/avatars/vrm1-sample.vrm'
   );
-  const [framing, setFraming] = useState('upper');
+  const [framing, setFraming] = useState('portrait');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSec, setRecordingSec] = useState(0);
@@ -285,7 +285,7 @@ export default function AutopilotAvatarStudioPage() {
     setRoleId(role.id);
     setScriptTone(role.defaultVibe);
     setPromptTone(role.defaultVibe);
-    setFraming(role.defaultFraming === 'portrait' ? 'upper' : role.defaultFraming);
+    setFraming(role.defaultFraming || 'portrait');
     updateProject(
       createClipProject({
         ...projectRef.current,
@@ -499,7 +499,7 @@ export default function AutopilotAvatarStudioPage() {
     baseScriptRef.current = compiled.script;
     updateProject(compiled);
     const openFrame = bp.cameraPlan?.openingFraming || 'portrait';
-    setFraming(openFrame === 'portrait' ? 'upper' : openFrame);
+    setFraming(openFrame || 'portrait');
     setScriptTone(bp.deliveryPlan?.toneId || 'casual');
     setPromptTone(bp.deliveryPlan?.toneId || 'casual');
     setStatusMessage(`Directed "${bp.title}" (${bp.stylePreset?.label || 'AI Director'}) onto 3D Stage!`);
@@ -622,11 +622,12 @@ export default function AutopilotAvatarStudioPage() {
 
               <div
                 ref={stageRef}
-                className="relative h-80 sm:h-96 rounded-xl overflow-hidden border border-slate-800 bg-slate-950"
+                className="relative h-80 sm:h-96 min-h-[320px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950"
               >
                 <MayaAvatarStage
                   avatarUrl={avatarUrl}
                   framing={framing}
+                  onChangeFraming={setFraming}
                   customization={avatarCustomization}
                   isSpeaking={isSpeaking}
                   emotion={emotion}

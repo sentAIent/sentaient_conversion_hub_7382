@@ -117,7 +117,8 @@ export function normalizeLightingPresetId(raw) {
 }
 
 export function normalizeCameraShotId(raw) {
-  const k = String(raw || '').trim().toLowerCase();
+  const rawKey = String(raw || '').trim().toLowerCase();
+  const k = rawKey === 'upper' ? 'portrait' : rawKey;
   return k in AVATAR_CAMERA_SHOTS ? k : 'face';
 }
 

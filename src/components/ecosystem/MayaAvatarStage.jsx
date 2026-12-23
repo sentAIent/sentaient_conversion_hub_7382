@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { hexToRgba, getMayaAvatarPreset } from '../../services/mayaEngine';
 import {
+  AVATAR_BODY_POSES,
   AVATAR_FACIAL_EXPRESSIONS,
   HEAD_DISPLAY_LABEL,
   LIMB_DISPLAY_LABELS,
@@ -15,11 +16,15 @@ import {
   applyFacialExpressionToGlbMesh,
   applyFacialExpressionToVrm,
   captureLimbRestPoses,
+  deserializeManualPoseSnapshot,
+  getAvatarBodyPose,
+  normalizeBodyPoseId,
   pickLimbFromNdc,
   resolveAvatarHeadRig,
   resolveAvatarLimbChains,
   restoreHeadRestPose,
   restoreLimbRestPoses,
+  serializeManualPoseSnapshot,
   solveHeadDragPose,
   solveLimbDragTarget,
 } from '../../services/mayaAvatarControls';
@@ -54,12 +59,61 @@ import {
   createContactShadowTexture,
   createStudioEnvironmentTexture,
 } from '../../services/mayaAvatarLighting';
+import {
+  buildProceduralCharacter,
+  disposeProceduralCharacter,
+  isProceduralAvatarUrl,
+  updateProceduralCharacterFrame,
+} from '../../services/mayaProceduralCharacters';
 
 const DEFAULT_VRM_URL = '/avatars/vrm1-sample.vrm';
 const VRM_REST_UPPER_ARM_Z = 1.38;
 const GLB_TARGET_ARM_DOWN_RAD = 1.43;
 const MAX_AVATAR_BUFFER_CACHE = 12;
 const AVATAR_BUFFER_CACHE = new Map();
+const PREWARMING_URLS = new Set();
+
+function withFreshEnterpriseRevision(u) {
+  if (!u || u.includes('?')) return u;
+  if (u.endsWith('/business-female-01.glb') || u.endsWith('/business-female-02.glb')) {
+    return `${u}?v=valid2026`;
+  }
+  return u;
+}
+
+export function prewarmAvatarBuffers(urls = []) {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  const cleanList = Array.from(
+    new Set(
+      (Array.isArray(urls) ? urls : [])
+        .map((u) => String(u || '').split('#')[0])
+        .filter((u) => u && !u.startsWith('procedural://') && !u.startsWith('blob:'))
+        .map(withFreshEnterpriseRevision)
+    )
+  ).slice(0, 6);
+
+  const run = () => {
+    cleanList.forEach((url, idx) => {
+      if (AVATAR_BUFFER_CACHE.has(url) || PREWARMING_URLS.has(url)) return;
+      PREWARMING_URLS.add(url);
+      window.setTimeout(() => {
+        fetch(url, { priority: 'low' })
+          .then((res) => (res.ok ? res.arrayBuffer() : null))
+          .then((buf) => {
+            if (buf && buf.byteLength > 0) setCachedAvatarBuffer(url, buf);
+          })
+          .catch(() => {})
+          .finally(() => PREWARMING_URLS.delete(url));
+      }, 350 + idx * 450);
+    });
+  };
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    window.setTimeout(run, 600);
+  }
+}
 
 function setCachedAvatarBuffer(url, buf) {
   if (!url || !buf) return;
@@ -379,7 +433,7 @@ function computeCameraPose({
   };
 }
 
-function StageLightingRig({ lightingPreset = 'studio' }) {
+function StageLightingRig({ lightingPreset = 'studio', reloadKey = 0 }) {
   const { gl, scene } = useThree();
   const presetId = normalizeLightingPresetId(lightingPreset);
   const preset = AVATAR_STAGE_LIGHTING_PRESETS[presetId];
@@ -396,9 +450,10 @@ function StageLightingRig({ lightingPreset = 'studio' }) {
       if (scene.environment === envTex) {
         scene.environment = null;
       }
+      envTex?.userData?.__pmremRenderTarget?.dispose?.();
       envTex?.dispose?.();
     };
-  }, [gl, scene, presetId, preset.exposure]);
+  }, [gl, scene, presetId, preset.exposure, reloadKey]);
 
   return (
     <>
@@ -410,7 +465,7 @@ function StageLightingRig({ lightingPreset = 'studio' }) {
   );
 }
 
-function GroundedStageFloor({ accentColor = '#38bdf8', isSpeaking = false, isListening = false, isThinking = false, visible = true }) {
+function GroundedStageFloor({ accentColor = '#38bdf8', isSpeaking = false, isListening = false, isThinking = false, visible = true, reloadKey = 0 }) {
   const ringRef = useRef(null);
   const [shadowTex, setShadowTex] = useState(null);
 
@@ -421,7 +476,7 @@ function GroundedStageFloor({ accentColor = '#38bdf8', isSpeaking = false, isLis
     return () => {
       tex?.dispose?.();
     };
-  }, [visible]);
+  }, [visible, reloadKey]);
 
   useFrame((state) => {
     if (!visible || !ringRef.current) return;
@@ -452,67 +507,26 @@ function GroundedStageFloor({ accentColor = '#38bdf8', isSpeaking = false, isLis
   );
 }
 
-function ProceduralNeuralOrb({ isSpeaking, audioAnalyser }) {
-  const groupRef = useRef();
-  const coreRef = useRef();
-  const ring1Ref = useRef();
-  const ring2Ref = useRef();
+function ProceduralCharacterRig({ avatarUrl, isSpeaking, emotion = 'happy', audioAnalyser }) {
   const fftRef = useRef(null);
+  const builtRef = useRef(null);
+  const [groupObj, setGroupObj] = useState(null);
+
+  useEffect(() => {
+    const built = buildProceduralCharacter(avatarUrl);
+    builtRef.current = built;
+    setGroupObj(built.group);
+    return () => {
+      disposeProceduralCharacter(built.group);
+      builtRef.current = null;
+      setGroupObj(null);
+    };
+  }, [avatarUrl]);
 
   useFrame((state) => {
+    if (!builtRef.current?.refs) return;
     const t = state.clock.getElapsedTime();
-    let energy = isSpeaking ? 0.35 + Math.abs(Math.sin(t * 10)) * 0.35 : 0.08;
-    if (isSpeaking && audioAnalyser) {
-      if (!fftRef.current || fftRef.current.length !== audioAnalyser.frequencyBinCount) {
-        fftRef.current = new Uint8Array(audioAnalyser.frequencyBinCount);
-      }
-      audioAnalyser.getByteFrequencyData(fftRef.current);
-      let sum = 0;
-      for (let i = 0; i < fftRef.current.length; i += 1) sum += fftRef.current[i];
-      energy = Math.min(1.1, sum / (fftRef.current.length * 70));
-    }
-    if (coreRef.current) {
-      coreRef.current.scale.setScalar(1 + energy * 0.28);
-      coreRef.current.rotation.y = t * (0.8 + energy);
-    }
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.z = t * (1.1 + energy);
-      ring1Ref.current.rotation.x = Math.PI / 3 + Math.sin(t) * 0.15;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.y = -t * (0.9 + energy);
-    }
-    if (groupRef.current) {
-      groupRef.current.position.y = Math.sin(t * 1.8) * 0.025;
-    }
-  });
-
-  return (
-    <group ref={groupRef}>
-      <mesh ref={coreRef}>
-        <icosahedronGeometry args={[0.14, 3]} />
-        <meshStandardMaterial color="#38bdf8" emissive="#6366f1" emissiveIntensity={isSpeaking ? 2.2 : 1.1} roughness={0.2} metalness={0.8} />
-      </mesh>
-      <mesh ref={ring1Ref}>
-        <torusGeometry args={[0.24, 0.006, 16, 80]} />
-        <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={1.4} />
-      </mesh>
-      <mesh ref={ring2Ref} rotation={[Math.PI / 4, 0, 0]}>
-        <torusGeometry args={[0.29, 0.005, 16, 80]} />
-        <meshStandardMaterial color="#818cf8" emissive="#a855f7" emissiveIntensity={1.2} />
-      </mesh>
-    </group>
-  );
-}
-
-function ProceduralChronosTesseract({ isSpeaking, audioAnalyser }) {
-  const outerRef = useRef();
-  const innerRef = useRef();
-  const fftRef = useRef(null);
-
-  useFrame((state) => {
-    const t = state.clock.getElapsedTime();
-    let energy = isSpeaking ? 0.35 + Math.abs(Math.sin(t * 10)) * 0.35 : 0.1;
+    let energy = isSpeaking ? 0.42 + Math.abs(Math.sin(t * 9.5)) * 0.4 : 0.08;
     if (isSpeaking && audioAnalyser) {
       if (!fftRef.current || fftRef.current.length !== audioAnalyser.frequencyBinCount) {
         fftRef.current = new Uint8Array(audioAnalyser.frequencyBinCount);
@@ -522,96 +536,20 @@ function ProceduralChronosTesseract({ isSpeaking, audioAnalyser }) {
       for (let i = 0; i < fftRef.current.length; i += 1) sum += fftRef.current[i];
       energy = Math.min(1.15, sum / (fftRef.current.length * 70));
     }
-    if (outerRef.current) {
-      outerRef.current.rotation.x = t * 0.45;
-      outerRef.current.rotation.y = t * (0.65 + energy * 0.6);
-      outerRef.current.scale.setScalar(1 + energy * 0.14);
-    }
-    if (innerRef.current) {
-      innerRef.current.rotation.x = -t * 0.7;
-      innerRef.current.rotation.z = t * (0.9 + energy);
-      innerRef.current.scale.setScalar(1 + energy * 0.25);
-    }
+    const blinkCycle = t % 4.6;
+    const blinkVal = blinkCycle > 4.44 ? Math.sin(((blinkCycle - 4.44) / 0.16) * Math.PI) : 0;
+    updateProceduralCharacterFrame(builtRef.current.refs, {
+      time: t,
+      isSpeaking: Boolean(isSpeaking),
+      energy,
+      emotion,
+      blinkVal,
+      gazeX: state.pointer?.x || 0,
+      gazeY: state.pointer?.y || 0,
+    });
   });
 
-  return (
-    <group>
-      <mesh ref={outerRef}>
-        <boxGeometry args={[0.3, 0.3, 0.3]} />
-        <meshStandardMaterial color="#f59e0b" emissive="#a855f7" emissiveIntensity={isSpeaking ? 1.8 : 1.0} wireframe />
-      </mesh>
-      <mesh ref={innerRef}>
-        <octahedronGeometry args={[0.13, 0]} />
-        <meshStandardMaterial color="#e879f9" emissive="#f59e0b" emissiveIntensity={isSpeaking ? 2.2 : 1.2} roughness={0.2} metalness={0.85} />
-      </mesh>
-    </group>
-  );
-}
-
-function ProceduralSovereignMonolith({ isSpeaking, audioAnalyser }) {
-  const outerRef = useRef();
-  const innerRef = useRef();
-  const ring1Ref = useRef();
-  const ring2Ref = useRef();
-  const fftRef = useRef(null);
-
-  useFrame((state) => {
-    const t = state.clock.getElapsedTime();
-    let energy = isSpeaking ? 0.25 + Math.abs(Math.sin(t * 7)) * 0.22 : 0.06;
-    if (isSpeaking && audioAnalyser) {
-      if (!fftRef.current || fftRef.current.length !== audioAnalyser.frequencyBinCount) {
-        fftRef.current = new Uint8Array(audioAnalyser.frequencyBinCount);
-      }
-      audioAnalyser.getByteFrequencyData(fftRef.current);
-      let sum = 0;
-      for (let i = 0; i < fftRef.current.length; i += 1) sum += fftRef.current[i];
-      energy = Math.min(0.9, sum / (fftRef.current.length * 85));
-    }
-    if (outerRef.current) {
-      outerRef.current.rotation.x = t * 0.22;
-      outerRef.current.rotation.y = t * (0.32 + energy * 0.35);
-      outerRef.current.scale.setScalar(1 + energy * 0.1);
-    }
-    if (innerRef.current) {
-      innerRef.current.rotation.x = -t * 0.3;
-      innerRef.current.rotation.z = t * (0.4 + energy * 0.5);
-      innerRef.current.scale.setScalar(1 + energy * 0.18);
-    }
-    if (ring1Ref.current) {
-      ring1Ref.current.rotation.z = t * (0.5 + energy * 0.6);
-      ring1Ref.current.rotation.x = Math.PI / 3;
-    }
-    if (ring2Ref.current) {
-      ring2Ref.current.rotation.y = -t * (0.42 + energy * 0.5);
-    }
-  });
-
-  return (
-    <group>
-      <mesh ref={innerRef}>
-        <octahedronGeometry args={[0.11, 0]} />
-        <meshStandardMaterial
-          color="#0f172a"
-          emissive="#d4af37"
-          emissiveIntensity={isSpeaking ? 1.15 : 0.45}
-          roughness={0.14}
-          metalness={0.92}
-        />
-      </mesh>
-      <mesh ref={outerRef}>
-        <dodecahedronGeometry args={[0.19, 0]} />
-        <meshStandardMaterial color="#d4af37" emissive="#d4af37" emissiveIntensity={0.8} wireframe transparent opacity={0.85} />
-      </mesh>
-      <mesh ref={ring1Ref}>
-        <torusGeometry args={[0.25, 0.0055, 16, 80]} />
-        <meshStandardMaterial color="#e2c06d" emissive="#d4af37" emissiveIntensity={1.1} />
-      </mesh>
-      <mesh ref={ring2Ref} rotation={[Math.PI / 4, 0, 0]}>
-        <torusGeometry args={[0.3, 0.0045, 16, 80]} />
-        <meshStandardMaterial color="#cbd5e1" emissive="#94a3b8" emissiveIntensity={0.9} />
-      </mesh>
-    </group>
-  );
+  return groupObj ? <primitive object={groupObj} /> : null;
 }
 
 function AvatarStageScene({
@@ -619,6 +557,10 @@ function AvatarStageScene({
   reloadKey = 0,
   framing = 'face',
   lightingPreset = 'studio',
+  bodyPose = 'relaxed_natural',
+  expressionIntensity = 1.0,
+  savedRigPose = null,
+  rigHandleRef = null,
   customization = null,
   isSpeaking,
   isListening,
@@ -649,6 +591,8 @@ function AvatarStageScene({
   const cameraAnimRef = useRef(null);
   const prevModelSigRef = useRef('');
   const gestureTimeRef = useRef(0);
+  const exprBoostFramesRef = useRef(0);
+  const lastEmotionRef = useRef(emotion);
   const limbChainsRef = useRef({});
   const limbRestPosesRef = useRef({});
   const manualLimbPosesRef = useRef(new Map());
@@ -658,11 +602,73 @@ function AvatarStageScene({
   const raycasterRef = useRef(new THREE.Raycaster());
   const activeLightingId = normalizeLightingPresetId(lightingPreset);
   const activeLighting = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];
+  const activeBodyPose = getAvatarBodyPose(bodyPose);
 
-  const isProceduralChronos = avatarUrl === 'procedural://quantum-chronos';
-  const isProceduralSovereign = avatarUrl === 'procedural://sovereign-monolith';
-  const isProceduralOrb =
-    avatarUrl === 'procedural://neural-orb' || isProceduralChronos || isProceduralSovereign;
+  useEffect(() => {
+    if (emotion !== lastEmotionRef.current) {
+      lastEmotionRef.current = emotion;
+      exprBoostFramesRef.current = 4;
+    }
+  }, [emotion]);
+
+  useEffect(() => {
+    if (!rigHandleRef) return;
+    rigHandleRef.current = {
+      capturePoseSnapshot: () =>
+        serializeManualPoseSnapshot(manualLimbPosesRef.current, manualHeadPoseRef.current),
+      applyPoseSnapshot: (snapshot) => {
+        if (!snapshot) return false;
+        const { limbMap, head } = deserializeManualPoseSnapshot(snapshot);
+        manualLimbPosesRef.current = limbMap;
+        limbMap.forEach((pose, chainId) => {
+          const chain = limbChainsRef.current[chainId];
+          if (!chain) return;
+          chain.upper.quaternion.copy(pose.upper);
+          chain.lower.quaternion.copy(pose.lower);
+        });
+        if (head && headRigRef.current) {
+          manualHeadPoseRef.current = { ...head };
+          applyAnatomicalHeadPose(headRigRef.current, head);
+        }
+        onDragStateChange?.({
+          activeLimbLabel: null,
+          hasManualPose: limbMap.size > 0 || Boolean(head),
+        });
+        return true;
+      },
+      clearManualPose: () => {
+        restoreLimbRestPoses(limbChainsRef.current, limbRestPosesRef.current);
+        restoreHeadRestPose(headRigRef.current);
+        manualLimbPosesRef.current.clear();
+        manualHeadPoseRef.current = null;
+        onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
+      },
+    };
+  }, [rigHandleRef, loadedModel, onDragStateChange]);
+
+  useEffect(() => {
+    if (!savedRigPose || !loadedModel) return;
+    const { limbMap, head } = deserializeManualPoseSnapshot(savedRigPose);
+    if (limbMap.size > 0 || head) {
+      manualLimbPosesRef.current = limbMap;
+      limbMap.forEach((pose, chainId) => {
+        const chain = limbChainsRef.current[chainId];
+        if (!chain) return;
+        chain.upper.quaternion.copy(pose.upper);
+        chain.lower.quaternion.copy(pose.lower);
+      });
+      if (head && headRigRef.current) {
+        manualHeadPoseRef.current = { ...head };
+        applyAnatomicalHeadPose(headRigRef.current, head);
+      }
+      onDragStateChange?.({
+        activeLimbLabel: null,
+        hasManualPose: true,
+      });
+    }
+  }, [savedRigPose, loadedModel, onDragStateChange]);
+
+  const isProceduralOrb = isProceduralAvatarUrl(avatarUrl);
   const cleanAvatarUrl = String(avatarUrl || DEFAULT_VRM_URL).split('#')[0];
 
   useEffect(() => {
@@ -878,10 +884,16 @@ function AvatarStageScene({
   useEffect(() => {
     if (isProceduralOrb) {
       cameraAnimRef.current = null;
-      camera.position.set(0, 0, 1.05);
-      camera.lookAt(0, 0, 0);
+      const isCore =
+        avatarUrl === 'procedural://neural-orb' ||
+        avatarUrl === 'procedural://quantum-chronos' ||
+        avatarUrl === 'procedural://sovereign-monolith';
+      const camZ = isCore ? 1.25 : 1.48;
+      const targetY = isCore ? 0 : 0.02;
+      camera.position.set(0, targetY, camZ);
+      camera.lookAt(0, targetY, 0);
       if (controlsRef.current) {
-        controlsRef.current.target.set(0, 0, 0);
+        controlsRef.current.target.set(0, targetY, 0);
         controlsRef.current.update();
       }
       return;
@@ -926,15 +938,15 @@ function AvatarStageScene({
 
   useEffect(() => {
     let active = true;
-    onLoadStart?.();
-
-    if (modelRef.current?.root) {
-      safeDisposeObject(modelRef.current.root, gl);
-      modelRef.current = null;
-      setLoadedModel(null);
-    }
+    const hadPreviousModel = Boolean(modelRef.current?.root);
+    onLoadStart?.({ hasPrevious: hadPreviousModel });
 
     if (isProceduralOrb) {
+      if (modelRef.current?.root) {
+        safeDisposeObject(modelRef.current.root, gl);
+        modelRef.current = null;
+        setLoadedModel(null);
+      }
       onLoaded?.();
       return () => {
         active = false;
@@ -944,14 +956,6 @@ function AvatarStageScene({
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     loader.register((parser) => new VRMLoaderPlugin(parser));
-
-    const withFreshEnterpriseRevision = (u) => {
-      if (!u || u.includes('?')) return u;
-      if (u.endsWith('/business-female-01.glb') || u.endsWith('/business-female-02.glb')) {
-        return `${u}?v=valid2026`;
-      }
-      return u;
-    };
 
     const candidates = [
       withFreshEnterpriseRevision(cleanAvatarUrl),
@@ -1029,6 +1033,22 @@ function AvatarStageScene({
                     m.needsUpdate = true;
                   });
                 }
+                if (url.includes('cyber-xbot') && obj.material) {
+                  const xMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                  xMats.forEach((xm) => {
+                    if (!xm) return;
+                    if (xm.name && xm.name.toLowerCase().includes('joint')) {
+                      xm.color = new THREE.Color('#242d3d');
+                      xm.metalness = 0.85;
+                      xm.roughness = 0.25;
+                    } else {
+                      xm.color = new THREE.Color('#f5f7fa');
+                      xm.metalness = 0.15;
+                      xm.roughness = 0.25;
+                    }
+                    xm.needsUpdate = true;
+                  });
+                }
                 if (isBust) {
                   if (obj.material) {
                     const prevMats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -1048,6 +1068,90 @@ function AvatarStageScene({
                 glbHead = obj;
               }
             });
+
+            if (url.includes('cyber-xbot') && glbHead && !glbHead.getObjectByName('nexus_face_rig')) {
+              const faceRig = new THREE.Group();
+              faceRig.name = 'nexus_face_rig';
+              const visorMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color('#050a14'),
+                emissive: new THREE.Color('#0369a1'),
+                emissiveIntensity: 0.18,
+                metalness: 0.94,
+                roughness: 0.06,
+                side: THREE.DoubleSide,
+              });
+              const visor = new THREE.Mesh(
+                new THREE.CylinderGeometry(8.6, 8.1, 4.8, 36, 1, false, -Math.PI * 0.23, Math.PI * 0.46),
+                visorMat
+              );
+              visor.position.set(0, 6.0, 4.2);
+              faceRig.add(visor);
+              const bezelMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color('#94a3b8'),
+                metalness: 0.9,
+                roughness: 0.2,
+              });
+              const browTrim = new THREE.Mesh(
+                new THREE.CylinderGeometry(8.72, 8.72, 0.22, 36, 1, true, -Math.PI * 0.235, Math.PI * 0.47),
+                bezelMat
+              );
+              browTrim.position.set(0, 8.42, 4.2);
+              faceRig.add(browTrim);
+              const eyeMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color('#7dd3fc'),
+                emissive: new THREE.Color('#0ea5e9'),
+                emissiveIntensity: 2.6,
+                roughness: 0.1,
+                metalness: 0.2,
+              });
+              const eyeGeo = new THREE.CapsuleGeometry(0.26, 1.3, 8, 16);
+              const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+              leftEye.name = 'nexus_eye_left';
+              leftEye.scale.set(1.0, 1.0, 0.28);
+              leftEye.rotation.set(0, 0.24, Math.PI / 2 + 0.08);
+              leftEye.position.set(2.35, 6.65, 12.35);
+              const rightEye = new THREE.Mesh(eyeGeo, eyeMat.clone());
+              rightEye.name = 'nexus_eye_right';
+              rightEye.scale.set(1.0, 1.0, 0.28);
+              rightEye.rotation.set(0, -0.24, Math.PI / 2 - 0.08);
+              rightEye.position.set(-2.35, 6.65, 12.35);
+              faceRig.add(leftEye, rightEye);
+              const statusSlit = new THREE.Mesh(
+                new THREE.CapsuleGeometry(0.08, 1.1, 6, 12),
+                new THREE.MeshStandardMaterial({
+                  color: new THREE.Color('#38bdf8'),
+                  emissive: new THREE.Color('#0284c7'),
+                  emissiveIntensity: 2.0,
+                })
+              );
+              statusSlit.name = 'nexus_status_jewel';
+              statusSlit.rotation.z = Math.PI / 2;
+              statusSlit.position.set(0, 7.95, 12.75);
+              faceRig.add(statusSlit);
+              const mouthGroup = new THREE.Group();
+              mouthGroup.name = 'nexus_mouth_group';
+              mouthGroup.position.set(0, 4.45, 12.55);
+              const mouthMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color('#7dd3fc'),
+                emissive: new THREE.Color('#0ea5e9'),
+                emissiveIntensity: 2.2,
+                roughness: 0.15,
+              });
+              [
+                { x: -1.1, h: 0.18, z: -0.1 },
+                { x: -0.55, h: 0.34, z: -0.03 },
+                { x: 0, h: 0.48, z: 0 },
+                { x: 0.55, h: 0.34, z: -0.03 },
+                { x: 1.1, h: 0.18, z: -0.1 },
+              ].forEach((bar, idx) => {
+                const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, bar.h, 6, 12), mouthMat);
+                seg.name = `nexus_eq_bar_${idx}`;
+                seg.position.set(bar.x, 0, bar.z);
+                mouthGroup.add(seg);
+              });
+              faceRig.add(mouthGroup);
+              glbHead.add(faceRig);
+            }
 
             if (!isBust && !url.includes('robot-expressive')) {
               root.updateMatrixWorld(true);
@@ -1105,6 +1209,21 @@ function AvatarStageScene({
               armSign: 1,
               ...preFrame,
             };
+            // Swap seamlessly: only dispose previous model once the new one is ready
+            if (modelRef.current?.root && modelRef.current.root !== root) {
+              safeDisposeObject(modelRef.current.root, gl);
+            }
+            const initGlbPose = getAvatarBodyPose(bodyPose);
+
+            if (!isBust && !url.includes('robot-expressive')) {
+              const initCtx = { root, chains, headRig: headRigRef.current, vrm: null };
+              if (chains.leftArm?.upper && chains.leftArm?.lower) {
+                applyAnatomicalArmPose(chains.leftArm, initGlbPose.leftArm, initCtx);
+              }
+              if (chains.rightArm?.upper && chains.rightArm?.lower) {
+                applyAnatomicalArmPose(chains.rightArm, initGlbPose.rightArm, initCtx);
+              }
+            }
             modelRef.current = nextState;
             setLoadedModel(nextState);
             onLoaded?.();
@@ -1136,10 +1255,11 @@ function AvatarStageScene({
             if (handPos.y > shoulderPos.y) sign = -1;
           }
 
-          if (leftUpperArm) leftUpperArm.rotation.set(0.03, 0, sign * VRM_REST_UPPER_ARM_Z);
-          if (rightUpperArm) rightUpperArm.rotation.set(0.03, 0, -sign * VRM_REST_UPPER_ARM_Z);
-          if (leftLowerArm) leftLowerArm.rotation.set(0, sign * 0.06, sign * 0.04);
-          if (rightLowerArm) rightLowerArm.rotation.set(0, -sign * 0.06, -sign * 0.04);
+          const initVrmPose = getAvatarBodyPose(bodyPose);
+          if (leftUpperArm) leftUpperArm.rotation.set(0.03 + initVrmPose.leftArm.flexionRad, 0, sign * (VRM_REST_UPPER_ARM_Z - initVrmPose.leftArm.abductionRad * 0.25));
+          if (rightUpperArm) rightUpperArm.rotation.set(0.03 + initVrmPose.rightArm.flexionRad, 0, -sign * (VRM_REST_UPPER_ARM_Z - initVrmPose.rightArm.abductionRad * 0.25));
+          if (leftLowerArm) leftLowerArm.rotation.set(0, sign * initVrmPose.leftArm.elbowFlexionRad, sign * 0.05);
+          if (rightLowerArm) rightLowerArm.rotation.set(0, -sign * initVrmPose.rightArm.elbowFlexionRad, -sign * 0.05);
 
           vrmInstance.update(0);
           const headNode = vrmInstance.humanoid?.getNormalizedBoneNode('head');
@@ -1161,6 +1281,9 @@ function AvatarStageScene({
             armSign: sign,
             ...preFrame,
           };
+          if (modelRef.current?.root && modelRef.current.root !== vrmInstance.scene) {
+            safeDisposeObject(modelRef.current.root, gl);
+          }
           modelRef.current = nextState;
           setLoadedModel(nextState);
           onLoaded?.();
@@ -1235,12 +1358,18 @@ function AvatarStageScene({
 
     return () => {
       active = false;
+    };
+  }, [cleanAvatarUrl, reloadKey, isProceduralOrb, gl]);
+
+  // Dispose active 3D model strictly on unmount (swaps dispose seamlessly inside onGltfLoaded)
+  useEffect(() => {
+    return () => {
       if (modelRef.current?.root) {
         safeDisposeObject(modelRef.current.root, gl);
         modelRef.current = null;
       }
     };
-  }, [cleanAvatarUrl, reloadKey, isProceduralOrb, gl]);
+  }, [gl]);
 
   // Apply unified body/face morphing, complexion/material styling & 3D wardrobe without reloading geometry
   useEffect(() => {
@@ -1261,16 +1390,20 @@ function AvatarStageScene({
     const isPlatinum =
       preset?.bustFinish === 'platinum' || String(avatarUrl || '').includes('#enterprise-platinum');
 
-    applyAvatarBodyAndFaceCustomization(root, effectiveProfile, loadedModel.vrm);
-    applyAvatarAppearanceMaterials(root, effectiveProfile, {
-      baseVrmUrl: cleanAvatarUrl,
-      isPlatinumBust: isPlatinum,
-    });
-    applyAvatarWardrobe3D(root, effectiveProfile, {
-      vrm: loadedModel.vrm,
-      baseUrl: cleanAvatarUrl,
-    });
-    applyPhysicalPortraitMaterialPass(root, activeLighting.envIntensity);
+    try {
+      applyAvatarBodyAndFaceCustomization(root, effectiveProfile, loadedModel.vrm);
+      applyAvatarAppearanceMaterials(root, effectiveProfile, {
+        baseVrmUrl: cleanAvatarUrl,
+        isPlatinumBust: isPlatinum,
+      });
+      applyAvatarWardrobe3D(root, effectiveProfile, {
+        vrm: loadedModel.vrm,
+        baseUrl: cleanAvatarUrl,
+      });
+      applyPhysicalPortraitMaterialPass(root, activeLighting.envIntensity);
+    } catch (err) {
+      console.warn('[MayaAvatar] Customization pass skipped:', err);
+    }
 
     return () => {
       disposeWardrobeAttachments(root);
@@ -1316,34 +1449,69 @@ function AvatarStageScene({
     // Smooth camera shot transitions or zoom elevator
     if (!isProceduralOrb && controlsRef.current && !activeDragRef.current) {
       const controls = controlsRef.current;
-      const anim = cameraAnimRef.current;
-      if (anim) {
-        const camAlpha = 1 - Math.exp(-8.5 * Math.max(0.008, dt));
-        camera.position.lerp(anim.pos, camAlpha);
-        controls.target.lerp(anim.target, camAlpha);
+      const camPosFinite =
+        Number.isFinite(camera.position.x) &&
+        Number.isFinite(camera.position.y) &&
+        Number.isFinite(camera.position.z);
+      const targetFinite =
+        Number.isFinite(controls.target.x) &&
+        Number.isFinite(controls.target.y) &&
+        Number.isFinite(controls.target.z);
+      if (!camPosFinite || !targetFinite) {
+        cameraAnimRef.current = null;
+        const safeAspect = viewportSize.height > 0 ? viewportSize.width / viewportSize.height : 1.6;
+        const recoveryPose = computeCameraPose({
+          framing,
+          faceY: current.faceY ?? 1.48,
+          bodyCenterY: current.bodyCenterY ?? 0.81,
+          fullDist: current.fullDist ?? 3.45,
+          totalW: current.totalW ?? 0.55,
+          faceDist: current.faceDist ?? 1.55,
+          portraitDist: current.portraitDist ?? 0.88,
+          nearElevatorDist: current.nearElevatorDist ?? 1.05,
+          farElevatorDist: current.farElevatorDist ?? 2.85,
+          isBust: Boolean(current.isBust),
+          isHalfBody: Boolean(current.isHalfBody),
+          aspect: safeAspect,
+        });
+        camera.position.set(recoveryPose.pos[0], recoveryPose.pos[1], recoveryPose.pos[2]);
+        controls.target.set(recoveryPose.target[0], recoveryPose.target[1], recoveryPose.target[2]);
         controls.update();
-        if (camera.position.distanceTo(anim.pos) < 0.008 && controls.target.distanceTo(anim.target) < 0.008) {
-          camera.position.copy(anim.pos);
-          controls.target.copy(anim.target);
-          controls.update();
-          cameraAnimRef.current = null;
-        }
       } else {
-        const dist = camera.position.distanceTo(controls.target);
-        const desiredY = computeDesiredTargetY(
-          dist,
-          current.bodyCenterY ?? 0.81,
-          current.faceY ?? 1.48,
-          current.nearElevatorDist ?? 1.05,
-          current.farElevatorDist ?? 2.85
-        );
-        const nextY = THREE.MathUtils.lerp(controls.target.y, desiredY, 0.14);
-        const dy = nextY - controls.target.y;
-        controls.target.set(0, nextY, 0);
-        camera.position.y += dy;
-        controls.update();
+        const anim = cameraAnimRef.current;
+        if (anim) {
+          const camAlpha = 1 - Math.exp(-8.5 * Math.max(0.008, dt));
+          camera.position.lerp(anim.pos, camAlpha);
+          controls.target.lerp(anim.target, camAlpha);
+          controls.update();
+          if (camera.position.distanceTo(anim.pos) < 0.008 && controls.target.distanceTo(anim.target) < 0.008) {
+            camera.position.copy(anim.pos);
+            controls.target.copy(anim.target);
+            controls.update();
+            cameraAnimRef.current = null;
+          }
+        } else {
+          const dist = camera.position.distanceTo(controls.target);
+          const desiredY = computeDesiredTargetY(
+            dist,
+            current.bodyCenterY ?? 0.81,
+            current.faceY ?? 1.48,
+            current.nearElevatorDist ?? 1.05,
+            current.farElevatorDist ?? 2.85
+          );
+          const nextY = THREE.MathUtils.lerp(controls.target.y, desiredY, 0.14);
+          const dy = nextY - controls.target.y;
+          if (Number.isFinite(dist) && Number.isFinite(desiredY) && Number.isFinite(nextY) && Number.isFinite(dy)) {
+            controls.target.set(0, nextY, 0);
+            camera.position.y += dy;
+            controls.update();
+          }
+        }
       }
     }
+
+    const exprBoostActive = exprBoostFramesRef.current > 0;
+    if (exprBoostActive) exprBoostFramesRef.current -= 1;
 
     // 3. Animate VRM Avatar
     if (current.vrm) {
@@ -1386,14 +1554,14 @@ function AvatarStageScene({
             ? 0.28
             : isHandsOnHips
             ? 0.08
-            : 0.03 + talkGesture + lConvoW * presence.convoArmLeft.flexionRad * 0.85;
+            : 0.03 + activeBodyPose.leftArm.flexionRad + talkGesture + lConvoW * presence.convoArmLeft.flexionRad * 0.75;
           const targetLZ = isNamasteBow
             ? sign * 0.38
             : isHandsOnHips
             ? sign * 0.85
-            : sign * (VRM_REST_UPPER_ARM_Z - lConvoW * (presence.convoArmLeft.abductionRad * 0.8 + 0.06) + Math.sin(t * 1.5) * 0.01);
-          leftUpperArm.rotation.x = THREE.MathUtils.lerp(leftUpperArm.rotation.x, targetLX, 0.12);
-          leftUpperArm.rotation.z = THREE.MathUtils.lerp(leftUpperArm.rotation.z, targetLZ, 0.12);
+            : sign * (VRM_REST_UPPER_ARM_Z - activeBodyPose.leftArm.abductionRad * 0.32 - lConvoW * (presence.convoArmLeft.abductionRad * 0.65) + Math.sin(t * 1.5) * 0.012);
+          leftUpperArm.rotation.x = THREE.MathUtils.lerp(leftUpperArm.rotation.x, targetLX, 0.14);
+          leftUpperArm.rotation.z = THREE.MathUtils.lerp(leftUpperArm.rotation.z, targetLZ, 0.14);
         }
         if (rightUpperArm && rightLowerArm && !isRightArmDragged) {
           if (isWaving) {
@@ -1432,23 +1600,23 @@ function AvatarStageScene({
           } else {
             rightUpperArm.rotation.x = THREE.MathUtils.lerp(
               rightUpperArm.rotation.x,
-              0.03 - talkGesture + rConvoW * presence.convoArmRight.flexionRad * 0.9,
-              0.1
+              0.03 + activeBodyPose.rightArm.flexionRad - talkGesture + rConvoW * presence.convoArmRight.flexionRad * 0.78,
+              0.14
             );
             rightUpperArm.rotation.z = THREE.MathUtils.lerp(
               rightUpperArm.rotation.z,
-              -sign * (VRM_REST_UPPER_ARM_Z - rConvoW * (presence.convoArmRight.abductionRad * 0.8 + 0.08) + Math.sin(t * 1.5) * 0.01),
-              0.1
+              -sign * (VRM_REST_UPPER_ARM_Z - activeBodyPose.rightArm.abductionRad * 0.32 - rConvoW * (presence.convoArmRight.abductionRad * 0.65) + Math.sin(t * 1.5) * 0.012),
+              0.14
             );
             rightLowerArm.rotation.y = THREE.MathUtils.lerp(
               rightLowerArm.rotation.y,
-              -sign * (0.06 + rConvoW * presence.convoArmRight.elbowFlexionRad * 0.85),
-              0.12
+              -sign * (activeBodyPose.rightArm.elbowFlexionRad + rConvoW * presence.convoArmRight.elbowFlexionRad * 0.75),
+              0.14
             );
             rightLowerArm.rotation.z = THREE.MathUtils.lerp(
               rightLowerArm.rotation.z,
               -sign * (0.04 + rConvoW * presence.convoArmRight.wristPitchRad * 0.4),
-              0.12
+              0.14
             );
           }
         }
@@ -1457,30 +1625,30 @@ function AvatarStageScene({
             ? sign * 1.42
             : isHandsOnHips
             ? sign * 1.15
-            : sign * (0.06 + lConvoW * presence.convoArmLeft.elbowFlexionRad * 0.85);
+            : sign * (activeBodyPose.leftArm.elbowFlexionRad + lConvoW * presence.convoArmLeft.elbowFlexionRad * 0.75);
           const targetLLZ = isNamasteBow
             ? -sign * 0.15
             : isHandsOnHips
             ? -sign * 0.22
             : sign * (0.04 + lConvoW * presence.convoArmLeft.wristPitchRad * 0.4 + (isSpeaking ? Math.abs(Math.sin(t * 3.2)) * 0.04 : 0));
-          leftLowerArm.rotation.y = THREE.MathUtils.lerp(leftLowerArm.rotation.y, targetLLY, 0.12);
-          leftLowerArm.rotation.z = THREE.MathUtils.lerp(leftLowerArm.rotation.z, targetLLZ, 0.12);
+          leftLowerArm.rotation.y = THREE.MathUtils.lerp(leftLowerArm.rotation.y, targetLLY, 0.14);
+          leftLowerArm.rotation.z = THREE.MathUtils.lerp(leftLowerArm.rotation.z, targetLLZ, 0.14);
         }
         if (chest) {
           chest.rotation.x = THREE.MathUtils.lerp(
             chest.rotation.x,
-            presence.breathChest + (isNamasteBow ? 0.16 : 0),
+            presence.breathChest + activeBodyPose.spinePitchRad + (isNamasteBow ? 0.16 : 0),
             0.12
           );
-          chest.rotation.y = THREE.MathUtils.lerp(chest.rotation.y, presence.spineCounterYaw, 0.08);
+          chest.rotation.y = THREE.MathUtils.lerp(chest.rotation.y, presence.spineCounterYaw + activeBodyPose.spineYawRad, 0.1);
         }
         if (spine) {
           spine.rotation.x = THREE.MathUtils.lerp(
             spine.rotation.x,
-            presence.breathChest * 1.2 + (isNamasteBow ? 0.08 : 0),
+            presence.breathChest * 1.2 + activeBodyPose.spinePitchRad * 0.5 + (isNamasteBow ? 0.08 : 0),
             0.12
           );
-          spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, presence.hipSwayRoll * 0.6, 0.08);
+          spine.rotation.z = THREE.MathUtils.lerp(spine.rotation.z, presence.hipSwayRoll * 0.6 + activeBodyPose.spineRollRad, 0.1);
         }
         if (headRigRef.current) {
           const isDraggingHeadNow = activeDragRef.current?.chainId === 'head';
@@ -1552,6 +1720,9 @@ function AvatarStageScene({
         cheekWarmth: presence.cheekWarmth,
         smileStrength: 0.28,
         time: t,
+        dt,
+        immediateBoost: exprBoostActive,
+        expressionIntensity,
       });
 
       currentVrm.update(dt);
@@ -1573,16 +1744,18 @@ function AvatarStageScene({
       const sp2Base = current.root.userData.bip01Spine2BaseQuat || current.root.userData.validSpine2BaseQuat;
       if (sp2 && sp2Base) {
         const breathe =
-          presence.breathChest + (isSpeaking ? talkValue * 0.008 : 0) + (gesture === 'namaste_bow' ? 0.16 : 0);
+          presence.breathChest + activeBodyPose.spinePitchRad + (isSpeaking ? talkValue * 0.008 : 0) + (gesture === 'namaste_bow' ? 0.16 : 0);
+        const yawPose = presence.spineCounterYaw * 0.65 + activeBodyPose.spineYawRad;
+        const rollPose = presence.hipSwayRoll * 0.45 + activeBodyPose.spineRollRad;
         if (current.root.userData.isRocketbox) {
           sp2.quaternion
             .copy(sp2Base)
-            .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(presence.hipSwayRoll * 0.45, presence.spineCounterYaw * 0.65, breathe)));
+            .multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rollPose, yawPose, breathe)));
         } else if (sp2.parent) {
           const spParentQ = new THREE.Quaternion();
           sp2.parent.getWorldQuaternion(spParentQ);
           const worldBreathe = new THREE.Quaternion().setFromEuler(
-            new THREE.Euler(breathe, presence.spineCounterYaw * 0.65, presence.hipSwayRoll * 0.45)
+            new THREE.Euler(breathe, yawPose, rollPose)
           );
           const localBreathe = spParentQ.clone().invert().multiply(worldBreathe).multiply(spParentQ);
           sp2.quaternion.copy(sp2Base).premultiply(localBreathe);
@@ -1715,15 +1888,53 @@ function AvatarStageScene({
         elbowFlexionRad: 1.55,
       });
     } else {
-      if (isSpeaking && presence.convoArmRight.activeWeight > 0.03) {
-        applySafeGlbArmPose('rightArm', presence.convoArmRight);
+      const rightPose =
+        isSpeaking && presence.convoArmRight.activeWeight > 0.03
+          ? {
+              flexionRad: activeBodyPose.rightArm.flexionRad + presence.convoArmRight.flexionRad * 0.75,
+              abductionRad: activeBodyPose.rightArm.abductionRad + presence.convoArmRight.abductionRad * 0.65,
+              axialTwistRad: activeBodyPose.rightArm.axialTwistRad + presence.convoArmRight.axialTwistRad * 0.75,
+              elbowFlexionRad: Math.max(activeBodyPose.rightArm.elbowFlexionRad, presence.convoArmRight.elbowFlexionRad * 0.9),
+            }
+          : activeBodyPose.rightArm;
+      const leftPose =
+        isSpeaking && presence.convoArmLeft.activeWeight > 0.03
+          ? {
+              flexionRad: activeBodyPose.leftArm.flexionRad + presence.convoArmLeft.flexionRad * 0.75,
+              abductionRad: activeBodyPose.leftArm.abductionRad + presence.convoArmLeft.abductionRad * 0.65,
+              axialTwistRad: activeBodyPose.leftArm.axialTwistRad + presence.convoArmLeft.axialTwistRad * 0.75,
+              elbowFlexionRad: Math.max(activeBodyPose.leftArm.elbowFlexionRad, presence.convoArmLeft.elbowFlexionRad * 0.9),
+            }
+          : activeBodyPose.leftArm;
+      if (glbChains?.rightArm) {
+        applySafeGlbArmPose('rightArm', rightPose);
       } else {
         slerpArmToRest('rightArm');
       }
-      if (isSpeaking && presence.convoArmLeft.activeWeight > 0.03) {
-        applySafeGlbArmPose('leftArm', presence.convoArmLeft);
+      if (glbChains?.leftArm) {
+        applySafeGlbArmPose('leftArm', leftPose);
       } else {
         slerpArmToRest('leftArm');
+      }
+    }
+    if (cleanAvatarUrl.includes('cyber-xbot') && current.glbHead) {
+      const eyeL = current.glbHead.getObjectByName('nexus_eye_left');
+      const eyeR = current.glbHead.getObjectByName('nexus_eye_right');
+      const eyeScaleY = Math.max(0.06, 1.0 - blinkVal * 0.94);
+      if (eyeL) eyeL.scale.set(eyeScaleY, 1.0, 0.28);
+      if (eyeR) eyeR.scale.set(eyeScaleY, 1.0, 0.28);
+      const mouthGroup = current.glbHead.getObjectByName('nexus_mouth_group');
+      if (mouthGroup) {
+        mouthGroup.children.forEach((bar, idx) => {
+          const wave = isSpeaking
+            ? 1.0 + talkValue * (1.2 + 0.65 * Math.abs(Math.sin(t * 12.0 + idx * 1.1)))
+            : 1.0 + 0.08 * Math.sin(t * 2.5 + idx * 0.8);
+          bar.scale.set(1.0, wave, 1.0);
+        });
+      }
+      const statusJewel = current.glbHead.getObjectByName('nexus_status_jewel');
+      if (statusJewel?.material?.emissiveIntensity !== undefined) {
+        statusJewel.material.emissiveIntensity = 2.0 + Math.sin(t * 3.5) * 0.4 + (isSpeaking ? talkValue * 1.2 : 0);
       }
     }
     for (const mesh of current.glbMorphMeshes || []) {
@@ -1739,13 +1950,16 @@ function AvatarStageScene({
         cheekWarmth: presence.cheekWarmth,
         smileStrength: 0.28,
         time: t,
+        dt,
+        immediateBoost: exprBoostActive,
+        expressionIntensity,
       });
     }
   });
 
   return (
     <>
-      <StageLightingRig lightingPreset={activeLightingId} />
+      <StageLightingRig lightingPreset={activeLightingId} reloadKey={reloadKey} />
       <OrbitControls
         ref={controlsRef}
         enablePan={false}
@@ -1765,15 +1979,15 @@ function AvatarStageScene({
         isListening={Boolean(isListening)}
         isThinking={Boolean(isThinking)}
         visible={!isProceduralOrb}
+        reloadKey={reloadKey}
       />
       {isProceduralOrb ? (
-        isProceduralSovereign ? (
-          <ProceduralSovereignMonolith isSpeaking={isSpeaking} audioAnalyser={audioAnalyser} />
-        ) : isProceduralChronos ? (
-          <ProceduralChronosTesseract isSpeaking={isSpeaking} audioAnalyser={audioAnalyser} />
-        ) : (
-          <ProceduralNeuralOrb isSpeaking={isSpeaking} audioAnalyser={audioAnalyser} />
-        )
+        <ProceduralCharacterRig
+          avatarUrl={avatarUrl}
+          isSpeaking={isSpeaking}
+          emotion={emotion}
+          audioAnalyser={audioAnalyser}
+        />
       ) : (
         loadedModel?.root && <primitive key={loadedModel.root.uuid} object={loadedModel.root} />
       )}
@@ -1829,6 +2043,12 @@ export default function MayaAvatarStage({
   onChangeFraming = null,
   lightingPreset = undefined,
   onChangeLightingPreset = null,
+  bodyPose = 'relaxed_natural',
+  onChangeBodyPose = null,
+  expressionIntensity = 1.0,
+  savedRigPose = null,
+  rigHandleRef = null,
+  onRequestSaveScene = null,
   theme = null,
   customization = null,
   isSpeaking = false,
@@ -1848,6 +2068,7 @@ export default function MayaAvatarStage({
 }) {
   const [contextLost, setContextLost] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [isSwitchingModel, setIsSwitchingModel] = useState(false);
   const [loadPct, setLoadPct] = useState(0);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -1858,12 +2079,18 @@ export default function MayaAvatarStage({
   const tempExprTimerRef = useRef(null);
   const [localFraming, setLocalFraming] = useState(normalizeCameraShotId(framing));
   const [localLighting, setLocalLighting] = useState(normalizeLightingPresetId(lightingPreset));
+  const [localBodyPose, setLocalBodyPose] = useState(normalizeBodyPoseId(bodyPose));
   const [localGesture, setLocalGesture] = useState(gesture || 'idle');
   const localGestureTimerRef = useRef(null);
   const [resetPoseNonce, setResetPoseNonce] = useState(0);
   const [resetViewNonce, setResetViewNonce] = useState(0);
   const [dragState, setDragState] = useState({ activeLimbLabel: null, hasManualPose: false });
   const [showExpressionsTray, setShowExpressionsTray] = useState(false);
+  const [showStageMoreMenu, setShowStageMoreMenu] = useState(false);
+
+  useEffect(() => {
+    setLocalBodyPose(normalizeBodyPoseId(bodyPose));
+  }, [bodyPose]);
 
   useEffect(() => {
     if (emotion) setLocalEmotion(emotion);
@@ -1886,7 +2113,14 @@ export default function MayaAvatarStage({
   const activeFraming = onChangeFraming ? normalizeCameraShotId(framing) : localFraming;
   const activeLightingId = lightingPreset !== undefined && onChangeLightingPreset ? normalizeLightingPresetId(lightingPreset) : localLighting;
   const activeLightingObj = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];
+  const activeBodyPoseId = onChangeBodyPose ? normalizeBodyPoseId(bodyPose) : localBodyPose;
   const activeGesture = onTriggerGesture ? gesture || 'idle' : localGesture;
+
+  const handleSelectBodyPose = (nextPoseId) => {
+    const normalized = normalizeBodyPoseId(nextPoseId);
+    setLocalBodyPose(normalized);
+    onChangeBodyPose?.(normalized);
+  };
 
   const handleSelectFraming = (nextShot) => {
     const normalized = normalizeCameraShotId(nextShot);
@@ -1969,19 +2203,65 @@ export default function MayaAvatarStage({
       onExpressionClick?.(exprId);
     }
   };
-  const isProceduralStage =
-    avatarUrl === 'procedural://neural-orb' ||
-    avatarUrl === 'procedural://quantum-chronos' ||
-    avatarUrl === 'procedural://sovereign-monolith';
+  const isProceduralStage = isProceduralAvatarUrl(avatarUrl);
 
+  const MAX_AUTO_RECOVERIES = 4;
   const recoveryCountRef = useRef(0);
   const lostTimerRef = useRef(null);
   const webglCleanupRef = useRef(null);
+  const glRef = useRef(null);
+  const pendingVisibleRecoverRef = useRef(false);
+  const contextLostRef = useRef(contextLost);
+  const loadErrorRef = useRef(loadError);
+  contextLostRef.current = contextLost;
+  loadErrorRef.current = loadError;
 
-  const cleanAvatarUrlForStage = String(avatarUrl || DEFAULT_VRM_URL).split('#')[0];
+  const recoverWebGLCanvas = useCallback((resetCounter = false) => {
+    if (lostTimerRef.current) {
+      clearTimeout(lostTimerRef.current);
+      lostTimerRef.current = null;
+    }
+    pendingVisibleRecoverRef.current = false;
+    if (resetCounter) {
+      recoveryCountRef.current = 0;
+    }
+    setContextLost(false);
+    setLoadError(null);
+    setCanvasKey((k) => k + 1);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
-    setLoaded(false);
+    if (typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    const handleResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      let isLost = false;
+      try {
+        isLost = Boolean(glRef.current?.getContext?.()?.isContextLost?.());
+      } catch {
+        isLost = false;
+      }
+      if (pendingVisibleRecoverRef.current || contextLostRef.current || Boolean(loadErrorRef.current) || isLost) {
+        recoverWebGLCanvas(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+    };
+  }, [recoverWebGLCanvas]);
+
+  const cleanAvatarUrlForStage = String(avatarUrl || DEFAULT_VRM_URL).split('#')[0];
+  const hasLoadedOnceRef = useRef(false);
+
+  useEffect(() => {
+    if (hasLoadedOnceRef.current && loaded) {
+      setIsSwitchingModel(true);
+    } else {
+      setLoaded(false);
+    }
     setLoadPct(0);
     setLoadError(null);
   }, [cleanAvatarUrlForStage, reloadKey, canvasKey]);
@@ -2011,17 +2291,7 @@ export default function MayaAvatarStage({
       isListening={isListening}
       isThinking={isThinking}
       errorMsg={loadError || (contextLost ? 'Restoring Maya…' : null)}
-      onRetry={() => {
-        if (lostTimerRef.current) {
-          clearTimeout(lostTimerRef.current);
-          lostTimerRef.current = null;
-        }
-        recoveryCountRef.current = 0;
-        setContextLost(false);
-        setLoadError(null);
-        setCanvasKey((k) => k + 1);
-        setReloadKey((k) => k + 1);
-      }}
+      onRetry={() => recoverWebGLCanvas(true)}
     />
   );
 
@@ -2060,7 +2330,7 @@ export default function MayaAvatarStage({
       style={stageBgStyle}
       className={`relative flex flex-col overflow-hidden bg-gradient-to-b from-[#0d1736] via-[#091128] to-[#050814] ${className}`}
     >
-      <div className="relative flex-1 min-h-0 w-full overflow-hidden">
+      <div className="relative flex-1 min-h-[220px] w-full overflow-hidden">
         <div
           style={glowStyle}
           className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
@@ -2078,6 +2348,13 @@ export default function MayaAvatarStage({
             <span className="text-[10px] font-mono text-cyan-200/80">
               {loadPct > 0 ? `Loading Maya… ${loadPct}%` : 'Initializing Maya…'}
             </span>
+          </div>
+        )}
+
+        {loaded && isSwitchingModel && !contextLost && !loadError && (
+          <div className="pointer-events-none absolute top-2 right-2 z-20 flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-cyan-400/50 text-[9px] font-mono text-cyan-200 backdrop-blur-md">
+            <span className="w-2.5 h-2.5 rounded-full border border-cyan-300 border-t-transparent animate-spin" />
+            <span>Switching…</span>
           </div>
         )}
 
@@ -2106,6 +2383,7 @@ export default function MayaAvatarStage({
                 }}
                 onCreated={({ gl }) => {
                   webglCleanupRef.current?.();
+                  glRef.current = gl;
                   const canvas = gl.domElement;
 
                   const onContextLost = (e) => {
@@ -2115,10 +2393,23 @@ export default function MayaAvatarStage({
                       clearTimeout(lostTimerRef.current);
                       lostTimerRef.current = null;
                     }
+                    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                      pendingVisibleRecoverRef.current = true;
+                      return;
+                    }
                     lostTimerRef.current = setTimeout(() => {
                       lostTimerRef.current = null;
-                      setLoadError('WebGL context paused — tap Retry');
-                    }, 4500);
+                      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                        pendingVisibleRecoverRef.current = true;
+                        return;
+                      }
+                      if (recoveryCountRef.current < MAX_AUTO_RECOVERIES) {
+                        recoveryCountRef.current += 1;
+                        recoverWebGLCanvas(false);
+                      } else {
+                        setLoadError('WebGL context paused — tap Retry');
+                      }
+                    }, 2200);
                   };
 
                   const onContextRestored = () => {
@@ -2126,6 +2417,7 @@ export default function MayaAvatarStage({
                       clearTimeout(lostTimerRef.current);
                       lostTimerRef.current = null;
                     }
+                    pendingVisibleRecoverRef.current = false;
                     recoveryCountRef.current = 0;
                     setContextLost(false);
                     setLoadError(null);
@@ -2135,6 +2427,9 @@ export default function MayaAvatarStage({
                   canvas.addEventListener('webglcontextlost', onContextLost, false);
                   canvas.addEventListener('webglcontextrestored', onContextRestored, false);
                   webglCleanupRef.current = () => {
+                    if (glRef.current === gl) {
+                      glRef.current = null;
+                    }
                     canvas.removeEventListener('webglcontextlost', onContextLost, false);
                     canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
                   };
@@ -2145,6 +2440,10 @@ export default function MayaAvatarStage({
                   reloadKey={reloadKey}
                   framing={activeFraming}
                   lightingPreset={activeLightingId}
+                  bodyPose={activeBodyPoseId}
+                  expressionIntensity={expressionIntensity}
+                  savedRigPose={savedRigPose}
+                  rigHandleRef={rigHandleRef}
                   customization={customization}
                   isSpeaking={isSpeaking}
                   isListening={isListening}
@@ -2157,18 +2456,27 @@ export default function MayaAvatarStage({
                   audioAnalyser={audioAnalyser}
                   lipSyncEnabled={lipSyncEnabled}
                   lipSyncIntensity={lipSyncIntensity}
-                  onLoadStart={() => {
-                    setLoaded(false);
+                  onLoadStart={(info) => {
+                    if (info?.hasPrevious && hasLoadedOnceRef.current) {
+                      setIsSwitchingModel(true);
+                    } else {
+                      setLoaded(false);
+                    }
                     setLoadPct(0);
                     setLoadError(null);
                   }}
                   onProgress={(pct) => setLoadPct(pct)}
                   onLoaded={() => {
                     recoveryCountRef.current = 0;
+                    hasLoadedOnceRef.current = true;
                     setLoadPct(100);
                     setLoaded(true);
+                    setIsSwitchingModel(false);
                   }}
-                  onError={(msg) => setLoadError(msg)}
+                  onError={(msg) => {
+                    setIsSwitchingModel(false);
+                    setLoadError(msg);
+                  }}
                 />
               </Canvas>
             </MayaWebGLErrorBoundary>
@@ -2229,12 +2537,19 @@ export default function MayaAvatarStage({
           )}
 
           {showStageControls && (
-            <div className="flex items-center justify-between gap-1 flex-wrap">
-              <div className="flex items-center gap-1 flex-wrap">
+            <div className="relative flex items-center justify-between gap-1">
+              {showStageMoreMenu && (
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setShowStageMoreMenu(false)}
+                  aria-hidden="true"
+                />
+              )}
+              <div className="flex items-center gap-1 min-w-0">
                 <div
                   role="group"
                   aria-label="Camera Shots"
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-slate-900/90 border border-white/15"
+                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-slate-900/90 border border-white/15 shrink-0"
                 >
                   {AVATAR_CAMERA_ORDER.map((shotId) => {
                     const shot = AVATAR_CAMERA_SHOTS[shotId];
@@ -2257,43 +2572,23 @@ export default function MayaAvatarStage({
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  data-testid="maya-stage-lighting-btn"
-                  onClick={handleCycleLighting}
-                  title={`Cycle studio lighting (${activeLightingObj.label})`}
-                  className="px-2 py-0.5 rounded-full bg-slate-900/90 hover:bg-white/15 border border-white/15 text-[9px] font-mono text-amber-200 cursor-pointer"
+                <select
+                  aria-label="Avatar Body Pose"
+                  data-testid="maya-stage-pose-select"
+                  value={activeBodyPoseId}
+                  onChange={(e) => handleSelectBodyPose(e.target.value)}
+                  title="Choose natural body posture or pose"
+                  className="min-w-0 max-w-[125px] px-2 py-0.5 rounded-full bg-slate-900/95 hover:bg-slate-800 border border-cyan-400/35 text-[9px] font-mono font-bold text-cyan-200 cursor-pointer"
                 >
-                  ☀ {activeLightingObj.label}
-                </button>
+                  {AVATAR_BODY_POSES.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-[#070d1b] text-white">
+                      {p.icon} {p.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div className="flex items-center gap-1 flex-wrap">
-                <div
-                  role="group"
-                  aria-label="Quick Gestures"
-                  className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-slate-900/90 border border-white/15"
-                >
-                  {AVATAR_STAGE_GESTURES.map((g) => {
-                    const activeG = activeGesture === g.id;
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        data-testid={`maya-stage-gesture-btn-${g.id}`}
-                        onClick={() => handleTriggerGesture(g.id)}
-                        title={`Perform ${g.label} gesture`}
-                        className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono transition cursor-pointer flex items-center gap-0.5 ${
-                          activeG
-                            ? 'bg-emerald-400 text-slate-950 font-bold shadow'
-                            : 'text-slate-200 hover:bg-white/15'
-                        }`}
-                      >
-                        <span>{g.icon}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   data-testid="maya-stage-expressions-toggle"
@@ -2310,18 +2605,90 @@ export default function MayaAvatarStage({
                 </button>
                 <button
                   type="button"
-                  data-testid="maya-stage-reset-btn"
-                  onClick={handleResetViewAndPose}
+                  data-testid="maya-stage-more-btn"
+                  aria-expanded={showStageMoreMenu}
+                  onClick={() => setShowStageMoreMenu((v) => !v)}
                   className={`px-2 py-0.5 rounded-full border text-[9px] font-mono font-bold cursor-pointer transition ${
-                    dragState.hasManualPose
-                      ? 'bg-amber-500/30 hover:bg-amber-500/45 border-amber-400/60 text-amber-100'
+                    showStageMoreMenu || dragState.hasManualPose
+                      ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200'
                       : 'bg-slate-900/90 hover:bg-white/15 border-white/15 text-slate-200'
                   }`}
-                  title="Reset camera angle, pose, and manual limb drags"
+                  title="Lighting, Gestures, Save Scene & Reset"
                 >
-                  ↺ Reset
+                  Stage ▾
                 </button>
               </div>
+
+              {showStageMoreMenu && (
+                <div className="absolute right-0 bottom-full mb-1.5 z-30 w-60 rounded-2xl border border-cyan-400/35 bg-slate-950/95 p-2.5 shadow-2xl backdrop-blur-xl space-y-2">
+                  <button
+                    type="button"
+                    data-testid="maya-stage-lighting-btn"
+                    onClick={handleCycleLighting}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-[10px] font-mono text-amber-200 cursor-pointer flex items-center justify-between"
+                  >
+                    <span>☀ Lighting</span>
+                    <span>{activeLightingObj.label}</span>
+                  </button>
+
+                  <div className="space-y-1">
+                    <div className="text-[9px] font-mono uppercase text-slate-400 px-1">Quick Gestures</div>
+                    <div
+                      role="group"
+                      aria-label="Quick Gestures"
+                      className="grid grid-cols-3 gap-1"
+                    >
+                      {AVATAR_STAGE_GESTURES.map((g) => {
+                        const activeG = activeGesture === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            data-testid={`maya-stage-gesture-btn-${g.id}`}
+                            onClick={() => handleTriggerGesture(g.id)}
+                            title={`Perform ${g.label} gesture`}
+                            className={`px-1.5 py-1 rounded-lg text-[9px] font-mono transition cursor-pointer flex items-center justify-center gap-1 border ${
+                              activeG
+                                ? 'bg-emerald-400 text-slate-950 border-emerald-200 font-bold'
+                                : 'bg-slate-900 text-slate-200 border-white/10 hover:bg-white/10'
+                            }`}
+                          >
+                            <span>{g.icon}</span>
+                            <span className="truncate">{g.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-white/10">
+                    {onRequestSaveScene && (
+                      <button
+                        type="button"
+                        data-testid="maya-stage-save-scene-btn"
+                        onClick={() => {
+                          setShowStageMoreMenu(false);
+                          onRequestSaveScene();
+                        }}
+                        className="flex-1 px-2 py-1 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-300/50 text-[9px] font-mono font-bold text-white cursor-pointer"
+                      >
+                        💾 Save Scene
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="maya-stage-reset-btn"
+                      onClick={() => {
+                        setShowStageMoreMenu(false);
+                        handleResetViewAndPose();
+                      }}
+                      className="flex-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-white/10 border border-white/15 text-[9px] font-mono font-bold text-slate-200 cursor-pointer"
+                    >
+                      ↺ Reset Pose
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
