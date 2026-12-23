@@ -230,8 +230,12 @@ export function selectVisualDirection({
 
   let postFormat = formatAliases[normalizedFormatOverride] || null;
   if (!postFormat) {
-    const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
-    postFormat = POST_FORMATS[(idx + 1) % POST_FORMATS.length];
+    if (dna?.defaultFormat && POST_FORMATS.includes(dna.defaultFormat)) {
+      postFormat = dna.defaultFormat;
+    } else {
+      const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
+      postFormat = POST_FORMATS[(idx + 1) % POST_FORMATS.length];
+    }
   }
 
   // Archetype selection — honor explicit override only if not banned by Brand Creative DNA
@@ -460,6 +464,85 @@ function getHeadlineFontSize(headline, basePx, compactPx, widePx = null) {
  * Builds crisp HTML for any of the 6 radically distinct editorial cover archetypes.
  * Primary headline & visual centerpiece always stay squarely inside the IG 1:1 & 3:4 grid safe zones.
  */
+function renderBrandHeroLockup({
+  logoUrl,
+  brandName,
+  appDescriptor,
+  accentColor,
+  textColor = '#FFFFFF',
+  chipBg = 'rgba(6,11,24,0.92)',
+  chipBorder = null,
+  logoSize = 114,
+  nameSize = 58,
+}) {
+  const safeBorder = chipBorder || `2.5px solid ${accentColor}`;
+  const safeDesc = escapeHtml(String(appDescriptor || '').toUpperCase().slice(0, 44));
+  return `
+    <div style="display:flex;align-items:center;gap:20px;min-width:0;">
+      <div style="width:${logoSize}px;height:${logoSize}px;border-radius:26px;background:${chipBg};border:${safeBorder};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;box-shadow:0 18px 38px rgba(0,0,0,0.38);">
+        <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;display:block;" alt="" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+        <div class="grotesk" style="font-size:${nameSize}px;line-height:0.94;font-weight:700;letter-spacing:-0.03em;color:${textColor};text-shadow:0 4px 18px rgba(0,0,0,0.36);">${brandName}</div>
+        ${safeDesc ? `<div class="mono" style="font-size:20px;line-height:1.18;font-weight:700;letter-spacing:0.08em;color:${accentColor};">${safeDesc}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderBillboardFooter({ shortDomain, ctaVerb, domainColor, accentColor, ctaTextColor = '#050A14', borderColor = 'rgba(255,255,255,0.24)', ctaBg = null }) {
+  const btnBg = ctaBg || accentColor;
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:2px solid ${borderColor};padding-top:18px;">
+      <div class="mono" style="font-size:28px;font-weight:700;letter-spacing:-0.01em;color:${domainColor};">${shortDomain}</div>
+      <div class="mono" style="font-size:20px;font-weight:800;letter-spacing:0.12em;color:${ctaTextColor};background:${btnBg};padding:16px 32px;border-radius:999px;flex-shrink:0;box-shadow:0 14px 32px rgba(0,0,0,0.32);">
+        ${ctaVerb}
+      </div>
+    </div>`;
+}
+
+function renderTopStatChip({ label, value, accentColor, chipBg = 'rgba(4,9,20,0.88)' }) {
+  return `
+    <div style="padding:12px 20px;border-radius:14px;background:${chipBg};border:2px solid ${accentColor}AA;text-align:right;flex-shrink:0;">
+      <div class="mono" style="font-size:14px;line-height:1.1;letter-spacing:0.14em;color:${accentColor};font-weight:700;">${escapeHtml(label)}</div>
+      <div class="grotesk" style="font-size:26px;line-height:1.15;font-weight:700;color:#FFFFFF;margin-top:2px;">${escapeHtml(value)}</div>
+    </div>`;
+}
+
+function renderFeatureBenefitsBlock({
+  benefits = [],
+  accentColor = '#38BDF8',
+  variant = 'glass', // 'glass' | 'light' | 'color'
+  textColor = '#F8FAFC',
+  isVerticalReel = false,
+  compact = false,
+}) {
+  const items = (Array.isArray(benefits) ? benefits : []).filter(Boolean).slice(0, compact ? 2 : 3);
+  if (items.length === 0) return '';
+  const fSize = compact ? (isVerticalReel ? 25 : 23) : (isVerticalReel ? 26 : 24);
+  const pad = compact ? '13px 20px' : '14px 20px';
+  const gap = compact ? '10px' : '12px';
+
+  const rowsHtml = items
+    .map((line) => {
+      const boxStyle =
+        variant === 'light'
+          ? `background:#FFFFFF;border:1.5px solid rgba(11,14,20,0.14);border-left:5px solid ${accentColor};color:#0B0E14;`
+          : variant === 'color'
+          ? `background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.32);border-left:5px solid ${accentColor};color:${textColor};`
+          : `background:rgba(4,9,20,0.84);border:1.5px solid rgba(255,255,255,0.22);border-left:5px solid ${accentColor};color:#F8FAFC;`;
+      const checkBg = variant === 'light' ? `${accentColor}1E` : `${accentColor}30`;
+      const checkFg = variant === 'light' ? accentColor : '#FFFFFF';
+      return `
+        <div style="${boxStyle}border-radius:16px;padding:${pad};display:flex;align-items:center;gap:14px;box-shadow:0 10px 24px rgba(0,0,0,0.18);">
+          <span style="width:28px;height:28px;border-radius:999px;background:${checkBg};border:1.5px solid ${accentColor};color:${checkFg};display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0;">✓</span>
+          <span style="font-size:${fSize}px;line-height:1.22;font-weight:600;letter-spacing:-0.01em;">${escapeHtml(line)}</span>
+        </div>`;
+    })
+    .join('');
+
+  return `<div style="display:flex;flex-direction:column;gap:${gap};">${rowsHtml}</div>`;
+}
+
 export function buildEditorialCoverHtml({
   width = 1080,
   height = 1350,
@@ -472,172 +555,172 @@ export function buildEditorialCoverHtml({
   issueNumber = '01',
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
   const heroUrl = getHeroUrl(brandMeta, brandProfile);
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const eyebrow = escapeHtml(creative?.eyebrow || 'SENTAIENT EDITION');
-  const headline = String(creative?.coverHeadline || brandMeta?.name || 'Built for Leverage');
+  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
   const accentPhrase = String(creative?.accentPhrase || '');
   const subline = escapeHtml(creative?.subheadline || brandMeta?.tagline || '');
-  const brandName = escapeHtml(brandMeta?.name || 'SentAIent');
+  const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
+  const appDescriptor = String(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App');
+  const featureBenefits =
+    Array.isArray(creative?.featureBenefits) && creative.featureBenefits.length >= 2
+      ? creative.featureBenefits
+      : Array.isArray(dna?.featureBenefits)
+      ? dna.featureBenefits
+      : [];
   const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
-  const heroStat = creative?.heroStat || { value: 'LIVE', label: 'BROWSER NATIVE' };
+  const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'EXPLORE LIVE');
+  const heroStat = creative?.heroStat || { value: '24/7 LIVE', label: 'READY NOW' };
   const isVerticalReel = height / width >= 1.5;
-  const padX = isVerticalReel ? 76 : 74;
-  const safeTop = isVerticalReel ? 168 : 74;
-  const safeBottom = isVerticalReel ? 186 : 72;
+  const padX = isVerticalReel ? 70 : 66;
+  const safeTop = isVerticalReel ? 150 : 62;
+  const safeBottom = isVerticalReel ? 168 : 60;
 
   let bodyHtml = '';
 
   if (archetypeId === 'cinematic_action_poster') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 98 : 90, isVerticalReel ? 74 : 68, isVerticalReel ? 110 : 102);
-    const dna = loadBrandCreativeDna(brandMeta?.id);
-    const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'EXPLORE LIVE');
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
     const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, Number(issueNumber) || 0);
+    const primaryMetric = Array.isArray(dna?.hudMetrics) && dna.hudMetrics[0]
+      ? dna.hudMetrics[0]
+      : { label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' };
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#030712;color:#FFFFFF;overflow:hidden;">
-        <!-- 100% Full-Bleed AAA Action Key Art -->
         <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;filter:contrast(1.08) saturate(1.16);" alt="" />
-        <!-- Atmospheric top + bottom cinema scrims leaving center action razor sharp -->
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.62) 0%, rgba(2,6,18,0.10) 26%, rgba(2,6,18,0.06) 48%, rgba(2,6,18,0.72) 74%, rgba(2,6,18,0.95) 100%);"></div>
-        <div style="position:absolute;inset:0;background:radial-gradient(ellipse 90% 60% at 50% 42%, transparent 35%, rgba(2,6,18,0.42) 100%);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.16) 24%, rgba(2,6,18,0.06) 44%, rgba(2,6,18,0.80) 68%, rgba(2,6,18,0.97) 100%);"></div>
 
-        <!-- Content Layer -->
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-          <!-- Top Cinema Eyebrow -->
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <div style="display:inline-flex;align-items:center;gap:12px;padding:10px 20px;border-radius:999px;background:rgba(4,9,20,0.62);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.20);">
-              <span style="width:9px;height:9px;border-radius:99px;background:${palette.darkAccent};box-shadow:0 0 14px ${palette.darkAccent};"></span>
-              <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.18em;color:#F8FAFC;">${eyebrow}</span>
-            </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 114,
+              nameSize: isVerticalReel ? 62 : 58,
+            })}
             ${isCarouselCover
-              ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.94);color:#060B16;box-shadow:0 10px 26px rgba(0,0,0,0.35);">SWIPE 01/0${totalSlides} →</div>`
-              : `<div class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:rgba(255,255,255,0.82);text-shadow:0 2px 12px rgba(0,0,0,0.8);">${escapeHtml(heroStat.value)} • ${escapeHtml(heroStat.label)}</div>`}
+              ? `<div class="swipe-pill" style="background:#FFFFFF;color:#060B16;flex-shrink:0;">01/0${totalSlides} →</div>`
+              : renderTopStatChip({ label: primaryMetric.label, value: primaryMetric.value, accentColor: palette.darkAccent })}
           </div>
 
-          <!-- Monumental Bottom-Anchored Poster Title -->
-          <div style="display:flex;flex-direction:column;gap:22px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.94;font-weight:700;letter-spacing:-0.038em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.72);">
+          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.94;font-weight:700;letter-spacing:-0.036em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.78);">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
             </div>
-            <p style="font-size:${isVerticalReel ? 31 : 27}px;line-height:1.34;color:#E2E8F0;font-weight:500;max-width:90%;text-shadow:0 4px 18px rgba(0,0,0,0.85);">
-              ${subline}
-            </p>
-            <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.24);padding-top:22px;margin-top:4px;">
-              <div style="display:flex;align-items:center;gap:14px;">
-                <div class="logo-chip-dark" style="width:56px;height:56px;border-radius:14px;background:rgba(4,9,20,0.78);backdrop-filter:blur(10px);"><img src="${logoUrl}" alt="" /></div>
-                <div>
-                  <div class="grotesk" style="font-size:26px;font-weight:700;color:#FFFFFF;letter-spacing:-0.01em;">${brandName}</div>
-                  <div class="mono" style="font-size:15px;color:${palette.darkAccent};font-weight:700;">${shortDomain}</div>
-                </div>
-              </div>
-              <div class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.16em;color:#FFFFFF;padding:10px 18px;border-radius:999px;border:1.5px solid ${palette.darkAccent};background:rgba(4,9,20,0.68);">
-                ${ctaVerb}
-              </div>
-            </div>
+            ${renderFeatureBenefitsBlock({
+              benefits: featureBenefits,
+              accentColor: palette.darkAccent,
+              variant: 'glass',
+              isVerticalReel,
+              compact: !isVerticalReel,
+            })}
+            ${renderBillboardFooter({
+              shortDomain,
+              ctaVerb,
+              domainColor: '#FFFFFF',
+              accentColor: palette.darkAccent,
+            })}
           </div>
         </div>
       </div>`;
   } else if (archetypeId === 'game_hud_keyart') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 92 : 84, isVerticalReel ? 68 : 64, isVerticalReel ? 104 : 96);
-    const dna = loadBrandCreativeDna(brandMeta?.id);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 74, isVerticalReel ? 62 : 56, isVerticalReel ? 90 : 82);
     const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, (Number(issueNumber) || 0) + 1);
-    const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 2
-      ? dna.hudMetrics.slice(0, 3)
-      : [
-          { label: heroStat.label || 'LIVE', value: heroStat.value || '60FPS' },
-          { label: 'ACCESS', value: 'BROWSER' },
-        ];
+    const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 1
+      ? dna.hudMetrics.slice(0, isVerticalReel ? 2 : 1)
+      : [{ label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' }];
     const metricsHtml = metrics
-      .map(
-        (m) => `
-        <div style="padding:10px 16px;border-radius:10px;background:rgba(3,8,18,0.68);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.2);display:flex;flex-direction:column;gap:2px;">
-          <span class="mono" style="font-size:11px;letter-spacing:0.18em;color:${palette.darkAccent};font-weight:700;">${escapeHtml(m.label)}</span>
-          <span class="grotesk" style="font-size:21px;font-weight:700;color:#FFFFFF;letter-spacing:0.02em;">${escapeHtml(m.value)}</span>
-        </div>`
-      )
+      .map((m) => renderTopStatChip({ label: m.label, value: m.value, accentColor: palette.darkAccent, chipBg: 'rgba(3,8,18,0.88)' }))
       .join('');
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#020611;color:#FFFFFF;overflow:hidden;">
         <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 26%;filter:contrast(1.1) saturate(1.12);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.70) 0%, rgba(2,6,18,0.12) 28%, rgba(2,6,18,0.08) 50%, rgba(2,6,18,0.82) 76%, rgba(2,6,18,0.96) 100%);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.16) 25%, rgba(2,6,18,0.08) 45%, rgba(2,6,18,0.84) 69%, rgba(2,6,18,0.97) 100%);"></div>
 
-        <!-- Subtle precision HUD corner brackets -->
-        <div style="position:absolute;top:${safeTop - 22}px;left:${padX - 24}px;width:44px;height:44px;border-top:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;top:${safeTop - 22}px;right:${padX - 24}px;width:44px;height:44px;border-top:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;bottom:${safeBottom - 22}px;left:${padX - 24}px;width:44px;height:44px;border-bottom:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;bottom:${safeBottom - 22}px;right:${padX - 24}px;width:44px;height:44px;border-bottom:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
+        <div style="position:absolute;top:${safeTop - 18}px;left:${padX - 20}px;width:42px;height:42px;border-top:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
+        <div style="position:absolute;top:${safeTop - 18}px;right:${padX - 20}px;width:42px;height:42px;border-top:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 18}px;left:${padX - 20}px;width:42px;height:42px;border-bottom:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 18}px;right:${padX - 20}px;width:42px;height:42px;border-bottom:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
 
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-          <!-- Top HUD Header -->
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;">
-            <div style="display:flex;align-items:center;gap:14px;">
-              <div class="logo-chip-dark" style="width:58px;height:58px;border-radius:14px;background:rgba(3,8,18,0.78);"><img src="${logoUrl}" alt="" /></div>
-              <div>
-                <div class="grotesk" style="font-size:26px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#FFFFFF;">${brandName}</div>
-                <div class="mono" style="font-size:13px;letter-spacing:0.2em;color:${palette.darkAccent};font-weight:700;">${eyebrow}</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 114,
+              nameSize: isVerticalReel ? 62 : 58,
+            })}
+            <div style="display:flex;gap:10px;flex-shrink:0;">
               ${isCarouselCover
-                ? `<div class="swipe-pill" style="background:${palette.darkAccent};color:#030812;font-size:14px;">01/0${totalSlides} →</div>`
+                ? `<div class="swipe-pill" style="background:${palette.darkAccent};color:#030812;font-size:16px;">01/0${totalSlides} →</div>`
                 : metricsHtml}
             </div>
           </div>
 
-          <!-- Bottom Game Key-Art Title Stack -->
-          <div style="display:flex;flex-direction:column;gap:20px;">
-            ${isCarouselCover ? `<div style="display:flex;gap:10px;flex-wrap:wrap;">${metricsHtml}</div>` : ''}
-            <div style="width:92px;height:4px;background:${palette.darkAccent};border-radius:99px;box-shadow:0 0 18px ${palette.darkAccent};"></div>
+          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;">
+            <div style="width:92px;height:4px;background:${palette.darkAccent};border-radius:99px;"></div>
             <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.03em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 10px 36px rgba(0,0,0,0.82);">
               ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
             </div>
-            <p style="font-size:${isVerticalReel ? 29 : 26}px;line-height:1.36;color:#E2E8F0;font-weight:500;max-width:90%;text-shadow:0 4px 16px rgba(0,0,0,0.9);">
-              ${subline}
-            </p>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;">
-              <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:${palette.darkAccent};">${shortDomain}</span>
-              <span class="mono" style="font-size:13px;letter-spacing:0.2em;color:rgba(255,255,255,0.72);">SENTAIENT STUDIOS</span>
-            </div>
+            ${renderFeatureBenefitsBlock({
+              benefits: featureBenefits,
+              accentColor: palette.darkAccent,
+              variant: 'glass',
+              isVerticalReel,
+              compact: !isVerticalReel,
+            })}
+            ${renderBillboardFooter({
+              shortDomain,
+              ctaVerb,
+              domainColor: '#FFFFFF',
+              accentColor: palette.darkAccent,
+            })}
           </div>
         </div>
       </div>`;
   } else if (archetypeId === 'editorial_magazine_cover') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 80, isVerticalReel ? 66 : 62, isVerticalReel ? 98 : 90);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 60 : 56, isVerticalReel ? 90 : 82);
     const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, (Number(issueNumber) || 0) + 2);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#050811;color:#FFFFFF;overflow:hidden;">
         <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.14);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,7,15,0.68) 0%, rgba(4,7,15,0.08) 32%, rgba(4,7,15,0.12) 54%, rgba(4,7,15,0.84) 79%, rgba(4,7,15,0.96) 100%);"></div>
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,7,15,0.82) 0%, rgba(4,7,15,0.12) 28%, rgba(4,7,15,0.10) 48%, rgba(4,7,15,0.86) 70%, rgba(4,7,15,0.97) 100%);"></div>
 
-        <div style="position:relative;width:100%;height:100%;padding:${safeTop - 10}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-          <!-- Giant Magazine Masthead -->
-          <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.45);padding-bottom:10px;margin-bottom:8px;">
-              <span class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.22em;color:rgba(255,255,255,0.9);">${eyebrow}</span>
-              <span class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.18em;color:${palette.darkAccent};">ISSUE № ${issueNumber}</span>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.45);padding-bottom:10px;">
+              <span class="mono" style="font-size:19px;font-weight:700;letter-spacing:0.12em;color:${palette.darkAccent};">${escapeHtml(appDescriptor.toUpperCase())}</span>
+              <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:#FFFFFF;">ISSUE № ${issueNumber}</span>
             </div>
-            <div class="serif" style="font-size:${isVerticalReel ? 168 : 156}px;line-height:0.82;font-weight:400;letter-spacing:-0.025em;color:#FFFFFF;text-align:center;text-shadow:0 12px 38px rgba(0,0,0,0.48);">
-              ${brandName}
+            <div style="display:flex;align-items:center;justify-content:center;gap:22px;">
+              <div style="width:114px;height:114px;border-radius:26px;background:rgba(4,9,20,0.92);border:2.5px solid ${palette.darkAccent};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;box-shadow:0 16px 34px rgba(0,0,0,0.45);">
+                <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+              </div>
+              <div class="serif" style="font-size:${isVerticalReel ? 132 : 122}px;line-height:0.86;font-weight:400;letter-spacing:-0.025em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.48);">
+                ${brandName}
+              </div>
             </div>
           </div>
 
-          <!-- Bottom Editorial Cover Story -->
-          <div style="display:flex;flex-direction:column;gap:20px;border-left:6px solid ${palette.darkAccent};padding-left:26px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 10px 30px rgba(0,0,0,0.75);">
+          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;border-left:6px solid ${palette.darkAccent};padding-left:24px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 10px 30px rgba(0,0,0,0.75);">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
             </div>
-            <p style="font-size:${isVerticalReel ? 29 : 26}px;line-height:1.38;color:#E2E8F0;max-width:92%;text-shadow:0 4px 16px rgba(0,0,0,0.85);">
-              ${subline}
-            </p>
-            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;">
-              <div style="display:flex;align-items:center;gap:12px;">
-                <div class="logo-chip-dark" style="width:46px;height:46px;border-radius:12px;"><img src="${logoUrl}" alt="" /></div>
-                <span class="mono" style="font-size:16px;font-weight:700;color:${palette.darkAccent};">${shortDomain}</span>
-              </div>
-              ${isCarouselCover
-                ? `<span class="swipe-pill" style="background:#FFFFFF;color:#050811;font-size:14px;">SWIPE 01/0${totalSlides} →</span>`
-                : `<span class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.16em;color:rgba(255,255,255,0.78);">SENTAIENT EDITION</span>`}
-            </div>
+            ${renderFeatureBenefitsBlock({
+              benefits: featureBenefits,
+              accentColor: palette.darkAccent,
+              variant: 'glass',
+              isVerticalReel,
+              compact: !isVerticalReel,
+            })}
+            ${isCarouselCover
+              ? `<div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;"><span class="mono" style="font-size:28px;font-weight:700;color:${palette.darkAccent};">${shortDomain}</span><span class="swipe-pill" style="background:#FFFFFF;color:#050811;font-size:16px;">SWIPE 01/0${totalSlides} →</span></div>`
+              : renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
           </div>
         </div>
       </div>`;
@@ -645,283 +728,283 @@ export function buildEditorialCoverHtml({
     const fg = palette.floodInk;
     const isDarkFg = fg.toLowerCase().startsWith('#0');
     const ruleColor = isDarkFg ? 'rgba(10,13,20,0.18)' : 'rgba(255,255,255,0.24)';
-    const pillBg = isDarkFg ? 'rgba(10,13,20,0.10)' : 'rgba(255,255,255,0.16)';
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 104 : 96, isVerticalReel ? 78 : 72, isVerticalReel ? 116 : 108);
+    const accentLine = isDarkFg ? '#0A0D14' : palette.floodAccent;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:${palette.floodBg};color:${fg};padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-        <!-- Swiss architectural hairlines -->
         <div style="position:absolute;inset:0;background-image:linear-gradient(to right, ${ruleColor} 1px, transparent 1px),linear-gradient(to bottom, ${ruleColor} 1px, transparent 1px);background-size:${width / 4}px ${height / 5}px;opacity:0.42;pointer-events:none;"></div>
-        <div style="position:absolute;top:${safeTop - 20}px;left:${padX}px;right:${padX}px;height:2px;background:${fg};opacity:0.85;"></div>
 
-        <!-- Header -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;padding-top:16px;">
-          <div style="display:flex;align-items:center;gap:16px;">
-            <span class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.14em;">№ ${issueNumber}</span>
-            <span style="width:28px;height:2px;background:${fg};opacity:0.7;"></span>
-            <span class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.12em;">${eyebrow}</span>
-          </div>
-          ${isCarouselCover
-            ? `<div class="swipe-pill" style="background:${pillBg};color:${fg};border:1.5px solid ${ruleColor};">SWIPE 01/0${totalSlides} →</div>`
-            : `<div class="logo-chip-light" style="background:${isDarkFg ? '#0B0E14' : '#0B0E14'};"><img src="${logoUrl}" alt="" /></div>`}
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${fg};padding-bottom:22px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: accentLine,
+            textColor: fg,
+            chipBg: '#0B0E14',
+            chipBorder: `2.5px solid ${isDarkFg ? 'rgba(11,14,20,0.45)' : 'rgba(255,255,255,0.55)'}`,
+            logoSize: 114,
+            nameSize: isVerticalReel ? 62 : 58,
+          })}
+          ${isCarouselCover ? `<div class="swipe-pill" style="background:rgba(0,0,0,0.2);color:${fg};border:1.5px solid ${ruleColor};flex-shrink:0;">01/0${totalSlides} →</div>` : ''}
         </div>
 
-        <!-- Monumental Center Headline (Safe inside 1:1 crop!) -->
-        <div style="position:relative;display:flex;flex-direction:column;gap:30px;margin:auto 0;padding:40px 0;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.98;font-weight:700;letter-spacing:-0.035em;">
-            ${renderAccentedHeadline(headline, accentPhrase, 'underline', isDarkFg ? '#0A0D14' : palette.floodAccent)}
+        <div style="position:relative;display:flex;flex-direction:column;gap:24px;margin:auto 0;padding:16px 0;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.035em;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'underline', accentLine)}
           </div>
-          <p style="font-size:${isVerticalReel ? 32 : 29}px;line-height:1.38;font-weight:500;max-width:86%;opacity:0.92;">
-            ${subline}
-          </p>
+          ${renderFeatureBenefitsBlock({
+            benefits: featureBenefits,
+            accentColor: accentLine,
+            variant: 'color',
+            textColor: fg,
+            isVerticalReel,
+          })}
         </div>
 
-        <!-- Colophon Footer -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-top:2px solid ${fg};padding-top:26px;">
-          <div style="display:flex;align-items:center;gap:18px;">
-            <div class="logo-chip-light" style="width:58px;height:58px;border-radius:14px;background:#0B0E14;"><img src="${logoUrl}" alt="" /></div>
-            <div>
-              <div class="grotesk" style="font-size:26px;font-weight:700;letter-spacing:-0.01em;">${brandName}</div>
-              <div class="mono" style="font-size:16px;font-weight:500;opacity:0.82;">${shortDomain}</div>
-            </div>
-          </div>
-          <div class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.12em;">SENTAIENT</div>
-        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: fg,
+          accentColor: isDarkFg ? '#0B0E14' : '#FFFFFF',
+          ctaTextColor: isDarkFg ? '#FFFFFF' : '#0B0E14',
+          borderColor: fg,
+        })}
       </div>`;
   } else if (archetypeId === 'sculptural_data_poster') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 68, isVerticalReel ? 58 : 54, isVerticalReel ? 82 : 76);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 62 : 58, isVerticalReel ? 90 : 82);
     bodyHtml = `
-      <div style="position:relative;width:${width}px;height:${height}px;background:#070B14;color:#F8FAFC;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-        <!-- Studio ambient keylight -->
-        <div style="position:absolute;top:12%;left:50%;transform:translateX(-50%);width:860px;height:860px;background:radial-gradient(circle, ${palette.darkAccent}38 0%, ${palette.darkAccent}10 42%, transparent 72%);pointer-events:none;"></div>
-        <div style="position:absolute;top:${isVerticalReel ? 280 : 190}px;left:50%;transform:translateX(-50%);pointer-events:none;">
+      <div style="position:relative;width:${width}px;height:${height}px;background:#050A14;color:#F8FAFC;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(1.1) contrast(1.06);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,9,20,0.88) 0%, rgba(4,9,20,0.74) 42%, rgba(4,9,20,0.92) 78%, rgba(4,9,20,0.98) 100%);"></div>
+        <div style="position:absolute;top:0;right:-80px;opacity:0.24;pointer-events:none;">
           ${buildProceduralBrandArtSvg(brandMeta?.id, palette.darkAccent)}
         </div>
 
-        <!-- Top Bar -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <span style="width:10px;height:10px;border-radius:99px;background:${palette.darkAccent};box-shadow:0 0 18px ${palette.darkAccent};"></span>
-            <span class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">${eyebrow}</span>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.22);padding-bottom:22px;gap:16px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 114,
+              nameSize: isVerticalReel ? 62 : 58,
+            })}
+            ${isCarouselCover
+              ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.12);color:#F8FAFC;border:1px solid rgba(255,255,255,0.28);flex-shrink:0;">01/0${totalSlides} →</div>`
+              : renderTopStatChip({ label: heroStat.label, value: heroStat.value, accentColor: palette.darkAccent, chipBg: 'rgba(6,13,26,0.90)' })}
           </div>
-          ${isCarouselCover
-            ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.08);color:#F8FAFC;border:1px solid rgba(255,255,255,0.2);">01 / 0${totalSlides} →</div>`
-            : `<div class="logo-chip-dark"><img src="${logoUrl}" alt="" /></div>`}
-        </div>
 
-        <!-- Sculptural Metric + Headline centered in IG Safe Zone -->
-        <div style="position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;margin:auto 0;gap:24px;">
-          <div class="mono" style="font-size:18px;letter-spacing:0.28em;color:rgba(248,250,252,0.72);font-weight:700;">
-            ${escapeHtml(heroStat.label)}
-          </div>
-          <div class="grotesk" style="font-size:${isVerticalReel ? 210 : 196}px;line-height:0.88;font-weight:700;letter-spacing:-0.05em;background:linear-gradient(180deg, #FFFFFF 0%, ${palette.darkAccent} 100%);-webkit-background-clip:text;color:transparent;padding:8px 0;">
-            ${escapeHtml(heroStat.value)}
-          </div>
-          <div style="width:92px;height:3px;background:${palette.darkAccent};border-radius:99px;margin:4px 0;"></div>
-          <div class="grotesk" style="font-size:${hSize}px;line-height:1.05;font-weight:700;letter-spacing:-0.03em;max-width:92%;">
-            ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
-          </div>
-          <p style="font-size:${isVerticalReel ? 28 : 26}px;line-height:1.42;color:#CBD5E1;max-width:82%;font-weight:400;">
-            ${subline}
-          </p>
-        </div>
-
-        <!-- Colophon -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.14);padding-top:24px;">
-          <div style="display:flex;align-items:center;gap:16px;">
-            <div class="logo-chip-dark" style="width:54px;height:54px;border-radius:14px;"><img src="${logoUrl}" alt="" /></div>
-            <div>
-              <div class="grotesk" style="font-size:24px;font-weight:700;color:#FFFFFF;">${brandName}</div>
-              <div class="mono" style="font-size:15px;color:#94A3B8;">${shortDomain}</div>
+          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 26 : 22}px;margin:auto 0;padding:12px 0;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.032em;color:#FFFFFF;text-shadow:0 10px 30px rgba(0,0,0,0.5);">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
             </div>
+            <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.36;color:#E2E8F0;max-width:94%;">
+              ${subline}
+            </p>
+            ${renderFeatureBenefitsBlock({
+              benefits: featureBenefits,
+              accentColor: palette.darkAccent,
+              variant: 'glass',
+              isVerticalReel,
+            })}
           </div>
-          <div class="mono" style="font-size:15px;letter-spacing:0.16em;color:rgba(255,255,255,0.58);">SENTAIENT EDITION</div>
+
+          ${renderBillboardFooter({
+            shortDomain,
+            ctaVerb,
+            domainColor: palette.darkAccent,
+            accentColor: palette.darkAccent,
+          })}
         </div>
       </div>`;
   } else if (archetypeId === 'split_editorial_diptych') {
-    const imgH = isVerticalReel ? Math.round(height * 0.50) : Math.round(height * 0.52);
+    const imgH = isVerticalReel ? Math.round(height * 0.40) : Math.round(height * 0.41);
     const panelH = height - imgH;
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 72, isVerticalReel ? 56 : 56, isVerticalReel ? 82 : 78);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 66 : 60, isVerticalReel ? 50 : 48, isVerticalReel ? 72 : 66);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#FAF9F5;color:#0E121B;display:flex;flex-direction:column;">
-        <!-- Top vivid full-bleed image — ZERO text clutter over artwork -->
         <div style="position:relative;width:100%;height:${imgH}px;overflow:hidden;">
-          <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.18) contrast(1.06);" alt="" />
-          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(8,10,16,0.22) 0%, transparent 45%, rgba(8,10,16,0.32) 100%);"></div>
-          <div style="position:absolute;top:${isVerticalReel ? 120 : 48}px;left:${padX}px;right:${padX}px;display:flex;justify-content:space-between;align-items:center;">
-            <span class="swipe-pill" style="background:rgba(10,14,22,0.72);backdrop-filter:blur(10px);color:#FFFFFF;border:1px solid rgba(255,255,255,0.25);">${eyebrow}</span>
-            ${isCarouselCover
-              ? `<span class="swipe-pill" style="background:#FFFFFF;color:#0E121B;">SWIPE 01/0${totalSlides} →</span>`
-              : ''}
+          <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.16) contrast(1.06);" alt="" />
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(8,10,16,0.45) 0%, transparent 50%, rgba(8,10,16,0.42) 100%);"></div>
+          <div style="position:absolute;top:${isVerticalReel ? 120 : 42}px;left:${padX}px;right:${padX}px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="swipe-pill" style="background:rgba(10,14,22,0.86);color:#FFFFFF;border:1.5px solid rgba(255,255,255,0.3);font-size:17px;">${escapeHtml(appDescriptor.toUpperCase())}</span>
+            ${isCarouselCover ? `<span class="swipe-pill" style="background:#FFFFFF;color:#0E121B;">01/0${totalSlides} →</span>` : ''}
           </div>
-          <!-- Accent seam bar -->
           <div style="position:absolute;bottom:0;left:0;right:0;height:8px;background:${palette.floodBg};"></div>
         </div>
 
-        <!-- Floating logo chip straddling the split seam -->
-        <div style="position:absolute;top:${imgH - 44}px;left:${padX}px;width:88px;height:88px;border-radius:22px;background:#0B0E14;border:5px solid #FAF9F5;display:flex;align-items:center;justify-content:center;padding:12px;box-shadow:0 18px 36px rgba(10,14,24,0.22);">
-          <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
-        </div>
-
-        <!-- Bottom pure alabaster magazine spread -->
-        <div style="position:relative;height:${panelH}px;padding:74px ${padX}px ${isVerticalReel ? 140 : 54}px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div style="display:flex;flex-direction:column;gap:22px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:1.01;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
+        <div style="position:relative;height:${panelH}px;padding:28px ${padX}px ${isVerticalReel ? 120 : 40}px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2.5px solid #0B0E14',
+            logoSize: 100,
+            nameSize: 50,
+          })}
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
             </div>
-            <p style="font-size:${isVerticalReel ? 30 : 27}px;line-height:1.42;color:#334155;font-weight:400;max-width:92%;">
-              ${subline}
-            </p>
+            ${renderFeatureBenefitsBlock({
+              benefits: featureBenefits,
+              accentColor: palette.paperAccent,
+              variant: 'light',
+              isVerticalReel,
+              compact: !isVerticalReel,
+            })}
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1.5px solid #E2DED5;padding-top:22px;">
-            <div style="display:flex;align-items:center;gap:14px;">
-              <span class="grotesk" style="font-size:24px;font-weight:700;color:#0B0E14;">${brandName}</span>
-              <span style="width:6px;height:6px;border-radius:99px;background:${palette.paperAccent};"></span>
-              <span class="mono" style="font-size:17px;font-weight:500;color:#475569;">${shortDomain}</span>
-            </div>
-            <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:${palette.paperAccent};">№ ${issueNumber}</span>
-          </div>
+          ${renderBillboardFooter({
+            shortDomain,
+            ctaVerb,
+            domainColor: '#0B0E14',
+            accentColor: palette.paperAccent,
+            ctaTextColor: '#FFFFFF',
+            borderColor: '#D5CEC0',
+          })}
         </div>
       </div>`;
   } else if (archetypeId === 'monolith_hardware_frame') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 76, isVerticalReel ? 62 : 60, isVerticalReel ? 90 : 84);
-    const frameH = isVerticalReel ? 760 : 540;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 72 : 64, isVerticalReel ? 54 : 50, isVerticalReel ? 80 : 72);
+    const frameH = isVerticalReel ? 500 : 340;
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#0B1222;color:#F8FAFC;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-        <!-- Overhead softbox studio gradient + architectural dots -->
         <div style="position:absolute;top:0;left:0;right:0;height:640px;background:radial-gradient(ellipse 80% 70% at 50% -10%, ${palette.darkAccent}36 0%, transparent 72%);pointer-events:none;"></div>
-        <div style="position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);background-size:34px 34px;pointer-events:none;"></div>
 
-        <!-- Top Header -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <div class="logo-chip-dark" style="width:52px;height:52px;border-radius:14px;"><img src="${logoUrl}" alt="" /></div>
-            <div>
-              <div class="grotesk" style="font-size:22px;font-weight:700;color:#FFFFFF;">${brandName}</div>
-              <div class="mono" style="font-size:14px;color:${palette.darkAccent};letter-spacing:0.14em;">${eyebrow}</div>
-            </div>
-          </div>
-          ${isCarouselCover
-            ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.10);color:#FFFFFF;border:1px solid rgba(255,255,255,0.2);">SWIPE 01/0${totalSlides} →</div>`
-            : `<span class="mono" style="font-size:16px;font-weight:700;color:rgba(255,255,255,0.55);letter-spacing:0.14em;">EDITION № ${issueNumber}</span>`}
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.darkAccent,
+            logoSize: 110,
+            nameSize: 56,
+          })}
+          ${isCarouselCover ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border:1px solid rgba(255,255,255,0.2);">01/0${totalSlides} →</div>` : ''}
         </div>
 
-        <!-- Centered Headline above hardware bezel -->
-        <div style="position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;margin-top:20px;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:1.0;font-weight:700;letter-spacing:-0.032em;max-width:96%;">
+        <div style="position:relative;display:flex;flex-direction:column;gap:14px;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.03em;">
             ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
           </div>
-          <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.38;color:#CBD5E1;max-width:86%;">
-            ${subline}
-          </p>
-        </div>
-
-        <!-- Double-Bezel Machined Hardware Display Frame -->
-        <div style="position:relative;padding:12px;border-radius:36px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);box-shadow:0 36px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.25);">
-          <div style="width:100%;height:${frameH}px;border-radius:26px;overflow:hidden;position:relative;background:#05070E;">
-            <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.15) contrast(1.06);" alt="" />
-            <div style="position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.12);border-radius:26px;"></div>
+          <div style="padding:8px;border-radius:28px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);">
+            <div style="width:100%;height:${frameH}px;border-radius:20px;overflow:hidden;background:#05070E;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.06);" alt="" />
+            </div>
           </div>
+          ${renderFeatureBenefitsBlock({
+            benefits: featureBenefits,
+            accentColor: palette.darkAccent,
+            variant: 'glass',
+            isVerticalReel,
+            compact: !isVerticalReel,
+          })}
         </div>
 
-        <!-- Minimal Domain Colophon -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;padding-top:6px;">
-          <span class="mono" style="font-size:17px;color:${palette.darkAccent};font-weight:700;">${shortDomain}</span>
-          <span class="mono" style="font-size:15px;letter-spacing:0.16em;color:rgba(255,255,255,0.55);">SENTAIENT ECOSYSTEM</span>
-        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: palette.darkAccent,
+          accentColor: palette.darkAccent,
+        })}
       </div>`;
   } else if (archetypeId === 'bold_manifesto_quote') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 98 : 92, isVerticalReel ? 74 : 70, isVerticalReel ? 112 : 104);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 76, isVerticalReel ? 64 : 58, isVerticalReel ? 92 : 82);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#EFECE4;color:#111318;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
         <div class="grain"></div>
-        <!-- Architectural top accent strip -->
         <div style="position:absolute;top:0;left:0;right:0;height:14px;background:${palette.floodBg};"></div>
 
-        <!-- Top Masthead -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111318;padding-bottom:22px;">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.16em;color:${palette.paperAccent};">${eyebrow}</span>
-          </div>
-          ${isCarouselCover
-            ? `<div class="swipe-pill" style="background:#111318;color:#EFECE4;">SWIPE 01/0${totalSlides} →</div>`
-            : `<span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.14em;">ISSUE № ${issueNumber}</span>`}
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111318;padding-bottom:22px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#111318',
+            chipBg: '#0B0E14',
+            chipBorder: '2.5px solid #111318',
+            logoSize: 114,
+            nameSize: 56,
+          })}
+          ${isCarouselCover ? `<div class="swipe-pill" style="background:#111318;color:#EFECE4;">01/0${totalSlides} →</div>` : ''}
         </div>
 
-        <!-- Oversized Manifesto Centerpiece -->
-        <div style="position:relative;margin:auto 0;display:flex;flex-direction:column;gap:34px;padding:24px 0;">
-          <div class="serif" style="font-size:150px;line-height:0.5;color:${palette.paperAccent};margin-bottom:-24px;user-select:none;">“</div>
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.035em;color:#111318;">
+        <div style="position:relative;margin:auto 0;display:flex;flex-direction:column;gap:24px;padding:16px 0;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.035em;color:#111318;">
             ${renderAccentedHeadline(headline, accentPhrase, 'highlight', palette.paperAccent, `${palette.paperAccent}24`)}
           </div>
-          <div style="width:120px;height:4px;background:#111318;"></div>
-          <p style="font-size:${isVerticalReel ? 32 : 29}px;line-height:1.42;color:#333741;font-weight:500;max-width:88%;">
-            ${subline}
-          </p>
+          <div style="width:110px;height:4px;background:#111318;"></div>
+          ${renderFeatureBenefitsBlock({
+            benefits: featureBenefits,
+            accentColor: palette.paperAccent,
+            variant: 'light',
+            isVerticalReel,
+          })}
         </div>
 
-        <!-- Bottom Brand Colophon -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-top:2px solid #111318;padding-top:24px;">
-          <div style="display:flex;align-items:center;gap:16px;">
-            <div class="logo-chip-light" style="width:60px;height:60px;border-radius:14px;"><img src="${logoUrl}" alt="" /></div>
-            <div>
-              <div class="grotesk" style="font-size:26px;font-weight:700;color:#111318;">${brandName}</div>
-              <div class="mono" style="font-size:16px;color:#475569;">${shortDomain}</div>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;">
-            <span class="mono" style="font-size:14px;letter-spacing:0.16em;color:#64748B;">PUBLISHED BY</span>
-            <span class="grotesk" style="font-size:20px;font-weight:700;color:#111318;">SentAIent</span>
-          </div>
-        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#111318',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#111318',
+        })}
       </div>`;
   } else {
-    // Default: editorial_ivory_magazine (Light fine-art paper stock + serif/grotesk contrast + double-bezel hero)
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 82, isVerticalReel ? 68 : 64, isVerticalReel ? 98 : 92);
-    const imgH = isVerticalReel ? 620 : 410;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 66, isVerticalReel ? 56 : 52, isVerticalReel ? 82 : 74);
+    const imgH = isVerticalReel ? 400 : 250;
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#F5F1E8;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
         <div class="grain"></div>
 
-        <!-- Magazine Masthead -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #D5CEC0;padding-bottom:20px;">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <span class="serif" style="font-size:30px;font-style:italic;color:#0B0E14;">SentAIent</span>
-            <span style="color:${palette.paperAccent};font-weight:700;">/</span>
-            <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:${palette.paperAccent};">${eyebrow}</span>
-          </div>
-          ${isCarouselCover
-            ? `<div class="swipe-pill" style="background:${palette.floodBg};color:${palette.floodInk};">01/0${totalSlides} →</div>`
-            : `<span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:#475569;">№ ${issueNumber}</span>`}
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #D5CEC0;padding-bottom:18px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2.5px solid #0B0E14',
+            logoSize: 108,
+            nameSize: 54,
+          })}
+          ${isCarouselCover ? `<div class="swipe-pill" style="background:${palette.floodBg};color:${palette.floodInk};">01/0${totalSlides} →</div>` : ''}
         </div>
 
-        <!-- Headline Focal Block (IG Safe Zone!) -->
-        <div style="position:relative;display:flex;flex-direction:column;gap:20px;margin:24px 0 20px;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
+        <div style="position:relative;display:flex;flex-direction:column;gap:16px;margin:12px 0;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.98;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
             ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
           </div>
-          <p style="font-size:${isVerticalReel ? 30 : 26}px;line-height:1.38;color:#334155;font-weight:400;max-width:92%;">
-            ${subline}
-          </p>
-        </div>
-
-        <!-- Machined Double-Bezel Framed Photo -->
-        <div style="position:relative;padding:10px;border-radius:30px;background:#EAE4D7;border:1px solid #D5CEC0;box-shadow:0 28px 58px rgba(15,20,32,0.14);">
-          <div style="width:100%;height:${imgH}px;border-radius:22px;overflow:hidden;">
-            <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.12) contrast(1.04);" alt="" />
-          </div>
-        </div>
-
-        <!-- Minimal Editorial Footer -->
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;padding-top:24px;">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <div class="logo-chip-light" style="width:54px;height:54px;border-radius:14px;"><img src="${logoUrl}" alt="" /></div>
-            <div>
-              <div class="grotesk" style="font-size:24px;font-weight:700;color:#0B0E14;">${brandName}</div>
-              <div class="mono" style="font-size:15px;color:#475569;">${shortDomain}</div>
+          <div style="padding:8px;border-radius:26px;background:#EAE4D7;border:1px solid #D5CEC0;">
+            <div style="width:100%;height:${imgH}px;border-radius:20px;overflow:hidden;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.12) contrast(1.04);" alt="" />
             </div>
           </div>
-          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.12em;color:${palette.paperAccent};">${escapeHtml(creative?.heroStat?.value || '')} ${escapeHtml(creative?.heroStat?.label || '')}</span>
+          ${renderFeatureBenefitsBlock({
+            benefits: featureBenefits,
+            accentColor: palette.paperAccent,
+            variant: 'light',
+            isVerticalReel,
+            compact: !isVerticalReel,
+          })}
         </div>
+
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#0B0E14',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#D5CEC0',
+        })}
       </div>`;
   }
 
@@ -1337,7 +1420,12 @@ export async function renderEditorialCarousel({
   const width = 1080;
   const height = 1350;
   const slides = creative?.slides || [];
-  const targetCount = Math.max(3, Math.min(5, Math.round(Number(slideCount) || 5)));
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const rawTarget = Math.max(3, Math.min(5, Math.round(Number(slideCount) || 5)));
+  const maxForBrand = Number.isFinite(Number(dna?.maxCarouselSlides))
+    ? Math.max(3, Math.min(5, Math.round(Number(dna.maxCarouselSlides))))
+    : 5;
+  const targetCount = Math.min(rawTarget, maxForBrand);
 
   const slidePaths = [
     path.join(outDir, 'slide_01_cover.png'),

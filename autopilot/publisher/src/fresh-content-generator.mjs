@@ -1,4 +1,5 @@
 import { BRAND_INTEGRITY_RULES, validateBrandContentIntegrity } from './brand-integrity.mjs';
+import { findJargonMatches } from './cmo-guardrails.mjs';
 import { GEMINI_CREATIVE_MODELS } from './creative-director.mjs';
 import { makeDedupeKey, normalizeBrandKey, sanitizeLibraryCopy } from './library-publisher.mjs';
 import { fetchLiveTrends } from './trends.mjs';
@@ -653,12 +654,14 @@ EDITORIAL ANGLE: ${targetAngle}
 ${matchedTrend ? `OPTIONAL RELEVANT TREND: ${matchedTrend.title}` : ''}
 ${recentTitles ? `RECENT TITLES TO AVOID REPEATING:\n${recentTitles}` : ''}
 
-STRICT NON-NEGOTIABLE RULES:
-- Stay 100% strictly inside "${brandName}"'s canonical domain above. NEVER mix topics from other SentAIent apps (for example, Elevate is strictly 3D snowboarding & alpine mountain action, NOT neuroscience/dopamine).
+STRICT NON-NEGOTIABLE CMO & BRAND RULES:
+- Write for a CASUAL social media user — plain English, strong hook, crystal-clear features and user benefits!
+- NEVER use cryptic acronyms or stiff technical jargon ("0ms", "Oms", "telemetry", "triangulate", "high consequence lines", "technical alpine terrain", "cognitive bandwidth", "asymmetric liability").
+- Stay 100% strictly inside "${brandName}"'s canonical domain above. NEVER mix topics from other SentAIent apps (for example, Elevate is strictly 3D snowboarding survival & alpine cliff drops, NOT neuroscience/dopamine).
 - ZERO unverified promo claims ("free signup", "sign up free", "free trial", "for free", "$0", "guaranteed").
 - ZERO ellipsis ("..." or "…").
-- "title": 5 to 11 crisp words, no period at the end.
-- "bodyText": 2 to 3 complete, substantive sentences (220 to 420 chars total), engaging and accurate.
+- "title": 4 to 9 punchy, everyday-English words, no period at the end.
+- "bodyText": 2 to 3 complete, benefit-driven sentences (220 to 420 chars total) clearly articulating what the user gets.
 
 Return ONLY valid JSON:
 {"title":"","bodyText":"","angle":"${targetAngle}"}`;
@@ -696,7 +699,8 @@ Return ONLY valid JSON:
             title: cleanTitle,
             bodyText: cleanBody,
           });
-          if (integrity.valid && !usedKeys.has(llmKey)) {
+          const hasJargon = findJargonMatches(cleanTitle).length > 0 || findJargonMatches(cleanBody).length > 0;
+          if (integrity.valid && !hasJargon && !usedKeys.has(llmKey)) {
             chosen = {
               title: cleanTitle,
               bodyText: cleanBody,

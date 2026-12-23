@@ -8,8 +8,15 @@
 
 Most automated social tools fail because they publish **PowerPoint slides disguised as ads**. Real audiences on Instagram, TikTok, LinkedIn, and Facebook decide whether to stop scrolling in **400 milliseconds**.
 
-### Direct-Response Principles We Enforce
-1. **Eugene Schwartz — Match Awareness Stage:**
+### Direct-Response & CMO Principles We Enforce
+1. **The 2-Second Casual Scroller Test (CMO Law):**
+   - If a casual social media user scrolling past can't tell **(a) what app this is, (b) what it does, and (c) why they should care** in 2 seconds, the ad fails.
+   - **ZERO cryptic acronyms or engineer jargon** (`0ms`/`Oms`, `telemetry`, `triangulate`, `high consequence lines`, `technical alpine terrain`, `sub-second anomaly`). Machine-enforced by [cmo-guardrails.mjs](file:///Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/src/cmo-guardrails.mjs).
+2. **Brand Authority Prominence Scale:**
+   - Every cover carries a **`94px–100px` high-contrast logo badge**, **`42px–52px` bold App Name**, and a plain-English **`appDescriptor`** right beneath the name (e.g., `REAL-TIME DISASTER & SAFETY ALERTS`, `3D SNOWBOARDING SURVIVAL GAME`). Never hide a 54px logo in the corner!
+3. **Hook → Features → Benefits ON THE VISUAL:**
+   - Never ship an empty dark void with a floating stat. Every poster pairs a punchy plain-English hook with **2–3 scannable Feature → User Benefit cards** right on the graphic.
+4. **Eugene Schwartz — Match Awareness Stage:**
    - *Unaware / Problem-Aware* (IG/FB/TikTok cold scroll): Lead with visceral visual drama + a sharp moment of tension or wonder (e.g., lone rider poised above a 400ft Alaskan cliff drop).
    - *Solution-Aware* (Carousels / Stories): Contrast the flat status quo against tangible craft (e.g., floaty arcade snow games vs. committed edge carving & survival conditions).
    - *Product-Aware* (End-cards / LinkedIn): Give one crisp URL and one domain-authentic CTA verb.

@@ -465,6 +465,552 @@
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797821376675.json",
       "evaluatedAt": null,
       "actualMetrics": null
+    },
+    {
+      "runId": "lib_elevate_1797905245962",
+      "libraryId": "ap_1793211389081_pf5up",
+      "dedupeKey": "elevate::dopamine equilibrium and high velocity execution",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Dopamine equilibrium and high-velocity execution",
+      "coverHeadline": "Dopamine equilibrium and high-velocity execution",
+      "visualArchetype": "swiss_color_flood",
+      "colorPolarity": "color",
+      "postFormat": "editorial_carousel",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 96,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 6.6,
+        "vtr": 55,
+        "views": 9341,
+        "shares": 125,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": null,
+        "calibration": {
+          "status": "awaiting_telemetry",
+          "accuracyScore": 100,
+          "varianceViews": 0,
+          "variancePercent": 0,
+          "learningTakeaway": "Benchmark target established. Awaiting broadcast telemetry to calibrate."
+        },
+        "impressions": 14946,
+        "projections": {
+          "projectedCTR": 6.6,
+          "projectedVTR": 55,
+          "projectedViews": 9341,
+          "modelConfidence": 95,
+          "projectedShares": 125,
+          "projectedImpressions": 14946,
+          "projectedEngagementRate": 6.1
+        },
+        "engagementRate": 6.1,
+        "projectedViews": 9341,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "LinkedIn": {
+            "views": 6072,
+            "engagementRate": 7.3,
+            "specificMetricLabel": "Lead Inquiries",
+            "specificMetricValue": "75"
+          },
+          "Twitter / X": {
+            "views": 3269,
+            "engagementRate": 4.9,
+            "specificMetricLabel": "Profile Clicks",
+            "specificMetricValue": "617"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "linkedin,twitter,instagram",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhO8h3CGEY6/",
+          "postId": "18125494961057852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhO8mUDGK76/",
+          "postId": "17918900412588346",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "url": "https://www.instagram.com/p/DhO8qP4GDcK/",
+          "postId": "18086387327462001",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279163998252989",
+          "postId": "215095011697482_122279163998252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540961953431687168/",
+          "postId": "urn:li:share:7540961953431687168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-22T02:10:37.938Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797905436633.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_sphinx_1797986398691",
+      "libraryId": "ap_1794709987311_ekdgf",
+      "dedupeKey": "sphinx::real time natural disaster alerts knowing before the sirens sound",
+      "contentOrigin": "library_archive",
+      "ratingTier": "90-100",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Real-time natural disaster alerts: Knowing before the sirens sound.",
+      "coverHeadline": "Outrun the shockwave",
+      "visualArchetype": "sculptural_data_poster",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_sphinx_1797986398691/sphinx_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 3.2,
+        "vtr": 60,
+        "views": 8855,
+        "shares": 138,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": 8717,
+        "calibration": {
+          "status": "on_target",
+          "actualViews": 8717,
+          "calibratedAt": "2026-11-15T03:06:47.404Z",
+          "accuracyScore": 98,
+          "varianceViews": -138,
+          "projectedViews": 8855,
+          "variancePercent": -1.6,
+          "learningTakeaway": "Tracking closely to benchmark (variance -1.6%). Model calibration stable."
+        },
+        "impressions": 19381,
+        "projections": {
+          "projectedCTR": 3.2,
+          "projectedVTR": 60,
+          "projectedViews": 8855,
+          "modelConfidence": 94,
+          "projectedShares": 138,
+          "projectedImpressions": 15054,
+          "projectedEngagementRate": 7.1
+        },
+        "engagementRate": 5,
+        "projectedViews": 8855,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 5490,
+            "engagementRate": 8.2,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "51%"
+          },
+          "Instagram Reels": {
+            "views": 3365,
+            "engagementRate": 6.4,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "97"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "tiktok,instagram",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRXQk0mH-z/",
+          "postId": "18135292285879167",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058127124867337487",
+          "postId": "18216008767371927",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279274950252989",
+          "postId": "215095011697482_122279274950252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        }
+      ],
+      "publishedAt": "2026-12-23T00:41:30.644Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797986489839.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_elevate_1797995726321",
+      "libraryId": "fresh_elevate_1797995722488",
+      "dedupeKey": "elevate::mastering high consequence lines in technical alpine terrain",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Mastering high consequence lines in technical alpine terrain",
+      "coverHeadline": "Ride The Unforgiving Spine",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_elevate_1797995726321/elevate_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 100,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpFfkmFZ3/",
+          "postId": "17907444879376119",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058205543361721603",
+          "postId": "18136960513745122",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpInWmDf7/",
+          "postId": "18118642828875718",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058205738271002396",
+          "postId": "18124173986080473",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpLQ0mA-W/",
+          "postId": "18028639109940947",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058205919683024533",
+          "postId": "17913110676439717",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279289320252989",
+          "postId": "215095011697482_122279289320252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541341313376591872/",
+          "postId": "urn:li:share:7541341313376591872",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-23T03:18:05.815Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797995884435.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_sphinx_1797997117136",
+      "libraryId": "fresh_sphinx_1797997113021",
+      "dedupeKey": "sphinx::proactive threat intelligence that spots perimeter risk before impact",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Proactive threat intelligence that spots perimeter risk before impact",
+      "coverHeadline": "See threats before they strike",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_sphinx_1797997117136/sphinx_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 9,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrprYGEJB/",
+          "postId": "18134331884299967",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058216813246850236",
+          "postId": "17979072540194405",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrsJnGI3G/",
+          "postId": "17958343401294624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058216971867002871",
+          "postId": "18173558677432448",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrukJmBp5/",
+          "postId": "17925982350244852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279290892252989",
+          "postId": "215095011697482_122279290892252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541346924323463168/",
+          "postId": "urn:li:share:7541346924323463168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-23T03:40:22.852Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797997221901.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
+    },
+    {
+      "runId": "lib_elevate_1797997232026",
+      "libraryId": "fresh_elevate_1797997229430",
+      "dedupeKey": "elevate::survive whiteouts on alaskan snowboard spines",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Survive whiteouts on Alaskan snowboard spines",
+      "coverHeadline": "Survive the Alaskan Whiteout",
+      "visualArchetype": "game_hud_keyart",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_elevate_1797997232026/elevate_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 6,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr4VgmJkf/",
+          "postId": "18105890861544255",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058217803731740496",
+          "postId": "18085997273551549",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr6sqmMnG/",
+          "postId": "18087127592764900",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058217982937569190",
+          "postId": "17998627782027293",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr9YKmJ4s/",
+          "postId": "18087979190548979",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058218152580364237",
+          "postId": "18114598523253490",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279291162252989",
+          "postId": "215095011697482_122279291162252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541347433818042368/",
+          "postId": "urn:li:share:7541347433818042368",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-23T03:42:23.705Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797997342593.json",
+      "evaluatedAt": null,
+      "actualMetrics": null
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { sanitizeLibraryCopy } from './library-publisher.mjs';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
+import { enforceCmoGuardrails } from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 
 export const GEMINI_CREATIVE_MODELS = [
@@ -23,21 +24,21 @@ const HANGING_END_WORDS = new Set([
 ]);
 
 const BRAND_HERO_STATS = {
-  fantasyquant: { value: '10K+', label: 'MONTE CARLO SIMS' },
-  lightspeed: { value: '0.4ms', label: 'THREAT RESPONSE' },
+  fantasyquant: { value: '10,000+', label: 'SLATE SIMULATIONS' },
+  lightspeed: { value: '24/7 AUTO', label: 'CLOUD DEFENSE' },
   elevate: { value: '416FT', label: 'CLIFF DROP SURVIVAL' },
-  interstellar: { value: '60FPS', label: 'WEBGL ORBITAL SIM' },
-  sphinx: { value: '24/7', label: 'RISK TELEMETRY' },
-  mindwave: { value: '40Hz', label: 'FOCUS ENTRAINMENT' },
-  legaleagle: { value: '10×', label: 'CLAUSE REVIEW SPEED' },
-  pyramid: { value: '360°', label: 'VENTURE ENGINE' },
-  liquid: { value: 'REAL', label: 'TIME LIQUIDITY' },
-  autopilot: { value: '15+', label: 'BRAND CHANNELS' },
-  maya: { value: '3D', label: 'LIVE AI CONCIERGE' },
-  icebreaker: { value: 'IRL', label: 'FIRST DISCOVERY' },
-  matrix: { value: 'N×N', label: 'AGENT WORKFLOWS' },
-  contangoquant: { value: 'TERM', label: 'CURVE PRECISION' },
-  sentaient: { value: '15', label: 'AI WEB APPS LIVE' },
+  interstellar: { value: '3D LIVE', label: 'BROWSER SPACE SIM' },
+  sphinx: { value: '24/7 LIVE', label: 'DISASTER ALERTS' },
+  mindwave: { value: '40HZ', label: 'FOCUS AUDIO' },
+  legaleagle: { value: '10× FASTER', label: 'CONTRACT REVIEW' },
+  pyramid: { value: 'AUTOMATED', label: 'VENTURE OPS' },
+  liquid: { value: 'LIVE VIEW', label: 'CASH FLOW & TAX' },
+  autopilot: { value: '15+ BRANDS', label: 'ONE ENGINE' },
+  maya: { value: '3D LIVE', label: 'VOICE ASSISTANT' },
+  icebreaker: { value: 'IN PERSON', label: 'LOCAL DISCOVERY' },
+  matrix: { value: 'MULTI-AGENT', label: 'CODING STUDIO' },
+  contangoquant: { value: 'LIVE DATA', label: 'FUTURES CURVES' },
+  sentaient: { value: '15 APPS', label: 'READY IN BROWSER' },
 };
 
 const BRAND_SHORT_EYEBROWS = {
@@ -315,14 +316,13 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
   const accentPhrase = pickAccentPhrase(coverHeadline);
   const eyebrow = BRAND_SHORT_EYEBROWS[brandId] || String(brandMeta?.category || 'SENTAIENT').split(/\s+/).slice(0, 2).join(' ').toUpperCase();
 
-  // Select first crisp complete sentence distinct from the title
+  const brandDna = loadBrandCreativeDna(brandId);
+  // Select first crisp COMPLETE sentence (avoid comma-clipped fragments like "Sphinx watches earthquake sensors, severe weather warnings.")
   const lowerCover = coverHeadline.toLowerCase();
-  const leadSentence =
-    sentences.find((s) => s.length <= 92 && !s.toLowerCase().includes(lowerCover)) ||
-    sentences[0] ||
-    brandMeta?.tagline ||
-    'Built for immediate browser-native execution.';
-  const subheadline = completeSentenceTrim(leadSentence, 84, { requirePeriod: true });
+  const cleanShortSentence = sentences.find((s) => s.length >= 24 && s.length <= 84 && !s.toLowerCase().includes(lowerCover));
+  const subheadline = cleanShortSentence
+    ? completeSentenceTrim(cleanShortSentence, 84, { requirePeriod: true })
+    : (brandDna?.featureBenefits?.[0] ? `${brandDna.featureBenefits[0]}.` : completeSentenceTrim(brandMeta?.tagline || 'Built for instant browser access.', 84, { requirePeriod: true }));
 
   const heroStat = BRAND_HERO_STATS[brandId] || { value: 'LIVE', label: 'BROWSER NATIVE' };
   const contrastPair = BRAND_CONTRASTS[brandId] || BRAND_CONTRASTS.sentaient;
@@ -330,27 +330,27 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
   const shiftSentence = sentences[1] || sentences[0] || brandMeta?.tagline;
   const edgeSentence = sentences[2] || sentences[1] || sentences[0] || brandMeta?.tagline;
   const takeawaySentence = sentences[sentences.length - 1] || brandMeta?.tagline;
-
+  const slideCopy = brandDna?.slideCopy || {};
   const slides = [
     {
       index: '01',
-      kicker: 'THE SHIFT',
-      headline: 'Why the old playbook breaks',
+      kicker: slideCopy.shiftKicker || 'THE SHIFT',
+      headline: slideCopy.shiftHeadline || 'Why the old playbook breaks',
       body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
       badge: eyebrow,
     },
     {
       index: '02',
-      kicker: 'OLD VS NEW',
-      headline: `The ${brandName} difference`,
+      kicker: slideCopy.contrastKicker || 'OLD VS NEW',
+      headline: slideCopy.contrastHeadline || `The ${brandName} difference`,
       oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
       newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
       body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
     },
     {
       index: '03',
-      kicker: 'THE EDGE',
-      headline: 'What compounds from here',
+      kicker: slideCopy.edgeKicker || 'THE EDGE',
+      headline: slideCopy.edgeHeadline || 'What compounds from here',
       body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
       takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
     },
@@ -436,13 +436,15 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
 
   const xCaption = completeSentenceTrim(`${coverHeadline}. ${subheadline}`, 215, { requirePeriod: true }) + ` ${trackingX}`;
 
-  return {
+  const basePkg = {
     source: 'deterministic_editorial',
     eyebrow,
     coverHeadline,
     accentPhrase,
     subheadline,
     heroStat,
+    appDescriptor: brandDna?.appDescriptor || brandMeta?.category || 'AI Web App',
+    featureBenefits: Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits.slice(0, 3) : [],
     slides,
     closingCta,
     shortDomain,
@@ -455,6 +457,7 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
       x: xCaption.slice(0, 279),
     },
   };
+  return enforceCmoGuardrails({ creative: basePkg, brandMeta, dna: brandDna }).creative;
 }
 
 function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
@@ -525,7 +528,10 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
   const igHook = sanitizeLibraryCopy(llmObj?.captions?.instagram || '').trim();
   const liPost = sanitizeLibraryCopy(llmObj?.captions?.linkedin || '').trim();
 
-  return {
+  const rawBenefits = Array.isArray(llmObj.featureBenefits)
+    ? llmObj.featureBenefits.map((b) => sanitizeCreativeText(b).replace(/[.!]+$/, '').trim()).filter((b) => b.length >= 16 && b.length <= 76)
+    : [];
+  const merged = {
     ...fallback,
     source: 'gemini_creative_director',
     eyebrow,
@@ -533,6 +539,7 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
     accentPhrase,
     subheadline,
     heroStat,
+    featureBenefits: rawBenefits.length >= 2 ? rawBenefits.slice(0, 3) : fallback.featureBenefits,
     slides,
     voiceoverScript,
     captions: {
@@ -541,6 +548,11 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
       ...(liPost.length >= 80 && !hasBadEllipsis(liPost) ? { linkedin: liPost } : {}),
     },
   };
+  return enforceCmoGuardrails({
+    creative: merged,
+    brandMeta,
+    dna: loadBrandCreativeDna(brandMeta?.id),
+  }).creative;
 }
 
 /**
@@ -614,23 +626,26 @@ RAW CONTENT: ${String(candidate?.bodyText || '').slice(0, 1400)}
 BRAND URL: ${brandMeta?.webUrl || 'https://sentaient.com'}
 COPY CONTROLS: maxHashtags=${maxHashtags} | emojiPolicy=${emojiPolicy} | ctaStyle=${ctaStyle}
 
-STRICT NON-NEGOTIABLE RULES:
+STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
+- WRITE FOR A CASUAL SOCIAL MEDIA SCROLLER, NOT AN ENGINEER OR PhD! Every word must make instant sense in 2 seconds.
+- NEVER use cryptic acronyms or technical jargon in coverHeadline, heroStat, subheadline, or featureBenefits: BANNED examples include "0ms", "Oms", "0.4ms", "OMS", "telemetry", "triangulate", "high consequence lines", "technical alpine terrain", "sub-second anomaly", "cognitive bandwidth", "term structure", "asymmetric liability".
 - ZERO ellipsis ("..." or "…") anywhere.
 - ZERO unverified promo claims ("free signup", "sign up free", "free trial", "$0", "guaranteed").
-- "coverHeadline": 2 to 6 punchy words, MAX 38 characters, museum-poster impact, NO period at the end.
+- "coverHeadline": 3 to 6 punchy, plain-English words backed by a clear benefit or stake, MAX 40 characters, NO period at the end.
 - "accentPhrase": 1 or 2 exact consecutive words copied verbatim from coverHeadline for typographic accent.
-- "eyebrow": 2 uppercase words MAX (e.g. "QUANT STRATEGY", "CYBER DEFENSE").
-- "subheadline": 1 crisp COMPLETE sentence, MAX 78 characters, ending in "." or "!".
-- "heroStat": short iconic visual token (value <= 6 chars like "10×", "0.4ms", "24/7", "40Hz", "60FPS", "3D", "IRL") + label (<= 22 uppercase chars). Do NOT fabricate fake dollar guarantees.
+- "eyebrow": 2 uppercase words MAX (e.g. "SAFETY ALERTS", "SNOWBOARD GAME").
+- "subheadline": 1 crisp COMPLETE plain-English sentence explaining what the user gets, MAX 78 characters, ending in "." or "!".
+- "heroStat": short HUMAN-READABLE badge (value like "24/7 LIVE", "416FT", "10,000+", "3D LIVE", "10× FASTER" — NEVER "0ms", "Oms", "N×N", or unexplained abbreviations) + plain-English label (<= 22 uppercase chars).
+- "featureBenefits": EXACTLY 3 concrete, plain-English Feature -> User Benefit bullets (each 20 to 62 chars, zero jargon, zero trailing period) that directly prove the hook on the graphic itself!
 - "slides": EXACTLY 3 objects for carousel slides 2, 3, and 4:
-  - Slide 0: { kicker: "THE SHIFT", headline (<=32 chars, no period), body (1-2 complete sentences, <=130 chars) }
+  - Slide 0: { kicker: "WHAT YOU GET", headline (<=32 chars, no period), body (1-2 complete plain-English sentences, <=130 chars) }
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
-  - Slide 2: { kicker: "THE EDGE", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
-- "voiceoverScript": 32-44 spoken words for a 14-second editorial Reel, ending cleanly with brand URL.
-- "captions": { "instagram": hook-first scannable copy with spacing, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": crisp executive narrative with Old vs New contrast, URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
+  - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
+- "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
+- "captions": { "instagram": hook-first scannable copy with spacing, benefits, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": crisp narrative with Old vs New contrast, URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
 
 Return ONLY valid JSON matching this schema:
-{"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;
+{"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;
 
   for (const model of GEMINI_CREATIVE_MODELS) {
     const controller = new AbortController();

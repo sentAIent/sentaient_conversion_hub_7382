@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "updatedAt": "2026-12-22",
   "defaults": {
     "requireFullBleedVisual": false,
@@ -16,6 +16,12 @@
     ],
     "bannedArchetypes": [],
     "bannedCopyCliches": [
+      "0ms",
+      "oms",
+      "telemetry",
+      "triangulate",
+      "high consequence lines",
+      "technical alpine terrain",
       "free signup",
       "sign up free",
       "free trial",
@@ -29,34 +35,63 @@
       "synergy",
       "leverage AI"
     ],
-    "ctaVerbs": ["EXPLORE LIVE", "OPEN IN BROWSER"]
+    "ctaVerbs": [
+      "EXPLORE LIVE",
+      "OPEN IN BROWSER"
+    ]
   },
   "brands": {
     "elevate": {
       "name": "Elevate",
       "category": "3D Backcountry Snowboarding Survival Game",
+      "appDescriptor": "3D Snowboarding Survival Game",
+      "plainEnglishHooks": [
+        "Survive 400ft Alaskan Cliff Drops",
+        "Carve Steep Powder. Outrun Whiteouts",
+        "Drop In. Survive the Mountain"
+      ],
+      "featureBenefits": [
+        "Carve razor Alaskan spines & drop 400ft granite cliffs",
+        "Outrun sudden blizzards & shifting backcountry snow",
+        "Full 3D snowboarding right in your browser — no download"
+      ],
       "requireFullBleedVisual": true,
+      "defaultFormat": "editorial_poster",
+      "maxCarouselSlides": 3,
       "allowedArchetypes": [
         "cinematic_action_poster",
         "game_hud_keyart",
-        "editorial_magazine_cover",
-        "split_editorial_diptych",
-        "monolith_hardware_frame"
+        "editorial_magazine_cover"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
         "swiss_color_flood",
         "editorial_ivory_magazine",
-        "sculptural_data_poster"
+        "sculptural_data_poster",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
       ],
+      "slideCopy": {
+        "shiftKicker": "THE TERRAIN",
+        "shiftHeadline": "Razor Alaskan spines",
+        "contrastKicker": "ARCADE VS SURVIVAL",
+        "contrastHeadline": "The mountain fights back",
+        "edgeKicker": "DROP IN",
+        "edgeHeadline": "Zero install. Pure drop."
+      },
       "visualDirection": "AAA backcountry snowboarding survival game key art (Steep / Riders Republic / The Revenant grading). Sunlit Alaskan powder spines, sheer granite cliff drops, twilight blizzard survival with headlamp/flare contrast. NEVER use hiking photos, flat PDF slides, or text-only boxes.",
-      "voiceRules": "Visceral, kinetic, high-altitude adrenaline and survival tension. Speak like a freeride film director and indie survival-game launch trailer. Concrete sensory details: spine lines, granite drops, spindrift, edge hold, whiteout.",
+      "voiceRules": "Visceral, kinetic, high-altitude adrenaline and survival tension for everyday gamers. Speak like a freeride film director, never like an engineer.",
       "bannedCopyCliches": [
         "dopamine",
         "neuroscience",
         "circadian",
         "binaural",
         "brainwave",
+        "high consequence lines",
+        "technical alpine terrain",
+        "telemetry",
+        "0ms",
+        "oms",
         "free signup",
         "sign up free",
         "guaranteed",
@@ -69,17 +104,48 @@
         "public/elevate_cliff_drop.jpg"
       ],
       "hudMetrics": [
-        { "label": "DROP", "value": "416FT" },
-        { "label": "WIND", "value": "48KTS" },
-        { "label": "MODE", "value": "SURVIVAL" },
-        { "label": "TERRAIN", "value": "BACKCOUNTRY" }
+        {
+          "label": "CLIFF DROP",
+          "value": "416FT"
+        },
+        {
+          "label": "BLIZZARD",
+          "value": "48KTS"
+        },
+        {
+          "label": "MODE",
+          "value": "SURVIVAL"
+        }
       ],
-      "ctaVerbs": ["DROP IN LIVE", "SURVIVE THE DESCENT", "RIDE THE SPINE", "PLAY IN BROWSER"]
+      "ctaVerbs": [
+        "DROP IN LIVE",
+        "SURVIVE THE DESCENT",
+        "PLAY IN BROWSER"
+      ]
     },
     "interstellar": {
       "name": "Interstellar",
       "category": "3D WebGL Space Strategy & Orbital Simulation",
+      "appDescriptor": "3D Browser Space Strategy Game",
+      "plainEnglishHooks": [
+        "Command a 3D Fleet in Your Browser",
+        "Build Your Galactic Empire Today",
+        "Real Space Strategy. Zero Downloads"
+      ],
+      "featureBenefits": [
+        "Pilot 3D space fleets around real planetary orbits",
+        "Claim planets, trade routes & survive deep-space rivals",
+        "Launch straight from a browser tab — no giant install"
+      ],
       "requireFullBleedVisual": true,
+      "slideCopy": {
+        "shiftKicker": "ORBITAL SCALE",
+        "shiftHeadline": "Real gravity. Real fleets.",
+        "contrastKicker": "DOWNLOAD VS WEBGL",
+        "contrastHeadline": "Launch straight from orbit",
+        "edgeKicker": "COMMAND NOW",
+        "edgeHeadline": "Claim your star corridor."
+      },
       "allowedArchetypes": [
         "cinematic_action_poster",
         "game_hud_keyart",
@@ -94,21 +160,50 @@
         "sculptural_data_poster"
       ],
       "visualDirection": "IMAX deep-space cinema, sunlit planetary horizons, glowing orbital arcs, starships and cosmic scale inside WebGL.",
-      "voiceRules": "Tactical, wondrous, cinematic sci-fi trailer energy. Anchor in orbital mechanics, propulsion corridors, fleet logistics, and instant browser play.",
-      "bannedCopyCliches": ["free signup", "sign up free", "guaranteed", "synergy"],
+      "voiceRules": "Tactical, wondrous, cinematic sci-fi trailer energy. Clear game benefits over dense physics jargon.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "free signup",
+        "sign up free",
+        "guaranteed",
+        "synergy"
+      ],
       "heroGallery": [
         "public/hero_slide_interstellar.jpg",
         "public/deep_space_bg.png"
       ],
       "hudMetrics": [
-        { "label": "SIM", "value": "60FPS" },
-        { "label": "ENGINE", "value": "WEBGL 3D" }
+        {
+          "label": "PLAYABLE",
+          "value": "3D LIVE"
+        },
+        {
+          "label": "INSTALL",
+          "value": "ZERO WAIT"
+        }
       ],
-      "ctaVerbs": ["LAUNCH NOW", "COMMAND YOUR FLEET", "ENTER ORBIT", "PLAY IN BROWSER"]
+      "ctaVerbs": [
+        "LAUNCH NOW",
+        "COMMAND YOUR FLEET",
+        "PLAY IN BROWSER"
+      ]
     },
     "icebreaker": {
       "name": "Icebreaker",
       "category": "Real-World Social Discovery & IRL Connection",
+      "appDescriptor": "Meet Real People Nearby",
+      "plainEnglishHooks": [
+        "Stop Swiping. Meet People Nearby",
+        "Meet People Open to Chat Nearby",
+        "Real Conversations in Real Places"
+      ],
+      "featureBenefits": [
+        "See who nearby at cafes & events is open to talking",
+        "Smart conversation starters remove awkward first words",
+        "Privacy-first — you choose when you appear visible"
+      ],
       "requireFullBleedVisual": true,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -123,8 +218,17 @@
         "sculptural_data_poster"
       ],
       "visualDirection": "Warm golden-hour lifestyle photography — cafes, events, campuses, natural IRL conversations, plus clean mobile UI frames.",
-      "voiceRules": "Warm, observant, socially effortless, anti-awkward, anti-swipe-fatigue. Never sound like B2B cold-email SDR outreach.",
-      "bannedCopyCliches": ["cold email", "sdr", "deliverability", "pipeline", "free signup", "sign up free"],
+      "voiceRules": "Warm, observant, socially effortless, anti-awkward, anti-swipe-fatigue.",
+      "bannedCopyCliches": [
+        "cold email",
+        "sdr",
+        "deliverability",
+        "pipeline",
+        "0ms",
+        "oms",
+        "free signup",
+        "sign up free"
+      ],
       "heroGallery": [
         "public/hero_slide_icebreaker.jpg",
         "public/icebreaker_feed_mockup.jpg",
@@ -132,14 +236,35 @@
         "public/icebreaker_merchant_mockup.jpg"
       ],
       "hudMetrics": [
-        { "label": "MODE", "value": "IRL FIRST" },
-        { "label": "ACCESS", "value": "LIVE NOW" }
+        {
+          "label": "MODE",
+          "value": "IN PERSON"
+        },
+        {
+          "label": "PRIVACY",
+          "value": "OPT-IN"
+        }
       ],
-      "ctaVerbs": ["MEET IRL", "OPEN ICEBREAKER", "JOIN THE MOMENT"]
+      "ctaVerbs": [
+        "MEET IN PERSON",
+        "OPEN ICEBREAKER",
+        "JOIN THE MOMENT"
+      ]
     },
     "mindwave": {
       "name": "MindWave",
       "category": "Audio-Visual Brainwave Entrainment & Calm Focus",
+      "appDescriptor": "Focus, Calm & Sleep Soundscapes",
+      "plainEnglishHooks": [
+        "Calm Your Mind in Five Minutes",
+        "Deep Focus Soundscapes on Demand",
+        "Fall Asleep Faster. Think Clearer"
+      ],
+      "featureBenefits": [
+        "Precision focus, calm & deep-sleep binaural audio",
+        "Hypnotic visual waves help quiet racing thoughts fast",
+        "Press play in your browser — calm without clutter"
+      ],
       "requireFullBleedVisual": true,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -154,21 +279,51 @@
         "sculptural_data_poster"
       ],
       "visualDirection": "Luminous serene atmosphere, acoustic wave harmony, deep indigo/violet stillness, generous breathing room.",
-      "voiceRules": "Calm, sensory, grounded, neuroscience-literate without gimmicks. Lead with nervous-system relief, focus, and sleep quality.",
-      "bannedCopyCliches": ["free signup", "sign up free", "guaranteed", "miracle cure", "hustle"],
+      "voiceRules": "Calm, sensory, grounded. Speak about relief, focus, and better sleep — never dense medical jargon.",
+      "bannedCopyCliches": [
+        "cognitive bandwidth",
+        "entrainment protocol",
+        "0ms",
+        "oms",
+        "free signup",
+        "sign up free",
+        "guaranteed",
+        "miracle cure"
+      ],
       "heroGallery": [
         "public/hero_slide_mindwave.jpg",
         "public/mirror_lake_hero.jpg"
       ],
       "hudMetrics": [
-        { "label": "FOCUS", "value": "40HZ" },
-        { "label": "AUDIO", "value": "BINAURAL" }
+        {
+          "label": "FOCUS",
+          "value": "40HZ AUDIO"
+        },
+        {
+          "label": "MODES",
+          "value": "SLEEP + CALM"
+        }
       ],
-      "ctaVerbs": ["TUNE IN LIVE", "START A SESSION", "EXPERIENCE MINDWAVE"]
+      "ctaVerbs": [
+        "TUNE IN LIVE",
+        "START A SESSION",
+        "EXPERIENCE MINDWAVE"
+      ]
     },
     "maya": {
       "name": "Maya",
       "category": "Expressive 3D AI Concierge & Voice Companion",
+      "appDescriptor": "Live 3D Voice AI Assistant",
+      "plainEnglishHooks": [
+        "Meet the AI You Can Actually Talk To",
+        "Your Expressive 3D Voice Assistant",
+        "Ditch Clunky Chatbots for Good"
+      ],
+      "featureBenefits": [
+        "Natural voice replies with lifelike 3D facial expression",
+        "Guides visitors, answers questions & explains apps live",
+        "Works directly inside your web browser in seconds"
+      ],
       "requireFullBleedVisual": true,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -184,19 +339,48 @@
       ],
       "visualDirection": "Cinema-lit studio portrait framing, soft magenta/cyan rim light, confident expressive warmth, modern magazine cover energy.",
       "voiceRules": "Warm, articulate, creatively alive, human-first. Never robotic SaaS jargon.",
-      "bannedCopyCliches": ["free signup", "sign up free", "chatbot widget", "guaranteed"],
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "free signup",
+        "sign up free",
+        "chatbot widget",
+        "guaranteed"
+      ],
       "heroGallery": [
         "public/emotional_ai_hero.jpg"
       ],
       "hudMetrics": [
-        { "label": "PRESENCE", "value": "3D LIVE" },
-        { "label": "VOICE", "value": "REALTIME" }
+        {
+          "label": "AVATAR",
+          "value": "3D LIVE"
+        },
+        {
+          "label": "VOICE",
+          "value": "NATURAL"
+        }
       ],
-      "ctaVerbs": ["TALK TO MAYA", "MEET MAYA LIVE", "OPEN IN BROWSER"]
+      "ctaVerbs": [
+        "TALK TO MAYA",
+        "MEET MAYA LIVE",
+        "OPEN IN BROWSER"
+      ]
     },
     "fantasyquant": {
       "name": "Fantasy Quant",
       "category": "Quantitative Sports Analytics & DFS Game Theory",
+      "appDescriptor": "Data-Driven Fantasy Sports Edge",
+      "plainEnglishHooks": [
+        "Outsmart Your League With Real Math",
+        "Build Smarter Fantasy Lineups Fast",
+        "Stop Guessing. Win With Simulations"
+      ],
+      "featureBenefits": [
+        "10,000+ game simulations spotlight winning player stacks",
+        "Spot under-rostered sleepers before your league notices",
+        "Turn weekly stats into clear start/sit confidence"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -209,22 +393,50 @@
         "bold_manifesto_quote"
       ],
       "bannedArchetypes": [],
-      "visualDirection": "Stadium floodlight tension paired with sharp quantitative stats, Monte Carlo simulation edges, and clean emerald accents.",
-      "voiceRules": "Sharp, mathematical, disciplined contrarian against consensus chalk. Specific metrics over vague hype.",
-      "bannedCopyCliches": ["guaranteed wins", "lock of the century", "free signup", "sign up free"],
+      "visualDirection": "Stadium floodlight tension paired with crisp plain-English simulation stats and clean emerald accents.",
+      "voiceRules": "Sharp, confident, easy to grasp for competitive fantasy players.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "guaranteed wins",
+        "lock of the century",
+        "free signup",
+        "sign up free"
+      ],
       "heroGallery": [
         "public/fantasy_quant_stadium.jpg",
         "public/fantasy_quant_scoreboard.jpg"
       ],
       "hudMetrics": [
-        { "label": "SIMS", "value": "10K+" },
-        { "label": "EDGE", "value": "LEVERAGE" }
+        {
+          "label": "SIMS RUN",
+          "value": "10,000+"
+        },
+        {
+          "label": "EDGE",
+          "value": "SLEEPER PICKS"
+        }
       ],
-      "ctaVerbs": ["MODEL YOUR SLATE", "RUN THE SIMS", "EXPLORE FANTASY QUANT"]
+      "ctaVerbs": [
+        "BUILD YOUR LINEUP",
+        "RUN SIMULATIONS",
+        "EXPLORE FANTASY QUANT"
+      ]
     },
     "lightspeed": {
       "name": "LightSpeed",
       "category": "Autonomous AI CTO & Cybersecurity Runtime",
+      "appDescriptor": "Autonomous Cloud Security Shield",
+      "plainEnglishHooks": [
+        "Block Cyber Attacks Before Downtime",
+        "Keep Your Apps Safe Around the Clock",
+        "Stop Breaches Without Alert Fatigue"
+      ],
+      "featureBenefits": [
+        "Spots & blocks zero-day attacks before users feel lag",
+        "Fixes cloud slowdowns automatically around the clock",
+        "Protects uptime without drowning your team in alerts"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -238,21 +450,51 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Precision tactical hardware glow, amber/obsidian aerospace feel, crisp engineering authority.",
-      "voiceRules": "Calm under fire, engineering-specific (latency, runtime containment, zero-day defense). Zero fear-mongering filler.",
-      "bannedCopyCliches": ["100% unhackable", "free signup", "sign up free", "synergy"],
+      "voiceRules": "Calm under fire, plain-English business value (zero downtime, blocked attacks, speed).",
+      "bannedCopyCliches": [
+        "0ms",
+        "0.4ms",
+        "oms",
+        "lock-free throughput",
+        "100% unhackable",
+        "free signup",
+        "sign up free",
+        "synergy"
+      ],
       "heroGallery": [
         "public/hologram_f35.jpg",
         "public/autopilot_command_center.jpg"
       ],
       "hudMetrics": [
-        { "label": "RESPONSE", "value": "0.4MS" },
-        { "label": "RUNTIME", "value": "AUTONOMOUS" }
+        {
+          "label": "DEFENSE",
+          "value": "24/7 AUTO"
+        },
+        {
+          "label": "UPTIME",
+          "value": "PROTECTED"
+        }
       ],
-      "ctaVerbs": ["HARDEN YOUR STACK", "EXPLORE LIGHTSPEED", "INSPECT RUNTIME"]
+      "ctaVerbs": [
+        "PROTECT YOUR STACK",
+        "EXPLORE LIGHTSPEED",
+        "SEE HOW IT WORKS"
+      ]
     },
     "sphinx": {
       "name": "Sphinx",
-      "category": "Real-Time Threat Intelligence & Perimeter Safety",
+      "category": "Real-Time Disaster & Threat Alerts",
+      "appDescriptor": "Real-Time Disaster & Safety Alerts",
+      "plainEnglishHooks": [
+        "Know Seconds Before Sirens Sound",
+        "Early Alerts That Protect Your Family",
+        "See Danger Before It Reaches You"
+      ],
+      "featureBenefits": [
+        "Live earthquake & severe weather alerts before sirens",
+        "Instant warnings for home, travel & team safety zones",
+        "Cyber & physical threats unified in one clear radar"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -266,21 +508,52 @@
         "bold_manifesto_quote"
       ],
       "bannedArchetypes": [],
-      "visualDirection": "Command-center radar intelligence, emerald telemetry highlights, decisive low-clutter hierarchy.",
-      "voiceRules": "Decisive, calm, early-warning precision. Never dramatic ancient-Egypt references.",
-      "bannedCopyCliches": ["pharaoh", "ancient egypt", "free signup", "sign up free"],
+      "visualDirection": "Command-center radar intelligence over dramatic full-bleed backdrop, emerald highlights, giant unmistakable Sphinx brand lockup.",
+      "voiceRules": "Urgent yet calm, crystal-clear everyday safety value. NEVER say 0ms, Oms, telemetry, or triangulate.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "triangulate",
+        "sub-second anomaly",
+        "pharaoh",
+        "ancient egypt",
+        "free signup",
+        "sign up free"
+      ],
       "heroGallery": [
         "public/autopilot_command_center.jpg"
       ],
       "hudMetrics": [
-        { "label": "WATCH", "value": "24/7" },
-        { "label": "INTEL", "value": "REALTIME" }
+        {
+          "label": "WATCH",
+          "value": "24/7 LIVE"
+        },
+        {
+          "label": "COVERAGE",
+          "value": "GLOBAL"
+        }
       ],
-      "ctaVerbs": ["OPEN RADAR", "EXPLORE SPHINX", "MONITOR SIGNALS"]
+      "ctaVerbs": [
+        "ACTIVATE ALERTS",
+        "OPEN RADAR",
+        "EXPLORE SPHINX"
+      ]
     },
     "legaleagle": {
       "name": "Legal Eagle",
       "category": "AI Contract Review & Risk Analysis",
+      "appDescriptor": "Instant AI Contract Risk Scanner",
+      "plainEnglishHooks": [
+        "Catch Contract Traps Before You Sign",
+        "Review Any Agreement in Seconds",
+        "Plain-English Red Flags on Demand"
+      ],
+      "featureBenefits": [
+        "Spots auto-renewals, penalties & unfair risk clauses",
+        "Explains dense legal language in clear everyday English",
+        "Close deals faster with instant first-pass redlines"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "editorial_magazine_cover",
@@ -293,21 +566,50 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Editorial brass-and-obsidian authority, clean fine-art paper spreads, architectural courtroom depth.",
-      "voiceRules": "Counsel-grade clarity, practical deal velocity, plain-English risk awareness.",
-      "bannedCopyCliches": ["replace your lawyer", "free signup", "sign up free", "guaranteed"],
+      "voiceRules": "Clear, reassuring, plain-English deal protection — never legalistic filler.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "asymmetric liability",
+        "replace your lawyer",
+        "free signup",
+        "sign up free",
+        "guaranteed"
+      ],
       "heroGallery": [
         "public/legal_eagle_courtroom_bg.jpg",
         "public/hero_slide_legaleagle.jpg"
       ],
       "hudMetrics": [
-        { "label": "REVIEW", "value": "10×" },
-        { "label": "CLAUSES", "value": "AUDITED" }
+        {
+          "label": "REVIEW",
+          "value": "10× FASTER"
+        },
+        {
+          "label": "CLARITY",
+          "value": "PLAIN ENGLISH"
+        }
       ],
-      "ctaVerbs": ["AUDIT A CONTRACT", "EXPLORE LEGAL EAGLE", "REVIEW CLAUSES"]
+      "ctaVerbs": [
+        "CHECK A CONTRACT",
+        "EXPLORE LEGAL EAGLE",
+        "SCAN CLAUSES"
+      ]
     },
     "pyramid": {
       "name": "PyRAmid",
       "category": "Autonomous AI Business Ops & Venture Studio",
+      "appDescriptor": "AI Venture Validation & Ops Studio",
+      "plainEnglishHooks": [
+        "Turn Winning Ideas Into Live Revenue",
+        "Validate New Businesses in Days",
+        "Your Autonomous Growth Operations Team"
+      ],
+      "featureBenefits": [
+        "Scores market demand & margins before you waste budget",
+        "Turns rough ideas into clear step-by-step launch plans",
+        "Tracks revenue milestones & tasks automatically"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "editorial_magazine_cover",
@@ -320,20 +622,49 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Copper/terracotta architectural precision, Swiss grid editorial layouts, crisp founder execution focus.",
-      "voiceRules": "Strategic, margin-obsessed, direct operator tone. Never ancient Egypt or sacred-geometry tropes.",
-      "bannedCopyCliches": ["sacred geometry", "pharaoh", "giza", "free signup", "sign up free"],
+      "voiceRules": "Strategic, practical, founder-to-founder clarity. Never ancient Egypt tropes.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "sacred geometry",
+        "pharaoh",
+        "giza",
+        "free signup",
+        "sign up free"
+      ],
       "heroGallery": [
         "public/autopilot_bg.jpg"
       ],
       "hudMetrics": [
-        { "label": "ENGINE", "value": "360°" },
-        { "label": "OPS", "value": "AUTONOMOUS" }
+        {
+          "label": "OPS",
+          "value": "AUTOMATED"
+        },
+        {
+          "label": "FOCUS",
+          "value": "PROFIT FIRST"
+        }
       ],
-      "ctaVerbs": ["VALIDATE A VENTURE", "EXPLORE PYRAMID", "OPEN STUDIO"]
+      "ctaVerbs": [
+        "TEST AN IDEA",
+        "EXPLORE PYRAMID",
+        "OPEN STUDIO"
+      ]
     },
     "liquid": {
       "name": "Liquid",
       "category": "Financial Accounting, Liquidity & Treasury Ops",
+      "appDescriptor": "Real-Time Cash Flow & Tax Clarity",
+      "plainEnglishHooks": [
+        "Know Your Exact Cash Runway Today",
+        "Ditch Broken Financial Spreadsheets",
+        "See Taxes & Cash Flow in Real Time"
+      ],
+      "featureBenefits": [
+        "Tracks live revenue, expenses & cash runway in one view",
+        "Forecasts upcoming tax bills so there are zero surprises",
+        "Reconciles accounts automatically every single week"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -347,21 +678,51 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Cool oceanic depth, glass clarity, CFO-ready calm institutional precision.",
-      "voiceRules": "Transparent, numerical, cash-flow disciplined. No crypto hype clichés.",
-      "bannedCopyCliches": ["to the moon", "100x", "free signup", "sign up free", "guaranteed yield"],
+      "voiceRules": "Transparent, calm, practical money clarity. No crypto hype clichés.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "to the moon",
+        "100x",
+        "free signup",
+        "sign up free",
+        "guaranteed yield"
+      ],
       "heroGallery": [
         "public/ocean_hero.jpg",
         "public/mirror_lake_hero.jpg"
       ],
       "hudMetrics": [
-        { "label": "FLOW", "value": "REALTIME" },
-        { "label": "LEDGER", "value": "LIVE" }
+        {
+          "label": "CASH FLOW",
+          "value": "LIVE VIEW"
+        },
+        {
+          "label": "TAX PLAN",
+          "value": "AUTOMATED"
+        }
       ],
-      "ctaVerbs": ["TRACK LIQUIDITY", "EXPLORE LIQUID", "OPEN LEDGER"]
+      "ctaVerbs": [
+        "TRACK CASH FLOW",
+        "EXPLORE LIQUID",
+        "OPEN LEDGER"
+      ]
     },
     "contangoquant": {
       "name": "Contango Quant",
       "category": "Quantitative Futures Curves & Derivatives Intelligence",
+      "appDescriptor": "Futures & Volatility Signal Desk",
+      "plainEnglishHooks": [
+        "See Futures Shifts Before Headlines",
+        "Spot Hidden Roll Yield & Risk Fast",
+        "Trade Curves With Clearer Signals"
+      ],
+      "featureBenefits": [
+        "Visualizes futures price curves & trend shifts live",
+        "Flags expensive roll costs before you enter positions",
+        "Highlights volatility spikes across key commodities"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "sculptural_data_poster",
@@ -373,21 +734,50 @@
         "editorial_magazine_cover"
       ],
       "bannedArchetypes": [],
-      "visualDirection": "Institutional gold/obsidian quant graphics, sharp term-structure curves, minimalist Swiss precision.",
-      "voiceRules": "Terse, mathematical, derivatives-fluent (roll yield, term structure, volatility regimes).",
-      "bannedCopyCliches": ["guaranteed alpha", "free signup", "sign up free", "get rich"],
+      "visualDirection": "Institutional gold/obsidian quant graphics, sharp curves, minimalist Swiss clarity.",
+      "voiceRules": "Crisp, clear, accessible to active traders without dense academic jargon.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "term structure",
+        "guaranteed alpha",
+        "free signup",
+        "sign up free",
+        "get rich"
+      ],
       "heroGallery": [
         "public/contango_quantum_core.jpg"
       ],
       "hudMetrics": [
-        { "label": "MODEL", "value": "TERM CURVE" },
-        { "label": "VOL", "value": "LIVE" }
+        {
+          "label": "CURVES",
+          "value": "LIVE DATA"
+        },
+        {
+          "label": "RISK",
+          "value": "TRACKED"
+        }
       ],
-      "ctaVerbs": ["READ THE CURVE", "EXPLORE CONTANGO", "INSPECT SIGNALS"]
+      "ctaVerbs": [
+        "READ THE CURVE",
+        "EXPLORE CONTANGO",
+        "VIEW SIGNALS"
+      ]
     },
     "matrix": {
       "name": "Matrix",
       "category": "Autonomous Multi-Agent AI Coding Studio",
+      "appDescriptor": "Multi-Agent AI Coding Studio",
+      "plainEnglishHooks": [
+        "Ship Production Code Twice as Fast",
+        "Run a Full Team of AI Coders Live",
+        "One Studio for Research & Shipping"
+      ],
+      "featureBenefits": [
+        "Assigns coding, review & testing to coordinated AI agents",
+        "Catches bugs & regressions before changes hit live users",
+        "One clean workspace instead of messy chat tabs"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "monolith_hardware_frame",
@@ -401,20 +791,49 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Emerald dark-studio engineering frames, sharp architectural hierarchy, zero cheesy hacker clichés.",
-      "voiceRules": "Builder-first, practical multi-agent orchestration, honest engineering craft.",
-      "bannedCopyCliches": ["10x ninja", "free signup", "sign up free", "synergy"],
+      "voiceRules": "Builder-first, honest shipping outcomes over buzzwords.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "orchestration fabric",
+        "10x ninja",
+        "free signup",
+        "sign up free",
+        "synergy"
+      ],
       "heroGallery": [
         "public/matrix_katakana_atlas.png"
       ],
       "hudMetrics": [
-        { "label": "AGENTS", "value": "N×N" },
-        { "label": "SYNC", "value": "LIVE" }
+        {
+          "label": "WORKFLOW",
+          "value": "MULTI-AGENT"
+        },
+        {
+          "label": "CODE QA",
+          "value": "BUILT IN"
+        }
       ],
-      "ctaVerbs": ["ORCHESTRATE AGENTS", "OPEN MATRIX", "EXPLORE WORKFLOWS"]
+      "ctaVerbs": [
+        "BUILD WITH MATRIX",
+        "EXPLORE WORKFLOWS",
+        "OPEN STUDIO"
+      ]
     },
     "autopilot": {
       "name": "AutoPilot",
       "category": "Autonomous Multi-Brand Marketing & Creative Engine",
+      "appDescriptor": "Autonomous Brand Marketing Engine",
+      "plainEnglishHooks": [
+        "Publish Pro Campaigns Without Burnout",
+        "One Engine Running All Your Channels",
+        "End Boring Generic Social Templates"
+      ],
+      "featureBenefits": [
+        "Designs scroll-stopping posts, Stories & Reels automatically",
+        "Keeps every brand on-voice with strict quality guardrails",
+        "Schedules & publishes across Instagram, FB, LinkedIn & more"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -428,21 +847,50 @@
       ],
       "bannedArchetypes": [],
       "visualDirection": "Rotating showcase of boutique agency craft across full-bleed covers, diptychs, Swiss color floods, and hardware frames.",
-      "voiceRules": "Sharp creative director allergic to boring templates, PDF slides, and filler copy.",
-      "bannedCopyCliches": ["free signup", "sign up free", "go viral overnight", "guaranteed reach"],
+      "voiceRules": "Sharp CMO energy allergic to generic templates, cryptic jargon, and filler copy.",
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "free signup",
+        "sign up free",
+        "go viral overnight",
+        "guaranteed reach"
+      ],
       "heroGallery": [
         "public/hero_slide_autopilot.jpg",
         "public/autopilot_command_center.jpg"
       ],
       "hudMetrics": [
-        { "label": "BRANDS", "value": "15+" },
-        { "label": "LOOP", "value": "CLOSED" }
+        {
+          "label": "CHANNELS",
+          "value": "15+ BRANDS"
+        },
+        {
+          "label": "QUALITY",
+          "value": "CMO GUARDED"
+        }
       ],
-      "ctaVerbs": ["EXPLORE AUTOPILOT", "LAUNCH CAMPAIGNS", "OPEN STUDIO"]
+      "ctaVerbs": [
+        "EXPLORE AUTOPILOT",
+        "LAUNCH CAMPAIGNS",
+        "OPEN STUDIO"
+      ]
     },
     "sentaient": {
       "name": "SentAIent",
       "category": "Human-Centered AI Web App Ecosystem",
+      "appDescriptor": "15 Specialized AI Web Apps",
+      "plainEnglishHooks": [
+        "15 Powerful AI Apps. One Login",
+        "Smart Tools Built for Everyday Life",
+        "Skip Bloat. Open Focused AI Apps"
+      ],
+      "featureBenefits": [
+        "Focused apps for safety, legal, finance, wellness & games",
+        "Runs right inside your browser on phone or desktop",
+        "Privacy-respecting tools engineered for real results"
+      ],
       "requireFullBleedVisual": false,
       "allowedArchetypes": [
         "cinematic_action_poster",
@@ -457,16 +905,34 @@
       "bannedArchetypes": [],
       "visualDirection": "Confident ecosystem showcase — electric cobalt, fine-art alabaster, and vibrant product key art.",
       "voiceRules": "Clear, curious, human-centered builder tone across 15 specialized AI web apps.",
-      "bannedCopyCliches": ["free signup", "sign up free", "agi is here", "synergy"],
+      "bannedCopyCliches": [
+        "0ms",
+        "oms",
+        "telemetry",
+        "free signup",
+        "sign up free",
+        "agi is here",
+        "synergy"
+      ],
       "heroGallery": [
         "public/human_centered_apps_hero.jpg",
         "public/hero_apps_montage.jpg"
       ],
       "hudMetrics": [
-        { "label": "APPS", "value": "15 LIVE" },
-        { "label": "ACCESS", "value": "BROWSER" }
+        {
+          "label": "APPS LIVE",
+          "value": "15 READY"
+        },
+        {
+          "label": "ACCESS",
+          "value": "ANY BROWSER"
+        }
       ],
-      "ctaVerbs": ["EXPLORE SENTAIENT", "OPEN ECOSYSTEM", "DISCOVER APPS"]
+      "ctaVerbs": [
+        "EXPLORE SENTAIENT",
+        "OPEN ECOSYSTEM",
+        "DISCOVER APPS"
+      ]
     }
   }
 }

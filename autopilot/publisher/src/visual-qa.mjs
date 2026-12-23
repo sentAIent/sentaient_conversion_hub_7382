@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
+import { auditCmoCreativePackage } from './cmo-guardrails.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -148,11 +149,13 @@ Context notes:
 
 Evaluate:
 1. noBoxyCutout: No hard opaque square box around any 3D presenter or avatar, and presenter eyes/head are cleanly framed with headroom (not clipped at the top).
-2. noGarbledText: Zero unreadable/gibberish AI-rendered phone mockup text.
-3. noTruncatedCopy: Main headlines, titles, and proof cards are complete, legible, not overlapping subtitles, and not cut off mid-sentence with ellipsis or container clipping.
+2. noGarbledText: Zero unreadable/gibberish text or confusing acronym-looking metrics (e.g. "0ms" looking like "Oms").
+3. noTruncatedCopy: Main headlines, titles, and benefit cards are complete, legible, not overlapping, and not cut off mid-sentence.
 4. noFakeCtaButton: No tacky bright cyan fake clickable pill button saying "SIGN UP FREE".
 5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
-6. lightingAndPolish: Clean studio lighting, high contrast, modern layout hierarchy.
+6. prominentBrandLockup: Brand logo AND app name are large, unmistakably legible even on a small phone grid thumbnail, accompanied by a plain-English descriptor of what the app does.
+7. clearFeaturesAndBenefits: Clear hook backed up by specific, readable features and user benefits visible right on the creative.
+8. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
 
 Return ONLY valid JSON:
 {"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"lightingAndPolish":true}}`,
@@ -203,6 +206,7 @@ export async function runVisualQualityGate({
   durationSec = 15,
   brand,
   copy = {},
+  creative = null,
   archetypeId = null,
   outDir = null,
   minScore = 90,
@@ -228,6 +232,21 @@ export async function runVisualQualityGate({
     deterministic.score = Math.min(deterministic.score, 45);
     deterministic.passed = false;
   }
+  if (creative) {
+    const cmo = auditCmoCreativePackage({
+      brandId: brand?.id || dna?.id,
+      brandName: brand?.name || dna?.name,
+      creative,
+      dna,
+    });
+    deterministic.checks.cmoCasualClarity = cmo.checks.noCrypticJargon;
+    deterministic.checks.clearFeaturesAndBenefits = cmo.checks.hasFeatureBenefits;
+    if (!cmo.passed) {
+      deterministic.blockingIssues.push(...cmo.violations.map((v) => `CMO Guardrail: ${v}`));
+      deterministic.score = Math.min(deterministic.score, 55);
+      deterministic.passed = false;
+    }
+  }
   const vision = await runGeminiVisionAudit({ keyframePaths, brand, apiKey: geminiApiKey });
 
   let mode = 'deterministic_offline';
@@ -238,7 +257,9 @@ export async function runVisualQualityGate({
 
   if (vision) {
     mode = 'gemini_vision';
-    finalScore = Math.max(0, Math.min(100, Math.round(Number(vision.score))));
+    const rawVisionScore = Number(vision.score);
+    const normalizedVisionScore = rawVisionScore > 0 && rawVisionScore <= 10 ? rawVisionScore * 10 : rawVisionScore;
+    finalScore = Math.max(0, Math.min(100, Math.round(normalizedVisionScore)));
     checks = { ...checks, ...(vision.checks || {}) };
     blockingIssues = Array.from(
       new Set([...(deterministic.blockingIssues || []), ...((vision.blockingIssues || []).filter(Boolean))])

@@ -109,6 +109,7 @@ import {
   selectVisualDirection,
 } from '../src/editorial-studio.mjs';
 import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
+import { auditCmoCreativePackage, enforceCmoGuardrails } from '../src/cmo-guardrails.mjs';
 import {
   DEFAULT_SCHEDULE_CONFIG,
   normalizeScheduleConfig,
@@ -2491,6 +2492,30 @@ test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/vi
     assert.ok(html.includes('<img src="/public/elevate_'), `${archId} must embed full-bleed Elevate key-art image`);
   }
 
+  // Ensure Elevate is strictly locked to the 3 100% full-bleed cinema/game archetypes,
+  // defaults to single poster (never 5-slide PDF deck), caps carousels at 3, and uses game-native slide copy
+  const elevateDna = loadBrandCreativeDna('elevate');
+  assert.deepEqual(elevateDna.allowedArchetypes, [
+    'cinematic_action_poster',
+    'game_hud_keyart',
+    'editorial_magazine_cover',
+  ]);
+  assert.ok(elevateDna.bannedArchetypes.includes('split_editorial_diptych'));
+  assert.ok(elevateDna.bannedArchetypes.includes('monolith_hardware_frame'));
+  assert.equal(elevateDna.defaultFormat, 'editorial_poster');
+  assert.equal(elevateDna.maxCarouselSlides, 3);
+
+  const elevateDir = selectVisualDirection({ ledgerEntries: [], brandId: 'elevate', formatOverride: 'auto' });
+  assert.equal(elevateDir.postFormat, 'editorial_poster');
+  assert.ok(elevateDna.allowedArchetypes.includes(elevateDir.archetypeId));
+
+  const elevatePkg = buildDeterministicCreativePackage({
+    candidate: { title: 'Drop off 400ft Alaskan cliffs', bodyText: 'Carve steep Alaskan spines and survive whiteouts.' },
+    brandMeta: elevateMeta,
+  });
+  assert.equal(elevatePkg.slides[0].headline, 'Razor Alaskan spines');
+  assert.ok(!/old playbook/i.test(JSON.stringify(elevatePkg.slides)));
+
   // Ensure visual QA hard-fails if banned PDF archetype slips into a visual-first brand
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_dna_qa_'));
   try {
@@ -2504,6 +2529,126 @@ test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/vi
     });
     assert.equal(qaBlocked.passed, false);
     assert.ok(qaBlocked.blockingIssues.some((msg) => /banned/i.test(msg)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cmo-guardrails blocks cryptic acronyms (0ms/Oms, telemetry, robotic jargon), auto-heals drafts, and enforces prominent brand lockups across all 15 brands', async () => {
+  const dnaRoot = loadBrandCreativeDna();
+  const brandIds = Object.keys(dnaRoot.brands || {});
+  assert.equal(brandIds.length, 15);
+
+  // Every single one of the 15 brands MUST have a plain-English appDescriptor, hooks, 3 featureBenefits, and pass CMO audit
+  for (const id of brandIds) {
+    const dna = loadBrandCreativeDna(id);
+    assert.ok(dna.appDescriptor && dna.appDescriptor.length >= 8, `${id} missing appDescriptor`);
+    assert.ok(Array.isArray(dna.plainEnglishHooks) && dna.plainEnglishHooks.length >= 2, `${id} missing plainEnglishHooks`);
+    assert.ok(Array.isArray(dna.featureBenefits) && dna.featureBenefits.length === 3, `${id} must have 3 featureBenefits`);
+    const audit = auditCmoCreativePackage({
+      brandId: id,
+      brandName: dna.name,
+      dna,
+      creative: {
+        coverHeadline: dna.plainEnglishHooks[0],
+        subheadline: `${dna.featureBenefits[0]}.`,
+        heroStat: dna.hudMetrics?.[0] || { value: '24/7 LIVE', label: 'READY NOW' },
+        appDescriptor: dna.appDescriptor,
+        featureBenefits: dna.featureBenefits,
+      },
+    });
+    assert.equal(audit.passed, true, `${id} failed CMO audit: ${audit.violations.join('; ')}`);
+  }
+
+  // Bad Sphinx "Oms" / "telemetry" post MUST fail CMO audit hard
+  const badSphinxAudit = auditCmoCreativePackage({
+    brandId: 'sphinx',
+    brandName: 'Sphinx',
+    dna: loadBrandCreativeDna('sphinx'),
+    creative: {
+      coverHeadline: 'Outrun the shockwave',
+      subheadline: 'Triangulate seismic telemetry before the ground even shifts.',
+      heroStat: { value: '0ms', label: 'TRUE ZERO LAG' },
+      appDescriptor: '',
+      featureBenefits: [],
+    },
+  });
+  assert.equal(badSphinxAudit.passed, false);
+  assert.equal(badSphinxAudit.checks.noCrypticJargon, false);
+  assert.equal(badSphinxAudit.checks.hasFeatureBenefits, false);
+
+  // Bad Elevate robotic jargon MUST fail CMO audit hard
+  const badElevateAudit = auditCmoCreativePackage({
+    brandId: 'elevate',
+    brandName: 'Elevate',
+    dna: loadBrandCreativeDna('elevate'),
+    creative: {
+      coverHeadline: 'Mastering high consequence lines in technical alpine terrain',
+      subheadline: 'Technical alpine terrain execution.',
+      heroStat: { value: '416FT', label: 'CLIFF DROP' },
+      appDescriptor: '3D Snowboarding Survival Game',
+      featureBenefits: ['One benefit only'],
+    },
+  });
+  assert.equal(badElevateAudit.passed, false);
+  assert.equal(badElevateAudit.checks.noCrypticJargon, false);
+
+  // enforceCmoGuardrails MUST auto-heal offending jargon into crisp plain-English hooks + 3 featureBenefits
+  const healedSphinx = enforceCmoGuardrails({
+    brandMeta: { id: 'sphinx', name: 'Sphinx', category: 'Real-Time Disaster Alerts' },
+    dna: loadBrandCreativeDna('sphinx'),
+    creative: {
+      coverHeadline: 'OMS zero lag alert',
+      subheadline: 'Triangulate seismic telemetry before sirens.',
+      heroStat: { value: '0ms', label: 'ZERO LAG' },
+      featureBenefits: [],
+    },
+  });
+  assert.equal(healedSphinx.audit.passed, true);
+  assert.ok(!/\b(0ms|oms|telemetry|triangulat)/i.test(JSON.stringify(healedSphinx.creative)));
+  assert.equal(healedSphinx.creative.featureBenefits.length, 3);
+
+  // Rendered HTML for sculptural_data_poster & cinematic_action_poster MUST include >=96px logo, >=42px brand name, descriptor & benefits
+  const sphinxHtml = buildEditorialCoverHtml({
+    width: 1080,
+    height: 1350,
+    archetypeId: 'sculptural_data_poster',
+    creative: healedSphinx.creative,
+    brandMeta: {
+      id: 'sphinx',
+      name: 'Sphinx',
+      webUrl: 'https://sentaient.com/sphinx',
+      heroAsset: 'public/autopilot_command_center.jpg',
+      logoAsset: 'public/sphinx_logo_final.png',
+    },
+  });
+  assert.ok(sphinxHtml.includes('width:114px;height:114px'), 'Sphinx logo chip must be >=114px');
+  assert.ok(sphinxHtml.includes('font-size:58px'), 'Sphinx brand name must be >=58px');
+  assert.ok(sphinxHtml.includes('font-size:28px'), 'Sphinx website URL must be >=28px');
+  assert.ok(sphinxHtml.includes('font-size:20px;font-weight:800'), 'Sphinx CTA pill must be >=20px bold');
+  assert.ok(!sphinxHtml.includes('backdrop-filter'), 'Must not include backdrop-filter (causes Chromium --disable-gpu tile artifact)');
+  assert.ok(sphinxHtml.includes('REAL-TIME DISASTER &amp; SAFETY ALERTS'), 'Sphinx appDescriptor must render');
+  assert.ok(sphinxHtml.includes(healedSphinx.creative.featureBenefits[0].replace(/&/g, '&amp;')), 'Sphinx featureBenefits must render on visual');
+  assert.ok(!/>Oms</i.test(sphinxHtml) && !/>0ms</i.test(sphinxHtml), 'Must never render cryptic Oms/0ms headline');
+
+  // visual-qa hard-fails if cryptic jargon slips into creative object
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_cmo_qa_'));
+  try {
+    const qaFail = await runVisualQualityGate({
+      imagePaths: [path.join(REPO_ROOT, 'public', 'autopilot_command_center.jpg')],
+      brand: { id: 'sphinx', name: 'Sphinx' },
+      copy: { hook: 'Outrun the shockwave' },
+      creative: {
+        coverHeadline: 'OMS zero lag',
+        subheadline: 'Triangulate seismic telemetry.',
+        heroStat: { value: '0ms', label: 'ZERO LAG' },
+        featureBenefits: [],
+      },
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaFail.passed, false);
+    assert.ok(qaFail.blockingIssues.some((m) => /CMO Guardrail/i.test(m)));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

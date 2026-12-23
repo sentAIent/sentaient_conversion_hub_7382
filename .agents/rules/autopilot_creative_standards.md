@@ -32,6 +32,16 @@ Apply timeless direct-response discipline (Schwartz awareness stages, Ogilvy hea
 - **Instagram Reel (`1080×1920`, 9:16 H.264/AAC):** Dynamic motion across full-bleed key art, crisp visual beat transitions, neural voiceover when enabled, and bespoke 4:5 grid cover.
 - **Carousel Rotation:** Rotate hero imagery from `heroGallery` across slides and consecutive posts so feeds never look cloned.
 
-## 5. Mandatory Visual Self-Critique Before Publishing
-- Never ship an archetype or newly generated asset without inspecting the rendered PNG/JPG pixels directly via `read_file` (or passing `visual-qa.mjs` deterministic + vision checks).
-- Deterministic hard-fail: If a `requireFullBleedVisual: true` brand ever resolves to a banned text/PDF archetype, **block publication immediately**.
+## 5. Mandatory CMO 2-Second Casual Scroller Rule
+- **ZERO cryptic acronyms or engineer jargon** on headlines, sublines, hero badges, or benefit bullets:
+  - Strictly banned: `0ms` / `Oms` / `0.4ms`, `OMS`, `telemetry`, `triangulate`, `high consequence lines`, `technical alpine terrain`, `sub-second anomaly`, `cognitive bandwidth`, `term structure`, `asymmetric liability`, `lock-free throughput`, or unexplained abbreviations (`N×N`, `TERM`, `IRL`).
+  - Every post is enforced programmatically via `autopilot/publisher/src/cmo-guardrails.mjs`.
+- **Mandatory Hook → Features → Benefits ON THE VISUAL:** Every ad MUST pair a scroll-stopping plain-English hook with **2–3 scannable, concrete Feature → User Benefit proof rows** right on the graphic itself (never an empty black void with a floating number).
+- **Mandatory Brand Prominence Scale:** Every single archetype across 4:5 Feed Posts, 9:16 Stories, and Carousels MUST render:
+  - Logo emblem: **`≥ 94px–100px`** square high-contrast badge with accent rim border
+  - App Name: **`≥ 42px–52px`** bold display typography
+  - Plain-English `appDescriptor`: **`16px–18px`** uppercase label right beneath the App Name explaining immediately what the app does (e.g., `REAL-TIME DISASTER & SAFETY ALERTS`, `3D SNOWBOARDING SURVIVAL GAME`).
+
+## 6. Mandatory Visual Self-Critique Before Publishing
+- Never ship an archetype or newly generated asset without inspecting the rendered PNG/JPG pixels directly via `read_file` (or passing `visual-qa.mjs` deterministic + CMO + vision checks).
+- Deterministic hard-fail: If a `requireFullBleedVisual: true` brand ever resolves to a banned text/PDF archetype OR fails `auditCmoCreativePackage()`, **block publication immediately**.

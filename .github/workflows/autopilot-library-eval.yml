@@ -69,6 +69,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Restore Durable Publish Ledger Cache (Zero-Repeat Failsafe)
+        uses: actions/cache/restore@v4
+        with:
+          path: autopilot/publisher/data/library-publish-ledger.json
+          key: autopilot-ledger-v1-${{ github.run_id }}
+          restore-keys: |
+            autopilot-ledger-v1-
       - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
       - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
         env:
@@ -128,6 +135,9 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
+          if [ -z "${SUPABASE_SECRET_KEY}" ] && [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::warning::SUPABASE_SECRET_KEY is not set in GitHub Actions Secrets — relying on actions/cache failsafe for ledger persistence."
+          fi
           ARGS="--limit 1 --approved"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
@@ -136,6 +146,12 @@ jobs:
             ARGS="${ARGS} --dry-run"
           fi
           node autopilot/publisher/src/library-publisher.mjs ${ARGS}
+      - name: Save Durable Publish Ledger Cache (Zero-Repeat Failsafe)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: autopilot/publisher/data/library-publish-ledger.json
+          key: autopilot-ledger-v1-${{ github.run_id }}
       - name: Archive Publish Ledger Artifact
         if: always()
         uses: actions/upload-artifact@v4
