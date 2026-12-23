@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { Float, Text, Instances, Instance, useScroll } from '@react-three/drei';
 import * as THREE from 'three';
@@ -179,6 +179,14 @@ const HighSpeedDocumentStream = () => {
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    docTex?.dispose();
+    if (canvasRef.current) {
+      canvasRef.current.width = 0;
+      canvasRef.current.height = 0;
+    }
+  }, [docTex]);
 
   const documentData = useMemo(() => {
     return Array.from({ length: documentCount }).map((_, i) => ({

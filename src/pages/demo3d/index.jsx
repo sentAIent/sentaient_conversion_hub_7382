@@ -18,9 +18,9 @@ const ReturnToHubButton = () => {
   const tour = useAutoTour();
 
   useEffect(() => {
-    let animId;
     let lastVisible = false;
     const check = () => {
+      if (document.hidden) return;
       const p = (window._isTransitActive && window._warpProgress !== undefined)
         ? window._warpProgress 
         : (window._worldPauseLockProgress !== undefined && window._worldPauseLockProgress !== null)
@@ -31,10 +31,10 @@ const ReturnToHubButton = () => {
         lastVisible = nextVisible;
         setVisible(nextVisible);
       }
-      animId = requestAnimationFrame(check);
     };
-    animId = requestAnimationFrame(check);
-    return () => cancelAnimationFrame(animId);
+    check();
+    const id = window.setInterval(check, 120);
+    return () => window.clearInterval(id);
   }, []);
 
   const handleBack = (e) => {
@@ -214,8 +214,8 @@ const Demo3DHome = () => {
         <Scene3D />
       </div>
 
-      {/* Ecosystem Command Dock: App Directory (Cmd+K), Universal Passport, Feedback */}
-      <div className="fixed top-[52px] left-2.5 sm:top-[66px] sm:left-4 lg:top-3.5 lg:left-56 z-[75] flex items-center gap-1.5 sm:gap-2 flex-wrap max-w-[calc(100vw-20px)]">
+      {/* Ecosystem Command Dock: Stacked vertically in top-left corner */}
+      <div className="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-[75] flex flex-col items-start gap-1.5 sm:gap-2">
         <button
           onClick={() => setDirectoryOpen(true)}
           className="group inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-sky-500/25 via-slate-900/90 to-slate-950/90 hover:from-sky-500/35 hover:to-slate-900/95 border border-sky-400/55 hover:border-sky-300/85 text-sky-100 text-[11px] font-semibold tracking-tight backdrop-blur-md shadow-[0_4px_18px_rgba(14,165,233,0.22)] hover:-translate-y-0.5 transition-all cursor-pointer"

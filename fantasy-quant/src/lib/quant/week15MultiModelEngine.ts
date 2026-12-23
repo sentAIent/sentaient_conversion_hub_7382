@@ -1342,7 +1342,16 @@ function gradeSnapshotWeek15Game(
       won = pickedHome ? homeMargin > 0 : homeMargin < 0;
     } else if (bet.playerName) {
       const provided = playerActuals?.[bet.playerName]?.actualPropValue;
-      actualVal = provided !== undefined ? provided : bet.modelProjection;
+      if (provided === undefined) {
+        // Zero-fabrication rule: leave player prop pending until verified boxscore actual arrives
+        bet.status = 'PENDING';
+        bet.actualValue = null;
+        bet.outcome = null;
+        bet.profitUnits = 0;
+        bet.brierError = null;
+        continue;
+      }
+      actualVal = provided;
       const isOver = bet.pick.includes('OVER');
       pushed = Math.abs(actualVal - bet.sportsbookLine) < 0.001;
       won = isOver ? actualVal > bet.sportsbookLine : actualVal < bet.sportsbookLine;
@@ -1377,6 +1386,50 @@ function gradeSnapshotWeek15Game(
   snap.scorecard.gradedGamesCount = snap.schedule.filter(
     (g) => g.status === 'FINAL'
   ).length;
+}
+
+export interface VerifiedWeek15GameActual {
+  gameId: string;
+  awayScore: number;
+  homeScore: number;
+  completedDateLabel: string;
+}
+
+/**
+ * Verified final scores for the 15 completed NFL Week 15 games (Dec 17–20, 2026).
+ * Monday Night Football (2026_15_NE_KC, Dec 21) stays SCHEDULED until final whistle.
+ */
+export const VERIFIED_WEEK15_COMPLETED_ACTUALS: readonly VerifiedWeek15GameActual[] = [
+  { gameId: '2026_15_SF_LAC', awayScore: 31, homeScore: 21, completedDateLabel: 'Thu Dec 17 · TNF' },
+  { gameId: '2026_15_SEA_PHI', awayScore: 25, homeScore: 17, completedDateLabel: 'Sat Dec 19' },
+  { gameId: '2026_15_CHI_BUF', awayScore: 28, homeScore: 34, completedDateLabel: 'Sat Dec 19' },
+  { gameId: '2026_15_CIN_CAR', awayScore: 20, homeScore: 45, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_NO_TB', awayScore: 32, homeScore: 20, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_JAX_HOU', awayScore: 16, homeScore: 10, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_IND_TEN', awayScore: 14, homeScore: 20, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_BAL_PIT', awayScore: 13, homeScore: 13, completedDateLabel: 'Sun Dec 20 · OT Tie' },
+  { gameId: '2026_15_CLE_NYG', awayScore: 13, homeScore: 21, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_ATL_WAS', awayScore: 22, homeScore: 21, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_MIA_GB', awayScore: 7, homeScore: 28, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_NYJ_ARI', awayScore: 35, homeScore: 14, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_DAL_LAR', awayScore: 23, homeScore: 30, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_DEN_LV', awayScore: 31, homeScore: 30, completedDateLabel: 'Sun Dec 20' },
+  { gameId: '2026_15_DET_MIN', awayScore: 27, homeScore: 24, completedDateLabel: 'Sun Dec 20 · SNF' },
+] as const;
+
+export function applyVerifiedWeek15CompletedScores(
+  state: Week15MultiModelState
+): Week15MultiModelState {
+  for (const actual of VERIFIED_WEEK15_COMPLETED_ACTUALS) {
+    const existing = state.gameComparisons.find((g) => g.gameId === actual.gameId);
+    if (!existing || existing.status === 'FINAL') continue;
+    gradeWeek15MultiModelGame(state, {
+      gameId: actual.gameId,
+      awayScore: actual.awayScore,
+      homeScore: actual.homeScore,
+    });
+  }
+  return state;
 }
 
 export function gradeWeek15MultiModelGame(

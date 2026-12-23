@@ -1,17 +1,29 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Palette, X, RotateCcw, Pause, Play, RotateCw, Lock, Check } from 'lucide-react';
+import { Palette, X, RotateCcw, Pause, Play, RotateCw, ChevronLeft, ChevronRight, Timer, Lock, Check } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePassport } from '../../context/PassportContext';
+import analytics from '../../services/ComprehensiveAnalytics';
+import { getOrCreateAbAssignment } from '../../services/abExperiments';
+import {
+  isSafePerformanceMode,
+  setSafePerformanceModeOverride,
+} from '../../utils/devicePerformance';
 import {
   DEFAULT_PAGE_TINT,
+  HUB_BACKGROUND_MODES,
+  HUB_BG_AUTO_DEFAULT_SECONDS,
+  HUB_BG_AUTO_MAX_SECONDS,
+  HUB_BG_AUTO_MIN_SECONDS,
+  HUB_BG_AUTO_PRESETS,
   PAGE_TINT_EVENT,
   PAGE_TINT_SWATCHES,
   RAINBOW_SWATCH_BG,
   USER_PREFS_EVENT,
+  VALID_HUB_BACKGROUND_MODES,
   loadAccountPageTint,
   loadSessionPageTint,
   loadUserPreferences,
@@ -21,6 +33,68 @@ import {
   saveSessionPageTint,
   saveUserPreferences,
 } from '../../services/userPreferences';
+
+const HUB_BG_DESIGN_META = {
+  vortex: {
+    label: 'Vortex',
+    accent: '#00E5FF',
+    secondary: '#60A9FF',
+    glow: 'rgba(0,229,255,0.22)',
+    textClass: 'text-cyan-100',
+    desc: 'Electric blue data-stream matrix vortex',
+  },
+  nebula: {
+    label: 'Nebula',
+    accent: '#C084FC',
+    secondary: '#38BDF8',
+    glow: 'rgba(192,132,252,0.26)',
+    textClass: 'text-purple-100',
+    desc: 'Cosmic aurora ribbons & twinkling stardust',
+  },
+  prism: {
+    label: 'Prism',
+    accent: '#34D399',
+    secondary: '#22D3EE',
+    glow: 'rgba(52,211,153,0.24)',
+    textClass: 'text-emerald-100',
+    desc: 'Hexagonal quantum lattice with pulsing waves',
+  },
+  warp: {
+    label: 'Warp',
+    accent: '#FBBF24',
+    secondary: '#60A9FF',
+    glow: 'rgba(251,191,36,0.24)',
+    textClass: 'text-amber-100',
+    desc: 'Hyperspace starlight streaks',
+  },
+  plasma: {
+    label: 'Plasma',
+    accent: '#FB7185',
+    secondary: '#F59E0B',
+    glow: 'rgba(251,113,133,0.25)',
+    textClass: 'text-rose-100',
+    desc: 'Harmonic solar & rose-coral energy caustics',
+  },
+  void: {
+    label: 'Void',
+    accent: '#64748B',
+    secondary: '#475569',
+    glow: 'rgba(0,0,0,0)',
+    textClass: 'text-slate-400',
+    desc: 'Calm deep-space void',
+  },
+};
+
+const HUB_BG_AUTO_CYCLE_MODES = HUB_BACKGROUND_MODES.filter((m) => m !== 'void');
+
+const RAINBOW_START_HUE = 212.5; // sentAIent Blue #60A9FF
+
+function resolveHubBgModeFromPrefs(prefs) {
+  if (VALID_HUB_BACKGROUND_MODES.has(prefs?.hubBackgroundMode)) {
+    return prefs.hubBackgroundMode;
+  }
+  return prefs?.hubBackgroundVortex === false ? 'void' : 'warp';
+}
 
 const TINT_MODES = [
   { id: 'ambient', label: 'Atmospheric' },
@@ -289,7 +363,7 @@ function getLogoSilhouette(logoUrl, options = {}) {
 /**
  * Draws a contained destination-out silhouette over the cached top-left header sentAIent logo bounds.
  */
-function punchHeaderLogoCutout(ctx, headerRect, onReady) {
+function punchHeaderLogoCutout(ctx, headerRect, onReady, canvasScale = 1) {
   if (!headerRect || !headerRect.src || headerRect.width <= 0 || headerRect.height <= 0) return;
   const sil = getLogoSilhouette(headerRect.src, { bold: true, onReady });
   if (!isUsableSilhouette(sil)) return;
@@ -310,14 +384,14 @@ function punchHeaderLogoCutout(ctx, headerRect, onReady) {
     drawX = headerRect.left + (boxW - drawW) * 0.5;
   }
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
   ctx.drawImage(sil, drawX - 1, drawY - 1, drawW + 2, drawH + 2);
 }
 
 /**
  * Draws a rounded-pill destination-out hole matching a button bounds (e.g., Ask Maya launcher).
  */
-function punchRoundedPillCutout(ctx, rect) {
+function punchRoundedPillCutout(ctx, rect, canvasScale = 1) {
   if (!rect || rect.width <= 0 || rect.height <= 0) return;
   const x = rect.left - 1;
   const y = rect.top - 1;
@@ -325,7 +399,7 @@ function punchRoundedPillCutout(ctx, rect) {
   const h = rect.height + 2;
   const r = Math.min(h / 2, w / 2);
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
   ctx.fillStyle = '#000';
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -353,7 +427,7 @@ function readEffectivePageTint(currentUser, accountKey) {
     if (storedAccount) return storedAccount;
     const generalPref = loadUserPreferences().pageTint;
     if (generalPref?.enabled) return sanitizePageTintPrefs(generalPref);
-    return { ...DEFAULT_PAGE_TINT };
+    return loadSessionPageTint();
   }
   return loadSessionPageTint();
 }
@@ -363,6 +437,7 @@ const EMPTY_SHARED_TINT_STATE = {
   logoTransforms: {},
   coreCutouts: {},
   worldLogoMasks: { count: 0, items: [] },
+  toroidalLogoMasks: { ownerId: null, count: 0, items: [], updatedAt: 0 },
 };
 
 /**
@@ -376,13 +451,14 @@ function getTintSharedState() {
       logoTransforms: {},
       coreCutouts: {},
       worldLogoMasks: { count: 0, items: [] },
+      toroidalLogoMasks: { ownerId: null, count: 0, items: [], updatedAt: 0 },
     };
   }
   return window.__sentaientTintState;
 }
 
 function normalizeRingDir(val) {
-  return val === 'ccw' || val === 'paused' ? val : 'cw';
+  return val === 'cw' || val === 'ccw' || val === 'paused' ? val : 'paused';
 }
 
 /**
@@ -400,7 +476,25 @@ export default function GlobalPageTint() {
 
   const [tint, setTint] = useState(() => readEffectivePageTint(currentUser, accountKey));
   const [ringDir, setRingDir] = useState(() => normalizeRingDir(loadUserPreferences().ringRotationDirection));
+  const [bgMode, setBgMode] = useState(() => resolveHubBgModeFromPrefs(loadUserPreferences()));
+  const [bgAutoScroll, setBgAutoScroll] = useState(
+    () => Boolean(loadUserPreferences().hubBackgroundAutoScroll)
+  );
+  const [bgAutoSeconds, setBgAutoSeconds] = useState(
+    () => loadUserPreferences().hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS
+  );
+  const [bgAutoRemaining, setBgAutoRemaining] = useState(
+    () => loadUserPreferences().hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS
+  );
+  const [bgTimerOpen, setBgTimerOpen] = useState(false);
+  const [vortexPulseKey, setVortexPulseKey] = useState(0);
   const lastActiveRingDirRef = useRef(ringDir === 'ccw' ? 'ccw' : 'cw');
+  const bgTimerRef = useRef(null);
+  const bgAutoRemainingMsRef = useRef(
+    (loadUserPreferences().hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS) * 1000
+  );
+  const bgModeRef = useRef(bgMode);
+  bgModeRef.current = bgMode;
   const [ringMask, setRingMask] = useState(() =>
     typeof window !== 'undefined' ? window.__sentaientRingMask || null : null
   );
@@ -409,7 +503,12 @@ export default function GlobalPageTint() {
     h: typeof window !== 'undefined' ? window.innerHeight || 900 : 900,
   }));
   const [avoidCanvasMixBlend] = useState(() => shouldAvoidCanvasMixBlend());
+  const [safeMode, setSafeMode] = useState(() => isSafePerformanceMode());
   const [pickerOpen, setPickerOpen] = useState(false);
+  const ringDirRef = useRef(ringDir);
+  ringDirRef.current = ringDir;
+  const safeModeRef = useRef(safeMode);
+  safeModeRef.current = safeMode;
   const containerRef = useRef(null);
   const pickerRef = useRef(null);
   const tintCanvasRef = useRef(null);
@@ -418,7 +517,9 @@ export default function GlobalPageTint() {
   const headerRectRef = useRef(null);
   const askMayaRectRef = useRef(null);
   const worldCardLogoRectRef = useRef(null);
+  const sideCardLogoRectRef = useRef(null);
   const redrawTintRef = useRef(null);
+  const rainbowOriginRef = useRef(null);
 
   useEffect(() => {
     const onRingMaskChange = (ev) => {
@@ -430,15 +531,20 @@ export default function GlobalPageTint() {
         h: window.innerHeight || 900,
       });
     };
+    const onSafeModeChange = (ev) => {
+      setSafeMode(typeof ev?.detail?.enabled === 'boolean' ? ev.detail.enabled : isSafePerformanceMode());
+    };
     if (typeof window !== 'undefined' && window.__sentaientRingMask) {
       setRingMask(window.__sentaientRingMask);
     }
     window.addEventListener('sentaient:ring-mask-change', onRingMaskChange);
+    window.addEventListener('sentaient:safe-mode-change', onSafeModeChange);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('sentaient:ring-mask-change', onRingMaskChange);
+      window.removeEventListener('sentaient:safe-mode-change', onSafeModeChange);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
@@ -466,6 +572,22 @@ export default function GlobalPageTint() {
         }
         setRingDir(nextDir);
       }
+      if (
+        VALID_HUB_BACKGROUND_MODES.has(ev?.detail?.hubBackgroundMode) ||
+        typeof ev?.detail?.hubBackgroundVortex === 'boolean'
+      ) {
+        setBgMode(resolveHubBgModeFromPrefs(ev.detail));
+      }
+      if (typeof ev?.detail?.hubBackgroundAutoScroll === 'boolean') {
+        setBgAutoScroll(ev.detail.hubBackgroundAutoScroll);
+      }
+      if (Number.isFinite(Number(ev?.detail?.hubBackgroundAutoSeconds))) {
+        const clamped = Math.max(
+          HUB_BG_AUTO_MIN_SECONDS,
+          Math.min(HUB_BG_AUTO_MAX_SECONDS, Math.round(Number(ev.detail.hubBackgroundAutoSeconds)))
+        );
+        setBgAutoSeconds(clamped);
+      }
       if (!isLoggedIn) return;
       if (ev?.detail?.pageTint) {
         setTint(sanitizePageTintPrefs(ev.detail.pageTint));
@@ -473,11 +595,15 @@ export default function GlobalPageTint() {
     };
     const onStorage = () => {
       setTint(readEffectivePageTint(currentUser, accountKey));
-      const nextDir = normalizeRingDir(loadUserPreferences().ringRotationDirection);
+      const storedPrefs = loadUserPreferences();
+      const nextDir = normalizeRingDir(storedPrefs.ringRotationDirection);
       if (nextDir === 'cw' || nextDir === 'ccw') {
         lastActiveRingDirRef.current = nextDir;
       }
       setRingDir(nextDir);
+      setBgMode(resolveHubBgModeFromPrefs(storedPrefs));
+      setBgAutoScroll(Boolean(storedPrefs.hubBackgroundAutoScroll));
+      setBgAutoSeconds(storedPrefs.hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS);
     };
 
     window.addEventListener(PAGE_TINT_EVENT, onTintEvent);
@@ -491,15 +617,20 @@ export default function GlobalPageTint() {
   }, [accountKey, currentUser, isLoggedIn]);
 
   useEffect(() => {
-    if (!pickerOpen) return undefined;
+    if (!pickerOpen && !bgTimerOpen) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setPickerOpen(false);
+      if (e.key === 'Escape') {
+        setPickerOpen(false);
+        setBgTimerOpen(false);
+      }
     };
     const onPointerDown = (e) => {
       const inBar = containerRef.current && containerRef.current.contains(e.target);
       const inPicker = pickerRef.current && pickerRef.current.contains(e.target);
-      if (!inBar && !inPicker) {
+      const inTimer = bgTimerRef.current && bgTimerRef.current.contains(e.target);
+      if (!inBar && !inPicker && !inTimer) {
         setPickerOpen(false);
+        setBgTimerOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -510,11 +641,65 @@ export default function GlobalPageTint() {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('touchstart', onPointerDown);
     };
-  }, [pickerOpen]);
+  }, [pickerOpen, bgTimerOpen]);
 
   const path = (location?.pathname || '/').toLowerCase();
   const isHomeHub = path === '/';
   const ringLogos = Array.isArray(ringMask?.logos) ? ringMask.logos : [];
+  const showHubControls = isHomeHub && ringMask?.visible !== false;
+
+  useEffect(() => {
+    if (!bgAutoScroll || !showHubControls) {
+      bgAutoRemainingMsRef.current = bgAutoSeconds * 1000;
+      setBgAutoRemaining(bgAutoSeconds);
+      return undefined;
+    }
+
+    bgAutoRemainingMsRef.current = bgAutoSeconds * 1000;
+    setBgAutoRemaining(bgAutoSeconds);
+    let lastTick = Date.now();
+
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min(1000, Math.max(0, now - lastTick));
+      lastTick = now;
+      if (document.hidden) return;
+
+      bgAutoRemainingMsRef.current = Math.max(0, bgAutoRemainingMsRef.current - dt);
+      if (bgAutoRemainingMsRef.current <= 0) {
+        const curMode = bgModeRef.current;
+        const curCycleIdx = HUB_BG_AUTO_CYCLE_MODES.indexOf(curMode);
+        const nextMode =
+          curCycleIdx === -1
+            ? 'warp'
+            : HUB_BG_AUTO_CYCLE_MODES[(curCycleIdx + 1) % HUB_BG_AUTO_CYCLE_MODES.length];
+        bgModeRef.current = nextMode;
+        setBgMode(nextMode);
+        setVortexPulseKey((k) => k + 1);
+        // Broadcast live cycle transition without overwriting the visitor's assigned starting background in localStorage
+        try {
+          document.documentElement.dataset.hubBackgroundMode = nextMode;
+          document.documentElement.dataset.hubBackgroundVortex = nextMode === 'void' ? 'false' : 'true';
+          const livePrefs = {
+            ...(window.__sentaientPrefs || loadUserPreferences()),
+            hubBackgroundMode: nextMode,
+            hubBackgroundVortex: nextMode !== 'void',
+          };
+          window.__sentaientPrefs = livePrefs;
+          window.dispatchEvent(new CustomEvent(USER_PREFS_EVENT, { detail: livePrefs }));
+        } catch {
+          // ignore DOM restrictions
+        }
+        bgAutoRemainingMsRef.current = bgAutoSeconds * 1000;
+        setBgAutoRemaining(bgAutoSeconds);
+      } else {
+        const nextLeft = Math.max(1, Math.ceil(bgAutoRemainingMsRef.current / 1000));
+        setBgAutoRemaining((prev) => (prev === nextLeft ? prev : nextLeft));
+      }
+    }, 250);
+
+    return () => window.clearInterval(id);
+  }, [bgAutoScroll, bgAutoSeconds, showHubControls]);
   const isTintActive = Boolean(
     typeof document !== 'undefined' &&
       !path.startsWith('/embed') &&
@@ -530,14 +715,17 @@ export default function GlobalPageTint() {
       headerRectRef.current = null;
       askMayaRectRef.current = null;
       worldCardLogoRectRef.current = null;
+      sideCardLogoRectRef.current = null;
       return undefined;
     }
 
     let imgEl = null;
     let worldImgEl = null;
+    let sideImgEl = null;
     let obsRaf = 0;
 
     const syncExemptElements = () => {
+      if (document.hidden) return;
       const headerTarget = document.querySelector('img[data-tint-exempt="header-logo"]');
       if (headerTarget) {
         const r = headerTarget.getBoundingClientRect();
@@ -603,11 +791,36 @@ export default function GlobalPageTint() {
         worldCardLogoRectRef.current = null;
       }
 
+      const sideLogoTarget = document.querySelector('img[data-tint-exempt="sentaient-side-card-logo"]');
+      if (sideLogoTarget) {
+        const sr = sideLogoTarget.getBoundingClientRect();
+        if (sr.width > 2 && sr.height > 2) {
+          sideCardLogoRectRef.current = {
+            left: sr.left,
+            top: sr.top,
+            width: sr.width,
+            height: sr.height,
+            src: sideLogoTarget.currentSrc || sideLogoTarget.getAttribute('src') || '',
+          };
+          if (sideLogoTarget !== sideImgEl) {
+            if (sideImgEl) sideImgEl.removeEventListener('load', syncExemptElements);
+            sideImgEl = sideLogoTarget;
+            if (!sideLogoTarget.complete) {
+              sideLogoTarget.addEventListener('load', syncExemptElements, { once: true });
+            }
+          }
+        } else {
+          sideCardLogoRectRef.current = null;
+        }
+      } else {
+        sideCardLogoRectRef.current = null;
+      }
+
       redrawTintRef.current?.();
     };
 
     const scheduleSync = () => {
-      if (obsRaf) return;
+      if (obsRaf || document.hidden) return;
       obsRaf = window.requestAnimationFrame(() => {
         obsRaf = 0;
         syncExemptElements();
@@ -638,6 +851,7 @@ export default function GlobalPageTint() {
       observer?.disconnect();
       if (imgEl) imgEl.removeEventListener('load', syncExemptElements);
       if (worldImgEl) worldImgEl.removeEventListener('load', syncExemptElements);
+      if (sideImgEl) sideImgEl.removeEventListener('load', syncExemptElements);
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('scroll', scheduleSync);
       window.removeEventListener('sentaient:exempt-sync', scheduleSync);
@@ -651,7 +865,15 @@ export default function GlobalPageTint() {
     sharedState.active = isTintActive;
     if (!isTintActive) {
       redrawTintRef.current = null;
+      rainbowOriginRef.current = null;
+      if (tintCanvasRef.current) {
+        tintCanvasRef.current.width = 0;
+        tintCanvasRef.current.height = 0;
+      }
       return undefined;
+    }
+    if (!tint.rainbow) {
+      rainbowOriginRef.current = null;
     }
 
     if (usePerLogoCanvasMask) {
@@ -669,21 +891,43 @@ export default function GlobalPageTint() {
       const canvas = tintCanvasRef.current;
       if (!canvas) return;
 
+      // Always draw tint cutouts at full 1x logical resolution so center logo, torus & tagline stay razor-sharp
+      const canvasScale = 1;
       const w = viewport.w || 1280;
       const h = viewport.h || 900;
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
+      const bw = Math.max(1, Math.round(w * canvasScale));
+      const bh = Math.max(1, Math.round(h * canvasScale));
+      if (canvas.width !== bw) canvas.width = bw;
+      if (canvas.height !== bh) canvas.height = bh;
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const hue = (((typeof now === 'number' ? now : performance.now()) * 0.025) % 360);
+      const resetTransform = () => ctx.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
+      const setScaledTransform = (a, b, c, d, e, f) =>
+        ctx.setTransform(
+          a * canvasScale,
+          b * canvasScale,
+          c * canvasScale,
+          d * canvasScale,
+          e * canvasScale,
+          f * canvasScale
+        );
+
+      const frameNow = typeof now === 'number' ? now : performance.now();
+      if (tint.rainbow && rainbowOriginRef.current === null) {
+        rainbowOriginRef.current = frameNow;
+      }
+      const rainbowStartHue = getOrCreateAbAssignment().rainbowStartHue ?? RAINBOW_START_HUE;
+      const hue = tint.rainbow
+        ? (rainbowStartHue + Math.max(0, frameNow - (rainbowOriginRef.current ?? frameNow)) * 0.025) % 360
+        : rainbowStartHue;
       const resolveFill = (alpha) =>
         tint.rainbow
           ? `hsla(${hue.toFixed(1)}, 95%, 60%, ${alpha})`
           : hexToRgba(tint.color, alpha);
 
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      resetTransform();
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
 
@@ -723,18 +967,25 @@ export default function GlobalPageTint() {
 
       ctx.globalCompositeOperation = 'destination-out';
 
+      const suppressHubCutouts = Boolean(
+        typeof window !== 'undefined' &&
+          (window.__sentaientMayaOpen ||
+            window.__sentaientMayaExpanded ||
+            (Number(window.__sentaientOpenModalCount) || 0) > 0)
+      );
       const liveRingMask = window.__sentaientRingMask || ringMask;
       const liveLogos = Array.isArray(liveRingMask?.logos) ? liveRingMask.logos : ringLogos;
       const liveShowRing = Boolean(isHomeHub && liveRingMask?.visible && liveLogos.length > 0);
 
-      if (liveShowRing) {
+      if (!suppressHubCutouts) {
+        if (liveShowRing) {
         const transforms = sharedState.logoTransforms;
         for (let i = 0; i < liveLogos.length; i += 1) {
           const item = liveLogos[i];
           const tr = transforms[item.name];
           const sil = getLogoSilhouette(item.logoUrl, { onReady: drawOnce });
           if (tr?.visible && isUsableSilhouette(sil)) {
-            ctx.setTransform(tr.a, tr.b, tr.c, tr.d, tr.cx, tr.cy);
+            setScaledTransform(tr.a, tr.b, tr.c, tr.d, tr.cx, tr.cy);
             ctx.drawImage(sil, -0.5, -0.5, 1, 1);
           }
         }
@@ -742,7 +993,7 @@ export default function GlobalPageTint() {
         const cutouts = sharedState.coreCutouts;
         const torus = cutouts.torus;
         if (torus?.visible && torus.rx > 4 && torus.ry > 4) {
-          ctx.setTransform(torus.rx, 0, 0, torus.ry, torus.cx, torus.cy);
+          setScaledTransform(torus.rx, 0, 0, torus.ry, torus.cx, torus.cy);
           const tGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.05);
           tGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
           tGrad.addColorStop(0.88, 'rgba(0, 0, 0, 1)');
@@ -756,7 +1007,7 @@ export default function GlobalPageTint() {
         const emblem = cutouts.emblem;
         const emblemSil = getLogoSilhouette(emblem?.logoUrl || '/sentaient_logo_final.png', { bold: true, onReady: drawOnce });
         if (emblem?.visible && isUsableSilhouette(emblemSil)) {
-          ctx.setTransform(emblem.a, emblem.b, emblem.c, emblem.d, emblem.cx, emblem.cy);
+          setScaledTransform(emblem.a, emblem.b, emblem.c, emblem.d, emblem.cx, emblem.cy);
           ctx.drawImage(emblemSil, -0.5, -0.5, 1, 1);
         }
 
@@ -767,7 +1018,7 @@ export default function GlobalPageTint() {
               ? "'SentaientTaglineRoboto', Roboto, sans-serif"
               : 'Roboto, sans-serif';
           const fontSize = Math.max(8, tag.height * 0.92);
-          ctx.setTransform(1, 0, 0, 1, tag.cx, tag.cy);
+          setScaledTransform(1, 0, 0, 1, tag.cx, tag.cy);
           ctx.font = `700 ${fontSize.toFixed(2)}px ${fontFamily}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -788,16 +1039,45 @@ export default function GlobalPageTint() {
           if (!item || !item.logoUrl) continue;
           const sil = getLogoSilhouette(item.logoUrl, { bold: item.bold, onReady: drawOnce });
           if (isUsableSilhouette(sil)) {
-            ctx.setTransform(item.a, item.b, item.c, item.d, item.cx, item.cy);
+            setScaledTransform(item.a, item.b, item.c, item.d, item.cx, item.cy);
             ctx.drawImage(sil, -0.5, -0.5, 1, 1);
           }
         }
       }
 
-      punchHeaderLogoCutout(ctx, headerRectRef.current, drawOnce);
-      punchHeaderLogoCutout(ctx, worldCardLogoRectRef.current, drawOnce);
-      punchRoundedPillCutout(ctx, askMayaRectRef.current);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const isHubTorusCovered = Boolean(liveShowRing && sharedState.coreCutouts?.torus?.visible);
+      if (isHomeHub && !isHubTorusCovered) {
+        const tMasks = sharedState.toroidalLogoMasks;
+        const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (tMasks && tMasks.count > 0 && nowPerf - (tMasks.updatedAt || 0) < 400) {
+          resetTransform();
+          for (let i = 0; i < tMasks.count; i += 1) {
+            const sp = tMasks.items[i];
+            if (!sp || !sp.logoUrl || sp.size < 3) continue;
+            const sil = getLogoSilhouette(sp.logoUrl, { onReady: drawOnce });
+            if (isUsableSilhouette(sil)) {
+              const natW = sil.naturalWidth || 1;
+              const natH = sil.naturalHeight || 1;
+              const maxDraw = sp.size * (sp.padScale || 0.96);
+              let drawW = maxDraw;
+              let drawH = maxDraw;
+              if (natW >= natH) {
+                drawH = maxDraw * (natH / natW);
+              } else {
+                drawW = maxDraw * (natW / natH);
+              }
+              ctx.drawImage(sil, sp.cx - drawW * 0.5, sp.cy - drawH * 0.5, drawW, drawH);
+            }
+          }
+        }
+      }
+
+        punchHeaderLogoCutout(ctx, headerRectRef.current, drawOnce, canvasScale);
+        punchHeaderLogoCutout(ctx, worldCardLogoRectRef.current, drawOnce, canvasScale);
+        punchHeaderLogoCutout(ctx, sideCardLogoRectRef.current, drawOnce, canvasScale);
+      }
+      punchRoundedPillCutout(ctx, askMayaRectRef.current, canvasScale);
+      resetTransform();
     };
 
     redrawTintRef.current = drawOnce;
@@ -826,10 +1106,45 @@ export default function GlobalPageTint() {
     }
 
     let rafId = 0;
+    let lastWebGLSyncMs = 0;
+    let lastCamZ = typeof window._cameraWorldZ === 'number' ? window._cameraWorldZ : NaN;
+    let lastP = typeof window._currentProgress === 'number' ? window._currentProgress : NaN;
+    let lastZoom = typeof window._toroidalZoom?.current === 'number' ? window._toroidalZoom.current : 0;
+
+    sharedState.onWebGLFrame = () => {
+      if (disposed || document.hidden) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      lastWebGLSyncMs = now;
+
+      const curCamZ = typeof window._cameraWorldZ === 'number' ? window._cameraWorldZ : NaN;
+      const curP = typeof window._currentProgress === 'number' ? window._currentProgress : NaN;
+      const curZoom = typeof window._toroidalZoom?.current === 'number' ? window._toroidalZoom.current : 0;
+      const camMoved =
+        (Number.isFinite(curCamZ) && (!Number.isFinite(lastCamZ) || Math.abs(curCamZ - lastCamZ) > 0.02)) ||
+        (Number.isFinite(curP) && (!Number.isFinite(lastP) || Math.abs(curP - lastP) > 0.00005)) ||
+        Math.abs(curZoom - lastZoom) > 0.0005 ||
+        Boolean(window._isTransitActive);
+      const ringSpinning =
+        isHomeHub && window.__sentaientRingMask?.visible !== false && ringDirRef.current !== 'paused';
+
+      lastCamZ = curCamZ;
+      lastP = curP;
+      lastZoom = curZoom;
+
+      const idleIntervalMs = safeModeRef.current ? 50 : 32;
+      if (camMoved || ringSpinning || now - lastDraw >= idleIntervalMs) {
+        lastDraw = now;
+        drawOnce(now);
+      }
+    };
 
     const drawFrame = (now) => {
       rafId = window.requestAnimationFrame(drawFrame);
-      if (document.hidden || now - lastDraw < 32) return;
+      if (document.hidden) return;
+      // Avoid double-drawing when R3F TintFrameSync is actively driving lockstep redraws
+      if (now - lastWebGLSyncMs < 120) return;
+      const idleIntervalMs = safeModeRef.current ? 50 : 32;
+      if (now - lastDraw < idleIntervalMs) return;
       lastDraw = now;
       drawOnce(now);
     };
@@ -846,6 +1161,7 @@ export default function GlobalPageTint() {
     return () => {
       disposed = true;
       redrawTintRef.current = null;
+      sharedState.onWebGLFrame = null;
       sharedState.active = false;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       overlayCanvas?.removeEventListener('contextlost', onContextLost);
@@ -859,7 +1175,12 @@ export default function GlobalPageTint() {
   }
 
   const applyTintPatch = (patch) => {
+    const prevKey = tint.enabled ? (tint.rainbow ? 'rainbow' : tint.color) : 'off';
     const next = sanitizePageTintPrefs({ ...tint, ...patch });
+    const nextKey = next.enabled ? (next.rainbow ? 'rainbow' : next.color) : 'off';
+    if (prevKey !== nextKey) {
+      analytics.trackExperimentOverride('tint', prevKey, nextKey);
+    }
     setTint(next);
     if (isLoggedIn) {
       saveAccountPageTint(accountKey, next);
@@ -872,11 +1193,62 @@ export default function GlobalPageTint() {
   };
 
   const handleRingDirChange = (nextDir) => {
+    if (nextDir !== ringDir) {
+      analytics.trackExperimentOverride('ringRotation', ringDir, nextDir);
+    }
     if (nextDir === 'cw' || nextDir === 'ccw') {
       lastActiveRingDirRef.current = nextDir;
     }
     setRingDir(nextDir);
     saveUserPreferences({ ringRotationDirection: nextDir });
+  };
+
+  const handleCycleBgMode = (e, step = 1) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const len = HUB_BACKGROUND_MODES.length;
+    const curIdx = Math.max(0, HUB_BACKGROUND_MODES.indexOf(bgMode));
+    const nextMode = HUB_BACKGROUND_MODES[(curIdx + step + len) % len];
+    if (nextMode !== bgMode) {
+      analytics.trackExperimentOverride('backgroundMode', bgMode, nextMode);
+    }
+    setBgMode(nextMode);
+    setVortexPulseKey((k) => k + 1);
+    bgAutoRemainingMsRef.current = bgAutoSeconds * 1000;
+    setBgAutoRemaining(bgAutoSeconds);
+    saveUserPreferences({ hubBackgroundMode: nextMode });
+  };
+
+  const handleToggleBgAuto = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const nextAuto = !bgAutoScroll;
+    analytics.trackExperimentOverride('backgroundAutoScroll', String(bgAutoScroll), String(nextAuto));
+    const switchToStart = nextAuto && bgMode === 'void';
+    setBgAutoScroll(nextAuto);
+    bgAutoRemainingMsRef.current = bgAutoSeconds * 1000;
+    setBgAutoRemaining(bgAutoSeconds);
+    if (switchToStart) {
+      setBgMode('warp');
+      setVortexPulseKey((k) => k + 1);
+    }
+    saveUserPreferences({
+      hubBackgroundAutoScroll: nextAuto,
+      ...(switchToStart ? { hubBackgroundMode: 'warp' } : {}),
+    });
+  };
+
+  const handleSetBgAutoSeconds = (nextSec) => {
+    const num = Number(nextSec);
+    const clamped = Number.isFinite(num)
+      ? Math.max(HUB_BG_AUTO_MIN_SECONDS, Math.min(HUB_BG_AUTO_MAX_SECONDS, Math.round(num)))
+      : HUB_BG_AUTO_DEFAULT_SECONDS;
+    setBgAutoSeconds(clamped);
+    bgAutoRemainingMsRef.current = clamped * 1000;
+    setBgAutoRemaining(clamped);
+    saveUserPreferences({ hubBackgroundAutoSeconds: clamped });
   };
 
   const renderOverlay = () => {
@@ -890,13 +1262,16 @@ export default function GlobalPageTint() {
           ? { mixBlendMode: 'soft-light' }
           : undefined;
 
+    const backingW = Math.max(1, Math.round(viewport.w));
+    const backingH = Math.max(1, Math.round(viewport.h));
+
     return (
       <canvas
         ref={tintCanvasRef}
         aria-hidden="true"
         data-testid="global-page-tint-overlay"
-        width={viewport.w}
-        height={viewport.h}
+        width={backingW}
+        height={backingH}
         className="fixed inset-0 w-full h-full pointer-events-none z-[9990]"
         style={blendStyle}
       />
@@ -912,7 +1287,11 @@ export default function GlobalPageTint() {
           ref={pickerRef}
           role="dialog"
           aria-label="Page Color Tint Picker"
-          className="fixed bottom-[98px] left-2.5 md:bottom-[62px] md:left-5 z-[9995] w-[min(18rem,calc(100vw-20px))] max-h-[calc(100dvh-120px)] overflow-y-auto rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_32px_rgba(96,169,255,0.2)] p-3.5 text-white space-y-3"
+          className={`fixed ${
+            isHomeHub && ringMask?.visible !== false
+              ? 'bottom-[172px] left-2.5 md:bottom-[138px] md:left-5'
+              : 'bottom-[98px] left-2.5 md:bottom-[62px] md:left-5'
+          } z-[9995] w-[min(18rem,calc(100vw-20px))] max-h-[calc(100dvh-120px)] overflow-y-auto rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_32px_rgba(96,169,255,0.2)] p-3.5 text-white space-y-3`}
         >
             {/* Header */}
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
@@ -1084,14 +1463,159 @@ export default function GlobalPageTint() {
           </div>
         )}
 
+      {bgTimerOpen && showHubControls && (
+        <div
+          ref={bgTimerRef}
+          role="dialog"
+          aria-label="Background Auto-Scroll Timer"
+          className="fixed bottom-[172px] left-2.5 md:bottom-[138px] md:left-5 z-[9995] w-[min(16.5rem,calc(100vw-20px))] rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_28px_rgba(0,229,255,0.18)] p-3.5 text-white space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Timer className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
+              <span className="text-xs font-bold tracking-wide text-white truncate">
+                Auto-Scroll Timer
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-label="Toggle background auto-scroll"
+                aria-checked={bgAutoScroll}
+                onClick={handleToggleBgAuto}
+                className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer border ${
+                  bgAutoScroll
+                    ? 'bg-[#00E5FF]/75 border-[#00E5FF]'
+                    : 'bg-slate-800 border-white/15'
+                }`}
+              >
+                <span
+                  className={`block w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${
+                    bgAutoScroll ? 'translate-x-[17px]' : 'translate-x-[2px]'
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => setBgTimerOpen(false)}
+                aria-label="Close background auto-scroll timer"
+                className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-medium text-slate-300 block">
+              Quick Presets
+            </span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {HUB_BG_AUTO_PRESETS.map((preset) => {
+                const active = bgAutoSeconds === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => handleSetBgAutoSeconds(preset)}
+                    className={`py-1 rounded-lg text-[10px] font-mono font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-white'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                    }`}
+                  >
+                    {preset}s
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-slate-300 font-medium">Duration / BG</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Decrease background duration by 1 second"
+                  onClick={() => handleSetBgAutoSeconds(bgAutoSeconds - 1)}
+                  className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-bold leading-none flex items-center justify-center cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/30 font-mono text-[10px] text-cyan-200 tabular-nums min-w-[42px] text-center">
+                  {bgAutoSeconds}s
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase background duration by 1 second"
+                  onClick={() => handleSetBgAutoSeconds(bgAutoSeconds + 1)}
+                  className="w-5 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/15 text-slate-200 text-xs font-bold leading-none flex items-center justify-center cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <input
+              type="range"
+              aria-label="Background auto-scroll duration in seconds"
+              min={HUB_BG_AUTO_MIN_SECONDS}
+              max={HUB_BG_AUTO_MAX_SECONDS}
+              step={1}
+              value={bgAutoSeconds}
+              onChange={(e) => handleSetBgAutoSeconds(e.target.value)}
+              className="w-full accent-[#00E5FF] cursor-pointer"
+            />
+          </div>
+
+          <p className="text-[10px] text-slate-400 leading-snug">
+            {bgAutoScroll
+              ? `Cycling 5 animated backgrounds every ${bgAutoSeconds}s (${bgAutoRemaining}s left).`
+              : 'Auto-scroll is paused. Enable to cycle through all 5 animated designs.'}
+          </p>
+        </div>
+      )}
+
       <div
         ref={containerRef}
-        className="fixed bottom-[58px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex items-center gap-2"
+        className="fixed bottom-[58px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex flex-col items-start gap-2"
       >
+        {/* Safe Mode / HD Visual Mode Indicator & 1-Click Toggle */}
+        <button
+          type="button"
+          onClick={() => setSafePerformanceModeOverride(safeMode ? 'hd' : 'safe')}
+          aria-pressed={safeMode}
+          aria-label={safeMode ? 'Safe Mode active. Click to switch to Full HD' : 'Full HD mode active. Click to switch to Safe Mode'}
+          title={
+            safeMode
+              ? 'Safe Mode active (lighter GPU/RAM). Click to switch to Full HD.'
+              : 'Full HD mode active. Click to switch to Safe Mode.'
+          }
+          data-testid="safe-mode-badge-toggle"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold tracking-wider uppercase shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all cursor-pointer ${
+            safeMode
+              ? 'bg-[#070d1b]/90 border-amber-400/50 text-amber-200 hover:border-amber-300/80'
+              : 'bg-[#070d1b]/85 border-cyan-400/45 text-cyan-200 hover:border-cyan-300/80'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              safeMode
+                ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                : 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+            }`}
+          />
+          <span>{safeMode ? 'Safe Mode' : 'HD'}</span>
+        </button>
+
         {/* Floating Universal Page Tint Button */}
         <button
           type="button"
-          onClick={() => setPickerOpen((prev) => !prev)}
+          onClick={() => {
+            setBgTimerOpen(false);
+            setPickerOpen((prev) => !prev);
+          }}
           aria-expanded={pickerOpen}
           aria-label="Open Page Color Tint Picker"
           title="Page Color Tint"
@@ -1110,84 +1634,383 @@ export default function GlobalPageTint() {
           )}
         </button>
 
-        {/* Ring of Logos Rotation Direction Controls next to Tint on Homepage Hub */}
+        {/* Ring of Logos Rotation Direction & Kinetic Vortex Background Controls next to Tint on Homepage Hub */}
         {isHomeHub && ringMask?.visible !== false && (
-          <div
-            role="group"
-            aria-label="Ring of Logos Rotation Direction"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#070d1b]/85 border border-white/20 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
-          >
-            <span className="hidden sm:inline text-[10px] font-bold tracking-wider uppercase text-slate-300 pl-0.5 pr-1">
-              Ring
-            </span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleRingDirChange('ccw');
-              }}
-              aria-label="Rotate logo ring counterclockwise"
-              aria-pressed={ringDir === 'ccw'}
-              title="Counterclockwise rotation"
-              className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
-                ringDir === 'ccw'
-                  ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
-                  : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
-              }`}
+          <>
+            <div
+              role="group"
+              aria-label="Ring of Logos Rotation Direction"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#070d1b]/85 border border-white/20 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
             >
-              <RotateCcw className="w-3 h-3" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (ringDir === 'paused') {
-                  handleRingDirChange(lastActiveRingDirRef.current || 'cw');
-                } else {
-                  lastActiveRingDirRef.current = ringDir === 'ccw' ? 'ccw' : 'cw';
-                  handleRingDirChange('paused');
+              <span className="hidden sm:inline text-[10px] font-bold tracking-wider uppercase text-slate-300 pl-0.5 pr-1">
+                Ring
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleRingDirChange('ccw');
+                }}
+                aria-label="Rotate logo ring counterclockwise"
+                aria-pressed={ringDir === 'ccw'}
+                title="Counterclockwise rotation"
+                className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
+                  ringDir === 'ccw'
+                    ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
+                    : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
+                }`}
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (ringDir === 'paused') {
+                    handleRingDirChange(lastActiveRingDirRef.current || 'cw');
+                  } else {
+                    lastActiveRingDirRef.current = ringDir === 'ccw' ? 'ccw' : 'cw';
+                    handleRingDirChange('paused');
+                  }
+                }}
+                aria-label={
+                  ringDir === 'paused'
+                    ? 'Resume logo ring rotation'
+                    : 'Pause logo ring rotation and center logos'
                 }
-              }}
-              aria-label={
-                ringDir === 'paused'
-                  ? 'Resume logo ring rotation'
-                  : 'Pause logo ring rotation and center logos'
-              }
-              aria-pressed={ringDir === 'paused'}
-              title={ringDir === 'paused' ? 'Resume rotation' : 'Pause rotation (center at 0°)'}
-              className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
-                ringDir === 'paused'
-                  ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
-                  : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
-              }`}
-            >
-              {ringDir === 'paused' ? (
-                <Play className="w-2.5 h-2.5" />
-              ) : (
-                <Pause className="w-2.5 h-2.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleRingDirChange('cw');
-              }}
-              aria-label="Rotate logo ring clockwise"
-              aria-pressed={ringDir === 'cw'}
-              title="Clockwise rotation"
-              className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
-                ringDir === 'cw'
-                  ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
-                  : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
-              }`}
-            >
-              <RotateCw className="w-3 h-3" />
-            </button>
-          </div>
+                aria-pressed={ringDir === 'paused'}
+                title={ringDir === 'paused' ? 'Resume rotation' : 'Pause rotation (center at 0°)'}
+                className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
+                  ringDir === 'paused'
+                    ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
+                    : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
+                }`}
+              >
+                {ringDir === 'paused' ? (
+                  <Play className="w-2.5 h-2.5" />
+                ) : (
+                  <Pause className="w-2.5 h-2.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleRingDirChange('cw');
+                }}
+                aria-label="Rotate logo ring clockwise"
+                aria-pressed={ringDir === 'cw'}
+                title="Clockwise rotation"
+                className={`w-6 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer ${
+                  ringDir === 'cw'
+                    ? 'bg-[#60A9FF]/30 border-[#60A9FF]/85 text-white shadow-[0_0_10px_rgba(96,169,255,0.45)]'
+                    : 'bg-white/[0.06] border-white/15 text-slate-400 hover:text-white hover:border-white/30'
+                }`}
+              >
+                <RotateCw className="w-3 h-3" />
+              </button>
+            </div>
+
+            {(() => {
+              const curIdx = Math.max(0, HUB_BACKGROUND_MODES.indexOf(bgMode));
+              const len = HUB_BACKGROUND_MODES.length;
+              const prevModeId = HUB_BACKGROUND_MODES[(curIdx - 1 + len) % len];
+              const nextModeId = HUB_BACKGROUND_MODES[(curIdx + 1) % len];
+              const meta = HUB_BG_DESIGN_META[bgMode] || HUB_BG_DESIGN_META.vortex;
+              const prevMeta = HUB_BG_DESIGN_META[prevModeId] || HUB_BG_DESIGN_META.vortex;
+              const nextMeta = HUB_BG_DESIGN_META[nextModeId] || HUB_BG_DESIGN_META.vortex;
+              const isVoid = bgMode === 'void';
+
+              return (
+                <div
+                  role="group"
+                  aria-label="Background Design Controls"
+                  style={{
+                    borderColor: isVoid ? 'rgba(255,255,255,0.2)' : `${meta.accent}8C`,
+                    boxShadow: isVoid
+                      ? '0 8px 24px rgba(0,0,0,0.65)'
+                      : `0 8px 24px rgba(0,0,0,0.65), 0 0 16px ${meta.glow}`,
+                  }}
+                  className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-full border backdrop-blur-xl transition-all duration-300 ${
+                    isVoid
+                      ? 'bg-[#070d1b]/85'
+                      : 'bg-[#070d1b]/90'
+                  } ${meta.textClass}`}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => handleCycleBgMode(e, -1)}
+                    aria-label={`Previous background: ${prevMeta.label}`}
+                    title={`Previous background: ${prevMeta.label}`}
+                    className="w-5 h-5 rounded-full border bg-white/[0.06] border-white/15 text-slate-300 hover:text-white hover:border-white/35 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  >
+                    <ChevronLeft className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCycleBgMode(e, 1)}
+                    aria-label={`Background design: ${meta.label} (${curIdx + 1} of ${len}). Click for ${nextMeta.label}.`}
+                    title={`${meta.label} (${curIdx + 1}/${len}) — ${meta.desc}. Click for ${nextMeta.label}.`}
+                    className={`group relative inline-flex items-center gap-1.5 px-1 cursor-pointer bg-transparent border-0 text-inherit ${
+                      isVoid ? 'hover:text-slate-200' : ''
+                    }`}
+                  >
+                  <span className="relative w-5 h-5 flex items-center justify-center shrink-0">
+                    {vortexPulseKey > 0 && (
+                      <span
+                        key={vortexPulseKey}
+                        aria-hidden="true"
+                        style={{
+                          animation: 'vortexIrisPulse 460ms ease-out forwards',
+                          borderColor: meta.accent,
+                        }}
+                        className="absolute inset-0 rounded-full border pointer-events-none"
+                      />
+                    )}
+                    <svg viewBox="0 0 24 24" className="w-5 h-5 overflow-visible" aria-hidden="true">
+                      <g
+                        style={{
+                          transformOrigin: '12px 12px',
+                          animation: isVoid ? 'none' : 'vortexSpinCw 6s linear infinite',
+                        }}
+                      >
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="9.5"
+                          fill="none"
+                          stroke={meta.accent}
+                          strokeWidth="1.6"
+                          strokeDasharray={
+                            bgMode === 'warp'
+                              ? '2 4'
+                              : bgMode === 'prism'
+                                ? '5 2.5'
+                                : '10 5 4 5'
+                          }
+                          strokeLinecap="round"
+                        />
+                      </g>
+                      {bgMode === 'vortex' && (
+                        <>
+                          <g style={{ transformOrigin: '12px 12px', animation: 'vortexSpinCcw 3.6s linear infinite' }}>
+                            <circle
+                              cx="12"
+                              cy="12"
+                              r="5.6"
+                              fill="none"
+                              stroke={meta.secondary}
+                              strokeWidth="1.4"
+                              strokeDasharray="6 4"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                          <circle cx="12" cy="12" r="2.2" fill={meta.accent} />
+                        </>
+                      )}
+                      {bgMode === 'nebula' && (
+                        <>
+                          <g style={{ transformOrigin: '12px 12px', animation: 'vortexSpinCcw 4.5s linear infinite' }}>
+                            <ellipse
+                              cx="12"
+                              cy="12"
+                              rx="6.2"
+                              ry="3.2"
+                              fill="none"
+                              stroke={meta.secondary}
+                              strokeWidth="1.2"
+                              transform="rotate(-25 12 12)"
+                            />
+                          </g>
+                          <path
+                            d="M12 7.2 L13.1 10.9 L16.8 12 L13.1 13.1 L12 16.8 L10.9 13.1 L7.2 12 L10.9 10.9 Z"
+                            fill={meta.accent}
+                          />
+                        </>
+                      )}
+                      {bgMode === 'prism' && (
+                        <>
+                          <g style={{ transformOrigin: '12px 12px', animation: 'vortexSpinCcw 5s linear infinite' }}>
+                            <polygon
+                              points="12,6 17.2,9 17.2,15 12,18 6.8,15 6.8,9"
+                              fill="none"
+                              stroke={meta.accent}
+                              strokeWidth="1.35"
+                              strokeLinejoin="round"
+                            />
+                          </g>
+                          <circle cx="12" cy="12" r="2" fill={meta.secondary} />
+                        </>
+                      )}
+                      {bgMode === 'warp' && (
+                        <>
+                          <g style={{ transformOrigin: '12px 12px', animation: 'vortexSpinCw 2.8s linear infinite' }}>
+                            <path
+                              d="M12 5.2 L12 8.2 M12 15.8 L12 18.8 M5.2 12 L8.2 12 M15.8 12 L18.8 12 M7.2 7.2 L9.3 9.3 M14.7 14.7 L16.8 16.8 M16.8 7.2 L14.7 9.3 M9.3 14.7 L7.2 16.8"
+                              stroke={meta.secondary}
+                              strokeWidth="1.35"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                          <circle cx="12" cy="12" r="2.2" fill={meta.accent} />
+                        </>
+                      )}
+                      {bgMode === 'plasma' && (
+                        <>
+                          <g style={{ transformOrigin: '12px 12px', animation: 'vortexSpinCcw 3.2s linear infinite' }}>
+                            <path
+                              d="M7 12 A5 5 0 0 1 17 12"
+                              fill="none"
+                              stroke={meta.accent}
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                            <path
+                              d="M17 12 A5 5 0 0 1 7 12"
+                              fill="none"
+                              stroke={meta.secondary}
+                              strokeWidth="1.5"
+                              strokeDasharray="3 3"
+                              strokeLinecap="round"
+                            />
+                          </g>
+                          <circle cx="12" cy="12" r="2.6" fill={meta.secondary} />
+                          <circle cx="12" cy="12" r="1.2" fill="#FFF7ED" />
+                        </>
+                      )}
+                      {isVoid && (
+                        <>
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="5.6"
+                            fill="none"
+                            stroke={meta.secondary}
+                            strokeWidth="1.3"
+                            strokeDasharray="6 4"
+                            strokeLinecap="round"
+                          />
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="2.1"
+                            fill="none"
+                            stroke={meta.accent}
+                            strokeWidth="1.2"
+                          />
+                        </>
+                      )}
+                    </svg>
+                  </span>
+                  <span className="hidden sm:inline-block w-[48px] text-center text-[10px] font-bold tracking-wider uppercase whitespace-nowrap">
+                    {meta.label}
+                  </span>
+                  <span
+                    className="hidden sm:inline-flex items-center gap-0.5 pl-0.5"
+                    aria-hidden="true"
+                  >
+                    {HUB_BACKGROUND_MODES.map((mId) => {
+                      const active = mId === bgMode;
+                      const mAccent = HUB_BG_DESIGN_META[mId]?.accent || '#64748B';
+                      return (
+                        <span
+                          key={mId}
+                          className={`h-1 rounded-full transition-all duration-300 ${
+                            active ? 'w-2.5' : 'w-1 bg-white/20'
+                          }`}
+                          style={
+                            active
+                              ? {
+                                  backgroundColor: mAccent,
+                                  boxShadow: isVoid ? 'none' : `0 0 6px ${mAccent}`,
+                                }
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => handleCycleBgMode(e, 1)}
+                    aria-label={`Next background: ${nextMeta.label}`}
+                    title={`Next background: ${nextMeta.label}`}
+                    className="w-5 h-5 rounded-full border bg-white/[0.06] border-white/15 text-slate-300 hover:text-white hover:border-white/35 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
+                  >
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                  <span className="w-px h-3.5 bg-white/15 mx-0.5 shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={handleToggleBgAuto}
+                    aria-pressed={bgAutoScroll}
+                    aria-label={
+                      bgAutoScroll
+                        ? `Pause background auto-scroll (${bgAutoSeconds}s interval)`
+                        : `Start background auto-scroll (${bgAutoSeconds}s interval)`
+                    }
+                    title={
+                      bgAutoScroll
+                        ? `Pause auto-scroll (${bgAutoRemaining}s left)`
+                        : `Auto-scroll backgrounds (${bgAutoSeconds}s each)`
+                    }
+                    style={
+                      bgAutoScroll
+                        ? {
+                            borderColor: isVoid ? '#00E5FF' : `${meta.accent}AA`,
+                            backgroundColor: isVoid ? 'rgba(0,229,255,0.2)' : `${meta.accent}28`,
+                            color: '#ffffff',
+                          }
+                        : undefined
+                    }
+                    className={`w-5 h-5 rounded-full border inline-flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                      bgAutoScroll
+                        ? 'shadow-[0_0_10px_rgba(0,229,255,0.35)]'
+                        : 'bg-white/[0.06] border-white/15 text-slate-300 hover:text-white hover:border-white/35'
+                    }`}
+                  >
+                    {bgAutoScroll ? (
+                      <Pause className="w-2.5 h-2.5" />
+                    ) : (
+                      <Play className="w-2.5 h-2.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setPickerOpen(false);
+                      setBgTimerOpen((prev) => !prev);
+                    }}
+                    aria-expanded={bgTimerOpen}
+                    aria-label="Configure background auto-scroll timer"
+                    title="Auto-scroll timer settings"
+                    style={
+                      bgTimerOpen || bgAutoScroll
+                        ? {
+                            borderColor: isVoid ? 'rgba(0,229,255,0.6)' : `${meta.accent}80`,
+                            backgroundColor: bgTimerOpen ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)',
+                          }
+                        : undefined
+                    }
+                    className={`inline-flex items-center justify-center gap-1 h-5 px-1.5 rounded-full border text-[9px] font-mono font-bold tabular-nums w-[44px] shrink-0 transition-all cursor-pointer ${
+                      bgTimerOpen || bgAutoScroll
+                        ? 'text-white'
+                        : 'bg-white/[0.06] border-white/15 text-slate-300 hover:text-white hover:border-white/35'
+                    }`}
+                  >
+                    <Timer className="w-2.5 h-2.5 shrink-0" />
+                    <span>{bgAutoScroll ? bgAutoRemaining : bgAutoSeconds}s</span>
+                  </button>
+                </div>
+              );
+            })()}
+          </>
         )}
       </div>
     </>,

@@ -220,4 +220,41 @@ describe('Character Roster Hygiene, Real Thumbnail Coverage, Procedural Characte
       expect(jsMatch.thumbnailUrl).toBe(p.thumbnailUrl);
     }
   });
+
+  it('keeps Customize, Avatar, and Settings menus docked beside/below a live avatar preview without covering the stage', async () => {
+    const mayaDisplaySrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/maya-display.tsx'),
+      'utf8'
+    );
+    expect(mayaDisplaySrc).toContain('data-testid="maya-docked-studio-pane"');
+    expect(mayaDisplaySrc).toContain('data-testid="maya-live-avatar-stage"');
+    expect(mayaDisplaySrc).not.toContain('absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl');
+    expect(mayaDisplaySrc).not.toContain('absolute bottom-3 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-lg');
+
+    const settingsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/settings-panel.tsx'),
+      'utf8'
+    );
+    expect(settingsSrc).toContain('data-testid="maya-settings-drawer-shell"');
+    expect(settingsSrc).toContain('lg:justify-end');
+
+    const conciergeSrc = fs.readFileSync(
+      path.resolve(process.cwd(), '../src/components/ecosystem/AskMayaConcierge.jsx'),
+      'utf8'
+    );
+    expect(conciergeSrc).toContain('renderDrawerExternally={true}');
+    expect(conciergeSrc).toContain('<ProminentAvatarDrawerPanel');
+
+    const { computeMayaLayoutMetrics } = await import(
+      '../../../src/hooks/useAdaptiveMayaLayout.js'
+    );
+    const compactMetrics = computeMayaLayoutMetrics({
+      width: 400,
+      height: 480,
+      expanded: false,
+      hasActivePanel: true,
+    });
+    expect(compactMetrics.hideStageForTinyHeight).toBe(false);
+    expect(compactMetrics.stageHeight).toBeGreaterThanOrEqual(130);
+  });
 });

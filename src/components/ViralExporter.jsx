@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 export default function ViralExporter({ isVisible, onClose, activeScene }) {
   const [exportStage, setExportStage] = useState('idle'); // idle, processing, complete
   const [progress, setProgress] = useState(0);
+
+  useModalOverlaySync(isVisible);
 
   useEffect(() => {
     if (isVisible && exportStage === 'idle') {
@@ -42,7 +45,7 @@ export default function ViralExporter({ isVisible, onClose, activeScene }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            className={`absolute inset-0 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
             onClick={handleClose}
           />
           

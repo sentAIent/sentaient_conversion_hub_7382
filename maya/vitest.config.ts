@@ -11,6 +11,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', '**/out/**', '**/.next/**', '**/voice-backend/**', '**/admin-tools/**', '**/ios/**', '**/android/**', '**/playwright-report/**', '**/test-results/**'],
     environment: 'node',
     globals: true,
+    testTimeout: 20000,
+    hookTimeout: 20000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

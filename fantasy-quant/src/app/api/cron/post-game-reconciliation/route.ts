@@ -1,4 +1,9 @@
 import { NextResponse } from 'next/server';
+import { resolveCurrentNflWeek } from '@/lib/quant/autonomousWeeklyEngine';
+import {
+  generateAndRecordWeeklyDiagnostic,
+  getWeeklyAutopilotStatus,
+} from '@/lib/quant/quantLedgerStore';
 
 /**
  * Tuesday 4:00 AM Automated Post-Game Reconciliation Pipeline
@@ -28,7 +33,9 @@ interface PlayerReconciliation {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const week = parseInt(searchParams.get('week') || '11', 10);
+  const activeCalendar = resolveCurrentNflWeek();
+  const weekParam = searchParams.get('week');
+  const week = weekParam ? parseInt(weekParam, 10) : activeCalendar.week;
   const authHeader = request.headers.get('authorization');
 
   // Verify CRON Secret if configured
@@ -92,9 +99,22 @@ export async function GET(request: Request) {
   if (roundedPsi >= 0.25) driftStatus = 'CRITICAL DRIFT (Model Retrain Required)';
   else if (roundedPsi >= 0.10) driftStatus = 'MODERATE DRIFT (Shrinkage Prior Adjustment Recommended)';
 
+  const autopilotStatus = getWeeklyAutopilotStatus();
+  const weeklyModelDiagnostic = generateAndRecordWeeklyDiagnostic({
+    season: activeCalendar.season,
+    week,
+    dryRun: false,
+  });
   const reconciliationReport = {
     timestamp: new Date().toISOString(),
+    season: activeCalendar.season,
     week,
+    activeCalendar,
+    week15Progress: autopilotStatus.week15Progress,
+    weeklyModelDiagnostic: weeklyModelDiagnostic.report,
+    shadowUpdated: weeklyModelDiagnostic.shadowUpdated,
+    takeawaysAdded: weeklyModelDiagnostic.takeawaysAdded,
+    autonomousSlates: autopilotStatus.autonomousSlates,
     status: 'completed',
     summary: {
       totalPlayersAudited: n,

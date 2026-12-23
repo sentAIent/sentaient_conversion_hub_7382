@@ -3,6 +3,7 @@ import { X, Play, Square, ArrowRight, Shield, Cpu, Building2, TrendingUp, Scale,
 import { findEcosystemApp, fetchEcosystemTelemetry, navigateToWorldByApp, runEcosystemBridgeAction } from '../../services/ecosystemBridge';
 import { usePassport } from '../../context/PassportContext';
 import analytics from '../../services/ComprehensiveAnalytics';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 const isLightHexColor = (hex) => {
   const clean = String(hex || '').replace('#', '');
@@ -86,6 +87,8 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
   const [archPlan, setArchPlan] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+
+  useModalOverlaySync(isOpen);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -171,7 +174,7 @@ export default function MiniSandboxDrawer({ appNameOrId, isOpen, onClose }) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:justify-end bg-black/70 backdrop-blur-sm p-2 sm:p-5"
+      className={`fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:justify-end ${MODAL_BACKDROP_CLASS} p-2 sm:p-5 transition-colors duration-200`}
     >
       <div
         onClick={(e) => e.stopPropagation()}

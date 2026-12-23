@@ -9,6 +9,8 @@ import { useWaypointControls } from '../navigation/WaypointNavigator';
 import { WORLDS_DATA } from './MiniWorldsHub';
 import analytics from '../../../services/ComprehensiveAnalytics';
 import { useAutoTour } from '../navigation/useAutoTour';
+import SentaientLogoSideCard from './SentaientLogoSideCard';
+import { isSafePerformanceMode, isUltraLowMemoryDevice } from '../../../utils/devicePerformance';
 
 const WORLD_BRAND_LOGO_RE = /(sentaient_logo_final|cloveh2o_logo|mindwave-ring-logo|mindwave-lotus-clean|icebreaker_logo|interstellar_logo_final|elevate_logo_final|fantasyquant_wizard_bright|sphinx_logo_final|maya_logo_final|legal_eagle_logo|lightspeed_logo_gold|liquid_logo_gold|contango_quant_logo_new|pyramid_logo_final|matrix_logo_bright|autopilot_logo)\.png/i;
 
@@ -35,6 +37,17 @@ const TabVisibilityBridge = ({ isTabVisible }) => {
       invalidate();
     }
   }, [isTabVisible, invalidate]);
+  return null;
+};
+
+/**
+ * Fires GlobalPageTint's lockstep redraw callback right after camera & logo projections update
+ * in the same R3F useFrame tick, eliminating scroll/zoom cutout flutter.
+ */
+const TintFrameSync = () => {
+  useFrame(() => {
+    window.__sentaientTintState?.onWebGLFrame?.();
+  });
   return null;
 };
 
@@ -78,6 +91,7 @@ const WorldLogoMaskTracker = () => {
     window.addEventListener('resize', syncRect);
     document.addEventListener('visibilitychange', onVis);
     return () => {
+      cachedMeshesRef.current = [];
       window.removeEventListener('resize', syncRect);
       document.removeEventListener('visibilitychange', onVis);
     };
@@ -96,7 +110,8 @@ const WorldLogoMaskTracker = () => {
     }
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (cachedMeshesRef.current.length === 0 || nowMs - lastScanMsRef.current >= 350) {
+    const scanIntervalMs = isSafePerformanceMode() ? 1000 : 800;
+    if (cachedMeshesRef.current.length === 0 || nowMs - lastScanMsRef.current >= scanIntervalMs) {
       lastScanMsRef.current = nowMs;
       const found = [];
       scene.traverse((obj) => {
@@ -360,10 +375,13 @@ const HTMLStations = () => {
 
   useFrame(() => {
     const progress = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : scroll.offset;
+    const tz = typeof window !== 'undefined' ? window._toroidalZoom : null;
+    const hubZoomedIn = Boolean(tz && tz.mode === 'hub' && tz.current > 0.25);
+    const sentaientZoomedIn = Boolean(tz && tz.mode === 'sentaient' && tz.current > 0.45);
 
     // Back button visibility
     if (backRef.current) {
-        const show = progress > 0.015;
+        const show = progress > 0.008 || hubZoomedIn;
         backRef.current.style.opacity = show ? '1' : '0';
         backRef.current.style.pointerEvents = show ? 'auto' : 'none';
         backRef.current.style.transform = show ? 'translateY(0px)' : 'translateY(-10px)';
@@ -371,7 +389,7 @@ const HTMLStations = () => {
 
     // Hub Auto Tour Launcher visibility
     if (hubTourRef.current) {
-        const showHub = progress < 0.015 && !tour.isActive;
+        const showHub = progress < 0.008 && !hubZoomedIn && !tour.isActive;
         hubTourRef.current.style.opacity = showHub ? '1' : '0';
         hubTourRef.current.style.pointerEvents = showHub ? 'auto' : 'none';
         hubTourRef.current.style.transform = showHub ? 'translate(-50%, 0)' : 'translate(-50%, 15px)';
@@ -381,10 +399,11 @@ const HTMLStations = () => {
     if (overlayRef.current) {
         // Dossier card MUST NOT show during wormhole transit or in the Home Hub
         const isWarping = window._isTransitActive;
-        const inHub = progress < 0.025;
+        const inHub = progress < 0.0315;
+        const inSentaientCloseUp = progress >= 0.9885 || sentaientZoomedIn;
         
         let world = null;
-        if (!isWarping && !inHub) {
+        if (!isWarping && !inHub && !inSentaientCloseUp) {
           // Find matching world at current arrival position
           world = WORLDS_DATA.find(w => Math.abs(progress - w.p) <= 0.018);
         }
@@ -636,6 +655,12 @@ const HTMLStations = () => {
 
   const handleBack = (e) => {
     if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (window._toroidalZoom?.mode === 'hub' && (window._currentProgress ?? 0) < 0.008) {
+      window._toroidalZoom.target = 0;
+      window._toroidalZoom.overscrollDown = 0;
+      window._toroidalZoom.overscrollUp = 0;
+      return;
+    }
     tour.stopTour();
     if (window.clearActiveWorldPause) window.clearActiveWorldPause();
     ['icebreakerCaveLocked', 'icebreakerThawLocked', 'icebreakerTextLocked', 'mindwaveLocked', 'interstellarLocked', 'autopilotLocked', 'contangoLocked', 'swarmLocked', 'orbitalLocked'].forEach(k => { window[k] = false; });
@@ -1302,6 +1327,115 @@ const HTMLStations = () => {
         </div>
       </div>
 
+      {/* Toroidal Field Showcase Controls (Home Hub & SentAIent World Close-Up) */}
+      {tour.isActive && (tour.isToroidalShowcase || tour.isSentaientToroidalShowcase) && !tour.isTransit && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '16px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 92,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            maxWidth: 'calc(100vw - 24px)',
+            padding: '6px 12px',
+            borderRadius: '9999px',
+            background: 'linear-gradient(135deg, rgba(8, 14, 28, 0.94) 0%, rgba(3, 7, 18, 0.98) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(56, 189, 248, 0.5)',
+            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.85), 0 0 20px rgba(56, 189, 248, 0.25)',
+            pointerEvents: 'auto',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span
+            style={{
+              fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+              fontSize: '10px',
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              color: '#38bdf8',
+              textTransform: 'uppercase',
+            }}
+          >
+            TOROIDAL CORE
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              tour.togglePause();
+            }}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '9999px',
+              border: tour.isPaused
+                ? '1px solid rgba(16, 185, 129, 0.85)'
+                : '1px solid rgba(251, 191, 36, 0.85)',
+              background: tour.isPaused ? 'rgba(16, 185, 129, 0.22)' : 'rgba(245, 158, 11, 0.22)',
+              color: tour.isPaused ? '#6ee7b7' : '#fde68a',
+              fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+              fontSize: '10px',
+              fontWeight: 800,
+              letterSpacing: '0.05em',
+              cursor: 'pointer',
+            }}
+          >
+            {tour.isPaused ? '▶ RESUME' : '⏸ PAUSE'}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              tour.nextWorld();
+            }}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '9999px',
+              border: '1px solid rgba(56, 189, 248, 0.75)',
+              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(16, 185, 129, 0.25))',
+              color: '#ffffff',
+              fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+              fontSize: '10px',
+              fontWeight: 800,
+              letterSpacing: '0.05em',
+              cursor: 'pointer',
+            }}
+          >
+            {tour.isSentaientToroidalShowcase
+              ? (tour.isPaused ? 'HOME HUB →' : `HOME HUB (${tour.remainingSeconds}s) →`)
+              : (tour.isPaused ? 'MINDWAVE →' : `MINDWAVE (${tour.remainingSeconds}s) →`)}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              tour.stopTour();
+            }}
+            title="Exit Auto Tour"
+            style={{
+              padding: '5px 9px',
+              borderRadius: '9999px',
+              border: '1px solid rgba(244, 63, 94, 0.5)',
+              background: 'rgba(244, 63, 94, 0.14)',
+              color: '#fda4af',
+              fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+              fontSize: '10px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ✕ EXIT
+          </button>
+        </div>
+      )}
+
     </div>,
     document.body
   );
@@ -1311,34 +1445,56 @@ const Scene3D = () => {
   const [isTabVisible, setIsTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : !document.hidden
   );
+  const [isMayaOverlayOpen, setIsMayaOverlayOpen] = useState(() =>
+    typeof window !== 'undefined'
+      ? Boolean(window.__sentaientMayaOpen || window.__sentaientMayaExpanded)
+      : false
+  );
+  const [safeMode, setSafeMode] = useState(() => isSafePerformanceMode());
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const onVis = () => setIsTabVisible(!document.hidden);
+    const onMayaExpanded = (ev) =>
+      setIsMayaOverlayOpen(Boolean(ev?.detail?.open || ev?.detail?.expanded));
+    const onSafeModeChange = (ev) => {
+      setSafeMode(typeof ev?.detail?.enabled === 'boolean' ? ev.detail.enabled : isSafePerformanceMode());
+    };
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    window.addEventListener('sentaient:maya-expanded-change', onMayaExpanded);
+    window.addEventListener('sentaient:safe-mode-change', onSafeModeChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('sentaient:maya-expanded-change', onMayaExpanded);
+      window.removeEventListener('sentaient:safe-mode-change', onSafeModeChange);
+    };
   }, []);
+
+  const isSceneActive = isTabVisible && !isMayaOverlayOpen;
+  const ultraLowMem = isUltraLowMemoryDevice();
+  const canvasDpr = safeMode ? [1, 1.35] : [1, 1.5];
 
   return (
     <>
     <Canvas 
-      frameloop={isTabVisible ? 'always' : 'never'}
-      camera={{ fov: 55, near: 2, far: 25000, position: [0, 0, 100] }}
-      dpr={[1, 1.5]} 
-      gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
+      frameloop={isSceneActive ? 'always' : 'never'}
+      camera={{ fov: 55, near: 2, far: 25000, position: [0, 0, 1210] }}
+      dpr={canvasDpr} 
+      gl={{ antialias: false, alpha: true, powerPreference: safeMode ? 'default' : 'high-performance' }}
     >
       {/* Background color removed for transparency */}
       
       <ScrollControls pages={50} damping={0.2} distance={1.2}>
         
         {/* The 3D World */}
-        <TabVisibilityBridge isTabVisible={isTabVisible} />
+        <TabVisibilityBridge isTabVisible={isSceneActive} />
         <React.Suspense fallback={null}>
           <CameraController />
           <TimelineManager />
         </React.Suspense>
         <WorldLogoMaskTracker />
-        <Sparkles count={450} scale={200} size={4} speed={0.8} opacity={0.5} color="#00ff44" />
+        <TintFrameSync />
+        <Sparkles position={[0, 0, 1120]} count={safeMode ? 180 : 450} scale={200} size={4} speed={0.8} opacity={0.5} color="#00ff44" />
 
         {/* The HTML UI Layer */}
         <Scroll html style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>
@@ -1347,17 +1503,22 @@ const Scene3D = () => {
 
       </ScrollControls>
       
-      {/* Cinematic Post-Processing - High-Performance Zero-Allocation */}
-      <EffectComposer disableNormalPass multisampling={0}>
-        <Bloom 
-          luminanceThreshold={0.90} 
-          mipmapBlur 
-          intensity={0.88} 
-        />
-      </EffectComposer>
+      {/* Lightweight half-res Bloom in Safe Mode; bypassed only on ultra-low-memory (<=3GB) devices */}
+      {!ultraLowMem && (
+        <EffectComposer disableNormalPass multisampling={0}>
+          <Bloom 
+            luminanceThreshold={0.90} 
+            mipmapBlur 
+            intensity={0.88}
+            resolutionScale={safeMode ? 0.5 : 1}
+            levels={safeMode ? 4 : 8}
+          />
+        </EffectComposer>
+      )}
     </Canvas>
     {/* Ultra-smooth CSS Vignette: zero WebGL draw calls & zero GPU fill-rate cost */}
     <div className="pointer-events-none fixed inset-0 z-[5]" style={{ background: 'radial-gradient(ellipse at center, transparent 65%, rgba(0,0,0,0.55) 100%)' }} />
+    <SentaientLogoSideCard />
     </>
   );
 };

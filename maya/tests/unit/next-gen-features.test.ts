@@ -26,12 +26,12 @@ describe('Next-Gen Duplex, Multiplayer 3D, Pronunciation X-Ray, OCR/Strokes & Lo
   it('auto-translates remote peer turns in Multiplayer 3D Exchange Rooms', async () => {
     const peer = await simulateRemotePeerTurn({
       peerName: 'Marcus',
-      peerAvatarUrl: '/avatars/realistic-male.glb',
+      peerAvatarUrl: '/avatars/enterprise/business-male-04.glb',
       peerLang: 'es',
       viewerLang: 'en',
       peerText: 'Hola amigo, vamos a practicar.',
     });
-    expect(peer.avatarUrl).toBe('/avatars/realistic-male.glb');
+    expect(peer.avatarUrl).toBe('/avatars/enterprise/business-male-04.glb');
     expect(peer.lastTranslatedText).toBeTruthy();
     expect(peer.isSpeaking).toBe(true);
   });

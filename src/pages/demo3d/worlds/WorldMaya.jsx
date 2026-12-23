@@ -4,8 +4,7 @@ import { Text, Sparkles, Float, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-// Preload the high-res realistic female human avatar model
-useGLTF.preload('/avatars/maya-holo.glb', true, true);
+// Avatar GLB loads lazily when WorldMaya mounts/prewarms to avoid eager GPU allocation on Hub load.
 
 // ===========================================================================
 // WORLD MAYA: Star Wars Holographic Female Human Avatar

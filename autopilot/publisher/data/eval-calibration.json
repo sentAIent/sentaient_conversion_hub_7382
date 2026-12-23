@@ -1,11 +1,23 @@
 {
-  "generatedAt": "2026-12-18T04:50:38.902Z",
+  "generatedAt": "2026-12-23T20:50:45.721Z",
   "profileUser": "sentaient",
-  "observedSamples": 0,
-  "totalPublishedTracked": 4,
+  "metaSyncedCount": 7,
+  "observedSamples": 7,
+  "totalPublishedTracked": 11,
   "totalConversions": 0,
   "globalViewsMultiplier": 1,
   "globalEngagementMultiplier": 1,
+  "totals": {
+    "views": 0,
+    "impressions": 0,
+    "reach": 0,
+    "likes": 17,
+    "comments": 0,
+    "shares": 0,
+    "saves": 0,
+    "engagements": 17,
+    "avgEngagementRate": 0
+  },
   "brandCalibration": {
     "fantasyquant": {
       "brandName": "Fantasy Quant",
@@ -25,71 +37,379 @@
       "engagementMultiplier": 1,
       "confidence": "baseline"
     },
+    "interstellar": {
+      "brandName": "Interstellar",
+      "publishedCount": 1,
+      "liveUrlCount": 6,
+      "avgLibraryScore": 96,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "elevate": {
+      "brandName": "Elevate",
+      "publishedCount": 3,
+      "liveUrlCount": 21,
+      "avgLibraryScore": 95.3,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "sphinx": {
+      "brandName": "Sphinx",
+      "publishedCount": 2,
+      "liveUrlCount": 10,
+      "avgLibraryScore": 95,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "mindwave": {
+      "brandName": "MindWave",
+      "publishedCount": 1,
+      "liveUrlCount": 6,
+      "avgLibraryScore": 85,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
     "sentaient": {
       "brandName": "SentAIent",
       "publishedCount": 2,
-      "liveUrlCount": 3,
+      "liveUrlCount": 4,
       "avgLibraryScore": 100,
       "viewsMultiplier": 1,
       "engagementMultiplier": 1,
       "confidence": "baseline"
     }
   },
-  "platformSummary": [
+  "brandLeaderboard": [
     {
-      "platform": "linkedin",
-      "attempts": 3,
-      "completed": 3,
-      "failed": 0,
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "publishedCount": 3,
+      "liveUrlCount": 21,
+      "avgLibraryScore": 95.3,
       "views": 0,
-      "engagements": 0
+      "reach": 0,
+      "engagements": 8,
+      "likes": 8,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
     },
     {
-      "platform": "facebook",
-      "attempts": 4,
-      "completed": 3,
-      "failed": 0,
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "publishedCount": 2,
+      "liveUrlCount": 10,
+      "avgLibraryScore": 95,
       "views": 0,
-      "engagements": 0
+      "reach": 0,
+      "engagements": 4,
+      "likes": 4,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
     },
     {
-      "platform": "instagram",
-      "attempts": 4,
-      "completed": 3,
-      "failed": 0,
+      "brandId": "fantasyquant",
+      "brandName": "Fantasy Quant",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 99,
       "views": 0,
-      "engagements": 0
+      "reach": 0,
+      "engagements": 2,
+      "likes": 2,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
     },
     {
-      "platform": "tiktok",
-      "attempts": 1,
-      "completed": 0,
-      "failed": 0,
+      "brandId": "lightspeed",
+      "brandName": "LightSpeed",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 97,
       "views": 0,
-      "engagements": 0
+      "reach": 0,
+      "engagements": 2,
+      "likes": 2,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
     },
     {
-      "platform": "youtube",
-      "attempts": 2,
-      "completed": 0,
-      "failed": 0,
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "publishedCount": 1,
+      "liveUrlCount": 6,
+      "avgLibraryScore": 96,
       "views": 0,
-      "engagements": 0
+      "reach": 0,
+      "engagements": 1,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
+    },
+    {
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "publishedCount": 2,
+      "liveUrlCount": 4,
+      "avgLibraryScore": 100,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
+    },
+    {
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "publishedCount": 1,
+      "liveUrlCount": 6,
+      "avgLibraryScore": 85,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
     }
   ],
-  "improvementDirectives": [
-    "Awaiting initial 24h impression window on newly published posts to shift multipliers from baseline.",
-    "Preserve verified-only product CTAs without generic \"free signup\" promises.",
-    "Keep Facebook post titles <= 240 bytes so native links and hooks never truncate."
+  "archetypePerformance": [
+    {
+      "archetype": "editorial_poster",
+      "publishedCount": 6,
+      "avgQaScore": 97,
+      "views": 0,
+      "engagements": 5,
+      "avgEngagementRate": 0
+    },
+    {
+      "archetype": "swiss_color_flood",
+      "publishedCount": 1,
+      "avgQaScore": 94,
+      "views": 0,
+      "engagements": 0,
+      "avgEngagementRate": 0
+    },
+    {
+      "archetype": "sculptural_data_poster",
+      "publishedCount": 1,
+      "avgQaScore": 94,
+      "views": 0,
+      "engagements": 2,
+      "avgEngagementRate": 0
+    },
+    {
+      "archetype": "cinematic_action_poster",
+      "publishedCount": 2,
+      "avgQaScore": 54.5,
+      "views": 0,
+      "engagements": 6,
+      "avgEngagementRate": 0
+    },
+    {
+      "archetype": "game_hud_keyart",
+      "publishedCount": 1,
+      "avgQaScore": 6,
+      "views": 0,
+      "engagements": 4,
+      "avgEngagementRate": 0
+    }
   ],
-  "recentPublishedPosts": [
+  "topPerformingPosts": [
+    {
+      "runId": "lib_elevate_1797995726321",
+      "libraryId": "fresh_elevate_1797995722488",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Mastering high consequence lines in technical alpine terrain",
+      "visualArchetype": "cinematic_action_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:18:05.815Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 4,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpFfkmFZ3/",
+          "postId": "17907444879376119",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058205543361721603",
+          "postId": "18136960513745122",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpInWmDf7/",
+          "postId": "18118642828875718",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058205738271002396",
+          "postId": "18124173986080473",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpLQ0mA-W/",
+          "postId": "18028639109940947",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058205919683024533",
+          "postId": "17913110676439717",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279289320252989",
+          "postId": "215095011697482_122279289320252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541341313376591872/",
+          "postId": "urn:li:share:7541341313376591872",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_elevate_1797997232026",
+      "libraryId": "fresh_elevate_1797997229430",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Survive whiteouts on Alaskan snowboard spines",
+      "visualArchetype": "game_hud_keyart",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:42:23.705Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 4,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr4VgmJkf/",
+          "postId": "18105890861544255",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058217803731740496",
+          "postId": "18085997273551549",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr6sqmMnG/",
+          "postId": "18087127592764900",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058217982937569190",
+          "postId": "17998627782027293",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr9YKmJ4s/",
+          "postId": "18087979190548979",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058218152580364237",
+          "postId": "18114598523253490",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279291162252989",
+          "postId": "215095011697482_122279291162252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541347433818042368/",
+          "postId": "urn:li:share:7541347433818042368",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
     {
       "runId": "lib_fantasyquant_1797566308660",
+      "libraryId": "ap_1793392969334_i9o9z",
+      "brandId": "fantasyquant",
       "brandName": "Fantasy Quant",
       "title": "Game theory and roster ownership leverage in DFS",
+      "visualArchetype": null,
       "libraryScore": 99,
       "status": "published",
       "publishedAt": "2026-12-18T03:58:35.432Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 2,
+      "engagementRate": 0,
       "liveUrls": [
         {
           "platform": "linkedin",
@@ -113,11 +433,18 @@
     },
     {
       "runId": "lib_lightspeed_1797569287433",
+      "libraryId": "ap_1794411816125_dkhss",
+      "brandId": "lightspeed",
       "brandName": "LightSpeed",
       "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "visualArchetype": null,
       "libraryScore": 97,
       "status": "published",
       "publishedAt": "2026-12-18T04:48:14.136Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 2,
+      "engagementRate": 0,
       "liveUrls": [
         {
           "platform": "linkedin",
@@ -140,12 +467,199 @@
       ]
     },
     {
+      "runId": "lib_sphinx_1797986398691",
+      "libraryId": "ap_1794709987311_ekdgf",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Real-time natural disaster alerts: Knowing before the sirens sound.",
+      "visualArchetype": "sculptural_data_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T00:41:30.644Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 2,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRXQk0mH-z/",
+          "postId": "18135292285879167",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058127124867337487",
+          "postId": "18216008767371927",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279274950252989",
+          "postId": "215095011697482_122279274950252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        }
+      ]
+    },
+    {
+      "runId": "lib_sphinx_1797997117136",
+      "libraryId": "fresh_sphinx_1797997113021",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Proactive threat intelligence that spots perimeter risk before impact",
+      "visualArchetype": "cinematic_action_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:40:22.852Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 2,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrprYGEJB/",
+          "postId": "18134331884299967",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058216813246850236",
+          "postId": "17979072540194405",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrsJnGI3G/",
+          "postId": "17958343401294624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058216971867002871",
+          "postId": "18173558677432448",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrukJmBp5/",
+          "postId": "17925982350244852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279290892252989",
+          "postId": "215095011697482_122279290892252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541346924323463168/",
+          "postId": "urn:li:share:7541346924323463168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_interstellar_1797821369918",
+      "libraryId": "ap_1794660105147_xdddm",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Next-generation space simulation gaming mechanics",
+      "visualArchetype": null,
+      "libraryScore": 96,
+      "status": "published",
+      "publishedAt": "2026-12-21T02:49:37.493Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 1,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279005694252989",
+          "postId": "215095011697482_122279005694252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540609996389072896/",
+          "postId": "urn:li:share:7540609996389072896",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhMh--pFNrV/",
+          "postId": "17936564616432624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhMt0r7lG5r/",
+          "postId": "18119828921038985",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "url": "https://www.instagram.com/p/DhMtt3wlH2t/",
+          "postId": "18121449446095942",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "5",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ]
+    },
+    {
       "runId": "ap_sentaient_1797553795122",
+      "libraryId": "ap_sentaient_1797553795122",
+      "brandId": "sentaient",
       "brandName": "SentAIent",
       "title": "Seven AI apps inside your browser today",
+      "visualArchetype": null,
       "libraryScore": 100,
       "status": "partial",
       "publishedAt": "2026-12-18T00:29:55.122Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 0,
+      "engagementRate": 0,
       "liveUrls": [
         {
           "platform": "linkedin",
@@ -157,11 +671,18 @@
     },
     {
       "runId": "ap_sentaient_1797554528427",
+      "libraryId": "ap_sentaient_1797554528427",
+      "brandId": "sentaient",
       "brandName": "SentAIent",
       "title": "Seven AI apps. Zero downloads.",
+      "visualArchetype": null,
       "libraryScore": 100,
       "status": "published",
       "publishedAt": "2026-12-18T00:42:08.427Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 0,
+      "engagementRate": 0,
       "liveUrls": [
         {
           "platform": "facebook",
@@ -173,6 +694,1099 @@
           "platform": "instagram",
           "url": "https://www.instagram.com/reel/DhEfa_5Ah5O/",
           "postId": "18119034535844543",
+          "status": "completed"
+        },
+        {
+          "platform": "youtube",
+          "url": "https://www.youtube.com/watch?v=XKVsftTmkDM",
+          "postId": "XKVsftTmkDM",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "lib_elevate_1797905245962",
+      "libraryId": "ap_1793211389081_pf5up",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Dopamine equilibrium and high-velocity execution",
+      "visualArchetype": "swiss_color_flood",
+      "libraryScore": 96,
+      "status": "published",
+      "publishedAt": "2026-12-22T02:10:37.938Z",
+      "views": 0,
+      "reach": 0,
+      "engagements": 0,
+      "engagementRate": 0,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhO8h3CGEY6/",
+          "postId": "18125494961057852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhO8mUDGK76/",
+          "postId": "17918900412588346",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "url": "https://www.instagram.com/p/DhO8qP4GDcK/",
+          "postId": "18086387327462001",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279163998252989",
+          "postId": "215095011697482_122279163998252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540961953431687168/",
+          "postId": "urn:li:share:7540961953431687168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    }
+  ],
+  "platformSummary": [
+    {
+      "platform": "instagram",
+      "attempts": 11,
+      "completed": 32,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 17
+    },
+    {
+      "platform": "facebook",
+      "attempts": 11,
+      "completed": 10,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "linkedin",
+      "attempts": 9,
+      "completed": 9,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "telegram",
+      "attempts": 7,
+      "completed": 1,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "youtube",
+      "attempts": 2,
+      "completed": 1,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0
+    },
+    {
+      "platform": "tiktok",
+      "attempts": 1,
+      "completed": 0,
+      "failed": 0,
+      "views": 0,
+      "reach": 0,
+      "engagements": 0
+    }
+  ],
+  "improvementDirectives": [
+    "Preserve verified-only product CTAs without generic \"free signup\" promises.",
+    "Keep Facebook post titles <= 240 bytes so native links and hooks never truncate."
+  ],
+  "rateLimitSnapshot": {
+    "allowedPlatforms": [
+      "instagram",
+      "facebook",
+      "telegram"
+    ],
+    "blockedPlatforms": [
+      {
+        "platform": "linkedin",
+        "reason": "linkedin: 24h safe ceiling reached (4/2)"
+      }
+    ],
+    "usage": {
+      "platforms": {
+        "linkedin": {
+          "count24h": 4,
+          "lastAtMs": 1798000374000,
+          "lastByBrandMs": {
+            "fantasyquant": 1797566315432,
+            "lightspeed": 1797569294136,
+            "interstellar": 1797821377493,
+            "elevate": 1797997343705,
+            "sphinx": 1797997222852,
+            "mindwave": 1798000374000
+          }
+        },
+        "facebook": {
+          "count24h": 5,
+          "lastAtMs": 1798000374000,
+          "lastByBrandMs": {
+            "fantasyquant": 1797566315432,
+            "lightspeed": 1797569294136,
+            "interstellar": 1797821377493,
+            "elevate": 1797997343705,
+            "sphinx": 1797997222852,
+            "mindwave": 1798000374000
+          }
+        },
+        "instagram": {
+          "count24h": 0,
+          "lastAtMs": 1798000374000,
+          "lastByBrandMs": {
+            "interstellar": 1797821377493,
+            "elevate": 1797997343705,
+            "sphinx": 1797997222852,
+            "mindwave": 1798000374000
+          }
+        },
+        "telegram": {
+          "count24h": 5,
+          "lastAtMs": 1798000374000,
+          "lastByBrandMs": {
+            "interstellar": 1797821377493
+          }
+        }
+      },
+      "instagramAccounts": {
+        "17841467094169108": {
+          "accountId": "17841467094169108",
+          "isCentral": true,
+          "post24h": 5,
+          "story24h": 5,
+          "reel24h": 0,
+          "total24h": 10,
+          "lastFeedAtMs": 1798000374000,
+          "lastAnyAtMs": 1798000374000
+        },
+        "17841466889608731": {
+          "accountId": "17841466889608731",
+          "isCentral": true,
+          "post24h": 4,
+          "story24h": 4,
+          "reel24h": 0,
+          "total24h": 8,
+          "lastFeedAtMs": 1798000374000,
+          "lastAnyAtMs": 1798000374000
+        },
+        "17841409511908367": {
+          "accountId": "17841409511908367",
+          "isCentral": false,
+          "post24h": 0,
+          "story24h": 0,
+          "reel24h": 0,
+          "total24h": 0,
+          "lastFeedAtMs": 1797821377493,
+          "lastAnyAtMs": 1797821377493
+        },
+        "17841464917744496": {
+          "accountId": "17841464917744496",
+          "isCentral": false,
+          "post24h": 2,
+          "story24h": 2,
+          "reel24h": 0,
+          "total24h": 4,
+          "lastFeedAtMs": 1797997343705,
+          "lastAnyAtMs": 1797997343705
+        },
+        "17841480917335692": {
+          "accountId": "17841480917335692",
+          "isCentral": false,
+          "post24h": 1,
+          "story24h": 0,
+          "reel24h": 0,
+          "total24h": 1,
+          "lastFeedAtMs": 1797997222852,
+          "lastAnyAtMs": 1797997222852
+        }
+      },
+      "nowMs": 1798059045698
+    },
+    "limits": {
+      "linkedin": {
+        "maxPer24h": 2,
+        "absoluteHardMax": 3,
+        "minCooldownMinutes": 360,
+        "sameBrandCooldownHours": 48
+      },
+      "facebook": {
+        "maxPer24h": 6,
+        "absoluteHardMax": 10,
+        "minCooldownMinutes": 120,
+        "sameBrandCooldownHours": 12
+      },
+      "instagramCentral": {
+        "maxFeedPer24h": 4,
+        "maxStoriesPer24h": 8,
+        "maxReelsPer24h": 2,
+        "maxTotalPer24h": 12,
+        "absoluteHardMaxTotal": 20,
+        "minFeedCooldownMinutes": 180
+      },
+      "instagramPerAccount": {
+        "maxFeedPer24h": 2,
+        "maxStoriesPer24h": 4,
+        "maxReelsPer24h": 1,
+        "maxTotalPer24h": 6,
+        "absoluteHardMaxTotal": 10,
+        "minFeedCooldownMinutes": 240
+      },
+      "x": {
+        "maxPer24h": 10,
+        "absoluteHardMax": 15,
+        "minCooldownMinutes": 90
+      },
+      "tiktok": {
+        "maxPer24h": 3,
+        "absoluteHardMax": 6,
+        "minCooldownMinutes": 240
+      },
+      "youtube": {
+        "maxPer24h": 3,
+        "absoluteHardMax": 5,
+        "minCooldownMinutes": 360
+      },
+      "bluesky": {
+        "maxPer24h": 12,
+        "absoluteHardMax": 20,
+        "minCooldownMinutes": 60
+      },
+      "telegram": {
+        "maxPer24h": 24,
+        "absoluteHardMax": 48,
+        "minCooldownMinutes": 30
+      }
+    }
+  },
+  "recentPublishedPosts": [
+    {
+      "runId": "lib_fantasyquant_1797566308660",
+      "libraryId": "ap_1793392969334_i9o9z",
+      "brandId": "fantasyquant",
+      "brandName": "Fantasy Quant",
+      "title": "Game theory and roster ownership leverage in DFS",
+      "visualArchetype": null,
+      "libraryScore": 99,
+      "status": "published",
+      "publishedAt": "2026-12-18T03:58:35.432Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:21.224Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 1
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539539604052291584/",
+          "postId": "urn:li:share:7539539604052291584",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278618304252989",
+          "postId": "215095011697482_122278618304252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE1552jBym/",
+          "postId": "18134136298852496",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "lib_lightspeed_1797569287433",
+      "libraryId": "ap_1794411816125_dkhss",
+      "brandId": "lightspeed",
+      "brandName": "LightSpeed",
+      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "visualArchetype": null,
+      "libraryScore": 97,
+      "status": "published",
+      "publishedAt": "2026-12-18T04:48:14.136Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:22.312Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 1
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
+          "postId": "urn:li:share:7539552099676708864",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278623602252989",
+          "postId": "215095011697482_122278623602252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
+          "postId": "18083587991478539",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "lib_interstellar_1797821369918",
+      "libraryId": "ap_1794660105147_xdddm",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Next-generation space simulation gaming mechanics",
+      "visualArchetype": null,
+      "libraryScore": 96,
+      "status": "published",
+      "publishedAt": "2026-12-21T02:49:37.493Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 1,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:23.814Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 3
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279005694252989",
+          "postId": "215095011697482_122279005694252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540609996389072896/",
+          "postId": "urn:li:share:7540609996389072896",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhMh--pFNrV/",
+          "postId": "17936564616432624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhMt0r7lG5r/",
+          "postId": "18119828921038985",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "url": "https://www.instagram.com/p/DhMtt3wlH2t/",
+          "postId": "18121449446095942",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "5",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ]
+    },
+    {
+      "runId": "lib_elevate_1797905245962",
+      "libraryId": "ap_1793211389081_pf5up",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Dopamine equilibrium and high-velocity execution",
+      "visualArchetype": "swiss_color_flood",
+      "libraryScore": 96,
+      "status": "published",
+      "publishedAt": "2026-12-22T02:10:37.938Z",
+      "actualMetrics": null,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhO8h3CGEY6/",
+          "postId": "18125494961057852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhO8mUDGK76/",
+          "postId": "17918900412588346",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "url": "https://www.instagram.com/p/DhO8qP4GDcK/",
+          "postId": "18086387327462001",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279163998252989",
+          "postId": "215095011697482_122279163998252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540961953431687168/",
+          "postId": "urn:li:share:7540961953431687168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_sphinx_1797986398691",
+      "libraryId": "ap_1794709987311_ekdgf",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Real-time natural disaster alerts: Knowing before the sirens sound.",
+      "visualArchetype": "sculptural_data_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T00:41:30.644Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:26.732Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 2
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRXQk0mH-z/",
+          "postId": "18135292285879167",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058127124867337487",
+          "postId": "18216008767371927",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279274950252989",
+          "postId": "215095011697482_122279274950252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        }
+      ]
+    },
+    {
+      "runId": "lib_elevate_1797995726321",
+      "libraryId": "fresh_elevate_1797995722488",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Mastering high consequence lines in technical alpine terrain",
+      "visualArchetype": "cinematic_action_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:18:05.815Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 4,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:30.618Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 4,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 6
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpFfkmFZ3/",
+          "postId": "17907444879376119",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058205543361721603",
+          "postId": "18136960513745122",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpInWmDf7/",
+          "postId": "18118642828875718",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058205738271002396",
+          "postId": "18124173986080473",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRpLQ0mA-W/",
+          "postId": "18028639109940947",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058205919683024533",
+          "postId": "17913110676439717",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279289320252989",
+          "postId": "215095011697482_122279289320252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541341313376591872/",
+          "postId": "urn:li:share:7541341313376591872",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_sphinx_1797997117136",
+      "libraryId": "fresh_sphinx_1797997113021",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Proactive threat intelligence that spots perimeter risk before impact",
+      "visualArchetype": "cinematic_action_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:40:22.852Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:33.835Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 5
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrprYGEJB/",
+          "postId": "18134331884299967",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058216813246850236",
+          "postId": "17979072540194405",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrsJnGI3G/",
+          "postId": "17958343401294624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058216971867002871",
+          "postId": "18173558677432448",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrukJmBp5/",
+          "postId": "17925982350244852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279290892252989",
+          "postId": "215095011697482_122279290892252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541346924323463168/",
+          "postId": "urn:li:share:7541346924323463168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_elevate_1797997232026",
+      "libraryId": "fresh_elevate_1797997229430",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Survive whiteouts on Alaskan snowboard spines",
+      "visualArchetype": "game_hud_keyart",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:42:23.705Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 4,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:37.327Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 4,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 6
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      },
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr4VgmJkf/",
+          "postId": "18105890861544255",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058217803731740496",
+          "postId": "18085997273551549",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr6sqmMnG/",
+          "postId": "18087127592764900",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058217982937569190",
+          "postId": "17998627782027293",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRr9YKmJ4s/",
+          "postId": "18087979190548979",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/elevate_snowboarding/4058218152580364237",
+          "postId": "18114598523253490",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279291162252989",
+          "postId": "215095011697482_122279291162252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541347433818042368/",
+          "postId": "urn:li:share:7541347433818042368",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_mindwave_ci23_1798000374000",
+      "libraryId": "fresh_mindwave_ci23",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Calibrate deep focus with synchronized binaural",
+      "visualArchetype": null,
+      "status": "published",
+      "publishedAt": "2026-12-23T04:32:54.000Z",
+      "actualMetrics": null,
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279296250252989",
+          "postId": "215095011697482_122279296250252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": null,
+          "postId": "ci23_mw_9108_post",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": null,
+          "postId": "ci23_mw_9108_story",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": null,
+          "postId": "ci23_mw_8731_post",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": null,
+          "postId": "ci23_mw_8731_story",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": null,
+          "postId": "ci23_mw_linkedin",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "ap_sentaient_1797553795122",
+      "libraryId": "ap_sentaient_1797553795122",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "title": "Seven AI apps inside your browser today",
+      "visualArchetype": null,
+      "libraryScore": 100,
+      "status": "partial",
+      "publishedAt": "2026-12-18T00:29:55.122Z",
+      "actualMetrics": null,
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539487095417970688/",
+          "postId": "urn:li:share:7539487095417970688",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "ap_sentaient_1797554528427",
+      "libraryId": "ap_sentaient_1797554528427",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "title": "Seven AI apps. Zero downloads.",
+      "visualArchetype": null,
+      "libraryScore": 100,
+      "status": "published",
+      "publishedAt": "2026-12-18T00:42:08.427Z",
+      "actualMetrics": null,
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1866467281350747",
+          "postId": "1866467281350747",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/reel/DhEfa_5Ah5O/",
+          "postId": "18119034535844543",
+          "status": "completed"
+        },
+        {
+          "platform": "youtube",
+          "url": "https://www.youtube.com/watch?v=XKVsftTmkDM",
+          "postId": "XKVsftTmkDM",
           "status": "completed"
         }
       ]

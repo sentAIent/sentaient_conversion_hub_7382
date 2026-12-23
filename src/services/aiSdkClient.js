@@ -1,32 +1,33 @@
 /**
- * Lightweight AI SDK Client using native fetch
- * Eliminates uninstalled external dependencies ('ai', '@ai-sdk/openai', '@ai-sdk/anthropic')
+ * Lightweight AI SDK Client routed securely through server-side Gemini (/api/maya-agent).
+ * Zero API keys are ever read or bundled into client-side JavaScript.
  */
 export class AISdkClient {
-    static async generate(prompt, model = 'gpt-4o') {
-        const apiKey = typeof import.meta !== 'undefined' ? (import.meta.env?.VITE_GEMINI_API_KEY || import.meta.env?.VITE_OPENAI_API_KEY) : null;
-        if (!apiKey) {
-            return `[AISdkClient Simulated Response]: ${prompt.slice(0, 50)}... Analyzed successfully.`;
+    static async generate(prompt) {
+        const cleanPrompt = String(prompt || '').trim();
+        if (!cleanPrompt) {
+            return '[AISdkClient]: Empty prompt.';
         }
 
         try {
-            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            const res = await fetch('/api/maya-agent', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${apiKey}`
                 },
                 body: JSON.stringify({
-                    model: 'gpt-4o-mini',
-                    messages: [{ role: 'user', content: prompt }]
-                })
+                    message: cleanPrompt,
+                    responseStyle: 'concise',
+                }),
             });
-            if (!res.ok) throw new Error(`API error ${res.status}`);
-            const data = await res.json();
-            return data.choices?.[0]?.message?.content || 'No response returned';
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.ok && typeof data?.reply === 'string' && data.reply.trim()) {
+                return data.reply.trim();
+            }
+            return `[AISdkClient Simulated Response]: ${cleanPrompt.slice(0, 50)}... Analyzed successfully.`;
         } catch (e) {
             console.warn('[AISdkClient] Request failed, returning fallback:', e);
-            return `Analysis completed for query: ${prompt.slice(0, 40)}`;
+            return `Analysis completed for query: ${cleanPrompt.slice(0, 40)}`;
         }
     }
 

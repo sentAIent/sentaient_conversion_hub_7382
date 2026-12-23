@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1536' next dev",
     "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
     "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
     "build": "NODE_ENV=production next build",
-    "build:web": "NEXT_PUBLIC_BASE_PATH=/maya NODE_ENV=production next build",
+    "build:web": "node scripts/build-web.mjs",
     "build:mobile": "NEXT_PUBLIC_BASE_PATH='' NODE_ENV=production next build && npx cap sync",
     "build:server": "NEXT_OUTPUT_MODE=standalone NEXT_PUBLIC_BASE_PATH='' NODE_ENV=production next build",
     "start": "next start",

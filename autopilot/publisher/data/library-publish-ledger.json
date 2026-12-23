@@ -130,8 +130,42 @@
       ],
       "publishedAt": "2026-12-18T03:58:35.432Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_fantasyquant_1797566315273.json",
-      "evaluatedAt": "2026-12-18T04:50:37.711Z",
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:39.366Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:21.224Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 1
+          }
+        }
+      }
     },
     {
       "runId": "lib_mindwave_1797568871504",
@@ -266,8 +300,42 @@
       ],
       "publishedAt": "2026-12-18T04:48:14.136Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_lightspeed_1797569293916.json",
-      "evaluatedAt": "2026-12-18T04:50:37.914Z",
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:39.556Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:22.312Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 1
+          }
+        }
+      }
     },
     {
       "runId": "lib_interstellar_1797629272701",
@@ -463,8 +531,42 @@
       ],
       "publishedAt": "2026-12-21T02:49:37.493Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797821376675.json",
-      "evaluatedAt": null,
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:23.814Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 1,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:23.814Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          },
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 3
+          }
+        }
+      }
     },
     {
       "runId": "lib_elevate_1797905245962",
@@ -697,8 +799,42 @@
       ],
       "publishedAt": "2026-12-23T00:41:30.644Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797986489839.json",
-      "evaluatedAt": null,
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:26.732Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:26.732Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 2
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      }
     },
     {
       "runId": "lib_elevate_1797995726321",
@@ -804,8 +940,42 @@
       ],
       "publishedAt": "2026-12-23T03:18:05.815Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797995884435.json",
-      "evaluatedAt": null,
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:30.618Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 4,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:30.618Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 4,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 6
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      }
     },
     {
       "runId": "lib_sphinx_1797997117136",
@@ -902,8 +1072,42 @@
       ],
       "publishedAt": "2026-12-23T03:40:22.852Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797997221901.json",
-      "evaluatedAt": null,
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:33.835Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 2,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:33.835Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 5
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      }
     },
     {
       "runId": "lib_elevate_1797997232026",
@@ -1009,8 +1213,42 @@
       ],
       "publishedAt": "2026-12-23T03:42:23.705Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797997342593.json",
-      "evaluatedAt": null,
-      "actualMetrics": null
+      "evaluatedAt": "2026-12-23T20:50:37.327Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "engagements": 4,
+        "engagementRate": 0,
+        "source": "direct_meta_graph",
+        "syncedAt": "2026-12-23T20:50:37.327Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 4,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 6
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "count": 0
+          }
+        }
+      }
     },
     {
       "runId": "lib_mindwave_ci23_1798000374000",

@@ -4,7 +4,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import GlobalNavbar from '@/components/GlobalNavbar';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
 import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { ColumnRankToggle, RankBadge } from '@/components/common/RankBadge';
 import { useLiveComparisonPreferences } from '@/hooks/useLiveComparisonPreferences';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+} from '@/lib/quant/dataPointRankingEngine';
 import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import {
   Activity,
@@ -188,6 +195,139 @@ export default function FootballAnalyticsHubPage() {
     return true;
   };
 
+  const rankings = useDataPointRankings();
+
+  const displayedMetricIds = useMemo(() => {
+    const actualOn = comparisonPrefs.isColumnVisible('football_stats', 'actual_season');
+    const expOn = comparisonPrefs.isColumnVisible('football_stats', 'model_expected');
+    const doeOn = comparisonPrefs.isColumnVisible('football_stats', 'delta_over_expected');
+    const effOn = comparisonPrefs.isColumnVisible('football_stats', 'efficiency_rate');
+
+    if (activeTab === 'receiving') {
+      const ids = ['rec_targets', 'rec_receptions', 'rec_yards'];
+      if (actualOn) ids.push('rec_yac', 'rec_yacPerRec');
+      if (doeOn) ids.push('rec_yacoe');
+      if (effOn) ids.push('rec_yprr', 'rec_adot', 'rec_racr', 'rec_separation', 'rec_epaPerTarget');
+      return ids;
+    }
+    if (activeTab === 'rushing') {
+      const ids = ['rush_carries', 'rush_yards'];
+      if (actualOn) ids.push('rush_ybcPerAtt', 'rush_yacoPerAtt');
+      if (doeOn) ids.push('rush_ryoe', 'rush_ryoePerAtt');
+      if (effOn) ids.push('rush_mtfPerAtt', 'rush_explosive', 'rush_stuffRate', 'rush_loadedBox', 'rush_epaPerRush');
+      return ids;
+    }
+    if (activeTab === 'oline') {
+      const ids: string[] = [];
+      if (actualOn) ids.push('ol_ybc', 'ol_aly');
+      if (effOn) {
+        ids.push(
+          'ol_rbwr',
+          'ol_pbwr',
+          'ol_pressureAllowed',
+          'ol_quickPressure',
+          'ol_timeToPressure',
+          'ol_stuffedRate'
+        );
+      }
+      ids.push('ol_grade');
+      return ids;
+    }
+    const ids: string[] = [];
+    if (actualOn) ids.push('qb_compPct');
+    if (doeOn) ids.push('qb_cpoe');
+    if (effOn) {
+      ids.push(
+        'qb_onTarget',
+        'qb_wrCpoe',
+        'qb_teCpoe',
+        'qb_rbCpoe',
+        'qb_cleanPocket',
+        'qb_underPressure',
+        'qb_deepBall',
+        'qb_epaPerDb'
+      );
+    }
+    return ids;
+  }, [activeTab, comparisonPrefs.visibleColumnsByDomain]);
+
+  const rankByEntity = useMemo(() => {
+    const empty = {
+      rec: {} as Record<string, Record<string, MetricRankResult | null>>,
+      rush: {} as Record<string, Record<string, MetricRankResult | null>>,
+      ol: {} as Record<string, Record<string, MetricRankResult | null>>,
+      qb: {} as Record<string, Record<string, MetricRankResult | null>>,
+    };
+    if (!payload) return empty;
+
+    const toIdMap = <T,>(
+      rows: T[],
+      keyFn: (r: T) => string,
+      specs: Array<{ metricId: string; accessor: (r: T) => number | null | undefined }>
+    ) => {
+      const raw = computeDatasetRankingLookup(rows, specs);
+      const map: Record<string, Record<string, MetricRankResult | null>> = {};
+      rows.forEach((row, idx) => {
+        const entry: Record<string, MetricRankResult | null> = {};
+        for (const k of Object.keys(raw)) entry[k] = raw[k]?.[idx] ?? null;
+        map[keyFn(row)] = entry;
+      });
+      return map;
+    };
+
+    return {
+      rec: toIdMap(payload.receiving, (r) => r.playerId, [
+        { metricId: 'rec_targets', accessor: (r) => r.targets },
+        { metricId: 'rec_receptions', accessor: (r) => r.receptions },
+        { metricId: 'rec_yards', accessor: (r) => r.receivingYards },
+        { metricId: 'rec_yac', accessor: (r) => r.yac },
+        { metricId: 'rec_yacPerRec', accessor: (r) => r.yacPerReception },
+        { metricId: 'rec_yacoe', accessor: (r) => r.yacOverExpected },
+        { metricId: 'rec_yprr', accessor: (r) => r.yprr },
+        { metricId: 'rec_adot', accessor: (r) => r.adot },
+        { metricId: 'rec_racr', accessor: (r) => r.racr },
+        { metricId: 'rec_separation', accessor: (r) => r.avgSeparationYds },
+        { metricId: 'rec_epaPerTarget', accessor: (r) => r.epaPerTarget },
+      ]),
+      rush: toIdMap(payload.rushing, (r) => r.playerId, [
+        { metricId: 'rush_carries', accessor: (r) => r.carries },
+        { metricId: 'rush_yards', accessor: (r) => r.rushingYards },
+        { metricId: 'rush_ybcPerAtt', accessor: (r) => r.ybcPerAtt },
+        { metricId: 'rush_yacoPerAtt', accessor: (r) => r.yacoPerAtt },
+        { metricId: 'rush_ryoe', accessor: (r) => r.ryoe },
+        { metricId: 'rush_ryoePerAtt', accessor: (r) => r.ryoePerAtt },
+        { metricId: 'rush_mtfPerAtt', accessor: (r) => r.missedTacklesForcedPerAtt },
+        { metricId: 'rush_explosive', accessor: (r) => r.explosiveRunRatePct },
+        { metricId: 'rush_stuffRate', accessor: (r) => r.stuffRatePct },
+        { metricId: 'rush_loadedBox', accessor: (r) => r.loadedBoxRatePct },
+        { metricId: 'rush_epaPerRush', accessor: (r) => r.epaPerRush },
+      ]),
+      ol: toIdMap(payload.oline, (o) => o.team, [
+        { metricId: 'ol_ybc', accessor: (o) => o.avgYardsBeforeContact },
+        { metricId: 'ol_aly', accessor: (o) => o.adjustedLineYards },
+        { metricId: 'ol_rbwr', accessor: (o) => o.runBlockWinRatePct },
+        { metricId: 'ol_pbwr', accessor: (o) => o.passBlockWinRatePct },
+        { metricId: 'ol_pressureAllowed', accessor: (o) => o.pressureRateAllowedPct },
+        { metricId: 'ol_quickPressure', accessor: (o) => o.quickPressureAllowedPct },
+        { metricId: 'ol_timeToPressure', accessor: (o) => o.avgTimeToPressureSec },
+        { metricId: 'ol_stuffedRate', accessor: (o) => o.stuffedRunRatePct },
+        { metricId: 'ol_grade', accessor: (o) => o.overallOlGrade },
+      ]),
+      qb: toIdMap(payload.qb, (q) => q.playerId, [
+        { metricId: 'qb_compPct', accessor: (q) => q.completionPct },
+        { metricId: 'qb_cpoe', accessor: (q) => q.cpoe },
+        { metricId: 'qb_onTarget', accessor: (q) => q.onTargetPct },
+        { metricId: 'qb_wrCpoe', accessor: (q) => q.byTargetGroup.WR.cpoe },
+        { metricId: 'qb_teCpoe', accessor: (q) => q.byTargetGroup.TE.cpoe },
+        { metricId: 'qb_rbCpoe', accessor: (q) => q.byTargetGroup.RB.cpoe },
+        { metricId: 'qb_cleanPocket', accessor: (q) => q.cleanPocketCompPct },
+        { metricId: 'qb_underPressure', accessor: (q) => q.underPressureCompPct },
+        { metricId: 'qb_deepBall', accessor: (q) => q.deepBallCompPct },
+        { metricId: 'qb_epaPerDb', accessor: (q) => q.epaPerDropback },
+      ]),
+    };
+  }, [payload]);
+
   const allTeams = useMemo(() => {
     if (!payload) return ['ALL'];
     const set = new Set<string>();
@@ -332,11 +472,13 @@ export default function FootballAnalyticsHubPage() {
     tooltipKey,
     onClick,
     active,
+    rankMetricId,
   }: {
     label: string;
     tooltipKey?: string;
     onClick: () => void;
     active: boolean;
+    rankMetricId?: string;
   }) => (
     <th className="pb-3 px-2.5 text-right whitespace-nowrap">
       <div className="inline-flex items-center justify-end gap-1">
@@ -351,6 +493,13 @@ export default function FootballAnalyticsHubPage() {
           <ArrowUpDown size={10} />
         </button>
         {tooltipKey && <QuantTooltip termKey={tooltipKey} />}
+        {rankMetricId && (
+          <ColumnRankToggle
+            metricId={rankMetricId}
+            mode={rankings.getMetricMode(rankMetricId)}
+            onCycle={rankings.cycleMetricMode}
+          />
+        )}
       </div>
     </th>
   );
@@ -539,6 +688,13 @@ export default function FootballAnalyticsHubPage() {
             syncing={syncingLive}
             onSyncNow={fetchLiveComparison}
           />
+
+          <RankingsControlBar
+            rankings={rankings}
+            displayedMetricIds={displayedMetricIds}
+            primaryCategories={[activeTab]}
+            contextLabel={TAB_CONFIG.find((t) => t.id === activeTab)?.label || 'Football Telemetry'}
+          />
         </section>
 
         {loading || !payload ? (
@@ -617,29 +773,29 @@ export default function FootballAnalyticsHubPage() {
                     <thead>
                       <tr className="border-b border-slate-800">
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Player</th>
-                        <SortHeader label="Tgt" onClick={() => handleToggleSort(recSort, setRecSort, 'targets')} active={recSort.key === 'targets'} />
-                        <SortHeader label="Rec" onClick={() => handleToggleSort(recSort, setRecSort, 'receptions')} active={recSort.key === 'receptions'} />
-                        <SortHeader label="Yds" onClick={() => handleToggleSort(recSort, setRecSort, 'receivingYards')} active={recSort.key === 'receivingYards'} />
+                        <SortHeader label="Tgt" rankMetricId="rec_targets" onClick={() => handleToggleSort(recSort, setRecSort, 'targets')} active={recSort.key === 'targets'} />
+                        <SortHeader label="Rec" rankMetricId="rec_receptions" onClick={() => handleToggleSort(recSort, setRecSort, 'receptions')} active={recSort.key === 'receptions'} />
+                        <SortHeader label="Yds" rankMetricId="rec_yards" onClick={() => handleToggleSort(recSort, setRecSort, 'receivingYards')} active={recSort.key === 'receivingYards'} />
                         {showStatCol('actual_season') && (
                           <>
-                            <SortHeader label="YAC" onClick={() => handleToggleSort(recSort, setRecSort, 'yac')} active={recSort.key === 'yac'} />
-                            <SortHeader label="YAC/Rec" onClick={() => handleToggleSort(recSort, setRecSort, 'yacPerReception')} active={recSort.key === 'yacPerReception'} />
+                            <SortHeader label="YAC" rankMetricId="rec_yac" onClick={() => handleToggleSort(recSort, setRecSort, 'yac')} active={recSort.key === 'yac'} />
+                            <SortHeader label="YAC/Rec" rankMetricId="rec_yacPerRec" onClick={() => handleToggleSort(recSort, setRecSort, 'yacPerReception')} active={recSort.key === 'yacPerReception'} />
                           </>
                         )}
                         {showStatCol('model_expected') && (
                           <SortHeader label="xYAC" onClick={() => handleToggleSort(recSort, setRecSort, 'expectedYac')} active={recSort.key === 'expectedYac'} />
                         )}
                         {showStatCol('delta_over_expected') && (
-                          <SortHeader label="YACOE" tooltipKey="yac_oe" onClick={() => handleToggleSort(recSort, setRecSort, 'yacOverExpected')} active={recSort.key === 'yacOverExpected'} />
+                          <SortHeader label="YACOE" tooltipKey="yac_oe" rankMetricId="rec_yacoe" onClick={() => handleToggleSort(recSort, setRecSort, 'yacOverExpected')} active={recSort.key === 'yacOverExpected'} />
                         )}
                         {showStatCol('efficiency_rate') && (
                           <>
-                            <SortHeader label="YPRR" tooltipKey="yprr" onClick={() => handleToggleSort(recSort, setRecSort, 'yprr')} active={recSort.key === 'yprr'} />
-                            <SortHeader label="aDOT" tooltipKey="adot" onClick={() => handleToggleSort(recSort, setRecSort, 'adot')} active={recSort.key === 'adot'} />
-                            <SortHeader label="RACR" tooltipKey="racr" onClick={() => handleToggleSort(recSort, setRecSort, 'racr')} active={recSort.key === 'racr'} />
+                            <SortHeader label="YPRR" tooltipKey="yprr" rankMetricId="rec_yprr" onClick={() => handleToggleSort(recSort, setRecSort, 'yprr')} active={recSort.key === 'yprr'} />
+                            <SortHeader label="aDOT" tooltipKey="adot" rankMetricId="rec_adot" onClick={() => handleToggleSort(recSort, setRecSort, 'adot')} active={recSort.key === 'adot'} />
+                            <SortHeader label="RACR" tooltipKey="racr" rankMetricId="rec_racr" onClick={() => handleToggleSort(recSort, setRecSort, 'racr')} active={recSort.key === 'racr'} />
                             <SortHeader label="MTF" onClick={() => handleToggleSort(recSort, setRecSort, 'missedTacklesForced')} active={recSort.key === 'missedTacklesForced'} />
-                            <SortHeader label="Sep" tooltipKey="separation_catch" onClick={() => handleToggleSort(recSort, setRecSort, 'avgSeparationYds')} active={recSort.key === 'avgSeparationYds'} />
-                            <SortHeader label="EPA/Tgt" tooltipKey="epa" onClick={() => handleToggleSort(recSort, setRecSort, 'epaPerTarget')} active={recSort.key === 'epaPerTarget'} />
+                            <SortHeader label="Sep" tooltipKey="separation_catch" rankMetricId="rec_separation" onClick={() => handleToggleSort(recSort, setRecSort, 'avgSeparationYds')} active={recSort.key === 'avgSeparationYds'} />
+                            <SortHeader label="EPA/Tgt" tooltipKey="epa" rankMetricId="rec_epaPerTarget" onClick={() => handleToggleSort(recSort, setRecSort, 'epaPerTarget')} active={recSort.key === 'epaPerTarget'} />
                           </>
                         )}
                         {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
@@ -665,29 +821,62 @@ export default function FootballAnalyticsHubPage() {
                             <div className="font-sans font-bold text-white">{r.name}</div>
                             <div className="text-[10px] text-slate-400">{r.team} · {r.position} · Drop {r.dropRatePct}%</div>
                           </td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.targets}</td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.receptions}</td>
-                          <td className="py-3 px-2.5 text-right text-white font-bold">{r.receivingYards}</td>
+                          <td className="py-3 px-2.5 text-right text-slate-300">
+                            <div>{r.targets}</div>
+                            <RankBadge info={rankByEntity.rec[r.playerId]?.rec_targets} mode={rankings.getMetricMode('rec_targets')} compact />
+                          </td>
+                          <td className="py-3 px-2.5 text-right text-slate-300">
+                            <div>{r.receptions}</div>
+                            <RankBadge info={rankByEntity.rec[r.playerId]?.rec_receptions} mode={rankings.getMetricMode('rec_receptions')} compact />
+                          </td>
+                          <td className="py-3 px-2.5 text-right text-white font-bold">
+                            <div>{r.receivingYards}</div>
+                            <RankBadge info={rankByEntity.rec[r.playerId]?.rec_yards} mode={rankings.getMetricMode('rec_yards')} compact />
+                          </td>
                           {showStatCol('actual_season') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{r.yac}</td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{r.yacPerReception.toFixed(1)}</td>
+                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">
+                                <div>{r.yac}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_yac} mode={rankings.getMetricMode('rec_yac')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{r.yacPerReception.toFixed(1)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_yacPerRec} mode={rankings.getMetricMode('rec_yacPerRec')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('model_expected') && (
                             <td className="py-3 px-2.5 text-right text-slate-400">{r.expectedYac}</td>
                           )}
                           {showStatCol('delta_over_expected') && (
-                            <td className="py-3 px-2.5 text-right font-bold text-emerald-400">+{r.yacOverExpected}</td>
+                            <td className="py-3 px-2.5 text-right font-bold text-emerald-400">
+                              <div>+{r.yacOverExpected}</div>
+                              <RankBadge info={rankByEntity.rec[r.playerId]?.rec_yacoe} mode={rankings.getMetricMode('rec_yacoe')} compact />
+                            </td>
                           )}
                           {showStatCol('efficiency_rate') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-amber-300 font-bold">{r.yprr.toFixed(2)}</td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{r.adot.toFixed(1)}</td>
-                              <td className="py-3 px-2.5 text-right text-purple-300">{r.racr.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-amber-300 font-bold">
+                                <div>{r.yprr.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_yprr} mode={rankings.getMetricMode('rec_yprr')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{r.adot.toFixed(1)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_adot} mode={rankings.getMetricMode('rec_adot')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-purple-300">
+                                <div>{r.racr.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_racr} mode={rankings.getMetricMode('rec_racr')} compact />
+                              </td>
                               <td className="py-3 px-2.5 text-right text-slate-300">{r.missedTacklesForced}</td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{r.avgSeparationYds.toFixed(2)}</td>
-                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerTarget.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{r.avgSeparationYds.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_separation} mode={rankings.getMetricMode('rec_separation')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">
+                                <div>+{r.epaPerTarget.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rec[r.playerId]?.rec_epaPerTarget} mode={rankings.getMetricMode('rec_epaPerTarget')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('live_week14_actual') && (
@@ -790,28 +979,28 @@ export default function FootballAnalyticsHubPage() {
                     <thead>
                       <tr className="border-b border-slate-800">
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Runner</th>
-                        <SortHeader label="Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'carries')} active={rushSort.key === 'carries'} />
-                        <SortHeader label="Yds" onClick={() => handleToggleSort(rushSort, setRushSort, 'rushingYards')} active={rushSort.key === 'rushingYards'} />
+                        <SortHeader label="Att" rankMetricId="rush_carries" onClick={() => handleToggleSort(rushSort, setRushSort, 'carries')} active={rushSort.key === 'carries'} />
+                        <SortHeader label="Yds" rankMetricId="rush_yards" onClick={() => handleToggleSort(rushSort, setRushSort, 'rushingYards')} active={rushSort.key === 'rushingYards'} />
                         {showStatCol('actual_season') && (
                           <>
-                            <SortHeader label="YBC/Att" tooltipKey="ybc_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ybcPerAtt')} active={rushSort.key === 'ybcPerAtt'} />
-                            <SortHeader label="YACo/Att" tooltipKey="yaco_att" onClick={() => handleToggleSort(rushSort, setRushSort, 'yacoPerAtt')} active={rushSort.key === 'yacoPerAtt'} />
+                            <SortHeader label="YBC/Att" tooltipKey="ybc_att" rankMetricId="rush_ybcPerAtt" onClick={() => handleToggleSort(rushSort, setRushSort, 'ybcPerAtt')} active={rushSort.key === 'ybcPerAtt'} />
+                            <SortHeader label="YACo/Att" tooltipKey="yaco_att" rankMetricId="rush_yacoPerAtt" onClick={() => handleToggleSort(rushSort, setRushSort, 'yacoPerAtt')} active={rushSort.key === 'yacoPerAtt'} />
                             <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase">OL / RB Split</th>
                           </>
                         )}
                         {showStatCol('delta_over_expected') && (
                           <>
-                            <SortHeader label="RYOE" tooltipKey="ryoe" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoe')} active={rushSort.key === 'ryoe'} />
-                            <SortHeader label="RYOE/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoePerAtt')} active={rushSort.key === 'ryoePerAtt'} />
+                            <SortHeader label="RYOE" tooltipKey="ryoe" rankMetricId="rush_ryoe" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoe')} active={rushSort.key === 'ryoe'} />
+                            <SortHeader label="RYOE/Att" rankMetricId="rush_ryoePerAtt" onClick={() => handleToggleSort(rushSort, setRushSort, 'ryoePerAtt')} active={rushSort.key === 'ryoePerAtt'} />
                           </>
                         )}
                         {showStatCol('efficiency_rate') && (
                           <>
-                            <SortHeader label="MTF/Att" onClick={() => handleToggleSort(rushSort, setRushSort, 'missedTacklesForcedPerAtt')} active={rushSort.key === 'missedTacklesForcedPerAtt'} />
-                            <SortHeader label="Expl%" onClick={() => handleToggleSort(rushSort, setRushSort, 'explosiveRunRatePct')} active={rushSort.key === 'explosiveRunRatePct'} />
-                            <SortHeader label="Stuff%" onClick={() => handleToggleSort(rushSort, setRushSort, 'stuffRatePct')} active={rushSort.key === 'stuffRatePct'} />
-                            <SortHeader label="8+Box%" onClick={() => handleToggleSort(rushSort, setRushSort, 'loadedBoxRatePct')} active={rushSort.key === 'loadedBoxRatePct'} />
-                            <SortHeader label="EPA/Rush" tooltipKey="epa" onClick={() => handleToggleSort(rushSort, setRushSort, 'epaPerRush')} active={rushSort.key === 'epaPerRush'} />
+                            <SortHeader label="MTF/Att" rankMetricId="rush_mtfPerAtt" onClick={() => handleToggleSort(rushSort, setRushSort, 'missedTacklesForcedPerAtt')} active={rushSort.key === 'missedTacklesForcedPerAtt'} />
+                            <SortHeader label="Expl%" rankMetricId="rush_explosive" onClick={() => handleToggleSort(rushSort, setRushSort, 'explosiveRunRatePct')} active={rushSort.key === 'explosiveRunRatePct'} />
+                            <SortHeader label="Stuff%" rankMetricId="rush_stuffRate" onClick={() => handleToggleSort(rushSort, setRushSort, 'stuffRatePct')} active={rushSort.key === 'stuffRatePct'} />
+                            <SortHeader label="8+Box%" rankMetricId="rush_loadedBox" onClick={() => handleToggleSort(rushSort, setRushSort, 'loadedBoxRatePct')} active={rushSort.key === 'loadedBoxRatePct'} />
+                            <SortHeader label="EPA/Rush" tooltipKey="epa" rankMetricId="rush_epaPerRush" onClick={() => handleToggleSort(rushSort, setRushSort, 'epaPerRush')} active={rushSort.key === 'epaPerRush'} />
                           </>
                         )}
                         {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
@@ -837,12 +1026,24 @@ export default function FootballAnalyticsHubPage() {
                             <div className="font-sans font-bold text-white">{r.name}</div>
                             <div className="text-[10px] text-slate-400">{r.team} · Elusive {r.elusiveRating} · {r.brokenTackles} MTF</div>
                           </td>
-                          <td className="py-3 px-2.5 text-right text-slate-300">{r.carries}</td>
-                          <td className="py-3 px-2.5 text-right text-white font-bold">{r.rushingYards}</td>
+                          <td className="py-3 px-2.5 text-right text-slate-300">
+                            <div>{r.carries}</div>
+                            <RankBadge info={rankByEntity.rush[r.playerId]?.rush_carries} mode={rankings.getMetricMode('rush_carries')} compact />
+                          </td>
+                          <td className="py-3 px-2.5 text-right text-white font-bold">
+                            <div>{r.rushingYards}</div>
+                            <RankBadge info={rankByEntity.rush[r.playerId]?.rush_yards} mode={rankings.getMetricMode('rush_yards')} compact />
+                          </td>
                           {showStatCol('actual_season') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-sky-400 font-bold">{r.ybcPerAtt.toFixed(2)}</td>
-                              <td className="py-3 px-2.5 text-right text-amber-400 font-bold">{r.yacoPerAtt.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-sky-400 font-bold">
+                                <div>{r.ybcPerAtt.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_ybcPerAtt} mode={rankings.getMetricMode('rush_ybcPerAtt')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-amber-400 font-bold">
+                                <div>{r.yacoPerAtt.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_yacoPerAtt} mode={rankings.getMetricMode('rush_yacoPerAtt')} compact />
+                              </td>
                               <td className="py-3 px-2.5 min-w-[120px]">
                                 <div className="flex h-2 w-full rounded-full overflow-hidden bg-slate-800">
                                   <div className="bg-sky-500" style={{ width: `${r.olCreationSharePct}%` }} />
@@ -857,17 +1058,38 @@ export default function FootballAnalyticsHubPage() {
                           )}
                           {showStatCol('delta_over_expected') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{r.ryoe}</td>
-                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.ryoePerAtt.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">
+                                <div>+{r.ryoe}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_ryoe} mode={rankings.getMetricMode('rush_ryoe')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">
+                                <div>+{r.ryoePerAtt.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_ryoePerAtt} mode={rankings.getMetricMode('rush_ryoePerAtt')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('efficiency_rate') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-slate-200">{r.missedTacklesForcedPerAtt.toFixed(2)}</td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{r.explosiveRunRatePct}%</td>
-                              <td className="py-3 px-2.5 text-right text-rose-300">{r.stuffRatePct}%</td>
-                              <td className="py-3 px-2.5 text-right text-slate-400">{r.loadedBoxRatePct}%</td>
-                              <td className="py-3 px-2.5 text-right text-emerald-300">+{r.epaPerRush.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                <div>{r.missedTacklesForcedPerAtt.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_mtfPerAtt} mode={rankings.getMetricMode('rush_mtfPerAtt')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{r.explosiveRunRatePct}%</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_explosive} mode={rankings.getMetricMode('rush_explosive')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">
+                                <div>{r.stuffRatePct}%</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_stuffRate} mode={rankings.getMetricMode('rush_stuffRate')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-400">
+                                <div>{r.loadedBoxRatePct}%</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_loadedBox} mode={rankings.getMetricMode('rush_loadedBox')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">
+                                <div>+{r.epaPerRush.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.rush[r.playerId]?.rush_epaPerRush} mode={rankings.getMetricMode('rush_epaPerRush')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('live_week14_actual') && (
@@ -973,22 +1195,22 @@ export default function FootballAnalyticsHubPage() {
                         <th className="pb-3 px-2 text-left text-[10px] text-slate-400 uppercase">Team &amp; Five</th>
                         {showStatCol('actual_season') && (
                           <>
-                            <SortHeader label="Avg YBC" tooltipKey="ybc_att" onClick={() => handleToggleSort(olSort, setOlSort, 'avgYardsBeforeContact')} active={olSort.key === 'avgYardsBeforeContact'} />
-                            <SortHeader label="ALY" tooltipKey="aly" onClick={() => handleToggleSort(olSort, setOlSort, 'adjustedLineYards')} active={olSort.key === 'adjustedLineYards'} />
+                            <SortHeader label="Avg YBC" tooltipKey="ybc_att" rankMetricId="ol_ybc" onClick={() => handleToggleSort(olSort, setOlSort, 'avgYardsBeforeContact')} active={olSort.key === 'avgYardsBeforeContact'} />
+                            <SortHeader label="ALY" tooltipKey="aly" rankMetricId="ol_aly" onClick={() => handleToggleSort(olSort, setOlSort, 'adjustedLineYards')} active={olSort.key === 'adjustedLineYards'} />
                           </>
                         )}
                         {showStatCol('efficiency_rate') && (
                           <>
-                            <SortHeader label="RBWR%" tooltipKey="rbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'runBlockWinRatePct')} active={olSort.key === 'runBlockWinRatePct'} />
-                            <SortHeader label="PBWR%" tooltipKey="pbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'passBlockWinRatePct')} active={olSort.key === 'passBlockWinRatePct'} />
-                            <SortHeader label="Press%" onClick={() => handleToggleSort(olSort, setOlSort, 'pressureRateAllowedPct')} active={olSort.key === 'pressureRateAllowedPct'} />
-                            <SortHeader label="<2.5s%" onClick={() => handleToggleSort(olSort, setOlSort, 'quickPressureAllowedPct')} active={olSort.key === 'quickPressureAllowedPct'} />
-                            <SortHeader label="TTP(s)" onClick={() => handleToggleSort(olSort, setOlSort, 'avgTimeToPressureSec')} active={olSort.key === 'avgTimeToPressureSec'} />
-                            <SortHeader label="Stuff%" onClick={() => handleToggleSort(olSort, setOlSort, 'stuffedRunRatePct')} active={olSort.key === 'stuffedRunRatePct'} />
+                            <SortHeader label="RBWR%" tooltipKey="rbwr" rankMetricId="ol_rbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'runBlockWinRatePct')} active={olSort.key === 'runBlockWinRatePct'} />
+                            <SortHeader label="PBWR%" tooltipKey="pbwr" rankMetricId="ol_pbwr" onClick={() => handleToggleSort(olSort, setOlSort, 'passBlockWinRatePct')} active={olSort.key === 'passBlockWinRatePct'} />
+                            <SortHeader label="Press%" rankMetricId="ol_pressureAllowed" onClick={() => handleToggleSort(olSort, setOlSort, 'pressureRateAllowedPct')} active={olSort.key === 'pressureRateAllowedPct'} />
+                            <SortHeader label="<2.5s%" rankMetricId="ol_quickPressure" onClick={() => handleToggleSort(olSort, setOlSort, 'quickPressureAllowedPct')} active={olSort.key === 'quickPressureAllowedPct'} />
+                            <SortHeader label="TTP(s)" rankMetricId="ol_timeToPressure" onClick={() => handleToggleSort(olSort, setOlSort, 'avgTimeToPressureSec')} active={olSort.key === 'avgTimeToPressureSec'} />
+                            <SortHeader label="Stuff%" rankMetricId="ol_stuffedRate" onClick={() => handleToggleSort(olSort, setOlSort, 'stuffedRunRatePct')} active={olSort.key === 'stuffedRunRatePct'} />
                             <SortHeader label="2ndLvl" onClick={() => handleToggleSort(olSort, setOlSort, 'secondLevelYardsPerAtt')} active={olSort.key === 'secondLevelYardsPerAtt'} />
                           </>
                         )}
-                        <SortHeader label="OL Grade" onClick={() => handleToggleSort(olSort, setOlSort, 'overallOlGrade')} active={olSort.key === 'overallOlGrade'} />
+                        <SortHeader label="OL Grade" rankMetricId="ol_grade" onClick={() => handleToggleSort(olSort, setOlSort, 'overallOlGrade')} active={olSort.key === 'overallOlGrade'} />
                         {showStatCol('live_week14_pace') && <th className="pb-3 px-2.5 text-right text-[10px] text-purple-300 uppercase whitespace-nowrap">Wk 14 Team Pace</th>}
                         {showStatCol('live_clock_status') && <th className="pb-3 px-2.5 text-center text-[10px] text-slate-400 uppercase whitespace-nowrap">Wk 14 Game</th>}
                         {showStatCol('trend_sparkline') && <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">12-Wk YBC</th>}
@@ -1025,22 +1247,49 @@ export default function FootballAnalyticsHubPage() {
                           </td>
                           {showStatCol('actual_season') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">{o.avgYardsBeforeContact.toFixed(2)}</td>
-                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">{o.adjustedLineYards.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">
+                                <div>{o.avgYardsBeforeContact.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_ybc} mode={rankings.getMetricMode('ol_ybc')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-cyan-300 font-bold">
+                                <div>{o.adjustedLineYards.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_aly} mode={rankings.getMetricMode('ol_aly')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('efficiency_rate') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-slate-200">{o.runBlockWinRatePct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-slate-200">{o.passBlockWinRatePct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-amber-300">{o.pressureRateAllowedPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-rose-300">{o.quickPressureAllowedPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{o.avgTimeToPressureSec.toFixed(2)}s</td>
-                              <td className="py-3 px-2.5 text-right text-rose-300">{o.stuffedRunRatePct.toFixed(1)}%</td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                <div>{o.runBlockWinRatePct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_rbwr} mode={rankings.getMetricMode('ol_rbwr')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                <div>{o.passBlockWinRatePct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_pbwr} mode={rankings.getMetricMode('ol_pbwr')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-amber-300">
+                                <div>{o.pressureRateAllowedPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_pressureAllowed} mode={rankings.getMetricMode('ol_pressureAllowed')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">
+                                <div>{o.quickPressureAllowedPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_quickPressure} mode={rankings.getMetricMode('ol_quickPressure')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{o.avgTimeToPressureSec.toFixed(2)}s</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_timeToPressure} mode={rankings.getMetricMode('ol_timeToPressure')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-rose-300">
+                                <div>{o.stuffedRunRatePct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.ol[o.team]?.ol_stuffedRate} mode={rankings.getMetricMode('ol_stuffedRate')} compact />
+                              </td>
                               <td className="py-3 px-2.5 text-right text-slate-300">{o.secondLevelYardsPerAtt.toFixed(2)}</td>
                             </>
                           )}
-                          <td className="py-3 px-2.5 text-right font-bold text-white">{o.overallOlGrade.toFixed(1)}</td>
+                          <td className="py-3 px-2.5 text-right font-bold text-white">
+                            <div>{o.overallOlGrade.toFixed(1)}</div>
+                            <RankBadge info={rankByEntity.ol[o.team]?.ol_grade} mode={rankings.getMetricMode('ol_grade')} compact />
+                          </td>
                           {showStatCol('live_week14_pace') && (
                             <td className="py-3 px-2.5 text-right text-purple-300 whitespace-nowrap">
                               {teamGame ? `${teamLiveScore} live · ${teamPaceScore} pace` : 'BYE'}
@@ -1236,21 +1485,36 @@ export default function FootballAnalyticsHubPage() {
                           <SortHeader label="xComp%" onClick={() => handleToggleSort(qbSort, setQbSort, 'expectedCompletionPct')} active={qbSort.key === 'expectedCompletionPct'} />
                         )}
                         {showStatCol('actual_season') && (
-                          <SortHeader label="Comp%" onClick={() => handleToggleSort(qbSort, setQbSort, 'completionPct')} active={qbSort.key === 'completionPct'} />
+                          <SortHeader label="Comp%" rankMetricId="qb_compPct" onClick={() => handleToggleSort(qbSort, setQbSort, 'completionPct')} active={qbSort.key === 'completionPct'} />
                         )}
                         {showStatCol('delta_over_expected') && (
-                          <SortHeader label="CPOE" tooltipKey="cpoe" onClick={() => handleToggleSort(qbSort, setQbSort, 'cpoe')} active={qbSort.key === 'cpoe'} />
+                          <SortHeader label="CPOE" tooltipKey="cpoe" rankMetricId="qb_cpoe" onClick={() => handleToggleSort(qbSort, setQbSort, 'cpoe')} active={qbSort.key === 'cpoe'} />
                         )}
                         {showStatCol('efficiency_rate') && (
                           <>
-                            <SortHeader label="On-Tgt%" tooltipKey="on_target_pct" onClick={() => handleToggleSort(qbSort, setQbSort, 'onTargetPct')} active={qbSort.key === 'onTargetPct'} />
-                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">WR Comp / CPOE</th>
-                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">TE Comp / CPOE</th>
-                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase">RB Comp / CPOE</th>
-                            <SortHeader label="Clean%" onClick={() => handleToggleSort(qbSort, setQbSort, 'cleanPocketCompPct')} active={qbSort.key === 'cleanPocketCompPct'} />
-                            <SortHeader label="Press%" onClick={() => handleToggleSort(qbSort, setQbSort, 'underPressureCompPct')} active={qbSort.key === 'underPressureCompPct'} />
-                            <SortHeader label="Deep%" onClick={() => handleToggleSort(qbSort, setQbSort, 'deepBallCompPct')} active={qbSort.key === 'deepBallCompPct'} />
-                            <SortHeader label="EPA/DB" tooltipKey="epa" onClick={() => handleToggleSort(qbSort, setQbSort, 'epaPerDropback')} active={qbSort.key === 'epaPerDropback'} />
+                            <SortHeader label="On-Tgt%" tooltipKey="on_target_pct" rankMetricId="qb_onTarget" onClick={() => handleToggleSort(qbSort, setQbSort, 'onTargetPct')} active={qbSort.key === 'onTargetPct'} />
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">
+                              <span className="inline-flex items-center justify-end gap-0.5">
+                                WR Comp / CPOE
+                                <ColumnRankToggle metricId="qb_wrCpoe" mode={rankings.getMetricMode('qb_wrCpoe')} onCycle={rankings.cycleMetricMode} />
+                              </span>
+                            </th>
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">
+                              <span className="inline-flex items-center justify-end gap-0.5">
+                                TE Comp / CPOE
+                                <ColumnRankToggle metricId="qb_teCpoe" mode={rankings.getMetricMode('qb_teCpoe')} onCycle={rankings.cycleMetricMode} />
+                              </span>
+                            </th>
+                            <th className="pb-3 px-2.5 text-right text-[10px] text-slate-400 uppercase whitespace-nowrap">
+                              <span className="inline-flex items-center justify-end gap-0.5">
+                                RB Comp / CPOE
+                                <ColumnRankToggle metricId="qb_rbCpoe" mode={rankings.getMetricMode('qb_rbCpoe')} onCycle={rankings.cycleMetricMode} />
+                              </span>
+                            </th>
+                            <SortHeader label="Clean%" rankMetricId="qb_cleanPocket" onClick={() => handleToggleSort(qbSort, setQbSort, 'cleanPocketCompPct')} active={qbSort.key === 'cleanPocketCompPct'} />
+                            <SortHeader label="Press%" rankMetricId="qb_underPressure" onClick={() => handleToggleSort(qbSort, setQbSort, 'underPressureCompPct')} active={qbSort.key === 'underPressureCompPct'} />
+                            <SortHeader label="Deep%" rankMetricId="qb_deepBall" onClick={() => handleToggleSort(qbSort, setQbSort, 'deepBallCompPct')} active={qbSort.key === 'deepBallCompPct'} />
+                            <SortHeader label="EPA/DB" tooltipKey="epa" rankMetricId="qb_epaPerDb" onClick={() => handleToggleSort(qbSort, setQbSort, 'epaPerDropback')} active={qbSort.key === 'epaPerDropback'} />
                           </>
                         )}
                         {showStatCol('live_week14_actual') && <th className="pb-3 px-2.5 text-right text-[10px] text-emerald-300 uppercase whitespace-nowrap">Live Wk 14</th>}
@@ -1285,30 +1549,60 @@ export default function FootballAnalyticsHubPage() {
                             <td className="py-3 px-2.5 text-right text-slate-400">{q.expectedCompletionPct.toFixed(1)}%</td>
                           )}
                           {showStatCol('actual_season') && (
-                            <td className="py-3 px-2.5 text-right text-white font-bold">{q.completionPct.toFixed(1)}%</td>
+                            <td className="py-3 px-2.5 text-right text-white font-bold">
+                              <div>{q.completionPct.toFixed(1)}%</div>
+                              <RankBadge info={rankByEntity.qb[q.playerId]?.qb_compPct} mode={rankings.getMetricMode('qb_compPct')} compact />
+                            </td>
                           )}
                           {showStatCol('delta_over_expected') && (
-                            <td className={`py-3 px-2.5 text-right font-bold ${DELTA_COLOR(q.cpoe)}`}>{FORMAT_SIGNED(q.cpoe, '%')}</td>
+                            <td className={`py-3 px-2.5 text-right font-bold ${DELTA_COLOR(q.cpoe)}`}>
+                              <div>{FORMAT_SIGNED(q.cpoe, '%')}</div>
+                              <RankBadge info={rankByEntity.qb[q.playerId]?.qb_cpoe} mode={rankings.getMetricMode('qb_cpoe')} compact />
+                            </td>
                           )}
                           {showStatCol('efficiency_rate') && (
                             <>
-                              <td className="py-3 px-2.5 text-right text-emerald-300">{q.onTargetPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-slate-200">
-                                {q.byTargetGroup.WR.completionPct.toFixed(1)}%{' '}
-                                <span className={DELTA_COLOR(q.byTargetGroup.WR.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.WR.cpoe)})</span>
+                              <td className="py-3 px-2.5 text-right text-emerald-300">
+                                <div>{q.onTargetPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_onTarget} mode={rankings.getMetricMode('qb_onTarget')} compact />
                               </td>
                               <td className="py-3 px-2.5 text-right text-slate-200">
-                                {q.byTargetGroup.TE.completionPct.toFixed(1)}%{' '}
-                                <span className={DELTA_COLOR(q.byTargetGroup.TE.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.TE.cpoe)})</span>
+                                <div>
+                                  {q.byTargetGroup.WR.completionPct.toFixed(1)}%{' '}
+                                  <span className={DELTA_COLOR(q.byTargetGroup.WR.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.WR.cpoe)})</span>
+                                </div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_wrCpoe} mode={rankings.getMetricMode('qb_wrCpoe')} compact />
                               </td>
                               <td className="py-3 px-2.5 text-right text-slate-200">
-                                {q.byTargetGroup.RB.completionPct.toFixed(1)}%{' '}
-                                <span className={DELTA_COLOR(q.byTargetGroup.RB.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.RB.cpoe)})</span>
+                                <div>
+                                  {q.byTargetGroup.TE.completionPct.toFixed(1)}%{' '}
+                                  <span className={DELTA_COLOR(q.byTargetGroup.TE.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.TE.cpoe)})</span>
+                                </div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_teCpoe} mode={rankings.getMetricMode('qb_teCpoe')} compact />
                               </td>
-                              <td className="py-3 px-2.5 text-right text-slate-300">{q.cleanPocketCompPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-amber-300">{q.underPressureCompPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-cyan-300">{q.deepBallCompPct.toFixed(1)}%</td>
-                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">+{q.epaPerDropback.toFixed(2)}</td>
+                              <td className="py-3 px-2.5 text-right text-slate-200">
+                                <div>
+                                  {q.byTargetGroup.RB.completionPct.toFixed(1)}%{' '}
+                                  <span className={DELTA_COLOR(q.byTargetGroup.RB.cpoe)}>({FORMAT_SIGNED(q.byTargetGroup.RB.cpoe)})</span>
+                                </div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_rbCpoe} mode={rankings.getMetricMode('qb_rbCpoe')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-slate-300">
+                                <div>{q.cleanPocketCompPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_cleanPocket} mode={rankings.getMetricMode('qb_cleanPocket')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-amber-300">
+                                <div>{q.underPressureCompPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_underPressure} mode={rankings.getMetricMode('qb_underPressure')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-cyan-300">
+                                <div>{q.deepBallCompPct.toFixed(1)}%</div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_deepBall} mode={rankings.getMetricMode('qb_deepBall')} compact />
+                              </td>
+                              <td className="py-3 px-2.5 text-right text-emerald-400 font-bold">
+                                <div>+{q.epaPerDropback.toFixed(2)}</div>
+                                <RankBadge info={rankByEntity.qb[q.playerId]?.qb_epaPerDb} mode={rankings.getMetricMode('qb_epaPerDb')} compact />
+                              </td>
                             </>
                           )}
                           {showStatCol('live_week14_actual') && (

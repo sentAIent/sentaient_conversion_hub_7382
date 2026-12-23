@@ -136,6 +136,48 @@ export default async function AdminDashboard() {
             </Link>
           </div>
         </div>
+
+        {/* Complete Sub-Console Matrix */}
+        <div className="mt-8 bg-white/[0.02] border border-white/[0.06] rounded-2xl p-6">
+          <h2 className="text-lg font-bold mb-4">All Supreme Admin Sub-Consoles &amp; Ops Tools</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+            <Link
+              href="/admin/reconciliation"
+              className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 transition-colors"
+            >
+              <div className="font-bold text-white">Tuesday Reconciliation Audit</div>
+              <div className="text-xs text-gray-400 mt-1">Post-game MAE, RMSE, Brier score &amp; PSI drift audit</div>
+            </Link>
+            <Link
+              href="/admin/gameday-simulator"
+              className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 transition-colors"
+            >
+              <div className="font-bold text-white">Game Day Live Simulator</div>
+              <div className="text-xs text-gray-400 mt-1">Admin event dispatcher &amp; live QA control deck</div>
+            </Link>
+            <Link
+              href="/admin/methodologies"
+              className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 transition-colors"
+            >
+              <div className="font-bold text-white">Admin Methodologies Console</div>
+              <div className="text-xs text-gray-400 mt-1">Model weightings &amp; mathematical governance specs</div>
+            </Link>
+            <Link
+              href="/admin/store-assets"
+              className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 transition-colors"
+            >
+              <div className="font-bold text-white">Store Assets Generator</div>
+              <div className="text-xs text-gray-400 mt-1">App Store &amp; Google Play submission asset cards</div>
+            </Link>
+            <Link
+              href="/explore"
+              className="p-4 rounded-xl bg-slate-900/70 border border-cyan-500/30 hover:border-cyan-400 transition-colors"
+            >
+              <div className="font-bold text-cyan-300">All Views Directory →</div>
+              <div className="text-xs text-gray-400 mt-1">Unified client + admin view launcher</div>
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   )

@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1536' next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs tests/football-analytics.test.mjs tests/quant-ledger-governance.test.mjs tests/pregame-quintuple-check.test.mjs tests/blind-walkforward.test.mjs tests/maya-quant-concierge.test.mjs tests/admin-analysis-ledger.test.mjs tests/discrepancy-resolution.test.mjs tests/live-model-comparison.test.mjs tests/week15-multimodel.test.mjs tests/player-matchup-dossier.test.mjs",
+    "test": "node --test tests/math-invariants.test.mjs tests/syndicate-pickem.test.mjs tests/e2e-user-flows.test.mjs tests/football-analytics.test.mjs tests/quant-ledger-governance.test.mjs tests/pregame-quintuple-check.test.mjs tests/blind-walkforward.test.mjs tests/maya-quant-concierge.test.mjs tests/admin-analysis-ledger.test.mjs tests/discrepancy-resolution.test.mjs tests/live-model-comparison.test.mjs tests/week15-multimodel.test.mjs tests/player-matchup-dossier.test.mjs tests/datapoint-rankings.test.mjs tests/navigation-coverage.test.mjs tests/autonomous-weekly-autopilot.test.mjs tests/weekly-model-diagnostics.test.mjs",
     "optimize:3d": "node scripts/optimize-3d-assets.mjs",
     "policy:radar": "node scripts/policy-radar.mjs",
     "audit:adversarial": "node scripts/adversarial-review.mjs",

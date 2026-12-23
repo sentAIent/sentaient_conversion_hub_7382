@@ -6,12 +6,16 @@ import Button from '../components/ui/Button';
 import Header from '../components/ui/Header';
 import MayaExecutiveAvatar from '../components/MayaExecutiveAvatar';
 import PyramidComplianceAndEnterpriseSuite from '../components/PyramidComplianceAndEnterpriseSuite';
+import PyramidIntelligenceReports from '../components/PyramidIntelligenceReports';
+import PyramidIntegrationsHub from '../components/PyramidIntegrationsHub';
+import PyramidFullMayaLauncher from '../components/PyramidFullMayaLauncher';
 import MobileBridge from '../services/mobileBridge';
 import LocalSyncStore from '../services/localStore';
 import TRANSLATIONS from '../i18n/translations';
 
 export default function PyramidOrderPortal() {
   const navigate = useNavigate();
+  const [workspaceView, setWorkspaceView] = useState('command'); // 'command' | 'reports' | 'integrations' | 'orders' | 'enterprise'
   const [audienceMode, setAudienceMode] = useState('enterprise'); // 'enterprise' | 'consumer'
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeVertical, setActiveVertical] = useState('marketing_agency');
@@ -41,11 +45,11 @@ export default function PyramidOrderPortal() {
   const [customBasePrice, setCustomBasePrice] = useState(95);
 
   const [telemetry, setTelemetry] = useState({
-    treasury_balance: 14890.50,
-    daily_revenue: 2150.00,
-    active_obelisks: 10,
-    solvency_score: 99.8,
-    margin_pct: 99.7
+    treasury_balance: null,
+    daily_revenue: null,
+    active_obelisks: 14,
+    solvency_score: null,
+    margin_pct: null,
   });
 
   // SaaS Waste Calculator state for Enterprise Mode
@@ -54,17 +58,22 @@ export default function PyramidOrderPortal() {
   const [saasError, setSaasError] = useState(null);
   const [isCalculatingWaste, setIsCalculatingWaste] = useState(false);
 
-  // 9 Connected Native SentAient Applications (Mesh Interoperability Layer)
+  // All 14 Connected Native SentAient Portfolio Applications (Mesh Interoperability Layer)
   const connectedApps = [
-    { id: 'legaleagle', name: 'LegalEagle', category: 'Legal & Compliance', icon: 'FileText', color: 'from-blue-600 to-indigo-700', badge: 'legaleagle/', desc: 'Contract redlines, NDA drafting, SOC2/GDPR compliance' },
-    { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Video', icon: 'Megaphone', color: 'from-amber-500 to-orange-600', badge: 'autopilot/', desc: 'SEO clusters, Remotion video, multi-channel syndication' },
-    { id: 'finance_app', name: 'Finance Hub', category: 'Finance & Ledgers', icon: 'DollarSign', color: 'from-emerald-600 to-green-700', badge: 'finance_app/', desc: 'Double-entry general ledgers, expense audits, 13-week cash-flow' },
-    { id: 'lim_quant', name: 'Lim Quant', category: 'Quant Finance', icon: 'TrendingUp', color: 'from-emerald-500 to-teal-700', badge: 'lim_clone/', desc: 'Contango ETF roll yield, tax-loss harvesting, delta-neutral rebalance' },
-    { id: 'maya_avatar', name: 'Maya 3D Avatar', category: 'Sales Concierge', icon: 'UserCheck', color: 'from-cyan-500 to-blue-600', badge: 'maya/icebreaker/', desc: '3D conversational avatar, B2B concierge, lead qualification' },
-    { id: 'agent_studio', name: 'Agent Studio', category: 'Autonomous Coding', icon: 'Code', color: 'from-purple-600 to-indigo-600', badge: 'agent_studio/', desc: 'AST code patches, syntax verification, isolated test harnesses' },
-    { id: 'comprehensive_analytics', name: 'Analytics Hub', category: 'Intelligence', icon: 'BarChart3', color: 'from-blue-500 to-cyan-600', badge: 'analytics/', desc: 'Real-time telemetry, attribution modeling, customer lifetime value' },
-    { id: 'mindwave', name: 'MindWave', category: 'Health & Wellness', icon: 'Activity', color: 'from-teal-500 to-emerald-600', badge: 'mindwave/', desc: 'Binaural neuroacoustics, cymatics frequencies, wellness protocols' },
-    { id: 'sphinx', name: 'Sphinx Core', category: 'Cybersecurity', icon: 'Shield', color: 'from-red-600 to-rose-700', badge: 'sphinx/', desc: 'Zero-day vulnerability auditing, firewall intrusion sentry' }
+    { id: 'legaleagle', name: 'Legal Eagle', category: 'Legal & Compliance', icon: 'FileText', color: 'from-blue-600 to-indigo-700', route: '/legaleagle/', desc: 'Contract redlines, NDA drafting, SOC2/GDPR compliance' },
+    { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Growth', icon: 'Megaphone', color: 'from-amber-500 to-orange-600', route: '/autopilot', desc: 'SEO clusters, Remotion video, multi-channel syndication' },
+    { id: 'finance_app', name: 'Liquid Finance', category: 'Finance & Tax', icon: 'DollarSign', color: 'from-emerald-600 to-green-700', route: '/liquid', desc: 'Plaid banking, GAAP ledgers, AP/AR, 13-wk cash & taxes' },
+    { id: 'lim_quant', name: 'Contango Quant', category: 'Quant Trading', icon: 'TrendingUp', color: 'from-emerald-500 to-teal-700', route: '/contango/', desc: 'VIX roll yield, tax-loss harvesting, statistical arbitrage' },
+    { id: 'maya_concierge', name: 'Maya AI Studio', category: 'Sales & Concierge', icon: 'UserCheck', color: 'from-cyan-500 to-blue-600', route: '/maya/index.html', desc: '3D avatar concierge, lead qualification, Digital Admin' },
+    { id: 'agent_studio', name: 'Matrix Engine', category: 'Autonomous Coding', icon: 'Code', color: 'from-purple-600 to-indigo-600', route: '/matrix', desc: 'AST code patches, architecture specs, automated tests' },
+    { id: 'lightspeed', name: 'LightSpeed', category: 'Edge & Security', icon: 'Shield', color: 'from-cyan-600 to-sky-700', route: '/lightspeed/', desc: 'Zero-trust CSP, SSRF guard, sub-10ms edge SLA' },
+    { id: 'sphinx_security', name: 'Sphinx OS', category: 'Real Estate & Intel', icon: 'Building2', color: 'from-amber-500 to-orange-600', route: '/sphinx/', desc: 'Parcel recon, zoning cap-rate & geospatial defense' },
+    { id: 'fantasy_quant', name: 'FantasyQuant', category: 'Sports Analytics', icon: 'BarChart3', color: 'from-orange-500 to-rose-600', route: '/fantasyquant', desc: 'PPR projections, EV edge, Kelly criterion bankroll sizing' },
+    { id: 'mindwave', name: 'MindWave', category: 'Cognitive Wellness', icon: 'Activity', color: 'from-teal-500 to-emerald-600', route: '/mindwave', desc: 'Binaural neuroacoustics, cymatics & flow protocols' },
+    { id: 'elevate', name: 'Elevate', category: 'Peak Performance', icon: 'Zap', color: 'from-emerald-500 to-teal-600', route: '/landing', desc: 'Endurance periodization, HRV recovery & coaching' },
+    { id: 'icebreaker', name: 'Icebreaker', category: 'Social & Venues', icon: 'Compass', color: 'from-rose-500 to-pink-600', route: '/icebreaker/', desc: 'Live venue discovery, merchant perks & host activations' },
+    { id: 'interstellar', name: 'Interstellar', category: 'Spatial Fleet Game', icon: 'Sparkles', color: 'from-blue-600 to-indigo-700', route: '/interstellar', desc: '3D spatial strategy, orbital logistics & fleet sims' },
+    { id: 'pyramid', name: 'Pyramid Brain', category: 'Business Ops OS', icon: 'Cpu', color: 'from-purple-500 to-cyan-500', route: '/pyramid', desc: '14-app orchestrator, full P&L/traffic/feature analytics' },
   ];
 
   // 10 Built-In Production Verticals
@@ -383,7 +392,7 @@ export default function PyramidOrderPortal() {
     },
     {
       id: 'sales_outreach',
-      nativeApp: 'SentAient Maya 3D & Icebreaker (Outbound B2B)',
+      nativeApp: 'SentAient Maya & Icebreaker (Outbound B2B)',
       name: 'B2B Sales & SDR (#8)',
       category: 'Growth & Sales',
       icon: 'Target',
@@ -435,7 +444,7 @@ export default function PyramidOrderPortal() {
     },
     {
       id: 'customer_retention',
-      nativeApp: 'SentAient Maya 3D & Analytics Hub (Concierge)',
+      nativeApp: 'SentAient Maya & Analytics Hub (Concierge)',
       name: 'Customer Concierge (#9)',
       category: 'Growth & Sales',
       icon: 'Headphones',
@@ -628,26 +637,37 @@ export default function PyramidOrderPortal() {
         // Fallback remains the pre-seeded 10 built-ins
       });
 
-    // Load telemetry (prefer live /api/telemetry, fall back to static /pyramid_telemetry.json)
+    // Load telemetry from live /api/ecosystem/telemetry (or static /pyramid_telemetry.json if present)
     const loadTelemetry = async () => {
       try {
-        let res = await fetch('/api/telemetry');
-        if (!res.ok) {
-          res = await fetch('/pyramid_telemetry.json');
+        let res = await fetch('/api/ecosystem/telemetry', { cache: 'no-store' });
+        if (res.ok) {
+          const eco = await res.json();
+          if (eco?.ok) {
+            setTelemetry({
+              treasury_balance: eco.treasuryBalanceDollars ?? null,
+              daily_revenue: eco.pyramidProfit ?? null,
+              active_obelisks: eco.activeAppsCount ?? 9,
+              solvency_score: eco.solvencyScore ?? null,
+              margin_pct: eco.marginPct ?? null,
+            });
+            return;
+          }
         }
+        res = await fetch('/pyramid_telemetry.json');
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.treasury) {
           setTelemetry({
-            treasury_balance: (data.treasury.balance_cents || 0) / 100.0,
-            daily_revenue: (data.financials && data.financials.gross_revenue_dollars) || 0,
-            active_obelisks: (data.app_mesh && data.app_mesh.available_apps_count) || 9,
-            solvency_score: data.solvency_health_score || 99.8,
-            margin_pct: (data.financials && data.financials.estimated_margin_pct) || 99.7
+            treasury_balance: typeof data.treasury.balance_cents === 'number' ? data.treasury.balance_cents / 100.0 : null,
+            daily_revenue: data.financials?.gross_revenue_dollars ?? null,
+            active_obelisks: data.app_mesh?.available_apps_count || 9,
+            solvency_score: data.solvency_health_score ?? null,
+            margin_pct: data.financials?.estimated_margin_pct ?? null,
           });
         }
       } catch {
-        // Retain defaults if offline
+        // Leave unavailable metrics cleanly blank when offline
       }
     };
     loadTelemetry();
@@ -1014,16 +1034,22 @@ export default function PyramidOrderPortal() {
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Fleet Treasury</span>
               <span className="font-mono font-bold text-amber-400">
-                ${telemetry.treasury_balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {typeof telemetry.treasury_balance === 'number'
+                  ? `$${telemetry.treasury_balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : '—'}
               </span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Fleet Margin</span>
-              <span className="font-mono font-bold text-cyan-400">{telemetry.margin_pct}%</span>
+              <span className="font-mono font-bold text-cyan-400">
+                {typeof telemetry.margin_pct === 'number' ? `${telemetry.margin_pct}%` : '—'}
+              </span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase">Solvency Index</span>
-              <span className="font-mono font-bold text-emerald-400">{telemetry.solvency_score}%</span>
+              <span className="font-mono font-bold text-emerald-400">
+                {typeof telemetry.solvency_score === 'number' ? `${telemetry.solvency_score}%` : '—'}
+              </span>
             </div>
           </div>
         </div>
@@ -1074,24 +1100,79 @@ export default function PyramidOrderPortal() {
           </div>
         </div>
 
-        {/* Maya 3D Executive Avatar Voice & Concierge Station */}
-        <div className="mb-8">
-          <MayaExecutiveAvatar
-            treasuryBalance={telemetry.treasury_balance}
-            solvencyScore={telemetry.solvency_score}
-            marginPct={telemetry.margin_pct}
-            activeAppsCount={connectedApps.length}
-            onActionTrigger={(appId) => {
-              const matched = verticals.find(v => v.id.includes(appId) || (v.nativeApp && v.nativeApp.toLowerCase().includes(appId)));
-              if (matched) {
-                setActiveVertical(matched.id);
-                setSelectedTier(1);
-              }
-            }}
-          />
+        {/* Workspace Navigation Bar (Business Brain OS) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-8">
+          {[
+            ['command', 'Command Brain & 14-App Mesh'],
+            ['reports', 'Full Business & App Reports'],
+            ['integrations', 'External APIs & Ops Hub'],
+            ['orders', 'Autonomous Services Portal'],
+            ['enterprise', 'Governance, DAG & Store Compliance'],
+          ].map(([viewId, label]) => (
+            <button
+              key={viewId}
+              type="button"
+              onClick={() => setWorkspaceView(viewId)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+                workspaceView === viewId
+                  ? 'bg-gradient-to-r from-cyan-500 to-purple-600 text-white border-cyan-400 shadow-lg shadow-cyan-950/40'
+                  : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        {/* SentAient Native App Interoperability Mesh Bar */}
+        {/* Full 3D Maya Embed Launcher */}
+        <PyramidFullMayaLauncher
+          hostContext={{ activeVertical, workspaceView }}
+          onHostCommand={(actionName, params) => {
+            if (actionName === 'run_business_report' || actionName === 'inspect_app') {
+              setWorkspaceView('reports');
+              return { ok: true, switchedTo: 'reports', params };
+            }
+            if (actionName === 'open_tab' && params?.tab) {
+              setWorkspaceView(params.tab);
+              return { ok: true, switchedTo: params.tab };
+            }
+            return { ok: true, actionName };
+          }}
+        />
+
+        {/* Maya 3D Executive Avatar Voice & Concierge Station */}
+        {(workspaceView === 'command' || workspaceView === 'orders') && (
+          <div className="mb-8">
+            <MayaExecutiveAvatar
+              treasuryBalance={telemetry.treasury_balance}
+              solvencyScore={telemetry.solvency_score}
+              marginPct={telemetry.margin_pct}
+              activeAppsCount={connectedApps.length}
+              onNavigateTab={(tab) => setWorkspaceView(tab)}
+              onActionTrigger={(appId) => {
+                const matched = verticals.find(v => v.id.includes(appId) || (v.nativeApp && v.nativeApp.toLowerCase().includes(appId)));
+                if (matched) {
+                  setActiveVertical(matched.id);
+                  setSelectedTier(1);
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {workspaceView === 'reports' && (
+          <div className="mb-10">
+            <PyramidIntelligenceReports onAskMaya={() => setWorkspaceView('command')} />
+          </div>
+        )}
+
+        {workspaceView === 'integrations' && (
+          <div className="mb-10">
+            <PyramidIntegrationsHub />
+          </div>
+        )}
+
+        {/* SentAient Native App Interoperability Mesh Bar (14 Apps) */}
         <div className="p-4 sm:p-5 rounded-2xl border border-cyan-500/40 bg-gradient-to-r from-[#0b1528] via-[#091b29] to-[#0d1224] mb-8 shadow-xl shadow-cyan-950/30">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4 pb-3 border-b border-cyan-500/20">
             <div className="flex items-center gap-3">
@@ -1100,28 +1181,33 @@ export default function PyramidOrderPortal() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-white">SentAient Portfolio App Mesh</h3>
+                  <h3 className="text-sm font-bold text-white">SentAient 14-App Operations Mesh</h3>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-semibold">
-                    ● 9/9 Portfolio Apps Connected
+                    ● {connectedApps.length}/{connectedApps.length} Portfolio Apps Connected
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">
-                  Pyramid acts as the apex operations brain—delegating workloads directly to our specialized apps instead of rebuilding from scratch.
+                  Pyramid serves as the central Business Operations Brain &amp; Executive Assistant—orchestrating workflows and telemetry across every sentAIent app.
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 self-start lg:self-center">
-              <span className="text-[10px] font-mono uppercase text-slate-400 bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700">
-                Mesh Protocol: Local Subprocess & In-Process Router
-              </span>
+              <button
+                type="button"
+                onClick={() => setWorkspaceView('reports')}
+                className="text-[10px] font-mono uppercase text-cyan-300 bg-cyan-950/70 px-2.5 py-1 rounded border border-cyan-500/40 hover:bg-cyan-900/70"
+              >
+                Inspect Traffic &amp; App Reports
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-2">
             {connectedApps.map((app) => (
               <div
                 key={app.id}
-                className="p-2.5 rounded-xl border border-slate-800 bg-[#070c16]/90 hover:border-cyan-500/40 transition-all flex flex-col justify-between group"
+                onClick={() => setWorkspaceView('reports')}
+                className="cursor-pointer p-2.5 rounded-xl border border-slate-800 bg-[#070c16]/90 hover:border-cyan-500/40 transition-all flex flex-col justify-between group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -1285,7 +1371,7 @@ export default function PyramidOrderPortal() {
                 to="/"
                 className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-mono"
               >
-                <span>3D War Room Orbit</span>
+                <span>War Room Orbit</span>
                 <Icon name="ArrowUpRight" size={14} />
               </Link>
             </div>
@@ -1600,8 +1686,16 @@ export default function PyramidOrderPortal() {
 
       {/* Custom Vertical Creation Modal */}
       {showCustomModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#0e1422] border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCustomModal(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0e1422] border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative"
+          >
             <button
               onClick={() => setShowCustomModal(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-white"

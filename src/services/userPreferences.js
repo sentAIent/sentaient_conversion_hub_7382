@@ -1,4 +1,7 @@
+import { getOrCreateAbAssignment, resolveExperimentPageTint } from './abExperiments';
+
 const USER_PREFS_STORAGE_KEY = 'sentaient_user_prefs_v1';
+const USER_PREFS_DEFAULTS_VERSION = 3;
 const PAGE_TINT_SESSION_STORAGE_KEY = 'sentaient_page_tint_session_v2';
 const ACCOUNT_TINT_STORAGE_PREFIX = 'sentaient_account_tint_v2:';
 const PAGE_TINT_SCHEMA_VERSION = 2;
@@ -13,9 +16,9 @@ export const PAGE_TINT_SWATCHES = [
   '#D8B4FE',
   '#00E5FF',
   '#10B981',
-  '#EF9713',
+  '#FF5E1A',
   '#FB7185',
-  '#F59E0B',
+  '#FFD700',
 ];
 
 export const RAINBOW_SWATCH_BG =
@@ -50,7 +53,33 @@ export const DEFAULT_CURSOR_PREFS = Object.freeze({
   explicit: false,
 });
 
+export const HUB_BACKGROUND_MODES = ['vortex', 'nebula', 'prism', 'warp', 'plasma', 'void'];
+export const VALID_HUB_BACKGROUND_MODES = new Set(HUB_BACKGROUND_MODES);
+
+export const HUB_BG_AUTO_MIN_SECONDS = 2;
+export const HUB_BG_AUTO_MAX_SECONDS = 60;
+export const HUB_BG_AUTO_DEFAULT_SECONDS = 8;
+export const HUB_BG_AUTO_PRESETS = [4, 8, 15, 30];
+
+function sanitizeHubBgAutoSeconds(raw) {
+  const num = Number(raw);
+  return Number.isFinite(num)
+    ? Math.max(HUB_BG_AUTO_MIN_SECONDS, Math.min(HUB_BG_AUTO_MAX_SECONDS, Math.round(num)))
+    : HUB_BG_AUTO_DEFAULT_SECONDS;
+}
+
+function resolveHubBackgroundMode(rawMode, rawLegacyBool) {
+  if (VALID_HUB_BACKGROUND_MODES.has(rawMode)) {
+    return rawMode;
+  }
+  if (rawLegacyBool === false) {
+    return 'void';
+  }
+  return 'warp';
+}
+
 export const DEFAULT_USER_PREFS = Object.freeze({
+  defaultsVersion: USER_PREFS_DEFAULTS_VERSION,
   graphicsQuality: 'auto',
   reducedMotion: false,
   enableCommandPalette: true,
@@ -58,7 +87,11 @@ export const DEFAULT_USER_PREFS = Object.freeze({
   masterVolume: 80,
   feedbackPromptsEnabled: true,
   telemetryEnabled: true,
-  ringRotationDirection: 'cw',
+  ringRotationDirection: 'paused',
+  hubBackgroundMode: 'warp',
+  hubBackgroundVortex: true,
+  hubBackgroundAutoScroll: true,
+  hubBackgroundAutoSeconds: HUB_BG_AUTO_DEFAULT_SECONDS,
   cursor: DEFAULT_CURSOR_PREFS,
   pageTint: DEFAULT_PAGE_TINT,
 });
@@ -108,15 +141,29 @@ export function resolveAccountTintKey(currentUser, passport) {
   return null;
 }
 
+export function getExperimentDefaultUserPrefs() {
+  const ab = getOrCreateAbAssignment();
+  return {
+    ...DEFAULT_USER_PREFS,
+    ringRotationDirection: ab.ringRotation,
+    hubBackgroundMode: ab.backgroundMode,
+    hubBackgroundVortex: ab.backgroundMode !== 'void',
+    hubBackgroundAutoScroll: ab.backgroundAutoScroll,
+    cursor: { ...DEFAULT_CURSOR_PREFS },
+    pageTint: resolveExperimentPageTint(ab, PAGE_TINT_SCHEMA_VERSION),
+  };
+}
+
 export function loadSessionPageTint() {
+  const expTint = () => resolveExperimentPageTint(getOrCreateAbAssignment(), PAGE_TINT_SCHEMA_VERSION);
   if (typeof window === 'undefined' || !window.sessionStorage) {
-    return { ...DEFAULT_PAGE_TINT };
+    return expTint();
   }
   try {
     const raw = window.sessionStorage.getItem(PAGE_TINT_SESSION_STORAGE_KEY);
-    return raw ? sanitizePageTintPrefs(JSON.parse(raw)) : { ...DEFAULT_PAGE_TINT };
+    return raw ? sanitizePageTintPrefs(JSON.parse(raw)) : expTint();
   } catch {
-    return { ...DEFAULT_PAGE_TINT };
+    return expTint();
   }
 }
 
@@ -189,38 +236,56 @@ export function sanitizeCursorPrefs(raw) {
 export function applyUserPreferencesToDocument(prefs) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   try {
+    const bgMode = resolveHubBackgroundMode(prefs.hubBackgroundMode, prefs.hubBackgroundVortex);
     document.documentElement.dataset.reducedMotion = prefs.reducedMotion ? 'true' : 'false';
     document.documentElement.dataset.graphicsQuality = prefs.graphicsQuality || 'auto';
-    document.documentElement.dataset.ringRotationDirection = prefs.ringRotationDirection || 'cw';
+    document.documentElement.dataset.ringRotationDirection = prefs.ringRotationDirection || 'paused';
+    document.documentElement.dataset.hubBackgroundMode = bgMode;
+    document.documentElement.dataset.hubBackgroundVortex = bgMode === 'void' ? 'false' : 'true';
     document.documentElement.dataset.cursorShape = prefs.cursor?.shape || 'sun2';
     document.documentElement.dataset.pageTintColor = prefs.pageTint?.color || DEFAULT_PAGE_TINT.color;
     document.documentElement.dataset.pageTintEnabled = prefs.pageTint?.enabled ? 'true' : 'false';
-    window.__sentaientPrefs = { ...prefs };
+    window.__sentaientPrefs = { ...prefs, hubBackgroundMode: bgMode, hubBackgroundVortex: bgMode !== 'void' };
   } catch {
     // ignore DOM write restrictions
   }
 }
 
 export function loadUserPreferences() {
+  const expDefaults = getExperimentDefaultUserPrefs();
   if (typeof window === 'undefined') {
-    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
+    return expDefaults;
   }
   try {
     const raw = window.localStorage.getItem(USER_PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
+    if (!raw) return expDefaults;
     const parsed = JSON.parse(raw);
     const graphicsQuality = VALID_GRAPHICS.has(parsed?.graphicsQuality)
       ? parsed.graphicsQuality
-      : DEFAULT_USER_PREFS.graphicsQuality;
-    const ringRotationDirection = VALID_RING_ROTATION_DIRECTIONS.has(parsed?.ringRotationDirection)
+      : expDefaults.graphicsQuality;
+    const isCurrentDefaults = parsed?.defaultsVersion === USER_PREFS_DEFAULTS_VERSION;
+    const ringRotationDirection = isCurrentDefaults && VALID_RING_ROTATION_DIRECTIONS.has(parsed?.ringRotationDirection)
       ? parsed.ringRotationDirection
-      : DEFAULT_USER_PREFS.ringRotationDirection;
+      : expDefaults.ringRotationDirection;
     const rawVolume = Number(parsed?.masterVolume);
     const masterVolume = Number.isFinite(rawVolume)
       ? Math.max(0, Math.min(100, Math.round(rawVolume)))
-      : DEFAULT_USER_PREFS.masterVolume;
+      : expDefaults.masterVolume;
+
+    const hubBackgroundMode = isCurrentDefaults
+      ? resolveHubBackgroundMode(parsed?.hubBackgroundMode, parsed?.hubBackgroundVortex)
+      : expDefaults.hubBackgroundMode;
+    const hubBackgroundAutoScroll = isCurrentDefaults
+      ? (typeof parsed?.hubBackgroundAutoScroll === 'boolean'
+          ? parsed.hubBackgroundAutoScroll
+          : expDefaults.hubBackgroundAutoScroll)
+      : expDefaults.hubBackgroundAutoScroll;
+    const pageTint = isCurrentDefaults && parsed?.pageTint
+      ? sanitizePageTintPrefs(parsed.pageTint)
+      : expDefaults.pageTint;
 
     return {
+      defaultsVersion: USER_PREFS_DEFAULTS_VERSION,
       graphicsQuality,
       reducedMotion: Boolean(parsed?.reducedMotion),
       enableCommandPalette: parsed?.enableCommandPalette !== false,
@@ -229,11 +294,15 @@ export function loadUserPreferences() {
       feedbackPromptsEnabled: parsed?.feedbackPromptsEnabled !== false,
       telemetryEnabled: parsed?.telemetryEnabled !== false,
       ringRotationDirection,
+      hubBackgroundMode,
+      hubBackgroundVortex: hubBackgroundMode !== 'void',
+      hubBackgroundAutoScroll,
+      hubBackgroundAutoSeconds: sanitizeHubBgAutoSeconds(parsed?.hubBackgroundAutoSeconds),
       cursor: sanitizeCursorPrefs(parsed?.cursor),
-      pageTint: sanitizePageTintPrefs(parsed?.pageTint),
+      pageTint,
     };
   } catch {
-    return { ...DEFAULT_USER_PREFS, cursor: { ...DEFAULT_CURSOR_PREFS }, pageTint: { ...DEFAULT_PAGE_TINT } };
+    return expDefaults;
   }
 }
 
@@ -255,6 +324,23 @@ export function saveUserPreferences(patch = {}) {
   if (!VALID_RING_ROTATION_DIRECTIONS.has(next.ringRotationDirection)) {
     next.ringRotationDirection = DEFAULT_USER_PREFS.ringRotationDirection;
   }
+  let nextBgMode;
+  if (VALID_HUB_BACKGROUND_MODES.has(patch?.hubBackgroundMode)) {
+    nextBgMode = patch.hubBackgroundMode;
+  } else if (typeof patch?.hubBackgroundVortex === 'boolean') {
+    nextBgMode = patch.hubBackgroundVortex
+      ? current.hubBackgroundMode === 'void'
+        ? 'warp'
+        : current.hubBackgroundMode
+      : 'void';
+  } else {
+    nextBgMode = resolveHubBackgroundMode(next.hubBackgroundMode, next.hubBackgroundVortex);
+  }
+  next.defaultsVersion = USER_PREFS_DEFAULTS_VERSION;
+  next.hubBackgroundMode = nextBgMode;
+  next.hubBackgroundVortex = nextBgMode !== 'void';
+  next.hubBackgroundAutoScroll = Boolean(next.hubBackgroundAutoScroll);
+  next.hubBackgroundAutoSeconds = sanitizeHubBgAutoSeconds(next.hubBackgroundAutoSeconds);
   const vol = Number(next.masterVolume);
   next.masterVolume = Number.isFinite(vol) ? Math.max(0, Math.min(100, Math.round(vol))) : 80;
 
@@ -271,11 +357,7 @@ export function saveUserPreferences(patch = {}) {
 }
 
 export function resetUserPreferences() {
-  return saveUserPreferences({
-    ...DEFAULT_USER_PREFS,
-    cursor: { ...DEFAULT_CURSOR_PREFS },
-    pageTint: { ...DEFAULT_PAGE_TINT },
-  });
+  return saveUserPreferences(getExperimentDefaultUserPrefs());
 }
 
 export function getLocalStorageSummary() {

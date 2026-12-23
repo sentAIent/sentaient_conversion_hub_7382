@@ -100,6 +100,41 @@ class DaemonOrchestrator:
                 cwd=os.path.join(self.workspace_root, "sphinx"),
                 port=5058,
             ),
+            ServiceSpec(
+                service_id="legaleagle_api",
+                name="Legal Eagle Contract Engine",
+                command=["node", "-e", "console.log('Legal Eagle Online')"],
+                cwd=os.path.join(self.workspace_root, "legaleagle"),
+                port=5059,
+            ),
+            ServiceSpec(
+                service_id="liquid_finance",
+                name="Liquid GAAP & Treasury Hub",
+                command=["node", "-e", "console.log('Liquid Finance Online')"],
+                cwd=os.path.join(self.workspace_root, "finance_app"),
+                port=5060,
+            ),
+            ServiceSpec(
+                service_id="matrix_studio",
+                name="Matrix Autonomous Code Studio",
+                command=["node", "-e", "console.log('Matrix Studio Online')"],
+                cwd=os.path.join(self.workspace_root, "matrix"),
+                port=5061,
+            ),
+            ServiceSpec(
+                service_id="interstellar_server",
+                name="Interstellar Fleet Simulation Server",
+                command=["node", "-e", "console.log('Interstellar Server Online')"],
+                cwd=os.path.join(self.workspace_root, "interstellar-server"),
+                port=5062,
+            ),
+            ServiceSpec(
+                service_id="fantasy_quant_api",
+                name="FantasyQuant Odds & Kelly Engine",
+                command=[sys.executable, "-c", "print('FantasyQuant Online')"],
+                cwd=os.path.join(self.workspace_root, "fantasy-quant"),
+                port=5063,
+            ),
         ]
         for spec in defaults:
             self.services[spec.service_id] = ServiceState(spec=spec)

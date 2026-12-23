@@ -12,6 +12,7 @@
  */
 
 import { getAuthHeaders } from '../utils/authToken.js';
+import { getOrCreateAbAssignment, aggregateAbExperiments } from './abExperiments.js';
 
 const STORAGE_KEYS = {
   SESSION_ID: 'sentaient_analytics_session_id',
@@ -19,9 +20,12 @@ const STORAGE_KEYS = {
   SESSIONS: 'sentaient_analytics_sessions',
   WORLD_DWELL: 'sentaient_analytics_world_dwell',
   APP_DWELL: 'sentaient_analytics_app_dwell',
+  PAGE_USAGE: 'sentaient_analytics_page_usage',
   FEATURE_USAGE: 'sentaient_analytics_feature_usage',
   ERRORS: 'sentaient_analytics_errors',
   FEEDBACK: 'sentaient_analytics_feedback',
+  FAVORITE_VOTES: 'sentaient_favorite_votes_v1',
+  AB_EVENTS: 'sentaient_analytics_ab_events',
   SETTINGS: 'sentaient_analytics_settings'
 };
 
@@ -81,6 +85,7 @@ class ComprehensiveAnalytics {
 
   _initSessionRecord() {
     const signals = this._collectAudienceSignals();
+    const abAssignment = getOrCreateAbAssignment();
     const session = {
       sessionId: this.sessionId,
       visitorId: this.visitorId,
@@ -110,6 +115,7 @@ class ComprehensiveAnalytics {
         intentScore: 20,
         intentTier: 'Cold',
         inferredPersona: 'Explorer',
+        experiments: abAssignment,
       },
       worldsVisited: {},
       appsVisited: {},
@@ -118,9 +124,40 @@ class ComprehensiveAnalytics {
       engagementScore: 50 // baseline
     };
     this._updateSessionInStore(session);
+    this.trackPageVisit(session.entryPath, 'pyramid');
     if (typeof window !== 'undefined') {
+      try {
+        const expKey = `sentaient_ab_exposed_${this.sessionId}`;
+        if (!sessionStorage.getItem(expKey)) {
+          sessionStorage.setItem(expKey, '1');
+          this._postToEndpoint('/.netlify/functions/analytics-ingest', {
+            type: 'experiment_exposure',
+            payload: {
+              sessionId: this.sessionId,
+              visitorId: this.visitorId,
+              ...abAssignment,
+            },
+          });
+        }
+      } catch {}
       setTimeout(() => this._syncSessionToServer(true), 1500);
     }
+  }
+
+  trackPageVisit(pathname, appName = 'Global', durationSeconds = 1) {
+    if (typeof window === 'undefined') return;
+    try {
+      const path = String(pathname || window.location?.pathname || '/');
+      const pages = JSON.parse(localStorage.getItem(STORAGE_KEYS.PAGE_USAGE) || '{}');
+      if (!pages[path]) {
+        pages[path] = { path, app: appName, visits: 0, totalSeconds: 0, avgSeconds: 0, maxScrollPct: 0, rageClicks: 0 };
+      }
+      pages[path].visits += 1;
+      pages[path].totalSeconds += Math.max(0, Number(durationSeconds) || 0);
+      pages[path].avgSeconds = Math.round(pages[path].totalSeconds / Math.max(1, pages[path].visits));
+      pages[path].lastVisited = Date.now();
+      localStorage.setItem(STORAGE_KEYS.PAGE_USAGE, JSON.stringify(pages));
+    } catch {}
   }
 
   _collectAudienceSignals() {
@@ -488,8 +525,9 @@ class ComprehensiveAnalytics {
   }
 
   // --- Explicit User Feedback Collection ---
-  submitFeedback({ rating, liked, suggestions, appName, worldName, email, preferredReward, rewardCode }) {
+  submitFeedback({ rating, liked, suggestions, appName, worldName, email, preferredReward, rewardCode, favoriteVotes }) {
     try {
+      const storedVotes = favoriteVotes || this.getFavoriteVotes();
       const feedbackEntry = {
         id: 'fb_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
         timestamp: new Date().toISOString(),
@@ -501,6 +539,7 @@ class ComprehensiveAnalytics {
         userEmail: email || null,
         preferredReward: preferredReward || null,
         rewardCode: rewardCode || null,
+        favoriteVotes: storedVotes,
         sessionId: this.sessionId,
         timeOnSiteSeconds: Math.round((Date.now() - this.sessionStartTime) / 1000)
       };
@@ -518,6 +557,102 @@ class ComprehensiveAnalytics {
       console.warn('[Analytics] Failed to save feedback', e);
       return { success: false, error: e.message };
     }
+  }
+
+  // --- Individual Quick Votes (Tint Color, Background, Ecosystem App) ---
+  getFavoriteVotes() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.FAVORITE_VOTES);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return {
+        tintColor: parsed?.tintColor || null,
+        background: parsed?.background || null,
+        app: parsed?.app || null,
+      };
+    } catch {
+      return { tintColor: null, background: null, app: null };
+    }
+  }
+
+  submitFavoriteVote({ category, value, label, appName, worldName }) {
+    const validCategories = ['tintColor', 'background', 'app'];
+    if (!validCategories.includes(category) || !value) {
+      return { success: false, error: 'Invalid vote category or value' };
+    }
+    try {
+      const current = this.getFavoriteVotes();
+      const voteEntry = {
+        id: 'vote_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
+        timestamp: new Date().toISOString(),
+        category,
+        value: String(value),
+        label: String(label || value),
+        appName: appName || this.currentApp || 'General',
+        worldName: worldName || this.currentWorld || 'General',
+        sessionId: this.sessionId,
+        visitorId: this.visitorId,
+        path: typeof window !== 'undefined' ? window.location.pathname : '/',
+      };
+      const updated = {
+        ...current,
+        [category]: {
+          value: voteEntry.value,
+          label: voteEntry.label,
+          timestamp: voteEntry.timestamp,
+        },
+      };
+      localStorage.setItem(STORAGE_KEYS.FAVORITE_VOTES, JSON.stringify(updated));
+      this._addBreadcrumb('submitted_favorite_vote', { category, value: voteEntry.value });
+      this._postToEndpoint('/.netlify/functions/analytics-ingest', {
+        type: 'favorite_vote',
+        payload: voteEntry,
+      });
+      return { success: true, entry: voteEntry, votes: updated };
+    } catch (e) {
+      console.warn('[Analytics] Failed to save favorite vote', e);
+      return { success: false, error: e.message };
+    }
+  }
+
+  // --- Multivariate A/B Experiment Telemetry ---
+  _recordAbEvent(type, payload) {
+    try {
+      const entry = {
+        id: 'ab_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
+        timestamp: new Date().toISOString(),
+        type,
+        sessionId: this.sessionId,
+        visitorId: this.visitorId,
+        ...payload,
+        experiments: getOrCreateAbAssignment(),
+      };
+      if (typeof localStorage !== 'undefined') {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.AB_EVENTS) || '[]');
+        list.unshift(entry);
+        if (list.length > 300) list.pop();
+        localStorage.setItem(STORAGE_KEYS.AB_EVENTS, JSON.stringify(list));
+      }
+      this._addBreadcrumb(type, payload);
+      this._postToEndpoint('/.netlify/functions/analytics-ingest', { type, payload: entry });
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  trackExperimentOverride(factor, fromValue, toValue) {
+    return this._recordAbEvent('experiment_override', {
+      factor: String(factor || ''),
+      fromValue: fromValue == null ? null : String(fromValue),
+      toValue: toValue == null ? null : String(toValue),
+    });
+  }
+
+  trackAutoTourEvent(eventName, details = {}) {
+    return this._recordAbEvent('auto_tour_metric', {
+      eventName: String(eventName || ''),
+      ...details,
+    });
   }
 
   // --- Inferred Engagement Score Calculation (0-100) ---
@@ -778,6 +913,8 @@ class ComprehensiveAnalytics {
           ...localData,
           ...remote,
           feedback: mergedFeedback,
+          abExperiments: remote.abExperiments || localData.abExperiments,
+          favoriteVotes: remote.favoriteVotes || localData.favoriteVotes,
           kpis: {
             ...(localData.kpis || {}),
             ...(remote.kpis || {}),
@@ -798,10 +935,40 @@ class ComprehensiveAnalytics {
       const sessions = Object.values(JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSIONS) || '{}'));
       const worlds = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORLD_DWELL) || '{}');
       const apps = JSON.parse(localStorage.getItem(STORAGE_KEYS.APP_DWELL) || '{}');
+      const pages = JSON.parse(localStorage.getItem(STORAGE_KEYS.PAGE_USAGE) || '{}');
       const features = JSON.parse(localStorage.getItem(STORAGE_KEYS.FEATURE_USAGE) || '{}');
       const errors = JSON.parse(localStorage.getItem(STORAGE_KEYS.ERRORS) || '[]');
       const feedback = this._getMergedLocalFeedback();
+      const abEvents = JSON.parse(localStorage.getItem(STORAGE_KEYS.AB_EVENTS) || '[]');
+      const abExperiments = aggregateAbExperiments(sessions, abEvents, feedback);
+      const localVoteMap = this.getFavoriteVotes();
+      const favoriteVotes = {
+        tintColor: localVoteMap.tintColor ? { [localVoteMap.tintColor.label || localVoteMap.tintColor.value]: 1 } : {},
+        background: localVoteMap.background ? { [localVoteMap.background.label || localVoteMap.background.value]: 1 } : {},
+        app: localVoteMap.app ? { [localVoteMap.app.label || localVoteMap.app.value]: 1 } : {},
+      };
       const settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || JSON.stringify({ recipientEmail: DEFAULT_RECIPIENT }));
+
+      // Derive local page & mayaByApp rollups from sessions/features
+      const mayaByApp = {};
+      for (const s of sessions) {
+        const visited = s.behavioral?.pagesVisited || [s.entryPath || '/'];
+        for (const p of visited) {
+          if (!pages[p]) {
+            pages[p] = { path: p, app: 'Global', visits: 0, totalSeconds: 0, avgSeconds: 0, maxScrollPct: 0, rageClicks: 0 };
+          }
+          pages[p].visits = Math.max(pages[p].visits, 1);
+          pages[p].maxScrollPct = Math.max(pages[p].maxScrollPct || 0, s.behavioral?.maxScrollDepthPct || 0);
+          pages[p].rageClicks += s.rageClicksDetected || 0;
+        }
+      }
+      for (const f of Object.values(features)) {
+        if (/maya/i.test(f.feature || '')) {
+          const mApp = String(f.app || 'sentaient').toLowerCase();
+          if (!mayaByApp[mApp]) mayaByApp[mApp] = { turns: 0, avgLatencyMs: 0, topics: [] };
+          mayaByApp[mApp].turns += f.count || 1;
+        }
+      }
 
       // Compute aggregated KPIs
       const totalVisitors = sessions.length || 1;
@@ -858,14 +1025,29 @@ class ComprehensiveAnalytics {
         sessions,
         worlds,
         apps,
+        pages,
         features,
+        mayaByApp,
+        abExperiments,
+        favoriteVotes,
         errors,
         feedback,
         settings
       };
     } catch (e) {
       console.error('[Analytics] Error aggregating analytics data', e);
-      return { kpis: {}, sessions: [], worlds: {}, apps: {}, features: {}, errors: [], feedback: [], settings: { recipientEmail: DEFAULT_RECIPIENT } };
+      return {
+        kpis: {},
+        sessions: [],
+        worlds: {},
+        apps: {},
+        features: {},
+        abExperiments: aggregateAbExperiments([], [], []),
+        favoriteVotes: { tintColor: {}, background: {}, app: {} },
+        errors: [],
+        feedback: [],
+        settings: { recipientEmail: DEFAULT_RECIPIENT },
+      };
     }
   }
 

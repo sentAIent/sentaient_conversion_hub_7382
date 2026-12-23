@@ -4,10 +4,17 @@ import React, { useState } from 'react';
 import { Calendar, CloudRain, ShieldAlert, ShieldCheck, Sparkles, Shield, TrendingUp, Zap } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
 import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { RankBadge } from '@/components/common/RankBadge';
 import {
   type LiveComparisonPrefsApi,
   useLiveComparisonPreferences,
 } from '@/hooks/useLiveComparisonPreferences';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+} from '@/lib/quant/dataPointRankingEngine';
 import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import { PACE_BADGE_STYLES } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import type {
@@ -64,6 +71,47 @@ export function GameLinesBoard({
   const fallbackPrefs = useLiveComparisonPreferences();
   const activePrefs = prefs || fallbackPrefs;
   const [slotFilter, setSlotFilter] = useState<'ALL' | WeekGameSchedule['slot']>('ALL');
+  const rankings = useDataPointRankings();
+
+  const displayedMetricIds = React.useMemo(() => {
+    const ids: string[] = [];
+    if (showCol('vegas_line')) ids.push('bet_vegasSpread', 'bet_vegasTotal');
+    if (showCol('edge_kelly')) ids.push('bet_edgePct', 'bet_winProb', 'bet_kellyUnits');
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePrefs.visibleColumnsByDomain]);
+
+  const gameRankById = React.useMemo(() => {
+    const raw = computeDatasetRankingLookup(schedule, [
+      { metricId: 'bet_vegasTotal', accessor: (g) => g.vegasTotal },
+      { metricId: 'bet_vegasSpread', accessor: (g) => Math.abs(g.vegasSpreadHome) },
+    ]);
+    const map: Record<string, Record<string, MetricRankResult | null>> = {};
+    schedule.forEach((g, idx) => {
+      map[g.gameId] = {
+        bet_vegasTotal: raw.bet_vegasTotal?.[idx] ?? null,
+        bet_vegasSpread: raw.bet_vegasSpread?.[idx] ?? null,
+      };
+    });
+    return map;
+  }, [schedule]);
+
+  const betRankById = React.useMemo(() => {
+    const raw = computeDatasetRankingLookup(bets, [
+      { metricId: 'bet_edgePct', accessor: (b) => b.edgePct },
+      { metricId: 'bet_winProb', accessor: (b) => b.modelProb * 100 },
+      { metricId: 'bet_kellyUnits', accessor: (b) => b.kellyUnits },
+    ]);
+    const map: Record<string, Record<string, MetricRankResult | null>> = {};
+    bets.forEach((b, idx) => {
+      map[b.betId] = {
+        bet_edgePct: raw.bet_edgePct?.[idx] ?? null,
+        bet_winProb: raw.bet_winProb?.[idx] ?? null,
+        bet_kellyUnits: raw.bet_kellyUnits?.[idx] ?? null,
+      };
+    });
+    return map;
+  }, [bets]);
 
   const showLiveColumns = activePrefs.viewMode !== 'model_only';
   const showCol = (id: string) => {
@@ -115,6 +163,13 @@ export function GameLinesBoard({
         syncing={syncingLive}
         onSyncNow={onSyncLive}
         compact
+      />
+
+      <RankingsControlBar
+        rankings={rankings}
+        displayedMetricIds={displayedMetricIds}
+        primaryCategories={['betting_props']}
+        contextLabel="Game Lines"
       />
 
       {/* Games Grid */}
@@ -191,13 +246,19 @@ export function GameLinesBoard({
                   <div className="text-[10px] text-slate-500 uppercase">Vegas vs Model Line</div>
                   {showCol('vegas_line') && showCol('model_projection') ? (
                     <>
-                      <div className="text-xs text-slate-300 mt-0.5">
-                        {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} →{' '}
-                        <span className="text-cyan-300 font-bold">{fmtSpread(game.modelFairSpreadHome)}</span>
+                      <div className="text-xs text-slate-300 mt-0.5 flex items-center justify-center gap-1 flex-wrap">
+                        <span>
+                          {game.homeTeam} {fmtSpread(game.vegasSpreadHome)} →{' '}
+                          <span className="text-cyan-300 font-bold">{fmtSpread(game.modelFairSpreadHome)}</span>
+                        </span>
+                        <RankBadge info={gameRankById[game.gameId]?.bet_vegasSpread} mode={rankings.getMetricMode('bet_vegasSpread')} compact />
                       </div>
-                      <div className="text-xs text-slate-300">
-                        O/U {game.vegasTotal} →{' '}
-                        <span className="text-purple-300 font-bold">{game.modelFairTotal}</span>
+                      <div className="text-xs text-slate-300 flex items-center justify-center gap-1 flex-wrap">
+                        <span>
+                          O/U {game.vegasTotal} →{' '}
+                          <span className="text-purple-300 font-bold">{game.modelFairTotal}</span>
+                        </span>
+                        <RankBadge info={gameRankById[game.gameId]?.bet_vegasTotal} mode={rankings.getMetricMode('bet_vegasTotal')} compact />
                       </div>
                     </>
                   ) : showCol('model_projection') ? (
@@ -257,18 +318,25 @@ export function GameLinesBoard({
                             </span>
                           </div>
                         </div>
-                        <div className="flex items-baseline justify-between font-mono">
+                        <div className="flex items-baseline justify-between font-mono gap-1 flex-wrap">
                           <span className="text-xs font-bold text-white">{bet.pick}</span>
                           {showCol('edge_kelly') && (
-                            <span className={`text-xs font-black ${bet.edgePct > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                            <span className={`inline-flex items-center gap-1 text-xs font-black ${bet.edgePct > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
                               {bet.edgePct > 0 ? '+' : ''}{bet.edgePct}% EV
+                              <RankBadge info={betRankById[bet.betId]?.bet_edgePct} mode={rankings.getMetricMode('bet_edgePct')} compact />
                             </span>
                           )}
                         </div>
-                        <div className="flex justify-between text-[10px] font-mono text-slate-400">
-                          <span>Prob {(bet.modelProb * 100).toFixed(1)}% vs {(bet.impliedProb * 100).toFixed(1)}%</span>
+                        <div className="flex justify-between text-[10px] font-mono text-slate-400 gap-1 flex-wrap">
+                          <span className="inline-flex items-center gap-1">
+                            Prob {(bet.modelProb * 100).toFixed(1)}% vs {(bet.impliedProb * 100).toFixed(1)}%
+                            <RankBadge info={betRankById[bet.betId]?.bet_winProb} mode={rankings.getMetricMode('bet_winProb')} compact />
+                          </span>
                           {showCol('edge_kelly') && (
-                            <span className="text-cyan-300 font-bold">{bet.kellyUnits.toFixed(2)}u</span>
+                            <span className="inline-flex items-center gap-1 text-cyan-300 font-bold">
+                              {bet.kellyUnits.toFixed(2)}u
+                              <RankBadge info={betRankById[bet.betId]?.bet_kellyUnits} mode={rankings.getMetricMode('bet_kellyUnits')} compact />
+                            </span>
                           )}
                         </div>
                         {betComp && betComp.clockState !== 'PRE_GAME' && (showCol('live_margin_total') || showCol('delta_vs_model') || showCol('delta_vs_line')) && (

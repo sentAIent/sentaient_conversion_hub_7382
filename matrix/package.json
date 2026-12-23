@@ -5,7 +5,7 @@
   "description": "Matrix — Autonomous Software Engineering Lab for Multi-Platform App Certification, Zero-Mock Verification, and Distributed Inference",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5175",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1024' vite --port 5175",
     "dev:all": "node scripts/dev-all.mjs",
     "server": "node server/index.mjs",
     "build": "vite build",

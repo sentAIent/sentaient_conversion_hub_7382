@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import Icon from '../AppIcon';
 import Button from './Button';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 export default function AuthOverlay({ isOpen, onClose }) {
     const { login, signup, resetPassword } = useAuth();
@@ -15,6 +16,8 @@ export default function AuthOverlay({ isOpen, onClose }) {
     const [successMessage, setSuccessMessage] = useState('');
     const [attempts, setAttempts] = useState(0);
     const [lockoutTime, setLockoutTime] = useState(0);
+
+    useModalOverlaySync(isOpen);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -78,7 +81,7 @@ export default function AuthOverlay({ isOpen, onClose }) {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={onClose}
-                    className="absolute inset-0 bg-black/60 backdrop-blur-md" 
+                    className={`absolute inset-0 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
                 />
                 
                 <motion.div 

@@ -94,6 +94,7 @@ import {
   getVideoAestheticById,
   remixVideoProject,
 } from '../../services/mayaConvoVideoDirector';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 export default function MayaClipStudioModal({
   isOpen,
@@ -133,6 +134,8 @@ export default function MayaClipStudioModal({
   const baseScriptRef = useRef(project.baseScript || project.script || defaultScript);
   const [instantVoice, setInstantVoice] = useState(true);
   const [isScripting, setIsScripting] = useState(false);
+
+  useModalOverlaySync(isOpen);
   const [isRendering, setIsRendering] = useState(false);
   const [renderPct, setRenderPct] = useState(0);
   const [shareFeedback, setShareFeedback] = useState(null);
@@ -353,7 +356,7 @@ export default function MayaClipStudioModal({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose?.();
         }}
-        className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-xl"
+        className={`fixed inset-0 z-[150] flex items-center justify-center p-4 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
       >
         <div className="w-full max-w-md rounded-2xl bg-slate-900/95 border border-amber-400/40 shadow-2xl shadow-amber-500/15 p-6 text-white space-y-4">
           <div className="flex items-start justify-between gap-3">
@@ -677,7 +680,7 @@ export default function MayaClipStudioModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-xl">
+    <div className={`fixed inset-0 z-[150] flex items-center justify-center p-2 sm:p-4 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}>
       <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-2xl bg-slate-900 border border-cyan-400/35 shadow-2xl shadow-cyan-500/20 overflow-hidden text-white">
         <div className="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

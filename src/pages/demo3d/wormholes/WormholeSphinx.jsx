@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -43,6 +43,10 @@ const WormholeSphinx = ({ position, rotation = [Math.PI / 2, 0, 0], length = 320
     tex.repeat.set(4, 18);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    radarTexture?.dispose();
+  }, [radarTexture]);
 
   useFrame((state) => {
     if (!visible) return;

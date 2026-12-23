@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 import {
   X,
   Sliders,
@@ -38,6 +39,11 @@ import {
   clearMayaMemories,
 } from '../../services/mayaEngine';
 import {
+  getSafeModeOverride,
+  isSafePerformanceMode,
+  setSafePerformanceModeOverride,
+} from '../../utils/devicePerformance';
+import {
   loadUserPreferences,
   saveUserPreferences,
   resetUserPreferences,
@@ -55,6 +61,7 @@ import {
   saveAccountPageTint,
   sanitizePageTintPrefs,
 } from '../../services/userPreferences';
+import { getOrCreateAbAssignment } from '../../services/abExperiments';
 import { notify } from '../../utils/notify';
 import {
   CURSOR_SHAPES,
@@ -127,6 +134,8 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
   const { passport, signInPassport, signOutPassport } = usePassport();
 
   const [activeTab, setActiveTab] = useState('experience');
+
+  useModalOverlaySync(isOpen);
   const [prefs, setPrefs] = useState(loadUserPreferences);
   const lastActiveRingDirRef = useRef(prefs.ringRotationDirection === 'ccw' ? 'ccw' : 'cw');
   const [modality, setModality] = useState(loadModalitySettings);
@@ -139,12 +148,17 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
     if (currentUser?.preferences?.pageTint) return sanitizePageTintPrefs(currentUser.preferences.pageTint);
     return loadAccountPageTint(accountKey) || sanitizePageTintPrefs(loadUserPreferences().pageTint);
   });
+  const [safeModeOverride, setSafeModeOverride] = useState(() => getSafeModeOverride());
+  const [safeModeActive, setSafeModeActive] = useState(() => isSafePerformanceMode());
   const [tourSeconds, setTourSeconds] = useState(() => {
+    const abPause = getOrCreateAbAssignment().autoTourPauseSeconds || 8;
     try {
-      const saved = parseInt(window.localStorage.getItem('sentient_tour_seconds') || '8', 10);
-      return Number.isFinite(saved) && saved >= 3 && saved <= 60 ? saved : 8;
+      const savedRaw = window.localStorage.getItem('sentient_tour_seconds');
+      if (!savedRaw) return abPause;
+      const saved = parseInt(savedRaw, 10);
+      return Number.isFinite(saved) && saved >= 3 && saved <= 60 ? saved : abPause;
     } catch {
-      return 8;
+      return abPause;
     }
   });
   const [storageSummary, setStorageSummary] = useState(getLocalStorageSummary);
@@ -163,6 +177,8 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
     setMayaTheme(loadMayaTheme());
     setMemoryCount(loadMayaMemories().length);
     setStorageSummary(getLocalStorageSummary());
+    setSafeModeOverride(getSafeModeOverride());
+    setSafeModeActive(isSafePerformanceMode());
     setConfirmNukeOpen(false);
     setExportedFlag(false);
     setStatusNotice('Saved automatically');
@@ -180,13 +196,21 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
         setPageTint(sanitizePageTintPrefs(ev.detail.tint));
       }
     };
+    const onSafeModeChanged = (ev) => {
+      setSafeModeOverride(getSafeModeOverride());
+      setSafeModeActive(
+        typeof ev?.detail?.enabled === 'boolean' ? ev.detail.enabled : isSafePerformanceMode()
+      );
+    };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener(PAGE_TINT_EVENT, onTintChanged);
+    window.addEventListener('sentaient:safe-mode-change', onSafeModeChanged);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener(PAGE_TINT_EVENT, onTintChanged);
+      window.removeEventListener('sentaient:safe-mode-change', onSafeModeChanged);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen, onClose, accountKey, currentUser]);
@@ -293,7 +317,7 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6 animate-fadeIn"
+      className={`fixed inset-0 z-[130] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-3 sm:p-6 animate-fadeIn transition-colors duration-200`}
     >
       <div
         role="dialog"
@@ -482,6 +506,64 @@ export default function EcosystemSettingsModal({ isOpen, onClose }) {
                             <div className="text-xs font-bold truncate">{opt.label}</div>
                             <div className="text-[10px] text-slate-400 mt-0.5 truncate">{opt.desc}</div>
                           </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3D Graphics & Performance Mode */}
+                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+                      <div>
+                        <div className="text-sm font-semibold text-white">3D Graphics & Performance Mode</div>
+                        <div className="text-xs text-slate-400">
+                          Synced live with the bottom-left Safe Mode / HD pill.
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold uppercase ${
+                        safeModeActive
+                          ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                          : 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          safeModeActive ? 'bg-amber-400' : 'bg-cyan-400'
+                        }`}
+                      />
+                      Running: {safeModeActive ? 'Safe Mode' : 'Full HD'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {[
+                      { id: 'auto', label: 'Auto', desc: 'Auto-detects mobile/tablet & <=8GB' },
+                      { id: 'safe', label: 'Safe Mode', desc: 'Lighter GPU/RAM, crisp 1.35x + half-res Bloom' },
+                      { id: 'hd', label: 'Full HD', desc: 'Max 1.5x Retina + full 8-level Bloom' },
+                    ].map((opt) => {
+                      const selected = safeModeOverride === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            const enabled = setSafePerformanceModeOverride(opt.id);
+                            setSafeModeOverride(opt.id);
+                            setSafeModeActive(enabled);
+                            setStatusNotice(`Graphics mode: ${opt.label}`);
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            selected
+                              ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white shadow-[0_0_14px_rgba(96,169,255,0.22)]'
+                              : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-white/25'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{opt.label}</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5 leading-snug">{opt.desc}</div>
                         </button>
                       );
                     })}

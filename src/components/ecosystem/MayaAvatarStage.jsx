@@ -1081,10 +1081,10 @@ function AvatarStageScene({
                 side: THREE.DoubleSide,
               });
               const visor = new THREE.Mesh(
-                new THREE.CylinderGeometry(8.6, 8.1, 4.8, 36, 1, false, -Math.PI * 0.23, Math.PI * 0.46),
+                new THREE.CylinderGeometry(9.25, 8.75, 5.9, 36, 1, false, -Math.PI * 0.31, Math.PI * 0.62),
                 visorMat
               );
-              visor.position.set(0, 6.0, 4.2);
+              visor.position.set(0, 7.6, 5.2);
               faceRig.add(visor);
               const bezelMat = new THREE.MeshStandardMaterial({
                 color: new THREE.Color('#94a3b8'),
@@ -1092,59 +1092,65 @@ function AvatarStageScene({
                 roughness: 0.2,
               });
               const browTrim = new THREE.Mesh(
-                new THREE.CylinderGeometry(8.72, 8.72, 0.22, 36, 1, true, -Math.PI * 0.235, Math.PI * 0.47),
+                new THREE.CylinderGeometry(9.39, 9.39, 0.26, 36, 1, true, -Math.PI * 0.315, Math.PI * 0.63),
                 bezelMat
               );
-              browTrim.position.set(0, 8.42, 4.2);
+              browTrim.position.set(0, 10.56, 5.2);
               faceRig.add(browTrim);
+              const chinTrim = new THREE.Mesh(
+                new THREE.CylinderGeometry(8.89, 8.89, 0.22, 36, 1, true, -Math.PI * 0.3, Math.PI * 0.6),
+                bezelMat
+              );
+              chinTrim.position.set(0, 4.64, 5.2);
+              faceRig.add(chinTrim);
               const eyeMat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color('#7dd3fc'),
-                emissive: new THREE.Color('#0ea5e9'),
-                emissiveIntensity: 2.6,
-                roughness: 0.1,
-                metalness: 0.2,
+                color: new THREE.Color('#bae6fd'),
+                emissive: new THREE.Color('#38bdf8'),
+                emissiveIntensity: 3.2,
+                roughness: 0.08,
+                metalness: 0.15,
               });
-              const eyeGeo = new THREE.CapsuleGeometry(0.26, 1.3, 8, 16);
+              const eyeGeo = new THREE.CapsuleGeometry(0.42, 1.85, 8, 16);
               const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
               leftEye.name = 'nexus_eye_left';
               leftEye.scale.set(1.0, 1.0, 0.28);
-              leftEye.rotation.set(0, 0.24, Math.PI / 2 + 0.08);
-              leftEye.position.set(2.35, 6.65, 12.35);
+              leftEye.rotation.set(0, 0.28, Math.PI / 2 + 0.06);
+              leftEye.position.set(2.8, 8.35, 14.22);
               const rightEye = new THREE.Mesh(eyeGeo, eyeMat.clone());
               rightEye.name = 'nexus_eye_right';
               rightEye.scale.set(1.0, 1.0, 0.28);
-              rightEye.rotation.set(0, -0.24, Math.PI / 2 - 0.08);
-              rightEye.position.set(-2.35, 6.65, 12.35);
+              rightEye.rotation.set(0, -0.28, Math.PI / 2 - 0.06);
+              rightEye.position.set(-2.8, 8.35, 14.22);
               faceRig.add(leftEye, rightEye);
               const statusSlit = new THREE.Mesh(
-                new THREE.CapsuleGeometry(0.08, 1.1, 6, 12),
+                new THREE.CapsuleGeometry(0.09, 1.25, 6, 12),
                 new THREE.MeshStandardMaterial({
                   color: new THREE.Color('#38bdf8'),
-                  emissive: new THREE.Color('#0284c7'),
-                  emissiveIntensity: 2.0,
+                  emissive: new THREE.Color('#0ea5e9'),
+                  emissiveIntensity: 2.2,
                 })
               );
               statusSlit.name = 'nexus_status_jewel';
               statusSlit.rotation.z = Math.PI / 2;
-              statusSlit.position.set(0, 7.95, 12.75);
+              statusSlit.position.set(0, 9.92, 14.62);
               faceRig.add(statusSlit);
               const mouthGroup = new THREE.Group();
               mouthGroup.name = 'nexus_mouth_group';
-              mouthGroup.position.set(0, 4.45, 12.55);
+              mouthGroup.position.set(0, 5.85, 14.32);
               const mouthMat = new THREE.MeshStandardMaterial({
-                color: new THREE.Color('#7dd3fc'),
-                emissive: new THREE.Color('#0ea5e9'),
-                emissiveIntensity: 2.2,
-                roughness: 0.15,
+                color: new THREE.Color('#bae6fd'),
+                emissive: new THREE.Color('#38bdf8'),
+                emissiveIntensity: 2.6,
+                roughness: 0.12,
               });
               [
-                { x: -1.1, h: 0.18, z: -0.1 },
-                { x: -0.55, h: 0.34, z: -0.03 },
-                { x: 0, h: 0.48, z: 0 },
-                { x: 0.55, h: 0.34, z: -0.03 },
-                { x: 1.1, h: 0.18, z: -0.1 },
+                { x: -1.45, h: 0.28, z: -0.22 },
+                { x: -0.72, h: 0.48, z: -0.06 },
+                { x: 0, h: 0.66, z: 0 },
+                { x: 0.72, h: 0.48, z: -0.06 },
+                { x: 1.45, h: 0.28, z: -0.22 },
               ].forEach((bar, idx) => {
-                const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, bar.h, 6, 12), mouthMat);
+                const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, bar.h, 6, 12), mouthMat);
                 seg.name = `nexus_eq_bar_${idx}`;
                 seg.position.set(bar.x, 0, bar.z);
                 mouthGroup.add(seg);

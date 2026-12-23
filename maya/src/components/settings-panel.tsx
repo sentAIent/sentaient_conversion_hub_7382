@@ -18,7 +18,8 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
-import { UploadCloud, Check, Play, Loader2, Mic, Square, Sparkles, Globe, Clock, Star, Trash2 } from "lucide-react";
+import { UploadCloud, Check, Play, Loader2, Mic, Square, Sparkles, Globe, Clock, Star, Trash2, ZoomIn } from "lucide-react";
+import { AvatarPreviewLightbox } from "./avatar-preview-lightbox";
 import { getTranscription, getSynthesizedSpeech } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
 import { saveCustomVrmToDB } from "@/lib/vrm-storage";
@@ -76,7 +77,8 @@ const SettingsPanel = ({
   
   // Live Voice Recorder State
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [avatarSuiteFilter, setAvatarSuiteFilter] = useState<'all' | 'professional' | 'lifestyle' | 'standard'>('all');
+  const [avatarSuiteFilter, setAvatarSuiteFilter] = useState<'all' | 'professional' | 'lifestyle' | 'robot' | 'species' | 'anime' | 'ai'>('all');
+  const [settingsLightboxId, setSettingsLightboxId] = useState<string | null>(null);
   const [liveAvatarCfg, setLiveAvatarCfg] = useState<LiveAvatarConfig>(() => loadLiveAvatarConfig());
   const [recordedVoiceUrl, setRecordedVoiceUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -307,9 +309,12 @@ const SettingsPanel = ({
 
 
   return (
-    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fadeIn">
+    <div
+      data-testid="maya-settings-drawer-shell"
+      className="absolute inset-0 z-50 flex items-end sm:items-center justify-center lg:items-stretch lg:justify-end bg-black/50 lg:bg-transparent lg:pointer-events-none p-2 sm:p-4 lg:p-0 animate-fadeIn"
+    >
        <audio ref={audioPlayerRef} className="hidden" />
-      <div className="bg-slate-900 border border-cyan-400/40 rounded-2xl p-6 max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl shadow-cyan-500/20">
+      <div className="pointer-events-auto bg-slate-900/95 backdrop-blur-xl border border-cyan-400/40 rounded-2xl lg:rounded-none lg:rounded-l-2xl lg:border-y-0 lg:border-r-0 p-5 max-w-lg lg:max-w-[460px] w-full max-h-[82vh] lg:max-h-full lg:h-full flex flex-col shadow-2xl shadow-cyan-500/20">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-white font-bold text-xl">Settings</h2>
           <button
@@ -482,9 +487,12 @@ const SettingsPanel = ({
                 <div className="flex items-center flex-wrap gap-1.5">
                   {[
                     { id: 'all' as const, label: 'All' },
-                    { id: 'professional' as const, label: 'Professional & Enterprise' },
-                    { id: 'lifestyle' as const, label: 'Everyday & Lifestyle (20)' },
-                    { id: 'standard' as const, label: 'Standard' },
+                    { id: 'professional' as const, label: 'Executives' },
+                    { id: 'lifestyle' as const, label: 'Everyday & Active' },
+                    { id: 'robot' as const, label: 'Robots' },
+                    { id: 'species' as const, label: 'Species' },
+                    { id: 'anime' as const, label: 'Anime / VRM' },
+                    { id: 'ai' as const, label: 'AI & Art' },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -495,6 +503,8 @@ const SettingsPanel = ({
                         avatarSuiteFilter === f.id
                           ? f.id === 'lifestyle'
                             ? "bg-emerald-400 text-slate-950 border-emerald-200"
+                            : f.id === 'species'
+                            ? "bg-rose-400 text-slate-950 border-rose-200"
                             : "bg-amber-400 text-slate-950 border-amber-200"
                           : "bg-slate-800 text-slate-300 border-slate-700 hover:border-cyan-400/40"
                       )}
@@ -504,88 +514,127 @@ const SettingsPanel = ({
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2.5 mb-4">
-                {AVATAR_PRESET_OPTIONS.filter((preset) => {
+              {(() => {
+                const filteredSuite = AVATAR_PRESET_OPTIONS.filter((preset) => {
                   if (avatarSuiteFilter === 'all') return true;
                   const isEnt = Boolean(preset.isProfessional || preset.styleCategory === 'professional');
                   if (avatarSuiteFilter === 'professional') return isEnt;
                   if (avatarSuiteFilter === 'lifestyle') return preset.styleCategory === 'lifestyle';
-                  return !isEnt && preset.styleCategory !== 'lifestyle';
-                }).map((preset) => {
-                  const isSelected =
-                    tempSettings.mayaUrl === preset.id ||
-                    (tempSettings.mayaUrl === '/avatars/companion.vrm' && preset.id === '/avatars/avatar-sample-a.vrm');
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        const updated = {
-                          ...tempSettings,
-                          mayaUrl: preset.id,
-                          voiceName: resolveVoiceForAvatar(preset, preset.defaultVoice),
-                          clothingColor: preset.defaultClothingColor,
-                          hairColor: preset.defaultHairColor,
-                          eyeColor: preset.defaultEyeColor,
-                          accessories: preset.defaultAccessories ?? [],
-                          facialHairStyle: preset.defaultFacialHairStyle || 'none',
-                          avatarCustomization: preset.defaultCustomization
-                            ? ({ ...preset.defaultCustomization } as any)
-                            : undefined,
-                          backdropId: preset.backdropId || tempSettings.backdropId,
-                        };
-                        setTempSettings(updated);
-                        setSettings(updated);
-                      }}
-                      className={cn(
-                        "text-left p-3 rounded-xl border transition-all duration-200 flex flex-col justify-between cursor-pointer",
-                        isSelected
-                          ? "bg-cyan-500/15 border-cyan-400 text-white shadow-lg shadow-cyan-500/15"
-                          : preset.enterpriseRecommended
-                          ? "bg-slate-800/90 border-amber-400/35 text-slate-200 hover:bg-slate-700/80 hover:border-amber-300"
-                          : "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700/80 hover:border-cyan-400/40"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        {preset.thumbnailUrl ? (
-                          <img
-                            src={preset.thumbnailUrl}
-                            alt={preset.name}
+                  if (avatarSuiteFilter === 'robot') return preset.styleCategory === 'robot';
+                  if (avatarSuiteFilter === 'species') return preset.styleCategory === 'species';
+                  if (avatarSuiteFilter === 'anime') return preset.styleCategory === 'anime';
+                  return ['hologram-orb', 'sculpture'].includes(preset.styleCategory);
+                });
+                const selectSuitePreset = (preset: (typeof AVATAR_PRESET_OPTIONS)[number]) => {
+                  const updated = {
+                    ...tempSettings,
+                    mayaUrl: preset.id,
+                    voiceName: resolveVoiceForAvatar(preset, preset.defaultVoice),
+                    clothingColor: preset.defaultClothingColor,
+                    hairColor: preset.defaultHairColor,
+                    eyeColor: preset.defaultEyeColor,
+                    accessories: preset.defaultAccessories ?? [],
+                    facialHairStyle: preset.defaultFacialHairStyle || 'none',
+                    avatarCustomization: preset.defaultCustomization
+                      ? ({ ...preset.defaultCustomization } as any)
+                      : undefined,
+                    backdropId: preset.backdropId || tempSettings.backdropId,
+                  };
+                  setTempSettings(updated);
+                  setSettings(updated);
+                };
+                return (
+                  <>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
+                      {filteredSuite.map((preset) => {
+                        const isSelected =
+                          tempSettings.mayaUrl === preset.id ||
+                          (tempSettings.mayaUrl === '/avatars/companion.vrm' && preset.id === '/avatars/avatar-sample-a.vrm');
+                        return (
+                          <div
+                            key={preset.id}
                             className={cn(
-                              "w-11 h-11 rounded-full object-cover object-top shrink-0 border-2",
-                              preset.enterpriseRecommended ? "border-amber-400/70" : "border-white/25"
+                              "text-left p-2 rounded-xl border transition-all duration-200 flex flex-col justify-between",
+                              isSelected
+                                ? "bg-cyan-500/15 border-cyan-400 text-white shadow-lg shadow-cyan-500/15"
+                                : preset.enterpriseRecommended
+                                ? "bg-slate-800/90 border-amber-400/35 text-slate-200 hover:bg-slate-700/80 hover:border-amber-300"
+                                : "bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700/80 hover:border-cyan-400/40"
                             )}
-                          />
-                        ) : (
-                          <span
-                            className="w-9 h-9 rounded-full border border-white/30 shrink-0 flex items-center justify-center text-xs font-bold text-white"
-                            style={{ backgroundColor: preset.swatchHex }}
                           >
-                            {preset.name.slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                        <span
-                          className={cn(
-                            "text-[10px] font-mono uppercase px-2 py-0.5 rounded border truncate",
-                            preset.enterpriseRecommended
-                              ? "bg-amber-400/20 text-amber-300 border-amber-400/30"
-                              : "bg-black/40 text-cyan-300 border-cyan-400/20"
-                          )}
-                        >
-                          {preset.badge}
-                        </span>
-                      </div>
-                      <div className="text-xs font-bold text-white flex items-start justify-between gap-1.5 leading-snug">
-                        <span className="break-words">{preset.name}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-1 leading-snug break-words">
-                        {preset.enterpriseDomain ? `${preset.enterpriseDomain} • ${preset.subtitle}` : preset.subtitle}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                            <div className="relative w-full aspect-square rounded-lg overflow-hidden bg-slate-950 border border-white/10 mb-2">
+                              <button
+                                type="button"
+                                onClick={() => selectSuitePreset(preset)}
+                                className="w-full h-full block cursor-pointer"
+                                aria-label={`Select ${preset.name}`}
+                              >
+                                {preset.thumbnailUrl ? (
+                                  <img
+                                    src={preset.thumbnailUrl}
+                                    alt={preset.name}
+                                    loading="lazy"
+                                    className="w-full h-full object-cover object-top"
+                                  />
+                                ) : (
+                                  <span
+                                    className="w-full h-full flex items-center justify-center text-sm font-bold text-white"
+                                    style={{ backgroundColor: preset.swatchHex }}
+                                  >
+                                    {preset.name.slice(0, 2).toUpperCase()}
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="avatar-zoom-btn"
+                                aria-label={`Enlarge preview of ${preset.name}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSettingsLightboxId(preset.id);
+                                }}
+                                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-lg bg-slate-950/75 hover:bg-cyan-400 hover:text-slate-950 border border-white/25 text-white flex items-center justify-center transition cursor-pointer"
+                              >
+                                <ZoomIn className="w-3.5 h-3.5" />
+                              </button>
+                              <span
+                                className={cn(
+                                  "absolute bottom-1 left-1 text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border truncate backdrop-blur-sm",
+                                  preset.enterpriseRecommended
+                                    ? "bg-amber-400/25 text-amber-200 border-amber-400/40"
+                                    : "bg-slate-950/75 text-cyan-200 border-white/15"
+                                )}
+                              >
+                                {preset.badge}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => selectSuitePreset(preset)}
+                              className="text-left cursor-pointer"
+                            >
+                              <div className="text-[11px] font-bold text-white flex items-start justify-between gap-1 leading-snug">
+                                <span className="truncate">{preset.name}</span>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                              </div>
+                              <div className="text-[9px] text-slate-400 mt-0.5 truncate">
+                                {preset.enterpriseDomain ? `${preset.enterpriseDomain} • ${preset.subtitle}` : preset.subtitle}
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <AvatarPreviewLightbox
+                      presets={filteredSuite}
+                      previewId={settingsLightboxId}
+                      activeId={tempSettings.mayaUrl}
+                      onChangePreviewId={setSettingsLightboxId}
+                      onSelectAvatar={selectSuitePreset}
+                    />
+                  </>
+                );
+              })()}
               <MayaManager userTier={tempSettings.userTier} />
             </div>
 
@@ -1415,33 +1464,60 @@ const SettingsPanel = ({
             </div>
 
               <h3 className="text-cyan-300 font-bold mb-4">Privacy & Data</h3>
-              <div className="flex items-center justify-between bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20 mb-3">
+              <div className="flex items-center justify-between gap-4 bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20 mb-3">
                 <div>
                   <span className="text-sm font-medium text-white block">Save Conversation History</span>
                   <span className="text-xs text-slate-400">Automatically save all conversations for search, Content Studio cataloging &amp; direct publishing. Disable for incognito sessions.</span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={tempSettings.saveConversationHistory !== false}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setConversationHistoryEnabled(checked);
-                    setTempSettings({ ...tempSettings, saveConversationHistory: checked });
-                  }}
-                  className="w-5 h-5 rounded border-cyan-400/30 accent-cyan-400 cursor-pointer"
-                />
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Save Conversation History"
+                    className="sr-only peer"
+                    checked={tempSettings.saveConversationHistory !== false}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setConversationHistoryEnabled(checked);
+                      setTempSettings({ ...tempSettings, saveConversationHistory: checked });
+                    }}
+                  />
+                  <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
               </div>
-              <div className="flex items-center justify-between bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20">
+              <div className="flex items-center justify-between gap-4 bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20 mb-3">
+                <div>
+                  <span className="text-sm font-medium text-white block">Save Voice Transcripts to Chat History</span>
+                  <span className="text-xs text-slate-400">Keep spoken microphone prompts and transcripts saved inside your conversation timeline.</span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Save Voice Transcripts to Chat History"
+                    className="sr-only peer"
+                    checked={tempSettings.saveVoiceTranscripts !== false}
+                    onChange={(e) => setTempSettings({ ...tempSettings, saveVoiceTranscripts: e.target.checked })}
+                  />
+                  <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
+              </div>
+              <div className="flex items-center justify-between gap-4 bg-slate-900/60 p-3 rounded-lg border border-cyan-400/20">
                 <div>
                   <span className="text-sm font-medium text-white block">Enable Emotion Tracking</span>
                   <span className="text-xs text-slate-400">Allow on-device emotion detection via webcam. (Optional)</span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={tempSettings.enableEmotionTracking || false}
-                  onChange={(e) => setTempSettings({ ...tempSettings, enableEmotionTracking: e.target.checked })}
-                  className="w-5 h-5 rounded border-cyan-400/30 accent-cyan-400 cursor-pointer"
-                />
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Enable Emotion Tracking"
+                    className="sr-only peer"
+                    checked={tempSettings.enableEmotionTracking || false}
+                    onChange={(e) => setTempSettings({ ...tempSettings, enableEmotionTracking: e.target.checked })}
+                  />
+                  <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+                </label>
               </div>
             </div>
 

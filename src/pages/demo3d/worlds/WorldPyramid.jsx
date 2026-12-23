@@ -45,17 +45,22 @@ export default function WorldPyramid({ position, visible }) {
   const [hoveredSatellite, setHoveredSatellite] = useState(null);
   const satellitesGroupRef = useRef();
 
-  // 9 Connected Native SentAient Applications (3D Mesh Orbitals)
+  // 14 Connected Native SentAient Applications (3D Mesh Orbitals)
   const meshSatellites = useMemo(() => [
     { id: 'legaleagle', name: 'LegalEagle', category: 'Legal & Contracts', color: '#60a5fa', note: 523.25, angle: 0 },
-    { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Video', color: '#f59e0b', note: 587.33, angle: (Math.PI * 2) * (1 / 9) },
-    { id: 'finance_app', name: 'Finance Hub', category: 'Finance & Ledgers', color: '#10b981', note: 659.25, angle: (Math.PI * 2) * (2 / 9) },
-    { id: 'lim_quant', name: 'Lim Quant', category: 'Quant Finance', color: '#14b8a6', note: 698.46, angle: (Math.PI * 2) * (3 / 9) },
-    { id: 'maya_avatar', name: 'Maya AI Avatar', category: 'Sales Concierge', color: '#06b6d4', note: 783.99, angle: (Math.PI * 2) * (4 / 9) },
-    { id: 'agent_studio', name: 'Agent Studio', category: 'Coding Engine', color: '#a855f7', note: 880.00, angle: (Math.PI * 2) * (5 / 9) },
-    { id: 'comprehensive_analytics', name: 'Analytics Hub', category: 'BI Intelligence', color: '#3b82f6', note: 987.77, angle: (Math.PI * 2) * (6 / 9) },
-    { id: 'mindwave', name: 'MindWave', category: 'Health & Wellness', color: '#2dd4bf', note: 1046.50, angle: (Math.PI * 2) * (7 / 9) },
-    { id: 'sphinx', name: 'Sphinx Core', category: 'Cybersecurity', color: '#f43f5e', note: 1174.66, angle: (Math.PI * 2) * (8 / 9) }
+    { id: 'autopilot', name: 'Autopilot', category: 'Marketing & Growth', color: '#f59e0b', note: 587.33, angle: (Math.PI * 2) * (1 / 14) },
+    { id: 'finance_app', name: 'Liquid Finance', category: 'GAAP, Tax & Banking', color: '#10b981', note: 659.25, angle: (Math.PI * 2) * (2 / 14) },
+    { id: 'lim_quant', name: 'Contango Quant', category: 'Quant Trading', color: '#14b8a6', note: 698.46, angle: (Math.PI * 2) * (3 / 14) },
+    { id: 'maya_concierge', name: 'Maya AI Studio', category: 'Sales & Concierge', color: '#06b6d4', note: 783.99, angle: (Math.PI * 2) * (4 / 14) },
+    { id: 'agent_studio', name: 'Matrix Engine', category: 'Coding Engine', color: '#a855f7', note: 880.00, angle: (Math.PI * 2) * (5 / 14) },
+    { id: 'lightspeed', name: 'LightSpeed', category: 'Edge Security', color: '#0ea5e9', note: 932.33, angle: (Math.PI * 2) * (6 / 14) },
+    { id: 'sphinx_security', name: 'Sphinx OS', category: 'Real Estate & Intel', color: '#f43f5e', note: 987.77, angle: (Math.PI * 2) * (7 / 14) },
+    { id: 'fantasy_quant', name: 'FantasyQuant', category: 'Sports Analytics', color: '#f97316', note: 1046.50, angle: (Math.PI * 2) * (8 / 14) },
+    { id: 'mindwave', name: 'MindWave', category: 'Cognitive Wellness', color: '#2dd4bf', note: 1108.73, angle: (Math.PI * 2) * (9 / 14) },
+    { id: 'elevate', name: 'Elevate', category: 'Peak Performance', color: '#34d399', note: 1174.66, angle: (Math.PI * 2) * (10 / 14) },
+    { id: 'icebreaker', name: 'Icebreaker', category: 'Live Social', color: '#ec4899', note: 1244.51, angle: (Math.PI * 2) * (11 / 14) },
+    { id: 'interstellar', name: 'Interstellar', category: 'Spatial Fleet', color: '#3b82f6', note: 1318.51, angle: (Math.PI * 2) * (12 / 14) },
+    { id: 'pyramid', name: 'Pyramid Brain', category: 'Business Ops OS', color: '#c084fc', note: 1396.91, angle: (Math.PI * 2) * (13 / 14) }
   ], []);
 
   // Web Audio native harmonic chime feedback
@@ -80,6 +85,7 @@ export default function WorldPyramid({ position, visible }) {
   };
 
   useEffect(() => {
+    if (!visible) return undefined;
     let isMounted = true;
     const normalizeTelemetry = (data) => {
       if (!data) return null;
@@ -120,7 +126,7 @@ export default function WorldPyramid({ position, visible }) {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [visible]);
 
   // Load official high-res Pyramid emblem
   const logoTex = useLoader(THREE.TextureLoader, '/pyramid_logo_final.png');
@@ -715,7 +721,7 @@ export default function WorldPyramid({ position, visible }) {
           anchorY="middle"
           letterSpacing={0.12}
         >
-          DYNAMIC FLEET: 10 ACTIVE VERTICALS • 9-APP MESH ROUTER • MAYA CONCIERGE • WEB • IOS • ANDROID
+          DYNAMIC FLEET: 10 ACTIVE VERTICALS • 14-APP MESH ROUTER • MAYA OPS BRAIN • WEB • IOS • ANDROID
         </Text>
 
         <Text

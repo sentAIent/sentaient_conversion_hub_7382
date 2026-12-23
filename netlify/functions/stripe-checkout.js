@@ -31,6 +31,10 @@ const FALLBACK_CATALOG = {
   singularity: { name: 'Singularity — 100,000 Aether Credits', price: 299.99, currency: 'usd', mode: 'payment', credits: 100000 },
   proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, currency: 'usd', mode: 'subscription', interval: 'month', credits: 2000 },
   aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, currency: 'usd', mode: 'subscription', interval: 'month' },
+  mi_amor_cash_2: { name: 'Mi Amor — Spark Starter (2 Cash + 50 Gold)', price: 1.99, currency: 'usd', mode: 'payment', credits: 50 },
+  mi_amor_cash_5: { name: 'Mi Amor — Date Night Pack (5 Cash + 150 Gold)', price: 4.99, currency: 'usd', mode: 'payment', credits: 150 },
+  mi_amor_cash_10: { name: 'Mi Amor — Grand Romance (10 Cash + 400 Gold)', price: 9.99, currency: 'usd', mode: 'payment', credits: 400 },
+  mi_amor_cash_25: { name: 'Mi Amor — Forever Collection (25 Cash + 1,200 Gold)', price: 24.99, currency: 'usd', mode: 'payment', credits: 1200 },
 };
 
 const PYRAMID_VERTICAL_PRICES = Object.freeze({

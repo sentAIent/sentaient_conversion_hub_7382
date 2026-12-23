@@ -4,10 +4,17 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, Download, Search, Sparkles } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
 import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { ColumnRankToggle, RankBadge } from '@/components/common/RankBadge';
 import {
   type LiveComparisonPrefsApi,
   useLiveComparisonPreferences,
 } from '@/hooks/useLiveComparisonPreferences';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+} from '@/lib/quant/dataPointRankingEngine';
 import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import { PACE_BADGE_STYLES } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import type { MultiFormatFantasyProjection } from '@/lib/quant/nflSlateLedgerEngine';
@@ -49,6 +56,43 @@ export function FantasyScoringBoard({
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<ScoringFormatKey>('pprProj');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const rankings = useDataPointRankings();
+
+  const displayedMetricIds = useMemo(() => {
+    const ids: string[] = [];
+    if (showCol('ppr')) ids.push('fant_ppr');
+    if (showCol('half_ppr')) ids.push('fant_halfPpr');
+    if (showCol('std')) ids.push('fant_std');
+    if (showCol('tep')) ids.push('fant_tep');
+    if (showCol('pass6')) ids.push('fant_pass6');
+    if (showCol('p10_p90')) ids.push('fant_floorP10', 'fant_ceilingP90');
+    if (showCol('dfs_value')) ids.push('fant_dkValue', 'fant_fdValue');
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePrefs.visibleColumnsByDomain, showLiveColumns]);
+
+  const rankByProjId = useMemo(() => {
+    const raw = computeDatasetRankingLookup(projections, [
+      { metricId: 'fant_ppr', accessor: (r) => r.pprProj },
+      { metricId: 'fant_halfPpr', accessor: (r) => r.halfPprProj },
+      { metricId: 'fant_std', accessor: (r) => r.stdProj },
+      { metricId: 'fant_tep', accessor: (r) => r.tepProj },
+      { metricId: 'fant_pass6', accessor: (r) => r.pass6Proj },
+      { metricId: 'fant_floorP10', accessor: (r) => r.floorP10 },
+      { metricId: 'fant_ceilingP90', accessor: (r) => r.ceilingP90 },
+      { metricId: 'fant_dkValue', accessor: (r) => r.dkValuePer1k },
+      { metricId: 'fant_fdValue', accessor: (r) => r.fdValuePer1k },
+    ]);
+    const map: Record<string, Record<string, MetricRankResult | null>> = {};
+    projections.forEach((proj, idx) => {
+      const entry: Record<string, MetricRankResult | null> = {};
+      for (const mId of Object.keys(raw)) {
+        entry[mId] = raw[mId]?.[idx] ?? null;
+      }
+      map[proj.projId] = entry;
+    });
+    return map;
+  }, [projections]);
 
   const gamesList = useMemo(
     () => ['ALL', ...Array.from(new Set(projections.map((p) => p.gameId)))],
@@ -178,6 +222,13 @@ export function FantasyScoringBoard({
         compact
       />
 
+      <RankingsControlBar
+        rankings={rankings}
+        displayedMetricIds={displayedMetricIds}
+        primaryCategories={['fantasy_scoring']}
+        contextLabel="Fantasy Scoring"
+      />
+
       <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 overflow-x-auto">
         <table className="w-full text-xs font-mono">
           <thead>
@@ -185,23 +236,32 @@ export function FantasyScoringBoard({
               <th className="pb-3 px-2 text-left">Player &amp; Projected Stat Line</th>
               {showCol('ppr') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('pprProj')} className="inline-flex items-center gap-1 hover:text-white">
-                    Full PPR <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('pprProj')} className="inline-flex items-center gap-1 hover:text-white">
+                      Full PPR <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_ppr" mode={rankings.getMetricMode('fant_ppr')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('half_ppr') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('halfPprProj')} className="inline-flex items-center gap-1 hover:text-white">
-                    Half-PPR <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('halfPprProj')} className="inline-flex items-center gap-1 hover:text-white">
+                      Half-PPR <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_halfPpr" mode={rankings.getMetricMode('fant_halfPpr')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('std') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('stdProj')} className="inline-flex items-center gap-1 hover:text-white">
-                    Standard <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('stdProj')} className="inline-flex items-center gap-1 hover:text-white">
+                      Standard <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_std" mode={rankings.getMetricMode('fant_std')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('tep') && (
@@ -211,28 +271,38 @@ export function FantasyScoringBoard({
                       TE-Prem <ArrowUpDown size={10} />
                     </button>
                     <QuantTooltip termKey="te_premium_scoring" />
+                    <ColumnRankToggle metricId="fant_tep" mode={rankings.getMetricMode('fant_tep')} onCycle={rankings.cycleMetricMode} />
                   </span>
                 </th>
               )}
               {showCol('pass6') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('pass6Proj')} className="inline-flex items-center gap-1 hover:text-white">
-                    6pt PassTD <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('pass6Proj')} className="inline-flex items-center gap-1 hover:text-white">
+                      6pt PassTD <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_pass6" mode={rankings.getMetricMode('fant_pass6')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('p10_p90') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('ceilingP90')} className="inline-flex items-center gap-1 hover:text-white">
-                    P10 – P90 <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('ceilingP90')} className="inline-flex items-center gap-1 hover:text-white">
+                      P10 – P90 <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_ceilingP90" mode={rankings.getMetricMode('fant_ceilingP90')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('dfs_value') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('dkValuePer1k')} className="inline-flex items-center gap-1 hover:text-white">
-                    DK / FD Val <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('dkValuePer1k')} className="inline-flex items-center gap-1 hover:text-white">
+                      DK / FD Val <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="fant_dkValue" mode={rankings.getMetricMode('fant_dkValue')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('live_fantasy_pts') && <th className="pb-3 px-2 text-right text-emerald-300">Live PPR</th>}
@@ -255,20 +325,57 @@ export function FantasyScoringBoard({
                   </div>
                   {showCol('model_stat_line') && <div className="text-[10px] text-slate-400">{fmtStats(p)}</div>}
                 </td>
-                {showCol('ppr') && <td className="py-3 px-2 text-right text-white font-black">{p.pprProj.toFixed(1)}</td>}
-                {showCol('half_ppr') && <td className="py-3 px-2 text-right text-cyan-300 font-bold">{p.halfPprProj.toFixed(1)}</td>}
-                {showCol('std') && <td className="py-3 px-2 text-right text-slate-300">{p.stdProj.toFixed(1)}</td>}
-                {showCol('tep') && <td className="py-3 px-2 text-right text-purple-300 font-bold">{p.tepProj.toFixed(1)}</td>}
-                {showCol('pass6') && <td className="py-3 px-2 text-right text-amber-300">{p.pass6Proj.toFixed(1)}</td>}
+                {showCol('ppr') && (
+                  <td className="py-3 px-2 text-right">
+                    <div className="text-white font-black">{p.pprProj.toFixed(1)}</div>
+                    <RankBadge info={rankByProjId[p.projId]?.fant_ppr} mode={rankings.getMetricMode('fant_ppr')} compact />
+                  </td>
+                )}
+                {showCol('half_ppr') && (
+                  <td className="py-3 px-2 text-right">
+                    <div className="text-cyan-300 font-bold">{p.halfPprProj.toFixed(1)}</div>
+                    <RankBadge info={rankByProjId[p.projId]?.fant_halfPpr} mode={rankings.getMetricMode('fant_halfPpr')} compact />
+                  </td>
+                )}
+                {showCol('std') && (
+                  <td className="py-3 px-2 text-right">
+                    <div className="text-slate-300">{p.stdProj.toFixed(1)}</div>
+                    <RankBadge info={rankByProjId[p.projId]?.fant_std} mode={rankings.getMetricMode('fant_std')} compact />
+                  </td>
+                )}
+                {showCol('tep') && (
+                  <td className="py-3 px-2 text-right">
+                    <div className="text-purple-300 font-bold">{p.tepProj.toFixed(1)}</div>
+                    <RankBadge info={rankByProjId[p.projId]?.fant_tep} mode={rankings.getMetricMode('fant_tep')} compact />
+                  </td>
+                )}
+                {showCol('pass6') && (
+                  <td className="py-3 px-2 text-right">
+                    <div className="text-amber-300">{p.pass6Proj.toFixed(1)}</div>
+                    <RankBadge info={rankByProjId[p.projId]?.fant_pass6} mode={rankings.getMetricMode('fant_pass6')} compact />
+                  </td>
+                )}
                 {showCol('p10_p90') && (
                   <td className="py-3 px-2 text-right text-slate-300">
-                    {p.floorP10.toFixed(1)} – <span className="text-emerald-400 font-bold">{p.ceilingP90.toFixed(1)}</span>
+                    <div>
+                      {p.floorP10.toFixed(1)} – <span className="text-emerald-400 font-bold">{p.ceilingP90.toFixed(1)}</span>
+                    </div>
+                    <div className="flex justify-end gap-1 mt-0.5">
+                      <RankBadge info={rankByProjId[p.projId]?.fant_floorP10} mode={rankings.getMetricMode('fant_floorP10')} compact />
+                      <RankBadge info={rankByProjId[p.projId]?.fant_ceilingP90} mode={rankings.getMetricMode('fant_ceilingP90')} compact />
+                    </div>
                   </td>
                 )}
                 {showCol('dfs_value') && (
                   <td className="py-3 px-2 text-right text-[11px]">
-                    <div className="text-slate-200">${p.dkSalary} ({p.dkValuePer1k}x)</div>
-                    <div className="text-slate-500">${p.fdSalary} ({p.fdValuePer1k}x)</div>
+                    <div className="text-slate-200 inline-flex items-center gap-1 justify-end">
+                      <span>${p.dkSalary} ({p.dkValuePer1k}x)</span>
+                      <RankBadge info={rankByProjId[p.projId]?.fant_dkValue} mode={rankings.getMetricMode('fant_dkValue')} compact />
+                    </div>
+                    <div className="text-slate-500 inline-flex items-center gap-1 justify-end">
+                      <span>${p.fdSalary} ({p.fdValuePer1k}x)</span>
+                      <RankBadge info={rankByProjId[p.projId]?.fant_fdValue} mode={rankings.getMetricMode('fant_fdValue')} compact />
+                    </div>
                   </td>
                 )}
                 {showCol('live_fantasy_pts') && (

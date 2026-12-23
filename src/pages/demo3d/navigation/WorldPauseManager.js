@@ -4,7 +4,8 @@
 // inputs so users never fly past a world without absorbing its content and visuals.
 
 export const WORLD_PAUSE_STATIONS = [
-  { id: 'mindwave', name: 'MindWave', p: 0.038, triggerMin: 0.026, triggerMax: 0.046, duration: 2500 },
+  { id: 'toroidal', name: 'Toroidal Field', p: 0.014, triggerMin: 0.011, triggerMax: 0.0165, duration: 3500 },
+  { id: 'mindwave', name: 'MindWave', p: 0.038, triggerMin: 0.0325, triggerMax: 0.046, duration: 2500 },
   { id: 'icebreaker', name: 'Icebreaker', p: 0.135, triggerMin: 0.110, triggerMax: 0.145, duration: 8000, isIcebreaker: true },
   { id: 'interstellar', name: 'Interstellar', p: 0.200, triggerMin: 0.188, triggerMax: 0.212, duration: 2500 },
   { id: 'legal', name: 'Legal Eagle', p: 0.248, triggerMin: 0.238, triggerMax: 0.258, duration: 2500 },
@@ -19,7 +20,8 @@ export const WORLD_PAUSE_STATIONS = [
   { id: 'matrix', name: 'Matrix', p: 0.842, triggerMin: 0.832, triggerMax: 0.852, duration: 2500 },
   { id: 'lightspeed', name: 'LightSpeed', p: 0.893, triggerMin: 0.884, triggerMax: 0.902, duration: 2500 },
   { id: 'clove', name: 'CloveH2O', p: 0.939, triggerMin: 0.930, triggerMax: 0.948, duration: 2500 },
-  { id: 'sentaient', name: 'sentAIent', p: 0.979, triggerMin: 0.970, triggerMax: 0.988, duration: 4000 }
+  { id: 'sentaient', name: 'sentAIent', p: 0.979, triggerMin: 0.970, triggerMax: 0.984, duration: 4000 },
+  { id: 'sentaient_toroidal', name: 'sentAIent Toroidal Field', p: 0.992, triggerMin: 0.9885, triggerMax: 0.9955, duration: 3500 }
 ];
 
 let isGlobalInputLocked = false;

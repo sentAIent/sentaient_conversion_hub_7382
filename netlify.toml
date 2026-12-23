@@ -156,6 +156,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/mi-amor"
+  to = "/.netlify/functions/mi-amor-api"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya-speech"
   to = "/.netlify/functions/maya-speech"
   status = 200

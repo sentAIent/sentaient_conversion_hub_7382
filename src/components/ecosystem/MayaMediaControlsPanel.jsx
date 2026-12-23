@@ -181,39 +181,9 @@ export function MayaMediaControlsBar({
             }`}
           >
             <Smile className="w-3 h-3" />
-            <span>Lip Sync: {lipSyncEnabled ? 'ON' : 'OFF'}</span>
-          </button>
+          <span>Lip {lipSyncEnabled ? 'ON' : 'OFF'}</span>
+        </button>
         )}
-
-        {onToggleLipSync && lipSyncEnabled && onChangeLipSyncIntensity && (() => {
-          const nextIntensity =
-            lipSyncIntensity === 'subtle'
-              ? 'balanced'
-              : lipSyncIntensity === 'balanced'
-              ? 'expressive'
-              : 'subtle';
-          const intensityLabel =
-            lipSyncIntensity === 'subtle'
-              ? 'Subtle'
-              : lipSyncIntensity === 'expressive'
-              ? 'Expressive'
-              : 'Balanced';
-          return (
-            <button
-              type="button"
-              data-testid="maya-lipsync-intensity"
-              onClick={() => onChangeLipSyncIntensity(nextIntensity)}
-              title={`Lip-sync mouth motion intensity: ${intensityLabel} (click to cycle Subtle / Balanced / Expressive)`}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono cursor-pointer transition ${
-                isLightTheme
-                  ? 'bg-slate-100 border-slate-300 text-slate-800 hover:bg-slate-200'
-                  : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <span>{intensityLabel}</span>
-            </button>
-          );
-        })()}
       </div>
 
       <button
@@ -360,30 +330,40 @@ export function MayaMediaControlsDrawer({
           </button>
         </div>
 
-        <label className="flex items-center gap-2 text-[10px] text-slate-300 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={autoPauseOnHidden}
-            onChange={(e) => onUpdateModality({ autoPauseOnHidden: e.target.checked })}
-            className="rounded border-white/25 bg-black/50 accent-indigo-500 cursor-pointer"
-          />
+        <label className="flex items-center justify-between gap-3 py-0.5 text-[10px] text-slate-300 cursor-pointer select-none">
           <span>Auto-pause audio when browser tab is hidden</span>
+          <span className="relative inline-flex items-center shrink-0">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Auto-pause audio when browser tab is hidden"
+              checked={autoPauseOnHidden}
+              onChange={(e) => onUpdateModality({ autoPauseOnHidden: e.target.checked })}
+              className="sr-only peer"
+            />
+            <span className="w-8 h-4.5 bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-transform peer-checked:after:translate-x-3.5" style={{ height: '18px' }} />
+          </span>
         </label>
 
-        <label className="flex items-center gap-2 text-[10px] text-slate-300 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={lipSyncEnabled}
-            onChange={(e) => {
-              if (onToggleLipSync && e.target.checked !== lipSyncEnabled) {
-                onToggleLipSync();
-              } else {
-                onUpdateModality({ lipSyncEnabled: e.target.checked });
-              }
-            }}
-            className="rounded border-white/25 bg-black/50 accent-cyan-400 cursor-pointer"
-          />
-          <span>Avatar mouth lip-sync while speaking (turn off to keep mouth still during speech)</span>
+        <label className="flex items-center justify-between gap-3 py-0.5 text-[10px] text-slate-300 cursor-pointer select-none">
+          <span>Avatar mouth lip-sync while speaking</span>
+          <span className="relative inline-flex items-center shrink-0">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Avatar mouth lip-sync while speaking"
+              checked={lipSyncEnabled}
+              onChange={(e) => {
+                if (onToggleLipSync && e.target.checked !== lipSyncEnabled) {
+                  onToggleLipSync();
+                } else {
+                  onUpdateModality({ lipSyncEnabled: e.target.checked });
+                }
+              }}
+              className="sr-only peer"
+            />
+            <span className="w-8 bg-slate-700 rounded-full peer peer-checked:bg-cyan-500 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-transform peer-checked:after:translate-x-3.5" style={{ height: '18px' }} />
+          </span>
         </label>
 
         <div className={`flex items-center justify-between gap-2 pt-1 ${!lipSyncEnabled ? 'opacity-45 pointer-events-none' : ''}`}>

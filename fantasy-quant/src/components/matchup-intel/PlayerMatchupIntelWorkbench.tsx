@@ -35,6 +35,13 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useSubscription } from '@/components/SubscriptionContext';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { ColumnRankToggle, RankBadge } from '@/components/common/RankBadge';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+} from '@/lib/quant/dataPointRankingEngine';
 import type {
   DossierChartSpec,
   DossierTableSpec,
@@ -336,6 +343,69 @@ export function PlayerMatchupIntelWorkbench() {
   const [dossier, setDossier] = useState<PlayerMatchupDossier | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [upgradeRequired, setUpgradeRequired] = useState<boolean>(false);
+  const rankings = useDataPointRankings();
+
+  const dossierDisplayedIds = useMemo(
+    () => [
+      'fant_ppr',
+      'fant_dkValue',
+      'dos_exploitability',
+      'dos_volume',
+      'dos_efficiency',
+      'dos_trench',
+      'dos_defMatchup',
+      'dos_script',
+      'dos_healthEnv',
+      'bet_edgePct',
+    ],
+    []
+  );
+
+  const playerDirectoryRankMap = useMemo(() => {
+    const raw = computeDatasetRankingLookup(players, [
+      { metricId: 'fant_ppr', accessor: (p) => p.pprProj },
+    ]);
+    const map: Record<string, MetricRankResult | null> = {};
+    players.forEach((p, idx) => {
+      map[p.playerName] = raw.fant_ppr?.[idx] ?? null;
+    });
+    return map;
+  }, [players]);
+
+  const radarRankMap = useMemo<Record<string, MetricRankResult | null>>(() => {
+    if (!dossier) return {};
+    const radar = dossier.charts.find((c) => c.chartType === 'radar');
+    if (!radar) return {};
+    const axisToId: Record<string, string> = {
+      Volume: 'dos_volume',
+      Efficiency: 'dos_efficiency',
+      'OL Trench': 'dos_trench',
+      'Def Matchup': 'dos_defMatchup',
+      'Game Script': 'dos_script',
+      'Health / Env': 'dos_healthEnv',
+    };
+    const out: Record<string, MetricRankResult | null> = {};
+    for (const row of radar.data) {
+      const mId = axisToId[String(row[radar.xKey])];
+      const sc = Number(row.score);
+      if (mId && Number.isFinite(sc)) {
+        out[mId] = {
+          rank: Math.max(1, Math.round(((100 - sc) / 100) * Math.max(1, players.length)) + 1),
+          total: Math.max(1, players.length),
+          percentile: Math.max(0, Math.min(100, Math.round(sc))),
+        };
+      }
+    }
+    out.dos_exploitability = {
+      rank: Math.max(
+        1,
+        Math.round(((100 - dossier.exploitabilityScore) / 100) * Math.max(1, players.length)) + 1
+      ),
+      total: Math.max(1, players.length),
+      percentile: dossier.exploitabilityScore,
+    };
+    return out;
+  }, [dossier, players.length]);
 
   const loadDossier = useCallback(
     async (playerName: string) => {
@@ -505,6 +575,13 @@ export function PlayerMatchupIntelWorkbench() {
             ))}
           </select>
         </div>
+
+        <RankingsControlBar
+          rankings={rankings}
+          displayedMetricIds={dossierDisplayedIds}
+          primaryCategories={['matchup_dossier', 'fantasy_scoring', 'betting_props']}
+          contextLabel="Matchup Dossier"
+        />
       </section>
 
       {loading || !dossier ? (
@@ -560,17 +637,79 @@ export function PlayerMatchupIntelWorkbench() {
 
             {/* 6 KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-              {dossier.kpis.map((k) => (
-                <div
-                  key={k.label}
-                  className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 space-y-1"
-                >
-                  <div className="text-[10px] font-mono uppercase text-slate-400">{k.label}</div>
-                  <div className="text-sm font-black font-mono text-white">{k.value}</div>
-                  {k.delta && <div className="text-[10px] font-mono text-cyan-300">{k.delta}</div>}
-                </div>
-              ))}
+              {dossier.kpis.map((k, kIdx) => {
+                const kMetricId =
+                  kIdx === 0
+                    ? 'fant_ppr'
+                    : kIdx === 2
+                      ? 'dos_exploitability'
+                      : kIdx === 5
+                        ? 'fant_dkValue'
+                        : null;
+                const kRank =
+                  kMetricId === 'fant_ppr'
+                    ? playerDirectoryRankMap[dossier.playerName]
+                    : kMetricId === 'dos_exploitability'
+                      ? radarRankMap.dos_exploitability
+                      : null;
+                return (
+                  <div
+                    key={k.label}
+                    className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 space-y-1"
+                  >
+                    <div className="text-[10px] font-mono uppercase text-slate-400 flex items-center justify-between gap-1">
+                      <span>{k.label}</span>
+                      {kMetricId && (
+                        <ColumnRankToggle
+                          metricId={kMetricId}
+                          mode={rankings.getMetricMode(kMetricId)}
+                          onCycle={rankings.cycleMetricMode}
+                        />
+                      )}
+                    </div>
+                    <div className="text-sm font-black font-mono text-white flex items-center gap-1.5 flex-wrap">
+                      <span>{k.value}</span>
+                      {kMetricId && kRank && (
+                        <RankBadge
+                          info={kRank}
+                          mode={rankings.getMetricMode(kMetricId)}
+                          compact
+                        />
+                      )}
+                    </div>
+                    {k.delta && <div className="text-[10px] font-mono text-cyan-300">{k.delta}</div>}
+                  </div>
+                );
+              })}
             </div>
+
+            {/* 6-Axis Exploitability Rankings Strip (Respects Radar Axis Toggle State) */}
+            {Object.entries(radarRankMap).some(
+              ([id]) => id !== 'dos_exploitability' && rankings.getMetricMode(id) !== 'off'
+            ) && (
+              <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-800/80">
+                {[
+                  ['dos_volume', 'Volume'],
+                  ['dos_efficiency', 'Efficiency'],
+                  ['dos_trench', 'OL Trench'],
+                  ['dos_defMatchup', 'Def Matchup'],
+                  ['dos_script', 'Game Script'],
+                  ['dos_healthEnv', 'Health / Env'],
+                ].map(([mId, label]) => {
+                  const mode = rankings.getMetricMode(mId);
+                  if (mode === 'off') return null;
+                  return (
+                    <div
+                      key={mId}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1 text-[10px] font-mono text-slate-300"
+                    >
+                      <span>{label}:</span>
+                      <RankBadge info={radarRankMap[mId]} mode={mode} compact />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Supreme Admin V1/V2/V3 Overlay (Strictly Admin Only) */}

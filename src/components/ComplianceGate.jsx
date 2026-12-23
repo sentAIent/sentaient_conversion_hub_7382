@@ -2,11 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 const ComplianceGate = ({ children }) => {
     const [hasConsented, setHasConsented] = useState(true); // Default true until checked
     const [isChecking, setIsChecking] = useState(true);
     const { currentUser } = useAuth() || {};
+
+    useModalOverlaySync(!isChecking && !hasConsented);
 
     useEffect(() => {
         const checkConsent = async () => {
@@ -98,7 +101,7 @@ const ComplianceGate = ({ children }) => {
     }
 
     return (
-        <div className="fixed inset-0 z-[9999] bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className={`fixed inset-0 z-[9999] ${MODAL_BACKDROP_CLASS} flex items-center justify-center p-4 transition-colors duration-200`}>
             <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-8 shadow-brand relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-conversion to-primary"></div>
                 

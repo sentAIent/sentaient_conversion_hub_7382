@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -46,6 +46,10 @@ const WormholeContango = ({ position, rotation = [0, 0, 0], length = 6000, radiu
     tex.repeat.set(4, Math.max(20, Math.round(length / 280)));
     return tex;
   }, [length]);
+
+  useEffect(() => () => {
+    quantTexture?.dispose();
+  }, [quantTexture]);
 
   useFrame((state) => {
     if (!visible) return;

@@ -9,6 +9,13 @@ import { VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import * as THREE from "three";
 import { Loader2, Info, Sparkles, RefreshCw } from "lucide-react";
 import { getCustomVrmFromDB } from "@/lib/vrm-storage";
+import {
+  buildProceduralCharacter,
+  disposeProceduralCharacter,
+  isProceduralAvatarUrl,
+  updateProceduralCharacterFrame,
+  type ProceduralCharacterRefs,
+} from "@/lib/procedural-characters";
 import { AVATAR_PRESET_OPTIONS, getAvatarPresetById } from "@/lib/avatar-presets";
 import { getAnimatedQuaternionBoneNames } from "@/lib/glb-animation-utils";
 import {
@@ -421,10 +428,10 @@ const VRMScene = ({
 
   const rawUrl = mayaUrl ? mayaUrl.split("#")[0] : "/avatars/vrm1-sample.vrm";
   const baseVrmUrl = rawUrl.includes("realistic-michelle.glb") ? "/avatars/vrm1-sample.vrm" : rawUrl;
-  const isProceduralOrb = baseVrmUrl === "procedural://neural-orb";
+  const isProcedural = isProceduralAvatarUrl(baseVrmUrl);
+  const isProceduralOrb = isProcedural;
   const isProceduralChronos = baseVrmUrl === "procedural://quantum-chronos";
   const isProceduralSovereign = baseVrmUrl === "procedural://sovereign-monolith";
-  const isProcedural = isProceduralOrb || isProceduralChronos || isProceduralSovereign;
 
   // Reset right-click dragged limbs & head back to natural resting pose when requested
   useEffect(() => {
@@ -976,10 +983,10 @@ const VRMScene = ({
                     side: THREE.DoubleSide,
                   });
                   const visor = new THREE.Mesh(
-                    new THREE.CylinderGeometry(8.6, 8.1, 4.8, 36, 1, false, -Math.PI * 0.23, Math.PI * 0.46),
+                    new THREE.CylinderGeometry(9.25, 8.75, 5.9, 36, 1, false, -Math.PI * 0.31, Math.PI * 0.62),
                     visorMat
                   );
-                  visor.position.set(0, 6.0, 4.2);
+                  visor.position.set(0, 7.6, 5.2);
                   faceRig.add(visor);
 
                   // Satin Titanium Visor Brow & Chin Trim
@@ -989,69 +996,76 @@ const VRMScene = ({
                     roughness: 0.2,
                   });
                   const browTrim = new THREE.Mesh(
-                    new THREE.CylinderGeometry(8.72, 8.72, 0.22, 36, 1, true, -Math.PI * 0.235, Math.PI * 0.47),
+                    new THREE.CylinderGeometry(9.39, 9.39, 0.26, 36, 1, true, -Math.PI * 0.315, Math.PI * 0.63),
                     bezelMat
                   );
-                  browTrim.position.set(0, 8.42, 4.2);
+                  browTrim.position.set(0, 10.56, 5.2);
                   faceRig.add(browTrim);
+
+                  const chinTrim = new THREE.Mesh(
+                    new THREE.CylinderGeometry(8.89, 8.89, 0.22, 36, 1, true, -Math.PI * 0.3, Math.PI * 0.6),
+                    bezelMat
+                  );
+                  chinTrim.position.set(0, 4.64, 5.2);
+                  faceRig.add(chinTrim);
 
                   // 2. Sleek Futuristic Cyber-Optic Eyes (tapered horizontal light bars)
                   const eyeMat = new THREE.MeshStandardMaterial({
-                    color: new THREE.Color("#7dd3fc"),
-                    emissive: new THREE.Color("#0ea5e9"),
-                    emissiveIntensity: 2.8,
-                    roughness: 0.1,
-                    metalness: 0.2,
+                    color: new THREE.Color("#bae6fd"),
+                    emissive: new THREE.Color("#38bdf8"),
+                    emissiveIntensity: 3.2,
+                    roughness: 0.08,
+                    metalness: 0.15,
                   });
-                  const eyeGeo = new THREE.CapsuleGeometry(0.26, 1.3, 8, 16);
+                  const eyeGeo = new THREE.CapsuleGeometry(0.42, 1.85, 8, 16);
 
                   const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
                   leftEye.name = "nexus_eye_left";
                   leftEye.scale.set(1.0, 1.0, 0.28);
-                  leftEye.rotation.set(0, 0.24, Math.PI / 2 + 0.08);
-                  leftEye.position.set(2.35, 6.65, 12.35);
+                  leftEye.rotation.set(0, 0.28, Math.PI / 2 + 0.06);
+                  leftEye.position.set(2.8, 8.35, 14.22);
                   faceRig.add(leftEye);
 
                   const rightEye = new THREE.Mesh(eyeGeo, eyeMat.clone());
                   rightEye.name = "nexus_eye_right";
                   rightEye.scale.set(1.0, 1.0, 0.28);
-                  rightEye.rotation.set(0, -0.24, Math.PI / 2 - 0.08);
-                  rightEye.position.set(-2.35, 6.65, 12.35);
+                  rightEye.rotation.set(0, -0.28, Math.PI / 2 - 0.06);
+                  rightEye.position.set(-2.8, 8.35, 14.22);
                   faceRig.add(rightEye);
 
                   // 3. Subtle Micro-LED Brow Sensor Slit
                   const statusMat = new THREE.MeshStandardMaterial({
                     color: new THREE.Color("#38bdf8"),
-                    emissive: new THREE.Color("#0284c7"),
-                    emissiveIntensity: 2.0,
+                    emissive: new THREE.Color("#0ea5e9"),
+                    emissiveIntensity: 2.2,
                   });
-                  const statusSlit = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 1.1, 6, 12), statusMat);
+                  const statusSlit = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 1.25, 6, 12), statusMat);
                   statusSlit.name = "nexus_status_jewel";
                   statusSlit.rotation.z = Math.PI / 2;
-                  statusSlit.position.set(0, 7.95, 12.75);
+                  statusSlit.position.set(0, 9.92, 14.62);
                   faceRig.add(statusSlit);
 
                   // 4. Sleek 5-Bar Voice Equalizer Arc (replaces boxy smile)
                   const mouthGroup = new THREE.Group();
                   mouthGroup.name = "nexus_mouth_group";
-                  mouthGroup.position.set(0, 4.45, 12.55);
+                  mouthGroup.position.set(0, 5.85, 14.32);
 
                   const mouthMat = new THREE.MeshStandardMaterial({
-                    color: new THREE.Color("#7dd3fc"),
-                    emissive: new THREE.Color("#0ea5e9"),
-                    emissiveIntensity: 2.4,
-                    roughness: 0.15,
+                    color: new THREE.Color("#bae6fd"),
+                    emissive: new THREE.Color("#38bdf8"),
+                    emissiveIntensity: 2.6,
+                    roughness: 0.12,
                   });
 
                   const eqOffsets = [
-                    { x: -1.1, h: 0.18, z: -0.1 },
-                    { x: -0.55, h: 0.34, z: -0.03 },
-                    { x: 0, h: 0.48, z: 0 },
-                    { x: 0.55, h: 0.34, z: -0.03 },
-                    { x: 1.1, h: 0.18, z: -0.1 },
+                    { x: -1.45, h: 0.28, z: -0.22 },
+                    { x: -0.72, h: 0.48, z: -0.06 },
+                    { x: 0, h: 0.66, z: 0 },
+                    { x: 0.72, h: 0.48, z: -0.06 },
+                    { x: 1.45, h: 0.28, z: -0.22 },
                   ];
                   eqOffsets.forEach((bar, idx) => {
-                    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, bar.h, 6, 12), mouthMat);
+                    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, bar.h, 6, 12), mouthMat);
                     seg.name = `nexus_eq_bar_${idx}`;
                     seg.position.set(bar.x, 0, bar.z);
                     mouthGroup.add(seg);
@@ -2275,75 +2289,16 @@ const VRMScene = ({
     currentVrm.update(clampedDelta);
   });
 
-  if (isProceduralOrb || isProceduralChronos || isProceduralSovereign) {
-    const isChronos = isProceduralChronos;
-    const isSovereign = isProceduralSovereign;
-    const coreHex = chronosCoreColor || (isSovereign ? "#0f172a" : isChronos ? "#fbbf24" : "#00ffcc");
-    const lineHex = chronosLineColor || (isSovereign ? "#d4af37" : isChronos ? "#d946ef" : "#38bdf8");
-    const ring1Hex = chronosLineColor || (isSovereign ? "#e2c06d" : isChronos ? "#fbbf24" : "#22d3ee");
-    const ring2Hex = chronosLineColor || (isSovereign ? "#cbd5e1" : isChronos ? "#8b5cf6" : "#818cf8");
-    const ring3Hex = chronosLineColor || (isSovereign ? "#94a3b8" : isChronos ? "#ec4899" : "#34d399");
+  if (isProcedural) {
     return (
-      <group ref={orbGroupRef} position={[0, 0.03, 0]}>
-        {/* Core Geometry */}
-        <mesh ref={orbInnerRef}>
-          {isSovereign ? (
-            <octahedronGeometry args={[0.092, 0]} />
-          ) : isChronos ? (
-            <octahedronGeometry args={[0.082, 0]} />
-          ) : (
-            <icosahedronGeometry args={[0.095, 4]} />
-          )}
-          <meshStandardMaterial
-            color={coreHex}
-            emissive={isSovereign ? "#d4af37" : coreHex}
-            emissiveIntensity={isSovereign ? (isSpeaking ? 1.15 : 0.45) : isSpeaking ? 2.4 : 1.1}
-            roughness={isSovereign ? 0.14 : 0.15}
-            metalness={isSovereign ? 0.92 : 0.85}
-          />
-        </mesh>
-        {/* Outer Matrix Shell */}
-        <mesh ref={orbShellRef}>
-          {isChronos || isSovereign ? (
-            <dodecahedronGeometry args={[isSovereign ? 0.142 : 0.138, 0]} />
-          ) : (
-            <icosahedronGeometry args={[0.14, 2]} />
-          )}
-          <meshStandardMaterial
-            color={lineHex}
-            emissive={lineHex}
-            emissiveIntensity={isSovereign ? 0.85 : 0.7}
-            wireframe
-            transparent
-            opacity={0.85}
-          />
-        </mesh>
-        {/* Precessing Relativistic Rings */}
-        <mesh ref={orbRing1Ref}>
-          <torusGeometry args={[0.18, 0.0045, 16, 90]} />
-          <meshStandardMaterial
-            color={ring1Hex}
-            emissive={ring1Hex}
-            emissiveIntensity={1.3}
-          />
-        </mesh>
-        <mesh ref={orbRing2Ref}>
-          <torusGeometry args={[0.21, 0.0035, 16, 90]} />
-          <meshStandardMaterial
-            color={ring2Hex}
-            emissive={ring2Hex}
-            emissiveIntensity={1.1}
-          />
-        </mesh>
-        <mesh ref={orbRing3Ref}>
-          <torusGeometry args={[0.24, 0.0025, 16, 90]} />
-          <meshStandardMaterial
-            color={ring3Hex}
-            emissive={ring3Hex}
-            emissiveIntensity={1.0}
-          />
-        </mesh>
-      </group>
+      <StandaloneProceduralCharacter
+        avatarUrl={baseVrmUrl}
+        isSpeaking={isSpeaking}
+        emotion={emotion}
+        audioAnalyser={audioAnalyser}
+        coreColor={chronosCoreColor}
+        lineColor={chronosLineColor}
+      />
     );
   }
 
@@ -2353,6 +2308,65 @@ const VRMScene = ({
 
   return vrm ? <primitive object={vrm.scene} /> : null;
 };
+
+function StandaloneProceduralCharacter({
+  avatarUrl,
+  isSpeaking,
+  emotion = 'neutral',
+  audioAnalyser,
+  coreColor,
+  lineColor,
+}: {
+  avatarUrl: string;
+  isSpeaking: boolean;
+  emotion?: string;
+  audioAnalyser?: AnalyserNode | null;
+  coreColor?: string;
+  lineColor?: string;
+}) {
+  const fftRef = useRef<Uint8Array | null>(null);
+  const refsRef = useRef<ProceduralCharacterRefs | null>(null);
+  const [groupObj, setGroupObj] = useState<THREE.Group | null>(null);
+
+  useEffect(() => {
+    const built = buildProceduralCharacter(avatarUrl, { coreColor, lineColor });
+    refsRef.current = built.refs;
+    setGroupObj(built.group);
+    return () => {
+      disposeProceduralCharacter(built.group);
+      refsRef.current = null;
+      setGroupObj(null);
+    };
+  }, [avatarUrl, coreColor, lineColor]);
+
+  useFrame((state) => {
+    if (!refsRef.current) return;
+    const t = state.clock.getElapsedTime();
+    let energy = isSpeaking ? 0.42 + Math.abs(Math.sin(t * 9.5)) * 0.4 : 0.08;
+    if (isSpeaking && audioAnalyser) {
+      if (!fftRef.current || fftRef.current.length !== audioAnalyser.frequencyBinCount) {
+        fftRef.current = new Uint8Array(audioAnalyser.frequencyBinCount);
+      }
+      audioAnalyser.getByteFrequencyData(fftRef.current as Uint8Array<ArrayBuffer>);
+      let sum = 0;
+      for (let i = 0; i < fftRef.current.length; i += 1) sum += fftRef.current[i];
+      energy = Math.min(1.15, sum / (fftRef.current.length * 70));
+    }
+    const blinkCycle = t % 4.6;
+    const blinkVal = blinkCycle > 4.44 ? Math.sin(((blinkCycle - 4.44) / 0.16) * Math.PI) : 0;
+    updateProceduralCharacterFrame(refsRef.current, {
+      time: t,
+      isSpeaking: Boolean(isSpeaking),
+      energy,
+      emotion,
+      blinkVal,
+      gazeX: state.pointer?.x || 0,
+      gazeY: state.pointer?.y || 0,
+    });
+  });
+
+  return groupObj ? <primitive object={groupObj} /> : null;
+}
 
 function RoomProps3D({
   stance,
@@ -2662,10 +2676,7 @@ const VrmMaya = ({
     activeLimbLabel: null,
     hasManualPose: false,
   });
-  const isProceduralAvatar =
-    mayaUrl === "procedural://neural-orb" ||
-    mayaUrl === "procedural://quantum-chronos" ||
-    mayaUrl === "procedural://sovereign-monolith";
+  const isProceduralAvatar = isProceduralAvatarUrl(mayaUrl);
   const effectiveBackdropId = backdropId || getAvatarPresetById(mayaUrl)?.backdropId || 'hologram';
   const activeLightingId = normalizeLightingPresetId(lightingPreset);
   const activeLightingObj = AVATAR_STAGE_LIGHTING_PRESETS[activeLightingId];

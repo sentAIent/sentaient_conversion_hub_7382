@@ -66,6 +66,265 @@ function countBy(arr, fn) {
     .sort((a, b) => b.count - a.count);
 }
 
+const AB_RING_LABELS = {
+  paused: 'Paused (Fixed)',
+  cw: 'Clockwise',
+  ccw: 'Counterclockwise',
+};
+
+const AB_BG_MODE_LABELS = {
+  warp: 'Warp',
+  vortex: 'Vortex',
+  nebula: 'Nebula',
+  prism: 'Prism',
+  plasma: 'Plasma',
+  void: 'Void',
+};
+
+function getOrCreateAbBucket(map, key, label) {
+  let b = map.get(key);
+  if (!b) {
+    b = {
+      label: label || key,
+      sessionIds: new Set(),
+      overriddenSessions: new Set(),
+      totalSeconds: 0,
+      totalEngagement: 0,
+      totalIntent: 0,
+      feedbackCount: 0,
+      feedbackSum: 0,
+      tourStarts: 0,
+      tourCompletions: 0,
+      tourRunsEnded: 0,
+      totalWorldsViewed: 0,
+      manualSkips: 0,
+      pauses: 0,
+      adjustedCount: 0,
+      adjustedTotalSeconds: 0,
+    };
+    map.set(key, b);
+  }
+  return b;
+}
+
+function buildAbFactorRows(map, isTourFactor = false) {
+  const rows = [];
+  for (const [key, b] of map.entries()) {
+    const count = b.sessionIds.size;
+    const avgSecondsOnSite = count > 0 ? Math.round(b.totalSeconds / count) : 0;
+    const avgEngagementScore = count > 0 ? Math.round(b.totalEngagement / count) : 0;
+    const avgIntentScore = count > 0 ? Math.round(b.totalIntent / count) : 0;
+    const overrideCount = b.overriddenSessions.size;
+    const keepRatePct = count > 0 ? Math.round(((count - overrideCount) / count) * 100) : 100;
+    const avgCsat = b.feedbackCount > 0 ? Number((b.feedbackSum / b.feedbackCount).toFixed(1)) : null;
+    const compositeScore = Math.round(
+      avgEngagementScore * 0.45 +
+      Math.min(100, (avgSecondsOnSite / 180) * 100) * 0.25 +
+      keepRatePct * 0.2 +
+      avgIntentScore * 0.1
+    );
+    const row = {
+      key,
+      label: b.label || key,
+      sessions: count,
+      avgSecondsOnSite,
+      avgEngagementScore,
+      avgIntentScore,
+      overrideCount,
+      keepRatePct,
+      avgCsat,
+      feedbackCount: b.feedbackCount,
+      compositeScore,
+      confidence: count >= 30 ? 'High' : count >= 10 ? 'Medium' : 'Low',
+      isLeader: false,
+    };
+    if (isTourFactor) {
+      row.tourStarts = b.tourStarts;
+      row.tourCompletions = b.tourCompletions;
+      row.completionRatePct = b.tourStarts > 0 ? Math.round((b.tourCompletions / b.tourStarts) * 100) : 0;
+      row.avgWorldsViewed = b.tourRunsEnded > 0 ? Number((b.totalWorldsViewed / b.tourRunsEnded).toFixed(1)) : 0;
+      row.manualSkips = b.manualSkips;
+      row.pauses = b.pauses;
+      row.avgAdjustedSeconds = b.adjustedCount > 0 ? Number((b.adjustedTotalSeconds / b.adjustedCount).toFixed(1)) : null;
+    }
+    rows.push(row);
+  }
+  rows.sort((a, b) => {
+    if (b.compositeScore !== a.compositeScore) return b.compositeScore - a.compositeScore;
+    if (b.sessions !== a.sessions) return b.sessions - a.sessions;
+    return String(a.key).localeCompare(String(b.key));
+  });
+  if (rows.length > 0 && rows[0].sessions > 0) rows[0].isLeader = true;
+  return rows;
+}
+
+function aggregateAbExperiments(sessions = [], eventRows = [], feedback = []) {
+  const byTint = new Map();
+  const byRingRotation = new Map();
+  const byBackgroundMode = new Map();
+  const byBackgroundFlow = new Map();
+  const byBackgroundVariant = new Map();
+  const byAutoTourPause = new Map();
+  const byCombo = new Map();
+  const sessionExpMap = new Map();
+  let totalExperimentSessions = 0;
+
+  for (const s of Array.isArray(sessions) ? sessions : []) {
+    const exp = s?.behavioral?.experiments || s?.experiments;
+    if (!exp || !s?.sessionId) continue;
+    totalExperimentSessions += 1;
+    sessionExpMap.set(s.sessionId, exp);
+
+    const dur = Math.max(0, Number(s.totalDurationSeconds) || 0);
+    const eng = Math.max(0, Number(s.engagementScore) || 0);
+    const intent = Math.max(0, Number(s.behavioral?.intentScore) || 20);
+    const tintKey = String(exp.tint || 'off');
+    const tintLabel = exp.tintLabel || tintKey;
+    const ringKey = String(exp.ringRotation || 'paused');
+    const ringLabel = AB_RING_LABELS[ringKey] || ringKey;
+    const bgModeKey = String(exp.backgroundMode || 'warp');
+    const bgModeLabel = AB_BG_MODE_LABELS[bgModeKey] || bgModeKey;
+    const bgFlowKey = exp.backgroundAutoScroll ? 'Auto-Cycle' : 'Static';
+    const bgVarKey = String(exp.backgroundVariant || `${bgModeKey}:${exp.backgroundAutoScroll ? 'cycle' : 'static'}`);
+    const bgVarLabel = exp.backgroundLabel || bgVarKey;
+    const tourSec = Number(exp.autoTourPauseSeconds);
+    const tourKey = Number.isFinite(tourSec) ? `${tourSec}s` : '8s';
+    const tourLabel = `${Number.isFinite(tourSec) ? tourSec : 8}s Pause`;
+    const comboKey = exp.comboKey || `${tintKey} | ${ringKey} | ${bgVarKey}`;
+
+    const targets = [
+      getOrCreateAbBucket(byTint, tintKey, tintLabel),
+      getOrCreateAbBucket(byRingRotation, ringKey, ringLabel),
+      getOrCreateAbBucket(byBackgroundMode, bgModeKey, bgModeLabel),
+      getOrCreateAbBucket(byBackgroundFlow, bgFlowKey, bgFlowKey),
+      getOrCreateAbBucket(byBackgroundVariant, bgVarKey, bgVarLabel),
+      getOrCreateAbBucket(byAutoTourPause, tourKey, tourLabel),
+      getOrCreateAbBucket(byCombo, comboKey, comboKey),
+    ];
+    for (const b of targets) {
+      if (!b.sessionIds.has(s.sessionId)) {
+        b.sessionIds.add(s.sessionId);
+        b.totalSeconds += dur;
+        b.totalEngagement += eng;
+        b.totalIntent += intent;
+      }
+    }
+  }
+
+  for (const rawEv of Array.isArray(eventRows) ? eventRows : []) {
+    const ev = rawEv?.payload || rawEv;
+    const evType = rawEv?.event_type || ev?.type;
+    if (evType !== 'experiment_override' && evType !== 'auto_tour_metric') continue;
+    const sid = ev.sessionId || rawEv?.session_id;
+    const exp = sessionExpMap.get(sid) || ev.experiments;
+    if (!exp) continue;
+
+    if (evType === 'experiment_override' && sid) {
+      const tintKey = String(exp.tint || 'off');
+      const ringKey = String(exp.ringRotation || 'paused');
+      const bgModeKey = String(exp.backgroundMode || 'warp');
+      const bgFlowKey = exp.backgroundAutoScroll ? 'Auto-Cycle' : 'Static';
+      const bgVarKey = String(exp.backgroundVariant || `${bgModeKey}:${exp.backgroundAutoScroll ? 'cycle' : 'static'}`);
+      const tourKey = `${Number(exp.autoTourPauseSeconds) || 8}s`;
+      const comboKey = exp.comboKey || `${tintKey} | ${ringKey} | ${bgVarKey}`;
+
+      if (ev.factor === 'tint') {
+        byTint.get(tintKey)?.overriddenSessions.add(sid);
+        byCombo.get(comboKey)?.overriddenSessions.add(sid);
+      } else if (ev.factor === 'ringRotation') {
+        byRingRotation.get(ringKey)?.overriddenSessions.add(sid);
+        byCombo.get(comboKey)?.overriddenSessions.add(sid);
+      } else if (ev.factor === 'backgroundMode') {
+        byBackgroundMode.get(bgModeKey)?.overriddenSessions.add(sid);
+        byBackgroundVariant.get(bgVarKey)?.overriddenSessions.add(sid);
+        byCombo.get(comboKey)?.overriddenSessions.add(sid);
+      } else if (ev.factor === 'backgroundAutoScroll') {
+        byBackgroundFlow.get(bgFlowKey)?.overriddenSessions.add(sid);
+        byBackgroundVariant.get(bgVarKey)?.overriddenSessions.add(sid);
+        byCombo.get(comboKey)?.overriddenSessions.add(sid);
+      } else if (ev.factor === 'autoTourPauseSeconds') {
+        byAutoTourPause.get(tourKey)?.overriddenSessions.add(sid);
+      }
+    } else if (evType === 'auto_tour_metric') {
+      const assignedSec = Number(ev.assignedPauseSeconds ?? exp.autoTourPauseSeconds);
+      const tourKey = Number.isFinite(assignedSec) ? `${assignedSec}s` : '8s';
+      const b = getOrCreateAbBucket(byAutoTourPause, tourKey, `${Number.isFinite(assignedSec) ? assignedSec : 8}s Pause`);
+      if (ev.eventName === 'auto_tour_started') b.tourStarts += 1;
+      else if (ev.eventName === 'auto_tour_completed') {
+        b.tourCompletions += 1;
+        b.tourRunsEnded += 1;
+        b.totalWorldsViewed += Math.max(0, Number(ev.worldsViewed) || 0);
+      } else if (ev.eventName === 'auto_tour_stopped') {
+        b.tourRunsEnded += 1;
+        b.totalWorldsViewed += Math.max(0, Number(ev.worldsViewed) || 0);
+      } else if (ev.eventName === 'auto_tour_manual_skip') b.manualSkips += 1;
+      else if (ev.eventName === 'auto_tour_paused') b.pauses += 1;
+      else if (ev.eventName === 'auto_tour_seconds_changed') {
+        const toSec = Number(ev.toSeconds);
+        if (Number.isFinite(toSec) && toSec > 0) {
+          b.adjustedCount += 1;
+          b.adjustedTotalSeconds += toSec;
+        }
+      }
+    }
+  }
+
+  for (const fb of Array.isArray(feedback) ? feedback : []) {
+    const exp = fb?.sessionId ? sessionExpMap.get(fb.sessionId) : null;
+    const rating = Number(fb?.rating);
+    if (!exp || !Number.isFinite(rating) || rating < 1 || rating > 5) continue;
+    const tintKey = String(exp.tint || 'off');
+    const ringKey = String(exp.ringRotation || 'paused');
+    const bgModeKey = String(exp.backgroundMode || 'warp');
+    const bgFlowKey = exp.backgroundAutoScroll ? 'Auto-Cycle' : 'Static';
+    const bgVarKey = String(exp.backgroundVariant || `${bgModeKey}:${exp.backgroundAutoScroll ? 'cycle' : 'static'}`);
+    const tourKey = `${Number(exp.autoTourPauseSeconds) || 8}s`;
+    const comboKey = exp.comboKey || `${tintKey} | ${ringKey} | ${bgVarKey}`;
+    for (const b of [
+      byTint.get(tintKey),
+      byRingRotation.get(ringKey),
+      byBackgroundMode.get(bgModeKey),
+      byBackgroundFlow.get(bgFlowKey),
+      byBackgroundVariant.get(bgVarKey),
+      byAutoTourPause.get(tourKey),
+      byCombo.get(comboKey),
+    ]) {
+      if (b) {
+        b.feedbackCount += 1;
+        b.feedbackSum += rating;
+      }
+    }
+  }
+
+  const tintRows = buildAbFactorRows(byTint);
+  const ringRows = buildAbFactorRows(byRingRotation);
+  const bgModeRows = buildAbFactorRows(byBackgroundMode);
+  const bgFlowRows = buildAbFactorRows(byBackgroundFlow);
+  const bgVarRows = buildAbFactorRows(byBackgroundVariant);
+  const tourRows = buildAbFactorRows(byAutoTourPause, true);
+  const comboRows = buildAbFactorRows(byCombo).slice(0, 20);
+
+  return {
+    version: 'v1',
+    totalExperimentSessions,
+    byTint: tintRows,
+    byRingRotation: ringRows,
+    byBackgroundMode: bgModeRows,
+    byBackgroundFlow: bgFlowRows,
+    byBackgroundVariant: bgVarRows,
+    byAutoTourPause: tourRows,
+    topCombinations: comboRows,
+    leaders: {
+      tint: tintRows.find((r) => r.isLeader) || null,
+      ringRotation: ringRows.find((r) => r.isLeader) || null,
+      backgroundMode: bgModeRows.find((r) => r.isLeader) || null,
+      backgroundFlow: bgFlowRows.find((r) => r.isLeader) || null,
+      backgroundVariant: bgVarRows.find((r) => r.isLeader) || null,
+      autoTourPause: tourRows.find((r) => r.isLeader) || null,
+    },
+  };
+}
+
 function aggregateRemoteData(sessionRows, eventRows) {
   const sessions = sessionRows.map((r) => ({
     sessionId: r.session_id,
@@ -110,15 +369,32 @@ function aggregateRemoteData(sessionRows, eventRows) {
 
   const features = {};
   const errors = [];
+  const securityIncidents = [];
   const feedback = [];
   const mayaByApp = {};
+  const favoriteVotes = {
+    tintColor: {},
+    background: {},
+    app: {},
+  };
 
   for (const ev of eventRows) {
     const p = ev.payload || {};
     if (ev.event_type === 'error_incident') {
       errors.push(p);
+    } else if (ev.event_type === 'security_incident') {
+      securityIncidents.push(p);
+    } else if (ev.event_type === 'lightspeed_recovery') {
+      securityIncidents.push(p);
+      errors.push(p);
     } else if (ev.event_type === 'user_feedback') {
       feedback.push(p);
+    } else if (ev.event_type === 'favorite_vote') {
+      const cat = p.category;
+      const val = p.label || p.value;
+      if (cat && val && Object.prototype.hasOwnProperty.call(favoriteVotes, cat)) {
+        favoriteVotes[cat][val] = (favoriteVotes[cat][val] || 0) + 1;
+      }
     } else if (ev.event_type === 'feature_usage' || ev.event_type === 'intent_event') {
       const fApp = ev.app_name || p.appId || 'Global';
       const fName = p.eventName || p.featureName || ev.event_type;
@@ -191,7 +467,10 @@ function aggregateRemoteData(sessionRows, eventRows) {
     apps,
     features,
     mayaByApp,
+    abExperiments: aggregateAbExperiments(sessions, eventRows, feedback),
+    favoriteVotes,
     errors,
+    securityIncidents: securityIncidents.slice(0, 50),
     feedback,
   };
 }
@@ -304,6 +583,8 @@ exports.handler = async (event) => {
 
       const eventTypes = new Set([
         'error_incident',
+        'security_incident',
+        'lightspeed_recovery',
         'user_feedback',
         'intent_event',
         'subapp_pageview',
@@ -313,6 +594,10 @@ exports.handler = async (event) => {
         'feature_usage',
         'signup_conversion',
         'maya_handoff',
+        'favorite_vote',
+        'experiment_exposure',
+        'experiment_override',
+        'auto_tour_metric',
       ]);
 
       if (eventTypes.has(type)) {

@@ -4,10 +4,17 @@ import React, { useMemo, useState } from 'react';
 import { ArrowUpDown, Download, Search, Sparkles } from 'lucide-react';
 import { QuantTooltip } from '@/components/common/QuantTooltip';
 import { LiveComparisonToolbar } from '@/components/common/LiveComparisonToolbar';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { ColumnRankToggle, RankBadge } from '@/components/common/RankBadge';
 import {
   type LiveComparisonPrefsApi,
   useLiveComparisonPreferences,
 } from '@/hooks/useLiveComparisonPreferences';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+} from '@/lib/quant/dataPointRankingEngine';
 import type { LiveModelComparisonPayload } from '@/lib/quant/liveModelComparisonEngine';
 import { PACE_BADGE_STYLES } from '@/components/quant-ledger/LiveModelComparisonMatrix';
 import type { FormulatedBetPrediction } from '@/lib/quant/nflSlateLedgerEngine';
@@ -63,6 +70,37 @@ export function PlayerPropsBoard({
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('edgePct');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const rankings = useDataPointRankings();
+
+  const displayedMetricIds = useMemo(() => {
+    const ids: string[] = [];
+    if (showCol('book_line')) ids.push('bet_bookLine');
+    if (showCol('model_mean_std')) ids.push('bet_modelProj');
+    if (showCol('win_prob')) ids.push('bet_winProb');
+    if (showCol('ev_edge')) ids.push('bet_edgePct');
+    if (showCol('kelly_units')) ids.push('bet_kellyUnits');
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePrefs.visibleColumnsByDomain, showLiveColumns]);
+
+  const rankByBetId = useMemo(() => {
+    const raw = computeDatasetRankingLookup(propBets, [
+      { metricId: 'bet_bookLine', accessor: (b) => b.sportsbookLine },
+      { metricId: 'bet_modelProj', accessor: (b) => b.modelProjection },
+      { metricId: 'bet_winProb', accessor: (b) => b.modelProb * 100 },
+      { metricId: 'bet_edgePct', accessor: (b) => b.edgePct },
+      { metricId: 'bet_kellyUnits', accessor: (b) => b.kellyUnits },
+    ]);
+    const map: Record<string, Record<string, MetricRankResult | null>> = {};
+    propBets.forEach((bet, idx) => {
+      const entry: Record<string, MetricRankResult | null> = {};
+      for (const mId of Object.keys(raw)) {
+        entry[mId] = raw[mId]?.[idx] ?? null;
+      }
+      map[bet.betId] = entry;
+    });
+    return map;
+  }, [propBets]);
 
   const gamesList = useMemo(() => {
     const ids = Array.from(new Set(propBets.map((b) => b.gameId)));
@@ -216,6 +254,13 @@ export function PlayerPropsBoard({
         compact
       />
 
+      <RankingsControlBar
+        rankings={rankings}
+        displayedMetricIds={displayedMetricIds}
+        primaryCategories={['betting_props']}
+        contextLabel="Player Props"
+      />
+
       {/* Props Table */}
       <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 overflow-x-auto">
         <table className="w-full text-xs font-mono">
@@ -225,16 +270,22 @@ export function PlayerPropsBoard({
               <th className="pb-3 px-2 text-left">Market / Pick</th>
               {showCol('book_line') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('sportsbookLine')} className="inline-flex items-center gap-1 hover:text-white">
-                    Book Line <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('sportsbookLine')} className="inline-flex items-center gap-1 hover:text-white">
+                      Book Line <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="bet_bookLine" mode={rankings.getMetricMode('bet_bookLine')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('model_mean_std') && (
                 <th className="pb-3 px-2 text-right">
-                  <button type="button" onClick={() => toggleSort('modelProjection')} className="inline-flex items-center gap-1 hover:text-white">
-                    Model μ ± σ <ArrowUpDown size={10} />
-                  </button>
+                  <span className="inline-flex items-center gap-0.5">
+                    <button type="button" onClick={() => toggleSort('modelProjection')} className="inline-flex items-center gap-1 hover:text-white">
+                      Model μ ± σ <ArrowUpDown size={10} />
+                    </button>
+                    <ColumnRankToggle metricId="bet_modelProj" mode={rankings.getMetricMode('bet_modelProj')} onCycle={rankings.cycleMetricMode} />
+                  </span>
                 </th>
               )}
               {showCol('live_actual') && <th className="pb-3 px-2 text-right text-emerald-300">Live Actual</th>}
@@ -247,6 +298,7 @@ export function PlayerPropsBoard({
                     <button type="button" onClick={() => toggleSort('modelProb')} className="inline-flex items-center gap-1 hover:text-white">
                       Win Prob <ArrowUpDown size={10} />
                     </button>
+                    <ColumnRankToggle metricId="bet_winProb" mode={rankings.getMetricMode('bet_winProb')} onCycle={rankings.cycleMetricMode} />
                   </span>
                 </th>
               )}
@@ -257,6 +309,7 @@ export function PlayerPropsBoard({
                       +EV Edge <ArrowUpDown size={10} />
                     </button>
                     <QuantTooltip termKey="ev" />
+                    <ColumnRankToggle metricId="bet_edgePct" mode={rankings.getMetricMode('bet_edgePct')} onCycle={rankings.cycleMetricMode} />
                   </span>
                 </th>
               )}
@@ -267,6 +320,7 @@ export function PlayerPropsBoard({
                       Kelly (u) <ArrowUpDown size={10} />
                     </button>
                     <QuantTooltip termKey="kelly_criterion" />
+                    <ColumnRankToggle metricId="bet_kellyUnits" mode={rankings.getMetricMode('bet_kellyUnits')} onCycle={rankings.cycleMetricMode} />
                   </span>
                 </th>
               )}
@@ -292,11 +346,19 @@ export function PlayerPropsBoard({
                     {b.pick} ({b.oddsAmerican > 0 ? `+${b.oddsAmerican}` : b.oddsAmerican})
                   </div>
                 </td>
-                {showCol('book_line') && <td className="py-3 px-2 text-right text-slate-300">{b.sportsbookLine}</td>}
+                {showCol('book_line') && (
+                  <td className="py-3 px-2 text-right text-slate-300">
+                    <div>{b.sportsbookLine}</div>
+                    <RankBadge info={rankByBetId[b.betId]?.bet_bookLine} mode={rankings.getMetricMode('bet_bookLine')} compact />
+                  </td>
+                )}
                 {showCol('model_mean_std') && (
                   <td className="py-3 px-2 text-right">
-                    <span className="text-white font-bold">{b.modelProjection}</span>{' '}
-                    <span className="text-slate-500">±{b.modelStdDev}</span>
+                    <div>
+                      <span className="text-white font-bold">{b.modelProjection}</span>{' '}
+                      <span className="text-slate-500">±{b.modelStdDev}</span>
+                    </div>
+                    <RankBadge info={rankByBetId[b.betId]?.bet_modelProj} mode={rankings.getMetricMode('bet_modelProj')} compact />
                   </td>
                 )}
                 {showCol('live_actual') && (
@@ -341,17 +403,24 @@ export function PlayerPropsBoard({
                 )}
                 {showCol('win_prob') && (
                   <td className="py-3 px-2 text-right text-slate-300">
-                    {(b.modelProb * 100).toFixed(1)}%{' '}
-                    <span className="text-slate-500 text-[10px]">vs {(b.impliedProb * 100).toFixed(1)}%</span>
+                    <div>
+                      {(b.modelProb * 100).toFixed(1)}%{' '}
+                      <span className="text-slate-500 text-[10px]">vs {(b.impliedProb * 100).toFixed(1)}%</span>
+                    </div>
+                    <RankBadge info={rankByBetId[b.betId]?.bet_winProb} mode={rankings.getMetricMode('bet_winProb')} compact />
                   </td>
                 )}
                 {showCol('ev_edge') && (
                   <td className={`py-3 px-2 text-right font-black ${b.edgePct >= 4 ? 'text-emerald-400' : b.edgePct > 0 ? 'text-cyan-300' : 'text-slate-400'}`}>
-                    {b.edgePct > 0 ? '+' : ''}{b.edgePct.toFixed(1)}%
+                    <div>{b.edgePct > 0 ? '+' : ''}{b.edgePct.toFixed(1)}%</div>
+                    <RankBadge info={rankByBetId[b.betId]?.bet_edgePct} mode={rankings.getMetricMode('bet_edgePct')} compact />
                   </td>
                 )}
                 {showCol('kelly_units') && (
-                  <td className="py-3 px-2 text-right text-amber-300 font-bold">{b.kellyUnits.toFixed(2)}u</td>
+                  <td className="py-3 px-2 text-right text-amber-300 font-bold">
+                    <div>{b.kellyUnits.toFixed(2)}u</div>
+                    <RankBadge info={rankByBetId[b.betId]?.bet_kellyUnits} mode={rankings.getMetricMode('bet_kellyUnits')} compact />
+                  </td>
                 )}
                 {showCol('tier') && (
                   <td className="py-3 px-2 text-center">

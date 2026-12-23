@@ -3402,7 +3402,10 @@ export default function AskMayaConcierge({
                 expressionIntensity={expressionIntensity}
                 savedRigPose={savedRigPose}
                 rigHandleRef={stageRigHandleRef}
-                onRequestSaveScene={() => setActivePanel('settings')}
+                onRequestSaveScene={() => {
+                  setShowProminentAvatarDrawer(false);
+                  setActivePanel('settings');
+                }}
                 theme={theme}
                 customization={avatarCustomization}
                 isSpeaking={isSpeaking && !audioPlaybackPaused}

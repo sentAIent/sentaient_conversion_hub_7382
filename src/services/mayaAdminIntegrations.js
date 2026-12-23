@@ -243,6 +243,127 @@ export const ADMIN_INTEGRATION_CONNECTORS = [
       { key: 'webhookUrl', label: 'Target HTTPS Webhook URL', placeholder: 'https://hooks.zapier.com/hooks/catch/...', secret: true },
     ],
   },
+  {
+    id: 'mercury_banking',
+    name: 'Mercury Business Banking',
+    category: 'banking_finance',
+    modes: ['business'],
+    description: 'Check Mercury treasury accounts, AP cash sweeps, and prepare ACH/wire payouts.',
+    liquidRoute: '/liquid/treasury',
+    operations: [
+      { id: 'get_accounts', label: 'Query Mercury Balances', riskLevel: 'read', description: 'Inspect treasury balances' },
+      { id: 'initiate_ach_transfer', label: 'Stage ACH Transfer', riskLevel: 'financial_sensitive', description: 'Stage ACH payout with approval' },
+    ],
+    credentialFields: [
+      { key: 'accountLabel', label: 'Treasury Account', placeholder: 'Mercury Operating' },
+      { key: 'apiKey', label: 'Mercury API Token', placeholder: 'secret-token:...', secret: true },
+    ],
+  },
+  {
+    id: 'quickbooks_online',
+    name: 'QuickBooks Online & Xero Accounting',
+    category: 'banking_finance',
+    modes: ['business'],
+    description: 'Pull P&L reports, sync GAAP journal entries, and automate accounting close.',
+    liquidRoute: '/liquid/accounting',
+    operations: [
+      { id: 'get_pnl_report', label: 'Fetch QBO P&L', riskLevel: 'read', description: 'Read consolidated P&L' },
+      { id: 'post_journal_entry', label: 'Post Journal Entry', riskLevel: 'financial_sensitive', description: 'Post double-entry journal' },
+    ],
+    credentialFields: [
+      { key: 'accountLabel', label: 'Company Realm ID', placeholder: '1234567890' },
+      { key: 'accessToken', label: 'OAuth Access Token', placeholder: 'eyJ...', secret: true },
+    ],
+  },
+  {
+    id: 'taxjar_avalara',
+    name: 'TaxJar / Avalara & IRS Quarterly Tax Ops',
+    category: 'banking_finance',
+    modes: ['business'],
+    description: 'Compute nexus sales tax, 25% IRS quarterly reserves, and 1099-NEC filings.',
+    liquidRoute: '/liquid/taxes',
+    operations: [
+      { id: 'calculate_tax', label: 'Calculate Tax Obligation', riskLevel: 'read', description: 'Compute nexus & quarterly reserve' },
+      { id: 'prepare_tax_filing', label: 'Prepare Tax Filing', riskLevel: 'financial_sensitive', description: 'Stage tax filing batch' },
+    ],
+    credentialFields: [
+      { key: 'apiKey', label: 'TaxJar / Avalara Key', placeholder: 'API token', secret: true },
+    ],
+  },
+  {
+    id: 'gusto_payroll',
+    name: 'Gusto / Rippling / Deel HR & Payroll',
+    category: 'business_software',
+    modes: ['business'],
+    description: 'Manage team onboarding, employee directory, contractor payouts, and payroll runs.',
+    liquidRoute: '/liquid/accounting',
+    operations: [
+      { id: 'list_employees', label: 'Review Workforce Roster', riskLevel: 'read', description: 'Fetch active team & contractors' },
+      { id: 'submit_payroll', label: 'Approve Payroll Run', riskLevel: 'financial_sensitive', description: 'Stage payroll disbursement with sign-off' },
+    ],
+    credentialFields: [
+      { key: 'accessToken', label: 'Gusto / Rippling Token', placeholder: 'OAuth token', secret: true },
+    ],
+  },
+  {
+    id: 'vanta_drata',
+    name: 'Vanta / Drata SOC2 & Compliance',
+    category: 'business_software',
+    modes: ['business'],
+    description: 'Monitor SOC2/ISO/GDPR security controls and assemble compliance evidence packs.',
+    liquidRoute: '/lightspeed/',
+    operations: [
+      { id: 'audit_controls', label: 'Audit SOC2 Controls', riskLevel: 'read', description: 'Check control health & alerts' },
+      { id: 'export_evidence_pack', label: 'Export Evidence Pack', riskLevel: 'write', description: 'Compile auditor bundle' },
+    ],
+    credentialFields: [
+      { key: 'apiKey', label: 'Vanta API Token', placeholder: 'vanta_...', secret: true },
+    ],
+  },
+  {
+    id: 'salesforce',
+    name: 'Salesforce / Twenty / Zendesk CRM',
+    category: 'business_software',
+    modes: ['business'],
+    description: 'Inspect enterprise pipeline deals, support tickets, and update CRM opportunities.',
+    liquidRoute: '/maya/index.html',
+    operations: [
+      { id: 'query_opportunities', label: 'Query Pipeline Deals', riskLevel: 'read', description: 'Inspect ARR opportunities' },
+      { id: 'update_opportunity', label: 'Update Deal Stage', riskLevel: 'write', description: 'Update opportunity stage' },
+    ],
+    credentialFields: [
+      { key: 'accountLabel', label: 'Instance URL', placeholder: 'https://yourorg.my.salesforce.com' },
+      { key: 'accessToken', label: 'CRM OAuth Token', placeholder: 'Bearer token', secret: true },
+    ],
+  },
+  {
+    id: 'meta_ads',
+    name: 'Meta Ads / Google Ads / Klaviyo Growth',
+    category: 'business_software',
+    modes: ['business'],
+    description: 'Monitor ROAS, CAC, and email campaign performance; gate ad budget changes.',
+    liquidRoute: '/autopilot',
+    operations: [
+      { id: 'get_campaign_roas', label: 'Fetch Ad Spend & ROAS', riskLevel: 'read', description: 'Inspect live campaign ROI' },
+      { id: 'update_ad_budget', label: 'Adjust Campaign Budget', riskLevel: 'financial_sensitive', description: 'Modify daily ad spend cap' },
+    ],
+    credentialFields: [
+      { key: 'accessToken', label: 'Ads Manager Token', placeholder: 'EAAB...', secret: true },
+    ],
+  },
+  {
+    id: 'web_research',
+    name: 'Exa / Perplexity / SEC Market Research',
+    category: 'business_software',
+    modes: ['personal', 'business'],
+    description: 'Run deep competitor analysis, SEC EDGAR filings lookups, and strategy briefs.',
+    operations: [
+      { id: 'search_market_intel', label: 'Run Market Research', riskLevel: 'read', description: 'Query live web/SEC intelligence' },
+    ],
+    credentialFields: [
+      { key: 'apiKey', label: 'Exa / Perplexity Key', placeholder: 'exa_... or pplx-...', secret: true },
+    ],
+  },
 ];
 
 export function getAdminConnector(connectorId) {
@@ -257,8 +378,8 @@ export function getOperationRiskLevel(connectorId, operation) {
   const conn = getAdminConnector(connectorId);
   const found = conn?.operations.find((o) => o.id === operation);
   if (found) return found.riskLevel;
-  if (/create|send|post|fire|update|prepare|reconcile/i.test(String(operation || ''))) {
-    return /reconcile|invoice|ap|signature/i.test(String(operation || '')) ? 'financial_sensitive' : 'write';
+  if (/create|send|post|fire|update|prepare|reconcile|submit|initiate|payroll|tax/i.test(String(operation || ''))) {
+    return /reconcile|invoice|ap|signature|submit|initiate|payroll|tax|budget|journal/i.test(String(operation || '')) ? 'financial_sensitive' : 'write';
   }
   return 'read';
 }

@@ -34,6 +34,9 @@ export default defineConfig({
     server: {
         port: 5173,
         host: true,
+        watch: {
+            ignored: ['**/dist/**', '**/node_modules/**', '**/.git/**'],
+        },
     },
     test: {
         include: ['src/**/*.{test,spec}.{ts,tsx}', 'tests/eval/**/*.{test,spec}.{ts,tsx}'],

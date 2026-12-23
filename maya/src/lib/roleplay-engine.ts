@@ -55,7 +55,7 @@ export const ROLEPLAY_SCENARIOS: RoleplayScenario[] = [
     opponentPersona: {
       name: 'Vance Sterling',
       role: 'VP of Engineering',
-      avatarId: '/avatars/realistic-male.glb',
+      avatarId: '/avatars/enterprise/business-male-04.glb',
       voiceName: 'Puck',
       personality: 'Data-driven, polite but firm, emphasizes company-wide budget freezes and fiscal prudence.',
       hiddenObstacle: 'Has discretionary retention budget, but will only tap into it if presented with quantified impact.',

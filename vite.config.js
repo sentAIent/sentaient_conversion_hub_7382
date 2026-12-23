@@ -35,6 +35,7 @@ function createLocalFunctionsMiddleware() {
   }
   const fnMap = {
     '/api/maya-agent': path.resolve(__dirname, 'netlify/functions/maya-agent.js'),
+    '/api/mi-amor': path.resolve(__dirname, 'netlify/functions/mi-amor-api.js'),
     '/api/maya-speech': path.resolve(__dirname, 'netlify/functions/maya-speech.js'),
     '/api/maya-transcribe': path.resolve(__dirname, 'netlify/functions/maya-transcribe.js'),
     '/api/maya-app-config': path.resolve(__dirname, 'netlify/functions/maya-app-config.js'),
@@ -149,7 +150,7 @@ function createStaticSubappsMiddleware(isPreview) {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     {
       name: 'serve-local-maya-functions',
@@ -171,64 +172,123 @@ export default defineConfig({
     },
     react(),
     // sri(), // Temporarily disabled: crashes behind network proxies when fetching external CDN hashes
-    VitePWA({
-      selfDestroying: true,
-      registerType: 'autoUpdate',
-      manifest: {
-        name: 'Sentaient AI Companion',
-        short_name: 'Sentaient',
-        description: 'Your proactive AI companion',
-        theme_color: '#000000',
-        icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          }
+    ...(command === 'build'
+      ? [
+          VitePWA({
+            selfDestroying: true,
+            registerType: 'autoUpdate',
+            manifest: {
+              name: 'Sentaient AI Companion',
+              short_name: 'Sentaient',
+              description: 'Your proactive AI companion',
+              theme_color: '#000000',
+              icons: [
+                {
+                  src: 'pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png'
+                },
+                {
+                  src: 'pwa-512x512.png',
+                  sizes: '512x512',
+                  type: 'image/png'
+                }
+              ]
+            },
+            workbox: {
+              cleanupOutdatedCaches: true,
+              skipWaiting: true,
+              clientsClaim: true,
+              globPatterns: ['assets/**/*.{js,css}', 'index.html', '*.{png,ico,json}'],
+              globIgnores: ['embed/**', 'maya/**', 'sphinx/**', 'legaleagle/**', 'contango/**', 'lightspeed/**', 'icebreaker/**', 'icebusiness/**', 'iceadmin/**', 'binaural-assets/**'],
+              maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
+              navigateFallback: '/index.html',
+              navigateFallbackDenylist: [
+                /^\/embed/,
+                /^\/api\//,
+                /^\/\.netlify\//,
+                /^\/liquid/,
+                /^\/mindwave/,
+                /^\/maya/,
+                /^\/sphinx/,
+                /^\/legaleagle/,
+                /^\/contango/,
+                /^\/lightspeed/,
+                /^\/icebreaker/,
+                /^\/icebusiness/,
+                /^\/iceadmin/,
+                /^\/interstellar-game/
+              ]
+            }
+          }),
         ]
-      },
-      workbox: {
-        cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
-        globPatterns: ['assets/**/*.{js,css}', 'index.html', '*.{png,ico,json}'],
-        globIgnores: ['embed/**', 'maya/**', 'sphinx/**', 'legaleagle/**', 'contango/**', 'lightspeed/**', 'icebreaker/**', 'icebusiness/**', 'iceadmin/**', 'binaural-assets/**'],
-        maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [
-          /^\/embed/,
-          /^\/api\//,
-          /^\/\.netlify\//,
-          /^\/liquid/,
-          /^\/mindwave/,
-          /^\/maya/,
-          /^\/sphinx/,
-          /^\/legaleagle/,
-          /^\/contango/,
-          /^\/lightspeed/,
-          /^\/icebreaker/,
-          /^\/icebusiness/,
-          /^\/iceadmin/,
-          /^\/interstellar-game/
-        ]
-      }
-    })
+      : []),
   ],
   server: {
     watch: {
       ignored: [
+        '**/.git/**',
+        '**/.netlify/**',
+        '**/.next/**',
+        '**/.venv*/**',
+        '**/venv*/**',
+        '**/__pycache__/**',
+        '**/node_modules/**',
+        '**/dist/**',
         '**/public/**',
+        '**/android/**',
+        '**/ios/**',
+        '**/src-tauri/**',
+        '**/archive/**',
+        '**/artifacts/**',
+        '**/backups_perfect/**',
+        '**/public_html_backup/**',
+        '**/react_backup/**',
         '**/lim_clone/**',
+        '**/scratch/**',
+        '**/playwright-report/**',
+        '**/test-results/**',
+        '**/conversations/**',
+        '**/docs/**',
+        '**/marketing-emails/**',
+        '**/mattermost-local/**',
+        '**/.agent/**',
+        '**/.agents/**',
+        '**/maya/**',
+        '**/icebreaker/**',
         '**/fantasy-quant/**',
         '**/fantasy-quant-mobile/**',
-        '**/icebreaker/**',
-        '**/matrix/dist/**',
-        '**/dist/**',
+        '**/autopilot/**',
+        '**/autopilot-mobile/**',
+        '**/sphinx/**',
+        '**/lightspeed/**',
+        '**/legaleagle/**',
+        '**/matrix/**',
+        '**/pyramid/**',
+        '**/interstellar/**',
+        '**/interstellar-server/**',
+        '**/finance_app/**',
+        '**/snowboarders-paradise/**',
+        '**/mindwave/**',
+        '**/binaural-assets/**',
+        '**/binaural-beats/**',
+        '**/imgly_bg_removal/**',
+        '**/functions/**',
+        '**/server/**',
+        '**/extension/**',
+        '**/convex/**',
+        '**/prisma/**',
+        '**/supabase/**',
+        '**/ai_microservice/**',
+        '**/coach-backend/**',
+        '**/manim-backend/**',
+        '**/python-agents/**',
+        '**/vision-backend/**',
+        '**/cv_env/**',
+        '**/hf_env/**',
+        '**/logo_env/**',
+        '**/onnx_env/**',
+        '**/testenv/**',
       ],
     },
     hmr: {
@@ -270,6 +330,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    entries: ['index.html', 'mindwave.html'],
     include: ['three', '@pixiv/three-vrm'],
   },
   esbuild: {
@@ -302,4 +363,4 @@ export default defineConfig({
       }
     },
   },
-});
+}));

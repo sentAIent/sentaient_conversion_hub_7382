@@ -75,14 +75,16 @@ async function waitForServer(url, timeoutMs = 20000) {
 }
 
 async function main() {
-  const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
-    stdio: 'ignore',
+  const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
     detached: false,
   });
+  preview.stdout.on('data', (d) => process.stdout.write(`[vite] ${d}`));
+  preview.stderr.on('data', (d) => process.stderr.write(`[vite-err] ${d}`));
 
   let browser;
   try {
-    await waitForServer(`${BASE_URL}/embed/maya/`);
+    await waitForServer(`${BASE_URL}/embed/maya/index.html`);
     browser = await chromium.launch({
       headless: true,
       executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -120,18 +122,46 @@ async function main() {
         )
         .catch(() => {});
 
-      // Hide UI overlays so only the clean studio 3D stage renders
+      // Hide ALL UI overlays cleanly while keeping the live WebGL canvas dimensions untouched
       await page.addStyleTag({
         content: `
           [data-testid="maya-prominent-avatar-switcher"],
           [data-testid="maya-prominent-avatar-drawer"],
+          [role="toolbar"],
           button,
           header,
           footer,
           input,
           textarea,
-          select { opacity: 0 !important; pointer-events: none !important; }
+          select { display: none !important; pointer-events: none !important; }
         `,
+      });
+      await page.evaluate(() => {
+        const canvas = document.querySelector('canvas');
+        if (!canvas) return;
+        const cRect = canvas.getBoundingClientRect();
+        // Walk ancestors up to #root and hide any sibling elements overlapping the canvas area
+        let el = canvas;
+        while (el && el.parentElement && el.id !== 'root') {
+          const parent = el.parentElement;
+          for (const sib of Array.from(parent.children)) {
+            if (sib === el) continue;
+            const r = sib.getBoundingClientRect();
+            const overlaps =
+              r.width > 0 &&
+              r.height > 0 &&
+              r.bottom > cRect.top &&
+              r.top < cRect.bottom &&
+              r.right > cRect.left &&
+              r.left < cRect.right;
+            if (overlaps && !sib.contains(canvas)) {
+              sib.style.setProperty('display', 'none', 'important');
+            }
+          }
+          el = parent;
+        }
+        // If canvas bottom extends slightly past its wrapper's bottom-clipped dark chrome, check exact canvas parent
+        document.body.style.setProperty('background', '#0b1224', 'important');
       });
 
       await page.waitForTimeout(target.waitMs);
@@ -143,10 +173,12 @@ async function main() {
         continue;
       }
 
-      const side = Math.min(box.width, box.height);
+      // Compute square crop inside the clean studio canvas, excluding bottom dock strip (~34px)
+      const usableH = Math.max(64, box.height - 36);
+      const side = Math.min(box.width, usableH);
       const clip = {
         x: Math.max(0, Math.round(box.x + (box.width - side) / 2)),
-        y: Math.max(0, Math.round(box.y + (box.height - side) / 2)),
+        y: Math.max(0, Math.round(box.y)),
         width: Math.max(64, Math.round(side)),
         height: Math.max(64, Math.round(side)),
       };

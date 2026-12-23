@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -63,6 +63,10 @@ const WormholeClove = ({
     tex.repeat.set(4, 16);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    waterTexture?.dispose();
+  }, [waterTexture]);
 
   useFrame((state) => {
     if (!visible) return;

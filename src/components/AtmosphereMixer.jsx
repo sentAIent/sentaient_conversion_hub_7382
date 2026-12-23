@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { getAllInstruments } from '../services/soundLibrary';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 export default function AtmosphereMixer({ audioParams, onAudioParamsChange, customTracks, onCustomTracksChange }) {
   const [isVaultOpen, setIsVaultOpen] = useState(false);
   const [savedInstruments, setSavedInstruments] = useState([]);
   const [activeSlot, setActiveSlot] = useState(null);
+
+  useModalOverlaySync(isVaultOpen);
 
   useEffect(() => {
     if (isVaultOpen) {
@@ -103,7 +106,7 @@ export default function AtmosphereMixer({ audioParams, onAudioParamsChange, cust
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsVaultOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className={`fixed inset-0 z-50 flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-4 transition-colors duration-200`}
         >
           <div
             onClick={(e) => e.stopPropagation()}

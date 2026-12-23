@@ -9,6 +9,9 @@ export default defineConfig({
     port: 5175,
     strictPort: true,
     host: true,
+    watch: {
+      ignored: ['**/dist/**', '**/node_modules/**', '**/.git/**'],
+    },
     proxy: {
       '/api/matrix': {
         target: 'http://127.0.0.1:5176',

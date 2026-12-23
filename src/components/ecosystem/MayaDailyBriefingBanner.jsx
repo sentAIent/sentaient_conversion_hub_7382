@@ -7,6 +7,8 @@ export default function MayaDailyBriefingBanner({
   isLightTheme = false,
   language = 'en-US',
   accentColor = '#22D3EE',
+  activeAvatarName = '',
+  activeAvatarRole = '',
   onPlayBriefing,
   onOpenApp,
 }) {
@@ -75,16 +77,35 @@ export default function MayaDailyBriefingBanner({
       </div>
 
       <div className="text-xs font-semibold leading-snug line-clamp-2">{briefing.hook}</div>
-      {briefing.avatarName && (
+      {(activeAvatarName || briefing.avatarName) && (
         <div className={`text-[10px] ${isLightTheme ? 'text-slate-600' : 'text-slate-400'}`}>
-          Presented by {briefing.avatarName}
+          Presented by {activeAvatarName || briefing.avatarName}
+          {activeAvatarRole ? ` • ${activeAvatarRole}` : ''}
         </div>
       )}
 
       <div className="flex items-center gap-2 pt-0.5">
         <button
           type="button"
-          onClick={() => onPlayBriefing?.(briefing)}
+          onClick={() => {
+            const speakerName = activeAvatarName || resolvedBriefing.avatarName;
+            const speakerRole = activeAvatarRole || resolvedBriefing.avatarRole || '';
+            const adaptedScript =
+              speakerName && resolvedBriefing.script
+                ? resolvedBriefing.script.replace(
+                    /^I am\s+(?:Richard Thorne|Marcus Sterling|Julian Vance|Claire Beaumont|Elena Rostova)(?:,\s*[^.]{1,50})?\./i,
+                    speakerRole
+                      ? `I am ${speakerName}, ${speakerRole} with SentAIent.`
+                      : `I am ${speakerName} with SentAIent.`
+                  )
+                : resolvedBriefing.script;
+            onPlayBriefing?.({
+              ...resolvedBriefing,
+              avatarName: speakerName,
+              avatarRole: speakerRole,
+              script: adaptedScript,
+            });
+          }}
           style={{ backgroundColor: accentColor }}
           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-950 hover:brightness-110 transition-all cursor-pointer"
         >

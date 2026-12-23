@@ -5,7 +5,7 @@ import { WORLD_PAUSE_STATIONS, startWorldPause, clearActiveWorldPause } from './
 
 export const STATIONS = [
   { id: 'hub', name: 'Home Hub', p: 0.000, entryP: 0.000, duration: 3200, color: '#60A9FF' },
-  { id: 'mindwave', name: 'MindWave', p: 0.038, entryP: 0.016, duration: 3600, color: '#FFFFFF' },
+  { id: 'mindwave', name: 'MindWave', p: 0.038, entryP: 0.016, duration: 4600, color: '#FFFFFF' },
   { id: 'icebreaker', name: 'Icebreaker', p: 0.135, entryP: 0.113, duration: 4000, color: '#A5F3FC' },
   { id: 'interstellar', name: 'Interstellar', p: 0.200, entryP: 0.178, duration: 3600, color: '#00D2FF' },
   { id: 'legal', name: 'Legal Eagle', p: 0.248, entryP: 0.226, duration: 3600, color: '#7C3AED' },
@@ -23,7 +23,118 @@ export const STATIONS = [
   { id: 'sentaient', name: 'Sentaient', p: 0.979, entryP: 0.957, duration: 4000, color: '#60A9FF' }
 ];
 
+export const TOROIDAL_SHOWCASE_P = 0.014;
+export const SENTAIENT_TOROIDAL_P = 0.992;
+
+const HUB_CAMERA_Z = 1120;
+const HUB_SHOWCASE_Z = 775;
+const HUB_THROAT_Z = 610;
+const HUB_ZOOM_RANGE_Z = 415; // 1120 -> 705
+
+function mapHubCameraZToProgress(zVal) {
+  if (!Number.isFinite(zVal) || zVal >= HUB_CAMERA_Z) return 0;
+  if (zVal >= HUB_SHOWCASE_Z) {
+    return ((HUB_CAMERA_Z - zVal) / (HUB_CAMERA_Z - HUB_SHOWCASE_Z)) * TOROIDAL_SHOWCASE_P;
+  }
+  if (zVal >= HUB_THROAT_Z) {
+    return TOROIDAL_SHOWCASE_P + ((HUB_SHOWCASE_Z - zVal) / (HUB_SHOWCASE_Z - HUB_THROAT_Z)) * (0.019 - TOROIDAL_SHOWCASE_P);
+  }
+  return 0.019;
+}
+
 let activeAnimId = null;
+let programmaticScrollClearTimer = null;
+
+if (typeof window !== 'undefined' && !window._toroidalZoom) {
+  window._toroidalZoom = {
+    mode: null,
+    target: 0,
+    current: 0,
+    overscrollDown: 0,
+    overscrollUp: 0,
+    lastWheelTs: 0,
+  };
+}
+
+export const resetToroidalZoom = () => {
+  if (typeof window === 'undefined') return;
+  if (!window._toroidalZoom) {
+    window._toroidalZoom = {
+      mode: null,
+      target: 0,
+      current: 0,
+      overscrollDown: 0,
+      overscrollUp: 0,
+      lastWheelTs: 0,
+    };
+    return;
+  }
+  window._toroidalZoom.mode = null;
+  window._toroidalZoom.target = 0;
+  window._toroidalZoom.current = 0;
+  window._toroidalZoom.overscrollDown = 0;
+  window._toroidalZoom.overscrollUp = 0;
+};
+
+function releaseProgrammaticScroll() {
+  if (typeof window === 'undefined') return;
+  if (programmaticScrollClearTimer) {
+    clearTimeout(programmaticScrollClearTimer);
+  }
+  programmaticScrollClearTimer = setTimeout(() => {
+    window._isProgrammaticScroll = false;
+    programmaticScrollClearTimer = null;
+  }, 80);
+}
+
+function syncScrollProgress(p) {
+  if (typeof window === 'undefined') return;
+  if (programmaticScrollClearTimer) {
+    clearTimeout(programmaticScrollClearTimer);
+    programmaticScrollClearTimer = null;
+  }
+  window._isProgrammaticScroll = true;
+  if (window._scrollObj) {
+    window._scrollObj.offset = p;
+    if (window._scrollObj.scroll && typeof window._scrollObj.scroll.current === 'number') {
+      window._scrollObj.scroll.current = p;
+    }
+  }
+  if (window._scrollEl) {
+    const maxScroll = window._scrollEl.scrollHeight - window._scrollEl.clientHeight;
+    if (maxScroll > 0) {
+      window._scrollEl.scrollTop = p * maxScroll;
+    }
+    window._scrollEl.style.overflow = 'auto';
+  }
+}
+
+function resetIcebreakerStateForStation(clampedIndex) {
+  if (typeof window === 'undefined') return;
+  if (clampedIndex === 2) {
+    window.icebreakerThaw = 0.0;
+    window._icebreakerMeltState = 'idle';
+    window._icebreakerCam = null;
+    window._icebreakerLockCamera = false;
+    window.icebreakerThawLocked = false;
+  } else if (clampedIndex > 2) {
+    window.icebreakerThaw = 1.0;
+    window._icebreakerMeltState = 'completed';
+    if (window._icebreakerCam) {
+      window._icebreakerCam.active = false;
+      window._icebreakerCam = null;
+    }
+    window._icebreakerLockCamera = false;
+    window.icebreakerThawLocked = false;
+    window._isWorldActionActive = false;
+  } else if (clampedIndex < 2) {
+    window.icebreakerThaw = 0.0;
+    window._icebreakerMeltState = 'idle';
+    window._icebreakerCam = null;
+    window._icebreakerLockCamera = false;
+    window.icebreakerThawLocked = false;
+  }
+}
 
 /**
  * Builds a uniform 3D arc-length parameterization between startP and endP
@@ -115,12 +226,22 @@ function buildArcLengthMapper(startP, endP) {
 export const directTeleportTo = (targetIndex, customDuration = 2700, onComplete = null) => {
   const clampedIndex = Math.max(0, Math.min(STATIONS.length - 1, targetIndex));
   const targetStation = STATIONS[clampedIndex];
+  const currentIdx = window._currentStationIndex !== undefined ? window._currentStationIndex : 0;
+  const curP = window._currentProgress ?? 0;
+
+  if (clampedIndex === 1 && (currentIdx === 0 || curP < 0.022)) {
+    return flyFromToroidalToMindWave(onComplete, Math.max(customDuration || 0, 5200));
+  }
+  if (clampedIndex === 0 && (currentIdx === 1 || curP <= 0.055)) {
+    return flyBackToHub(onComplete, curP < 0.019 ? 1900 : 3400);
+  }
   
   if (activeAnimId) {
     cancelAnimationFrame(activeAnimId);
     activeAnimId = null;
   }
   clearActiveWorldPause();
+  resetToroidalZoom();
   
   if (clampedIndex === 2) {
     window.icebreakerThaw = 0.0;
@@ -288,6 +409,14 @@ export const goToStation = (targetIndex, customDuration = null, onComplete = nul
   const clampedIndex = Math.max(0, Math.min(STATIONS.length - 1, targetIndex));
   const currentIdx = window._currentStationIndex !== undefined ? window._currentStationIndex : 0;
   
+  // Route Hub <-> MindWave along the real smooth 3D corridor (no forward lurch / white flash / snap)
+  if (!forceSequential && clampedIndex === 1 && currentIdx === 0) {
+    return flyFromToroidalToMindWave(onComplete, Math.max(customDuration || 0, 5200));
+  }
+  if (!forceSequential && clampedIndex === 0 && (currentIdx === 1 || (window._currentProgress ?? 0) <= 0.055)) {
+    return flyBackToHub(onComplete, Math.max(customDuration || 0, 3400));
+  }
+
   // If moving across non-adjacent worlds (e.g. from Hub into any world, or between distant worlds):
   // Engage DIRECT WORMHOLE TELEPORTATION so intermediate worlds are never traversed!
   // Unless forceSequential is explicitly enabled (e.g. during Auto Tour)
@@ -304,6 +433,7 @@ export const goToStation = (targetIndex, customDuration = null, onComplete = nul
     activeAnimId = null;
   }
   clearActiveWorldPause();
+  resetToroidalZoom();
   
   // When warping away from or to Icebreaker, reset ice cave so it is frozen solid before entering
   if (clampedIndex === 2) {
@@ -377,6 +507,7 @@ export const goToStation = (targetIndex, customDuration = null, onComplete = nul
     // Continuous, consistent 3D speed through the connecting wormhole (no plateau stalls)
     const currentP = arcMapper.mapTToP(t);
     window._warpProgress = currentP;
+    syncScrollProgress(currentP);
 
     // Dynamic FOV warp speed dilation (+12 deg at peak speed)
     window._teleportFovBoost = Math.sin(t * Math.PI) * 12.0;
@@ -395,17 +526,7 @@ export const goToStation = (targetIndex, customDuration = null, onComplete = nul
         window._teleportWarp.active = false;
       }
 
-      if (window._scrollObj) {
-        window._scrollObj.offset = endP;
-      }
-      if (window._scrollEl) {
-        const maxScroll = window._scrollEl.scrollHeight - window._scrollEl.clientHeight;
-        if (maxScroll > 0) {
-          window._isProgrammaticScroll = true;
-          window._scrollEl.scrollTop = endP * maxScroll;
-        }
-        window._scrollEl.style.overflow = 'auto';
-      }
+      syncScrollProgress(endP);
       window._currentStationIndex = clampedIndex;
       window._currentProgress = endP;
       const pauseStation = WORLD_PAUSE_STATIONS.find(s => s.id === targetStation.id);
@@ -417,12 +538,381 @@ export const goToStation = (targetIndex, customDuration = null, onComplete = nul
       }
       activeAnimId = null;
       window._warpProgress = undefined;
-      window._isProgrammaticScroll = false;
       window._isTransitActive = false;
+      releaseProgrammaticScroll();
       if (typeof onComplete === 'function') onComplete();
     }
   };
   
+  activeAnimId = requestAnimationFrame(step);
+};
+
+export const flyToToroidalShowcase = (onComplete = null, customDuration = 4800) => {
+  if (activeAnimId) {
+    cancelAnimationFrame(activeAnimId);
+    activeAnimId = null;
+  }
+  clearActiveWorldPause();
+  resetToroidalZoom();
+  resetIcebreakerStateForStation(0);
+
+  window._cancelWarp = false;
+  window._isTransitActive = true;
+  window._isDirectTeleportActive = false;
+  window._isProgrammaticScroll = true;
+  window._teleportFovBoost = 0;
+  window._teleportWarp = {
+    active: false,
+    opacity: 0.0,
+    progress: 0.0,
+    color: '#60A9FF',
+    targetStationId: 'hub',
+    startStationId: 'hub',
+  };
+
+  const startP = window._warpProgress !== undefined
+    ? window._warpProgress
+    : (window._currentProgress !== undefined ? window._currentProgress : 0);
+  const arcMapper = buildArcLengthMapper(startP, TOROIDAL_SHOWCASE_P);
+  const duration = customDuration || 4800;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    if (window._cancelWarp) {
+      window._isTransitActive = false;
+      window._warpProgress = undefined;
+      window._isProgrammaticScroll = false;
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) window._teleportWarp.active = false;
+      activeAnimId = null;
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const t = Math.min(1.0, elapsed / duration);
+    const s = t * t * (3 - 2 * t);
+    const currentP = arcMapper.mapTToP(s);
+    window._warpProgress = currentP;
+    syncScrollProgress(currentP);
+
+    if (t < 1.0) {
+      activeAnimId = requestAnimationFrame(step);
+    } else {
+      syncScrollProgress(TOROIDAL_SHOWCASE_P);
+      window._currentStationIndex = 0;
+      window._currentProgress = TOROIDAL_SHOWCASE_P;
+      activeAnimId = null;
+      window._warpProgress = undefined;
+      window._isTransitActive = false;
+      releaseProgrammaticScroll();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  };
+
+  activeAnimId = requestAnimationFrame(step);
+};
+
+export const flyFromToroidalToMindWave = (onComplete = null, customDuration = 5800) => {
+  if (activeAnimId) {
+    cancelAnimationFrame(activeAnimId);
+    activeAnimId = null;
+  }
+  const targetStation = STATIONS[1];
+  const endP = targetStation.p;
+  const liveZ = typeof window !== 'undefined' && typeof window._cameraWorldZ === 'number'
+    ? window._cameraWorldZ
+    : null;
+  const zoomStartP = liveZ !== null && liveZ < HUB_CAMERA_Z && liveZ > HUB_THROAT_Z - 40
+    ? mapHubCameraZToProgress(liveZ)
+    : 0;
+  const baseStartP = window._warpProgress !== undefined
+    ? window._warpProgress
+    : (window._currentProgress !== undefined ? window._currentProgress : TOROIDAL_SHOWCASE_P);
+  const startP = Math.min(endP, Math.max(baseStartP, zoomStartP));
+
+  clearActiveWorldPause();
+  window._currentProgress = startP;
+  syncScrollProgress(startP);
+  resetToroidalZoom();
+  resetIcebreakerStateForStation(1);
+
+  window._cancelWarp = false;
+  window._isTransitActive = true;
+  window._isDirectTeleportActive = false;
+  window._isProgrammaticScroll = true;
+  window._teleportFovBoost = 0;
+  window._teleportWarp = {
+    active: true,
+    opacity: 0.0,
+    progress: 0.0,
+    color: targetStation.color || '#FFFFFF',
+    targetStationId: targetStation.id,
+    startStationId: 'hub',
+  };
+
+  const arcMapper = buildArcLengthMapper(startP, endP);
+  const duration = customDuration || 5800;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    if (window._cancelWarp) {
+      window._isTransitActive = false;
+      window._warpProgress = undefined;
+      window._isProgrammaticScroll = false;
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) window._teleportWarp.active = false;
+      activeAnimId = null;
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const t = Math.min(1.0, elapsed / duration);
+    const eased = startP < 0.008
+      ? t * t * (3 - 2 * t)
+      : (() => {
+          const u = Math.pow(t, 1.15);
+          return u * u * (3 - 2 * u);
+        })();
+    const currentP = arcMapper.mapTToP(eased);
+    window._warpProgress = currentP;
+    syncScrollProgress(currentP);
+
+    // Gentle warp streak only while actually traversing the Toroidal->MindWave wormhole
+    const wormholeU = currentP <= 0.019 || currentP >= 0.0315
+      ? 0
+      : (currentP - 0.019) / (0.0315 - 0.019);
+    const wormholeBell = Math.sin(wormholeU * Math.PI);
+    window._teleportFovBoost = wormholeBell * 10.0;
+    if (window._teleportWarp) {
+      window._teleportWarp.opacity = wormholeBell * 0.24;
+      window._teleportWarp.progress = wormholeU;
+    }
+
+    if (t < 1.0) {
+      activeAnimId = requestAnimationFrame(step);
+    } else {
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) {
+        window._teleportWarp.active = false;
+      }
+      syncScrollProgress(endP);
+      window._currentStationIndex = 1;
+      window._currentProgress = endP;
+      const pauseStation = WORLD_PAUSE_STATIONS.find(s => s.id === targetStation.id);
+      if (pauseStation && !window._isAutoTourActive) {
+        startWorldPause(pauseStation);
+      }
+      activeAnimId = null;
+      window._warpProgress = undefined;
+      window._isTransitActive = false;
+      releaseProgrammaticScroll();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  };
+
+  activeAnimId = requestAnimationFrame(step);
+};
+
+export const flyBackToHub = (onComplete = null, customDuration = null) => {
+  if (activeAnimId) {
+    cancelAnimationFrame(activeAnimId);
+    activeAnimId = null;
+  }
+  clearActiveWorldPause();
+  resetToroidalZoom();
+  resetIcebreakerStateForStation(0);
+
+  const startP = window._warpProgress !== undefined
+    ? window._warpProgress
+    : (window._currentProgress !== undefined ? window._currentProgress : 0);
+  const endP = 0.0;
+
+  window._cancelWarp = false;
+  window._isTransitActive = true;
+  window._isDirectTeleportActive = false;
+  window._isProgrammaticScroll = true;
+  window._teleportFovBoost = 0;
+  window._teleportWarp = {
+    active: false,
+    opacity: 0.0,
+    progress: 0.0,
+    color: '#60A9FF',
+    targetStationId: 'hub',
+    startStationId: startP >= 0.022 ? 'mindwave' : 'hub',
+  };
+
+  const arcMapper = buildArcLengthMapper(startP, endP);
+  const duration = customDuration || (startP < 0.022 ? 1900 : 3400);
+  const fovPeak = startP >= 0.022 ? 6.0 : 0.0;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    if (window._cancelWarp) {
+      window._isTransitActive = false;
+      window._warpProgress = undefined;
+      window._isProgrammaticScroll = false;
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) window._teleportWarp.active = false;
+      activeAnimId = null;
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const t = Math.min(1.0, elapsed / duration);
+    const s = t * t * (3 - 2 * t);
+    const currentP = arcMapper.mapTToP(s);
+    window._warpProgress = currentP;
+    syncScrollProgress(currentP);
+    window._teleportFovBoost = Math.sin(t * Math.PI) * fovPeak;
+
+    if (t < 1.0) {
+      activeAnimId = requestAnimationFrame(step);
+    } else {
+      window._teleportFovBoost = 0;
+      syncScrollProgress(endP);
+      window._currentStationIndex = 0;
+      window._currentProgress = endP;
+      activeAnimId = null;
+      window._warpProgress = undefined;
+      window._isTransitActive = false;
+      releaseProgrammaticScroll();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  };
+
+  activeAnimId = requestAnimationFrame(step);
+};
+
+export const flyToSentaientToroidal = (onComplete = null, customDuration = 3800) => {
+  if (activeAnimId) {
+    cancelAnimationFrame(activeAnimId);
+    activeAnimId = null;
+  }
+  clearActiveWorldPause();
+  resetToroidalZoom();
+  resetIcebreakerStateForStation(STATIONS.length - 1);
+
+  const startP = window._warpProgress !== undefined
+    ? window._warpProgress
+    : (window._currentProgress !== undefined ? window._currentProgress : STATIONS[STATIONS.length - 1].p);
+
+  window._cancelWarp = false;
+  window._isTransitActive = true;
+  window._isDirectTeleportActive = false;
+  window._isProgrammaticScroll = true;
+  window._teleportFovBoost = 0;
+  window._teleportWarp = {
+    active: false,
+    opacity: 0.0,
+    progress: 0.0,
+    color: '#60A9FF',
+    targetStationId: 'sentaient',
+    startStationId: 'sentaient',
+  };
+
+  const arcMapper = buildArcLengthMapper(startP, SENTAIENT_TOROIDAL_P);
+  const duration = customDuration || 3800;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    if (window._cancelWarp) {
+      window._isTransitActive = false;
+      window._warpProgress = undefined;
+      window._isProgrammaticScroll = false;
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) window._teleportWarp.active = false;
+      activeAnimId = null;
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const t = Math.min(1.0, elapsed / duration);
+    const s = t * t * (3 - 2 * t);
+    const currentP = arcMapper.mapTToP(s);
+    window._warpProgress = currentP;
+    syncScrollProgress(currentP);
+
+    if (t < 1.0) {
+      activeAnimId = requestAnimationFrame(step);
+    } else {
+      syncScrollProgress(SENTAIENT_TOROIDAL_P);
+      window._currentStationIndex = STATIONS.length - 1;
+      window._currentProgress = SENTAIENT_TOROIDAL_P;
+      activeAnimId = null;
+      window._warpProgress = undefined;
+      window._isTransitActive = false;
+      releaseProgrammaticScroll();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  };
+
+  activeAnimId = requestAnimationFrame(step);
+};
+
+export const flyBackToSentaientWide = (onComplete = null, customDuration = 2600) => {
+  if (activeAnimId) {
+    cancelAnimationFrame(activeAnimId);
+    activeAnimId = null;
+  }
+  clearActiveWorldPause();
+  resetToroidalZoom();
+  resetIcebreakerStateForStation(STATIONS.length - 1);
+
+  const wideP = STATIONS[STATIONS.length - 1].p;
+  const startP = window._warpProgress !== undefined
+    ? window._warpProgress
+    : (window._currentProgress !== undefined ? window._currentProgress : SENTAIENT_TOROIDAL_P);
+
+  window._cancelWarp = false;
+  window._isTransitActive = true;
+  window._isDirectTeleportActive = false;
+  window._isProgrammaticScroll = true;
+  window._teleportFovBoost = 0;
+  window._teleportWarp = {
+    active: false,
+    opacity: 0.0,
+    progress: 0.0,
+    color: '#60A9FF',
+    targetStationId: 'sentaient',
+    startStationId: 'sentaient',
+  };
+
+  const arcMapper = buildArcLengthMapper(startP, wideP);
+  const duration = customDuration || 2600;
+  const startTime = performance.now();
+
+  const step = (now) => {
+    if (window._cancelWarp) {
+      window._isTransitActive = false;
+      window._warpProgress = undefined;
+      window._isProgrammaticScroll = false;
+      window._teleportFovBoost = 0;
+      if (window._teleportWarp) window._teleportWarp.active = false;
+      activeAnimId = null;
+      return;
+    }
+
+    const elapsed = now - startTime;
+    const t = Math.min(1.0, elapsed / duration);
+    const s = t * t * (3 - 2 * t);
+    const currentP = arcMapper.mapTToP(s);
+    window._warpProgress = currentP;
+    syncScrollProgress(currentP);
+
+    if (t < 1.0) {
+      activeAnimId = requestAnimationFrame(step);
+    } else {
+      syncScrollProgress(wideP);
+      window._currentStationIndex = STATIONS.length - 1;
+      window._currentProgress = wideP;
+      activeAnimId = null;
+      window._warpProgress = undefined;
+      window._isTransitActive = false;
+      releaseProgrammaticScroll();
+      if (typeof onComplete === 'function') onComplete();
+    }
+  };
+
   activeAnimId = requestAnimationFrame(step);
 };
 
@@ -432,6 +922,28 @@ export const stepStation = (direction) => {
   const curP = (window._isTransitActive && window._warpProgress !== undefined)
     ? window._warpProgress 
     : (window._currentProgress !== undefined ? window._currentProgress : 0);
+
+  if (direction > 0 && curP < 0.008) {
+    return flyToToroidalShowcase();
+  }
+  if (direction > 0 && curP >= 0.008 && curP < 0.022) {
+    return flyFromToroidalToMindWave();
+  }
+  if (direction < 0 && curP >= 0.008 && curP < 0.022) {
+    return flyBackToHub(null, 1900);
+  }
+  if (direction < 0 && curP >= 0.022 && curP <= 0.052) {
+    return flyBackToHub(null, 3400);
+  }
+  if (direction > 0 && curP >= 0.970 && curP < 0.986) {
+    return flyToSentaientToroidal();
+  }
+  if (direction < 0 && curP >= 0.986) {
+    return flyBackToSentaientWide();
+  }
+  if (direction > 0 && curP >= 0.986) {
+    return goToStation(0);
+  }
     
   let closestDist = Infinity;
   let closestIdx = 0;
@@ -457,6 +969,12 @@ export const stepStation = (direction) => {
 if (typeof window !== 'undefined') {
   window._goToStation = goToStation;
   window.directTeleportTo = directTeleportTo;
+  window._flyToToroidalShowcase = flyToToroidalShowcase;
+  window._flyFromToroidalToMindWave = flyFromToroidalToMindWave;
+  window._flyBackToHub = flyBackToHub;
+  window._flyToSentaientToroidal = flyToSentaientToroidal;
+  window._flyBackToSentaientWide = flyBackToSentaientWide;
+  window._resetToroidalZoom = resetToroidalZoom;
   window._stepStation = stepStation;
   window.STATIONS = STATIONS;
   if (window._currentStationIndex === undefined) {
@@ -480,8 +998,111 @@ export const useWaypointControls = (scroll) => {
           activeAnimId = null;
         }
       }
-      if (Math.abs(e.deltaY) < 12) return;
       if (e.target.closest && (e.target.closest('input') || e.target.closest('textarea') || e.target.closest('.scrollable-modal'))) return;
+
+      const curP = (window._isTransitActive && window._warpProgress !== undefined)
+        ? window._warpProgress
+        : (window._currentProgress !== undefined ? window._currentProgress : (scroll?.offset || 0));
+      const inHubZone = !window._isTransitActive && !window._isAutoTourActive && curP < 0.018;
+      const inSentaientZone = !window._isTransitActive && !window._isAutoTourActive && curP >= 0.968 && curP <= 0.996;
+
+      if (inHubZone || inSentaientZone) {
+        e.preventDefault();
+        if (window._isWorldActionActive) {
+          clearActiveWorldPause();
+        }
+        const scale = e.deltaMode === 1 ? 28 : (e.deltaMode === 2 ? 320 : 1);
+        const clampedDelta = Math.max(-120, Math.min(120, e.deltaY * scale));
+        const zoomDelta = e.ctrlKey ? -clampedDelta : clampedDelta;
+        if (Math.abs(zoomDelta) < 0.5) return;
+
+        const now = performance.now();
+        const zoom = window._toroidalZoom || (window._toroidalZoom = {
+          mode: null,
+          target: 0,
+          current: 0,
+          overscrollDown: 0,
+          overscrollUp: 0,
+          lastWheelTs: 0,
+        });
+        const desiredMode = inHubZone ? 'hub' : 'sentaient';
+        if (zoom.mode !== desiredMode) {
+          if (desiredMode === 'hub') {
+            const zVal = typeof window._cameraWorldZ === 'number' ? window._cameraWorldZ : HUB_CAMERA_Z;
+            const initNorm = zVal <= HUB_CAMERA_Z
+              ? Math.min(1, (HUB_CAMERA_Z - zVal) / HUB_ZOOM_RANGE_Z)
+              : -Math.min(0.12, (zVal - HUB_CAMERA_Z) / (55 / 0.12));
+            const matchedP = mapHubCameraZToProgress(zVal);
+            zoom.mode = 'hub';
+            zoom.current = initNorm;
+            zoom.target = initNorm;
+            syncScrollProgress(matchedP);
+            releaseProgrammaticScroll();
+            window._currentProgress = matchedP;
+            window._currentStationIndex = 0;
+          } else {
+            const zVal = typeof window._cameraWorldZ === 'number' ? window._cameraWorldZ : -60450;
+            const initNorm = zVal <= -60450
+              ? Math.min(1, (-60450 - zVal) / 1070)
+              : -Math.min(0.12, (zVal - (-60450)) / (180 / 0.12));
+            zoom.mode = 'sentaient';
+            zoom.current = initNorm;
+            zoom.target = initNorm;
+            const sentaientP = STATIONS[STATIONS.length - 1].p;
+            syncScrollProgress(sentaientP);
+            releaseProgrammaticScroll();
+            window._currentProgress = sentaientP;
+            window._currentStationIndex = STATIONS.length - 1;
+          }
+          zoom.overscrollDown = 0;
+          zoom.overscrollUp = 0;
+        }
+
+        if (now - zoom.lastWheelTs > 500) {
+          zoom.overscrollDown = 0;
+          zoom.overscrollUp = 0;
+        }
+        zoom.lastWheelTs = now;
+
+        const sensitivity = e.ctrlKey ? 0.0045 : 0.00145;
+        zoom.target = Math.max(-0.12, Math.min(1.0, zoom.target + zoomDelta * sensitivity));
+
+        if (!e.ctrlKey) {
+          if (zoom.target < 0.995 || zoomDelta <= 0) {
+            zoom.overscrollDown = 0;
+          }
+          if (zoom.target > -0.115 || zoomDelta >= 0) {
+            zoom.overscrollUp = 0;
+          }
+
+          if (desiredMode === 'hub' && zoom.target >= 0.995 && zoomDelta > 0) {
+            zoom.overscrollDown += zoomDelta;
+            if (zoom.overscrollDown > 220) {
+              const liveZ = typeof window._cameraWorldZ === 'number' ? window._cameraWorldZ : 705;
+              const seamlessStartP = Math.max(TOROIDAL_SHOWCASE_P, mapHubCameraZToProgress(liveZ));
+              window._currentProgress = seamlessStartP;
+              syncScrollProgress(seamlessStartP);
+              resetToroidalZoom();
+              flyFromToroidalToMindWave();
+            }
+          } else if (desiredMode === 'sentaient' && zoom.target <= -0.115 && zoomDelta < 0) {
+            zoom.overscrollUp += -zoomDelta;
+            if (zoom.overscrollUp > 220) {
+              resetToroidalZoom();
+              goToStation(STATIONS.length - 2);
+            }
+          } else if (desiredMode === 'sentaient' && zoom.target >= 0.995 && zoomDelta > 0) {
+            zoom.overscrollDown += zoomDelta;
+            if (zoom.overscrollDown > 220) {
+              resetToroidalZoom();
+              goToStation(0);
+            }
+          }
+        }
+        return;
+      }
+
+      if (Math.abs(e.deltaY) < 12) return;
       e.preventDefault();
       const now = performance.now();
       if (now - lastWheelTime < 320) return;

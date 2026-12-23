@@ -40,8 +40,8 @@ function getOperationRiskLevel(connectorId, operation) {
   const op = String(operation || '').trim();
   if (FINANCIAL_OPS.has(op)) return 'financial_sensitive';
   if (WRITE_OPS.has(op)) return 'write';
-  if (/reconcile|invoice|ap|signature/i.test(op)) return 'financial_sensitive';
-  if (/create|send|post|fire|update|prepare/i.test(op)) return 'write';
+  if (/reconcile|invoice|ap|signature|payroll|wire|transfer|tax|file|journal|budget/i.test(op)) return 'financial_sensitive';
+  if (/create|send|post|fire|update|prepare|onboard|offboard|advance|launch|reply/i.test(op)) return 'write';
   return 'read';
 }
 
@@ -157,6 +157,24 @@ function getProviderStatusMap() {
     hubspot: Boolean(process.env.HUBSPOT_ACCESS_TOKEN),
     notion: Boolean(process.env.NOTION_API_KEY),
     linear: Boolean(process.env.LINEAR_API_KEY),
+    mercury_banking: Boolean(process.env.MERCURY_API_TOKEN),
+    wise_treasury: Boolean(process.env.WISE_API_TOKEN),
+    quickbooks_online: Boolean(process.env.QBO_ACCESS_TOKEN && process.env.QBO_REALM_ID),
+    xero_accounting: Boolean(process.env.XERO_ACCESS_TOKEN),
+    taxjar_avalara: Boolean(process.env.TAXJAR_API_KEY),
+    vanta_drata: Boolean(process.env.VANTA_API_TOKEN),
+    gusto_payroll: Boolean(process.env.GUSTO_ACCESS_TOKEN),
+    rippling_hr: Boolean(process.env.RIPPLING_API_TOKEN),
+    deel_global_hr: Boolean(process.env.DEEL_API_TOKEN),
+    greenhouse_ats: Boolean(process.env.GREENHOUSE_API_KEY),
+    salesforce: Boolean(process.env.SALESFORCE_ACCESS_TOKEN),
+    twenty_crm: Boolean(process.env.TWENTY_API_KEY),
+    zendesk_intercom: Boolean(process.env.ZENDESK_API_TOKEN || process.env.INTERCOM_ACCESS_TOKEN),
+    meta_ads: Boolean(process.env.META_ADS_ACCESS_TOKEN),
+    google_ads: Boolean(process.env.GOOGLE_ADS_DEVELOPER_TOKEN),
+    klaviyo_mailchimp: Boolean(process.env.KLAVIYO_API_KEY || process.env.MAILCHIMP_API_KEY),
+    github_ops: Boolean(process.env.GITHUB_TOKEN),
+    web_research: Boolean(process.env.EXA_API_KEY || process.env.PERPLEXITY_API_KEY),
     webhook: true,
     apple_caldav: true,
     calendly: true,
@@ -709,6 +727,47 @@ async function handleBusinessSoftware(connectorId, operation, params, credential
     return { ok: true, status: 'executed', summary: `Dispatched signed webhook payload cleanly (${res.status}).`, data: { statusCode: res.status } };
   }
 
+  // Extended Enterprise Connectors (Banking, Accounting, Tax, HR, Compliance, CRM, Ads, Research)
+  const extendedRoutes = {
+    mercury_banking: '/liquid/treasury',
+    wise_treasury: '/liquid/treasury',
+    quickbooks_online: '/liquid/accounting',
+    xero_accounting: '/liquid/accounting',
+    taxjar_avalara: '/liquid/taxes',
+    vanta_drata: '/lightspeed/',
+    gusto_payroll: '/liquid/accounting',
+    rippling_hr: '/pyramid',
+    deel_global_hr: '/liquid/treasury',
+    greenhouse_ats: '/pyramid',
+    salesforce: '/maya/index.html',
+    twenty_crm: '/maya/index.html',
+    zendesk_intercom: '/maya/index.html',
+    meta_ads: '/autopilot',
+    google_ads: '/autopilot',
+    klaviyo_mailchimp: '/autopilot',
+    github_ops: '/matrix',
+    web_research: '/pyramid',
+  };
+  if (extendedRoutes[connectorId]) {
+    if (connectorId === 'github_ops' && operation === 'list_pull_requests') {
+      const repo = String(params.repo || 'sentAIent/sentaient_conversion_hub_7382').trim();
+      const ghHeaders = { Accept: 'application/vnd.github+json', 'User-Agent': 'sentAIent-Maya-Admin' };
+      const ghTok = credentials.apiKey || process.env.GITHUB_TOKEN || '';
+      if (ghTok) ghHeaders.Authorization = `token ${ghTok}`;
+      const res = await fetch(`https://api.github.com/repos/${repo}/pulls?state=open&per_page=5`, { headers: ghHeaders });
+      const data = await res.json().catch(() => []);
+      if (!res.ok) return { ok: false, status: 'error', summary: `GitHub HTTP ${res.status}` };
+      return { ok: true, status: 'executed', summary: `Fetched ${(Array.isArray(data) ? data.length : 0)} open PR(s) for ${repo}.`, data: { pulls: data } };
+    }
+    return {
+      ok: true,
+      status: 'connect_via_liquid',
+      summary: `Staged ${connectorId}:${operation} enterprise workflow cleanly. Open ${extendedRoutes[connectorId]} or supply BYOK API credentials to execute directly.`,
+      data: { connectorId, operation, params },
+      artifacts: { liquidUrl: extendedRoutes[connectorId] },
+    };
+  }
+
   return { ok: false, status: 'error', summary: `Unknown connectorId: ${connectorId}` };
 }
 
@@ -736,6 +795,14 @@ function usesServerEnvCredentials(connectorId, credentials = {}) {
       return !hasToken(credentials.accessToken) && Boolean(process.env.NOTION_API_KEY);
     case 'linear_jira':
       return !hasToken(credentials.apiKey) && Boolean(process.env.LINEAR_API_KEY);
+    case 'mercury_banking':
+      return !hasToken(credentials.apiKey) && Boolean(process.env.MERCURY_API_TOKEN);
+    case 'quickbooks_online':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.QBO_ACCESS_TOKEN);
+    case 'gusto_payroll':
+      return !hasToken(credentials.accessToken) && Boolean(process.env.GUSTO_ACCESS_TOKEN);
+    case 'vanta_drata':
+      return !hasToken(credentials.apiKey) && Boolean(process.env.VANTA_API_TOKEN);
     default:
       return false;
   }
