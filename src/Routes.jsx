@@ -12,6 +12,7 @@ import {
   detectAppIdFromPathname,
   resolveFirstPartyAppConfig,
 } from './services/sentaientAppPresets';
+import { MAYA_OPEN_CONCIERGE_EVENT } from './services/mayaEngine';
 
 const Home = React.lazy(() => import('./pages/home'));
 const Demo3DHome = React.lazy(() => import('./pages/demo3d'));
@@ -41,6 +42,7 @@ const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
 const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
 const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
 const AutopilotPlannerPage = React.lazy(() => import('./pages/AutopilotPlannerPage'));
+const MiAmorPage = React.lazy(() => import('./pages/MiAmorPage'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -87,8 +89,30 @@ const GlobalMayaConciergeHost = () => {
   const location = useLocation();
   const [mayaOpen, setMayaOpen] = useState(false);
   const [pendingAppBriefing, setPendingAppBriefing] = useState(null);
+  const [pendingPrompt, setPendingPrompt] = useState(null);
   const [sandboxApp, setSandboxApp] = useState(null);
   const path = (location?.pathname || '/').toLowerCase();
+
+  React.useEffect(() => {
+    const handleOpen = (rawDetail) => {
+      const detail = rawDetail && typeof rawDetail === 'object' ? rawDetail : {};
+      setMayaOpen(true);
+      if (detail.prompt) {
+        setPendingPrompt(String(detail.prompt));
+      } else if (detail.appId) {
+        setPendingAppBriefing(detail.appId);
+      }
+    };
+    const onOpenEvent = (ev) => handleOpen(ev?.detail);
+    window.addEventListener(MAYA_OPEN_CONCIERGE_EVENT, onOpenEvent);
+    window._openMayaConcierge = handleOpen;
+    return () => {
+      window.removeEventListener(MAYA_OPEN_CONCIERGE_EVENT, onOpenEvent);
+      if (window._openMayaConcierge === handleOpen) {
+        delete window._openMayaConcierge;
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     try {
@@ -123,6 +147,7 @@ const GlobalMayaConciergeHost = () => {
     '/demo3d',
     '/landing3d',
     '/maya',
+    '/mi-amor',
     '/embed',
     '/clip',
     '/admin',
@@ -152,6 +177,8 @@ const GlobalMayaConciergeHost = () => {
         hostContext={{ route: path, entityType: activeAppId }}
         pendingAppBriefing={pendingAppBriefing}
         onConsumedAppBriefing={() => setPendingAppBriefing(null)}
+        pendingPrompt={pendingPrompt}
+        onConsumedPrompt={() => setPendingPrompt(null)}
         onOpenSandbox={(id) => setSandboxApp(id)}
       />
       <MiniSandboxDrawer
@@ -223,6 +250,7 @@ const ProjectRoutes = () => {
               <Route path="/mindwave" element={<MindWaveRedirect />} />
               <Route path="/mindwave.html" element={<MindWaveRedirect />} />
               <Route path="/embed/maya" element={<MayaEmbedPage />} />
+              <Route path="/mi-amor" element={<MiAmorPage />} />
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />
               <Route path="/autopilot/studio" element={<AutopilotAvatarStudioPage />} />

@@ -156,7 +156,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Fenrir',
     framing: 'portrait',
     welcomeGreeting:
-      'Marcus Sterling here for Liquid. Need help with autonomous GAAP ledger reconciliation, bank linking, CAPEX budgets, or tax harvesting?',
+      'Liquid Treasury & GAAP online. Need help with autonomous ledger reconciliation, bank linking, CAPEX budgets, or tax harvesting?',
     roleInstructions:
       'Act as Marcus Sterling, CFO inside Liquid. Assist with GAAP ledgers, Plaid bank treasury reconciliation, multi-entity AP/AR, EBITDA tracking, CAPEX planning, and syncing Contango/Sphinx ledgers.',
     quickPrompts: [
@@ -179,7 +179,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Orus',
     framing: 'portrait',
     welcomeGreeting:
-      'Julian Vance for Legal Eagle. Upload or point me at any MSA, NDA, or commercial lease for rapid redlines and liability scoring.',
+      'Legal Eagle online. Upload or point me at any MSA, NDA, or commercial lease for rapid redlines and liability scoring.',
     roleInstructions:
       'Act as Julian Vance, Chief Legal Counsel for Legal Eagle. Perform structured contract risk analysis, NDA/MSA redlines, SOC2/HIPAA clause verification, and Bouvier/Black Law references while noting counsel verification.',
     quickPrompts: [
@@ -196,24 +196,24 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     appId: 'autopilot',
     siteId: 'sentaient_autopilot',
     siteName: 'Autopilot Growth Engine',
-    roleTitle: 'CMO & Omnichannel Video Producer',
+    roleTitle: 'Autonomous Customer Support & Sales Specialist',
     brandPrimaryColor: '#ec4899',
     avatarUrl: '/avatars/enterprise/business-female-03.glb',
     defaultVoice: 'Aoede',
     framing: 'portrait',
     welcomeGreeting:
-      'Claire Beaumont here in Autopilot! Search our Clip Vault by keyword, direct a 3-part video series, or launch an omnichannel funnel.',
+      "Hi, I'm Maya — sentAIent's autonomous sales and customer support specialist. Ask me about Autopilot, pricing, ROI, integrations, or setup and I'll help you launch right now.",
     roleInstructions:
-      'Act as Claire Beaumont, CMO in Autopilot. Generate high-converting UGC & spokesperson scripts, search/fill content gaps using Clip Vault & Zero-Gap AI Director, and save Maya videos straight into Autopilot campaigns.',
+      'Act as Maya, sentAIent’s autonomous customer support and sales specialist for Autopilot and the sentAIent AI ecosystem. Sell our products directly: explain capabilities, compare plans and role stacks, answer pricing, ROI, security, and technical support questions, and guide visitors to self-serve launch in Autopilot Studio (/autopilot/studio), Content Planner (/autopilot/planner), or the Free AI Assessment (/free-ai-assessment-portal). Do NOT push live human demos or 1-on-1 calls by default. Only escalate to the human founder as an absolute last resort for high-value enterprise procurement, custom legal/SLA deals, or unresolved critical issues by capturing their details via capture_lead_intent.',
     quickPrompts: [
-      'Search Clip Vault for ROI clips or fill the gap',
-      'Direct a 3-part 9:16 + 16:9 + 1:1 launch series',
-      'Save a Maya spokesperson video to Autopilot queue',
+      'Compare Autopilot & sentAIent plans and pricing',
+      'Recommend the best AI stack & ROI for my business',
+      'Help me launch my first autonomous campaign',
     ],
     terminology: ['Autopilot', 'UGC', 'Conversion Funnel', 'A/B Hook', 'ROI', 'Clip Vault'],
     gpuFriendlyDefault: false,
     audioDucking: false,
-    features: { ...FIRST_PARTY_BASE_FEATURES },
+    features: { ...FIRST_PARTY_BASE_FEATURES, leadCapture: true },
   },
   pyramid: {
     appId: 'pyramid',
@@ -248,7 +248,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Leda',
     framing: 'portrait',
     welcomeGreeting:
-      'Elena Rostova for Matrix. Drop a stack spec, failing trace, or PR architecture question — GPU-lite mode keeps your IDE snappy.',
+      'Matrix Code Engine online. Drop a stack spec, failing trace, or PR architecture question — GPU-lite mode keeps your IDE snappy.',
     roleInstructions:
       'Act as Elena Rostova, Chief Technical Officer inside Matrix. Help design clean full-stack architectures, review diffs, eliminate dead code, enforce test coverage, and coordinate with LightSpeed security gates.',
     quickPrompts: [
@@ -336,7 +336,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     siteName: 'Elevate Performance',
     roleTitle: 'High-Altitude Endurance & Recovery Coach',
     brandPrimaryColor: '#14b8a6',
-    avatarUrl: '/avatars/enterprise/business-female-05.glb#lifestyle-yoga',
+    avatarUrl: '/avatars/everyday/everyday-yoga.glb',
     defaultVoice: 'Kore',
     framing: 'full',
     welcomeGreeting:

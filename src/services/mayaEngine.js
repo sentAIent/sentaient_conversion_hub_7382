@@ -3274,6 +3274,7 @@ export const sharedMayaVoicePlayer = new MayaVoicePlayer();
 // ---------------------------------------------------------------------------
 
 export const MAYA_EXPLAIN_APP_EVENT = 'sentaient-maya-explain-app';
+export const MAYA_OPEN_CONCIERGE_EVENT = 'sentaient-maya-open-concierge';
 
 export const FEATURED_EXPLORE_APP_IDS = [
   'sphinx',
@@ -3433,4 +3434,17 @@ export function triggerMayaAppBriefing(appId, { openModal = true } = {}) {
       detail: { appId, openModal },
     })
   );
+}
+
+export function openMayaConcierge({ prompt = '', appId = null } = {}) {
+  if (typeof window === 'undefined') return;
+  const detail = {
+    prompt: typeof prompt === 'string' ? prompt.trim() : '',
+    appId: appId || null,
+  };
+  if (typeof window._openMayaConcierge === 'function') {
+    window._openMayaConcierge(detail);
+  } else {
+    window.dispatchEvent(new CustomEvent(MAYA_OPEN_CONCIERGE_EVENT, { detail }));
+  }
 }

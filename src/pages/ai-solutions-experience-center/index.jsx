@@ -10,6 +10,7 @@ import ROICalculator from './components/ROICalculator';
 import CaseStudyPanel from './components/CaseStudyPanel';
 import IntegrationChecker from './components/IntegrationChecker';
 import AutopilotCheckinBanner from '../../components/autopilot/AutopilotCheckinBanner';
+import { openMayaConcierge } from '../../services/mayaEngine';
 
 const AISolutionsExperienceCenter = () => {
   const [activeSolution, setActiveSolution] = useState('chatbot');
@@ -180,11 +181,17 @@ const AISolutionsExperienceCenter = () => {
               <Button
                 variant="outline"
                 size="lg"
-                iconName="Calendar"
+                iconName="MessageSquare"
                 iconPosition="left"
-                onClick={() => window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank')}
+                data-testid="autopilot-talk-to-maya-btn"
+                onClick={() =>
+                  openMayaConcierge({
+                    prompt:
+                      'Hi Maya! Walk me through sentAIent Autopilot and your AI products, pricing plans, and how my business can get started right away.',
+                  })
+                }
               >
-                Schedule Live Demo
+                Talk to Maya (AI Sales &amp; Support)
               </Button>
             </div>
             <AutopilotCheckinBanner className="mt-8 text-left" />
@@ -280,6 +287,11 @@ const AISolutionsExperienceCenter = () => {
                 autoPlaySignal={demoPlaySignal}
                 onActivate={() => {}}
                 onCalculateRoi={() => roiSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                onAskMaya={(sol) =>
+                  openMayaConcierge({
+                    prompt: `Tell me how ${sol?.title || 'your AI solutions'} works, expected ROI, pricing, and how I can deploy it for my business.`,
+                  })
+                }
               />
             </div>
           </div>
@@ -403,12 +415,18 @@ const AISolutionsExperienceCenter = () => {
               <Button
                 variant="secondary"
                 size="lg"
-                iconName="Calendar"
+                iconName="Sparkles"
                 iconPosition="left"
+                data-testid="autopilot-bottom-maya-sales-btn"
                 className="bg-white text-primary hover:bg-white/90"
-                onClick={() => window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank')}
+                onClick={() =>
+                  openMayaConcierge({
+                    prompt:
+                      "I'm ready to explore deploying sentAIent AI solutions for my business. Help me pick the right plan and get started.",
+                  })
+                }
               >
-                Book Strategy Session
+                Talk to Maya — AI Sales &amp; Support
               </Button>
               <Link to="/free-ai-assessment-portal">
                 <Button

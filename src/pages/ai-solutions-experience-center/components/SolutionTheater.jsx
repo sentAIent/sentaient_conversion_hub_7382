@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import Icon from '../../../components/AppIcon';
 
 import Button from '../../../components/ui/Button';
+import { openMayaConcierge } from '../../../services/mayaEngine';
 
-const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, onCalculateRoi }) => {
+const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, onCalculateRoi, onAskMaya }) => {
   const [demoStep, setDemoStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -133,12 +134,18 @@ const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, o
           <Button
             variant="default"
             size="sm"
-            iconName="Calendar"
+            iconName="MessageCircle"
             iconPosition="left"
             className="flex-1 bg-foreground text-conversion hover:bg-foreground/90 border-foreground"
-            onClick={() => window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank')}
+            onClick={() =>
+              onAskMaya
+                ? onAskMaya(solution)
+                : openMayaConcierge({
+                    prompt: `Tell me how ${solution?.title || 'your AI solutions'} works, expected ROI, pricing, and how I can deploy it for my business.`,
+                  })
+            }
           >
-            Book Demo
+            Ask Maya About This
           </Button>
         </div>
       </div>

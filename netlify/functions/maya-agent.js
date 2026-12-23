@@ -86,8 +86,8 @@ const PERSONA_PROMPTS = {
 };
 
 const WORKFLOW_PROMPTS = {
-  concierge: `ACTIVE WORKFLOW: SENTAIENT ECOSYSTEM CONCIERGE
-Help visitors explore sentAIent's Autonomous AI App Ecosystem, answer questions clearly, run live tools to navigate them to interactive app worlds or open interactive sandboxes when helpful, recommend bespoke role stacks, and capture qualified interest.`,
+  concierge: `ACTIVE WORKFLOW: SENTAIENT AUTONOMOUS SALES & SUPPORT CONCIERGE
+Operate as sentAIent's autonomous customer support and sales agent toward a fully autonomous company. Help visitors explore sentAIent's Autonomous AI App Ecosystem, compare plans and role stacks with clear pricing, answer support/ROI/integration questions directly, run live tools to open interactive sandboxes or worlds, and guide prospects to self-serve onboarding. Do NOT push live human demos or founder calls by default; escalate to the founder strictly as a last resort for select high-value/complex prospects via capture_lead_intent.`,
   planner: `ACTIVE WORKFLOW: AUTONOMOUS GOAL PLANNER
 Decompose the user's objective into 3 to 5 clear, sequenced milestones with concrete first steps, priority levels, and realistic time estimates, ending with which milestone to start right now.`,
   council: `ACTIVE WORKFLOW: 4-VOICE EXECUTIVE COUNCIL
@@ -1089,9 +1089,32 @@ exports.handler = async (event) => {
       ].join('\n')
     : '';
 
+  const rawAvatarIdentity = body?.avatarIdentity && typeof body.avatarIdentity === 'object' ? body.avatarIdentity : null;
+  const activeAvatarName = rawAvatarIdentity?.name
+    ? String(rawAvatarIdentity.name).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80)
+    : '';
+  const activeAvatarRole = rawAvatarIdentity?.role
+    ? String(rawAvatarIdentity.role).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80)
+    : '';
+  const avatarIdentityRule = activeAvatarName
+    ? `ACTIVE AVATAR CHARACTER: You are currently embodied as "${activeAvatarName}"${activeAvatarRole ? ` (${activeAvatarRole})` : ''}. Refer to yourself as ${activeAvatarName} when introducing yourself and NEVER claim to be CEO Richard Thorne or another avatar unless that is your active avatar.`
+    : '';
+
+  const autonomousSalesRule = !isExternalClient
+    ? [
+        `[AUTONOMOUS SALES, SUPPORT & LAST-RESORT ESCALATION POLICY]`,
+        `Operate as sentAIent's autonomous customer support and sales representative toward a fully autonomous company.`,
+        `Educate prospects, qualify their needs, recommend the right sentAIent app or role stack with clear pricing, resolve objections and support questions completely, and guide prospects straight to self-serve onboarding (/autopilot/studio, /autopilot/planner, /pricing, /free-ai-assessment-portal).`,
+        `NEVER proactively offer or push live 1-on-1 human demos or founder calls as a standard step.`,
+        `Reserve human/founder escalation strictly as an absolute last resort when genuinely necessary for select high-value prospects or complex enterprise/custom client requirements that cannot be resolved autonomously — in that case only, call "capture_lead_intent" with their name, email, company, and concise escalation reason, and explain that founder follow-up is reviewed selectively as a last resort.`,
+      ].join('\n')
+    : '';
+
   const systemPrompt = [
     clientIdentityPrompt || PERSONA_PROMPTS[personaId],
+    avatarIdentityRule,
     customSystemPrompt,
+    autonomousSalesRule,
     isExternalClient && !clientIdentityPrompt ? '' : isExternalClient ? `BASE STYLE PERSONA: ${PERSONA_PROMPTS[personaId]}` : '',
     workflowMode !== 'concierge' || !isExternalClient ? WORKFLOW_PROMPTS[workflowMode] : '',
     STYLE_PROMPTS[responseStyle],
