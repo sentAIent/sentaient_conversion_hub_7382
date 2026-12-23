@@ -420,8 +420,14 @@ export function evaluateScheduleGate({ config, now = new Date() } = {}) {
     if (!cfg.daytimeWindow.enabled) return false;
     return dwEndMin >= dwStartMin ? s >= dwStartMin && s <= dwEndMin : s >= dwStartMin || s <= dwEndMin;
   };
+  const isInsideDaytimeWindow = (() => {
+    if (!cfg.daytimeWindow.enabled) return false;
+    return dwEndMin >= dwStartMin
+      ? local.minuteOfDay >= dwStartMin && local.minuteOfDay <= dwEndMin
+      : local.minuteOfDay >= dwStartMin || local.minuteOfDay <= dwEndMin;
+  })();
   const daytimeTol =
-    cfg.daytimeWindow.enabled && cfg.daytimeWindow.intervalMinutes <= 30
+    cfg.daytimeWindow.enabled && isInsideDaytimeWindow && cfg.daytimeWindow.intervalMinutes <= 60
       ? Math.max(tol, Math.ceil(cfg.daytimeWindow.intervalMinutes / 2))
       : tol;
 

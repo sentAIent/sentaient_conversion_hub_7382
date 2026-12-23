@@ -2109,10 +2109,22 @@ test('schedule-config enforces safe 60m default + 5am-11pm / 2am overnight in Pa
   assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
   assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
 
-  // Default safe hourly (60m) schedule allows on-the-hour daytime slots and blocks overnight non-2am slots
+  // Default safe hourly (60m) schedule allows delayed daytime GH Actions cron ticks and blocks overnight non-2am slots
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:27:00Z') }).allowed, true);  // 09:27 PST (delayed cron tick inside daytime window)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:38:00Z') }).allowed, true);  // 14:38 PST (delayed cron tick inside daytime window)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST (strictly blocked outside window)
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+
+  // Regression guard: library-publisher.mjs must never reference undefined `scheduleConfig`
+  const libPubSrc = fs.readFileSync(
+    new URL('../src/library-publisher.mjs', import.meta.url),
+    'utf8'
+  );
+  assert.equal(/\bscheduleConfig\b/.test(libPubSrc), false, 'library-publisher.mjs must use scheduleCfg, never undefined scheduleConfig');
 
   // Summer PDT (UTC-7): 2026-07-15
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T12:00:00Z') }).allowed, true);  // 05:00 PDT

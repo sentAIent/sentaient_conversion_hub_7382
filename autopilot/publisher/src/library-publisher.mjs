@@ -1404,7 +1404,7 @@ async function main() {
       instagramTargets: igRouting.targets,
       instagramPlacements: activeIgPlacements,
       ledgerEntries: ledger.entries,
-      limits: scheduleConfig.platformSafeLimits || {},
+      limits: scheduleCfg.platformSafeLimits || {},
     });
     if (safeCeilingCheck.blockedPlatforms.length > 0 || safeCeilingCheck.blockedInstagramAccounts.length > 0) {
       console.log(
