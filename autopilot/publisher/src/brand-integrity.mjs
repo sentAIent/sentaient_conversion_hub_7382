@@ -8,9 +8,9 @@
 export const BRAND_INTEGRITY_RULES = {
   elevate: {
     name: 'Elevate',
-    canonicalDomain: '3D snowboarding game, mountain physics, alpine riding, vertical drop GPS telemetry & mountain action',
+    canonicalDomain: '3D backcountry snowboarding survival game, Alaskan spines, cliff drops, blizzard whiteout survival & alpine carving physics',
     requiredAny: [
-      /\b(snowboard\w*|mountain\w*|alpine|powder|slope\w*|ski\w*|carv\w*|backcountry|avalanche|vertical\s+drop|chairlift|halfpipe|park\s+ride|gopro|action\s+sports?|snow\s+condition\w*|winter\s+sports?|gear\s+track\w*|board\s+is\s+lying)\b/i,
+      /\b(snowboard\w*|mountain\w*|alpine|powder|slope\w*|ski\w*|carv\w*|backcountry|avalanche|blizzard|whiteout|cornice|spine\w*|cliff\w*|vertical\s+drop|chairlift|halfpipe|park\s+ride|gopro|action\s+sports?|snow\s+condition\w*|winter\s+sports?|gear\s+track\w*|board\s+is\s+lying)\b/i,
     ],
     forbidden: [
       /\b(dopamine|circadian|neuroscience|binaural|acoustic\s+rhythm\w*|brainwave\w*|cognitive\s+stamina|cognitive\s+bandwidth|cognitive\s+output|flow\s+state\w*\s+in\s+under|meditation|solfeggio|cymatics|parasympathetic)\b/i,

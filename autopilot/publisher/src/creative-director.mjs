@@ -1,4 +1,5 @@
 import { sanitizeLibraryCopy } from './library-publisher.mjs';
+import { loadBrandCreativeDna } from './editorial-studio.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 
 export const GEMINI_CREATIVE_MODELS = [
@@ -24,7 +25,7 @@ const HANGING_END_WORDS = new Set([
 const BRAND_HERO_STATS = {
   fantasyquant: { value: '10K+', label: 'MONTE CARLO SIMS' },
   lightspeed: { value: '0.4ms', label: 'THREAT RESPONSE' },
-  elevate: { value: '60FPS', label: 'ALPINE 3D PHYSICS' },
+  elevate: { value: '416FT', label: 'CLIFF DROP SURVIVAL' },
   interstellar: { value: '60FPS', label: 'WEBGL ORBITAL SIM' },
   sphinx: { value: '24/7', label: 'RISK TELEMETRY' },
   mindwave: { value: '40Hz', label: 'FOCUS ENTRAINMENT' },
@@ -42,7 +43,7 @@ const BRAND_HERO_STATS = {
 const BRAND_SHORT_EYEBROWS = {
   fantasyquant: 'QUANT STRATEGY',
   lightspeed: 'CYBER DEFENSE',
-  elevate: 'SNOWBOARDING 3D',
+  elevate: 'BACKCOUNTRY SURVIVAL',
   interstellar: 'ORBITAL SIM',
   sphinx: 'THREAT INTEL',
   mindwave: 'NEURO ACOUSTICS',
@@ -87,8 +88,8 @@ const BRAND_CONTRASTS = {
     newWay: 'Continuous risk telemetry with instant containment.',
   },
   elevate: {
-    oldWay: 'Flat arcade snow games with floaty, unrealistic board physics.',
-    newWay: 'True alpine carving physics, GPS mountain stats & viral edits.',
+    oldWay: 'Floaty arcade snow games with zero survival tension.',
+    newWay: 'Alaskan spines, 400ft cliff drops & whiteout carving.',
   },
   maya: {
     oldWay: 'Static text chatbots that lose visitor attention.',
@@ -595,8 +596,18 @@ export async function directCreativePackage({
     return fallback;
   }
 
-  const prompt = `You are a Principal Creative Director at a top boutique brand & editorial design agency (like Pentagram, Collins, or Stripe Press).
-Distill the raw content below into a razor-sharp, scroll-stopping social media campaign package for "${brandMeta?.name || 'SentAIent'}" (${brandMeta?.category || 'AI web app'}).
+  const brandDna = loadBrandCreativeDna(brandMeta?.id);
+  const bannedCliches = (brandDna?.bannedCopyCliches || []).slice(0, 10).join(', ');
+  const ctaOptions = (brandDna?.ctaVerbs || ['EXPLORE LIVE']).join(' / ');
+  const prompt = `You are a Principal Creative Director & Direct-Response Copy Chief (Ogilvy, Schwartz, Hormozi, Red Bull Media House, Stripe Press).
+Distill the raw content below into a scroll-stopping, conversion-focused social campaign package for "${brandMeta?.name || 'SentAIent'}" (${brandDna?.category || brandMeta?.category || 'AI web app'}).
+
+BRAND CREATIVE DNA:
+- Category: ${brandDna?.category || brandMeta?.category || 'AI web app'}
+- Visual Direction: ${brandDna?.visualDirection || 'High-contrast modern editorial'}
+- Voice Rules: ${brandDna?.voiceRules || 'Sharp, concrete, zero fluff'}
+- Preferred CTA Verbs: ${ctaOptions}
+- Banned Clichés / Off-Brand Terms: ${bannedCliches}
 
 RAW TITLE: ${candidate?.title || ''}
 RAW CONTENT: ${String(candidate?.bodyText || '').slice(0, 1400)}

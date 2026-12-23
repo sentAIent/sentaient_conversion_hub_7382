@@ -1,0 +1,472 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-22",
+  "defaults": {
+    "requireFullBleedVisual": false,
+    "allowedArchetypes": [
+      "cinematic_action_poster",
+      "game_hud_keyart",
+      "editorial_magazine_cover",
+      "split_editorial_diptych",
+      "monolith_hardware_frame",
+      "editorial_ivory_magazine",
+      "swiss_color_flood",
+      "sculptural_data_poster",
+      "bold_manifesto_quote"
+    ],
+    "bannedArchetypes": [],
+    "bannedCopyCliches": [
+      "free signup",
+      "sign up free",
+      "free trial",
+      "for free",
+      "$0",
+      "guaranteed",
+      "revolutionary",
+      "game-changing",
+      "unlock your potential",
+      "next-generation",
+      "synergy",
+      "leverage AI"
+    ],
+    "ctaVerbs": ["EXPLORE LIVE", "OPEN IN BROWSER"]
+  },
+  "brands": {
+    "elevate": {
+      "name": "Elevate",
+      "category": "3D Backcountry Snowboarding Survival Game",
+      "requireFullBleedVisual": true,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "game_hud_keyart",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
+      ],
+      "bannedArchetypes": [
+        "bold_manifesto_quote",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "sculptural_data_poster"
+      ],
+      "visualDirection": "AAA backcountry snowboarding survival game key art (Steep / Riders Republic / The Revenant grading). Sunlit Alaskan powder spines, sheer granite cliff drops, twilight blizzard survival with headlamp/flare contrast. NEVER use hiking photos, flat PDF slides, or text-only boxes.",
+      "voiceRules": "Visceral, kinetic, high-altitude adrenaline and survival tension. Speak like a freeride film director and indie survival-game launch trailer. Concrete sensory details: spine lines, granite drops, spindrift, edge hold, whiteout.",
+      "bannedCopyCliches": [
+        "dopamine",
+        "neuroscience",
+        "circadian",
+        "binaural",
+        "brainwave",
+        "free signup",
+        "sign up free",
+        "guaranteed",
+        "synergy",
+        "productivity"
+      ],
+      "heroGallery": [
+        "public/elevate_action_hero.jpg",
+        "public/elevate_survival_storm.jpg",
+        "public/elevate_cliff_drop.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "DROP", "value": "416FT" },
+        { "label": "WIND", "value": "48KTS" },
+        { "label": "MODE", "value": "SURVIVAL" },
+        { "label": "TERRAIN", "value": "BACKCOUNTRY" }
+      ],
+      "ctaVerbs": ["DROP IN LIVE", "SURVIVE THE DESCENT", "RIDE THE SPINE", "PLAY IN BROWSER"]
+    },
+    "interstellar": {
+      "name": "Interstellar",
+      "category": "3D WebGL Space Strategy & Orbital Simulation",
+      "requireFullBleedVisual": true,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "game_hud_keyart",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
+      ],
+      "bannedArchetypes": [
+        "bold_manifesto_quote",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "sculptural_data_poster"
+      ],
+      "visualDirection": "IMAX deep-space cinema, sunlit planetary horizons, glowing orbital arcs, starships and cosmic scale inside WebGL.",
+      "voiceRules": "Tactical, wondrous, cinematic sci-fi trailer energy. Anchor in orbital mechanics, propulsion corridors, fleet logistics, and instant browser play.",
+      "bannedCopyCliches": ["free signup", "sign up free", "guaranteed", "synergy"],
+      "heroGallery": [
+        "public/hero_slide_interstellar.jpg",
+        "public/deep_space_bg.png"
+      ],
+      "hudMetrics": [
+        { "label": "SIM", "value": "60FPS" },
+        { "label": "ENGINE", "value": "WEBGL 3D" }
+      ],
+      "ctaVerbs": ["LAUNCH NOW", "COMMAND YOUR FLEET", "ENTER ORBIT", "PLAY IN BROWSER"]
+    },
+    "icebreaker": {
+      "name": "Icebreaker",
+      "category": "Real-World Social Discovery & IRL Connection",
+      "requireFullBleedVisual": true,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
+      ],
+      "bannedArchetypes": [
+        "bold_manifesto_quote",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "sculptural_data_poster"
+      ],
+      "visualDirection": "Warm golden-hour lifestyle photography — cafes, events, campuses, natural IRL conversations, plus clean mobile UI frames.",
+      "voiceRules": "Warm, observant, socially effortless, anti-awkward, anti-swipe-fatigue. Never sound like B2B cold-email SDR outreach.",
+      "bannedCopyCliches": ["cold email", "sdr", "deliverability", "pipeline", "free signup", "sign up free"],
+      "heroGallery": [
+        "public/hero_slide_icebreaker.jpg",
+        "public/icebreaker_feed_mockup.jpg",
+        "public/icebreaker_map_mockup.jpg",
+        "public/icebreaker_merchant_mockup.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "MODE", "value": "IRL FIRST" },
+        { "label": "ACCESS", "value": "LIVE NOW" }
+      ],
+      "ctaVerbs": ["MEET IRL", "OPEN ICEBREAKER", "JOIN THE MOMENT"]
+    },
+    "mindwave": {
+      "name": "MindWave",
+      "category": "Audio-Visual Brainwave Entrainment & Calm Focus",
+      "requireFullBleedVisual": true,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
+      ],
+      "bannedArchetypes": [
+        "bold_manifesto_quote",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "sculptural_data_poster"
+      ],
+      "visualDirection": "Luminous serene atmosphere, acoustic wave harmony, deep indigo/violet stillness, generous breathing room.",
+      "voiceRules": "Calm, sensory, grounded, neuroscience-literate without gimmicks. Lead with nervous-system relief, focus, and sleep quality.",
+      "bannedCopyCliches": ["free signup", "sign up free", "guaranteed", "miracle cure", "hustle"],
+      "heroGallery": [
+        "public/hero_slide_mindwave.jpg",
+        "public/mirror_lake_hero.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "FOCUS", "value": "40HZ" },
+        { "label": "AUDIO", "value": "BINAURAL" }
+      ],
+      "ctaVerbs": ["TUNE IN LIVE", "START A SESSION", "EXPERIENCE MINDWAVE"]
+    },
+    "maya": {
+      "name": "Maya",
+      "category": "Expressive 3D AI Concierge & Voice Companion",
+      "requireFullBleedVisual": true,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame"
+      ],
+      "bannedArchetypes": [
+        "bold_manifesto_quote",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "sculptural_data_poster"
+      ],
+      "visualDirection": "Cinema-lit studio portrait framing, soft magenta/cyan rim light, confident expressive warmth, modern magazine cover energy.",
+      "voiceRules": "Warm, articulate, creatively alive, human-first. Never robotic SaaS jargon.",
+      "bannedCopyCliches": ["free signup", "sign up free", "chatbot widget", "guaranteed"],
+      "heroGallery": [
+        "public/emotional_ai_hero.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "PRESENCE", "value": "3D LIVE" },
+        { "label": "VOICE", "value": "REALTIME" }
+      ],
+      "ctaVerbs": ["TALK TO MAYA", "MEET MAYA LIVE", "OPEN IN BROWSER"]
+    },
+    "fantasyquant": {
+      "name": "Fantasy Quant",
+      "category": "Quantitative Sports Analytics & DFS Game Theory",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "game_hud_keyart",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "sculptural_data_poster",
+        "swiss_color_flood",
+        "bold_manifesto_quote"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Stadium floodlight tension paired with sharp quantitative stats, Monte Carlo simulation edges, and clean emerald accents.",
+      "voiceRules": "Sharp, mathematical, disciplined contrarian against consensus chalk. Specific metrics over vague hype.",
+      "bannedCopyCliches": ["guaranteed wins", "lock of the century", "free signup", "sign up free"],
+      "heroGallery": [
+        "public/fantasy_quant_stadium.jpg",
+        "public/fantasy_quant_scoreboard.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "SIMS", "value": "10K+" },
+        { "label": "EDGE", "value": "LEVERAGE" }
+      ],
+      "ctaVerbs": ["MODEL YOUR SLATE", "RUN THE SIMS", "EXPLORE FANTASY QUANT"]
+    },
+    "lightspeed": {
+      "name": "LightSpeed",
+      "category": "Autonomous AI CTO & Cybersecurity Runtime",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "game_hud_keyart",
+        "monolith_hardware_frame",
+        "sculptural_data_poster",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "bold_manifesto_quote",
+        "split_editorial_diptych"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Precision tactical hardware glow, amber/obsidian aerospace feel, crisp engineering authority.",
+      "voiceRules": "Calm under fire, engineering-specific (latency, runtime containment, zero-day defense). Zero fear-mongering filler.",
+      "bannedCopyCliches": ["100% unhackable", "free signup", "sign up free", "synergy"],
+      "heroGallery": [
+        "public/hologram_f35.jpg",
+        "public/autopilot_command_center.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "RESPONSE", "value": "0.4MS" },
+        { "label": "RUNTIME", "value": "AUTONOMOUS" }
+      ],
+      "ctaVerbs": ["HARDEN YOUR STACK", "EXPLORE LIGHTSPEED", "INSPECT RUNTIME"]
+    },
+    "sphinx": {
+      "name": "Sphinx",
+      "category": "Real-Time Threat Intelligence & Perimeter Safety",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "game_hud_keyart",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "sculptural_data_poster",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "bold_manifesto_quote"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Command-center radar intelligence, emerald telemetry highlights, decisive low-clutter hierarchy.",
+      "voiceRules": "Decisive, calm, early-warning precision. Never dramatic ancient-Egypt references.",
+      "bannedCopyCliches": ["pharaoh", "ancient egypt", "free signup", "sign up free"],
+      "heroGallery": [
+        "public/autopilot_command_center.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "WATCH", "value": "24/7" },
+        { "label": "INTEL", "value": "REALTIME" }
+      ],
+      "ctaVerbs": ["OPEN RADAR", "EXPLORE SPHINX", "MONITOR SIGNALS"]
+    },
+    "legaleagle": {
+      "name": "Legal Eagle",
+      "category": "AI Contract Review & Risk Analysis",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "editorial_magazine_cover",
+        "editorial_ivory_magazine",
+        "split_editorial_diptych",
+        "swiss_color_flood",
+        "bold_manifesto_quote",
+        "monolith_hardware_frame",
+        "sculptural_data_poster"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Editorial brass-and-obsidian authority, clean fine-art paper spreads, architectural courtroom depth.",
+      "voiceRules": "Counsel-grade clarity, practical deal velocity, plain-English risk awareness.",
+      "bannedCopyCliches": ["replace your lawyer", "free signup", "sign up free", "guaranteed"],
+      "heroGallery": [
+        "public/legal_eagle_courtroom_bg.jpg",
+        "public/hero_slide_legaleagle.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "REVIEW", "value": "10×" },
+        { "label": "CLAUSES", "value": "AUDITED" }
+      ],
+      "ctaVerbs": ["AUDIT A CONTRACT", "EXPLORE LEGAL EAGLE", "REVIEW CLAUSES"]
+    },
+    "pyramid": {
+      "name": "PyRAmid",
+      "category": "Autonomous AI Business Ops & Venture Studio",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "editorial_magazine_cover",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "bold_manifesto_quote",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "sculptural_data_poster"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Copper/terracotta architectural precision, Swiss grid editorial layouts, crisp founder execution focus.",
+      "voiceRules": "Strategic, margin-obsessed, direct operator tone. Never ancient Egypt or sacred-geometry tropes.",
+      "bannedCopyCliches": ["sacred geometry", "pharaoh", "giza", "free signup", "sign up free"],
+      "heroGallery": [
+        "public/autopilot_bg.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "ENGINE", "value": "360°" },
+        { "label": "OPS", "value": "AUTONOMOUS" }
+      ],
+      "ctaVerbs": ["VALIDATE A VENTURE", "EXPLORE PYRAMID", "OPEN STUDIO"]
+    },
+    "liquid": {
+      "name": "Liquid",
+      "category": "Financial Accounting, Liquidity & Treasury Ops",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "editorial_ivory_magazine",
+        "swiss_color_flood",
+        "sculptural_data_poster",
+        "bold_manifesto_quote"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Cool oceanic depth, glass clarity, CFO-ready calm institutional precision.",
+      "voiceRules": "Transparent, numerical, cash-flow disciplined. No crypto hype clichés.",
+      "bannedCopyCliches": ["to the moon", "100x", "free signup", "sign up free", "guaranteed yield"],
+      "heroGallery": [
+        "public/ocean_hero.jpg",
+        "public/mirror_lake_hero.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "FLOW", "value": "REALTIME" },
+        { "label": "LEDGER", "value": "LIVE" }
+      ],
+      "ctaVerbs": ["TRACK LIQUIDITY", "EXPLORE LIQUID", "OPEN LEDGER"]
+    },
+    "contangoquant": {
+      "name": "Contango Quant",
+      "category": "Quantitative Futures Curves & Derivatives Intelligence",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "sculptural_data_poster",
+        "monolith_hardware_frame",
+        "swiss_color_flood",
+        "editorial_ivory_magazine",
+        "bold_manifesto_quote",
+        "split_editorial_diptych",
+        "editorial_magazine_cover"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Institutional gold/obsidian quant graphics, sharp term-structure curves, minimalist Swiss precision.",
+      "voiceRules": "Terse, mathematical, derivatives-fluent (roll yield, term structure, volatility regimes).",
+      "bannedCopyCliches": ["guaranteed alpha", "free signup", "sign up free", "get rich"],
+      "heroGallery": [
+        "public/contango_quantum_core.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "MODEL", "value": "TERM CURVE" },
+        { "label": "VOL", "value": "LIVE" }
+      ],
+      "ctaVerbs": ["READ THE CURVE", "EXPLORE CONTANGO", "INSPECT SIGNALS"]
+    },
+    "matrix": {
+      "name": "Matrix",
+      "category": "Autonomous Multi-Agent AI Coding Studio",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "monolith_hardware_frame",
+        "game_hud_keyart",
+        "sculptural_data_poster",
+        "swiss_color_flood",
+        "split_editorial_diptych",
+        "editorial_ivory_magazine",
+        "bold_manifesto_quote",
+        "cinematic_action_poster"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Emerald dark-studio engineering frames, sharp architectural hierarchy, zero cheesy hacker clichés.",
+      "voiceRules": "Builder-first, practical multi-agent orchestration, honest engineering craft.",
+      "bannedCopyCliches": ["10x ninja", "free signup", "sign up free", "synergy"],
+      "heroGallery": [
+        "public/matrix_katakana_atlas.png"
+      ],
+      "hudMetrics": [
+        { "label": "AGENTS", "value": "N×N" },
+        { "label": "SYNC", "value": "LIVE" }
+      ],
+      "ctaVerbs": ["ORCHESTRATE AGENTS", "OPEN MATRIX", "EXPLORE WORKFLOWS"]
+    },
+    "autopilot": {
+      "name": "AutoPilot",
+      "category": "Autonomous Multi-Brand Marketing & Creative Engine",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "editorial_ivory_magazine",
+        "swiss_color_flood",
+        "sculptural_data_poster",
+        "bold_manifesto_quote"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Rotating showcase of boutique agency craft across full-bleed covers, diptychs, Swiss color floods, and hardware frames.",
+      "voiceRules": "Sharp creative director allergic to boring templates, PDF slides, and filler copy.",
+      "bannedCopyCliches": ["free signup", "sign up free", "go viral overnight", "guaranteed reach"],
+      "heroGallery": [
+        "public/hero_slide_autopilot.jpg",
+        "public/autopilot_command_center.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "BRANDS", "value": "15+" },
+        { "label": "LOOP", "value": "CLOSED" }
+      ],
+      "ctaVerbs": ["EXPLORE AUTOPILOT", "LAUNCH CAMPAIGNS", "OPEN STUDIO"]
+    },
+    "sentaient": {
+      "name": "SentAIent",
+      "category": "Human-Centered AI Web App Ecosystem",
+      "requireFullBleedVisual": false,
+      "allowedArchetypes": [
+        "cinematic_action_poster",
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "monolith_hardware_frame",
+        "editorial_ivory_magazine",
+        "swiss_color_flood",
+        "sculptural_data_poster",
+        "bold_manifesto_quote"
+      ],
+      "bannedArchetypes": [],
+      "visualDirection": "Confident ecosystem showcase — electric cobalt, fine-art alabaster, and vibrant product key art.",
+      "voiceRules": "Clear, curious, human-centered builder tone across 15 specialized AI web apps.",
+      "bannedCopyCliches": ["free signup", "sign up free", "agi is here", "synergy"],
+      "heroGallery": [
+        "public/human_centered_apps_hero.jpg",
+        "public/hero_apps_montage.jpg"
+      ],
+      "hudMetrics": [
+        { "label": "APPS", "value": "15 LIVE" },
+        { "label": "ACCESS", "value": "BROWSER" }
+      ],
+      "ctaVerbs": ["EXPLORE SENTAIENT", "OPEN ECOSYSTEM", "DISCOVER APPS"]
+    }
+  }
+}

@@ -15,6 +15,9 @@ const HERO_GALLERY = [
   'public/connect_elevate_hero.jpg',
   'public/ocean_hero.jpg',
   'public/contango_quantum_core.jpg',
+  'public/elevate_action_hero.jpg',
+  'public/elevate_survival_storm.jpg',
+  'public/elevate_cliff_drop.jpg',
   'public/elevate_mountain_hero.jpg',
 ];
 

@@ -16,33 +16,33 @@ const CURATED_FRESH_BANK = {
   elevate: [
     {
       angle: 'product_spotlight',
-      title: 'Carving real alpine physics right inside your browser',
-      bodyText: 'Elevate brings 3D snowboarding simulation, responsive edge carving, and mountain terrain lines straight to the web. Track vertical drop, air time, and clean powder runs without bulky installs. Every slope rewards real balance, speed control, and smart line selection on the mountain.',
+      title: 'Drop off 400ft Alaskan cliffs inside your browser',
+      bodyText: 'Elevate is a 3D backcountry snowboarding survival game built for instant web play. Carve razor-steep Alaskan spines, launch off sheer granite cliff drops, and hold your edge through shifting powder and brutal whiteouts. Zero console install, pure mountain stakes.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Why arcade snowboard games lose the soul of the mountain',
-      bodyText: 'Most snow games feel floaty because they ignore edge pressure and slope geometry. Elevate models crisp snowboarding physics, steep alpine chutes, and variable powder conditions so every turn feels earned. When the board holds a true carve down the mountain, every run hits differently.',
+      title: 'Most snowboard games forget the mountain fights back',
+      bodyText: 'Floaty arcade tricks lose the tension that makes backcountry riding unforgettable. Elevate models steep spine geometry, committed edge carving, avalanche exposure, and storm survival so every vertical drop feels genuinely earned.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Three alpine habits that translate directly into cleaner snowboard runs',
-      bodyText: 'Start every slope run with quiet shoulders, early edge commitment, and eyes scanning two turns down the mountain. Elevate turns those real snowboarding fundamentals into measurable vertical drop GPS telemetry and high-speed alpine action. Clean form beats reckless speed every lap.',
+      title: 'Survive your first Alaskan spine descent in three moves',
+      bodyText: 'Commit your edge early before the cornice breaks, spot your cliff landing zone two turns ahead, and keep speed controlled through tight alpine pines. Elevate rewards real backcountry snowboarding instincts over reckless button mashing.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Inside the mountain telemetry powering Elevate snowboarding runs',
-      bodyText: 'Every session on Elevate logs your vertical drop, carving speed, halfpipe amplitude, and backcountry line efficiency in real time. Instead of guessing why one slope lap felt faster, alpine riders compare line choice and powder transitions directly. Precision action sports belong in the browser.',
+      title: 'Carving physics and sheer cliff scale running at 60FPS',
+      bodyText: 'Elevate simulates deep powder drag, high-angle basalt cliff drops over 400 feet, and dynamic alpine blizzard visibility straight inside WebGL. Every backcountry line reads differently depending on snowpack, wind, and line choice.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Flat-base skidding versus locked-in alpine snowboard carving',
-      bodyText: 'Washing out on hardpack happens when riders rotate too late and lose edge angle across the slope. Elevate rewards progressive snowboarding edge transitions from heel to toe across steep alpine bowls and park jumps. Build clean momentum off every chairlift drop instead of fighting the terrain.',
+      title: 'Skidding flat down a cornice vs locking a true spine carve',
+      bodyText: 'Wash out on steep Alaskan terrain and the cliff line ends your run fast. Elevate rewards aggressive heel-to-toe edge transitions across wind-scoured ridges and untouched deep backcountry powder bowls.',
     },
     {
       angle: 'future_shift',
-      title: 'The new wave of browser-native 3D snowboarding and mountain action',
-      bodyText: 'Riders used to need a console to carve realistic 3D mountain terrain and review clean slope lines. Elevate delivers fluid alpine snowboarding physics, backcountry powder runs, and instant vertical drop replays right from a link. Winter sports gaming is finally accessible everywhere.',
+      title: 'AAA backcountry snowboarding survival just went browser-native',
+      bodyText: 'High-stakes winter survival games used to demand massive desktop downloads. Elevate drops riders straight onto lethal Alaskan spines, towering granite cliffs, and twilight whiteout runs from a single link.',
     },
   ],
   mindwave: [

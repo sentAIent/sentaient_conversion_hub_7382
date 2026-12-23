@@ -104,6 +104,8 @@ import {
 import {
   EDITORIAL_ARCHETYPES,
   POST_FORMATS,
+  buildEditorialCoverHtml,
+  loadBrandCreativeDna,
   selectVisualDirection,
 } from '../src/editorial-studio.mjs';
 import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
@@ -1787,7 +1789,7 @@ test('creative director eliminates ellipsis truncation, hanging endings, and bui
 });
 
 test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 3 archetypes, and cycles formats', () => {
-  assert.equal(EDITORIAL_ARCHETYPES.length, 6);
+  assert.equal(EDITORIAL_ARCHETYPES.length, 9);
   assert.deepEqual(POST_FORMATS, ['editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
 
   // After a dark post, must pick non-dark and never repeat recent 3 archetypes
@@ -2414,7 +2416,7 @@ test('creativeControls and publishingControls normalize cleanly and drive visual
 
   const dir = selectVisualDirection({
     ledgerEntries: [],
-    brandId: 'elevate',
+    brandId: 'sphinx',
     enabledArchetypes: ['swiss_color_flood'],
     alternateLightDarkPolarity: false,
   });
@@ -2429,4 +2431,80 @@ test('creativeControls and publishingControls normalize cleanly and drive visual
   assert.equal(pkg.source, 'deterministic_editorial');
   const igTags = pkg.captions.instagram.match(/#[A-Za-z0-9_]+/g) || [];
   assert.ok(igTags.length <= 2, `Expected <=2 hashtags, got ${igTags.length}`);
+});
+
+test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/visual brands and blocks PDF/text slides', async () => {
+  const dnaRoot = loadBrandCreativeDna();
+  const brandKeys = Object.keys(dnaRoot.brands || {});
+  assert.equal(brandKeys.length, 15, `Expected all 15 SentAIent brands in brand-creative-dna.json, got ${brandKeys.length}`);
+
+  const bannedPdfArchetypes = ['bold_manifesto_quote', 'swiss_color_flood', 'editorial_ivory_magazine', 'sculptural_data_poster'];
+  const visualFirstBrands = ['elevate', 'interstellar', 'icebreaker', 'mindwave', 'maya'];
+
+  for (const bId of visualFirstBrands) {
+    const dna = loadBrandCreativeDna(bId);
+    assert.equal(dna.requireFullBleedVisual, true, `${bId} must require full-bleed visual`);
+    for (const banned of bannedPdfArchetypes) {
+      assert.ok(dna.bannedArchetypes.includes(banned), `${bId} must ban ${banned}`);
+      const forced = selectVisualDirection({
+        ledgerEntries: [],
+        brandId: bId,
+        archetypeOverride: banned,
+        enabledArchetypes: [banned],
+      });
+      assert.notEqual(forced.archetypeId, banned, `${bId} must never resolve to banned archetype ${banned}`);
+    }
+  }
+
+  const elevateMeta = {
+    id: 'elevate',
+    name: 'Elevate',
+    webUrl: 'https://sentaient.com/elevate',
+    heroAsset: 'public/elevate_action_hero.jpg',
+    heroGallery: [
+      'public/elevate_action_hero.jpg',
+      'public/elevate_survival_storm.jpg',
+      'public/elevate_cliff_drop.jpg',
+    ],
+    logoAsset: 'public/elevate_logo_final.png',
+    accentHex: '#38BDF8',
+    category: 'Backcountry Snowboarding Survival Game',
+    tagline: 'Carve Alaskan spines, drop 400ft granite cliffs & survive alpine whiteouts.',
+  };
+
+  for (const archId of ['cinematic_action_poster', 'game_hud_keyart', 'editorial_magazine_cover']) {
+    const html = buildEditorialCoverHtml({
+      width: 1080,
+      height: 1350,
+      archetypeId: archId,
+      creative: {
+        eyebrow: 'BACKCOUNTRY SURVIVAL',
+        coverHeadline: 'Drop the Alaskan Spine',
+        accentPhrase: 'Alaskan Spine',
+        subheadline: '400ft sheer cliff drops and whiteout carving physics live in browser.',
+        shortDomain: 'sentaient.com/elevate',
+        heroStat: { value: '416FT', label: 'CLIFF DROP' },
+      },
+      brandMeta: elevateMeta,
+      issueNumber: '01',
+    });
+    assert.ok(html.includes('<img src="/public/elevate_'), `${archId} must embed full-bleed Elevate key-art image`);
+  }
+
+  // Ensure visual QA hard-fails if banned PDF archetype slips into a visual-first brand
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_dna_qa_'));
+  try {
+    const qaBlocked = await runVisualQualityGate({
+      imagePaths: [path.join(REPO_ROOT, 'public', 'elevate_action_hero.jpg')],
+      brand: elevateMeta,
+      copy: { hook: 'Drop the Alaskan Spine' },
+      archetypeId: 'bold_manifesto_quote',
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaBlocked.passed, false);
+    assert.ok(qaBlocked.blockingIssues.some((msg) => /banned/i.test(msg)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

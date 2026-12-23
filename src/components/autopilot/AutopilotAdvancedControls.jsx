@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 
 const ARCHETYPE_OPTIONS = [
+  { id: 'cinematic_action_poster', label: 'Cinematic Action Poster', polarity: 'CINEMA' },
+  { id: 'game_hud_keyart', label: 'Game HUD Key Art', polarity: 'KEYART' },
+  { id: 'editorial_magazine_cover', label: 'Editorial Magazine Cover', polarity: 'CINEMA' },
   { id: 'editorial_ivory_magazine', label: 'Editorial Ivory Magazine', polarity: 'LIGHT' },
   { id: 'swiss_color_flood', label: 'Swiss Color Flood', polarity: 'COLOR' },
   { id: 'sculptural_data_poster', label: 'Sculptural Data Poster', polarity: 'DARK' },

@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
+import { loadBrandCreativeDna } from './editorial-studio.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -202,6 +203,7 @@ export async function runVisualQualityGate({
   durationSec = 15,
   brand,
   copy = {},
+  archetypeId = null,
   outDir = null,
   minScore = 90,
   geminiApiKey = process.env.GEMINI_API_KEY,
@@ -213,6 +215,19 @@ export async function runVisualQualityGate({
   const keyframePaths = extracted.length > 0 ? extracted : imagePaths.filter((p) => p && fs.existsSync(p));
 
   const deterministic = await runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const dna = loadBrandCreativeDna(brand?.id);
+  if (
+    dna?.requireFullBleedVisual &&
+    archetypeId &&
+    (dna.bannedArchetypes || []).includes(String(archetypeId).toLowerCase())
+  ) {
+    deterministic.blockingIssues.push(
+      `Archetype "${archetypeId}" is banned for visual-first brand "${brand?.name || dna.name}". Use a full-bleed key-art archetype.`
+    );
+    deterministic.checks.lightingAndPolish = false;
+    deterministic.score = Math.min(deterministic.score, 45);
+    deterministic.passed = false;
+  }
   const vision = await runGeminiVisionAudit({ keyframePaths, brand, apiKey: geminiApiKey });
 
   let mode = 'deterministic_offline';

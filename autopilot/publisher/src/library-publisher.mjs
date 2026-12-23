@@ -76,14 +76,19 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'elevate',
     name: 'Elevate',
     webUrl: 'https://sentaient.com/elevate',
-    heroAsset: 'public/elevate_mountain_hero.jpg',
+    heroAsset: 'public/elevate_action_hero.jpg',
+    heroGallery: [
+      'public/elevate_action_hero.jpg',
+      'public/elevate_survival_storm.jpg',
+      'public/elevate_cliff_drop.jpg',
+    ],
     logoAsset: 'public/elevate_logo_final.png',
     accentHex: '#38BDF8',
     bgHex: '#050914',
-    category: '3D Snowboarding & Alpine Action',
-    tagline: '3D snowboarding physics, mountain telemetry & alpine adventure.',
-    ctaLabel: 'RIDE ELEVATE • SENTAIENT.COM',
-    hashtags: ['#ElevateSnowboarding', '#Snowboarding', '#AlpineGaming', '#SentAIent'],
+    category: 'Backcountry Snowboarding Survival Game',
+    tagline: 'Carve Alaskan spines, drop 400ft granite cliffs & survive alpine whiteouts.',
+    ctaLabel: 'DROP IN LIVE • SENTAIENT.COM',
+    hashtags: ['#ElevateGame', '#BackcountrySnowboarding', '#SurvivalGame', '#SentAIent'],
   },
   interstellar: {
     id: 'interstellar',
@@ -1296,6 +1301,7 @@ async function main() {
       durationSec: media.durationSec || 14,
       brand: brandMeta,
       copy,
+      archetypeId: direction.archetypeId,
       outDir,
       minScore: qaMinScore,
       geminiApiKey: args.skipLlm || creativeControls.aiCreativeDirector === false ? null : process.env.GEMINI_API_KEY,
@@ -1303,7 +1309,7 @@ async function main() {
 
     if (!qaReport.passed && creativeControls.autoRetryOnQaFail !== false) {
       const altArch = EDITORIAL_ARCHETYPES.find(
-        (a) => a.id !== direction.archetypeId && a.polarity !== 'dark'
+        (a) => a.id !== direction.archetypeId && a.fullBleedPhoto
       );
       if (altArch) {
         direction = {
@@ -1319,6 +1325,7 @@ async function main() {
           durationSec: media.durationSec || 14,
           brand: brandMeta,
           copy,
+          archetypeId: direction.archetypeId,
           outDir,
           minScore: qaMinScore,
           geminiApiKey: args.skipLlm || creativeControls.aiCreativeDirector === false ? null : process.env.GEMINI_API_KEY,

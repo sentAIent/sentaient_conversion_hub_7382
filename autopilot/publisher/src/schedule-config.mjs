@@ -72,6 +72,9 @@ export const DEFAULT_SCHEDULE_CONFIG = {
   },
   creativeControls: {
     enabledArchetypes: [
+      'cinematic_action_poster',
+      'game_hud_keyart',
+      'editorial_magazine_cover',
       'editorial_ivory_magazine',
       'swiss_color_flood',
       'sculptural_data_poster',
