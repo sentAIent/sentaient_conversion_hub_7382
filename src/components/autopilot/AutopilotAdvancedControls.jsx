@@ -300,6 +300,7 @@ export default function AutopilotAdvancedControls({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {[
               { key: 'aiCreativeDirector', title: 'AI Creative Director (Gemini)', desc: 'Enable live LLM headline & slide crafting (off = deterministic only).' },
+              { key: 'autoGenerateBackgrounds', title: 'Auto-Generate Unique AI Backdrops', desc: 'Generates fresh zero-text art per post (falls back to rotated brand gallery when quota is limited); logos stay locked.' },
               { key: 'includeReelVoiceover', title: 'Neural Reel Voiceover', desc: 'Synthesize spoken narration on 9:16 editorial motion Reels.' },
               { key: 'alternateLightDarkPolarity', title: 'Alternate Light / Dark Grid', desc: 'Prevents back-to-back dark thumbnails on Instagram profiles.' },
               { key: 'stripUnverifiedFreeClaims', title: 'Strip Unverified "Free" Claims', desc: 'Blocks generic "sign up free" wording unless explicitly authorized.' },

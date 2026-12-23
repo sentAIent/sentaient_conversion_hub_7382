@@ -127,6 +127,7 @@
     "includeReelVoiceover": true,
     "voicePersona": "Aoede",
     "aiCreativeDirector": true,
+    "autoGenerateBackgrounds": true,
     "creativityTemperature": 0.45,
     "maxHashtags": 4,
     "emojiPolicy": "minimal",

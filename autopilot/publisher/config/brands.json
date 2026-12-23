@@ -47,8 +47,8 @@
       },
       "trendKeywords": ["ai agent", "web app", "browser ai", "multi-agent", "voice ai", "saas"],
       "heroAssets": [
-        "public/human_centered_apps_hero.jpg",
-        "public/connect_elevate_hero.jpg"
+        "public/sentaient_cobalt_prism_keyart.jpg",
+        "public/human_centered_apps_hero.jpg"
       ],
       "logoAsset": "public/sentaient_logo_final.png",
       "category": "AI Web App Ecosystem",
@@ -161,7 +161,8 @@
       },
       "trendKeywords": ["avatar", "voice ai", "concierge", "realtime", "gemini", "webrtc"],
       "heroAssets": [
-        "public/emotional_ai_hero.jpg"
+        "public/emotional_ai_hero.jpg",
+        "public/mindwave_sleep_waves.jpg"
       ],
       "logoAsset": "public/maya_logo_final.png",
       "category": "Conversational 3D AI Concierge",
@@ -197,7 +198,8 @@
       },
       "trendKeywords": ["space", "webgl", "threejs", "gaming", "simulation", "nasa"],
       "heroAssets": [
-        "public/hero_slide_interstellar.jpg"
+        "public/hero_slide_interstellar.jpg",
+        "public/deep_space_bg.png"
       ],
       "logoAsset": "public/interstellar_logo_final.png",
       "category": "Interactive Space Exploration Web App",
@@ -233,7 +235,8 @@
       },
       "trendKeywords": ["geospatial", "osint", "satellite", "real estate", "market", "analytics"],
       "heroAssets": [
-        "public/autopilot_command_center.jpg"
+        "public/sphinx_storm_radar_keyart.jpg",
+        "public/sphinx_perimeter_night_keyart.jpg"
       ],
       "logoAsset": "public/sphinx_logo_final.png",
       "category": "AI Geospatial & Intelligence Radar",
@@ -269,7 +272,8 @@
       },
       "trendKeywords": ["contract", "legal", "nda", "terms", "compliance", "lawsuit"],
       "heroAssets": [
-        "public/legal_eagle_courtroom_bg.jpg"
+        "public/legal_eagle_courtroom_bg.jpg",
+        "public/pyramid_copper_studio_keyart.jpg"
       ],
       "logoAsset": "public/legal_eagle_logo.png",
       "category": "AI Contract Review & Risk Analysis",

@@ -388,11 +388,11 @@
       },
       "assets": {
         "logoAsset": "public/sentaient_logo_final.png",
-        "heroAsset": "public/human_centered_apps_hero.jpg",
+        "heroAsset": "public/sentaient_cobalt_prism_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/human_centered_apps_hero.jpg",
-          "public/connect_elevate_hero.jpg",
-          "public/autopilot_command_center.jpg"
+          "public/sentaient_cobalt_prism_keyart.jpg",
+          "public/human_centered_apps_hero.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -431,8 +431,10 @@
       },
       "assets": {
         "logoAsset": "public/fantasyquant_logo_final.png",
-        "heroAsset": "public/fantasy_quant_stadium.jpg",
+        "heroAsset": "public/fantasyquant_tunnel_lights_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
+          "public/fantasyquant_tunnel_lights_keyart.jpg",
           "public/fantasy_quant_stadium.jpg"
         ]
       },
@@ -469,6 +471,7 @@
       "assets": {
         "logoAsset": "public/mindwave-lotus-clean.png",
         "heroAsset": "public/mindwave_focus_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
           "public/mindwave_focus_keyart.jpg",
           "public/mindwave_calm_sanctuary.jpg",
@@ -547,7 +550,8 @@
       "assets": {
         "logoAsset": "public/maya_logo_final.png",
         "heroAsset": "public/emotional_ai_hero.jpg",
-        "approvedGallery": ["public/emotional_ai_hero.jpg", "public/hologram_child.jpg"]
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": ["public/emotional_ai_hero.jpg", "public/mindwave_sleep_waves.jpg"]
       },
       "verifiedOffers": [],
       "approvedFacts": [
@@ -582,8 +586,10 @@
       "assets": {
         "logoAsset": "public/legal_eagle_logo.png",
         "heroAsset": "public/legal_eagle_courtroom_bg.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/legal_eagle_courtroom_bg.jpg"
+          "public/legal_eagle_courtroom_bg.jpg",
+          "public/pyramid_copper_studio_keyart.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -618,8 +624,9 @@
       },
       "assets": {
         "logoAsset": "public/lightspeed_logo_final.png",
-        "heroAsset": "public/hologram_f35.jpg",
-        "approvedGallery": ["public/hologram_f35.jpg", "public/autopilot_command_center.jpg"]
+        "heroAsset": "public/lightspeed_quantum_amber_keyart.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": ["public/lightspeed_quantum_amber_keyart.jpg", "public/hologram_f35.jpg"]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Autonomous cloud runtime inspection and zero-day containment telemetry."],
@@ -684,8 +691,9 @@
       },
       "assets": {
         "logoAsset": "public/sphinx_logo_final.png",
-        "heroAsset": "public/autopilot_command_center.jpg",
-        "approvedGallery": ["public/autopilot_command_center.jpg", "public/hologram_f35.jpg"]
+        "heroAsset": "public/sphinx_storm_radar_keyart.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": ["public/sphinx_storm_radar_keyart.jpg", "public/sphinx_perimeter_night_keyart.jpg"]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Aggregates global anomaly telemetry into actionable risk signals."],
@@ -717,8 +725,13 @@
       },
       "assets": {
         "logoAsset": "public/elevate_logo_final.png",
-        "heroAsset": "public/elevate_mountain_hero.jpg",
-        "approvedGallery": ["public/elevate_mountain_hero.jpg"]
+        "heroAsset": "public/elevate_action_hero.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": [
+          "public/elevate_action_hero.jpg",
+          "public/elevate_survival_storm.jpg",
+          "public/elevate_cliff_drop.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["3D snowboarding physics, alpine mountain telemetry, GPS vertical drop tracking, and action sports edits."],

@@ -3,22 +3,32 @@ import { CheckCircle2, Palette, Plus, Save, ShieldAlert } from 'lucide-react';
 import { saveBrandProfileClient } from '../../services/autopilotPlannerApi';
 
 const HERO_GALLERY = [
+  'public/sentaient_cobalt_prism_keyart.jpg',
   'public/human_centered_apps_hero.jpg',
+  'public/fantasyquant_tunnel_lights_keyart.jpg',
   'public/fantasy_quant_stadium.jpg',
-  'public/hero_slide_mindwave.jpg',
-  'public/hero_slide_icebreaker.jpg',
-  'public/emotional_ai_hero.jpg',
-  'public/legal_eagle_courtroom_bg.jpg',
+  'public/mindwave_focus_keyart.jpg',
+  'public/mindwave_calm_sanctuary.jpg',
+  'public/mindwave_sleep_waves.jpg',
+  'public/sphinx_storm_radar_keyart.jpg',
+  'public/sphinx_perimeter_night_keyart.jpg',
+  'public/pyramid_venture_glass_keyart.jpg',
+  'public/pyramid_copper_studio_keyart.jpg',
+  'public/autopilot_editorial_studio_keyart.jpg',
+  'public/autopilot_kinetic_light_keyart.jpg',
+  'public/lightspeed_quantum_amber_keyart.jpg',
   'public/hologram_f35.jpg',
+  'public/liquid_treasury_ocean.jpg',
+  'public/legal_eagle_courtroom_bg.jpg',
+  'public/emotional_ai_hero.jpg',
+  'public/hero_slide_icebreaker.jpg',
   'public/hero_slide_interstellar.jpg',
-  'public/autopilot_command_center.jpg',
-  'public/connect_elevate_hero.jpg',
-  'public/ocean_hero.jpg',
+  'public/deep_space_bg.png',
   'public/contango_quantum_core.jpg',
+  'public/autopilot_command_center.jpg',
   'public/elevate_action_hero.jpg',
   'public/elevate_survival_storm.jpg',
   'public/elevate_cliff_drop.jpg',
-  'public/elevate_mountain_hero.jpg',
 ];
 
 const LOGO_GALLERY = [
@@ -46,6 +56,7 @@ export default function AutopilotBrandStudio({
   const brandKeys = Object.keys(brandProfiles);
   const [selectedId, setSelectedId] = useState(brandKeys[0] || 'sentaient');
   const [draft, setDraft] = useState(() => brandProfiles[brandKeys[0] || 'sentaient'] || null);
+  const [previewIdx, setPreviewIdx] = useState(0);
   const [newOfferLabel, setNewOfferLabel] = useState('');
   const [newOfferType, setNewOfferType] = useState('paid');
   const [saving, setSaving] = useState(false);
@@ -75,8 +86,9 @@ export default function AutopilotBrandStudio({
       },
       assets: {
         logoAsset: 'public/sentaient_logo_final.png',
-        heroAsset: 'public/connect_elevate_hero.jpg',
-        approvedGallery: ['public/connect_elevate_hero.jpg'],
+        heroAsset: 'public/sentaient_cobalt_prism_keyart.jpg',
+        autoGenerateBackgrounds: true,
+        approvedGallery: ['public/sentaient_cobalt_prism_keyart.jpg', 'public/human_centered_apps_hero.jpg'],
       },
       verifiedOffers: [],
       approvedFacts: ['Verified capability data point #1'],
@@ -137,7 +149,16 @@ export default function AutopilotBrandStudio({
   const previewAccent = draft?.theme?.accentHex || '#00D4FF';
   const previewBg = draft?.theme?.bgHex || '#05070E';
   const previewBadge = draft?.theme?.badgeText || draft?.category || 'BRAND SPOTLIGHT';
-  const previewHero = useMemo(() => toPublicPath(draft?.assets?.heroAsset), [draft?.assets?.heroAsset]);
+  const activeGallery = useMemo(() => {
+    const g = Array.isArray(draft?.assets?.approvedGallery) && draft.assets.approvedGallery.length > 0
+      ? draft.assets.approvedGallery
+      : [draft?.assets?.heroAsset].filter(Boolean);
+    return g.length > 0 ? g : HERO_GALLERY.slice(0, 3);
+  }, [draft?.assets?.approvedGallery, draft?.assets?.heroAsset]);
+  const previewHero = useMemo(
+    () => toPublicPath(activeGallery[previewIdx % activeGallery.length] || draft?.assets?.heroAsset),
+    [activeGallery, previewIdx, draft?.assets?.heroAsset]
+  );
   const previewLogo = useMemo(() => toPublicPath(draft?.assets?.logoAsset), [draft?.assets?.logoAsset]);
 
   if (!draft) return null;
@@ -313,9 +334,10 @@ export default function AutopilotBrandStudio({
               <span className="text-slate-300 font-semibold block">Hero Artwork Asset</span>
               <select
                 value={draft.assets?.heroAsset || ''}
-                onChange={(e) =>
-                  setDraft({ ...draft, assets: { ...(draft.assets || {}), heroAsset: e.target.value } })
-                }
+                onChange={(e) => {
+                  setPreviewIdx(0);
+                  setDraft({ ...draft, assets: { ...(draft.assets || {}), heroAsset: e.target.value } });
+                }}
                 className="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
               >
                 {HERO_GALLERY.map((h) => (
@@ -326,6 +348,28 @@ export default function AutopilotBrandStudio({
               </select>
             </label>
           </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={draft.assets?.autoGenerateBackgrounds !== false}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  assets: { ...(draft.assets || {}), autoGenerateBackgrounds: e.target.checked },
+                })
+              }
+              className="mt-0.5 w-4 h-4 accent-cyan-400"
+            />
+            <span className="space-y-0.5">
+              <span className="block font-bold text-white">
+                Auto-Generate / Rotate Unique Background Per Post (Logos Stay Locked)
+              </span>
+              <span className="block text-[11px] text-slate-400">
+                Automatically swaps bespoke zero-text key art on every new post while keeping this brand&apos;s logo &amp; identity locked.
+              </span>
+            </span>
+          </label>
 
           {/* Verified Offers Registry */}
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-2.5 text-xs">
@@ -606,8 +650,17 @@ export default function AutopilotBrandStudio({
 
         {/* Live 4:5 Card Theme & Logo Preview */}
         <div className="xl:col-span-5 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-3">
-          <div className="text-xs font-mono text-cyan-300 uppercase">
-            Live Editorial Card Preview (Zero Overlap • Zero Fake Buttons)
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-mono text-cyan-300 uppercase">
+              Logo Locked • Auto-Rotating Backdrop ({(previewIdx % activeGallery.length) + 1}/{activeGallery.length})
+            </div>
+            <button
+              type="button"
+              onClick={() => setPreviewIdx((n) => n + 1)}
+              className="px-2.5 py-1 rounded-lg bg-slate-950 border border-cyan-500/40 text-[10px] font-mono font-bold text-cyan-200 hover:border-cyan-400 cursor-pointer"
+            >
+              Cycle Backdrop
+            </button>
           </div>
           <div
             className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden border border-slate-700 flex flex-col justify-between p-5"
@@ -616,9 +669,9 @@ export default function AutopilotBrandStudio({
             <img
               src={previewHero}
               alt={draft.name}
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
+              className="absolute inset-0 w-full h-full object-cover opacity-85"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/95" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/20 to-black/95" />
 
             {/* Top Row */}
             <div className="relative z-10 flex items-start justify-between gap-2">

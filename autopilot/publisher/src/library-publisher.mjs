@@ -7,12 +7,14 @@ import { MAYA_AVATAR_ROSTER } from './maya-avatars.mjs';
 import { directCreativePackage } from './creative-director.mjs';
 import {
   EDITORIAL_ARCHETYPES,
+  loadBrandCreativeDna,
   renderEditorialCarousel,
   renderEditorialCover,
   renderEditorialMotionReel,
   renderEditorialStory,
   selectVisualDirection,
 } from './editorial-studio.mjs';
+import { generatePostVisualArt } from './visual-art-generator.mjs';
 import { runVisualQualityGate } from './visual-qa.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
 import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
@@ -51,7 +53,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'fantasyquant',
     name: 'Fantasy Quant',
     webUrl: 'https://sentaient.com/fantasyquant',
-    heroAsset: 'public/fantasy_quant_stadium.jpg',
+    heroAsset: 'public/fantasyquant_tunnel_lights_keyart.jpg',
     logoAsset: 'public/fantasyquant_logo_final.png',
     accentHex: '#22C55E',
     bgHex: '#060D16',
@@ -64,7 +66,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'lightspeed',
     name: 'LightSpeed',
     webUrl: 'https://sentaient.com/lightspeed',
-    heroAsset: 'public/hologram_f35.jpg',
+    heroAsset: 'public/lightspeed_quantum_amber_keyart.jpg',
     logoAsset: 'public/lightspeed_logo_final.png',
     accentHex: '#F59E0B',
     bgHex: '#070B14',
@@ -108,7 +110,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'sphinx',
     name: 'Sphinx',
     webUrl: 'https://sentaient.com/sphinx',
-    heroAsset: 'public/autopilot_command_center.jpg',
+    heroAsset: 'public/sphinx_storm_radar_keyart.jpg',
     logoAsset: 'public/sphinx_logo_final.png',
     accentHex: '#10B981',
     bgHex: '#040B0E',
@@ -147,7 +149,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'pyramid',
     name: 'PyRAmid',
     webUrl: 'https://sentaient.com/pyramid',
-    heroAsset: 'public/autopilot_bg.jpg',
+    heroAsset: 'public/pyramid_venture_glass_keyart.jpg',
     logoAsset: 'public/pyramid_logo_final.png',
     accentHex: '#F97316',
     bgHex: '#09070F',
@@ -173,7 +175,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'autopilot',
     name: 'AutoPilot',
     webUrl: 'https://sentaient.com/autopilot',
-    heroAsset: 'public/autopilot_command_center.jpg',
+    heroAsset: 'public/autopilot_editorial_studio_keyart.jpg',
     logoAsset: 'public/autopilot_logo.png',
     accentHex: '#38BDF8',
     bgHex: '#050814',
@@ -212,7 +214,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'matrix',
     name: 'Matrix',
     webUrl: 'https://sentaient.com/matrix',
-    heroAsset: 'public/matrix_katakana_atlas.png',
+    heroAsset: 'public/autopilot_command_center.jpg',
     logoAsset: 'public/matrix_logo_final.png',
     accentHex: '#10B981',
     bgHex: '#040B08',
@@ -238,7 +240,7 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'sentaient',
     name: 'SentAIent',
     webUrl: 'https://sentaient.com',
-    heroAsset: 'public/human_centered_apps_hero.jpg',
+    heroAsset: 'public/sentaient_cobalt_prism_keyart.jpg',
     logoAsset: 'public/sentaient_logo_final.png',
     accentHex: '#00D4FF',
     bgHex: '#05070E',
@@ -1171,6 +1173,27 @@ async function main() {
     fs.mkdirSync(outDir, { recursive: true });
     const issueNumber = String((ledger.entries.filter((e) => !e.dryRun && e.status === 'published').length || 0) + 1).padStart(2, '0');
 
+    const brandDna = loadBrandCreativeDna(brandMeta.id);
+    const artResult = await generatePostVisualArt({
+      brandMeta,
+      brandDna,
+      creative,
+      postFormat: direction.postFormat,
+      archetypeId: direction.archetypeId,
+      outDir,
+      runId,
+      creativeControls,
+      brandProfile,
+      env: process.env,
+      skipGeneration: args.skipLlm,
+    });
+    if (artResult.paths.length > 0) {
+      console.log(`[VisualArt] Generated ${artResult.paths.length} bespoke backdrop(s) via ${artResult.modelsUsed.join(', ')}`);
+    } else {
+      console.log(`[VisualArt] Using rotated gallery backdrop (${artResult.reason || 'fallback'}).`);
+    }
+    const dynamicHeroPaths = artResult.paths || [];
+
     const renderWithDirection = async (dir) => {
       let baseMedia;
       let storyBeatPngPath = null;
@@ -1181,6 +1204,7 @@ async function main() {
           brandMeta,
           brandProfile,
           issueNumber,
+          dynamicHeroPaths,
           outDir,
           slideCount: creativeControls.carouselSlideCount || 5,
         });
@@ -1193,6 +1217,7 @@ async function main() {
           carouselPaths: res.slidePaths,
           durationSec: 0,
           avatarRenderMode: `editorial:${dir.archetypeId}`,
+          backgroundSource: artResult.source,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: false,
@@ -1204,6 +1229,7 @@ async function main() {
           brandMeta,
           brandProfile,
           issueNumber,
+          dynamicHeroPaths,
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
@@ -1218,6 +1244,7 @@ async function main() {
           carouselPaths: [],
           durationSec: res.durationSec,
           avatarRenderMode: `editorial_reel:${dir.archetypeId}`,
+          backgroundSource: artResult.source,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: !res.hasVoiceover,
@@ -1233,6 +1260,7 @@ async function main() {
           brandProfile,
           isCarouselCover: false,
           issueNumber,
+          dynamicHeroPaths,
           outPath: cardPath,
         });
         baseMedia = {
@@ -1244,6 +1272,7 @@ async function main() {
           carouselPaths: [],
           durationSec: 0,
           avatarRenderMode: `editorial:${dir.archetypeId}`,
+          backgroundSource: artResult.source,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: false,
@@ -1258,6 +1287,7 @@ async function main() {
           brandMeta,
           brandProfile,
           issueNumber,
+          dynamicHeroPaths,
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
@@ -1277,6 +1307,7 @@ async function main() {
           brandMeta,
           brandProfile,
           issueNumber,
+          dynamicHeroPaths,
           outDir,
           source9x16PngPath: storyBeatPngPath,
         });

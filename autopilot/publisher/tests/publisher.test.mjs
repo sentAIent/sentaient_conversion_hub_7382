@@ -113,6 +113,7 @@ import {
   loadBrandCreativeDna,
   selectVisualDirection,
 } from '../src/editorial-studio.mjs';
+import { buildVisualArtPrompt, generatePostVisualArt } from '../src/visual-art-generator.mjs';
 import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
 import { auditCmoCreativePackage, enforceCmoGuardrails } from '../src/cmo-guardrails.mjs';
 import {
@@ -2927,5 +2928,143 @@ test('editorial-studio enforces WCAG contrast, blocks polluted legacy hero asset
   const dnaRaw = fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8');
   for (const bannedFile of BANNED_POLLUTED_HERO_ASSETS) {
     assert.ok(!dnaRaw.includes(bannedFile), `brand-creative-dna.json still references banned asset: ${bannedFile}`);
+  }
+});
+
+test('visual-art-generator builds zero-text per-post prompts, parses Gemini image responses, and all 15 brands have unique multi-image rotating galleries', async () => {
+  // 1. Prompt builder creates distinct zero-text prompts per post & slide
+  const p1 = buildVisualArtPrompt({
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    creative: { coverHeadline: 'Know Seconds Before Sirens Sound', subheadline: 'Live storm and quake alerts.' },
+    slideIndex: 0,
+    totalVariants: 2,
+    seed: 'run_a',
+  });
+  const p2 = buildVisualArtPrompt({
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    creative: { coverHeadline: 'Protect Your Home Perimeter Live', subheadline: 'Instant safety notifications.' },
+    slideIndex: 0,
+    totalVariants: 2,
+    seed: 'run_b',
+  });
+  assert.notEqual(p1, p2, 'Two posts for the same brand must generate distinct visual art prompts');
+  assert.match(p1, /ZERO text/i);
+  assert.match(p1, /ZERO logos/i);
+
+  // 2. generatePostVisualArt parses mocked Gemini image response & saves normalized JPEG
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_visart_'));
+  const fakePng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGP4z8BAEmIY1TCqYQQHAQBTQwEP5F236AAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  // Pad valid PNG dimensions? Sharp handles any valid PNG — create a 64x64 PNG dynamically via sharp
+  const sharp = (await import('sharp')).default;
+  const noisy = Buffer.alloc(240 * 320 * 3);
+  for (let i = 0; i < noisy.length; i += 1) noisy[i] = (i * 37 + (i >>> 3) * 17) & 255;
+  const realSampleBuf = await sharp(noisy, { raw: { width: 240, height: 320, channels: 3 } }).png().toBuffer();
+
+  try {
+    const okRes = await generatePostVisualArt({
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      creative: { coverHeadline: 'Storm Warnings Before Sirens' },
+      postFormat: 'editorial_poster',
+      outDir: tmpDir,
+      runId: 'mock_ok',
+      env: { GEMINI_API_KEY: 'test_gemini_key_123456' },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ inlineData: { mimeType: 'image/png', data: realSampleBuf.toString('base64') } }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ),
+    });
+    assert.equal(okRes.source, 'ai_bespoke');
+    assert.equal(okRes.paths.length, 1);
+    assert.ok(fs.existsSync(okRes.paths[0]));
+
+    // Disabled / missing key falls back gracefully
+    const offRes = await generatePostVisualArt({
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      creative: { coverHeadline: 'Storm Warnings Before Sirens' },
+      outDir: tmpDir,
+      creativeControls: { autoGenerateBackgrounds: false },
+      env: { GEMINI_API_KEY: 'test_gemini_key_123456' },
+    });
+    assert.equal(offRes.source, 'gallery_rotated');
+    assert.equal(offRes.paths.length, 0);
+
+    // 3. buildEditorialCoverHtml & buildCarouselSlideHtml serve /dynamic/0 when dynamicHeroPaths passed
+    const dynCover = buildEditorialCoverHtml({
+      archetypeId: 'monolith_hardware_frame',
+      creative: { coverHeadline: 'Test Dynamic Backdrop', shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      dynamicHeroPaths: okRes.paths,
+    });
+    const dynSlide = buildCarouselSlideHtml({
+      archetypeId: 'cinematic_action_poster',
+      slideKind: 'endcard',
+      creative: { coverHeadline: 'Test Dynamic Backdrop', shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      dynamicHeroPaths: okRes.paths,
+    });
+    assert.ok(dynCover.includes('/dynamic/0'), 'Cover must use dynamic bespoke backdrop when supplied');
+    assert.ok(dynSlide.includes('/dynamic/0'), 'Carousel slide must use dynamic bespoke backdrop when supplied');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    void fakePng;
+  }
+
+  // 4. Static gallery automatically rotates across consecutive posts for EVERY archetype
+  const sphinxCover1 = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    issueNumber: '01',
+    creative: { coverHeadline: 'Storm Alert Alpha', shortDomain: 'sentaient.com/sphinx' },
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+  });
+  const sphinxCover2 = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    issueNumber: '02',
+    creative: { coverHeadline: 'Home Shield Beta', shortDomain: 'sentaient.com/sphinx' },
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+  });
+  const extractImg = (html) => (html.match(/<img src="(\/public\/sphinx_[^"]+)"/) || [])[1];
+  const img1 = extractImg(sphinxCover1);
+  const img2 = extractImg(sphinxCover2);
+  assert.ok(img1 && img2, 'Expected valid hero image URLs on both Sphinx covers');
+
+  // Check across issues 01..06 that BOTH Sphinx gallery images get used (no stuck index 0!)
+  const seenSphinx = new Set();
+  for (let n = 1; n <= 6; n += 1) {
+    const h = buildEditorialCoverHtml({
+      archetypeId: 'monolith_hardware_frame',
+      issueNumber: String(n).padStart(2, '0'),
+      creative: { coverHeadline: `Alert Check ${n}`, shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    });
+    seenSphinx.add(extractImg(h));
+  }
+  assert.ok(seenSphinx.size >= 2, `Expected Sphinx cover to rotate across >=2 backdrops, saw: ${[...seenSphinx]}`);
+
+  // 5. ALL 15 brands in brand-creative-dna.json have >= 2 clean existing images and UNIQUE heroGallery[0]
+  const dnaFull = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8')
+  );
+  const primarySet = new Set();
+  for (const [id, b] of Object.entries(dnaFull.brands)) {
+    const gal = b.heroGallery || [];
+    assert.ok(gal.length >= 2, `Brand ${id} should have >= 2 rotating backdrops, got ${gal.length}`);
+    for (const rel of gal) {
+      assert.ok(fs.existsSync(path.join(REPO_ROOT, rel)), `Missing gallery file for ${id}: ${rel}`);
+      assert.ok(!BANNED_POLLUTED_HERO_ASSETS.has(path.basename(rel)), `Banned asset in ${id}: ${rel}`);
+    }
+    assert.ok(!primarySet.has(gal[0]), `Duplicate primary heroGallery[0] across brands: ${id} -> ${gal[0]}`);
+    primarySet.add(gal[0]);
   }
 });

@@ -1041,6 +1041,7 @@ exports.handler = async (event) => {
           includeReelVoiceover: cc.includeReelVoiceover !== false,
           voicePersona: validVoices.has(String(cc.voicePersona || '')) ? String(cc.voicePersona) : 'Aoede',
           aiCreativeDirector: cc.aiCreativeDirector !== false,
+          autoGenerateBackgrounds: cc.autoGenerateBackgrounds !== false,
           creativityTemperature: Number.isFinite(tNum) ? Math.max(0.1, Math.min(0.9, Math.round(tNum * 20) / 20)) : 0.45,
           maxHashtags: clamp(cc.maxHashtags, 0, 10, 4),
           emojiPolicy: validEmoji.has(String(cc.emojiPolicy || '')) ? String(cc.emojiPolicy) : 'minimal',

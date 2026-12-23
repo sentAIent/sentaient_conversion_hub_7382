@@ -140,6 +140,11 @@ export const BANNED_POLLUTED_HERO_ASSETS = new Set([
   'hero_slide_autopilot.jpg',
   'hero_apps_montage.jpg',
   'fantasy_quant_scoreboard.jpg',
+  'connect_elevate_hero.jpg',
+  'autopilot_bg.jpg',
+  'matrix_katakana_atlas.png',
+  'matrix_katakana_atlas_v2.png',
+  'hologram_child.jpg',
 ]);
 
 function isPollutedHeroAsset(relPath) {
@@ -479,7 +484,27 @@ function getSharedStyles(width, height) {
 `;
 }
 
-function getHeroUrl(brandMeta, brandProfile, slideIndex = 0) {
+function computeRotationSeed(issueNumber = '01', headline = '') {
+  const num = parseInt(String(issueNumber || '0'), 10);
+  const base = Number.isFinite(num) ? num : 0;
+  let h = 2166136261;
+  const str = String(headline || '');
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs((base + (h >>> 0)) % 997);
+}
+
+function getHeroUrl(brandMeta, brandProfile, slideIndex = 0, { dynamicHeroPaths = [], rotationSeed = 0 } = {}) {
+  const validDynamic = Array.isArray(dynamicHeroPaths)
+    ? dynamicHeroPaths.filter((p) => p && fs.existsSync(p))
+    : [];
+  if (validDynamic.length > 0) {
+    const dIdx = Math.abs(Math.round(Number(slideIndex) || 0)) % validDynamic.length;
+    return `/dynamic/${dIdx}`;
+  }
+
   const dna = loadBrandCreativeDna(brandMeta?.id);
   const filterClean = (arr) =>
     Array.isArray(arr) ? arr.filter((p) => p && !isPollutedHeroAsset(p)) : [];
@@ -498,11 +523,13 @@ function getHeroUrl(brandMeta, brandProfile, slideIndex = 0) {
 
   let chosen = null;
   if (gallery.length > 0) {
-    chosen = gallery[Math.abs(Math.round(Number(slideIndex) || 0)) % gallery.length];
+    const idx = Math.abs(Math.round(Number(slideIndex) || 0) + Math.round(Number(rotationSeed) || 0)) % gallery.length;
+    chosen = gallery[idx];
   } else {
     const fallbacks = [
       brandProfile?.assets?.heroAsset,
       brandMeta?.heroAsset,
+      'public/sentaient_cobalt_prism_keyart.jpg',
       'public/human_centered_apps_hero.jpg',
     ];
     chosen = fallbacks.find((p) => p && !isPollutedHeroAsset(p)) || 'public/human_centered_apps_hero.jpg';
@@ -621,13 +648,15 @@ export function buildEditorialCoverHtml({
   isCarouselCover = false,
   totalSlides = 5,
   issueNumber = '01',
+  dynamicHeroPaths = [],
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
   const dna = loadBrandCreativeDna(brandMeta?.id);
-  const heroUrl = getHeroUrl(brandMeta, brandProfile);
+  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
+  const rotationSeed = computeRotationSeed(issueNumber, headline);
+  const heroUrl = getHeroUrl(brandMeta, brandProfile, 0, { dynamicHeroPaths, rotationSeed });
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const eyebrow = escapeHtml(creative?.eyebrow || 'SENTAIENT EDITION');
-  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
   const accentPhrase = String(creative?.accentPhrase || '');
   const subline = escapeHtml(creative?.subheadline || brandMeta?.tagline || '');
   const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
@@ -650,7 +679,7 @@ export function buildEditorialCoverHtml({
 
   if (archetypeId === 'cinematic_action_poster') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, Number(issueNumber) || 0);
+    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 0, { dynamicHeroPaths, rotationSeed });
     const primaryMetric = Array.isArray(dna?.hudMetrics) && dna.hudMetrics[0]
       ? dna.hudMetrics[0]
       : { label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' };
@@ -696,7 +725,7 @@ export function buildEditorialCoverHtml({
       </div>`;
   } else if (archetypeId === 'game_hud_keyart') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 74, isVerticalReel ? 62 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, (Number(issueNumber) || 0) + 1);
+    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 1, { dynamicHeroPaths, rotationSeed });
     const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 1
       ? dna.hudMetrics.slice(0, isVerticalReel ? 2 : 1)
       : [{ label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' }];
@@ -753,7 +782,7 @@ export function buildEditorialCoverHtml({
       </div>`;
   } else if (archetypeId === 'editorial_magazine_cover') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 60 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, (Number(issueNumber) || 0) + 2);
+    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 2, { dynamicHeroPaths, rotationSeed });
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#050811;color:#FFFFFF;overflow:hidden;">
         <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.14);" alt="" />
@@ -1104,13 +1133,19 @@ export function buildCarouselSlideHtml({
   creative,
   brandMeta,
   brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const dna = loadBrandCreativeDna(brandMeta?.id);
   const isFullBleedPhotoSlide =
     FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) || Boolean(dna?.requireFullBleedVisual);
-  const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 2 : slideNumber - 1);
+  const rotationSeed = computeRotationSeed(issueNumber, creative?.coverHeadline || '');
+  const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 1 : slideNumber - 1, {
+    dynamicHeroPaths,
+    rotationSeed,
+  });
   const isLightTheme =
     !isFullBleedPhotoSlide &&
     (archetypeId === 'editorial_ivory_magazine' ||
@@ -1312,7 +1347,8 @@ ${getBaseFontHead()}
 /**
  * Starts a temporary static HTTP server exposing REPO_ROOT/public and an in-memory map of HTML routes.
  */
-async function startLocalRenderServer(htmlRoutes = {}) {
+async function startLocalRenderServer(htmlRoutes = {}, dynamicHeroPaths = []) {
+  const validDynamic = Array.isArray(dynamicHeroPaths) ? dynamicHeroPaths : [];
   const server = http.createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     const pathname = decodeURIComponent(reqUrl.pathname);
@@ -1321,6 +1357,17 @@ async function startLocalRenderServer(htmlRoutes = {}) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(htmlRoutes[pathname]);
       return;
+    }
+
+    if (pathname.startsWith('/dynamic/')) {
+      const idx = parseInt(pathname.slice('/dynamic/'.length), 10);
+      const dynPath = Number.isInteger(idx) && idx >= 0 && idx < validDynamic.length ? validDynamic[idx] : null;
+      if (dynPath && fs.existsSync(dynPath)) {
+        const ext = path.extname(dynPath).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME_MAP[ext] || 'image/jpeg' });
+        fs.createReadStream(dynPath).pipe(res);
+        return;
+      }
     }
 
     if (pathname.startsWith('/public/')) {
@@ -1404,13 +1451,13 @@ async function launchEditorialBrowser() {
   };
 }
 
-async function renderHtmlPagesWithChrome(jobs = []) {
+async function renderHtmlPagesWithChrome(jobs = [], dynamicHeroPaths = []) {
   const routes = {};
   jobs.forEach((job, i) => {
     routes[`/page_${i}.html`] = job.html;
   });
 
-  const { server, port } = await startLocalRenderServer(routes);
+  const { server, port } = await startLocalRenderServer(routes, dynamicHeroPaths);
   let browser = null;
   try {
     const launched = await launchEditorialBrowser();
@@ -1475,6 +1522,7 @@ export async function renderEditorialCover({
   isCarouselCover = false,
   totalSlides = 5,
   issueNumber = '01',
+  dynamicHeroPaths = [],
   outPath,
 }) {
   const html = buildEditorialCoverHtml({
@@ -1487,8 +1535,9 @@ export async function renderEditorialCover({
     isCarouselCover,
     totalSlides,
     issueNumber,
+    dynamicHeroPaths,
   });
-  await renderHtmlPagesWithChrome([{ html, width, height, outPath }]);
+  await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
   return outPath;
 }
 
@@ -1501,6 +1550,7 @@ export async function renderEditorialCarousel({
   brandMeta,
   brandProfile = null,
   issueNumber = '01',
+  dynamicHeroPaths = [],
   outDir,
   slideCount = 5,
 }) {
@@ -1538,6 +1588,7 @@ export async function renderEditorialCarousel({
         isCarouselCover: true,
         totalSlides: targetCount,
         issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1555,6 +1606,8 @@ export async function renderEditorialCarousel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1572,6 +1625,8 @@ export async function renderEditorialCarousel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1589,6 +1644,8 @@ export async function renderEditorialCarousel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1606,6 +1663,8 @@ export async function renderEditorialCarousel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
   ];
@@ -1618,7 +1677,7 @@ export async function renderEditorialCarousel({
       : jobs;
   const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
 
-  await renderHtmlPagesWithChrome(selectedJobs);
+  await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
   return { coverPath: selectedSlidePaths[0], slidePaths: selectedSlidePaths };
 }
 
@@ -1632,6 +1691,7 @@ export async function renderEditorialMotionReel({
   brandMeta,
   brandProfile = null,
   issueNumber = '01',
+  dynamicHeroPaths = [],
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
@@ -1661,6 +1721,7 @@ export async function renderEditorialMotionReel({
         brandProfile,
         isCarouselCover: false,
         issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1676,6 +1737,7 @@ export async function renderEditorialMotionReel({
         brandProfile,
         isCarouselCover: false,
         issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1693,6 +1755,8 @@ export async function renderEditorialMotionReel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1710,6 +1774,8 @@ export async function renderEditorialMotionReel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
     {
@@ -1727,11 +1793,13 @@ export async function renderEditorialMotionReel({
         creative,
         brandMeta,
         brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
       }),
     },
   ];
 
-  await renderHtmlPagesWithChrome(jobs);
+  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
 
   let audioPath = null;
   let totalDur = 14.0;
@@ -1823,6 +1891,7 @@ export async function renderEditorialStory({
   brandMeta,
   brandProfile = null,
   issueNumber = '01',
+  dynamicHeroPaths = [],
   outDir,
   source9x16PngPath = null,
 }) {
@@ -1848,8 +1917,9 @@ export async function renderEditorialStory({
       brandProfile,
       isCarouselCover: false,
       issueNumber,
+      dynamicHeroPaths,
     });
-    await renderHtmlPagesWithChrome([{ html, width: 1080, height: 1920, outPath: tmpPngPath }]);
+    await renderHtmlPagesWithChrome([{ html, width: 1080, height: 1920, outPath: tmpPngPath }], dynamicHeroPaths);
     await sharp(tmpPngPath)
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
