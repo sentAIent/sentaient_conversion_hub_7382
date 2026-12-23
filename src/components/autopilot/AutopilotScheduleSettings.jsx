@@ -29,13 +29,24 @@ const PRESET_DEFAULT = {
     startMinute: 0,
     endHour: 23,
     endMinute: 0,
-    intervalMinutes: 30,
+    intervalMinutes: 60,
   },
   overnightSlots: ['02:00'],
   activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
   slotToleranceMinutes: 14,
-  maxPostsPer24h: 42,
-  minCooldownMinutes: 20,
+  maxPostsPer24h: 18,
+  minCooldownMinutes: 50,
+  platformSafeLimits: {
+    linkedin: { maxPer24h: 2, absoluteHardMax: 3, minCooldownMinutes: 360, sameBrandCooldownHours: 48 },
+    facebook: { maxPer24h: 6, absoluteHardMax: 10, minCooldownMinutes: 120, sameBrandCooldownHours: 12 },
+    instagramCentral: { maxFeedPer24h: 4, maxStoriesPer24h: 8, maxReelsPer24h: 2, maxTotalPer24h: 12, absoluteHardMaxTotal: 20, minFeedCooldownMinutes: 180 },
+    instagramPerAccount: { maxFeedPer24h: 2, maxStoriesPer24h: 4, maxReelsPer24h: 1, maxTotalPer24h: 6, absoluteHardMaxTotal: 10, minFeedCooldownMinutes: 240 },
+    x: { maxPer24h: 10, absoluteHardMax: 15, minCooldownMinutes: 90 },
+    tiktok: { maxPer24h: 3, absoluteHardMax: 6, minCooldownMinutes: 240 },
+    youtube: { maxPer24h: 3, absoluteHardMax: 5, minCooldownMinutes: 360 },
+    bluesky: { maxPer24h: 12, absoluteHardMax: 20, minCooldownMinutes: 60 },
+    telegram: { maxPer24h: 24, absoluteHardMax: 48, minCooldownMinutes: 30 },
+  },
   minQualityScore: 80,
   platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
   platformRules: {
@@ -352,6 +363,20 @@ export default function AutopilotScheduleSettings() {
       creativeControls: { ...prev.creativeControls, ...(raw.creativeControls || {}) },
       publishingControls: { ...prev.publishingControls, ...(raw.publishingControls || {}) },
     }));
+
+  const updateSafeLimit = (key, patch) =>
+    setConfig((prev) => {
+      const base = PRESET_DEFAULT.platformSafeLimits[key] || {};
+      const cur = prev.platformSafeLimits?.[key] || base;
+      return {
+        ...prev,
+        platformSafeLimits: {
+          ...PRESET_DEFAULT.platformSafeLimits,
+          ...(prev.platformSafeLimits || {}),
+          [key]: { ...base, ...cur, ...patch },
+        },
+      };
+    });
 
   const toggleInList = (field, value) =>
     setConfig((prev) => {
@@ -988,6 +1013,76 @@ export default function AutopilotScheduleSettings() {
         onNotify={setStatus}
         activeSection={subSection}
       />
+
+      {/* Hard Platform Safe Ceilings (Anti-Ban Guardrails) */}
+      {(subSection === 'all' || subSection === 'platforms') && (
+      <section className="rounded-2xl bg-slate-900/90 border border-emerald-500/30 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase text-emerald-300 font-bold">
+              <ShieldCheck className="w-4 h-4" /> Hard Platform Safe Ceilings (Non-Bypassable Anti-Ban Rules)
+            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Enforced on every live publish and CI run — even <code className="text-cyan-300">--force-cooldown</code> cannot exceed these rolling 24h limits.
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[10px] font-mono text-emerald-200 font-bold self-start">
+            HARD-CLAMPED
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {[
+            { key: 'linkedin', title: 'LinkedIn (Personal)', field: 'maxPer24h', max: 3, cdField: 'minCooldownMinutes', note: '48h same-brand cooldown' },
+            { key: 'facebook', title: 'Facebook Page', field: 'maxPer24h', max: 10, cdField: 'minCooldownMinutes', note: '12h same-brand cooldown' },
+            { key: 'instagramCentral', title: 'IG Central (@sentaient.ai/.sai)', field: 'maxFeedPer24h', max: 12, cdField: 'minFeedCooldownMinutes', note: 'Feed/24h (Stories cap: 8)' },
+            { key: 'instagramPerAccount', title: 'IG Per-App Account (×15)', field: 'maxFeedPer24h', max: 6, cdField: 'minFeedCooldownMinutes', note: 'Feed/24h (Stories cap: 4)' },
+            { key: 'x', title: 'X / Twitter', field: 'maxPer24h', max: 15, cdField: 'minCooldownMinutes', note: 'Free tier limit: 17/24h' },
+            { key: 'tiktok', title: 'TikTok', field: 'maxPer24h', max: 6, cdField: 'minCooldownMinutes', note: 'Anti-spam safe ceiling' },
+            { key: 'youtube', title: 'YouTube Shorts', field: 'maxPer24h', max: 5, cdField: 'minCooldownMinutes', note: 'Daily quota ~6 uploads' },
+            { key: 'bluesky', title: 'Bluesky', field: 'maxPer24h', max: 20, cdField: 'minCooldownMinutes', note: 'Organic feed safety' },
+            { key: 'telegram', title: 'Telegram Bot Feed', field: 'maxPer24h', max: 48, cdField: 'minCooldownMinutes', note: 'Live notification feed' },
+          ].map((item) => {
+            const cur = config.platformSafeLimits?.[item.key] || PRESET_DEFAULT.platformSafeLimits[item.key] || {};
+            const capVal = Number(cur[item.field] ?? 0);
+            const cdVal = Number(cur[item.cdField] ?? 60);
+            return (
+              <div key={item.key} className="rounded-xl bg-slate-950/85 border border-slate-800 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-white">{item.title}</span>
+                  <span className="text-[10px] font-mono text-emerald-300 font-bold">MAX {item.max}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[10px] font-mono text-slate-400">
+                  <label className="space-y-1">
+                    <span className="block uppercase">24h Cap</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={item.max}
+                      value={capVal}
+                      onChange={(e) => updateSafeLimit(item.key, { [item.field]: Math.max(0, Math.min(item.max, Number(e.target.value) || 0)) })}
+                      className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs text-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block uppercase">Gap (min)</span>
+                    <input
+                      type="number"
+                      min={5}
+                      max={1440}
+                      value={cdVal}
+                      onChange={(e) => updateSafeLimit(item.key, { [item.cdField]: Math.max(5, Math.min(1440, Number(e.target.value) || 30)) })}
+                      className="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs text-white"
+                    />
+                  </label>
+                </div>
+                <div className="text-[10px] text-slate-500">{item.note}</div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      )}
 
       {/* Integrity Gate, Routing & Per-Brand Controls */}
       {(subSection === 'all' || subSection === 'platforms') && (

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLISHER_ROOT } from './env.mjs';
+import { HARD_PLATFORM_CEILINGS, normalizePlatformSafeLimits } from './platform-rate-limits.mjs';
 
 export const DEFAULT_SCHEDULE_CONFIG_PATH = path.join(PUBLISHER_ROOT, 'config', 'schedule-config.json');
 export const REMOTE_SCHEDULE_BUCKET = 'autopilot-secrets';
@@ -44,13 +45,14 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     startMinute: 0,
     endHour: 23,
     endMinute: 0,
-    intervalMinutes: 30,
+    intervalMinutes: 60,
   },
   overnightSlots: ['02:00'],
   activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
   slotToleranceMinutes: 14,
-  maxPostsPer24h: 42,
-  minCooldownMinutes: 20,
+  maxPostsPer24h: 18,
+  minCooldownMinutes: 50,
+  platformSafeLimits: HARD_PLATFORM_CEILINGS,
   minQualityScore: 80,
   platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
   platformRules: {
@@ -236,8 +238,9 @@ export function normalizeScheduleConfig(raw = {}) {
     overnightSlots,
     activeDays: activeDays.length > 0 ? activeDays : base.activeDays,
     slotToleranceMinutes: clampInt(raw?.slotToleranceMinutes, 5, 29, base.slotToleranceMinutes),
-    maxPostsPer24h: clampInt(raw?.maxPostsPer24h, 1, 96, base.maxPostsPer24h),
-    minCooldownMinutes: clampInt(raw?.minCooldownMinutes, 5, 240, base.minCooldownMinutes),
+    maxPostsPer24h: clampInt(raw?.maxPostsPer24h, 1, 24, base.maxPostsPer24h),
+    minCooldownMinutes: clampInt(raw?.minCooldownMinutes, 20, 240, base.minCooldownMinutes),
+    platformSafeLimits: normalizePlatformSafeLimits(raw?.platformSafeLimits || {}),
     minQualityScore: clampInt(raw?.minQualityScore, 70, 99, base.minQualityScore),
     platforms: platforms.length > 0 ? platforms : base.platforms,
     platformRules: {

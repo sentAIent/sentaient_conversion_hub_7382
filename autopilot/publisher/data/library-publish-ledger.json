@@ -1011,6 +1011,80 @@
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797997342593.json",
       "evaluatedAt": null,
       "actualMetrics": null
+    },
+    {
+      "runId": "lib_mindwave_ci23_1798000374000",
+      "libraryId": "fresh_mindwave_ci23",
+      "dedupeKey": "mindwave::calibrate deep focus with synchronized binaural",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Calibrate deep focus with synchronized binaural",
+      "coverHeadline": "Calibrate deep focus",
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "liveUrls": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279296250252989",
+          "postId": "215095011697482_122279296250252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": null,
+          "postId": "ci23_mw_9108_post",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": null,
+          "postId": "ci23_mw_9108_story",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": null,
+          "postId": "ci23_mw_8731_post",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": null,
+          "postId": "ci23_mw_8731_story",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": null,
+          "postId": "ci23_mw_linkedin",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-23T04:32:54.000Z",
+      "logFile": null,
+      "evaluatedAt": null,
+      "actualMetrics": null
     }
   ]
 }

@@ -775,12 +775,23 @@ exports.handler = async (event) => {
       version: '1.0.0',
       enabled: true,
       timezone: 'America/Los_Angeles',
-      daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+      daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 60 },
       overnightSlots: ['02:00'],
       activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
       slotToleranceMinutes: 14,
-      maxPostsPer24h: 42,
-      minCooldownMinutes: 20,
+      maxPostsPer24h: 18,
+      minCooldownMinutes: 50,
+      platformSafeLimits: {
+        linkedin: { maxPer24h: 2, absoluteHardMax: 3, minCooldownMinutes: 360, sameBrandCooldownHours: 48 },
+        facebook: { maxPer24h: 6, absoluteHardMax: 10, minCooldownMinutes: 120, sameBrandCooldownHours: 12 },
+        instagramCentral: { maxFeedPer24h: 4, maxStoriesPer24h: 8, maxReelsPer24h: 2, maxTotalPer24h: 12, absoluteHardMaxTotal: 20, minFeedCooldownMinutes: 180 },
+        instagramPerAccount: { maxFeedPer24h: 2, maxStoriesPer24h: 4, maxReelsPer24h: 1, maxTotalPer24h: 6, absoluteHardMaxTotal: 10, minFeedCooldownMinutes: 240 },
+        x: { maxPer24h: 10, absoluteHardMax: 15, minCooldownMinutes: 90 },
+        tiktok: { maxPer24h: 3, absoluteHardMax: 6, minCooldownMinutes: 240 },
+        youtube: { maxPer24h: 3, absoluteHardMax: 5, minCooldownMinutes: 360 },
+        bluesky: { maxPer24h: 12, absoluteHardMax: 20, minCooldownMinutes: 60 },
+        telegram: { maxPer24h: 24, absoluteHardMax: 48, minCooldownMinutes: 30 },
+      },
       minQualityScore: 80,
       platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
       platformRules: {
@@ -950,13 +961,38 @@ exports.handler = async (event) => {
         startMinute: clamp(dw.startMinute, 0, 59, 0),
         endHour: clamp(dw.endHour, 0, 23, 23),
         endMinute: clamp(dw.endMinute, 0, 59, 0),
-        intervalMinutes: clamp(dw.intervalMinutes, 15, 360, 30),
+        intervalMinutes: clamp(dw.intervalMinutes, 15, 360, 60),
       },
       overnightSlots,
       activeDays: activeDays.length > 0 ? activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
       slotToleranceMinutes: clamp(raw.slotToleranceMinutes, 5, 29, 14),
-      maxPostsPer24h: clamp(raw.maxPostsPer24h, 1, 96, 42),
-      minCooldownMinutes: clamp(raw.minCooldownMinutes, 5, 240, 20),
+      maxPostsPer24h: clamp(raw.maxPostsPer24h, 1, 24, 18),
+      minCooldownMinutes: clamp(raw.minCooldownMinutes, 20, 240, 50),
+      platformSafeLimits: (() => {
+        const pl = raw.platformSafeLimits && typeof raw.platformSafeLimits === 'object' ? raw.platformSafeLimits : {};
+        const li = pl.linkedin || {};
+        const fb = pl.facebook || {};
+        const igC = pl.instagramCentral || {};
+        const igA = pl.instagramPerAccount || {};
+        const x = pl.x || {};
+        const tt = pl.tiktok || {};
+        const yt = pl.youtube || {};
+        const bs = pl.bluesky || {};
+        const tg = pl.telegram || {};
+        const igCTotal = clamp(igC.maxTotalPer24h, 1, 20, 12);
+        const igATotal = clamp(igA.maxTotalPer24h, 1, 10, 6);
+        return {
+          linkedin: { maxPer24h: clamp(li.maxPer24h, 0, 3, 2), absoluteHardMax: 3, minCooldownMinutes: clamp(li.minCooldownMinutes, 60, 1440, 360), sameBrandCooldownHours: clamp(li.sameBrandCooldownHours, 12, 168, 48) },
+          facebook: { maxPer24h: clamp(fb.maxPer24h, 0, 10, 6), absoluteHardMax: 10, minCooldownMinutes: clamp(fb.minCooldownMinutes, 30, 720, 120), sameBrandCooldownHours: clamp(fb.sameBrandCooldownHours, 4, 72, 12) },
+          instagramCentral: { maxFeedPer24h: clamp(igC.maxFeedPer24h, 0, igCTotal, 4), maxStoriesPer24h: clamp(igC.maxStoriesPer24h, 0, igCTotal, 8), maxReelsPer24h: clamp(igC.maxReelsPer24h, 0, igCTotal, 2), maxTotalPer24h: igCTotal, absoluteHardMaxTotal: 20, minFeedCooldownMinutes: clamp(igC.minFeedCooldownMinutes, 60, 720, 180) },
+          instagramPerAccount: { maxFeedPer24h: clamp(igA.maxFeedPer24h, 0, igATotal, 2), maxStoriesPer24h: clamp(igA.maxStoriesPer24h, 0, igATotal, 4), maxReelsPer24h: clamp(igA.maxReelsPer24h, 0, igATotal, 1), maxTotalPer24h: igATotal, absoluteHardMaxTotal: 10, minFeedCooldownMinutes: clamp(igA.minFeedCooldownMinutes, 60, 720, 240) },
+          x: { maxPer24h: clamp(x.maxPer24h, 0, 15, 10), absoluteHardMax: 15, minCooldownMinutes: clamp(x.minCooldownMinutes, 30, 720, 90) },
+          tiktok: { maxPer24h: clamp(tt.maxPer24h, 0, 6, 3), absoluteHardMax: 6, minCooldownMinutes: clamp(tt.minCooldownMinutes, 60, 1440, 240) },
+          youtube: { maxPer24h: clamp(yt.maxPer24h, 0, 5, 3), absoluteHardMax: 5, minCooldownMinutes: clamp(yt.minCooldownMinutes, 60, 1440, 360) },
+          bluesky: { maxPer24h: clamp(bs.maxPer24h, 0, 20, 12), absoluteHardMax: 20, minCooldownMinutes: clamp(bs.minCooldownMinutes, 15, 720, 60) },
+          telegram: { maxPer24h: clamp(tg.maxPer24h, 0, 48, 24), absoluteHardMax: 48, minCooldownMinutes: clamp(tg.minCooldownMinutes, 5, 240, 30) },
+        };
+      })(),
       minQualityScore: clamp(raw.minQualityScore, 70, 99, 80),
       platforms: platforms.length > 0 ? platforms : ['instagram', 'facebook', 'linkedin', 'telegram'],
       platformRules: {

@@ -21,7 +21,8 @@ import { requestApprovalWebhook, notifyPublishWebhook, notifyLowestTierReached }
 import { persistRunReport } from './persistence.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
 import { evaluateContentRules, loadRulesConfig } from './rules-engine.mjs';
-import { loadBrandAccountsConfig } from './account-routing.mjs';
+import { loadBrandAccountsConfig, resolveBrandPlatformTargets } from './account-routing.mjs';
+import { filterTargetsBySafeCeilings } from './platform-rate-limits.mjs';
 import { validateBrandContentIntegrity } from './brand-integrity.mjs';
 import {
   evaluateScheduleGate,
@@ -1361,7 +1362,43 @@ async function main() {
     };
 
     let publishResult;
-    if (needPolicyApproval && !args.approved && !effectiveDryRun) {
+    const igRouting = resolveBrandPlatformTargets({
+      platform: 'instagram',
+      brand: brandMeta,
+      env: effectiveEnv,
+    });
+    const safeCeilingCheck = filterTargetsBySafeCeilings({
+      platforms: targetPlatforms,
+      brandId: brandMeta.id,
+      instagramTargets: igRouting.targets,
+      instagramPlacements: activeIgPlacements,
+      ledgerEntries: ledger.entries,
+      limits: scheduleConfig.platformSafeLimits || {},
+    });
+    if (safeCeilingCheck.blockedPlatforms.length > 0 || safeCeilingCheck.blockedInstagramAccounts.length > 0) {
+      console.log(
+        '[SafeCeiling] Enforced hard anti-ban limits:',
+        JSON.stringify({
+          allowedPlatforms: safeCeilingCheck.allowedPlatforms,
+          blockedPlatforms: safeCeilingCheck.blockedPlatforms,
+          blockedInstagramAccounts: safeCeilingCheck.blockedInstagramAccounts,
+        })
+      );
+    }
+    const finalPlatforms = safeCeilingCheck.allowedPlatforms;
+    const mediaWithCeilings = {
+      ...media,
+      allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
+    };
+
+    if (!effectiveDryRun && finalPlatforms.length === 0) {
+      console.log('[SafeCeiling] All target platforms/accounts reached safe 24h ceiling — skipping publish cleanly.');
+      publishResult = {
+        overallStatus: 'skipped_safe_ceilings',
+        platformsAttempted: [],
+        results: [],
+      };
+    } else if (needPolicyApproval && !args.approved && !effectiveDryRun) {
       publishResult = await requestApprovalWebhook({
         runId,
         brand: brandMeta,
@@ -1369,16 +1406,16 @@ async function main() {
         format: { id: 'library_editorial_card', label: 'Library Editorial Card' },
         avatar,
         copy,
-        media,
+        media: mediaWithCeilings,
       });
     } else {
       publishResult = await publishCampaign({
         brand: brandMeta,
         format: { id: direction.postFormat, label: `${direction.archetypeLabel} (${direction.postFormat})` },
         copy,
-        media,
+        media: mediaWithCeilings,
         dryRun: effectiveDryRun,
-        platformsOverride: targetPlatforms,
+        platformsOverride: effectiveDryRun ? targetPlatforms : finalPlatforms,
         runId,
         env: effectiveEnv,
       });

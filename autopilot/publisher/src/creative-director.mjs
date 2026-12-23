@@ -398,20 +398,65 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
     tags,
   ].join('\n');
 
-  const liCaption = [
-    `${coverHeadline}.`,
-    '',
-    subheadline,
-    '',
-    `Old way: ${slides[1].oldWay}`,
-    `New way: ${slides[1].newWay}`,
-    '',
-    completeSentenceTrim(rawBody, 480, { requirePeriod: true }),
-    '',
-    `Explore ${brandName} live in your browser: ${trackingLinkedIn}`,
-    '',
-    tags,
-  ].join('\n');
+  // Rotate 4 distinct LinkedIn narrative formats deterministically so LinkedIn NEVER repeats "Old way / New way" boilerplate!
+  const liStylePool = ['story_hook', 'contrarian_take', 'operator_breakdown', 'before_after'];
+  const liSeed = [...`${brandId}:${rawTitle}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const liStyle = liStylePool[liSeed % liStylePool.length];
+  const benefitsList = Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits.slice(0, 3) : [];
+  let liCaption = '';
+  if (liStyle === 'operator_breakdown' && benefitsList.length >= 2) {
+    liCaption = [
+      `${coverHeadline}.`,
+      '',
+      subheadline,
+      '',
+      `What stands out in ${brandName}:`,
+      ...benefitsList.map((b) => `• ${b}`),
+      '',
+      `Try ${brandName} live: ${trackingLinkedIn}`,
+      '',
+      tags,
+    ].join('\n');
+  } else if (liStyle === 'story_hook') {
+    liCaption = [
+      `${subheadline}`,
+      '',
+      completeSentenceTrim(rawBody, 480, { requirePeriod: true }),
+      '',
+      `Worth a quick look if you want ${benefitsList[0] ? benefitsList[0].toLowerCase() : `better tools from ${brandName}`}.`,
+      '',
+      `${trackingLinkedIn}`,
+      '',
+      tags,
+    ].join('\n');
+  } else if (liStyle === 'contrarian_take') {
+    liCaption = [
+      `Hot take: ${coverHeadline.toLowerCase()}.`,
+      '',
+      completeSentenceTrim(rawBody, 460, { requirePeriod: true }),
+      '',
+      `Built inside ${brandName} — ${benefitsList[1] || subheadline}`,
+      '',
+      `What's your take? Explore live: ${trackingLinkedIn}`,
+      '',
+      tags,
+    ].join('\n');
+  } else {
+    liCaption = [
+      `${coverHeadline}.`,
+      '',
+      subheadline,
+      '',
+      `Before: ${slides[1].oldWay}`,
+      `With ${brandName}: ${slides[1].newWay}`,
+      '',
+      completeSentenceTrim(rawBody, 380, { requirePeriod: true }),
+      '',
+      `Explore ${brandName} live: ${trackingLinkedIn}`,
+      '',
+      tags,
+    ].join('\n');
+  }
 
   const fbCaption = [
     coverHeadline,
@@ -611,6 +656,14 @@ export async function directCreativePackage({
   const brandDna = loadBrandCreativeDna(brandMeta?.id);
   const bannedCliches = (brandDna?.bannedCopyCliches || []).slice(0, 10).join(', ');
   const ctaOptions = (brandDna?.ctaVerbs || ['EXPLORE LIVE']).join(' / ');
+  const liPromptStyles = [
+    'STORY-LED: Open with a vivid relatable moment or tension, NO "Old way / New way" template.',
+    'BULLET BREAKDOWN: Open with a crisp 1-line hook, then 3 punchy bullet points detailing concrete features and benefits, NO "Old way / New way" labels.',
+    'CONTRARIAN TAKE: Challenge a common industry assumption in 1 sharp sentence, back it up with practical proof, end with a question.',
+    'BEFORE/AFTER CONTRAST: Concise before-vs-after transformation with a clear closing takeaway.',
+  ];
+  const liStyleSeed = [...`${brandMeta?.id || 'sentaient'}:${candidate?.title || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const chosenLiPromptStyle = liPromptStyles[liStyleSeed % liPromptStyles.length];
   const prompt = `You are a Principal Creative Director & Direct-Response Copy Chief (Ogilvy, Schwartz, Hormozi, Red Bull Media House, Stripe Press).
 Distill the raw content below into a scroll-stopping, conversion-focused social campaign package for "${brandMeta?.name || 'SentAIent'}" (${brandDna?.category || brandMeta?.category || 'AI web app'}).
 
@@ -642,7 +695,7 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
 - "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
-- "captions": { "instagram": hook-first scannable copy with spacing, benefits, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": crisp narrative with Old vs New contrast, URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
+- "captions": { "instagram": hook-first scannable copy with spacing, benefits, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), include URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;

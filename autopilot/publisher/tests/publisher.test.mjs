@@ -111,6 +111,12 @@ import {
 import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
 import { auditCmoCreativePackage, enforceCmoGuardrails } from '../src/cmo-guardrails.mjs';
 import {
+  HARD_PLATFORM_CEILINGS,
+  normalizePlatformSafeLimits,
+  computePlatformUsage24h,
+  filterTargetsBySafeCeilings,
+} from '../src/platform-rate-limits.mjs';
+import {
   DEFAULT_SCHEDULE_CONFIG,
   normalizeScheduleConfig,
   normalizeInstagramPlacements,
@@ -1012,6 +1018,7 @@ test('runVisualQualityGate and monogram badge render clean QA-passing assets wit
   }
 });
 
+
 test('localization supports 24 major world languages, RTL flags, alias lookup, and avoids unverified free claims', () => {
   assert.equal(SUPPORTED_LANGUAGES.length, 24);
   assert.equal(listSupportedLanguages().length, 24);
@@ -1063,6 +1070,7 @@ test('universal translator detects modalities, converts SRT/VTT subtitles, and g
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
 
 test('isValidSecret rejects placeholders and short strings while accepting real tokens', () => {
   assert.equal(isValidSecret(''), false);
@@ -1937,6 +1945,7 @@ test('runVisualQualityGate rejects truncated ellipsis headlines and accepts cris
   }
 });
 
+
 test('resolveCandidatePlatforms pairs FB/IG, gates dry LinkedIn memos, and supports hourly cadence', () => {
   const req = ['instagram', 'facebook', 'linkedin', 'telegram'];
 
@@ -2063,21 +2072,35 @@ test('validateBrandContentIntegrity blocks cross-brand contamination for Elevate
   assert.equal(picks[0].libraryId, 'good_el');
 });
 
-test('schedule-config enforces 5am-11pm every 30m + 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
-  const slots = computeScheduledSlotMinutes(DEFAULT_SCHEDULE_CONFIG);
+test('schedule-config enforces safe 60m default + 5am-11pm / 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
+  const defaultSlots = computeScheduledSlotMinutes(DEFAULT_SCHEDULE_CONFIG);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.daytimeWindow.intervalMinutes, 60);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.maxPostsPer24h, 18);
+  assert.equal(defaultSlots.length, 20); // 19 daytime (05:00..23:00 hourly) + 1 overnight (02:00)
+
+  const cfg30 = {
+    ...DEFAULT_SCHEDULE_CONFIG,
+    daytimeWindow: { ...DEFAULT_SCHEDULE_CONFIG.daytimeWindow, intervalMinutes: 30 },
+  };
+  const slots = computeScheduledSlotMinutes(cfg30);
   assert.equal(slots.length, 38); // 37 daytime (05:00..23:00 inclusive) + 1 overnight (02:00)
 
-  // Winter PST (UTC-8): 2026-12-21
+  // Winter PST (UTC-8): 2026-12-21 (30m schedule has no daytime :15/:45 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T17:15:00Z') }).allowed, true);  // 09:15 PST (no daytime :15 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T17:45:00Z') }).allowed, true);  // 09:45 PST (no daytime :45 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 15m)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T07:00:00Z') }).allowed, true);  // 23:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+
+  // Default safe hourly (60m) schedule allows on-the-hour daytime slots and blocks overnight non-2am slots
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:15:00Z') }).allowed, true);  // 09:15 PST (no daytime :15 dead zone)
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:45:00Z') }).allowed, true);  // 09:45 PST (no daytime :45 dead zone)
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 15m)
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:00:00Z') }).allowed, true);  // 23:00 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
-  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
 
   // Summer PDT (UTC-7): 2026-07-15
   assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T12:00:00Z') }).allowed, true);  // 05:00 PDT
@@ -2534,6 +2557,7 @@ test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/vi
   }
 });
 
+
 test('cmo-guardrails blocks cryptic acronyms (0ms/Oms, telemetry, robotic jargon), auto-heals drafts, and enforces prominent brand lockups across all 15 brands', async () => {
   const dnaRoot = loadBrandCreativeDna();
   const brandIds = Object.keys(dnaRoot.brands || {});
@@ -2650,6 +2674,183 @@ test('cmo-guardrails blocks cryptic acronyms (0ms/Oms, telemetry, robotic jargon
     assert.equal(qaFail.passed, false);
     assert.ok(qaFail.blockingIssues.some((m) => /CMO Guardrail/i.test(m)));
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('platform-rate-limits hard-clamps caps, enforces 24h/cooldown/same-brand ceilings, filters per-IG account placements, and diversifies LinkedIn copy', async () => {
+  // 1. Absolute hard caps cannot be exceeded by user config
+  const clamped = normalizePlatformSafeLimits({
+    linkedin: { maxPer24h: 99, minCooldownMinutes: 5 },
+    facebook: { maxPer24h: 99 },
+    instagramCentral: { maxTotalPer24h: 100, maxFeedPer24h: 50 },
+    instagramPerAccount: { maxTotalPer24h: 50, maxFeedPer24h: 25 },
+    x: { maxPer24h: 40 },
+    tiktok: { maxPer24h: 30 },
+    youtube: { maxPer24h: 12 },
+  });
+  assert.equal(clamped.linkedin.maxPer24h, HARD_PLATFORM_CEILINGS.linkedin.absoluteHardMax);
+  assert.equal(clamped.linkedin.minCooldownMinutes, 60);
+  assert.equal(clamped.facebook.maxPer24h, HARD_PLATFORM_CEILINGS.facebook.absoluteHardMax);
+  assert.equal(clamped.instagramCentral.maxTotalPer24h, HARD_PLATFORM_CEILINGS.instagramCentral.absoluteHardMaxTotal);
+  assert.equal(clamped.instagramPerAccount.maxTotalPer24h, HARD_PLATFORM_CEILINGS.instagramPerAccount.absoluteHardMaxTotal);
+  assert.equal(clamped.x.maxPer24h, HARD_PLATFORM_CEILINGS.x.absoluteHardMax);
+  assert.equal(clamped.tiktok.maxPer24h, HARD_PLATFORM_CEILINGS.tiktok.absoluteHardMax);
+  assert.equal(clamped.youtube.maxPer24h, HARD_PLATFORM_CEILINGS.youtube.absoluteHardMax);
+
+  // 2. Per-platform & per-IG-account enforcement
+  const now = new Date('2026-12-23T06:00:00Z');
+  const hAgo = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const sampleLedger = [
+    {
+      runId: 'r1',
+      status: 'published',
+      brandId: 'elevate',
+      publishedAt: hAgo(2),
+      platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+      liveUrls: [
+        { platform: 'linkedin', postId: 'li1' },
+        { platform: 'facebook', postId: 'fb1' },
+        { platform: 'telegram', postId: 'tg1' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p1' },
+        { platform: 'instagram', accountId: '17841466889608731', placement: 'post', postId: 'p2' },
+      ],
+    },
+    {
+      runId: 'r2',
+      status: 'published',
+      brandId: 'sphinx',
+      publishedAt: hAgo(7),
+      platforms: ['instagram', 'facebook', 'linkedin'],
+      liveUrls: [
+        { platform: 'linkedin', postId: 'li2' },
+        { platform: 'facebook', postId: 'fb2' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p3' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'story', postId: 's1' },
+      ],
+    },
+    {
+      runId: 'r3',
+      status: 'published',
+      brandId: 'mindwave',
+      publishedAt: hAgo(11),
+      platforms: ['instagram'],
+      liveUrls: [
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p4' },
+      ],
+    },
+    {
+      runId: 'r4',
+      status: 'published',
+      brandId: 'legaleagle',
+      publishedAt: hAgo(16),
+      platforms: ['instagram'],
+      liveUrls: [
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p5' },
+      ],
+    },
+  ];
+
+  const check = filterTargetsBySafeCeilings({
+    platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+    brandId: 'fantasyquant',
+    instagramTargets: ['17841467094169108', '17841466889608731', '17841499999999999'],
+    instagramPlacements: ['post', 'story'],
+    ledgerEntries: sampleLedger,
+    now,
+  });
+
+  // LinkedIn is at 2/2 in 24h -> MUST be blocked
+  assert.equal(check.allowedPlatforms.includes('linkedin'), false);
+  // Central IG @9108 is at 4/4 Feed posts -> Feed blocked, Story STILL allowed
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841467094169108'], ['story']);
+  // Central IG @8731 is at 1/4 Feed & 2h < 3h feed cooldown -> Feed blocked, Story allowed
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841466889608731'], ['story']);
+  // Untouched app IG @9999 -> BOTH post + story allowed!
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841499999999999'], ['post', 'story']);
+  assert.equal(check.allowedPlatforms.includes('instagram'), true);
+  assert.equal(check.allowedPlatforms.includes('facebook'), true);
+  assert.equal(check.allowedPlatforms.includes('telegram'), true);
+
+  // Same-brand LinkedIn 48h cooldown check (even when 24h count is 0)
+  const sameBrandCheck = filterTargetsBySafeCeilings({
+    platforms: ['linkedin'],
+    brandId: 'elevate',
+    ledgerEntries: [{
+      runId: 'old_li',
+      status: 'published',
+      brandId: 'elevate',
+      publishedAt: hAgo(30),
+      platforms: ['linkedin'],
+      liveUrls: [{ platform: 'linkedin', postId: 'li_old' }],
+    }],
+    now,
+  });
+  assert.equal(sameBrandCheck.allowedPlatforms.includes('linkedin'), false);
+  assert.ok(sameBrandCheck.blockedPlatforms[0].reason.includes('same-brand cooldown'));
+
+  // 3. LinkedIn narrative variety: across 12 titles, NOT all use "Before:" / "Old way:"
+  const titles = [
+    'Alpha Launch Update',
+    'Beta Signal Breakdown',
+    'Gamma Workflow Notes',
+    'Delta Strategy Guide',
+    'Epsilon Speed Gains',
+    'Zeta Field Report',
+    'Eta Playbook Release',
+    'Theta Market Read',
+  ];
+  const liPosts = titles.map((t) =>
+    buildDeterministicCreativePackage({
+      candidate: { title: t, bodyText: 'Focus on crisp outcomes and real browser speed for everyday users.' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx', webUrl: 'https://sentaient.com/sphinx' },
+    }).captions.linkedin
+  );
+  const beforeCount = liPosts.filter((p) => /^Before:/m.test(p)).length;
+  const bulletCount = liPosts.filter((p) => /^• /m.test(p)).length;
+  const hotTakeCount = liPosts.filter((p) => /^Hot take:/m.test(p)).length;
+  assert.ok(beforeCount < liPosts.length, 'LinkedIn must not repeat Before/After template on every post');
+  assert.ok(bulletCount >= 1 && hotTakeCount >= 1, `Expected varied LinkedIn styles, got before=${beforeCount}, bullet=${bulletCount}, hotTake=${hotTakeCount}`);
+
+  // 4. publishDirectInstagram respects media.allowedInstagramAccountPlacements
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_ceil_'));
+  const cardPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(cardPath, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  const igCalls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    igCalls.push(String(url));
+    if (String(url).includes('/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_pub_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (String(url).includes('fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://instagram.com/p/test' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ id: 'container_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const res = await publishDirectInstagram({
+      brand: { id: 'fantasyquant', name: 'Fantasy Quant' },
+      copy: { shortPost: 'Test IG ceiling filter' },
+      media: {
+        cardPath,
+        instagramPlacements: ['post', 'story'],
+        allowedInstagramAccountPlacements: {
+          '17841499999999999': ['post'],
+        },
+      },
+      runId: 'ceil_test',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'real_meta_token_1234567890',
+        INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,17841466889608731',
+        INSTAGRAM_ACCOUNT_ID: '17841499999999999',
+        SUPABASE_URL: 'https://dummy.supabase.co',
+      },
+    });
+    assert.ok(igCalls.every((u) => !u.includes('17841467094169108') && !u.includes('17841466889608731')), 'Capped central IG accounts must be skipped');
+    assert.ok(res.accountResults.length <= 1);
+  } finally {
+    globalThis.fetch = origFetch;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

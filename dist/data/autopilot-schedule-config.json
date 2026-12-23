@@ -8,7 +8,7 @@
     "startMinute": 0,
     "endHour": 23,
     "endMinute": 0,
-    "intervalMinutes": 30
+    "intervalMinutes": 60
   },
   "overnightSlots": [
     "02:00"
@@ -23,8 +23,19 @@
     "sun"
   ],
   "slotToleranceMinutes": 14,
-  "maxPostsPer24h": 42,
-  "minCooldownMinutes": 20,
+  "maxPostsPer24h": 18,
+  "minCooldownMinutes": 50,
+  "platformSafeLimits": {
+    "linkedin": { "maxPer24h": 2, "absoluteHardMax": 3, "minCooldownMinutes": 360, "sameBrandCooldownHours": 48 },
+    "facebook": { "maxPer24h": 6, "absoluteHardMax": 10, "minCooldownMinutes": 120, "sameBrandCooldownHours": 12 },
+    "instagramCentral": { "maxFeedPer24h": 4, "maxStoriesPer24h": 8, "maxReelsPer24h": 2, "maxTotalPer24h": 12, "absoluteHardMaxTotal": 20, "minFeedCooldownMinutes": 180 },
+    "instagramPerAccount": { "maxFeedPer24h": 2, "maxStoriesPer24h": 4, "maxReelsPer24h": 1, "maxTotalPer24h": 6, "absoluteHardMaxTotal": 10, "minFeedCooldownMinutes": 240 },
+    "x": { "maxPer24h": 10, "absoluteHardMax": 15, "minCooldownMinutes": 90 },
+    "tiktok": { "maxPer24h": 3, "absoluteHardMax": 6, "minCooldownMinutes": 240 },
+    "youtube": { "maxPer24h": 3, "absoluteHardMax": 5, "minCooldownMinutes": 360 },
+    "bluesky": { "maxPer24h": 12, "absoluteHardMax": 20, "minCooldownMinutes": 60 },
+    "telegram": { "maxPer24h": 24, "absoluteHardMax": 48, "minCooldownMinutes": 30 }
+  },
   "minQualityScore": 80,
   "platforms": [
     "instagram",

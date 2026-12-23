@@ -784,7 +784,19 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
       }
 
       for (const igId of igIds) {
-        for (const placement of requestedPlacementsOrdered) {
+        const allowMap = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
+          ? media.allowedInstagramAccountPlacements
+          : null;
+        if (allowMap) {
+          const allowedForThis = allowMap[igId];
+          if (!Array.isArray(allowedForThis) || allowedForThis.length === 0) {
+            continue;
+          }
+        }
+        const placementsForAccount = allowMap
+          ? requestedPlacementsOrdered.filter((p) => allowMap[igId].includes(p))
+          : requestedPlacementsOrdered;
+        for (const placement of placementsForAccount) {
           try {
             if (placement === 'post') {
               let containerId = null;
@@ -2284,12 +2296,12 @@ export function extractLiveUrlsFromResults(results = []) {
     const platform = r.platforms?.[0] || r.platform || 'unknown';
     if (Array.isArray(r.accountResults) && r.accountResults.length > 0) {
       for (const acc of r.accountResults) {
-        if (!acc?.success || !acc?.postUrl) continue;
+        if (!acc?.success || (!acc?.postUrl && platform !== 'telegram')) continue;
         urls.push({
           platform,
           accountId: acc.accountId || null,
           ...(acc.placement ? { placement: acc.placement } : {}),
-          url: acc.postUrl,
+          url: acc.postUrl || null,
           postId: acc.postId || null,
           status: 'completed',
           provider: r.provider || 'direct_api',
@@ -2297,10 +2309,10 @@ export function extractLiveUrlsFromResults(results = []) {
       }
       continue;
     }
-    if (!r?.postUrl) continue;
+    if (!r?.postUrl && platform !== 'telegram') continue;
     urls.push({
       platform,
-      url: r.postUrl,
+      url: r.postUrl || null,
       postId: r.postId || null,
       status: 'completed',
       provider: r.provider || 'direct_api',
