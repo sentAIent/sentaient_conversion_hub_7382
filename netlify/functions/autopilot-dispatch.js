@@ -20,6 +20,15 @@ const VALID_DRIP_PRESETS = new Set([
   'omnichannel_launch_pack',
 ]);
 
+const SENTAIENT_INTERNAL_BRAND_RE =
+  /^(sentaient|sphinx|contangoquant|contango|liquid|pyramid|autopilot|maya|matrix|lightspeed|legaleagle|legal|mindwave|elevate|icebreaker|interstellar|fantasyquant|fantasy)$/i;
+
+function isInternalBrandName(name) {
+  const key = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!key) return true;
+  return SENTAIENT_INTERNAL_BRAND_RE.test(key) || /sentaient|autopilot|contango|fantasyquant|legaleagle|lightspeed|interstellar|icebreaker|mindwave|elevate|pyramid|sphinx|liquid|maya|matrix/i.test(key);
+}
+
 function isSafeHttpUrl(url) {
   const s = String(url || '').trim();
   return /^https?:\/\//i.test(s) && s.length <= 2000;
@@ -99,9 +108,23 @@ exports.handler = async (event) => {
   }
 
   const campaignId = `ap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-  let dispatchedMode = 'queue_ready';
+  const isInternalBrand = isInternalBrandName(brandName);
 
-  if (process.env.AUTOPILOT_WEBHOOK_URL) {
+  if (!preAuth.isAdmin && isInternalBrand) {
+    return {
+      statusCode: 403,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: false,
+        adminRequired: true,
+        error: 'Admin access required to dispatch campaigns for SentAIent brands. Create or select your own brand to run client workflows.',
+      }),
+    };
+  }
+
+  let dispatchedMode = preAuth.isAdmin ? 'queue_ready' : 'client_local_workspace';
+
+  if (preAuth.isAdmin && process.env.AUTOPILOT_WEBHOOK_URL) {
     try {
       const res = await fetch(process.env.AUTOPILOT_WEBHOOK_URL, {
         method: 'POST',
@@ -130,31 +153,33 @@ exports.handler = async (event) => {
   }
 
   let persisted = false;
-  const cfg = getSupabaseServiceConfig();
-  if (cfg.enabled) {
-    const dbRes = await fetch(`${cfg.url}/rest/v1/autopilot_campaigns`, {
-      method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
-      body: JSON.stringify({
-        campaign_id: campaignId,
-        email: preAuth.authenticated ? preAuth.email : null,
-        campaign_title: campaignTitle,
-        brand_name: brandName,
-        role_id: roleId,
-        drip_preset_id: dripPresetId,
-        platforms,
-        utm_base_url: utmBaseUrl,
-        variants,
-        schedule_steps: scheduleSteps,
-        dispatched_mode: dispatchedMode,
-      }),
-    }).catch(() => null);
-    persisted = Boolean(dbRes?.ok);
+  if (preAuth.isAdmin) {
+    const cfg = getSupabaseServiceConfig();
+    if (cfg.enabled) {
+      const dbRes = await fetch(`${cfg.url}/rest/v1/autopilot_campaigns`, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+          campaign_id: campaignId,
+          email: preAuth.authenticated ? preAuth.email : null,
+          campaign_title: campaignTitle,
+          brand_name: brandName,
+          role_id: roleId,
+          drip_preset_id: dripPresetId,
+          platforms,
+          utm_base_url: utmBaseUrl,
+          variants,
+          schedule_steps: scheduleSteps,
+          dispatched_mode: dispatchedMode,
+        }),
+      }).catch(() => null);
+      persisted = Boolean(dbRes?.ok);
+    }
   }
 
   return {

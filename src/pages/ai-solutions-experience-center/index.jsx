@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/AppIcon';
 
@@ -9,14 +9,29 @@ import InteractiveDemo from './components/InteractiveDemo';
 import ROICalculator from './components/ROICalculator';
 import CaseStudyPanel from './components/CaseStudyPanel';
 import IntegrationChecker from './components/IntegrationChecker';
+import AutopilotCheckinBanner from '../../components/autopilot/AutopilotCheckinBanner';
 
 const AISolutionsExperienceCenter = () => {
   const [activeSolution, setActiveSolution] = useState('chatbot');
   const [isVisible, setIsVisible] = useState(false);
+  const [demoPlaySignal, setDemoPlaySignal] = useState(0);
+  const [queuedDemoQuery, setQueuedDemoQuery] = useState(null);
+  const demoSectionRef = useRef(null);
+  const roiSectionRef = useRef(null);
 
   useEffect(() => {
     setIsVisible(true);
   }, []);
+
+  const handleStartInteractiveDemo = () => {
+    setDemoPlaySignal((n) => n + 1);
+    demoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleSampleQuery = (query) => {
+    setQueuedDemoQuery({ id: Date.now() + Math.random(), text: query });
+    demoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const solutions = [
      {
@@ -138,6 +153,13 @@ const AISolutionsExperienceCenter = () => {
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
+                to="/autopilot/planner"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-extrabold shadow-lg hover:brightness-110 transition"
+              >
+                <Icon name="Calendar" size={18} color="#0f172a" />
+                Content Planner &amp; Calendar
+              </Link>
+              <Link
                 to="/autopilot/studio"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold shadow-lg hover:brightness-110 transition"
               >
@@ -149,6 +171,8 @@ const AISolutionsExperienceCenter = () => {
                 size="lg"
                 iconName="Play"
                 iconPosition="left"
+                data-testid="autopilot-start-interactive-demo-btn"
+                onClick={handleStartInteractiveDemo}
                 className="bg-conversion hover:bg-conversion/90"
               >
                 Start Interactive Demo
@@ -163,6 +187,7 @@ const AISolutionsExperienceCenter = () => {
                 Schedule Live Demo
               </Button>
             </div>
+            <AutopilotCheckinBanner className="mt-8 text-left" />
           </div>
 
           {/* Solution Theater Navigation */}
@@ -198,7 +223,11 @@ const AISolutionsExperienceCenter = () => {
         </div>
       </section>
       {/* Interactive Demo Section */}
-      <section className="py-16 px-6 lg:px-8 bg-muted/30">
+      <section
+        id="interactive-demo-section"
+        ref={demoSectionRef}
+        className="py-16 px-6 lg:px-8 bg-muted/30 scroll-mt-20"
+      >
         <div className="max-w-7xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16">
             {/* Live Demo */}
@@ -208,30 +237,35 @@ const AISolutionsExperienceCenter = () => {
                 <h2 className="text-2xl font-bold text-foreground">Live Interactive Demo</h2>
               </div>
               
-              <InteractiveDemo type={activeSolution} isActive={true} />
+              <InteractiveDemo
+                type={activeSolution}
+                isActive={true}
+                externalQuery={queuedDemoQuery}
+                focusSignal={demoPlaySignal}
+              />
               
               <div className="bg-card border border-border rounded-lg p-4">
                 <h4 className="font-semibold text-foreground mb-2">Try These Sample Queries:</h4>
                 <div className="space-y-2">
                   {activeSolution === 'chatbot' && (
                     <>
-                      <button className="text-sm text-primary hover:underline block">"What are your pricing plans?"</button>
-                      <button className="text-sm text-primary hover:underline block">"I need technical support"</button>
-                      <button className="text-sm text-primary hover:underline block">"Tell me about your products"</button>
+                      <button type="button" onClick={() => handleSampleQuery('What are your pricing plans?')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"What are your pricing plans?"</button>
+                      <button type="button" onClick={() => handleSampleQuery('I need technical support')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"I need technical support"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Tell me about your products')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Tell me about your products"</button>
                     </>
                   )}
                   {activeSolution === 'agent' && (
                     <>
-                      <button className="text-sm text-primary hover:underline block">"Schedule a meeting for next week"</button>
-                      <button className="text-sm text-primary hover:underline block">"Check my calendar availability"</button>
-                      <button className="text-sm text-primary hover:underline block">"Set up automated reminders"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Schedule a meeting for next week')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Schedule a meeting for next week"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Check my calendar availability')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Check my calendar availability"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Set up automated reminders')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Set up automated reminders"</button>
                     </>
                   )}
-                  {activeSolution === 'automation' && (
+                  {(activeSolution === 'development' || activeSolution === 'automation') && (
                     <>
-                      <button className="text-sm text-primary hover:underline block">"Show me workflow automation"</button>
-                      <button className="text-sm text-primary hover:underline block">"What systems can you integrate?"</button>
-                      <button className="text-sm text-primary hover:underline block">"Calculate ROI for my business"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Show me workflow automation')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Show me workflow automation"</button>
+                      <button type="button" onClick={() => handleSampleQuery('What systems can you integrate?')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"What systems can you integrate?"</button>
+                      <button type="button" onClick={() => handleSampleQuery('Calculate ROI for my business')} className="text-sm text-primary hover:underline block text-left cursor-pointer">"Calculate ROI for my business"</button>
                     </>
                   )}
                 </div>
@@ -243,7 +277,9 @@ const AISolutionsExperienceCenter = () => {
               <SolutionTheater
                 solution={currentSolution}
                 isActive={true}
+                autoPlaySignal={demoPlaySignal}
                 onActivate={() => {}}
+                onCalculateRoi={() => roiSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               />
             </div>
           </div>
@@ -263,7 +299,11 @@ const AISolutionsExperienceCenter = () => {
         </div>
       </section>
       {/* ROI Calculator Section */}
-      <section className="py-16 px-6 lg:px-8 bg-muted/30">
+      <section
+        id="roi-calculator-section"
+        ref={roiSectionRef}
+        className="py-16 px-6 lg:px-8 bg-muted/30 scroll-mt-20"
+      >
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-foreground mb-4">Calculate Your ROI</h2>

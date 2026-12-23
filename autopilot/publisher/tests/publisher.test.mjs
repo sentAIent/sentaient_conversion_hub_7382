@@ -82,6 +82,12 @@ import {
   formatRulesForPrompt,
 } from '../src/rules-engine.mjs';
 import {
+  loadAppMediaRegistry,
+  getBrandMediaPool,
+  selectBestBackgroundForSlide,
+  getBrandDemoVideoPath,
+} from '../src/app-media-selector.mjs';
+import {
   isValidSecret,
   detectDirectPublishers,
   extractLiveUrlsFromResults,
@@ -2922,7 +2928,13 @@ test('editorial-studio enforces WCAG contrast, blocks polluted legacy hero asset
     assert.ok(!endcardHtml.includes(bannedFile), `Endcard HTML leaked banned asset: ${bannedFile}`);
   }
   assert.ok(endcardHtml.includes('color:#F8FAFC'), 'Endcard subtext must render crisp #F8FAFC on dark backgrounds');
-  assert.ok(coverHtml.includes('mindwave_focus_keyart.jpg') || coverHtml.includes('mindwave_calm_sanctuary.jpg') || coverHtml.includes('mindwave_sleep_waves.jpg'));
+  assert.ok(
+    coverHtml.includes('mindwave_focus_keyart.jpg') ||
+      coverHtml.includes('mindwave_calm_sanctuary.jpg') ||
+      coverHtml.includes('mindwave_sleep_waves.jpg') ||
+      coverHtml.includes('/public/app-media/mindwave/'),
+    'Expected clean MindWave key art or connected app-media capture on cover'
+  );
 
   // Brand Creative DNA config itself must contain zero banned assets
   const dnaRaw = fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8');
@@ -3034,7 +3046,7 @@ test('visual-art-generator builds zero-text per-post prompts, parses Gemini imag
     creative: { coverHeadline: 'Home Shield Beta', shortDomain: 'sentaient.com/sphinx' },
     brandMeta: { id: 'sphinx', name: 'Sphinx' },
   });
-  const extractImg = (html) => (html.match(/<img src="(\/public\/sphinx_[^"]+)"/) || [])[1];
+  const extractImg = (html) => (html.match(/<img src="(\/public\/(?:sphinx_|app-media\/sphinx\/)[^"]+)"/) || [])[1];
   const img1 = extractImg(sphinxCover1);
   const img2 = extractImg(sphinxCover2);
   assert.ok(img1 && img2, 'Expected valid hero image URLs on both Sphinx covers');
@@ -3067,4 +3079,78 @@ test('visual-art-generator builds zero-text per-post prompts, parses Gemini imag
     assert.ok(!primarySet.has(gal[0]), `Duplicate primary heroGallery[0] across brands: ${id} -> ${gal[0]}`);
     primarySet.add(gal[0]);
   }
+});
+
+test('connected 15-app media registry & smart selector cover all apps without repetition', () => {
+  const EXPECTED_BRANDS = [
+    'sentaient',
+    'sphinx',
+    'contangoquant',
+    'liquid',
+    'pyramid',
+    'autopilot',
+    'maya',
+    'matrix',
+    'lightspeed',
+    'legaleagle',
+    'mindwave',
+    'elevate',
+    'icebreaker',
+    'interstellar',
+    'fantasyquant',
+  ];
+
+  const registry = loadAppMediaRegistry({ forceReload: true });
+  assert.ok(registry?.brands, 'Expected app-media-registry.json to load with brands map');
+
+  for (const id of EXPECTED_BRANDS) {
+    const entry = registry.brands[id];
+    assert.ok(entry, `Missing registry entry for ${id}`);
+    assert.equal(entry.hasWorld3d, true, `${id} must have hasWorld3d=true`);
+    assert.equal(entry.hasDemoImages, true, `${id} must have hasDemoImages=true`);
+    assert.equal(entry.hasDemoVideo, true, `${id} must have hasDemoVideo=true`);
+    for (const asset of entry.assets || []) {
+      const fullPath = path.join(REPO_ROOT, asset.path);
+      assert.ok(fs.existsSync(fullPath), `Missing captured media asset on disk for ${id}: ${asset.path}`);
+    }
+  }
+
+  const demoPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'monolith_hardware_frame',
+    slideIndex: 0,
+    slideKind: 'cover',
+    headline: 'Inside the live dashboard demo UI',
+    usedPaths: new Set(),
+  });
+  assert.equal(demoPick.type, 'app_demo_ui', `Expected app_demo_ui for demo cover, got ${demoPick.type}`);
+
+  const used = new Set();
+  const worldPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'cinematic_action_poster',
+    slideIndex: 2,
+    slideKind: 'contrast',
+    headline: 'Explore the 3D world universe',
+    usedPaths: used,
+  });
+  assert.equal(worldPick.type, 'world_3d', `Expected world_3d for 3D world beat, got ${worldPick.type}`);
+  assert.ok(used.has(worldPick.path), 'Selector must record chosen path in usedPaths');
+
+  const secondPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'cinematic_action_poster',
+    slideIndex: 2,
+    slideKind: 'contrast',
+    headline: 'Explore the 3D world universe',
+    usedPaths: used,
+  });
+  assert.notEqual(secondPick.path, worldPick.path, 'Selector must avoid repeating paths already in usedPaths');
+
+  const pool = getBrandMediaPool('autopilot');
+  assert.ok(pool.world3d.length >= 1, 'Expected AutoPilot world3d asset');
+  assert.ok(pool.appDemoUi.length >= 1, 'Expected AutoPilot appDemoUi asset');
+
+  const demoVideoPath = getBrandDemoVideoPath('autopilot');
+  assert.ok(demoVideoPath && demoVideoPath.endsWith('.mp4') && fs.existsSync(demoVideoPath), 'Expected existing demo.mp4 for AutoPilot');
 });

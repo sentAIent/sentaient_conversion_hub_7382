@@ -187,6 +187,8 @@ exports.handler = async (event) => {
         headers: secHeaders,
         body: JSON.stringify({
           ok: true,
+          isAdmin: Boolean(preAuth.isAdmin),
+          demoMode: !preAuth.isAdmin,
           supabaseConnected: false,
           channelsReady,
           plans: [],
@@ -203,26 +205,43 @@ exports.handler = async (event) => {
     const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes] = await Promise.all([
       sbFetch(cfg, 'autopilot_content_plans?select=*&order=created_at.desc&limit=12'),
       sbFetch(cfg, 'autopilot_checkin_prompts?select=*&order=created_at.desc&limit=10'),
-      sbFetch(cfg, 'autopilot_notification_prefs?id=eq.owner_default&select=*&limit=1'),
+      preAuth.isAdmin
+        ? sbFetch(cfg, 'autopilot_notification_prefs?id=eq.owner_default&select=*&limit=1')
+        : Promise.resolve({ data: [] }),
       sbFetch(cfg, 'autopilot_content?select=id,timestamp,brand_name,title,platform,status,overall_score,details&order=created_at.desc&limit=80'),
       sbFetch(cfg, 'autopilot_content_rules?select=*&order=priority.desc&limit=100'),
       sbFetch(cfg, 'autopilot_brand_profiles?select=*&order=id.asc&limit=50'),
       sbFetch(cfg, 'autopilot_approval_queue?select=*&order=created_at.desc&limit=40'),
     ]);
 
+    const sanitizeBrandProfileForDemo = (bp) => {
+      if (preAuth.isAdmin || !bp || typeof bp !== 'object') return bp;
+      const approvalPolicy = bp.approval_policy && typeof bp.approval_policy === 'object'
+        ? { ...bp.approval_policy, email: '', phone: '' }
+        : bp.approval_policy;
+      return {
+        ...bp,
+        approval_policy: approvalPolicy,
+      };
+    };
+
+    const rawBrands = Array.isArray(brandsRes.data) ? brandsRes.data : [];
+
     return {
       statusCode: 200,
       headers: secHeaders,
       body: JSON.stringify({
         ok: true,
+        isAdmin: Boolean(preAuth.isAdmin),
+        demoMode: !preAuth.isAdmin,
         supabaseConnected: true,
         channelsReady,
         plans: Array.isArray(plansRes.data) ? plansRes.data : [],
         checkins: Array.isArray(checkinsRes.data) ? checkinsRes.data : [],
-        prefs: Array.isArray(prefsRes.data) ? prefsRes.data[0] || null : null,
+        prefs: preAuth.isAdmin && Array.isArray(prefsRes.data) ? prefsRes.data[0] || null : null,
         remoteRuns: Array.isArray(runsRes.data) ? runsRes.data : [],
         rules: Array.isArray(rulesRes.data) ? rulesRes.data : [],
-        brandProfiles: Array.isArray(brandsRes.data) ? brandsRes.data : [],
+        brandProfiles: rawBrands.map(sanitizeBrandProfileForDemo),
         approvalQueue: Array.isArray(approvalsRes.data) ? approvalsRes.data : [],
       }),
     };
@@ -248,7 +267,7 @@ exports.handler = async (event) => {
     (String(preAuth.email || '').toLowerCase() === 'review-demo@sentaient.com' ||
       preAuth.user?.app_metadata?.ai_processing_disabled === true ||
       preAuth.user?.app_metadata?.preview_only === true);
-  const READ_ONLY_ACTIONS = new Set(['get_schedule_config', 'discover_meta_accounts']);
+  const READ_ONLY_ACTIONS = new Set(['get_schedule_config']);
   if ((isPreviewHeader || isDemoUser) && !READ_ONLY_ACTIONS.has(action)) {
     return {
       statusCode: 200,
@@ -260,6 +279,33 @@ exports.handler = async (event) => {
         action,
         message:
           'Preview Mode: Explore the full Autopilot Studio interface freely. Upgrade to an active subscription to unlock AI/LLM processing and live publishing.',
+      }),
+    };
+  }
+
+  // Hard server-side Admin-Only gate for all SentAIent mutating, routing, discovery & publishing actions
+  const ADMIN_ONLY_ACTIONS = new Set([
+    'save_plan',
+    'save_prefs',
+    'send_checkin_prompt',
+    'dismiss_checkin',
+    'save_rules',
+    'save_brand_profile',
+    'decide_approval',
+    'discover_meta_accounts',
+    'save_brand_accounts',
+    'save_schedule_config',
+    'trigger_publish_now',
+  ]);
+  if (ADMIN_ONLY_ACTIONS.has(action) && !preAuth.isAdmin) {
+    return {
+      statusCode: 403,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: false,
+        adminRequired: true,
+        action,
+        error: 'Admin access required to control SentAIent AutoPilot settings, content creation, and publishing.',
       }),
     };
   }
@@ -867,6 +913,7 @@ exports.handler = async (event) => {
               headers: secHeaders,
               body: JSON.stringify({
                 ok: true,
+                readOnly: !preAuth.isAdmin,
                 source: 'supabase',
                 config: {
                   ...defaultCfg,
@@ -888,7 +935,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 200,
       headers: secHeaders,
-      body: JSON.stringify({ ok: true, source: 'default', config: defaultCfg }),
+      body: JSON.stringify({ ok: true, readOnly: !preAuth.isAdmin, source: 'default', config: defaultCfg }),
     };
   }
 

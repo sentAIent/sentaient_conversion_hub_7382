@@ -5,6 +5,7 @@ import {
   Copy,
   Globe,
   Loader2,
+  Lock,
   Plus,
   RefreshCw,
   Save,
@@ -12,6 +13,8 @@ import {
   Terminal,
   Trash2,
 } from 'lucide-react';
+import { getAuthHeaders } from '../../utils/authToken';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 const LOCAL_STORAGE_KEY = 'autopilot_brand_accounts_v1';
 const CLI_SYNC_CMD = 'npm --prefix autopilot/publisher run meta:accounts -- --sync';
@@ -82,7 +85,10 @@ function buildHandleLookup(discoveryAccounts, brands) {
   return lookup;
 }
 
-export default function AutopilotAccountsRouting() {
+export default function AutopilotAccountsRouting({ isAdmin: isAdminProp, onCreateMyBrand } = {}) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
+  const isInternalBrand = access.isInternalBrand;
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [discovery, setDiscovery] = useState({
     generatedAt: null,
@@ -211,12 +217,14 @@ export default function AutopilotAccountsRouting() {
   };
 
   const handleDiscoverMeta = async () => {
+    if (!isAdmin) return;
     setDiscovering(true);
     setStatus(null);
     try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-planner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'discover_meta_accounts' }),
       });
       const data = await res.json().catch(() => null);
@@ -277,15 +285,39 @@ export default function AutopilotAccountsRouting() {
     };
 
     try {
-      window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+      if (isAdmin) {
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+      } else {
+        const clientOnlyBrands = {};
+        for (const [slug, entry] of Object.entries(enrichedBrands)) {
+          if (!isInternalBrand(slug)) {
+            clientOnlyBrands[slug] = { ...entry, alsoPostToDefault: false };
+          }
+        }
+        window.localStorage.setItem(
+          LOCAL_STORAGE_KEY,
+          JSON.stringify({ version: payload.version, updatedAt: payload.updatedAt, brands: clientOnlyBrands })
+        );
+      }
     } catch {
       // Non-fatal
     }
 
+    if (!isAdmin) {
+      setConfig(payload);
+      setSaving(false);
+      setStatus({
+        type: 'ok',
+        text: 'Saved your custom brand routing locally in this browser. SentAIent production routing remains Admin-only.',
+      });
+      return;
+    }
+
     try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-planner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'save_brand_accounts', config: payload }),
       });
       const data = await res.json().catch(() => null);
@@ -366,6 +398,13 @@ export default function AutopilotAccountsRouting() {
     e.preventDefault();
     const slug = newBrandSlug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     if (!slug) return;
+    if (!isAdmin && isInternalBrand(slug)) {
+      setStatus({
+        type: 'error',
+        text: `"${slug}" is reserved for SentAIent internal brands. Enter your own client brand slug.`,
+      });
+      return;
+    }
     if (!config.brands?.[slug]) {
       updateBrand(slug, {
         instagramAccountIds: [],
@@ -373,15 +412,21 @@ export default function AutopilotAccountsRouting() {
         facebookPageIds: [],
         linkedinAuthorUrn: '',
         telegramChatIds: [],
-        alsoPostToDefault: true,
+        alsoPostToDefault: isAdmin,
       });
     }
     setNewBrandSlug('');
     setShowAddBrand(false);
-    setStatus({ type: 'ok', text: `Added brand "${slug}" — select IG accounts and click Save Routing.` });
+    setStatus({
+      type: 'ok',
+      text: isAdmin
+        ? `Added brand "${slug}" — select IG accounts and click Save Routing.`
+        : `Added your client brand "${slug}" — configure your own routing IDs and click Save My Brand Routing.`,
+    });
   };
 
   const handleRemoveBrand = (slug) => {
+    if (!isAdmin && isInternalBrand(slug)) return;
     setConfig((prev) => {
       const nextBrands = { ...prev.brands };
       delete nextBrands[slug];
@@ -454,11 +499,11 @@ export default function AutopilotAccountsRouting() {
             <button
               type="button"
               onClick={handleDiscoverMeta}
-              disabled={discovering}
-              className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-950 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500/10 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              disabled={!isAdmin || discovering}
+              className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-950 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500/10 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {discovering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              Discover Meta Accounts
+              {!isAdmin ? <Lock className="w-3.5 h-3.5" /> : discovering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              {isAdmin ? 'Discover Meta Accounts' : 'Discover Meta (Admin Only)'}
             </button>
 
             <button
@@ -468,19 +513,38 @@ export default function AutopilotAccountsRouting() {
               className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 hover:brightness-110 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
             >
               {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Save Routing
+              {isAdmin ? 'Save Routing' : 'Save My Brand Routing (Local)'}
             </button>
 
             <button
               type="button"
+              disabled={!isAdmin}
               onClick={() => copyText('secret', buildSecretJson())}
-              className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-950 border border-slate-700 text-slate-200 hover:border-emerald-400/50 flex items-center gap-1.5 transition cursor-pointer"
+              className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-950 border border-slate-700 text-slate-200 hover:border-emerald-400/50 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {copiedKey === 'secret' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedKey === 'secret' ? 'Copied Secret' : 'Copy JSON Secret'}
+              {!isAdmin ? <Lock className="w-3.5 h-3.5" /> : copiedKey === 'secret' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+              {!isAdmin ? 'Secret (Admin Only)' : copiedKey === 'secret' ? 'Copied Secret' : 'Copy JSON Secret'}
             </button>
           </div>
         </div>
+
+        {!isAdmin && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              SentAIent&apos;s production account IDs and global routing are protected (Admin Only). You can add &amp; configure routing for your own custom client brand(s) below.
+            </span>
+            {onCreateMyBrand && (
+              <button
+                type="button"
+                onClick={onCreateMyBrand}
+                className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-100 font-bold cursor-pointer"
+              >
+                + Create My Brand
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Copyable CLI sync command */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5">
@@ -525,9 +589,10 @@ export default function AutopilotAccountsRouting() {
               Every brand&apos;s Instagram post automatically cross-posts to these hub accounts unless disabled per brand.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer select-none">
+          <label className={`inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 select-none ${isAdmin ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              disabled={!isAdmin}
               checked={config.globalDefaults?.instagramAlwaysCrosspost !== false}
               onChange={(e) =>
                 setConfig((prev) => ({
@@ -551,7 +616,8 @@ export default function AutopilotAccountsRouting() {
             </label>
             <input
               type="text"
-              value={globalFbIds.join(', ')}
+              disabled={!isAdmin}
+              value={isAdmin ? globalFbIds.join(', ') : '•••• (Admin Only)'}
               onChange={(e) =>
                 setConfig((prev) => ({
                   ...prev,
@@ -562,9 +628,9 @@ export default function AutopilotAccountsRouting() {
                 }))
               }
               placeholder="215095011697482"
-              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+              className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
             />
-            {discovery.pages.length > 0 && (
+            {isAdmin && discovery.pages.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {discovery.pages.map((p) => {
                   const selected = globalFbIds.includes(String(p.id));
@@ -597,13 +663,14 @@ export default function AutopilotAccountsRouting() {
             <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
               {discovery.instagramAccounts.map((acc) => {
                 const active = globalIgIds.includes(acc.id);
-                const label = acc.username ? `@${acc.username}` : acc.id;
+                const label = isAdmin ? (acc.username ? `@${acc.username}` : acc.id) : (acc.username ? `@${acc.username}` : '••••');
                 return (
                   <button
                     key={acc.id}
                     type="button"
+                    disabled={!isAdmin}
                     onClick={() => toggleGlobalIg(acc.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                       active
                         ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                         : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-600'
@@ -670,6 +737,7 @@ export default function AutopilotAccountsRouting() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {brandSlugs.map((slug) => {
             const entry = config.brands[slug] || {};
+            const cardLocked = !isAdmin && isInternalBrand(slug);
             const brandIgIds = parseCsvIds(entry.instagramAccountIds);
             const effectiveIgIds = computeEffectiveIgIds(entry);
             const fbIds = parseCsvIds(entry.facebookPageIds);
@@ -684,18 +752,25 @@ export default function AutopilotAccountsRouting() {
                   <div>
                     <h4 className="text-sm font-extrabold text-white capitalize flex items-center gap-2">
                       {slug}
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300">
-                        {effectiveIgIds.length} IG target{effectiveIgIds.length === 1 ? '' : 's'}
-                      </span>
+                      {cardLocked ? (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 inline-flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> Demo
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300">
+                          {effectiveIgIds.length} IG target{effectiveIgIds.length === 1 ? '' : 's'}
+                        </span>
+                      )}
                     </h4>
                     <p className="text-[11px] font-mono text-slate-500">key: {slug}</p>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 cursor-pointer select-none">
+                    <label className={`inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300 select-none ${cardLocked || !isAdmin ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer'}`}>
                       <input
                         type="checkbox"
-                        checked={entry.alsoPostToDefault !== false}
+                        disabled={cardLocked || !isAdmin}
+                        checked={isAdmin ? entry.alsoPostToDefault !== false : false}
                         onChange={(e) => updateBrand(slug, { alsoPostToDefault: e.target.checked })}
                         className="w-3.5 h-3.5 accent-emerald-400"
                       />
@@ -703,9 +778,10 @@ export default function AutopilotAccountsRouting() {
                     </label>
                     <button
                       type="button"
+                      disabled={cardLocked}
                       onClick={() => handleRemoveBrand(slug)}
-                      title={`Remove ${slug}`}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                      title={cardLocked ? 'Admin only' : `Remove ${slug}`}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -713,6 +789,7 @@ export default function AutopilotAccountsRouting() {
                 </div>
 
                 {/* Clickable IG handle chips */}
+                {!cardLocked && (
                 <div className="space-y-1.5">
                   <span className="text-[10px] font-mono uppercase text-slate-400">
                     Instagram Business Accounts
@@ -742,6 +819,7 @@ export default function AutopilotAccountsRouting() {
                     })}
                   </div>
                 </div>
+                )}
 
                 {/* Custom comma-separated inputs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -751,7 +829,8 @@ export default function AutopilotAccountsRouting() {
                     </span>
                     <input
                       type="text"
-                      value={brandIgIds.join(', ')}
+                      disabled={cardLocked}
+                      value={cardLocked ? '•••• (Admin Only)' : brandIgIds.join(', ')}
                       onChange={(e) => {
                         const ids = parseCsvIds(e.target.value);
                         updateBrand(slug, {
@@ -760,7 +839,7 @@ export default function AutopilotAccountsRouting() {
                         });
                       }}
                       placeholder="178414..."
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
                     />
                   </label>
                   <label className="space-y-1">
@@ -769,10 +848,11 @@ export default function AutopilotAccountsRouting() {
                     </span>
                     <input
                       type="text"
-                      value={fbIds.join(', ')}
+                      disabled={cardLocked}
+                      value={cardLocked ? '•••• (Admin Only)' : fbIds.join(', ')}
                       onChange={(e) => updateBrand(slug, { facebookPageIds: parseCsvIds(e.target.value) })}
-                      placeholder={`Global (${globalFbIds[0] || 'none'})`}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400"
+                      placeholder={isAdmin ? `Global (${globalFbIds[0] || 'none'})` : 'Your Facebook Page ID'}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
                     />
                   </label>
                   <label className="space-y-1">
@@ -781,10 +861,11 @@ export default function AutopilotAccountsRouting() {
                     </span>
                     <input
                       type="text"
-                      value={entry.linkedinAuthorUrn || ''}
+                      disabled={cardLocked}
+                      value={cardLocked ? '•••• (Admin Only)' : (entry.linkedinAuthorUrn || '')}
                       onChange={(e) => updateBrand(slug, { linkedinAuthorUrn: e.target.value })}
                       placeholder="urn:li:organization:... or person"
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
                     />
                   </label>
                   <label className="space-y-1">
@@ -793,10 +874,11 @@ export default function AutopilotAccountsRouting() {
                     </span>
                     <input
                       type="text"
-                      value={tgIds.join(', ')}
+                      disabled={cardLocked}
+                      value={cardLocked ? '•••• (Admin Only)' : tgIds.join(', ')}
                       onChange={(e) => updateBrand(slug, { telegramChatIds: parseCsvIds(e.target.value) })}
-                      placeholder="e.g. 1475885654"
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400"
+                      placeholder="e.g. @yourchannel"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
                     />
                   </label>
                 </div>

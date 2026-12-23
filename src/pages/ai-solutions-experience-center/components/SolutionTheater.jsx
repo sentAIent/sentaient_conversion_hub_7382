@@ -3,9 +3,20 @@ import Icon from '../../../components/AppIcon';
 
 import Button from '../../../components/ui/Button';
 
-const SolutionTheater = ({ solution, isActive, onActivate }) => {
+const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, onCalculateRoi }) => {
   const [demoStep, setDemoStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    setDemoStep(0);
+  }, [solution?.id]);
+
+  useEffect(() => {
+    if (autoPlaySignal > 0) {
+      setDemoStep(0);
+      setIsPlaying(true);
+    }
+  }, [autoPlaySignal]);
 
   useEffect(() => {
     let interval;
@@ -115,6 +126,7 @@ const SolutionTheater = ({ solution, isActive, onActivate }) => {
             iconName="Calculator"
             iconPosition="left"
             className="flex-1"
+            onClick={onCalculateRoi}
           >
             Calculate ROI
           </Button>

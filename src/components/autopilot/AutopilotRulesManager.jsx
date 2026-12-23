@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FlaskConical,
+  Lock,
   Plus,
   ShieldCheck,
   Sliders,
@@ -13,6 +14,7 @@ import {
   evaluateRulesClient,
   saveRulesConfigClient,
 } from '../../services/autopilotPlannerApi';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Rules' },
@@ -37,7 +39,28 @@ export default function AutopilotRulesManager({
   suggestionTemplates = [],
   brandProfiles = {},
   onUpdateRules,
+  isAdmin: isAdminProp,
+  onCreateMyBrand,
 }) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
+  const isInternalBrand = access.isInternalBrand;
+
+  const customBrandKeys = useMemo(
+    () => Object.keys(brandProfiles).filter((k) => !isInternalBrand(brandProfiles[k] || k)),
+    [brandProfiles, isInternalBrand]
+  );
+
+  const isRuleEditable = (rule) => {
+    if (isAdmin) return true;
+    if (rule?.ownerScope === 'client') return true;
+    const brandCond = (rule?.conditions || []).find((c) => c.variable === 'brand');
+    if (brandCond && brandCond.value && !isInternalBrand(String(Array.isArray(brandCond.value) ? brandCond.value[0] : brandCond.value))) {
+      return true;
+    }
+    return false;
+  };
+
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
@@ -48,7 +71,7 @@ export default function AutopilotRulesManager({
   const [draftSeverity, setDraftSeverity] = useState('high');
   const [draftPriority, setDraftPriority] = useState(85);
   const [draftConditions, setDraftConditions] = useState([
-    { variable: 'brand', operator: 'eq', value: 'sentaient' },
+    { variable: 'brand', operator: 'eq', value: customBrandKeys[0] || (isAdmin ? 'sentaient' : '') },
   ]);
   const [draftInstruction, setDraftInstruction] = useState('');
   const [draftForbidden, setDraftForbidden] = useState('');
@@ -66,54 +89,86 @@ export default function AutopilotRulesManager({
   const persistRules = async (nextRules, msg) => {
     onUpdateRules(nextRules);
     setSaving(true);
-    const res = await saveRulesConfigClient(nextRules);
+    const res = await saveRulesConfigClient(nextRules, { isAdmin });
     setSaving(false);
     setStatusMsg(
       msg ||
         (res.persistedRemote
           ? 'Rules synced to Supabase & browser.'
-          : 'Rules saved locally (apply Supabase migration for remote sync).')
+          : isAdmin
+          ? 'Rules saved locally (apply Supabase migration for remote sync).'
+          : 'Your custom client brand rule was saved locally.')
     );
   };
 
   const handleToggleRule = (id) => {
+    const target = rules.find((r) => r.id === id);
+    if (!target || !isRuleEditable(target)) return;
     const next = rules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r));
     persistRules(next, 'Rule status updated.');
   };
 
   const handleDeleteRule = (id) => {
+    const target = rules.find((r) => r.id === id);
+    if (!target || !isRuleEditable(target)) return;
     const next = rules.filter((r) => r.id !== id);
     persistRules(next, 'Rule removed.');
   };
 
   const handleAddTemplate = (tpl) => {
-    if (rules.some((r) => r.id === tpl.id)) {
+    if (!isAdmin && customBrandKeys.length === 0) {
+      setStatusMsg('Create your own custom brand first to enable template rules for your brand.');
+      return;
+    }
+    const scopedId = isAdmin ? tpl.id : `${tpl.id}_${customBrandKeys[0]}`;
+    if (rules.some((r) => r.id === scopedId)) {
       setStatusMsg(`Template "${tpl.name}" is already in your active rules.`);
       return;
     }
+    const baseConditions = Array.isArray(tpl.conditions) ? tpl.conditions : [];
+    const nextConditions = isAdmin
+      ? baseConditions
+      : [
+          { variable: 'brand', operator: 'eq', value: customBrandKeys[0] },
+          ...baseConditions.filter((c) => c.variable !== 'brand'),
+        ];
     const next = [
       {
         ...tpl,
+        id: scopedId,
+        ownerScope: isAdmin ? 'internal' : 'client',
+        conditions: nextConditions,
         enabled: true,
         priority: 82,
       },
       ...rules,
     ];
-    persistRules(next, `Activated best-practice rule "${tpl.name}".`);
+    persistRules(next, isAdmin ? `Activated best-practice rule "${tpl.name}".` : `Activated "${tpl.name}" for your brand "${customBrandKeys[0]}".`);
   };
 
   const handleCreateRule = (e) => {
     e.preventDefault();
     if (!draftName.trim() || !draftInstruction.trim()) return;
+    if (!isAdmin && customBrandKeys.length === 0) {
+      setStatusMsg('Create your own custom brand first before adding rules.');
+      return;
+    }
+    const finalConditions = isAdmin
+      ? draftConditions.filter((c) => c.variable && c.value)
+      : [
+          { variable: 'brand', operator: 'eq', value: customBrandKeys[0] },
+          ...draftConditions.filter((c) => c.variable && c.variable !== 'brand' && c.value),
+        ];
     const newRule = {
       id: `rule_custom_${Date.now().toString(36)}`,
+      ownerScope: isAdmin ? 'internal' : 'client',
       name: draftName.trim(),
-      description: `Custom conditional rule for ${draftConditions.map((c) => `${c.variable} ${c.operator} ${c.value}`).join(' & ')}`,
+      description: `Custom conditional rule for ${finalConditions.map((c) => `${c.variable} ${c.operator} ${c.value}`).join(' & ')}`,
       category: draftCategory,
       severity: draftSeverity,
       enabled: true,
       priority: Number(draftPriority) || 85,
-      conditions: draftConditions.filter((c) => c.variable && c.value),
+      conditions: finalConditions,
       actions: {
         promptInstruction: draftInstruction.trim(),
         forbiddenTerms: draftForbidden
@@ -182,9 +237,29 @@ export default function AutopilotRulesManager({
           </div>
         )}
 
+        {!isAdmin && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              SentAIent&apos;s global rules are read-only demo data. You can create and manage custom rules scoped to your own brand(s).
+            </span>
+            {customBrandKeys.length === 0 && onCreateMyBrand && (
+              <button
+                type="button"
+                onClick={onCreateMyBrand}
+                className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-100 font-bold cursor-pointer"
+              >
+                + Create My Brand to Add Rules
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Active Rules Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {filteredRules.map((rule) => (
+          {filteredRules.map((rule) => {
+            const editable = isRuleEditable(rule);
+            return (
             <div
               key={rule.id}
               className={`rounded-2xl p-4 border transition space-y-2.5 ${
@@ -202,6 +277,11 @@ export default function AutopilotRulesManager({
                     <span className="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] font-mono text-slate-300">
                       {rule.category} • P{rule.priority || 50}
                     </span>
+                    {!editable && (
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300 inline-flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5" /> Demo (Read-Only)
+                      </span>
+                    )}
                     {rule.actions?.escalateApproval && (
                       <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-[10px] font-mono text-amber-200">
                         Triggers Approval
@@ -214,8 +294,9 @@ export default function AutopilotRulesManager({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    disabled={!editable}
                     onClick={() => handleToggleRule(rule.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       rule.enabled
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                         : 'bg-slate-800 text-slate-400 border border-slate-700'
@@ -225,9 +306,10 @@ export default function AutopilotRulesManager({
                   </button>
                   <button
                     type="button"
+                    disabled={!editable}
                     onClick={() => handleDeleteRule(rule.id)}
                     aria-label="Delete rule"
-                    className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-800 cursor-pointer"
+                    className="p-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-slate-800 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -271,7 +353,8 @@ export default function AutopilotRulesManager({
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -465,9 +548,10 @@ export default function AutopilotRulesManager({
             </label>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer hover:brightness-110"
+              disabled={!isAdmin && customBrandKeys.length === 0}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              + Add Rule &amp; Save
+              {!isAdmin && customBrandKeys.length === 0 ? 'Create Your Brand First' : '+ Add Rule & Save'}
             </button>
           </div>
         </form>

@@ -4,11 +4,13 @@ import {
   BarChart3,
   CheckCircle2,
   ExternalLink,
+  Lock,
   RotateCcw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { decideApprovalClient } from '../../services/autopilotPlannerApi';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 export default function AutopilotResultsLab({
   snapshot = null,
@@ -16,7 +18,11 @@ export default function AutopilotResultsLab({
   savedPlans = [],
   approvalQueue = [],
   onRefreshApprovalQueue,
+  isAdmin: isAdminProp,
 }) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
+  const isInternalBrand = access.isInternalBrand;
   const [statusFilter, setStatusFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -111,6 +117,8 @@ export default function AutopilotResultsLab({
   );
 
   const handleDecision = async (item, decision) => {
+    const locked = !isAdmin && isInternalBrand(item.brand_id || item.brand_name);
+    if (locked) return;
     const edited = editingApproval[item.id];
     const note = approvalNotes[item.id] || '';
     const res = await decideApprovalClient({
@@ -211,54 +219,69 @@ export default function AutopilotResultsLab({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {approvalQueue.map((item) => (
+            {approvalQueue.map((item) => {
+              const itemLocked = !isAdmin && isInternalBrand(item.brand_id || item.brand_name);
+              return (
               <div key={item.id} className="rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-extrabold text-white">
                     {item.brand_name || item.brand_id} • {item.platform || 'multi'}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-mono text-[10px]">
-                    {item.status}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {itemLocked && (
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px] inline-flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5" /> Admin Only
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 font-mono text-[10px]">
+                      {item.status}
+                    </span>
+                  </div>
                 </div>
                 <input
                   type="text"
+                  disabled={itemLocked}
                   value={editingApproval[item.id] ?? item.title ?? ''}
                   onChange={(e) => setEditingApproval((p) => ({ ...p, [item.id]: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white disabled:opacity-55 disabled:cursor-not-allowed"
                 />
                 <input
                   type="text"
+                  disabled={itemLocked}
                   value={approvalNotes[item.id] || ''}
                   onChange={(e) => setApprovalNotes((p) => ({ ...p, [item.id]: e.target.value }))}
-                  placeholder="Optional feedback note for AI revision..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+                  placeholder={itemLocked ? 'Admin access required to review SentAIent posts' : 'Optional feedback note for AI revision...'}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 disabled:opacity-55 disabled:cursor-not-allowed"
                 />
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
+                    disabled={itemLocked}
                     onClick={() => handleDecision(item, 'approved')}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" /> Approve
                   </button>
                   <button
                     type="button"
+                    disabled={itemLocked}
                     onClick={() => handleDecision(item, 'revision_requested')}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Revise
                   </button>
                   <button
                     type="button"
+                    disabled={itemLocked}
                     onClick={() => handleDecision(item, 'rejected')}
-                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold flex items-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     <XCircle className="w-3.5 h-3.5" /> Reject
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

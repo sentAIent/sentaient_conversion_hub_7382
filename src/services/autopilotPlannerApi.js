@@ -1,3 +1,6 @@
+import { getAuthHeaders } from '../utils/authToken';
+import { isInternalSentaientBrand } from '../utils/autopilotAccess';
+
 const PLANS_STORAGE_KEY = 'sentaient_autopilot_plans_v1';
 const PREFS_STORAGE_KEY = 'sentaient_autopilot_notify_prefs_v1';
 const RULES_STORAGE_KEY = 'sentaient_autopilot_rules_v1';
@@ -136,7 +139,8 @@ export async function loadPlannerState() {
   }
 
   try {
-    const apiRes = await fetch('/api/autopilot-planner');
+    const authHeaders = await getAuthHeaders();
+    const apiRes = await fetch('/api/autopilot-planner', { headers: authHeaders });
     if (apiRes.ok) apiState = await apiRes.json();
   } catch {
     // Offline/static mode
@@ -248,9 +252,10 @@ export async function saveAutopilotPlan({
   writeJsonStorage(PLANS_STORAGE_KEY, [plan, ...existing.filter((p) => p.id !== plan.id)].slice(0, 15));
 
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'save_plan',
         id: plan.id,
@@ -263,24 +268,33 @@ export async function saveAutopilotPlan({
       }),
     });
     const data = await res.json().catch(() => null);
-    return { ok: true, persistedRemote: Boolean(res.ok && data?.persisted), plan: data?.plan || plan };
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, persistedRemote: false, error: data?.error || 'Admin access required.' };
+    }
+    return { ok: Boolean(res.ok && data?.ok !== false), persistedRemote: Boolean(res.ok && data?.persisted), plan: data?.plan || plan };
   } catch {
     return { ok: true, persistedRemote: false, plan };
   }
 }
 
 export async function saveAutopilotNotificationPrefs(prefs) {
-  writeJsonStorage(PREFS_STORAGE_KEY, prefs);
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'save_prefs',
         ...prefs,
       }),
     });
     const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, data, error: data?.error || 'Admin access required.' };
+    }
+    if (res.ok && data?.ok) {
+      writeJsonStorage(PREFS_STORAGE_KEY, prefs);
+    }
     return { ok: Boolean(res.ok && data?.ok), data, error: data?.error || null };
   } catch (err) {
     return { ok: false, error: err?.message || 'Unable to reach notification API' };
@@ -297,9 +311,10 @@ export async function triggerProactiveCheckin({
   trailingSummary = '',
 }) {
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         action: 'send_checkin_prompt',
         horizon,
@@ -312,6 +327,9 @@ export async function triggerProactiveCheckin({
       }),
     });
     const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, data, error: data?.error || 'Admin access required.' };
+    }
     return { ok: Boolean(res.ok && data?.ok), data };
   } catch (err) {
     return { ok: false, error: err?.message || 'Failed to dispatch proactive check-in' };
@@ -319,39 +337,69 @@ export async function triggerProactiveCheckin({
 }
 
 export async function dismissAutopilotCheckin(checkinId, status = 'dismissed') {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
   const res = await fetch('/api/autopilot-planner', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ action: 'dismiss_checkin', checkinId, status }),
   });
   return res.json().catch(() => null);
 }
 
-export async function saveRulesConfigClient(rules) {
+export async function saveRulesConfigClient(rules, { isAdmin = false } = {}) {
   writeJsonStorage(RULES_STORAGE_KEY, rules);
+  if (!isAdmin) {
+    return { ok: true, persistedRemote: false, localOnly: true };
+  }
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action: 'save_rules', rules }),
     });
     const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, persistedRemote: false, error: data?.error || 'Admin access required.' };
+    }
     return { ok: true, persistedRemote: Boolean(res.ok && data?.persisted), data };
   } catch {
     return { ok: true, persistedRemote: false };
   }
 }
 
-export async function saveBrandProfileClient(profile) {
+export async function saveBrandProfileClient(profile, { isAdmin = false } = {}) {
+  if (!isAdmin && isInternalSentaientBrand(profile)) {
+    return {
+      ok: false,
+      adminRequired: true,
+      persistedRemote: false,
+      error: 'Admin access required to modify SentAIent internal brands.',
+    };
+  }
   const existing = readJsonStorage(BRAND_PROFILES_STORAGE_KEY, {});
-  writeJsonStorage(BRAND_PROFILES_STORAGE_KEY, { ...existing, [profile.id]: profile });
+  const safeProfile = isAdmin
+    ? profile
+    : {
+        ...profile,
+        clientType: 'client',
+        socialAccounts: { ...(profile.socialAccounts || {}), alsoPostToDefault: false },
+      };
+  writeJsonStorage(BRAND_PROFILES_STORAGE_KEY, { ...existing, [safeProfile.id]: safeProfile });
+  if (!isAdmin) {
+    return { ok: true, persistedRemote: false, localOnly: true, profile: safeProfile };
+  }
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'save_brand_profile', profile }),
+      headers,
+      body: JSON.stringify({ action: 'save_brand_profile', profile: safeProfile }),
     });
     const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, persistedRemote: false, error: data?.error || 'Admin access required.' };
+    }
     return { ok: true, persistedRemote: Boolean(res.ok && data?.persisted), data };
   } catch {
     return { ok: true, persistedRemote: false };
@@ -359,21 +407,27 @@ export async function saveBrandProfileClient(profile) {
 }
 
 export async function decideApprovalClient({ id, decision, note = '', editedCopy = null }) {
-  const existing = readJsonStorage(APPROVALS_STORAGE_KEY, {});
-  writeJsonStorage(APPROVALS_STORAGE_KEY, {
-    ...existing,
-    [id]: { status: decision, approver_note: note, ...(editedCopy ? { copy_payload: editedCopy } : {}) },
-  });
   try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
     const res = await fetch('/api/autopilot-planner', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ action: 'decide_approval', id, decision, note, editedCopy }),
     });
     const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, data, error: data?.error || 'Admin access required.' };
+    }
+    if (res.ok && data?.ok) {
+      const existing = readJsonStorage(APPROVALS_STORAGE_KEY, {});
+      writeJsonStorage(APPROVALS_STORAGE_KEY, {
+        ...existing,
+        [id]: { status: decision, approver_note: note, ...(editedCopy ? { copy_payload: editedCopy } : {}) },
+      });
+    }
     return { ok: Boolean(res.ok && data?.ok), data };
   } catch {
-    return { ok: true, persistedRemote: false };
+    return { ok: false, persistedRemote: false };
   }
 }
 

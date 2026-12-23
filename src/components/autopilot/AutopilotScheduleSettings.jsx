@@ -5,6 +5,7 @@ import {
   Clock,
   Layers,
   Loader2,
+  Lock,
   Moon,
   PauseCircle,
   PlayCircle,
@@ -16,6 +17,8 @@ import {
   Sun,
 } from 'lucide-react';
 import AutopilotAdvancedControls from './AutopilotAdvancedControls';
+import { getAuthHeaders } from '../../utils/authToken';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 const LOCAL_STORAGE_KEY = 'autopilot_schedule_config_v1';
 
@@ -206,7 +209,9 @@ function computeSlots(cfg) {
   return { daytime, overnight, all };
 }
 
-export default function AutopilotScheduleSettings() {
+export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCreateMyBrand } = {}) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
   const [config, setConfig] = useState(PRESET_DEFAULT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -236,9 +241,10 @@ export default function AutopilotScheduleSettings() {
         // Fallback to default
       }
       try {
+        const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
         const apiRes = await fetch('/api/autopilot-planner', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ action: 'get_schedule_config' }),
         });
         const data = await apiRes.json().catch(() => null);
@@ -411,6 +417,7 @@ export default function AutopilotScheduleSettings() {
   };
 
   const handleSave = async () => {
+    if (!isAdmin) return;
     setSaving(true);
     setStatus(null);
     const payload = { ...config, updatedAt: new Date().toISOString() };
@@ -420,9 +427,10 @@ export default function AutopilotScheduleSettings() {
       // Non-fatal
     }
     try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-planner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ action: 'save_schedule_config', config: payload }),
       });
       const data = await res.json().catch(() => null);
@@ -495,8 +503,9 @@ export default function AutopilotScheduleSettings() {
             {isPaused ? (
               <button
                 type="button"
+                disabled={!isAdmin}
                 onClick={handleResumeNow}
-                className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30 flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/30 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <PlayCircle className="w-3.5 h-3.5" /> Resume Now
               </button>
@@ -504,15 +513,17 @@ export default function AutopilotScheduleSettings() {
               <>
                 <button
                   type="button"
+                  disabled={!isAdmin}
                   onClick={() => handlePauseFor(2)}
-                  className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-amber-200 hover:border-amber-400/50 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-amber-200 hover:border-amber-400/50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <PauseCircle className="w-3.5 h-3.5" /> Pause 2h
                 </button>
                 <button
                   type="button"
+                  disabled={!isAdmin}
                   onClick={() => handlePauseFor(24)}
-                  className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-amber-200 hover:border-amber-400/50 flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-amber-200 hover:border-amber-400/50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <PauseCircle className="w-3.5 h-3.5" /> Pause 24h
                 </button>
@@ -521,11 +532,12 @@ export default function AutopilotScheduleSettings() {
 
             <button
               type="button"
+              disabled={!isAdmin}
               onClick={() => {
                 setConfig(PRESET_DEFAULT);
                 setStatus({ type: 'ok', text: 'Loaded default: 5:00 AM–11:00 PM (30m) + 2:00 AM Pacific. Click Save Settings.' });
               }}
-              className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-slate-500 flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-slate-300 hover:border-slate-500 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset Preset
             </button>
@@ -533,14 +545,32 @@ export default function AutopilotScheduleSettings() {
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
-              className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 hover:brightness-110 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              disabled={!isAdmin || saving}
+              className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 hover:brightness-110 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              Save Settings
+              {!isAdmin ? <Lock className="w-3.5 h-3.5" /> : saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              {isAdmin ? 'Save Settings' : 'Admin Only — Settings Locked'}
             </button>
           </div>
         </div>
+
+        {!isAdmin && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <Lock className="w-4 h-4 shrink-0" />
+              Viewing SentAIent&apos;s live posting schedule in Read-Only Demo Mode. All schedule, safe-limit, and publish controls are locked to Admin.
+            </span>
+            {onCreateMyBrand && (
+              <button
+                type="button"
+                onClick={onCreateMyBrand}
+                className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-100 font-bold cursor-pointer"
+              >
+                + Create My Brand
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Live 24-Hour Visual Schedule Heatmap Bar (48 half-hour blocks) */}
         <div className="space-y-2 rounded-xl bg-slate-950/90 border border-slate-800 p-3.5">
@@ -634,6 +664,7 @@ export default function AutopilotScheduleSettings() {
       </div>
 
       {/* Daytime Window & Overnight Slots */}
+      <fieldset disabled={!isAdmin} className="contents">
       {(subSection === 'all' || subSection === 'schedule') && (
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
@@ -1012,6 +1043,7 @@ export default function AutopilotScheduleSettings() {
         onImportConfig={handleImportConfig}
         onNotify={setStatus}
         activeSection={subSection}
+        isAdmin={isAdmin}
       />
 
       {/* Hard Platform Safe Ceilings (Anti-Ban Guardrails) */}
@@ -1252,6 +1284,7 @@ export default function AutopilotScheduleSettings() {
         </div>
       </section>
       )}
+      </fieldset>
     </div>
   );
 }

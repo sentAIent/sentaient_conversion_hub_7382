@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "defaults": {
     "requireFullBleedVisual": false,
     "allowedArchetypes": [
@@ -101,7 +101,10 @@
       "heroGallery": [
         "public/elevate_action_hero.jpg",
         "public/elevate_survival_storm.jpg",
-        "public/elevate_cliff_drop.jpg"
+        "public/elevate_cliff_drop.jpg",
+        "public/app-media/elevate/world.jpg",
+        "public/app-media/elevate/demo_01.jpg",
+        "public/app-media/elevate/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -121,7 +124,13 @@
         "DROP IN LIVE",
         "SURVIVE THE DESCENT",
         "PLAY IN BROWSER"
-      ]
+      ],
+      "worldAsset": "public/app-media/elevate/world.jpg",
+      "demoAssets": [
+        "public/app-media/elevate/demo_01.jpg",
+        "public/app-media/elevate/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/elevate/demo.mp4"
     },
     "interstellar": {
       "name": "Interstellar",
@@ -172,7 +181,10 @@
       ],
       "heroGallery": [
         "public/hero_slide_interstellar.jpg",
-        "public/deep_space_bg.png"
+        "public/deep_space_bg.png",
+        "public/app-media/interstellar/world.jpg",
+        "public/app-media/interstellar/demo_01.jpg",
+        "public/app-media/interstellar/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -188,7 +200,13 @@
         "LAUNCH NOW",
         "COMMAND YOUR FLEET",
         "PLAY IN BROWSER"
-      ]
+      ],
+      "worldAsset": "public/app-media/interstellar/world.jpg",
+      "demoAssets": [
+        "public/app-media/interstellar/demo_01.jpg",
+        "public/app-media/interstellar/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/interstellar/demo.mp4"
     },
     "icebreaker": {
       "name": "Icebreaker",
@@ -233,7 +251,10 @@
         "public/hero_slide_icebreaker.jpg",
         "public/icebreaker_feed_mockup.jpg",
         "public/icebreaker_map_mockup.jpg",
-        "public/icebreaker_merchant_mockup.jpg"
+        "public/icebreaker_merchant_mockup.jpg",
+        "public/app-media/icebreaker/world.jpg",
+        "public/app-media/icebreaker/demo_01.jpg",
+        "public/app-media/icebreaker/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -249,7 +270,13 @@
         "MEET IN PERSON",
         "OPEN ICEBREAKER",
         "JOIN THE MOMENT"
-      ]
+      ],
+      "worldAsset": "public/app-media/icebreaker/world.jpg",
+      "demoAssets": [
+        "public/app-media/icebreaker/demo_01.jpg",
+        "public/app-media/icebreaker/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/icebreaker/demo.mp4"
     },
     "mindwave": {
       "name": "MindWave",
@@ -293,7 +320,10 @@
       "heroGallery": [
         "public/mindwave_focus_keyart.jpg",
         "public/mindwave_calm_sanctuary.jpg",
-        "public/mindwave_sleep_waves.jpg"
+        "public/mindwave_sleep_waves.jpg",
+        "public/app-media/mindwave/world.jpg",
+        "public/app-media/mindwave/demo_01.jpg",
+        "public/app-media/mindwave/demo_02.jpg"
       ],
       "slideCopy": {
         "shiftKicker": "THE NOISE PROBLEM",
@@ -317,7 +347,13 @@
         "TUNE IN LIVE",
         "START A SESSION",
         "EXPERIENCE MINDWAVE"
-      ]
+      ],
+      "worldAsset": "public/app-media/mindwave/world.jpg",
+      "demoAssets": [
+        "public/app-media/mindwave/demo_01.jpg",
+        "public/app-media/mindwave/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/mindwave/demo.mp4"
     },
     "maya": {
       "name": "Maya",
@@ -359,7 +395,10 @@
       ],
       "heroGallery": [
         "public/emotional_ai_hero.jpg",
-        "public/mindwave_sleep_waves.jpg"
+        "public/mindwave_sleep_waves.jpg",
+        "public/app-media/maya/world.jpg",
+        "public/app-media/maya/demo_01.jpg",
+        "public/app-media/maya/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -375,7 +414,13 @@
         "TALK TO MAYA",
         "MEET MAYA LIVE",
         "OPEN IN BROWSER"
-      ]
+      ],
+      "worldAsset": "public/app-media/maya/world.jpg",
+      "demoAssets": [
+        "public/app-media/maya/demo_01.jpg",
+        "public/app-media/maya/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/maya/demo.mp4"
     },
     "fantasyquant": {
       "name": "Fantasy Quant",
@@ -415,7 +460,10 @@
       ],
       "heroGallery": [
         "public/fantasyquant_tunnel_lights_keyart.jpg",
-        "public/fantasy_quant_stadium.jpg"
+        "public/fantasy_quant_stadium.jpg",
+        "public/app-media/fantasyquant/world.jpg",
+        "public/app-media/fantasyquant/demo_01.jpg",
+        "public/app-media/fantasyquant/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -431,7 +479,13 @@
         "BUILD YOUR LINEUP",
         "RUN SIMULATIONS",
         "EXPLORE FANTASY QUANT"
-      ]
+      ],
+      "worldAsset": "public/app-media/fantasyquant/world.jpg",
+      "demoAssets": [
+        "public/app-media/fantasyquant/demo_01.jpg",
+        "public/app-media/fantasyquant/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/fantasyquant/demo.mp4"
     },
     "lightspeed": {
       "name": "LightSpeed",
@@ -473,7 +527,10 @@
       ],
       "heroGallery": [
         "public/lightspeed_quantum_amber_keyart.jpg",
-        "public/hologram_f35.jpg"
+        "public/hologram_f35.jpg",
+        "public/app-media/lightspeed/world.jpg",
+        "public/app-media/lightspeed/demo_01.jpg",
+        "public/app-media/lightspeed/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -489,7 +546,13 @@
         "PROTECT YOUR STACK",
         "EXPLORE LIGHTSPEED",
         "SEE HOW IT WORKS"
-      ]
+      ],
+      "worldAsset": "public/app-media/lightspeed/world.jpg",
+      "demoAssets": [
+        "public/app-media/lightspeed/demo_01.jpg",
+        "public/app-media/lightspeed/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/lightspeed/demo.mp4"
     },
     "sphinx": {
       "name": "Sphinx",
@@ -533,7 +596,10 @@
       ],
       "heroGallery": [
         "public/sphinx_storm_radar_keyart.jpg",
-        "public/sphinx_perimeter_night_keyart.jpg"
+        "public/sphinx_perimeter_night_keyart.jpg",
+        "public/app-media/sphinx/world.jpg",
+        "public/app-media/sphinx/demo_01.jpg",
+        "public/app-media/sphinx/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -549,7 +615,13 @@
         "ACTIVATE ALERTS",
         "OPEN RADAR",
         "EXPLORE SPHINX"
-      ]
+      ],
+      "worldAsset": "public/app-media/sphinx/world.jpg",
+      "demoAssets": [
+        "public/app-media/sphinx/demo_01.jpg",
+        "public/app-media/sphinx/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/sphinx/demo.mp4"
     },
     "legaleagle": {
       "name": "Legal Eagle",
@@ -589,7 +661,10 @@
       ],
       "heroGallery": [
         "public/legal_eagle_courtroom_bg.jpg",
-        "public/pyramid_copper_studio_keyart.jpg"
+        "public/pyramid_copper_studio_keyart.jpg",
+        "public/app-media/legaleagle/world.jpg",
+        "public/app-media/legaleagle/demo_01.jpg",
+        "public/app-media/legaleagle/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -605,7 +680,13 @@
         "CHECK A CONTRACT",
         "EXPLORE LEGAL EAGLE",
         "SCAN CLAUSES"
-      ]
+      ],
+      "worldAsset": "public/app-media/legaleagle/world.jpg",
+      "demoAssets": [
+        "public/app-media/legaleagle/demo_01.jpg",
+        "public/app-media/legaleagle/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/legaleagle/demo.mp4"
     },
     "pyramid": {
       "name": "PyRAmid",
@@ -645,7 +726,10 @@
       ],
       "heroGallery": [
         "public/pyramid_venture_glass_keyart.jpg",
-        "public/pyramid_copper_studio_keyart.jpg"
+        "public/pyramid_copper_studio_keyart.jpg",
+        "public/app-media/pyramid/world.jpg",
+        "public/app-media/pyramid/demo_01.jpg",
+        "public/app-media/pyramid/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -661,7 +745,13 @@
         "TEST AN IDEA",
         "EXPLORE PYRAMID",
         "OPEN STUDIO"
-      ]
+      ],
+      "worldAsset": "public/app-media/pyramid/world.jpg",
+      "demoAssets": [
+        "public/app-media/pyramid/demo_01.jpg",
+        "public/app-media/pyramid/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/pyramid/demo.mp4"
     },
     "liquid": {
       "name": "Liquid",
@@ -703,7 +793,10 @@
       ],
       "heroGallery": [
         "public/liquid_treasury_ocean.jpg",
-        "public/mindwave_calm_sanctuary.jpg"
+        "public/mindwave_calm_sanctuary.jpg",
+        "public/app-media/liquid/world.jpg",
+        "public/app-media/liquid/demo_01.jpg",
+        "public/app-media/liquid/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -719,7 +812,13 @@
         "TRACK CASH FLOW",
         "EXPLORE LIQUID",
         "OPEN LEDGER"
-      ]
+      ],
+      "worldAsset": "public/app-media/liquid/world.jpg",
+      "demoAssets": [
+        "public/app-media/liquid/demo_01.jpg",
+        "public/app-media/liquid/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/liquid/demo.mp4"
     },
     "contangoquant": {
       "name": "Contango Quant",
@@ -759,7 +858,10 @@
       ],
       "heroGallery": [
         "public/contango_quantum_core.jpg",
-        "public/lightspeed_quantum_amber_keyart.jpg"
+        "public/lightspeed_quantum_amber_keyart.jpg",
+        "public/app-media/contangoquant/world.jpg",
+        "public/app-media/contangoquant/demo_01.jpg",
+        "public/app-media/contangoquant/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -775,7 +877,13 @@
         "READ THE CURVE",
         "EXPLORE CONTANGO",
         "VIEW SIGNALS"
-      ]
+      ],
+      "worldAsset": "public/app-media/contangoquant/world.jpg",
+      "demoAssets": [
+        "public/app-media/contangoquant/demo_01.jpg",
+        "public/app-media/contangoquant/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/contangoquant/demo.mp4"
     },
     "matrix": {
       "name": "Matrix",
@@ -816,7 +924,10 @@
       ],
       "heroGallery": [
         "public/autopilot_command_center.jpg",
-        "public/autopilot_kinetic_light_keyart.jpg"
+        "public/autopilot_kinetic_light_keyart.jpg",
+        "public/app-media/matrix/world.jpg",
+        "public/app-media/matrix/demo_01.jpg",
+        "public/app-media/matrix/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -832,7 +943,13 @@
         "BUILD WITH MATRIX",
         "EXPLORE WORKFLOWS",
         "OPEN STUDIO"
-      ]
+      ],
+      "worldAsset": "public/app-media/matrix/world.jpg",
+      "demoAssets": [
+        "public/app-media/matrix/demo_01.jpg",
+        "public/app-media/matrix/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/matrix/demo.mp4"
     },
     "autopilot": {
       "name": "AutoPilot",
@@ -873,7 +990,10 @@
       ],
       "heroGallery": [
         "public/autopilot_editorial_studio_keyart.jpg",
-        "public/autopilot_kinetic_light_keyart.jpg"
+        "public/autopilot_kinetic_light_keyart.jpg",
+        "public/app-media/autopilot/world.jpg",
+        "public/app-media/autopilot/demo_01.jpg",
+        "public/app-media/autopilot/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -889,7 +1009,13 @@
         "EXPLORE AUTOPILOT",
         "LAUNCH CAMPAIGNS",
         "OPEN STUDIO"
-      ]
+      ],
+      "worldAsset": "public/app-media/autopilot/world.jpg",
+      "demoAssets": [
+        "public/app-media/autopilot/demo_01.jpg",
+        "public/app-media/autopilot/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/autopilot/demo.mp4"
     },
     "sentaient": {
       "name": "SentAIent",
@@ -930,7 +1056,10 @@
       ],
       "heroGallery": [
         "public/sentaient_cobalt_prism_keyart.jpg",
-        "public/human_centered_apps_hero.jpg"
+        "public/human_centered_apps_hero.jpg",
+        "public/app-media/sentaient/world.jpg",
+        "public/app-media/sentaient/demo_01.jpg",
+        "public/app-media/sentaient/demo_02.jpg"
       ],
       "hudMetrics": [
         {
@@ -946,7 +1075,13 @@
         "EXPLORE SENTAIENT",
         "OPEN ECOSYSTEM",
         "DISCOVER APPS"
-      ]
+      ],
+      "worldAsset": "public/app-media/sentaient/world.jpg",
+      "demoAssets": [
+        "public/app-media/sentaient/demo_01.jpg",
+        "public/app-media/sentaient/demo_02.jpg"
+      ],
+      "demoVideoAsset": "public/app-media/sentaient/demo.mp4"
     }
   }
 }

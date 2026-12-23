@@ -1,6 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Palette, Plus, Save, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ExternalLink, Film, Globe, Lock, Monitor, Palette, Plus, Save, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { saveBrandProfileClient } from '../../services/autopilotPlannerApi';
+import {
+  addClientLibraryItem,
+  deleteClientLibraryItem,
+  loadClientLibraryItems,
+  useAutopilotAccess,
+} from '../../utils/autopilotAccess';
 
 const HERO_GALLERY = [
   'public/sentaient_cobalt_prism_keyart.jpg',
@@ -52,20 +58,176 @@ function toPublicPath(assetPath) {
 export default function AutopilotBrandStudio({
   brandProfiles = {},
   onSaveBrandProfile,
+  isAdmin: isAdminProp,
+  createClientSignal = 0,
 }) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
+  const isInternalBrand = access.isInternalBrand;
   const brandKeys = Object.keys(brandProfiles);
+  const customBrandKeys = useMemo(
+    () => brandKeys.filter((k) => !isInternalBrand(brandProfiles[k] || k)),
+    [brandKeys, brandProfiles, isInternalBrand]
+  );
+  const sentaieBrandKeys = useMemo(
+    () => brandKeys.filter((k) => isInternalBrand(brandProfiles[k] || k)),
+    [brandKeys, brandProfiles, isInternalBrand]
+  );
   const [selectedId, setSelectedId] = useState(brandKeys[0] || 'sentaient');
   const [draft, setDraft] = useState(() => brandProfiles[brandKeys[0] || 'sentaient'] || null);
   const [previewIdx, setPreviewIdx] = useState(0);
   const [newOfferLabel, setNewOfferLabel] = useState('');
   const [newOfferType, setNewOfferType] = useState('paid');
+  const [newAssetUrl, setNewAssetUrl] = useState('');
+  const [libItems, setLibItems] = useState(() => loadClientLibraryItems(brandKeys[0] || ''));
+  const [newLibTitle, setNewLibTitle] = useState('');
+  const [newLibCaption, setNewLibCaption] = useState('');
+  const [newLibPlatform, setNewLibPlatform] = useState('instagram');
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
+  const [mediaRegistry, setMediaRegistry] = useState(null);
+  const [lastSignal, setLastSignal] = useState(0);
+
+  const isLockedBrand = !isAdmin && isInternalBrand(draft || selectedId);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/data/app-media-registry.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.brands) setMediaRegistry(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const registryBrandKey = useMemo(() => {
+    const raw = String(selectedId || draft?.id || 'sentaient').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (raw === 'contango') return 'contangoquant';
+    if (raw === 'fantasy') return 'fantasyquant';
+    if (raw === 'legal') return 'legaleagle';
+    return raw;
+  }, [selectedId, draft?.id]);
+
+  const connectedEntry = useMemo(
+    () => mediaRegistry?.brands?.[registryBrandKey] || null,
+    [mediaRegistry, registryBrandKey]
+  );
+
+  const connectedVideoUrl = useMemo(() => {
+    const vid = (connectedEntry?.assets || []).find((a) => a.type === 'app_demo_video');
+    return vid ? toPublicPath(vid.path) : null;
+  }, [connectedEntry]);
 
   const handleSelectBrand = (id) => {
     setSelectedId(id);
     setDraft(structuredClone(brandProfiles[id]));
+    setLibItems(loadClientLibraryItems(id));
     setStatusMsg(null);
+  };
+
+  useEffect(() => {
+    if (createClientSignal > 0 && createClientSignal !== lastSignal) {
+      setLastSignal(createClientSignal);
+      handleCreateNewClientBrand();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createClientSignal, lastSignal]);
+
+  const handleUploadImageFile = (file, target = 'gallery') => {
+    if (!file || isLockedBrand) return;
+    if (file.size > 2.5 * 1024 * 1024) {
+      setStatusMsg('Image is larger than 2.5MB — please choose a smaller image or paste an HTTPS URL.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl) return;
+      if (target === 'logo') {
+        setDraft((prev) => ({
+          ...prev,
+          assets: { ...(prev?.assets || {}), logoAsset: dataUrl },
+        }));
+        setStatusMsg(`Uploaded custom logo "${file.name}" — click Save Brand Profile to keep it.`);
+      } else {
+        setDraft((prev) => {
+          const prevGal = Array.isArray(prev?.assets?.approvedGallery) ? prev.assets.approvedGallery : [];
+          return {
+            ...prev,
+            assets: {
+              ...(prev?.assets || {}),
+              heroAsset: dataUrl,
+              approvedGallery: [dataUrl, ...prevGal.filter((x) => x !== dataUrl)].slice(0, 20),
+            },
+          };
+        });
+        setPreviewIdx(0);
+        setStatusMsg(`Added "${file.name}" to your brand asset gallery — click Save Brand Profile.`);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddAssetUrl = () => {
+    const clean = newAssetUrl.trim();
+    if (!clean || isLockedBrand) return;
+    if (!/^https?:\/\//i.test(clean) && !clean.startsWith('data:image/')) {
+      setStatusMsg('Enter a valid https:// image URL.');
+      return;
+    }
+    setDraft((prev) => {
+      const prevGal = Array.isArray(prev?.assets?.approvedGallery) ? prev.assets.approvedGallery : [];
+      return {
+        ...prev,
+        assets: {
+          ...(prev?.assets || {}),
+          heroAsset: clean,
+          approvedGallery: [clean, ...prevGal.filter((x) => x !== clean)].slice(0, 20),
+        },
+      };
+    });
+    setNewAssetUrl('');
+    setPreviewIdx(0);
+    setStatusMsg('Added background URL to your brand asset gallery.');
+  };
+
+  const handleRemoveGalleryAsset = (assetPath) => {
+    if (isLockedBrand) return;
+    setDraft((prev) => {
+      const nextGal = (prev?.assets?.approvedGallery || []).filter((x) => x !== assetPath);
+      return {
+        ...prev,
+        assets: {
+          ...(prev?.assets || {}),
+          approvedGallery: nextGal,
+          heroAsset: prev?.assets?.heroAsset === assetPath ? (nextGal[0] || '') : prev?.assets?.heroAsset,
+        },
+      };
+    });
+  };
+
+  const handleAddClientLibraryPost = () => {
+    if (isLockedBrand || !draft || !newLibTitle.trim()) return;
+    const res = addClientLibraryItem({
+      brandId: draft.id,
+      brandName: draft.name,
+      title: newLibTitle.trim(),
+      caption: newLibCaption.trim(),
+      platform: newLibPlatform,
+      assetType: 'post',
+      assetUrl: draft.assets?.heroAsset || '',
+    });
+    if (res.ok) {
+      setLibItems(loadClientLibraryItems(draft.id));
+      setNewLibTitle('');
+      setNewLibCaption('');
+      setStatusMsg(`Added "${res.item.title}" to ${draft.name}'s content library.`);
+    } else {
+      setStatusMsg(res.error);
+    }
   };
 
   const handleCreateNewClientBrand = () => {
@@ -113,12 +275,14 @@ export default function AutopilotBrandStudio({
     };
     setSelectedId(slug);
     setDraft(fresh);
+    setLibItems(loadClientLibraryItems(slug));
     onSaveBrandProfile(fresh);
-    setStatusMsg('Created new client brand profile draft — customize theme, offers & approver below and click Save.');
+    saveBrandProfileClient(fresh, { isAdmin });
+    setStatusMsg('Created your new custom client brand — upload your logo & assets, add library posts, and click Save Brand Profile.');
   };
 
   const handleAddOffer = () => {
-    if (!newOfferLabel.trim() || !draft) return;
+    if (isLockedBrand || !newOfferLabel.trim() || !draft) return;
     const offer = {
       id: `offer_${Date.now().toString(36)}`,
       label: newOfferLabel.trim(),
@@ -134,15 +298,23 @@ export default function AutopilotBrandStudio({
 
   const handleSave = async () => {
     if (!draft) return;
+    if (isLockedBrand) {
+      setStatusMsg('Admin access required to edit SentAIent internal brands. Create your own brand to save changes.');
+      return;
+    }
     setSaving(true);
     setStatusMsg(null);
-    onSaveBrandProfile(draft);
-    const res = await saveBrandProfileClient(draft);
+    const res = await saveBrandProfileClient(draft, { isAdmin });
     setSaving(false);
+    if (!res.ok) {
+      setStatusMsg(res.error || 'Could not save brand profile.');
+      return;
+    }
+    onSaveBrandProfile(res.profile || draft);
     setStatusMsg(
       res.persistedRemote
         ? `Saved "${draft.name}" to Supabase & browser.`
-        : `Saved "${draft.name}" locally.`
+        : `Saved "${draft.name}" to your personal brand workspace.`
     );
   };
 
@@ -150,16 +322,28 @@ export default function AutopilotBrandStudio({
   const previewBg = draft?.theme?.bgHex || '#05070E';
   const previewBadge = draft?.theme?.badgeText || draft?.category || 'BRAND SPOTLIGHT';
   const activeGallery = useMemo(() => {
+    const regImgs = (connectedEntry?.assets || [])
+      .filter((a) => a.type === 'world_3d' || a.type === 'app_demo_ui' || a.type === 'editorial_keyart')
+      .map((a) => a.path);
     const g = Array.isArray(draft?.assets?.approvedGallery) && draft.assets.approvedGallery.length > 0
       ? draft.assets.approvedGallery
       : [draft?.assets?.heroAsset].filter(Boolean);
-    return g.length > 0 ? g : HERO_GALLERY.slice(0, 3);
-  }, [draft?.assets?.approvedGallery, draft?.assets?.heroAsset]);
+    const merged = Array.from(new Set([...regImgs, ...g].filter(Boolean)));
+    return merged.length > 0 ? merged : HERO_GALLERY.slice(0, 3);
+  }, [connectedEntry, draft?.assets?.approvedGallery, draft?.assets?.heroAsset]);
   const previewHero = useMemo(
     () => toPublicPath(activeGallery[previewIdx % activeGallery.length] || draft?.assets?.heroAsset),
     [activeGallery, previewIdx, draft?.assets?.heroAsset]
   );
-  const previewLogo = useMemo(() => toPublicPath(draft?.assets?.logoAsset), [draft?.assets?.logoAsset]);
+  const previewLogo = useMemo(() => {
+    const raw = draft?.assets?.logoAsset || '';
+    return /^(https?:|data:image\/)/i.test(raw) ? raw : toPublicPath(raw);
+  }, [draft?.assets?.logoAsset]);
+  const resolvedPreviewHero = useMemo(() => {
+    const raw = activeGallery[previewIdx % activeGallery.length] || draft?.assets?.heroAsset || '';
+    return /^(https?:|data:image\/)/i.test(raw) ? raw : toPublicPath(raw);
+  }, [activeGallery, previewIdx, draft?.assets?.heroAsset]);
+  void previewHero;
 
   if (!draft) return null;
 
@@ -179,47 +363,99 @@ export default function AutopilotBrandStudio({
 
           <button
             type="button"
+            data-testid="brand-studio-create-client-btn"
             onClick={handleCreateNewClientBrand}
-            className="px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/45 text-xs font-bold text-indigo-200 flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:brightness-110 text-xs font-extrabold text-slate-950 flex items-center gap-1.5 cursor-pointer shadow"
           >
-            <Plus className="w-4 h-4" /> New Client Brand Profile
+            <Plus className="w-4 h-4" /> Create My Own Brand
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {brandKeys.map((k) => {
-            const b = brandProfiles[k];
-            const active = selectedId === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                onClick={() => handleSelectBrand(k)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
-                  active
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
-                }`}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: b?.theme?.accentHex || '#38BDF8' }}
-                />
-                <span>{b?.name || k}</span>
-                {b?.clientType === 'client' && (
-                  <span className="text-[9px] font-mono uppercase px-1.5 rounded bg-amber-500/20 text-amber-200">
-                    Client
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        {customBrandKeys.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-mono uppercase text-emerald-300">My Custom Brands (Unlocked)</div>
+            <div className="flex flex-wrap gap-2">
+              {customBrandKeys.map((k) => {
+                const b = brandProfiles[k];
+                const active = selectedId === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => handleSelectBrand(k)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
+                      active
+                        ? 'bg-emerald-500/20 border-emerald-400 text-white'
+                        : 'bg-slate-950 border-emerald-500/35 text-emerald-100 hover:border-emerald-400'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: b?.theme?.accentHex || '#38BDF8' }}
+                    />
+                    <span>{b?.name || k}</span>
+                    <span className="text-[9px] font-mono uppercase px-1.5 rounded bg-emerald-500/20 text-emerald-200">
+                      Mine
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <div className="text-[10px] font-mono uppercase text-slate-400">
+            SentAIent Ecosystem {isAdmin ? '(Admin Control)' : '(Demo — Read-Only)'}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {sentaieBrandKeys.map((k) => {
+              const b = brandProfiles[k];
+              const active = selectedId === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => handleSelectBrand(k)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
+                    active
+                      ? 'bg-cyan-500/20 border-cyan-400 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                  }`}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: b?.theme?.accentHex || '#38BDF8' }}
+                  />
+                  <span>{b?.name || k}</span>
+                  {!isAdmin && <Lock className="w-3 h-3 text-slate-400" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* Editor + Live Visual 4:5 Card Preview */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div className="xl:col-span-7 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-5">
+          {isLockedBrand && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-400/40 px-3.5 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <Lock className="w-4 h-4 shrink-0" />
+                SentAIent Demo Brand (Read-Only) — Only Admin can edit SentAIent assets &amp; posting settings.
+              </span>
+              <button
+                type="button"
+                onClick={handleCreateNewClientBrand}
+                className="px-2.5 py-1 rounded-lg bg-amber-400/25 border border-amber-300/50 text-amber-100 font-bold cursor-pointer"
+              >
+                + Create Your Own Brand
+              </button>
+            </div>
+          )}
+
+          <fieldset disabled={isLockedBrand} className="space-y-5">
           {/* Core Identity */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <label className="sm:col-span-2 space-y-1">
@@ -235,11 +471,12 @@ export default function AutopilotBrandStudio({
             <label className="space-y-1">
               <span className="text-slate-300 font-semibold block">Workspace Type</span>
               <select
+                disabled={!isAdmin || isLockedBrand}
                 value={draft.clientType || 'internal'}
                 onChange={(e) => setDraft({ ...draft, clientType: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white disabled:opacity-60"
               >
-                <option value="internal">Internal (SentAIent)</option>
+                {isAdmin && <option value="internal">Internal (SentAIent)</option>}
                 <option value="client">External Client</option>
               </select>
             </label>
@@ -348,6 +585,102 @@ export default function AutopilotBrandStudio({
               </select>
             </label>
           </div>
+
+          {/* Connected App Media Strip: 3D World + In-App Demos + Demo Video */}
+          {connectedEntry && (
+            <div className="rounded-xl bg-slate-950/90 border border-cyan-500/30 p-3.5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-cyan-300 uppercase font-bold flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5" /> Connected App Media • {connectedEntry.name}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                  <span className={`px-2 py-0.5 rounded-full border ${connectedEntry.hasWorld3d ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-400'}`}>
+                    3D World {connectedEntry.hasWorld3d ? '✓' : '—'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full border ${connectedEntry.hasDemoImages ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-400'}`}>
+                    In-App Demos {connectedEntry.hasDemoImages ? '✓' : '—'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full border ${connectedEntry.hasDemoVideo ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-400'}`}>
+                    Demo Video {connectedEntry.hasDemoVideo ? '✓' : '—'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                {connectedEntry.worldUrl && (
+                  <a
+                    href={connectedEntry.worldUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 font-semibold"
+                  >
+                    <Globe className="w-3 h-3" /> Open 3D World <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                {connectedEntry.appUrl && (
+                  <a
+                    href={connectedEntry.appUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-semibold"
+                  >
+                    <Monitor className="w-3 h-3" /> Open Live App <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(connectedEntry.assets || [])
+                  .filter((a) => a.type === 'world_3d' || a.type === 'app_demo_ui' || a.type === 'editorial_keyart')
+                  .slice(0, 8)
+                  .map((asset) => {
+                    const pubUrl = toPublicPath(asset.path);
+                    const badge =
+                      asset.type === 'world_3d'
+                        ? '3D World'
+                        : asset.type === 'app_demo_ui'
+                        ? 'In-App Demo'
+                        : 'Key Art';
+                    const isSelected = draft.assets?.heroAsset === asset.path;
+                    return (
+                      <button
+                        key={asset.path}
+                        type="button"
+                        onClick={() => {
+                          const idx = activeGallery.indexOf(asset.path);
+                          if (idx >= 0) setPreviewIdx(idx);
+                          setDraft({ ...draft, assets: { ...(draft.assets || {}), heroAsset: asset.path } });
+                        }}
+                        className={`group relative aspect-[4/5] rounded-lg overflow-hidden border text-left cursor-pointer ${
+                          isSelected ? 'border-cyan-400 ring-1 ring-cyan-400' : 'border-slate-700 hover:border-slate-500'
+                        }`}
+                      >
+                        <img src={pubUrl} alt={asset.label || badge} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-1.5">
+                          <span className="text-[9px] font-mono font-bold uppercase text-cyan-200">{badge}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {connectedVideoUrl && (
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-2 space-y-1.5">
+                  <div className="text-[10px] font-mono uppercase text-emerald-300 flex items-center gap-1.5">
+                    <Film className="w-3 h-3" /> In-App Demo Video Clip (Auto-spliced into Reels Beat 2)
+                  </div>
+                  <video
+                    src={connectedVideoUrl}
+                    controls
+                    muted
+                    loop
+                    playsInline
+                    className="w-full max-h-56 rounded-lg bg-black object-contain"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
           <label className="flex items-start gap-2.5 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs cursor-pointer">
             <input
@@ -524,6 +857,137 @@ export default function AutopilotBrandStudio({
             </label>
           </div>
 
+          {/* Custom Brand Asset Uploads & Personal Content Library */}
+          {!isLockedBrand && (
+            <div className="rounded-xl bg-slate-950/90 border border-emerald-500/35 p-3.5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-emerald-300 uppercase font-bold">
+                  My Brand Assets &amp; Personal Content Library ({libItems.length})
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <label className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-200 flex items-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" /> Upload Logo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleUploadImageFile(e.target.files?.[0], 'logo')}
+                    />
+                  </label>
+                  <label className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-[11px] font-bold text-emerald-200 flex items-center gap-1 cursor-pointer">
+                    <Upload className="w-3 h-3" /> Upload Background
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleUploadImageFile(e.target.files?.[0], 'gallery')}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="url"
+                  value={newAssetUrl}
+                  onChange={(e) => setNewAssetUrl(e.target.value)}
+                  placeholder="Or paste an https:// image URL to add to your gallery..."
+                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddAssetUrl}
+                  className="px-3 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold cursor-pointer"
+                >
+                  + Add Asset URL
+                </button>
+              </div>
+
+              {(draft.assets?.approvedGallery || []).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {(draft.assets?.approvedGallery || []).slice(0, 8).map((assetPath) => {
+                    const src = /^(https?:|data:image\/)/i.test(assetPath) ? assetPath : toPublicPath(assetPath);
+                    return (
+                      <div key={assetPath} className="relative w-14 h-16 rounded-lg overflow-hidden border border-slate-700 group">
+                        <img src={src} alt="Brand asset" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveGalleryAsset(assetPath)}
+                          aria-label="Remove asset"
+                          className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/75 text-rose-300 opacity-80 group-hover:opacity-100 cursor-pointer"
+                        >
+                          <Trash2 className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={newLibTitle}
+                    onChange={(e) => setNewLibTitle(e.target.value)}
+                    placeholder="New library post title..."
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                  />
+                  <select
+                    value={newLibPlatform}
+                    onChange={(e) => setNewLibPlatform(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                  >
+                    <option value="instagram">Instagram</option>
+                    <option value="facebook">Facebook</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="x">X / Twitter</option>
+                  </select>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={newLibCaption}
+                    onChange={(e) => setNewLibCaption(e.target.value)}
+                    placeholder="Hook / caption / talking points for this library entry..."
+                    className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white"
+                  />
+                  <button
+                    type="button"
+                    data-testid="brand-studio-add-library-btn"
+                    onClick={handleAddClientLibraryPost}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold cursor-pointer"
+                  >
+                    + Add to My Library
+                  </button>
+                </div>
+                {libItems.length > 0 && (
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {libItems.map((it) => (
+                      <div key={it.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-900 border border-slate-800 px-3 py-1.5">
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate">{it.title}</div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {it.platform.toUpperCase()} {it.caption ? `• ${it.caption}` : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setLibItems(deleteClientLibraryItem(it.id).filter((x) => x.brandId === draft.id))}
+                          className="p-1 rounded text-slate-400 hover:text-rose-300 cursor-pointer shrink-0"
+                          title="Delete library item"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Social Account Routing (Multi-Account Direct API) */}
           <div className="rounded-xl bg-slate-950/75 border border-cyan-500/25 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -531,9 +995,15 @@ export default function AutopilotBrandStudio({
                 Social Account Routing (Multi-Account Direct API • $0/mo)
               </div>
               <span className="text-[10px] font-mono text-slate-400">
-                Leave blank to use SentAIent default accounts
+                {isAdmin ? 'Leave blank to use SentAIent default accounts' : 'Scoped strictly to your brand'}
               </span>
             </div>
+            {isLockedBrand ? (
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" /> Admin Only — Protected SentAIent account IDs.
+              </p>
+            ) : (
+            <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label className="space-y-1">
                 <span className="text-slate-300 font-semibold block">Facebook Page ID(s)</span>
@@ -608,6 +1078,7 @@ export default function AutopilotBrandStudio({
                 />
               </label>
             </div>
+            {isAdmin && (
             <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
               <input
                 type="checkbox"
@@ -625,7 +1096,11 @@ export default function AutopilotBrandStudio({
               />
               <span>Also cross-post to SentAIent default FB/IG/Telegram accounts (<code className="text-cyan-300">alsoPostToDefault</code>)</span>
             </label>
+            )}
+            </>
+            )}
           </div>
+          </fieldset>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             {statusMsg ? (
@@ -634,16 +1109,18 @@ export default function AutopilotBrandStudio({
               </span>
             ) : (
               <span className="text-xs text-slate-400 flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-cyan-300" /> Live theme, logo &amp; fact changes apply to new renders immediately.
+                <ShieldAlert className="w-4 h-4 text-cyan-300" /> {isLockedBrand ? 'Create your own brand to save custom assets and library items.' : 'Live theme, logo & fact changes apply to new renders immediately.'}
               </span>
             )}
             <button
               type="button"
+              data-testid="brand-studio-save-btn"
               onClick={handleSave}
-              disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer hover:brightness-110"
+              disabled={isLockedBrand || saving}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save Brand Profile'}
+              {isLockedBrand ? <Lock className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              {saving ? 'Saving...' : isLockedBrand ? 'Admin Only — SentAIent Brand' : 'Save Brand Profile'}
             </button>
           </div>
         </div>
@@ -667,7 +1144,7 @@ export default function AutopilotBrandStudio({
             style={{ backgroundColor: previewBg }}
           >
             <img
-              src={previewHero}
+              src={resolvedPreviewHero}
               alt={draft.name}
               className="absolute inset-0 w-full h-full object-cover opacity-85"
             />

@@ -12,11 +12,14 @@ import {
   FolderSearch,
   Layers,
   Loader2,
+  Lock,
   MessageSquare,
   Palette,
   Play,
+  Plus,
   Rocket,
   Search,
+  ShieldCheck,
   Shuffle,
   Sliders,
   Sparkles,
@@ -104,9 +107,21 @@ import {
   loadAllMayaConversationsForAutopilot,
 } from '../services/autopilotBridge';
 import { usePassport } from '../context/PassportContext';
+import {
+  addClientLibraryItem,
+  loadClientBrandProfiles,
+  saveClientBrandProfileLocal,
+  useAutopilotAccess,
+} from '../utils/autopilotAccess';
 
 export default function AutopilotAvatarStudioPage() {
   const { passport } = usePassport();
+  const { isAdmin, isInternalBrand } = useAutopilotAccess();
+  const [clientBrands, setClientBrands] = useState(() => loadClientBrandProfiles());
+  const [showNewBrandForm, setShowNewBrandForm] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [newBrandUrl, setNewBrandUrl] = useState('');
+  const [newBrandColor, setNewBrandColor] = useState('#22d3ee');
   const stageRef = useRef(null);
   const recorderRef = useRef(null);
   const projectRef = useRef(null);
@@ -180,6 +195,38 @@ export default function AutopilotAvatarStudioPage() {
     });
   });
   projectRef.current = project;
+  const isSentAIentLocked = !isAdmin && isInternalBrand(project.brandName || 'sentAIent');
+  const clientBrandList = useMemo(() => Object.values(clientBrands || {}), [clientBrands]);
+
+  const handleQuickCreateClientBrand = (e) => {
+    e.preventDefault();
+    const cleanName = newBrandName.trim();
+    if (!cleanName) return;
+    const res = saveClientBrandProfileLocal({
+      id: cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''),
+      name: cleanName,
+      webUrl: newBrandUrl.trim() || 'https://example.com',
+      category: 'Client Brand',
+      theme: { accentHex: newBrandColor, bgHex: '#070D1B', badgeText: cleanName.toUpperCase() },
+      assets: { approvedGallery: [] },
+      verifiedOffers: [],
+      approvedFacts: [],
+      approvedCtas: ['LEARN MORE'],
+      forbiddenClaims: [],
+      voiceGuidelines: `Official voice for ${cleanName}.`,
+      hashtags: [],
+    });
+    if (!res.ok) {
+      setStatusMessage(res.error);
+      return;
+    }
+    setClientBrands(loadClientBrandProfiles());
+    updateProject({ ...projectRef.current, brandName: res.profile.name });
+    setNewBrandName('');
+    setNewBrandUrl('');
+    setShowNewBrandForm(false);
+    setStatusMessage(`Created "${res.profile.name}" — Studio saving, library & queuing are now unlocked for your brand!`);
+  };
 
   const updateProject = (next) => {
     projectRef.current = next;
@@ -198,6 +245,7 @@ export default function AutopilotAvatarStudioPage() {
     const syncQueue = () => {
       setCampaignQueue(loadAutopilotCampaignQueue());
       setMayaConvos(loadAllMayaConversationsForAutopilot());
+      setClientBrands(loadClientBrandProfiles());
     };
     let bc = null;
     try {
@@ -451,11 +499,26 @@ export default function AutopilotAvatarStudioPage() {
   };
 
   const handleQueueInAutopilot = (status = 'scheduled') => {
+    if (!isAdmin && isInternalBrand(projectRef.current.brandName || 'sentAIent')) {
+      setStatusMessage('SentAIent queuing is Admin-only. Create or select your own brand above to queue and save to your library.');
+      return;
+    }
     const synced = enrichClipWithCatalogMeta(
       syncSubtitlesFromScript(projectRef.current, projectRef.current.script || '')
     );
     updateProject(synced);
-    saveEnrichedClipToInbox(synced);
+    if (!isAdmin) {
+      addClientLibraryItem({
+        brandId: synced.brandName,
+        brandName: synced.brandName,
+        title: synced.title,
+        caption: synced.script,
+        platform: channelId,
+        assetType: 'avatar_clip',
+      });
+    } else {
+      saveEnrichedClipToInbox(synced);
+    }
     const nextQueue = enqueueAutopilotAvatarCampaign({
       status,
       title: synced.title,
@@ -557,6 +620,107 @@ export default function AutopilotAvatarStudioPage() {
         </div>
 
         <AutopilotCheckinBanner />
+
+        {/* Studio Workspace & Brand Lock Bar */}
+        <div
+          data-testid="studio-brand-workspace-bar"
+          className={`rounded-2xl border p-3.5 space-y-3 ${
+            isAdmin
+              ? 'bg-emerald-500/10 border-emerald-400/35'
+              : isSentAIentLocked
+              ? 'bg-amber-950/45 border-amber-400/45'
+              : 'bg-cyan-950/45 border-cyan-400/45'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {isAdmin ? (
+                <span className="inline-flex items-center gap-1.5 font-mono font-bold text-emerald-200">
+                  <ShieldCheck className="w-4 h-4" /> Admin Mode • Full SentAIent + Client Studio Control
+                </span>
+              ) : isSentAIentLocked ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-amber-200">
+                  <Lock className="w-4 h-4 shrink-0" /> SentAIent Demo Mode (Read-Only Controls) — Switch to or create your own brand to queue, save &amp; export.
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Editing Your Brand Workspace: <strong className="text-white">{project.brandName}</strong>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => updateProject({ ...projectRef.current, brandName: 'sentAIent' })}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      isSentAIentLocked ? 'bg-amber-500/20 border-amber-400 text-amber-100' : 'bg-slate-950 border-slate-700 text-slate-300'
+                    }`}
+                  >
+                    SentAIent Demo
+                  </button>
+                  {clientBrandList.map((cb) => {
+                    const active = String(project.brandName || '').toLowerCase() === String(cb.name || '').toLowerCase();
+                    return (
+                      <button
+                        key={cb.id}
+                        type="button"
+                        onClick={() => updateProject({ ...projectRef.current, brandName: cb.name })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                          active ? 'bg-emerald-500/25 border-emerald-400 text-white' : 'bg-slate-950 border-slate-700 text-cyan-200'
+                        }`}
+                      >
+                        {cb.name}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    data-testid="studio-create-my-brand-btn"
+                    onClick={() => setShowNewBrandForm((v) => !v)}
+                    className="px-3 py-1 rounded-lg bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Create My Brand
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {!isAdmin && showNewBrandForm && (
+            <form onSubmit={handleQuickCreateClientBrand} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-white/10">
+              <input
+                type="text"
+                required
+                data-testid="studio-new-brand-name-input"
+                value={newBrandName}
+                onChange={(e) => setNewBrandName(e.target.value)}
+                placeholder="Your Brand Name (e.g. Acme Studio)"
+                className="sm:col-span-4 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <input
+                type="url"
+                value={newBrandUrl}
+                onChange={(e) => setNewBrandUrl(e.target.value)}
+                placeholder="https://yourbrand.com (optional)"
+                className="sm:col-span-4 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <div className="sm:col-span-2 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700">
+                <input type="color" value={newBrandColor} onChange={(e) => setNewBrandColor(e.target.value)} className="w-6 h-6 bg-transparent cursor-pointer" />
+                <span className="text-[10px] font-mono text-slate-300">{newBrandColor}</span>
+              </div>
+              <button
+                type="submit"
+                data-testid="studio-new-brand-submit-btn"
+                className="sm:col-span-2 px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+              >
+                Save &amp; Unlock
+              </button>
+            </form>
+          )}
+        </div>
 
         {/* AI Talent Role Strip */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-3 space-y-2">
@@ -1117,7 +1281,9 @@ export default function AutopilotAvatarStudioPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={isSentAIentLocked}
                         onClick={() => {
+                          if (isSentAIentLocked) return;
                           const list = activeSeries.length > 1 ? activeSeries : [bp];
                           list.forEach((entry) =>
                             saveBlueprintToClipVaultAndAutopilot(entry, {
@@ -1130,8 +1296,9 @@ export default function AutopilotAvatarStudioPage() {
                           setVaultRevision((r) => r + 1);
                           setStatusMessage(`Saved ${list.length > 1 ? `${list.length}-part series` : `"${bp.title}"`} to Clip Vault & Queue!`);
                         }}
-                        className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono font-bold cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1"
                       >
+                        {isSentAIentLocked && <Lock className="w-3 h-3" />}
                         Save to Vault &amp; Queue
                       </button>
                     </div>
@@ -1415,10 +1582,14 @@ export default function AutopilotAvatarStudioPage() {
                 </button>
                 <button
                   type="button"
+                  data-testid="studio-queue-autopilot-btn"
+                  disabled={isSentAIentLocked}
+                  title={isSentAIentLocked ? 'SentAIent queuing is Admin-only. Switch to or create your own brand above.' : 'Queue in Autopilot'}
                   onClick={() => handleQueueInAutopilot('scheduled')}
-                  className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-lg"
+                  className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-lg disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <Rocket className="w-4 h-4" /> Queue in Autopilot
+                  {isSentAIentLocked ? <Lock className="w-4 h-4" /> : <Rocket className="w-4 h-4" />}
+                  {isSentAIentLocked ? 'Queue Locked (Demo)' : isAdmin ? 'Queue in Autopilot' : `Queue for ${project.brandName}`}
                 </button>
               </div>
             </div>
@@ -1463,7 +1634,10 @@ export default function AutopilotAvatarStudioPage() {
                     <button
                       key={plat.id}
                       type="button"
+                      disabled={isSentAIentLocked}
+                      title={isSentAIentLocked ? 'Admin-only for SentAIent brands. Create your own brand to export.' : `Export to ${plat.name}`}
                       onClick={async () => {
+                        if (isSentAIentLocked) return;
                         setStatusMessage(`Preparing & dispatching to ${plat.name}...`);
                         let blobToSend = rawVideoBlob;
                         if (!blobToSend) {
@@ -1484,7 +1658,7 @@ export default function AutopilotAvatarStudioPage() {
                         });
                         setStatusMessage(`Exported & dispatched to ${plat.name}!`);
                       }}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
+                        className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         plat.id === 'icebreaker'
                           ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100'
                           : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-cyan-400/50'
@@ -1552,8 +1726,10 @@ export default function AutopilotAvatarStudioPage() {
                 <button
                   type="button"
                   data-testid="autopilot-launch-drip-btn"
-                  disabled={isLaunchingDrip}
+                  disabled={isSentAIentLocked || isLaunchingDrip}
+                  title={isSentAIentLocked ? 'Admin-only for SentAIent brands. Create your own brand above to dispatch.' : 'Dispatch drip campaign'}
                   onClick={async () => {
+                    if (isSentAIentLocked) return;
                     setIsLaunchingDrip(true);
                     try {
                       const res = await dispatchToAutopilotEngine({
@@ -1572,10 +1748,14 @@ export default function AutopilotAvatarStudioPage() {
                       setIsLaunchingDrip(false);
                     }
                   }}
-                  className="py-2 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className="py-2 px-4 rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 hover:brightness-110 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  {isLaunchingDrip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
-                  {isLaunchingDrip ? 'Launching Drip…' : `⚡ Dispatch ${includeAbPack ? '3-Variant A/B ' : ''}Drip Campaign`}
+                  {isSentAIentLocked ? <Lock className="w-3.5 h-3.5" /> : isLaunchingDrip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
+                  {isSentAIentLocked
+                    ? 'Admin Only — Drip Locked'
+                    : isLaunchingDrip
+                    ? 'Launching Drip…'
+                    : `⚡ Dispatch ${includeAbPack ? '3-Variant A/B ' : ''}Drip Campaign`}
                 </button>
               </div>
 
@@ -1605,7 +1785,9 @@ export default function AutopilotAvatarStudioPage() {
                 </p>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {campaignQueue.map((item) => (
+                  {campaignQueue.map((item) => {
+                    const rowLocked = !isAdmin && isInternalBrand(item.brand || item.title);
+                    return (
                     <div
                       key={item.id}
                       className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs"
@@ -1631,9 +1813,10 @@ export default function AutopilotAvatarStudioPage() {
                       <div className="flex items-center gap-1.5">
                         <select
                           aria-label={`Status for ${item.title}`}
+                          disabled={rowLocked}
                           value={item.status}
                           onChange={(e) => setCampaignQueue(updateAutopilotCampaignStatus(item.id, e.target.value))}
-                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-cyan-200"
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-cyan-200 disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           <option value="draft">Draft</option>
                           <option value="scheduled">Scheduled</option>
@@ -1656,15 +1839,17 @@ export default function AutopilotAvatarStudioPage() {
                         </button>
                         <button
                           type="button"
+                          disabled={rowLocked}
                           onClick={() => setCampaignQueue(deleteAutopilotCampaignItem(item.id))}
-                          className="p-1 rounded text-rose-400 hover:bg-rose-500/20 cursor-pointer"
-                          title="Delete queued campaign"
+                          className="p-1 rounded text-rose-400 hover:bg-rose-500/20 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                          title={rowLocked ? 'Admin only' : 'Delete queued campaign'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

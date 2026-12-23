@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Download,
   Loader2,
+  Lock,
   Mic,
   Palette,
   Play,
@@ -10,6 +11,8 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
+import { getAuthHeaders } from '../../utils/authToken';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 const ARCHETYPE_OPTIONS = [
   { id: 'cinematic_action_poster', label: 'Cinematic Action Poster', polarity: 'CINEMA' },
@@ -41,7 +44,10 @@ export default function AutopilotAdvancedControls({
   onImportConfig,
   onNotify,
   activeSection = 'all',
+  isAdmin: isAdminProp,
 }) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
   const fileRef = useRef(null);
   const [runSource, setRunSource] = useState('auto');
   const [runPlacements, setRunPlacements] = useState('auto');
@@ -99,12 +105,14 @@ export default function AutopilotAdvancedControls({
   };
 
   const handleTriggerNow = async () => {
+    if (!isAdmin) return;
     setTriggering(true);
     setTriggerResult(null);
     try {
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-planner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'trigger_publish_now',
           source: runSource,
@@ -488,11 +496,11 @@ export default function AutopilotAdvancedControls({
               <button
                 type="button"
                 onClick={handleTriggerNow}
-                disabled={triggering}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-indigo-400 to-cyan-400 text-slate-950 hover:brightness-110 flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                disabled={!isAdmin || triggering}
+                className="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-indigo-400 to-cyan-400 text-slate-950 hover:brightness-110 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {triggering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : runDryRun ? <Play className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
-                {runDryRun ? 'Run Simulation Now' : 'Publish 1 Post Now'}
+                {!isAdmin ? <Lock className="w-3.5 h-3.5" /> : triggering ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : runDryRun ? <Play className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                {!isAdmin ? 'Admin Only — Publish Locked' : runDryRun ? 'Run Simulation Now' : 'Publish 1 Post Now'}
               </button>
             </div>
 
@@ -528,10 +536,11 @@ export default function AutopilotAdvancedControls({
               </button>
               <button
                 type="button"
+                disabled={!isAdmin}
                 onClick={() => fileRef.current?.click()}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-slate-200 hover:border-emerald-400/50 flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-950 border border-slate-700 text-slate-200 hover:border-emerald-400/50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Upload className="w-3.5 h-3.5" /> Import Config JSON
+                {isAdmin ? <Upload className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />} Import Config JSON
               </button>
               <input ref={fileRef} type="file" accept="application/json" onChange={handleImportFile} className="hidden" />
             </div>

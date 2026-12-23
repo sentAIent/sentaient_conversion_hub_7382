@@ -8,6 +8,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 import { synthesizeSpeechSegment } from './maya-voice.mjs';
+import { getBrandDemoVideoPath, selectBestBackgroundForSlide } from './app-media-selector.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -496,46 +497,47 @@ function computeRotationSeed(issueNumber = '01', headline = '') {
   return Math.abs((base + (h >>> 0)) % 997);
 }
 
-function getHeroUrl(brandMeta, brandProfile, slideIndex = 0, { dynamicHeroPaths = [], rotationSeed = 0 } = {}) {
+function getHeroUrl(
+  brandMeta,
+  brandProfile,
+  slideIndex = 0,
+  {
+    dynamicHeroPaths = [],
+    rotationSeed = 0,
+    archetypeId = 'cinematic_action_poster',
+    slideKind = 'cover',
+    headline = '',
+    subheadline = '',
+    topicText = '',
+    usedPaths = null,
+  } = {}
+) {
   const validDynamic = Array.isArray(dynamicHeroPaths)
     ? dynamicHeroPaths.filter((p) => p && fs.existsSync(p))
     : [];
-  if (validDynamic.length > 0) {
+  // Keep dynamic AI art on cover slides; let interior feature/proof beats showcase real app demos & 3D worlds
+  const isInteriorProofBeat = slideIndex >= 1 && (slideKind === 'shift' || slideKind === 'contrast' || slideKind === 'edge');
+  if (validDynamic.length > 0 && !isInteriorProofBeat) {
     const dIdx = Math.abs(Math.round(Number(slideIndex) || 0)) % validDynamic.length;
     return `/dynamic/${dIdx}`;
   }
 
   const dna = loadBrandCreativeDna(brandMeta?.id);
-  const filterClean = (arr) =>
-    Array.isArray(arr) ? arr.filter((p) => p && !isPollutedHeroAsset(p)) : [];
-
-  const metaGallery = filterClean(brandMeta?.heroGallery);
-  const dnaGallery = filterClean(dna?.heroGallery);
-  const profileGallery = filterClean(brandProfile?.assets?.approvedGallery);
-
-  // Prefer curated brand-creative-dna.json gallery over older content-rules galleries
-  const gallery =
-    metaGallery.length > 0
-      ? metaGallery
-      : dnaGallery.length > 0
-      ? dnaGallery
-      : profileGallery;
-
-  let chosen = null;
-  if (gallery.length > 0) {
-    const idx = Math.abs(Math.round(Number(slideIndex) || 0) + Math.round(Number(rotationSeed) || 0)) % gallery.length;
-    chosen = gallery[idx];
-  } else {
-    const fallbacks = [
-      brandProfile?.assets?.heroAsset,
-      brandMeta?.heroAsset,
-      'public/sentaient_cobalt_prism_keyart.jpg',
-      'public/human_centered_apps_hero.jpg',
-    ];
-    chosen = fallbacks.find((p) => p && !isPollutedHeroAsset(p)) || 'public/human_centered_apps_hero.jpg';
-  }
-  const cleanRel = String(chosen).replace(/^public\//, '').replace(/^\/+/, '');
-  return `/public/${cleanRel}`;
+  const picked = selectBestBackgroundForSlide({
+    brandId: brandMeta?.id,
+    brandMeta,
+    brandDna: dna,
+    brandProfile,
+    archetypeId,
+    slideIndex,
+    slideKind,
+    headline,
+    subheadline,
+    topicText,
+    rotationSeed,
+    usedPaths: usedPaths || new Set(),
+  });
+  return picked.publicUrl;
 }
 
 function getLogoUrl(brandMeta, brandProfile) {
@@ -649,12 +651,23 @@ export function buildEditorialCoverHtml({
   totalSlides = 5,
   issueNumber = '01',
   dynamicHeroPaths = [],
+  usedPaths = null,
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
   const dna = loadBrandCreativeDna(brandMeta?.id);
   const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
   const rotationSeed = computeRotationSeed(issueNumber, headline);
-  const heroUrl = getHeroUrl(brandMeta, brandProfile, 0, { dynamicHeroPaths, rotationSeed });
+  const heroCtx = {
+    dynamicHeroPaths,
+    rotationSeed,
+    archetypeId,
+    slideKind: 'cover',
+    headline,
+    subheadline: creative?.subheadline || '',
+    topicText: creative?.eyebrow || creative?.topic || '',
+    usedPaths,
+  };
+  const heroUrl = getHeroUrl(brandMeta, brandProfile, 0, heroCtx);
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const eyebrow = escapeHtml(creative?.eyebrow || 'SENTAIENT EDITION');
   const accentPhrase = String(creative?.accentPhrase || '');
@@ -679,7 +692,7 @@ export function buildEditorialCoverHtml({
 
   if (archetypeId === 'cinematic_action_poster') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 0, { dynamicHeroPaths, rotationSeed });
+    const coverHeroUrl = heroUrl;
     const primaryMetric = Array.isArray(dna?.hudMetrics) && dna.hudMetrics[0]
       ? dna.hudMetrics[0]
       : { label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' };
@@ -725,7 +738,7 @@ export function buildEditorialCoverHtml({
       </div>`;
   } else if (archetypeId === 'game_hud_keyart') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 74, isVerticalReel ? 62 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 1, { dynamicHeroPaths, rotationSeed });
+    const coverHeroUrl = heroUrl;
     const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 1
       ? dna.hudMetrics.slice(0, isVerticalReel ? 2 : 1)
       : [{ label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' }];
@@ -782,7 +795,7 @@ export function buildEditorialCoverHtml({
       </div>`;
   } else if (archetypeId === 'editorial_magazine_cover') {
     const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 60 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = getHeroUrl(brandMeta, brandProfile, 2, { dynamicHeroPaths, rotationSeed });
+    const coverHeroUrl = heroUrl;
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#050811;color:#FFFFFF;overflow:hidden;">
         <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.14);" alt="" />
@@ -1135,6 +1148,7 @@ export function buildCarouselSlideHtml({
   brandProfile = null,
   issueNumber = '01',
   dynamicHeroPaths = [],
+  usedPaths = null,
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
@@ -1142,9 +1156,15 @@ export function buildCarouselSlideHtml({
   const isFullBleedPhotoSlide =
     FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) || Boolean(dna?.requireFullBleedVisual);
   const rotationSeed = computeRotationSeed(issueNumber, creative?.coverHeadline || '');
-  const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 1 : slideNumber - 1, {
+  const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 4 : slideNumber - 1, {
     dynamicHeroPaths,
     rotationSeed,
+    archetypeId,
+    slideKind,
+    headline: slideData?.headline || creative?.coverHeadline || '',
+    subheadline: slideData?.body || creative?.subheadline || '',
+    topicText: slideData?.kicker || '',
+    usedPaths,
   });
   const isLightTheme =
     !isFullBleedPhotoSlide &&
@@ -1573,6 +1593,7 @@ export async function renderEditorialCarousel({
     path.join(outDir, 'slide_05_endcard.png'),
   ];
 
+  const usedPaths = new Set();
   const jobs = [
     {
       width,
@@ -1589,6 +1610,7 @@ export async function renderEditorialCarousel({
         totalSlides: targetCount,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1608,6 +1630,7 @@ export async function renderEditorialCarousel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1627,6 +1650,7 @@ export async function renderEditorialCarousel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1646,6 +1670,7 @@ export async function renderEditorialCarousel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1665,6 +1690,7 @@ export async function renderEditorialCarousel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
   ];
@@ -1707,6 +1733,7 @@ export async function renderEditorialMotionReel({
     path.join(outDir, 'reel_beat4_endcard.png'),
   ];
 
+  const usedPaths = new Set();
   const jobs = [
     {
       width: 1080,
@@ -1722,6 +1749,7 @@ export async function renderEditorialMotionReel({
         isCarouselCover: false,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths: new Set(),
       }),
     },
     {
@@ -1738,6 +1766,7 @@ export async function renderEditorialMotionReel({
         isCarouselCover: false,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1757,6 +1786,7 @@ export async function renderEditorialMotionReel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1776,6 +1806,7 @@ export async function renderEditorialMotionReel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
     {
@@ -1795,6 +1826,7 @@ export async function renderEditorialMotionReel({
         brandProfile,
         issueNumber,
         dynamicHeroPaths,
+        usedPaths,
       }),
     },
   ];
@@ -1831,46 +1863,102 @@ export async function renderEditorialMotionReel({
   const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_editorial_reel.mp4`);
-  const filterParts = [
-    `[0:v]scale=1166:2074,zoompan=z='min(zoom+0.0009,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v0]`,
-    `[1:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.05,max(1.001,zoom-0.0007))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v1]`,
-    `[2:v]scale=1166:2074,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v2]`,
-    `[3:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.04,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v3]`,
-    `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
-    `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
-    `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
-  ].join(';');
+  const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
+  const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
 
-  const ffmpegArgs = [
-    '-y',
-    '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
-    '-loop', '1', '-t', String(clipDur), '-i', framePaths[1],
-    '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
-    '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
-  ];
+  const encodeWithDemo = async () => {
+    const filterParts = [
+      `[0:v]scale=1166:2074,zoompan=z='min(zoom+0.0009,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=${fps},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]scale=1166:2074,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.04,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v3]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+    ].join(';');
 
-  if (audioPath) {
-    ffmpegArgs.push('-i', audioPath);
+    const args = [
+      '-y',
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
+      '-stream_loop', '-1', '-t', String(clipDur), '-i', demoVideoPath,
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+    ];
+    if (audioPath) {
+      args.push('-i', audioPath);
+    } else {
+      args.push('-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
+    }
+    args.push(
+      '-filter_complex', filterParts,
+      '-map', '[vout]',
+      '-map', '4:a:0',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '22',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-shortest',
+      videoPath
+    );
+    await execFileAsync(ffmpegStatic, args, { timeout: 120000 });
+  };
+
+  const encodeStaticKenBurns = async () => {
+    const filterParts = [
+      `[0:v]scale=1166:2074,zoompan=z='min(zoom+0.0009,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.05,max(1.001,zoom-0.0007))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]scale=1166:2074,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.04,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v3]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+    ].join(';');
+
+    const ffmpegArgs = [
+      '-y',
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[1],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+    ];
+    if (audioPath) {
+      ffmpegArgs.push('-i', audioPath);
+    } else {
+      ffmpegArgs.push('-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
+    }
+    ffmpegArgs.push(
+      '-filter_complex', filterParts,
+      '-map', '[vout]',
+      '-map', '4:a:0',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '21',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-shortest',
+      videoPath
+    );
+    await execFileAsync(ffmpegStatic, ffmpegArgs, { timeout: 120000 });
+  };
+
+  let usedAppDemoVideo = false;
+  if (hasDemoVideo) {
+    try {
+      await encodeWithDemo();
+      usedAppDemoVideo = true;
+    } catch (err) {
+      console.warn(`[EditorialReel] Demo video splice failed for ${brandMeta?.id}; falling back to Ken Burns:`, err?.message || err);
+      await encodeStaticKenBurns();
+    }
   } else {
-    ffmpegArgs.push('-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
+    await encodeStaticKenBurns();
   }
 
-  ffmpegArgs.push(
-    '-filter_complex', filterParts,
-    '-map', '[vout]',
-    '-map', '4:a:0',
-    '-c:v', 'libx264',
-    '-preset', 'veryfast',
-    '-crf', '21',
-    '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac',
-    '-b:a', '128k',
-    '-movflags', '+faststart',
-    '-shortest',
-    videoPath
-  );
-
-  await execFileAsync(ffmpegStatic, ffmpegArgs, { timeout: 120000 });
   return {
     videoPath,
     coverPath,
@@ -1878,6 +1966,7 @@ export async function renderEditorialMotionReel({
     storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
+    usedAppDemoVideo,
   };
 }
 

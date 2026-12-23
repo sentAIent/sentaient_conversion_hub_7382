@@ -4,11 +4,14 @@ import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import { notify } from '../../../utils/notify';
 
-const InteractiveDemo = ({ type, isActive }) => {
+const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0 }) => {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+  const prevTypeRef = useRef(null);
+  const lastExternalQueryIdRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef?.current?.scrollIntoView({ behavior: "smooth" });
@@ -19,11 +22,11 @@ const InteractiveDemo = ({ type, isActive }) => {
   }, [messages]);
 
   useEffect(() => {
-    if (isActive && messages?.length === 0) {
-      // Initialize with welcome message
+    if (isActive && (messages?.length === 0 || prevTypeRef.current !== type)) {
+      prevTypeRef.current = type;
       const welcomeMessage = getWelcomeMessage(type);
       setMessages([{
-        id: 1,
+        id: Date.now(),
         type: 'bot',
         content: welcomeMessage,
         timestamp: new Date()
@@ -31,13 +34,22 @@ const InteractiveDemo = ({ type, isActive }) => {
     }
   }, [isActive, type, messages?.length]);
 
+  useEffect(() => {
+    if (focusSignal > 0) {
+      setTimeout(() => {
+        inputRef.current?.focus({ preventScroll: true });
+      }, 350);
+    }
+  }, [focusSignal]);
+
   const getWelcomeMessage = (demoType) => {
+    const normalized = demoType === 'development' ? 'automation' : demoType;
     const welcomeMessages = {
       chatbot: "Hello! I'm your AI customer service assistant. I can help you with product information, order status, billing questions, and technical support. How can I assist you today?",
       agent: "Welcome to our autonomous booking system. I can help you schedule appointments, check availability, manage your calendar, and send automated reminders. What would you like to do?",
-      automation: "This is our workflow automation demo. I can show you how we streamline processes like data entry, report generation, email campaigns, and task management. Which process interests you?"
+      automation: "This is our software development & workflow automation demo. I can show you how we streamline processes like data entry, report generation, email campaigns, and task management. Which process interests you?"
     };
-    return welcomeMessages?.[demoType] || "Hello! How can I help you today?";
+    return welcomeMessages?.[normalized] || "Hello! How can I help you today?";
   };
 
   const getBotResponse = (userMessage, demoType) => {
@@ -62,11 +74,12 @@ const InteractiveDemo = ({ type, isActive }) => {
       }
     };
 
-    const typeResponses = responses?.[demoType] || responses?.chatbot;
+    const normalized = demoType === 'development' ? 'automation' : demoType;
+    const typeResponses = responses?.[normalized] || responses?.chatbot;
     const lowerMessage = userMessage?.toLowerCase();
 
     for (const [key, response] of Object.entries(typeResponses)) {
-      if (key !== 'default' && lowerMessage?.includes(key)) {
+      if (key !== 'default' && (lowerMessage?.includes(key) || (key === 'price' && lowerMessage?.includes('pricing')))) {
         return response;
       }
     }
@@ -74,18 +87,21 @@ const InteractiveDemo = ({ type, isActive }) => {
     return typeResponses?.default;
   };
 
-  const handleSendMessage = async () => {
-    if (!inputValue?.trim()) return;
+  const handleSendMessage = (overrideText = null) => {
+    const textToSend = typeof overrideText === 'string' ? overrideText : inputValue;
+    if (!textToSend?.trim()) return;
 
     const userMessage = {
       id: Date.now(),
       type: 'user',
-      content: inputValue,
+      content: textToSend,
       timestamp: new Date()
     };
 
     setMessages(prev => [...prev, userMessage]);
-    setInputValue('');
+    if (typeof overrideText !== 'string') {
+      setInputValue('');
+    }
     setIsTyping(true);
 
     // Simulate AI thinking time
@@ -93,7 +109,7 @@ const InteractiveDemo = ({ type, isActive }) => {
       const botResponse = {
         id: Date.now() + 1,
         type: 'bot',
-        content: getBotResponse(inputValue, type),
+        content: getBotResponse(textToSend, type),
         timestamp: new Date()
       };
 
@@ -102,7 +118,15 @@ const InteractiveDemo = ({ type, isActive }) => {
     }, 1500);
   };
 
-  const handleKeyPress = (e) => {
+  useEffect(() => {
+    if (externalQuery?.text && externalQuery?.id !== lastExternalQueryIdRef.current) {
+      lastExternalQueryIdRef.current = externalQuery.id;
+      handleSendMessage(externalQuery.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalQuery]);
+
+  const handleKeyDown = (e) => {
     if (e?.key === 'Enter' && !e?.shiftKey) {
       e?.preventDefault();
       handleSendMessage();
@@ -193,18 +217,19 @@ const InteractiveDemo = ({ type, isActive }) => {
       <div className="border-t border-border p-4">
         <div className="flex space-x-2">
           <Input
+            ref={inputRef}
             type="text"
             placeholder="Type your message..."
             value={inputValue}
             onChange={(e) => setInputValue(e?.target?.value)}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyDown}
             className="flex-1"
           />
           <Button
             variant="default"
             size="sm"
             iconName="Send"
-            onClick={handleSendMessage}
+            onClick={() => handleSendMessage()}
             disabled={!inputValue?.trim()}
           />
         </div>
