@@ -99,6 +99,7 @@ import {
   completeSentenceTrim,
   buildCompactCoverHeadline,
   buildDeterministicCreativePackage,
+  directCreativePackage,
 } from '../src/creative-director.mjs';
 import {
   EDITORIAL_ARCHETYPES,
@@ -2342,9 +2343,90 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
     const reelNoPost = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
     assert.equal(reelNoPost.length, 1);
     assert.ok(reelNoPost[0].body.includes('share_to_feed=true'));
+
+    // 4) reelShareToFeedMode overrides default clean-grid rule
+    calls.length = 0;
+    const alwaysFeed = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'Post caption', videoCaption: 'Reel caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share' },
+      runId: 'reel_always_feed_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(alwaysFeed.success, true);
+    const reelAlways = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.ok(reelAlways[0].body.includes('share_to_feed=true'));
+
+    calls.length = 0;
+    const reelsOnlyTab = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { videoCaption: 'Reel tab only' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['reel'], reelShareToFeedMode: 'reels_tab_only' },
+      runId: 'reel_tab_only_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(reelsOnlyTab.success, true);
+    const reelTabOnly = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.ok(reelTabOnly[0].body.includes('share_to_feed=false'));
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.setTimeout = originalSetTimeout;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('creativeControls and publishingControls normalize cleanly and drive visual direction & captions live', async () => {
+  const cfg = normalizeScheduleConfig({
+    creativeControls: {
+      enabledArchetypes: ['editorial_ivory_magazine', 'swiss_color_flood'],
+      defaultPostFormat: 'editorial_poster',
+      antiRepeatWindow: 12,
+      carouselSlideCount: 2,
+      creativityTemperature: 2.0,
+      maxHashtags: 2,
+      emojiPolicy: 'none',
+      ctaStyle: 'question_prompt',
+      voicePersona: 'Charon',
+      aiCreativeDirector: false,
+      visualQaMinScore: 105,
+    },
+    publishingControls: {
+      approvalMode: 'require_approval_new_only',
+      publisherTransport: 'direct_only',
+      crosspostDefaultIgAccounts: false,
+      reelShareToFeedMode: 'reels_tab_only',
+      alertChannels: ['telegram', 'invalid_chan'],
+    },
+  });
+
+  assert.deepEqual(cfg.creativeControls.enabledArchetypes, ['editorial_ivory_magazine', 'swiss_color_flood']);
+  assert.equal(cfg.creativeControls.antiRepeatWindow, 5);
+  assert.equal(cfg.creativeControls.carouselSlideCount, 3);
+  assert.equal(cfg.creativeControls.creativityTemperature, 0.9);
+  assert.equal(cfg.creativeControls.maxHashtags, 2);
+  assert.equal(cfg.creativeControls.visualQaMinScore, 98);
+  assert.equal(cfg.creativeControls.voicePersona, 'Charon');
+  assert.equal(cfg.publishingControls.approvalMode, 'require_approval_new_only');
+  assert.equal(cfg.publishingControls.publisherTransport, 'direct_only');
+  assert.equal(cfg.publishingControls.crosspostDefaultIgAccounts, false);
+  assert.equal(cfg.publishingControls.reelShareToFeedMode, 'reels_tab_only');
+  assert.deepEqual(cfg.publishingControls.alertChannels, ['telegram']);
+
+  const dir = selectVisualDirection({
+    ledgerEntries: [],
+    brandId: 'elevate',
+    enabledArchetypes: ['swiss_color_flood'],
+    alternateLightDarkPolarity: false,
+  });
+  assert.equal(dir.archetypeId, 'swiss_color_flood');
+
+  const pkg = await directCreativePackage({
+    candidate: { title: 'Alpine carving physics in the browser', bodyText: 'Realistic 3D snowboarding physics down steep mountain slopes.' },
+    brandMeta: { id: 'elevate', name: 'Elevate', webUrl: 'https://sentaient.com/elevate', hashtags: ['#Elevate', '#Snowboarding', '#Alpine', '#Gaming', '#SentAIent'] },
+    creativeControls: { aiCreativeDirector: false, maxHashtags: 2 },
+    env: { GEMINI_API_KEY: 'should_not_be_used' },
+  });
+  assert.equal(pkg.source, 'deterministic_editorial');
+  const igTags = pkg.captions.instagram.match(/#[A-Za-z0-9_]+/g) || [];
+  assert.ok(igTags.length <= 2, `Expected <=2 hashtags, got ${igTags.length}`);
 });

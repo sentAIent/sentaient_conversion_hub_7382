@@ -10,6 +10,7 @@ import { parseIdList, resolveBrandPlatformTargets } from './account-routing.mjs'
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
 const DEFAULT_LINKEDIN_ORG_URN = 'urn:li:organization:103042291';
 const DEFAULT_FACEBOOK_PAGE_ID = '215095011697482';
+const DEFAULT_SUPABASE_PROJECT_URL = 'https://iutmwkcfbxtdxbsfnnio.supabase.co';
 const META_GRAPH_VERSION = 'v21.0';
 
 function getLinkedinApiVersion(env = process.env) {
@@ -215,6 +216,40 @@ export function detectDirectPublishers(env = process.env) {
  * Uploads a local card image or video to a public HTTPS URL (required by Instagram Graph API).
  * Supports AUTOPILOT_PUBLIC_MEDIA_BASE_URL or Supabase Storage public buckets.
  */
+async function uploadPhotoViaMetaCdnFallback({ filePath, env = process.env } = {}) {
+  const token = getMetaToken(env);
+  const pageId = String(env.FACEBOOK_PAGE_ID || env.UPLOAD_POST_FACEBOOK_PAGE_ID || DEFAULT_FACEBOOK_PAGE_ID).trim();
+  const ext = path.extname(filePath || '').toLowerCase();
+  const isImage = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext);
+  if (!token || !pageId || !isImage) return null;
+  try {
+    const pageToken = await resolveFacebookPageAccessToken(token, pageId);
+    const fd = new FormData();
+    fd.append('access_token', pageToken);
+    fd.append('published', 'false');
+    fd.append('temporary', 'true');
+    fd.append('source', new Blob([fs.readFileSync(filePath)], { type: getMimeType(filePath) }), path.basename(filePath));
+    const upRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${pageId}/photos`, {
+      method: 'POST',
+      body: fd,
+    });
+    const upData = await upRes.json().catch(() => null);
+    if (!upRes.ok || !upData?.id) return null;
+    const infoRes = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${upData.id}?fields=images&access_token=${encodeURIComponent(pageToken)}`
+    );
+    const infoData = await infoRes.json().catch(() => null);
+    const images = Array.isArray(infoData?.images) ? [...infoData.images].sort((a, b) => (b.width || 0) - (a.width || 0)) : [];
+    const bestUrl = images[0]?.source;
+    if (bestUrl && /^https:\/\//i.test(bestUrl)) {
+      return { ok: true, url: bestUrl, provider: 'meta_cdn_unpublished_photo' };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function uploadMediaToPublicUrl({ filePath, runId = `ap_${Date.now()}`, env = process.env } = {}) {
   if (!filePath || !fs.existsSync(filePath)) {
     return { ok: false, url: null, provider: 'missing_file', error: `File not found: ${filePath}` };
@@ -230,56 +265,72 @@ export async function uploadMediaToPublicUrl({ filePath, runId = `ap_${Date.now(
     };
   }
 
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const supabaseUrl =
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_PROJECT_URL;
   const supabaseKey =
     env.SUPABASE_SECRET_KEY ||
     env.SUPABASE_SERVICE_ROLE_KEY ||
+    env.SUPABASE_SERVICE_KEY ||
+    env.SUPABASE_KEY ||
     env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
     env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     env.SUPABASE_PUBLISHABLE_KEY ||
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!isValidSecret(supabaseKey) || !supabaseUrl || supabaseUrl.includes('dummy.supabase.co')) {
-    return {
-      ok: false,
-      url: null,
-      provider: 'no_storage_configured',
-      error: 'Instagram Graph API requires a public HTTPS media URL. Configure SUPABASE_SECRET_KEY (sb_secret_...) or AUTOPILOT_PUBLIC_MEDIA_BASE_URL.',
-    };
-  }
 
-  const bucket = String(env.AUTOPILOT_MEDIA_BUCKET || 'autopilot-media').trim();
-  const objectKey = `${runId}/${fileName}`;
-  const mimeType = getMimeType(filePath);
-  const bytes = fs.readFileSync(filePath);
+  let sbError = null;
+  if (isValidSecret(supabaseKey) && supabaseUrl && !supabaseUrl.includes('dummy.supabase.co')) {
+    const bucket = String(env.AUTOPILOT_MEDIA_BUCKET || 'autopilot-media').trim();
+    const objectKey = `${runId}/${fileName}`;
+    const mimeType = getMimeType(filePath);
+    const bytes = fs.readFileSync(filePath);
 
-  try {
-    const supabase = createClient(supabaseUrl, supabaseKey);
-    const { error: uploadErr } = await supabase.storage
-      .from(bucket)
-      .upload(objectKey, bytes, { contentType: mimeType, upsert: true });
+    try {
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      let { error: uploadErr } = await supabase.storage
+        .from(bucket)
+        .upload(objectKey, bytes, { contentType: mimeType, upsert: true });
 
-    if (uploadErr) {
-      if (/bucket.*not.*found/i.test(uploadErr.message || '')) {
+      if (uploadErr && /bucket.*not.*found/i.test(uploadErr.message || '')) {
         await supabase.storage.createBucket(bucket, { public: true }).catch(() => {});
         const retry = await supabase.storage
           .from(bucket)
           .upload(objectKey, bytes, { contentType: mimeType, upsert: true });
-        if (retry.error) {
-          return { ok: false, url: null, provider: 'supabase_storage', error: retry.error.message };
-        }
-      } else {
-        return { ok: false, url: null, provider: 'supabase_storage', error: uploadErr.message };
+        uploadErr = retry.error;
       }
-    }
 
-    const { data } = supabase.storage.from(bucket).getPublicUrl(objectKey);
-    if (!data?.publicUrl) {
-      return { ok: false, url: null, provider: 'supabase_storage', error: 'Supabase did not return a publicUrl.' };
+      if (!uploadErr) {
+        const { data } = supabase.storage.from(bucket).getPublicUrl(objectKey);
+        if (data?.publicUrl) {
+          return { ok: true, url: data.publicUrl, provider: `supabase_storage:${bucket}` };
+        }
+        sbError = 'Supabase did not return a publicUrl.';
+      } else {
+        sbError = uploadErr.message;
+      }
+    } catch (err) {
+      sbError = err?.message || String(err);
     }
-    return { ok: true, url: data.publicUrl, provider: `supabase_storage:${bucket}` };
-  } catch (err) {
-    return { ok: false, url: null, provider: 'supabase_storage', error: err?.message || String(err) };
+  } else {
+    sbError = 'Supabase storage credentials missing.';
   }
+
+  // Zero-failure Meta CDN fallback for image uploads (guarantees IG Posts & Stories work even if Supabase keys are absent in CI)
+  const metaFallback = await uploadPhotoViaMetaCdnFallback({ filePath, env });
+  if (metaFallback?.ok && metaFallback.url) {
+    console.warn(`[DirectPublishers] Supabase storage unavailable (${sbError}); used Meta CDN unpublished photo fallback for ${fileName}.`);
+    return metaFallback;
+  }
+
+  return {
+    ok: false,
+    url: null,
+    provider: 'no_storage_configured',
+    error: `Instagram Graph API requires a public HTTPS media URL. ${sbError || 'Configure SUPABASE_SECRET_KEY (sb_secret_...) or AUTOPILOT_PUBLIC_MEDIA_BASE_URL.'}`,
+  };
 }
 
 async function resolveLinkedinAuthorUrn(token, env) {
@@ -847,12 +898,19 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
                 });
                 continue;
               }
+              const reelFeedMode = String(media?.reelShareToFeedMode || 'auto_clean_grid').toLowerCase();
+              const shareToFeed =
+                reelFeedMode === 'always_share'
+                  ? true
+                  : reelFeedMode === 'reels_tab_only'
+                  ? false
+                  : !hasPost;
               const params = new URLSearchParams({
                 access_token: token,
                 media_type: 'REELS',
                 video_url: hostedReelVideo.url,
                 caption,
-                share_to_feed: hasPost ? 'false' : 'true',
+                share_to_feed: shareToFeed ? 'true' : 'false',
               });
               if (hostedReelCover?.url) params.set('cover_url', hostedReelCover.url);
               const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {

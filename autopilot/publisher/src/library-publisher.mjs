@@ -331,13 +331,22 @@ export function savePublishLedger(ledger, ledgerPath = DEFAULT_LEDGER_PATH) {
 
 const REMOTE_STATE_BUCKET = 'autopilot-secrets';
 const REMOTE_LEDGER_OBJECT = 'library-publish-ledger.json';
+const DEFAULT_SUPABASE_PROJECT_URL = 'https://iutmwkcfbxtdxbsfnnio.supabase.co';
 
 function getRemoteStateClientConfig(env = process.env) {
   const supabaseUrl =
     env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
     env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
-    env.VITE_SUPABASE_URL;
-  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+    env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_PROJECT_URL;
+  const supabaseKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    env.SUPABASE_SERVICE_KEY ||
+    env.SUPABASE_KEY ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+    null;
   if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) return null;
   return { supabaseUrl, supabaseKey };
 }
@@ -714,11 +723,14 @@ export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
     process.env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL;
+    process.env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_PROJECT_URL;
   const libKey =
     process.env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_KEY ||
+    process.env.SUPABASE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -872,6 +884,10 @@ function parseCliArgs(argv) {
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
   loadPublisherEnv();
+  const remoteCfgCheck = getRemoteStateClientConfig();
+  console.log(
+    `[EnvCheck] supabaseRemote=${Boolean(remoteCfgCheck)} meta=${Boolean(process.env.META_PAGE_ACCESS_TOKEN || process.env.FACEBOOK_PAGE_ACCESS_TOKEN || process.env.META_ACCESS_TOKEN)} linkedin=${Boolean(process.env.LINKEDIN_ACCESS_TOKEN)} telegram=${Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID)}`
+  );
   const scheduleCfg = await loadScheduleConfigSynced();
 
   if (!args.dryRun && !args.ignoreSchedule) {
@@ -907,7 +923,10 @@ async function main() {
       : normalizeInstagramPlacements(scheduleCfg.platformRules?.instagramPlacements, ['post', 'story']);
   const igStoryFormat =
     String(scheduleCfg.platformRules?.instagramStoryFormat || 'image').toLowerCase() === 'video' ? 'video' : 'image';
-  console.log(`[LibraryPublisher] Active Instagram placements: ${activeIgPlacements.join(' + ')} (storyFormat=${igStoryFormat})`);
+  const creativeControls = scheduleCfg.creativeControls || {};
+  const publishingControls = scheduleCfg.publishingControls || {};
+  const effectiveDryRun = args.dryRun || publishingControls.approvalMode === 'dry_run_only';
+  console.log(`[LibraryPublisher] Active Instagram placements: ${activeIgPlacements.join(' + ')} (storyFormat=${igStoryFormat}, approvalMode=${publishingControls.approvalMode || 'auto_publish'}, transport=${publishingControls.publisherTransport || 'direct_first'})`);
 
   const catalog = loadBrandCatalog();
   const ledger = await loadPublishLedgerSynced();
@@ -1080,6 +1099,7 @@ async function main() {
       candidate,
       brandMeta,
       brandProfile,
+      creativeControls,
       skipLlm: args.skipLlm,
     });
 
@@ -1111,8 +1131,11 @@ async function main() {
     let direction = selectVisualDirection({
       ledgerEntries: ledger.entries,
       brandId: brandMeta.id,
-      formatOverride: args.format,
+      formatOverride: args.format !== 'auto' ? args.format : (creativeControls.defaultPostFormat || 'auto'),
       archetypeOverride: args.archetype,
+      enabledArchetypes: creativeControls.enabledArchetypes,
+      antiRepeatWindow: creativeControls.antiRepeatWindow,
+      alternateLightDarkPolarity: creativeControls.alternateLightDarkPolarity !== false,
     });
     const wantIgPost = activeIgPlacements.includes('post');
     const wantIgReel = activeIgPlacements.includes('reel');
@@ -1153,6 +1176,7 @@ async function main() {
           brandProfile,
           issueNumber,
           outDir,
+          slideCount: creativeControls.carouselSlideCount || 5,
         });
         baseMedia = {
           formatId: 'editorial_carousel',
@@ -1175,7 +1199,8 @@ async function main() {
           brandProfile,
           issueNumber,
           outDir,
-          includeVoiceover: true,
+          includeVoiceover: creativeControls.includeReelVoiceover !== false,
+          voiceName: creativeControls.voicePersona || 'Aoede',
         });
         storyBeatPngPath = res.storyBeatPngPath || null;
         baseMedia = {
@@ -1228,7 +1253,8 @@ async function main() {
           brandProfile,
           issueNumber,
           outDir,
-          includeVoiceover: true,
+          includeVoiceover: creativeControls.includeReelVoiceover !== false,
+          voiceName: creativeControls.voicePersona || 'Aoede',
         });
         storyBeatPngPath = reelRes.storyBeatPngPath || storyBeatPngPath;
         baseMedia.videoPath = reelRes.videoPath;
@@ -1256,10 +1282,14 @@ async function main() {
         storyPath,
         instagramPlacements: activeIgPlacements,
         instagramStoryFormat: igStoryFormat,
+        reelShareToFeedMode: publishingControls.reelShareToFeedMode || 'auto_clean_grid',
       };
     };
 
     let media = await renderWithDirection(direction);
+    const qaMinScore = Number.isFinite(Number(creativeControls.visualQaMinScore))
+      ? Number(creativeControls.visualQaMinScore)
+      : 88;
     let qaReport = await runVisualQualityGate({
       videoPath: media.videoPath,
       imagePaths: media.carouselPaths?.length ? [media.cardPath, ...media.carouselPaths.slice(1, 4)] : [media.cardPath],
@@ -1267,11 +1297,11 @@ async function main() {
       brand: brandMeta,
       copy,
       outDir,
-      minScore: 88,
-      geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+      minScore: qaMinScore,
+      geminiApiKey: args.skipLlm || creativeControls.aiCreativeDirector === false ? null : process.env.GEMINI_API_KEY,
     });
 
-    if (!qaReport.passed) {
+    if (!qaReport.passed && creativeControls.autoRetryOnQaFail !== false) {
       const altArch = EDITORIAL_ARCHETYPES.find(
         (a) => a.id !== direction.archetypeId && a.polarity !== 'dark'
       );
@@ -1290,8 +1320,8 @@ async function main() {
           brand: brandMeta,
           copy,
           outDir,
-          minScore: 88,
-          geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+          minScore: qaMinScore,
+          geminiApiKey: args.skipLlm || creativeControls.aiCreativeDirector === false ? null : process.env.GEMINI_API_KEY,
         });
       }
     }
@@ -1309,8 +1339,20 @@ async function main() {
       }
     }
 
+    const needPolicyApproval =
+      args.requireApproval ||
+      publishingControls.approvalMode === 'require_approval_all' ||
+      (publishingControls.approvalMode === 'require_approval_new_only' && candidate.contentOrigin === 'fresh_generated');
+    const effectiveEnv = {
+      ...process.env,
+      AUTOPILOT_USE_CONFIG_DEFAULTS: 'true',
+      AUTOPILOT_PUBLISHER_MODE: publishingControls.publisherTransport || process.env.AUTOPILOT_PUBLISHER_MODE || 'direct_first',
+      AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS:
+        publishingControls.crosspostDefaultIgAccounts === false ? 'false' : 'true',
+    };
+
     let publishResult;
-    if (args.requireApproval && !args.approved && !args.dryRun) {
+    if (needPolicyApproval && !args.approved && !effectiveDryRun) {
       publishResult = await requestApprovalWebhook({
         runId,
         brand: brandMeta,
@@ -1326,11 +1368,12 @@ async function main() {
         format: { id: direction.postFormat, label: `${direction.archetypeLabel} (${direction.postFormat})` },
         copy,
         media,
-        dryRun: args.dryRun,
+        dryRun: effectiveDryRun,
         platformsOverride: targetPlatforms,
         runId,
+        env: effectiveEnv,
       });
-      if (!args.dryRun && publishResult.overallStatus === 'published') {
+      if (!effectiveDryRun && publishResult.overallStatus === 'published') {
         await notifyPublishWebhook({ runId, brand: brandMeta, format: { id: direction.postFormat }, publishResult });
       }
     }
@@ -1389,7 +1432,14 @@ async function main() {
         evaluatedAt: null,
         actualMetrics: null,
       });
-      await savePublishLedgerSynced(ledger);
+      const syncedOk = await savePublishLedgerSynced(ledger);
+      if (!syncedOk) {
+        console.error('[LibraryPublisher] ERROR: Failed to persist publish ledger to Supabase Storage — subsequent CI runs may repeat posts until SUPABASE_SECRET_KEY is configured!');
+      }
+      const igFailed = (publishResult?.results || []).filter((r) => r.platforms?.includes('instagram') && !r.success);
+      if (igFailed.length > 0) {
+        console.error('[LibraryPublisher] INSTAGRAM PUBLISH ERROR:', igFailed.map((r) => r.error || r.method).join(' | '));
+      }
     }
 
     resultsSummary.push({

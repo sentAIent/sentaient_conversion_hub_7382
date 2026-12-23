@@ -115,6 +115,10 @@ export default function AutopilotPlannerPage() {
   const [searchParams] = useSearchParams();
   const initialHorizon = searchParams.get('horizon');
   const checkinParam = searchParams.get('checkin');
+  const isPreviewParam =
+    searchParams.get('preview') === '1' ||
+    searchParams.get('preview') === 'true' ||
+    searchParams.get('mobile_app') === 'android';
   const initialTab = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState(() =>
@@ -288,6 +292,27 @@ export default function AutopilotPlannerPage() {
         </div>
 
         <AutopilotCheckinBanner />
+
+        {isPreviewParam && (
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-cyan-950/80 border border-indigo-400/45 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-[11px] font-mono uppercase font-bold text-indigo-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" /> Interactive Preview Mode • Zero AI / LLM Processing
+              </div>
+              <p className="text-xs text-slate-300">
+                Explore the full Autopilot Studio planner, calendar, rules, placements, and schedule interface freely. Live AI/LLM generation and external social publishing require an active subscription.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <Link to="/autopilot/privacy" className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 hover:border-cyan-400/50">
+                Privacy
+              </Link>
+              <Link to="/account-deletion" className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 hover:border-rose-400/50">
+                Delete Account
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Command Dashboard Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-2">

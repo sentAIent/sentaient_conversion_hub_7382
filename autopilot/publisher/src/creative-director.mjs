@@ -551,12 +551,47 @@ export async function directCreativePackage({
   candidate,
   brandMeta,
   brandProfile = null,
+  creativeControls = null,
   env = process.env,
   skipLlm = false,
 } = {}) {
-  const fallback = buildDeterministicCreativePackage({ candidate, brandMeta, brandProfile });
+  const maxHashtags = Number.isFinite(Number(creativeControls?.maxHashtags))
+    ? Math.max(0, Math.min(10, Math.round(Number(creativeControls.maxHashtags))))
+    : 4;
+  const emojiPolicy = String(creativeControls?.emojiPolicy || 'minimal').toLowerCase();
+  const ctaStyle = String(creativeControls?.ctaStyle || 'brand_url').toLowerCase();
+  const temperature = Number.isFinite(Number(creativeControls?.creativityTemperature))
+    ? Math.max(0.1, Math.min(0.9, Number(creativeControls.creativityTemperature)))
+    : 0.45;
+  const aiDisabled = creativeControls?.aiCreativeDirector === false;
+
+  const trimHashtags = (caption) => {
+    if (!caption) return caption;
+    let count = 0;
+    return String(caption)
+      .replace(/#[A-Za-z0-9_]+/g, (tag) => {
+        count += 1;
+        return count <= maxHashtags ? tag : '';
+      })
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  };
+
+  const applyCaptionPrefs = (pkg) => ({
+    ...pkg,
+    captions: {
+      ...pkg.captions,
+      instagram: trimHashtags(pkg.captions?.instagram),
+      linkedin: trimHashtags(pkg.captions?.linkedin),
+      facebook: trimHashtags(pkg.captions?.facebook),
+      x: trimHashtags(pkg.captions?.x),
+    },
+  });
+
+  const fallback = applyCaptionPrefs(buildDeterministicCreativePackage({ candidate, brandMeta, brandProfile }));
   const apiKey = String(env.GEMINI_API_KEY || env.GOOGLE_AI_API_KEY || '').trim();
-  if (skipLlm || !apiKey) {
+  if (skipLlm || aiDisabled || !apiKey) {
     return fallback;
   }
 
@@ -566,6 +601,7 @@ Distill the raw content below into a razor-sharp, scroll-stopping social media c
 RAW TITLE: ${candidate?.title || ''}
 RAW CONTENT: ${String(candidate?.bodyText || '').slice(0, 1400)}
 BRAND URL: ${brandMeta?.webUrl || 'https://sentaient.com'}
+COPY CONTROLS: maxHashtags=${maxHashtags} | emojiPolicy=${emojiPolicy} | ctaStyle=${ctaStyle}
 
 STRICT NON-NEGOTIABLE RULES:
 - ZERO ellipsis ("..." or "…") anywhere.
@@ -580,7 +616,7 @@ STRICT NON-NEGOTIABLE RULES:
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "THE EDGE", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
 - "voiceoverScript": 32-44 spoken words for a 14-second editorial Reel, ending cleanly with brand URL.
-- "captions": { "instagram": hook-first scannable copy with spacing, save prompt, question, and 4 hashtags; "linkedin": crisp executive narrative with Old vs New contrast, URL ${brandMeta?.webUrl}, and 4 hashtags }.
+- "captions": { "instagram": hook-first scannable copy with spacing, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": crisp executive narrative with Old vs New contrast, URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;
@@ -599,7 +635,7 @@ Return ONLY valid JSON matching this schema:
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               responseMimeType: 'application/json',
-              temperature: 0.45,
+              temperature,
             },
           }),
         }
@@ -609,7 +645,7 @@ Return ONLY valid JSON matching this schema:
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) continue;
       const parsed = JSON.parse(rawText);
-      return validateAndMergeLlmPackage(parsed, fallback, brandMeta);
+      return applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
     } catch {
       // Try next model or fall back cleanly
     } finally {

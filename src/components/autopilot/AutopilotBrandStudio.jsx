@@ -15,6 +15,7 @@ const HERO_GALLERY = [
   'public/connect_elevate_hero.jpg',
   'public/ocean_hero.jpg',
   'public/contango_quantum_core.jpg',
+  'public/elevate_mountain_hero.jpg',
 ];
 
 const LOGO_GALLERY = [
@@ -28,6 +29,7 @@ const LOGO_GALLERY = [
   'public/interstellar_logo_final.png',
   'public/sphinx_logo_final.png',
   'public/autopilot_logo.png',
+  'public/autopilot_logo_1024_dark.png',
 ];
 
 function toPublicPath(assetPath) {

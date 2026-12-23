@@ -240,6 +240,30 @@ exports.handler = async (event) => {
   const body = parsed.data || {};
   const action = String(body.action || '').trim();
 
+  // Hard server-side Preview / No-AI guard for Google Play & App Store demo reviewers
+  // and unsubscribed preview users (lets them explore the full UI with zero AI/LLM processing or live external sends).
+  const isPreviewHeader = String(event.headers?.['x-autopilot-preview-mode'] || event.headers?.['X-Autopilot-Preview-Mode'] || '').toLowerCase() === 'true';
+  const isDemoUser =
+    preAuth.authenticated &&
+    (String(preAuth.email || '').toLowerCase() === 'review-demo@sentaient.com' ||
+      preAuth.user?.app_metadata?.ai_processing_disabled === true ||
+      preAuth.user?.app_metadata?.preview_only === true);
+  const READ_ONLY_ACTIONS = new Set(['get_schedule_config', 'discover_meta_accounts']);
+  if ((isPreviewHeader || isDemoUser) && !READ_ONLY_ACTIONS.has(action)) {
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        previewOnly: true,
+        aiBlocked: true,
+        action,
+        message:
+          'Preview Mode: Explore the full Autopilot Studio interface freely. Upgrade to an active subscription to unlock AI/LLM processing and live publishing.',
+      }),
+    };
+  }
+
   if (action === 'save_plan') {
     const horizon = VALID_HORIZONS.has(body.horizon) ? body.horizon : 'week';
     const daysCount = Math.max(1, Math.min(60, Number(body.daysCount) || 7));
@@ -776,6 +800,40 @@ exports.handler = async (event) => {
         notifyBeforeLowestTier: true,
         lowestTierNotifiedAt: null,
       },
+      creativeControls: {
+        enabledArchetypes: [
+          'editorial_ivory_magazine',
+          'swiss_color_flood',
+          'sculptural_data_poster',
+          'split_editorial_diptych',
+          'monolith_hardware_frame',
+          'bold_manifesto_quote',
+        ],
+        defaultPostFormat: 'auto',
+        antiRepeatWindow: 3,
+        alternateLightDarkPolarity: true,
+        carouselSlideCount: 5,
+        includeReelVoiceover: true,
+        voicePersona: 'Aoede',
+        aiCreativeDirector: true,
+        creativityTemperature: 0.45,
+        maxHashtags: 4,
+        emojiPolicy: 'minimal',
+        ctaStyle: 'brand_url',
+        stripUnverifiedFreeClaims: true,
+        appendUtmTracking: true,
+        visualQaMinScore: 88,
+        autoRetryOnQaFail: true,
+      },
+      publishingControls: {
+        approvalMode: 'auto_publish',
+        publisherTransport: 'direct_first',
+        crosspostDefaultIgAccounts: true,
+        reelShareToFeedMode: 'auto_clean_grid',
+        autoRespondComments: true,
+        autoRunPerformanceEval: true,
+        alertChannels: ['telegram', 'email', 'sms'],
+      },
       brandBlacklist: [],
       pausedUntil: null,
     };
@@ -802,6 +860,8 @@ exports.handler = async (event) => {
                   daytimeWindow: { ...defaultCfg.daytimeWindow, ...(remote.daytimeWindow || {}) },
                   platformRules: { ...defaultCfg.platformRules, ...(remote.platformRules || {}) },
                   contentMix: { ...defaultCfg.contentMix, ...(remote.contentMix || {}) },
+                  creativeControls: { ...defaultCfg.creativeControls, ...(remote.creativeControls || {}) },
+                  publishingControls: { ...defaultCfg.publishingControls, ...(remote.publishingControls || {}) },
                 },
               }),
             };
@@ -913,6 +973,59 @@ exports.handler = async (event) => {
         notifyBeforeLowestTier: cm.notifyBeforeLowestTier !== false,
         lowestTierNotifiedAt,
       },
+      creativeControls: (() => {
+        const cc = raw.creativeControls && typeof raw.creativeControls === 'object' ? raw.creativeControls : {};
+        const validArch = [
+          'editorial_ivory_magazine',
+          'swiss_color_flood',
+          'sculptural_data_poster',
+          'split_editorial_diptych',
+          'monolith_hardware_frame',
+          'bold_manifesto_quote',
+        ];
+        const archSet = new Set(validArch);
+        const enabledArchetypes = [...new Set((Array.isArray(cc.enabledArchetypes) ? cc.enabledArchetypes : validArch).map((a) => String(a || '').toLowerCase()).filter((a) => archSet.has(a)))];
+        const validFmt = new Set(['auto', 'editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+        const validVoices = new Set(['Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda']);
+        const validEmoji = new Set(['none', 'minimal', 'expressive']);
+        const validCta = new Set(['brand_url', 'question_prompt', 'save_and_share', 'subtle']);
+        const tNum = Number(cc.creativityTemperature);
+        return {
+          enabledArchetypes: enabledArchetypes.length > 0 ? enabledArchetypes : validArch,
+          defaultPostFormat: validFmt.has(String(cc.defaultPostFormat || '')) ? String(cc.defaultPostFormat) : 'auto',
+          antiRepeatWindow: clamp(cc.antiRepeatWindow, 1, 5, 3),
+          alternateLightDarkPolarity: cc.alternateLightDarkPolarity !== false,
+          carouselSlideCount: clamp(cc.carouselSlideCount, 3, 5, 5),
+          includeReelVoiceover: cc.includeReelVoiceover !== false,
+          voicePersona: validVoices.has(String(cc.voicePersona || '')) ? String(cc.voicePersona) : 'Aoede',
+          aiCreativeDirector: cc.aiCreativeDirector !== false,
+          creativityTemperature: Number.isFinite(tNum) ? Math.max(0.1, Math.min(0.9, Math.round(tNum * 20) / 20)) : 0.45,
+          maxHashtags: clamp(cc.maxHashtags, 0, 10, 4),
+          emojiPolicy: validEmoji.has(String(cc.emojiPolicy || '')) ? String(cc.emojiPolicy) : 'minimal',
+          ctaStyle: validCta.has(String(cc.ctaStyle || '')) ? String(cc.ctaStyle) : 'brand_url',
+          stripUnverifiedFreeClaims: cc.stripUnverifiedFreeClaims !== false,
+          appendUtmTracking: cc.appendUtmTracking !== false,
+          visualQaMinScore: clamp(cc.visualQaMinScore, 70, 98, 88),
+          autoRetryOnQaFail: cc.autoRetryOnQaFail !== false,
+        };
+      })(),
+      publishingControls: (() => {
+        const pc = raw.publishingControls && typeof raw.publishingControls === 'object' ? raw.publishingControls : {};
+        const validApproval = new Set(['auto_publish', 'require_approval_all', 'require_approval_new_only', 'dry_run_only']);
+        const validTransport = new Set(['direct_first', 'direct_only', 'upload_post_only']);
+        const validReelMode = new Set(['auto_clean_grid', 'always_share', 'reels_tab_only']);
+        const validAlerts = new Set(['telegram', 'email', 'sms', 'slack', 'discord', 'in_app']);
+        const alertChannels = [...new Set((Array.isArray(pc.alertChannels) ? pc.alertChannels : ['telegram', 'email', 'sms']).map((c) => String(c || '').toLowerCase()).filter((c) => validAlerts.has(c)))];
+        return {
+          approvalMode: validApproval.has(String(pc.approvalMode || '')) ? String(pc.approvalMode) : 'auto_publish',
+          publisherTransport: validTransport.has(String(pc.publisherTransport || '')) ? String(pc.publisherTransport) : 'direct_first',
+          crosspostDefaultIgAccounts: pc.crosspostDefaultIgAccounts !== false,
+          reelShareToFeedMode: validReelMode.has(String(pc.reelShareToFeedMode || '')) ? String(pc.reelShareToFeedMode) : 'auto_clean_grid',
+          autoRespondComments: pc.autoRespondComments !== false,
+          autoRunPerformanceEval: pc.autoRunPerformanceEval !== false,
+          alertChannels: alertChannels.length > 0 ? alertChannels : ['telegram', 'email', 'sms'],
+        };
+      })(),
       brandBlacklist,
       pausedUntil,
     };
@@ -965,6 +1078,101 @@ exports.handler = async (event) => {
         config: normalized,
       }),
     };
+  }
+
+  if (action === 'trigger_publish_now') {
+    const validSrc = new Set(['auto', 'library', 'new']);
+    const source = validSrc.has(String(body.source || '').toLowerCase()) ? String(body.source).toLowerCase() : 'auto';
+    const validPl = new Set(['post', 'story', 'reel']);
+    const igList = (Array.isArray(body.igPlacements) ? body.igPlacements : String(body.igPlacements || 'auto').split(/[,;\s]+/))
+      .map((p) => String(p || '').toLowerCase().trim())
+      .filter((p) => validPl.has(p));
+    const igPlacements = igList.length > 0 ? [...new Set(igList)].join(',') : 'auto';
+    const minScore = String(Math.max(70, Math.min(99, Number(body.minScore) || 80)));
+    const validPlatforms = new Set(['instagram', 'facebook', 'linkedin', 'telegram', 'tiktok', 'x', 'bluesky', 'youtube']);
+    const platList = (Array.isArray(body.platforms) ? body.platforms : String(body.platforms || 'instagram,facebook,linkedin,telegram').split(/[,;\s]+/))
+      .map((p) => String(p || '').toLowerCase().trim())
+      .filter((p) => validPlatforms.has(p));
+    const platforms = platList.length > 0 ? [...new Set(platList)].join(',') : 'instagram,facebook,linkedin,telegram';
+    const dryRun = Boolean(body.dryRun);
+
+    const cliCommand = `node autopilot/publisher/src/library-publisher.mjs --source ${source}${igPlacements !== 'auto' ? ` --ig-placements ${igPlacements}` : ''} --min-score ${minScore} --platforms ${platforms}${dryRun ? ' --dry-run' : ' --approved --ignore-schedule'}`;
+    const ghToken = (process.env.GITHUB_DISPATCH_TOKEN || process.env.GITHUB_TOKEN || '').trim();
+
+    if (!ghToken) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: 'Add GITHUB_DISPATCH_TOKEN (fine-grained PAT with Actions: Read & Write) in Netlify env vars to dispatch GitHub Actions directly from the app.',
+        }),
+      };
+    }
+
+    try {
+      const ghRes = await fetch(
+        'https://api.github.com/repos/sentAIent/sentaient_conversion_hub_7382/actions/workflows/autopilot-library-eval.yml/dispatches',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ghToken}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+            'User-Agent': 'SentAIent-Autopilot-App/1.0',
+          },
+          body: JSON.stringify({
+            ref: 'main',
+            inputs: {
+              mode: 'publish_and_eval',
+              min_score: minScore,
+              platforms,
+              source,
+              ig_placements: igPlacements,
+              dry_run: dryRun,
+            },
+          }),
+        }
+      );
+      if (ghRes.ok || ghRes.status === 204) {
+        return {
+          statusCode: 200,
+          headers: secHeaders,
+          body: JSON.stringify({
+            ok: true,
+            triggered: true,
+            workflowUrl: 'https://github.com/sentAIent/sentaient_conversion_hub_7382/actions/workflows/autopilot-library-eval.yml',
+            source,
+            igPlacements,
+            dryRun,
+          }),
+        };
+      }
+      const errTxt = await ghRes.text().catch(() => '');
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: `GitHub dispatch returned HTTP ${ghRes.status}${errTxt ? `: ${errTxt.slice(0, 140)}` : ''}.`,
+        }),
+      };
+    } catch (err) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: `GitHub dispatch error: ${err.message}`,
+        }),
+      };
+    }
   }
 
   return {

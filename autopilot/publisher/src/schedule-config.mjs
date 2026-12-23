@@ -70,6 +70,40 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     notifyBeforeLowestTier: true,
     lowestTierNotifiedAt: null,
   },
+  creativeControls: {
+    enabledArchetypes: [
+      'editorial_ivory_magazine',
+      'swiss_color_flood',
+      'sculptural_data_poster',
+      'split_editorial_diptych',
+      'monolith_hardware_frame',
+      'bold_manifesto_quote',
+    ],
+    defaultPostFormat: 'auto',
+    antiRepeatWindow: 3,
+    alternateLightDarkPolarity: true,
+    carouselSlideCount: 5,
+    includeReelVoiceover: true,
+    voicePersona: 'Aoede',
+    aiCreativeDirector: true,
+    creativityTemperature: 0.45,
+    maxHashtags: 4,
+    emojiPolicy: 'minimal',
+    ctaStyle: 'brand_url',
+    stripUnverifiedFreeClaims: true,
+    appendUtmTracking: true,
+    visualQaMinScore: 88,
+    autoRetryOnQaFail: true,
+  },
+  publishingControls: {
+    approvalMode: 'auto_publish',
+    publisherTransport: 'direct_first',
+    crosspostDefaultIgAccounts: true,
+    reelShareToFeedMode: 'auto_clean_grid',
+    autoRespondComments: true,
+    autoRunPerformanceEval: true,
+    alertChannels: ['telegram', 'email', 'sms'],
+  },
   brandBlacklist: [],
   pausedUntil: null,
 };
@@ -94,6 +128,35 @@ export function normalizeScheduleConfig(raw = {}) {
   const dw = raw?.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
   const pr = raw?.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
   const cm = raw?.contentMix && typeof raw.contentMix === 'object' ? raw.contentMix : {};
+  const cc = raw?.creativeControls && typeof raw.creativeControls === 'object' ? raw.creativeControls : {};
+  const pc = raw?.publishingControls && typeof raw.publishingControls === 'object' ? raw.publishingControls : {};
+  const validArchetypes = new Set(base.creativeControls.enabledArchetypes);
+  const enabledArchetypes = Array.from(
+    new Set(
+      (Array.isArray(cc.enabledArchetypes) ? cc.enabledArchetypes : base.creativeControls.enabledArchetypes)
+        .map((a) => String(a || '').trim().toLowerCase())
+        .filter((a) => validArchetypes.has(a))
+    )
+  );
+  const validFormats = new Set(['auto', 'editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+  const validVoices = new Set(['Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda']);
+  const validEmoji = new Set(['none', 'minimal', 'expressive']);
+  const validCta = new Set(['brand_url', 'question_prompt', 'save_and_share', 'subtle']);
+  const validApprovalModes = new Set(['auto_publish', 'require_approval_all', 'require_approval_new_only', 'dry_run_only']);
+  const validTransports = new Set(['direct_first', 'direct_only', 'upload_post_only']);
+  const validReelFeedModes = new Set(['auto_clean_grid', 'always_share', 'reels_tab_only']);
+  const validAlertChannels = new Set(['telegram', 'email', 'sms', 'slack', 'discord', 'in_app']);
+  const alertChannels = Array.from(
+    new Set(
+      (Array.isArray(pc.alertChannels) ? pc.alertChannels : base.publishingControls.alertChannels)
+        .map((c) => String(c || '').trim().toLowerCase())
+        .filter((c) => validAlertChannels.has(c))
+    )
+  );
+  const tempNum = Number(cc.creativityTemperature);
+  const creativityTemperature = Number.isFinite(tempNum)
+    ? Math.max(0.1, Math.min(0.9, Math.round(tempNum * 20) / 20))
+    : base.creativeControls.creativityTemperature;
   const allowedModes = new Set(['hybrid', 'library_only', 'new_only']);
   const mixMode = allowedModes.has(String(cm.mode || '').trim().toLowerCase())
     ? String(cm.mode).trim().toLowerCase()
@@ -190,6 +253,33 @@ export function normalizeScheduleConfig(raw = {}) {
       allowLowestTier: cm.allowLowestTier === true,
       notifyBeforeLowestTier: cm.notifyBeforeLowestTier !== false,
       lowestTierNotifiedAt,
+    },
+    creativeControls: {
+      enabledArchetypes: enabledArchetypes.length > 0 ? enabledArchetypes : [...base.creativeControls.enabledArchetypes],
+      defaultPostFormat: validFormats.has(String(cc.defaultPostFormat || '')) ? String(cc.defaultPostFormat) : 'auto',
+      antiRepeatWindow: clampInt(cc.antiRepeatWindow, 1, 5, base.creativeControls.antiRepeatWindow),
+      alternateLightDarkPolarity: cc.alternateLightDarkPolarity !== false,
+      carouselSlideCount: clampInt(cc.carouselSlideCount, 3, 5, base.creativeControls.carouselSlideCount),
+      includeReelVoiceover: cc.includeReelVoiceover !== false,
+      voicePersona: validVoices.has(String(cc.voicePersona || '')) ? String(cc.voicePersona) : base.creativeControls.voicePersona,
+      aiCreativeDirector: cc.aiCreativeDirector !== false,
+      creativityTemperature,
+      maxHashtags: clampInt(cc.maxHashtags, 0, 10, base.creativeControls.maxHashtags),
+      emojiPolicy: validEmoji.has(String(cc.emojiPolicy || '')) ? String(cc.emojiPolicy) : base.creativeControls.emojiPolicy,
+      ctaStyle: validCta.has(String(cc.ctaStyle || '')) ? String(cc.ctaStyle) : base.creativeControls.ctaStyle,
+      stripUnverifiedFreeClaims: cc.stripUnverifiedFreeClaims !== false,
+      appendUtmTracking: cc.appendUtmTracking !== false,
+      visualQaMinScore: clampInt(cc.visualQaMinScore, 70, 98, base.creativeControls.visualQaMinScore),
+      autoRetryOnQaFail: cc.autoRetryOnQaFail !== false,
+    },
+    publishingControls: {
+      approvalMode: validApprovalModes.has(String(pc.approvalMode || '')) ? String(pc.approvalMode) : base.publishingControls.approvalMode,
+      publisherTransport: validTransports.has(String(pc.publisherTransport || '')) ? String(pc.publisherTransport) : base.publishingControls.publisherTransport,
+      crosspostDefaultIgAccounts: pc.crosspostDefaultIgAccounts !== false,
+      reelShareToFeedMode: validReelFeedModes.has(String(pc.reelShareToFeedMode || '')) ? String(pc.reelShareToFeedMode) : base.publishingControls.reelShareToFeedMode,
+      autoRespondComments: pc.autoRespondComments !== false,
+      autoRunPerformanceEval: pc.autoRunPerformanceEval !== false,
+      alertChannels: alertChannels.length > 0 ? alertChannels : [...base.publishingControls.alertChannels],
     },
     brandBlacklist,
     pausedUntil,
@@ -379,13 +469,26 @@ export function loadScheduleConfigLocal(configPath = DEFAULT_SCHEDULE_CONFIG_PAT
  * Loads live Schedule & Settings from private Supabase Storage (`autopilot-secrets/schedule-config.json`),
  * falling back cleanly to local `config/schedule-config.json`.
  */
+const DEFAULT_SUPABASE_PROJECT_URL = 'https://iutmwkcfbxtdxbsfnnio.supabase.co';
+
 export async function loadScheduleConfigSynced({
   configPath = DEFAULT_SCHEDULE_CONFIG_PATH,
   env = process.env,
 } = {}) {
   const local = loadScheduleConfigLocal(configPath);
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  const supabaseUrl =
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_PROJECT_URL;
+  const supabaseKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    env.SUPABASE_SERVICE_KEY ||
+    env.SUPABASE_KEY ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+    null;
   if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) {
     return local;
   }
@@ -416,8 +519,19 @@ export async function saveScheduleConfigSynced(
     fs.mkdirSync(path.dirname(configPath), { recursive: true });
     fs.writeFileSync(configPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf-8');
   }
-  const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.AUTOPILOT_LIBRARY_SUPABASE_URL || env.VITE_SUPABASE_URL;
-  const supabaseKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY || null;
+  const supabaseUrl =
+    env.NEXT_PUBLIC_SUPABASE_URL ||
+    env.SUPABASE_URL ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    env.VITE_SUPABASE_URL ||
+    DEFAULT_SUPABASE_PROJECT_URL;
+  const supabaseKey =
+    env.SUPABASE_SECRET_KEY ||
+    env.SUPABASE_SERVICE_ROLE_KEY ||
+    env.SUPABASE_SERVICE_KEY ||
+    env.SUPABASE_KEY ||
+    env.AUTOPILOT_LIBRARY_SUPABASE_KEY ||
+    null;
   if (!supabaseUrl || !supabaseKey || supabaseUrl.includes('dummy.supabase.co')) {
     return { persisted: false, config: normalized };
   }

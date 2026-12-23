@@ -119,15 +119,28 @@ export function selectVisualDirection({
   brandId = 'sentaient',
   formatOverride = 'auto',
   archetypeOverride = 'auto',
+  enabledArchetypes = null,
+  antiRepeatWindow = 3,
+  alternateLightDarkPolarity = true,
 } = {}) {
   const published = (ledgerEntries || [])
     .filter((e) => !e.dryRun && (e.status === 'published' || e.status === 'partial'))
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
 
-  const recent3 = published.slice(0, 3);
-  const recentArchetypes = new Set(recent3.map((e) => e.visualArchetype).filter(Boolean));
-  const lastPolarity = recent3[0]?.colorPolarity || 'dark'; // Prior legacy posts were all dark!
-  const lastFormat = recent3[0]?.postFormat || null;
+  const windowSize = Math.max(1, Math.min(5, Math.round(Number(antiRepeatWindow) || 3)));
+  const recent = published.slice(0, windowSize);
+  const recentArchetypes = new Set(recent.map((e) => e.visualArchetype).filter(Boolean));
+  const lastPolarity = recent[0]?.colorPolarity || 'dark'; // Prior legacy posts were all dark!
+  const lastFormat = recent[0]?.postFormat || null;
+
+  const allowedSet =
+    Array.isArray(enabledArchetypes) && enabledArchetypes.length > 0
+      ? new Set(enabledArchetypes)
+      : null;
+  const archetypePool = allowedSet
+    ? EDITORIAL_ARCHETYPES.filter((a) => allowedSet.has(a.id))
+    : EDITORIAL_ARCHETYPES;
+  const activeArchetypes = archetypePool.length > 0 ? archetypePool : EDITORIAL_ARCHETYPES;
 
   // Format selection
   const normalizedFormatOverride = String(formatOverride || 'auto').toLowerCase();
@@ -160,13 +173,16 @@ export function selectVisualDirection({
     };
   }
 
-  const avoidDark = lastPolarity === 'dark';
-  const eligible = EDITORIAL_ARCHETYPES.filter((a) => !recentArchetypes.has(a.id));
-  const polarityMatched = avoidDark
-    ? eligible.filter((a) => a.polarity !== 'dark')
-    : eligible.filter((a) => a.polarity === 'dark' || a.polarity === 'color');
+  const avoidDark = alternateLightDarkPolarity && lastPolarity === 'dark';
+  const eligible = activeArchetypes.filter((a) => !recentArchetypes.has(a.id));
+  const baseEligible = eligible.length > 0 ? eligible : activeArchetypes;
+  const polarityMatched = alternateLightDarkPolarity
+    ? avoidDark
+      ? baseEligible.filter((a) => a.polarity !== 'dark')
+      : baseEligible.filter((a) => a.polarity === 'dark' || a.polarity === 'color')
+    : baseEligible;
 
-  const pool = polarityMatched.length > 0 ? polarityMatched : (eligible.length > 0 ? eligible : EDITORIAL_ARCHETYPES);
+  const pool = polarityMatched.length > 0 ? polarityMatched : baseEligible;
 
   // Deterministic spread using published count + brand hash so consecutive brands feel distinct
   const brandHash = [...String(brandId || 'sentaient')].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
@@ -899,7 +915,21 @@ async function launchEditorialBrowser() {
     '--mute-audio',
   ];
 
-  // Try repo's proven Puppeteer launcher first (works on macOS & Linux CI)
+  // Prefer playwright-core with system Chrome (fast & reliable on macOS and Linux CI)
+  try {
+    const { chromium } = await import('playwright-core');
+    const sysChrome = findChromeExecutable();
+    if (sysChrome) {
+      return {
+        kind: 'playwright',
+        browser: await chromium.launch({ headless: true, executablePath: sysChrome, args, timeout: 30000 }),
+      };
+    }
+  } catch {
+    // Fall through to Puppeteer
+  }
+
+  // Secondary fallback: repo's Puppeteer launcher
   try {
     const pup = (await import('puppeteer')).default;
     try {
@@ -917,10 +947,10 @@ async function launchEditorialBrowser() {
       }
     }
   } catch {
-    // Fall through to playwright-core
+    // Fall through to playwright-core cached shell
   }
 
-  // Secondary fallback: playwright-core using cached headless shell or system Chrome
+  // Tertiary fallback: playwright-core using cached headless shell or default binary
   const { chromium } = await import('playwright-core');
   const home = process.env.HOME || '';
   const candidates = [
@@ -1034,11 +1064,13 @@ export async function renderEditorialCarousel({
   brandProfile = null,
   issueNumber = '01',
   outDir,
+  slideCount = 5,
 }) {
   fs.mkdirSync(outDir, { recursive: true });
   const width = 1080;
   const height = 1350;
   const slides = creative?.slides || [];
+  const targetCount = Math.max(3, Math.min(5, Math.round(Number(slideCount) || 5)));
 
   const slidePaths = [
     path.join(outDir, 'slide_01_cover.png'),
@@ -1135,8 +1167,16 @@ export async function renderEditorialCarousel({
     },
   ];
 
-  await renderHtmlPagesWithChrome(jobs);
-  return { coverPath: slidePaths[0], slidePaths };
+  const selectedJobs =
+    targetCount === 3
+      ? [jobs[0], jobs[1], jobs[4]]
+      : targetCount === 4
+      ? [jobs[0], jobs[1], jobs[2], jobs[4]]
+      : jobs;
+  const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
+
+  await renderHtmlPagesWithChrome(selectedJobs);
+  return { coverPath: selectedSlidePaths[0], slidePaths: selectedSlidePaths };
 }
 
 /**
@@ -1151,6 +1191,7 @@ export async function renderEditorialMotionReel({
   issueNumber = '01',
   outDir,
   includeVoiceover = true,
+  voiceName = 'Aoede',
 }) {
   fs.mkdirSync(outDir, { recursive: true });
   const slides = creative?.slides || [];
@@ -1256,7 +1297,7 @@ export async function renderEditorialMotionReel({
       const voOut = path.join(outDir, 'reel_voiceover.wav');
       const vo = await synthesizeSpeechSegment({
         text: creative.voiceoverScript,
-        voiceName: 'Aoede',
+        voiceName: String(voiceName || 'Aoede'),
         outWavPath: voOut,
         langCode: 'en',
         allowFallback: false,

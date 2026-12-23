@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
+import AutopilotAdvancedControls from './AutopilotAdvancedControls';
 
 const LOCAL_STORAGE_KEY = 'autopilot_schedule_config_v1';
 
@@ -53,6 +54,40 @@ const PRESET_DEFAULT = {
     allowLowestTier: false,
     notifyBeforeLowestTier: true,
     lowestTierNotifiedAt: null,
+  },
+  creativeControls: {
+    enabledArchetypes: [
+      'editorial_ivory_magazine',
+      'swiss_color_flood',
+      'sculptural_data_poster',
+      'split_editorial_diptych',
+      'monolith_hardware_frame',
+      'bold_manifesto_quote',
+    ],
+    defaultPostFormat: 'auto',
+    antiRepeatWindow: 3,
+    alternateLightDarkPolarity: true,
+    carouselSlideCount: 5,
+    includeReelVoiceover: true,
+    voicePersona: 'Aoede',
+    aiCreativeDirector: true,
+    creativityTemperature: 0.45,
+    maxHashtags: 4,
+    emojiPolicy: 'minimal',
+    ctaStyle: 'brand_url',
+    stripUnverifiedFreeClaims: true,
+    appendUtmTracking: true,
+    visualQaMinScore: 88,
+    autoRetryOnQaFail: true,
+  },
+  publishingControls: {
+    approvalMode: 'auto_publish',
+    publisherTransport: 'direct_first',
+    crosspostDefaultIgAccounts: true,
+    reelShareToFeedMode: 'auto_clean_grid',
+    autoRespondComments: true,
+    autoRunPerformanceEval: true,
+    alertChannels: ['telegram', 'email', 'sms'],
   },
   brandBlacklist: [],
   pausedUntil: null,
@@ -165,6 +200,7 @@ export default function AutopilotScheduleSettings() {
   const [status, setStatus] = useState(null);
   const [customSlot, setCustomSlot] = useState('');
   const [clockTick, setClockTick] = useState(() => new Date());
+  const [subSection, setSubSection] = useState('all');
 
   useEffect(() => {
     const timer = setInterval(() => setClockTick(new Date()), 30000);
@@ -199,6 +235,8 @@ export default function AutopilotScheduleSettings() {
             daytimeWindow: { ...hydrated.daytimeWindow, ...(data.config.daytimeWindow || {}) },
             platformRules: { ...hydrated.platformRules, ...(data.config.platformRules || {}) },
             contentMix: { ...hydrated.contentMix, ...(data.config.contentMix || {}) },
+            creativeControls: { ...hydrated.creativeControls, ...(data.config.creativeControls || {}) },
+            publishingControls: { ...hydrated.publishingControls, ...(data.config.publishingControls || {}) },
           };
           src = data.source || 'supabase';
         }
@@ -287,6 +325,29 @@ export default function AutopilotScheduleSettings() {
     setConfig((prev) => ({
       ...prev,
       contentMix: { ...(prev.contentMix || PRESET_DEFAULT.contentMix), ...patch },
+    }));
+
+  const updateCreative = (patch) =>
+    setConfig((prev) => ({
+      ...prev,
+      creativeControls: { ...(prev.creativeControls || PRESET_DEFAULT.creativeControls), ...patch },
+    }));
+
+  const updatePublishing = (patch) =>
+    setConfig((prev) => ({
+      ...prev,
+      publishingControls: { ...(prev.publishingControls || PRESET_DEFAULT.publishingControls), ...patch },
+    }));
+
+  const handleImportConfig = (raw) =>
+    setConfig((prev) => ({
+      ...prev,
+      ...raw,
+      daytimeWindow: { ...prev.daytimeWindow, ...(raw.daytimeWindow || {}) },
+      platformRules: { ...prev.platformRules, ...(raw.platformRules || {}) },
+      contentMix: { ...prev.contentMix, ...(raw.contentMix || {}) },
+      creativeControls: { ...prev.creativeControls, ...(raw.creativeControls || {}) },
+      publishingControls: { ...prev.publishingControls, ...(raw.publishingControls || {}) },
     }));
 
   const toggleInList = (field, value) =>
@@ -519,7 +580,33 @@ export default function AutopilotScheduleSettings() {
         )}
       </section>
 
+      {/* In-Page Control Center Quick Navigation */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-900/90 border border-slate-800 p-2">
+        {[
+          { id: 'all', label: 'All Controls' },
+          { id: 'schedule', label: 'Schedule' },
+          { id: 'mix', label: 'Content Mix & Tiers' },
+          { id: 'creative', label: 'Creative & Voice Studio' },
+          { id: 'platforms', label: 'Platforms & IG' },
+          { id: 'automation', label: 'Automation & Run Now' },
+        ].map((sec) => (
+          <button
+            key={sec.id}
+            type="button"
+            onClick={() => setSubSection(sec.id)}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+              subSection === sec.id
+                ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-600'
+            }`}
+          >
+            {sec.label}
+          </button>
+        ))}
+      </div>
+
       {/* Daytime Window & Overnight Slots */}
+      {(subSection === 'all' || subSection === 'schedule') && (
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -725,8 +812,10 @@ export default function AutopilotScheduleSettings() {
           </div>
         </section>
       </div>
+      )}
 
       {/* Content Mix & Rating Tier Drain Gate */}
+      {(subSection === 'all' || subSection === 'mix') && (
       <section className="rounded-2xl bg-slate-900/90 border border-indigo-500/30 p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
@@ -885,8 +974,20 @@ export default function AutopilotScheduleSettings() {
           </label>
         </div>
       </section>
+      )}
+
+      {/* Creative Studio, Voice, Copy Governance & Automation Controls */}
+      <AutopilotAdvancedControls
+        config={config}
+        updateCreative={updateCreative}
+        updatePublishing={updatePublishing}
+        onImportConfig={handleImportConfig}
+        onNotify={setStatus}
+        activeSection={subSection}
+      />
 
       {/* Integrity Gate, Routing & Per-Brand Controls */}
+      {(subSection === 'all' || subSection === 'platforms') && (
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-5">
         <div className="flex items-center gap-2 text-xs font-mono uppercase text-cyan-300">
           <ShieldCheck className="w-4 h-4" /> Safety Gates, Platforms &amp; Brand Pause Controls
@@ -1052,6 +1153,7 @@ export default function AutopilotScheduleSettings() {
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

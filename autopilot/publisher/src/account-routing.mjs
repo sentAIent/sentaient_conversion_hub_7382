@@ -211,7 +211,7 @@ export function resolveBrandPlatformTargets({
   brand,
   env = process.env,
   brandProfiles = null,
-  useConfigDefaults = env === process.env,
+  useConfigDefaults = env === process.env || env?.AUTOPILOT_USE_CONFIG_DEFAULTS === 'true',
 } = {}) {
   const p = String(platform || '').trim().toLowerCase();
   const cfg = getPlatformConfigFields(p);
