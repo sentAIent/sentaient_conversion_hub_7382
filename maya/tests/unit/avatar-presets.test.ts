@@ -49,7 +49,7 @@ describe('Professional & Enterprise Avatar Presets', () => {
     expect(enterprisePresets).toHaveLength(11);
     const lifestylePresets = getLifestyleAvatarPresets();
     expect(lifestylePresets).toHaveLength(20);
-    expect(AVATAR_PRESET_OPTIONS.length).toBe(44);
+    expect(AVATAR_PRESET_OPTIONS.length).toBe(49);
 
     const ids = enterprisePresets.map((p) => p.id);
     expect(ids).toContain('/avatars/enterprise/business-male-ceo.glb');
@@ -135,6 +135,8 @@ describe('Professional & Enterprise Avatar Presets', () => {
     );
     expect(getAvatarPresetById('/avatars/companion.vrm')?.id).toBe('/avatars/avatar-sample-a.vrm');
     expect(getAvatarPresetById('/avatars/realistic-michelle.glb')?.id).toBe('/avatars/vrm1-sample.vrm');
+    expect(getAvatarPresetById('/avatars/realistic-soldier.glb')?.id).toBe('/avatars/enterprise/business-male-01.glb');
+    expect(getAvatarPresetById('/avatars/realistic-male.glb')?.id).toBe('/avatars/enterprise/business-male-04.glb');
   });
 
   it('supports Enterprise Photorealistic Live Avatar provider persistence & graceful fallback', async () => {
@@ -356,7 +358,7 @@ describe('Professional & Enterprise Avatar Presets', () => {
     expect(serialized).not.toContain('cloveh2o');
   });
 
-  it('exposes 20 unique Everyday & Lifestyle human avatars with distinct #lifestyle- IDs, gender-matched voices, and default customizations', () => {
+  it('exposes 20 unique Everyday & Lifestyle human avatars with distinct everyday GLBs, zero corporate suit clones, and legacy alias support', () => {
     const lifestyle = getLifestyleAvatarPresets();
     expect(lifestyle).toHaveLength(20);
     const ids = new Set(lifestyle.map((p) => p.id));
@@ -364,18 +366,29 @@ describe('Professional & Enterprise Avatar Presets', () => {
 
     for (const preset of lifestyle) {
       expect(preset.styleCategory).toBe('lifestyle');
-      expect(preset.id).toContain('#lifestyle-');
+      expect(preset.id).toMatch(/^\/avatars\/everyday\/everyday-[a-z]+\.glb$/);
+      expect(preset.vrmPath).toBe(preset.id);
+      expect(preset.id).not.toContain('/avatars/enterprise/');
+      expect(preset.id).not.toContain('business-');
+      expect(preset.thumbnailUrl).toMatch(/^\/avatars\/thumbs\/everyday-[a-z]+\.png$/);
       expect(preset.isProfessional).toBeFalsy();
       expect(preset.defaultCustomization).toBeTruthy();
       expect(getAvatarPresetById(preset.id)?.id).toBe(preset.id);
       expect(getAvatarPresetById(`/maya${preset.id}`)?.id).toBe(preset.id);
     }
 
-    expect(getAvatarPresetById('/avatars/enterprise/business-female-01.glb#lifestyle-snowboarder')?.name).toContain(
+    expect(getAvatarPresetById('/avatars/everyday/everyday-snowboarder.glb')?.name).toContain(
       'Snowboarder'
     );
-    expect(getAvatarPresetById('/avatars/enterprise/business-male-04.glb#lifestyle-skateboarder')?.name).toContain(
+    expect(getAvatarPresetById('/avatars/everyday/everyday-skateboarder.glb')?.name).toContain(
       'Skateboarder'
+    );
+    // Legacy saved #lifestyle- IDs still resolve cleanly to their unique everyday GLB
+    expect(getAvatarPresetById('/avatars/enterprise/business-female-01.glb#lifestyle-snowboarder')?.id).toBe(
+      '/avatars/everyday/everyday-snowboarder.glb'
+    );
+    expect(getAvatarPresetById('/avatars/enterprise/business-male-04.glb#lifestyle-skateboarder')?.id).toBe(
+      '/avatars/everyday/everyday-skateboarder.glb'
     );
   });
 });

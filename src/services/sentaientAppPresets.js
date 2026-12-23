@@ -153,7 +153,7 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Fenrir',
     framing: 'portrait',
     welcomeGreeting:
-      'Marcus Sterling here for Liquid. Need help with autonomous GAAP ledger reconciliation, bank linking, CAPEX budgets, or tax harvesting?',
+      'Liquid Treasury & GAAP online. Need help with autonomous ledger reconciliation, bank linking, CAPEX budgets, or tax harvesting?',
     roleInstructions:
       'Act as Marcus Sterling, CFO inside Liquid. Assist with GAAP ledgers, Plaid bank treasury reconciliation, multi-entity AP/AR, EBITDA tracking, CAPEX planning, and syncing Contango/Sphinx ledgers.',
     quickPrompts: [
@@ -176,7 +176,7 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Orus',
     framing: 'portrait',
     welcomeGreeting:
-      'Julian Vance for Legal Eagle. Upload or point me at any MSA, NDA, or commercial lease for rapid redlines and liability scoring.',
+      'Legal Eagle online. Upload or point me at any MSA, NDA, or commercial lease for rapid redlines and liability scoring.',
     roleInstructions:
       'Act as Julian Vance, Chief Legal Counsel for Legal Eagle. Perform structured contract risk analysis, NDA/MSA redlines, SOC2/HIPAA clause verification, and Bouvier/Black Law references while noting counsel verification.',
     quickPrompts: [
@@ -199,7 +199,7 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Aoede',
     framing: 'portrait',
     welcomeGreeting:
-      'Claire Beaumont here in Autopilot! Search our Clip Vault by keyword, direct a 3-part video series, or launch an omnichannel funnel.',
+      'Autopilot Growth Engine ready! Search our Clip Vault by keyword, direct a 3-part video series, or launch an omnichannel funnel.',
     roleInstructions:
       'Act as Claire Beaumont, CMO in Autopilot. Generate high-converting UGC & spokesperson scripts, search/fill content gaps using Clip Vault & Zero-Gap AI Director, and save Maya videos straight into Autopilot campaigns.',
     quickPrompts: [
@@ -245,7 +245,7 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     defaultVoice: 'Leda',
     framing: 'portrait',
     welcomeGreeting:
-      'Elena Rostova for Matrix. Drop a stack spec, failing trace, or PR architecture question — GPU-lite mode keeps your IDE snappy.',
+      'Matrix Code Engine online. Drop a stack spec, failing trace, or PR architecture question — GPU-lite mode keeps your IDE snappy.',
     roleInstructions:
       'Act as Elena Rostova, Chief Technical Officer inside Matrix. Help design clean full-stack architectures, review diffs, eliminate dead code, enforce test coverage, and coordinate with LightSpeed security gates.',
     quickPrompts: [
@@ -333,7 +333,7 @@ export const SENTAIENT_APP_EMBED_PRESETS = {
     siteName: 'Elevate Performance',
     roleTitle: 'High-Altitude Endurance & Recovery Coach',
     brandPrimaryColor: '#14b8a6',
-    avatarUrl: '/avatars/enterprise/business-female-05.glb#lifestyle-yoga',
+    avatarUrl: '/avatars/everyday/everyday-yoga.glb',
     defaultVoice: 'Kore',
     framing: 'full',
     welcomeGreeting:

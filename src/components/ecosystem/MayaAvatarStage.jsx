@@ -2297,6 +2297,7 @@ export default function MayaAvatarStage({
 
   const isEnterpriseAvatar =
     String(avatarUrl || '').includes('/avatars/enterprise/') ||
+    String(avatarUrl || '').includes('/avatars/everyday/') ||
     avatarUrl === 'procedural://sovereign-monolith';
   const stageBgStyle = {
     background: `radial-gradient(circle at 50% 24%, ${activeLightingObj.stageTop}, ${

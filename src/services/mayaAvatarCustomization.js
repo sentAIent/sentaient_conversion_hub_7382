@@ -633,7 +633,12 @@ export function applyAvatarAppearanceMaterials(root, rawProfile, ctx = {}) {
   if (!root) return;
   const p = normalizeAvatarCustomization(rawProfile);
   const baseUrl = String(ctx.baseVrmUrl || '');
-  const isRocketboxModel = Boolean(ctx.isRocketboxModel || root.userData?.isRocketbox || baseUrl.includes('/avatars/enterprise/'));
+  const isRocketboxModel = Boolean(
+    ctx.isRocketboxModel ||
+      root.userData?.isRocketbox ||
+      baseUrl.includes('/avatars/enterprise/') ||
+      baseUrl.includes('/avatars/everyday/')
+  );
   const isValidModel = Boolean(
     ctx.isValidModel ||
       root.getObjectByName?.('H_DDS_HighRes') ||
