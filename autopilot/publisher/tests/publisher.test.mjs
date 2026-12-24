@@ -1809,11 +1809,18 @@ test('creative director eliminates ellipsis truncation, hanging endings, and bui
   assert.ok(pkg.captions.linkedin.length > 80);
 });
 
-test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 3 archetypes, and cycles formats', () => {
-  assert.equal(EDITORIAL_ARCHETYPES.length, 9);
-  assert.deepEqual(POST_FORMATS, ['editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 5 archetypes, and cycles 6 formats', () => {
+  assert.equal(EDITORIAL_ARCHETYPES.length, 11);
+  assert.deepEqual(POST_FORMATS, [
+    'editorial_carousel',
+    'editorial_poster',
+    'editorial_motion_reel',
+    'product_demo_reel',
+    'data_stat_card',
+    'visual_bento_showcase',
+  ]);
 
-  // After a dark post, must pick non-dark and never repeat recent 3 archetypes
+  // After a dark post, must pick non-dark/non-cinema and never repeat recent 3-5 archetypes
   const d1 = selectVisualDirection({
     brandId: 'mindwave',
     ledgerEntries: [
@@ -1823,20 +1830,42 @@ test('selectVisualDirection alternates dark vs light/color polarity, avoids repe
     ],
   });
   assert.notEqual(d1.colorPolarity, 'dark');
+  assert.notEqual(d1.colorPolarity, 'cinema');
   assert.notEqual(d1.archetypeId, 'sculptural_data_poster');
   assert.notEqual(d1.archetypeId, 'monolith_hardware_frame');
   assert.notEqual(d1.archetypeId, 'editorial_ivory_magazine');
-  assert.equal(d1.postFormat, 'editorial_poster');
+  assert.notEqual(d1.postFormat, 'editorial_carousel');
+  assert.notEqual(d1.postFormat, 'editorial_motion_reel');
+  assert.notEqual(d1.postFormat, 'editorial_poster');
 
   const d2 = selectVisualDirection({
     brandId: 'fantasyquant',
     ledgerEntries: [
       { status: 'published', publishedAt: '2026-12-21T01:00:00Z', visualArchetype: d1.archetypeId, colorPolarity: d1.colorPolarity, postFormat: d1.postFormat },
       { status: 'published', publishedAt: '2026-12-20T01:00:00Z', visualArchetype: 'sculptural_data_poster', colorPolarity: 'dark', postFormat: 'editorial_carousel' },
+      { status: 'published', publishedAt: '2026-12-19T01:00:00Z', visualArchetype: 'monolith_hardware_frame', colorPolarity: 'dark', postFormat: 'editorial_motion_reel' },
     ],
   });
-  assert.equal(d2.postFormat, 'editorial_motion_reel');
+  assert.notEqual(d2.postFormat, d1.postFormat);
   assert.notEqual(d2.archetypeId, d1.archetypeId);
+
+  const dUcb = selectVisualDirection({
+    brandId: 'autopilot',
+    ledgerEntries: [],
+    optimizationPolicy: {
+      formats: {
+        editorial_carousel: { ucbScore: 1.0 },
+        visual_bento_showcase: { ucbScore: 2.9 },
+      },
+      archetypes: {
+        comparison_vs_card: { ucbScore: 2.8 },
+        bento_feature_grid: { ucbScore: 2.7 },
+        editorial_ivory_magazine: { ucbScore: 0.5 },
+      },
+    },
+  });
+  assert.equal(dUcb.postFormat, 'visual_bento_showcase');
+  assert.equal(dUcb.archetypeId, 'bento_feature_grid');
 });
 
 test('publishDirectInstagram supports native CAROUSEL multi-slide posts and FB attached_media carousels', async () => {
@@ -2274,19 +2303,28 @@ test('generateFreshBrandCandidate passes validateBrandContentIntegrity for ALL 1
   assert.equal(next, 'mindwave');
 });
 
-test('normalizeInstagramPlacements and schedule-config support post, story, reel, and all combinations', () => {
-  assert.deepEqual(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramPlacements, ['post', 'story']);
+test('normalizeInstagramPlacements and schedule-config support post, story, reel, Trial Reels, and all combinations', () => {
+  assert.deepEqual(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramPlacements, ['post', 'story', 'reel']);
   assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramStoryFormat, 'image');
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.enabled, true);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.graduationStrategy, 'SS_PERFORMANCE');
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.trialRatioPercent, 60);
   assert.deepEqual(normalizeInstagramPlacements('post,story,reel'), ['post', 'story', 'reel']);
   assert.deepEqual(normalizeInstagramPlacements(['story', 'STORY', 'invalid']), ['story']);
   assert.deepEqual(normalizeInstagramPlacements(['reel', 'story']), ['reel', 'story']);
-  assert.deepEqual(normalizeInstagramPlacements([]), ['post', 'story']);
+  assert.deepEqual(normalizeInstagramPlacements([]), ['post', 'story', 'reel']);
 
   const cfg = normalizeScheduleConfig({
-    platformRules: { instagramPlacements: ['post', 'story', 'reel'], instagramStoryFormat: 'video' },
+    platformRules: {
+      instagramPlacements: ['post', 'story', 'reel'],
+      instagramStoryFormat: 'video',
+      instagramTrialReels: { enabled: true, graduationStrategy: 'MANUAL', trialRatioPercent: 80 },
+    },
   });
   assert.deepEqual(cfg.platformRules.instagramPlacements, ['post', 'story', 'reel']);
   assert.equal(cfg.platformRules.instagramStoryFormat, 'video');
+  assert.equal(cfg.platformRules.instagramTrialReels.graduationStrategy, 'MANUAL');
+  assert.equal(cfg.platformRules.instagramTrialReels.trialRatioPercent, 80);
 });
 
 test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+Story+Reel) across multiple IG accounts', async () => {
@@ -2539,21 +2577,23 @@ test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/vi
     assert.ok(html.includes('<img src="/public/elevate_'), `${archId} must embed full-bleed Elevate key-art image`);
   }
 
-  // Ensure Elevate is strictly locked to the 3 100% full-bleed cinema/game archetypes,
-  // defaults to single poster (never 5-slide PDF deck), caps carousels at 3, and uses game-native slide copy
+  // Ensure Elevate rotates across full-bleed visual archetypes (including split diptych & bento),
+  // bans text-only/PDF boxes, removes forced editorial_poster hijack, and caps carousels at 4
   const elevateDna = loadBrandCreativeDna('elevate');
   assert.deepEqual(elevateDna.allowedArchetypes, [
     'cinematic_action_poster',
     'game_hud_keyart',
     'editorial_magazine_cover',
+    'split_editorial_diptych',
+    'bento_feature_grid',
   ]);
-  assert.ok(elevateDna.bannedArchetypes.includes('split_editorial_diptych'));
+  assert.ok(elevateDna.bannedArchetypes.includes('bold_manifesto_quote'));
   assert.ok(elevateDna.bannedArchetypes.includes('monolith_hardware_frame'));
-  assert.equal(elevateDna.defaultFormat, 'editorial_poster');
-  assert.equal(elevateDna.maxCarouselSlides, 3);
+  assert.equal(elevateDna.defaultFormat, undefined);
+  assert.equal(elevateDna.maxCarouselSlides, 4);
 
   const elevateDir = selectVisualDirection({ ledgerEntries: [], brandId: 'elevate', formatOverride: 'auto' });
-  assert.equal(elevateDir.postFormat, 'editorial_poster');
+  assert.ok(POST_FORMATS.includes(elevateDir.postFormat));
   assert.ok(elevateDna.allowedArchetypes.includes(elevateDir.archetypeId));
 
   const elevatePkg = buildDeterministicCreativePackage({
@@ -3138,7 +3178,7 @@ test('connected 15-app media registry & smart selector cover all apps without re
   assert.equal(demoPick.type, 'app_demo_ui', `Expected app_demo_ui for demo cover, got ${demoPick.type}`);
 
   const used = new Set();
-  const worldPick = selectBestBackgroundForSlide({
+  const fullBleedPick = selectBestBackgroundForSlide({
     brandId: 'sphinx',
     archetypeId: 'cinematic_action_poster',
     slideIndex: 2,
@@ -3146,8 +3186,9 @@ test('connected 15-app media registry & smart selector cover all apps without re
     headline: 'Explore the 3D world universe',
     usedPaths: used,
   });
-  assert.equal(worldPick.type, 'world_3d', `Expected world_3d for 3D world beat, got ${worldPick.type}`);
-  assert.ok(used.has(worldPick.path), 'Selector must record chosen path in usedPaths');
+  assert.equal(fullBleedPick.type, 'editorial_keyart', `Full-bleed archetypes must ONLY pick clean editorial_keyart, got ${fullBleedPick.type}`);
+  assert.ok(!/world\.jpg|demo_0\d\.jpg/i.test(fullBleedPick.path), 'Full-bleed archetypes must never pick world.jpg or demo screenshots');
+  assert.ok(used.has(fullBleedPick.path), 'Selector must record chosen path in usedPaths');
 
   const secondPick = selectBestBackgroundForSlide({
     brandId: 'sphinx',
@@ -3157,7 +3198,7 @@ test('connected 15-app media registry & smart selector cover all apps without re
     headline: 'Explore the 3D world universe',
     usedPaths: used,
   });
-  assert.notEqual(secondPick.path, worldPick.path, 'Selector must avoid repeating paths already in usedPaths');
+  assert.notEqual(secondPick.path, fullBleedPick.path, 'Selector must avoid repeating paths already in usedPaths');
 
   const pool = getBrandMediaPool('autopilot');
   assert.ok(pool.world3d.length >= 1, 'Expected AutoPilot world3d asset');
@@ -3309,4 +3350,198 @@ test('markLibraryItemPublishedInSupabase, direct Meta metrics, and enriched cali
   assert.equal(cal.brandLeaderboard[0].brandId, 'sphinx');
   assert.equal(cal.archetypePerformance[0].archetype, 'cinematic_action_poster');
   assert.equal(cal.topPerformingPosts[0].views, 400);
+});
+
+test('all 15 brands have >=3 clean zero-text editorialKeyart assets, zero banned polluted paths, and anti-repeat recentBackgroundPaths', async () => {
+  const { loadAppMediaRegistry, getBrandMediaPool, selectBestBackgroundForSlide, BANNED_BASENAMES } = await import('../src/app-media-selector.mjs');
+  const registry = loadAppMediaRegistry({ forceReload: true });
+  const brands = Object.keys(registry.brands || {});
+  assert.ok(brands.length >= 15, `Expected >=15 brands, got ${brands.length}`);
+
+  for (const bId of brands) {
+    const pool = getBrandMediaPool(bId);
+    assert.ok(pool.editorialKeyart.length >= 3, `${bId} needs >=3 clean editorialKeyart assets, found ${pool.editorialKeyart.length}`);
+    for (const item of pool.editorialKeyart) {
+      const base = path.basename(item.path).toLowerCase();
+      assert.equal(BANNED_BASENAMES.has(base), false, `${bId} references banned asset ${base}`);
+      assert.equal(fs.existsSync(path.join(REPO_ROOT, item.path)), true, `${bId} missing file on disk: ${item.path}`);
+    }
+  }
+
+  const recent = new Set(getBrandMediaPool('legaleagle').editorialKeyart.slice(0, 2).map((a) => a.path));
+  const pick = selectBestBackgroundForSlide({
+    brandId: 'legaleagle',
+    archetypeId: 'editorial_magazine_cover',
+    slideIndex: 0,
+    slideKind: 'cover',
+    headline: 'Stop Missing Contract Deadlines',
+    recentBackgroundPaths: recent,
+    usedPaths: new Set(),
+  });
+  assert.equal(recent.has(pick.path), false, 'Selector must avoid repeating recentBackgroundPaths across runs');
+});
+
+test('native IG Story layouts, comparison_vs_card headers, and carousel contrast slide maximize readability', async () => {
+  const { STORY_LAYOUTS, buildNativeStoryHtml, buildEditorialCoverHtml, buildCarouselSlideHtml } = await import('../src/editorial-studio.mjs');
+  assert.equal(STORY_LAYOUTS.length, 4);
+
+  const brandMeta = { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot', logoAsset: 'public/autopilot_logo_final.png' };
+  const creative = {
+    coverHeadline: 'Turn One Idea Into 15 Posts',
+    subheadline: 'Plan, design, publish, and learn autonomously across every social channel.',
+    shortDomain: 'sentaient.com/autopilot',
+    heroStat: { value: '6x', label: 'FORMAT DIVERSITY' },
+    slides: [
+      { kind: 'cover', headline: 'Turn One Idea Into 15 Posts' },
+      { kind: 'contrast', oldWay: 'Hours spent tweaking identical templates every morning.', newWay: 'AutoPilot rotates 11 visual layouts and learns what converts.' },
+    ],
+  };
+
+  for (const layout of STORY_LAYOUTS) {
+    const { html } = buildNativeStoryHtml({ layout, creative, brandMeta });
+    assert.ok(html.includes('padding:210px 64px 235px'), `${layout} must respect IG 9:16 safe padding`);
+    assert.ok(html.includes('width:108px;height:108px'), `${layout} must render prominent 108px brand logo`);
+    assert.ok(html.includes('font-size:58px'), `${layout} must render prominent 58px brand name`);
+    if (layout === 'story_vs_split') {
+      assert.ok(html.includes('THE OLD WAY'), 'story_vs_split must show THE OLD WAY pill');
+      assert.ok(html.includes('WITH AUTOPILOT'), 'story_vs_split must show WITH AUTOPILOT pill');
+    }
+  }
+
+  const vsCoverHtml = buildEditorialCoverHtml({ archetypeId: 'comparison_vs_card', creative, brandMeta });
+  assert.ok(vsCoverHtml.includes('THE OLD WAY') && vsCoverHtml.includes('background:#DC2626'), 'comparison_vs_card must use high-contrast crimson THE OLD WAY pill');
+  assert.ok(vsCoverHtml.includes('WITH AUTOPILOT'), 'comparison_vs_card must use prominent WITH [BRAND] pill');
+
+  const slideHtml = buildCarouselSlideHtml({ slideKind: 'contrast', slideData: creative.slides[1], slideNumber: 2, totalSlides: 5, creative, brandMeta, archetypeId: 'editorial_ivory_magazine' });
+  assert.ok(slideHtml.includes('THE OLD WAY') && slideHtml.includes('WITH AUTOPILOT'), 'Carousel contrast slide must prominently label THE OLD WAY & WITH [BRAND]');
+});
+
+test('publishDirectInstagram sends trial_params for Trial Reels and falls back cleanly on ineligible account', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_trial_reel_'));
+  const mp4Path = path.join(tmpDir, 'reel.mp4');
+  fs.writeFileSync(mp4Path, Buffer.alloc(512, 1));
+  const seenParams = [];
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/storage/v1/object/')) return new Response(JSON.stringify({ Key: 'ok' }), { status: 200 });
+    if (u.includes('/media_publish')) return new Response(JSON.stringify({ id: 'ig_pub_trial_1' }), { status: 200 });
+    if (u.includes('/media')) {
+      const b = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : {};
+      seenParams.push(b);
+      if (b.trial_params) {
+        return new Response(JSON.stringify({ error: { message: 'Account not eligible for trial_params' } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ id: 'fallback_container_1' }), { status: 200 });
+    }
+    if (u.includes('fields=status_code')) return new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200 });
+    if (u.includes('fields=permalink')) return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/reel/TEST/' }), { status: 200 });
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  try {
+    const res = await publishDirectInstagram({
+      brand: { id: 'client_trial' },
+      copy: { videoCaption: 'Trial reel test' },
+      media: {
+        formatId: 'editorial_motion_reel',
+        videoPath: mp4Path,
+        instagramPlacements: ['reel'],
+        useTrialReel: true,
+        trialGraduationStrategy: 'SS_PERFORMANCE',
+      },
+      runId: 'trial_test_1',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'meta_real_token_1234567890',
+        INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+        INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108',
+        AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'false',
+        NEXT_PUBLIC_SUPABASE_URL: 'https://example-proj.supabase.co',
+        SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+      },
+    });
+    assert.equal(res.success, true);
+    assert.equal(seenParams.length, 2, 'Should attempt trial_params first then fall back once');
+    assert.ok(seenParams[0].trial_params.includes('SS_PERFORMANCE'));
+    assert.equal(seenParams[1].trial_params, undefined);
+    assert.equal(res.accountResults[0].isTrialReel, false, 'Fallback reel should accurately record isTrialReel=false');
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('media-type-aware IG Insights v22.0, conversion attribution, and computeAutonomousOptimizationPolicy work end-to-end', async () => {
+  const { fetchDirectMetaMetricsForEntry, summarizeConversions, computeAutonomousOptimizationPolicy } = await import('../src/performance-eval.mjs');
+  const requestedUrls = [];
+  const fakeFetch = async (url) => {
+    const u = String(url);
+    requestedUrls.push(u);
+    if (u.includes('story_123?fields=')) {
+      return { ok: true, json: async () => ({ media_type: 'IMAGE', media_product_type: 'STORY', like_count: 0, comments_count: 0 }) };
+    }
+    if (u.includes('story_123/insights?metric=views,reach,replies')) {
+      return { ok: false, status: 400, json: async () => ({}) };
+    }
+    if (u.includes('story_123/insights?metric=views&')) {
+      return { ok: true, json: async () => ({ data: [{ name: 'views', values: [{ value: 180 }] }] }) };
+    }
+    if (u.includes('story_123/insights?metric=reach&')) {
+      return { ok: true, json: async () => ({ data: [{ name: 'reach', values: [{ value: 140 }] }] }) };
+    }
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+
+  const storyMetrics = await fetchDirectMetaMetricsForEntry(
+    { liveUrls: [{ platform: 'instagram', postId: 'story_123', placement: 'story' }] },
+    { META_PAGE_ACCESS_TOKEN: 'tok' },
+    fakeFetch
+  );
+  assert.equal(storyMetrics.views, 180);
+  assert.equal(storyMetrics.reach, 140);
+  assert.ok(requestedUrls.some((u) => u.includes('metric=views,reach,replies')), 'STORY must query views,reach,replies (never saved/shares)');
+
+  const conv = [
+    { event_type: 'purchase', created_at: '2026-12-23T17:15:00Z', payload: { brand: 'autopilot', utm_content: 'product_demo_reel_comparison_vs_card_costly_mistake', amount_cents: 4900 } },
+    { event_type: 'signup_conversion', created_at: '2026-12-23T17:45:00Z', payload: { brand: 'autopilot', utm_content: 'product_demo_reel_comparison_vs_card_costly_mistake' } },
+  ];
+  const convSummary = summarizeConversions(conv);
+  assert.equal(convSummary.totalConversions, 2);
+  assert.equal(convSummary.totalRevenueCents, 4900);
+  assert.equal(convSummary.byFormat.product_demo_reel.count, 2);
+  assert.equal(convSummary.byArchetype.comparison_vs_card.count, 2);
+  assert.equal(convSummary.byHookStyle.costly_mistake.count, 2);
+
+  const policy = computeAutonomousOptimizationPolicy({
+    publishedEntries: [
+      { brandId: 'autopilot', postFormat: 'product_demo_reel', visualArchetype: 'comparison_vs_card', hookStyle: 'costly_mistake', isTrialReel: true, publishHourPT: 9, actualMetrics: { views: 2400, engagements: 180, engagementRate: 7.5, saves: 40, shares: 22 } },
+      { brandId: 'sentaient', postFormat: 'editorial_poster', visualArchetype: 'editorial_ivory_magazine', hookStyle: 'curiosity_gap', isTrialReel: false, publishHourPT: 14, actualMetrics: { views: 450, engagements: 12, engagementRate: 2.7, saves: 2, shares: 1 } },
+    ],
+    conversions: conv,
+    platformSummary: [{ platform: 'instagram', completed: 2, views: 2850, engagements: 192 }],
+  });
+  assert.equal(policy.topFormat.id, 'product_demo_reel');
+  assert.equal(policy.topArchetype.id, 'comparison_vs_card');
+  assert.equal(policy.topHookStyle.id, 'costly_mistake');
+  assert.equal(policy.exploreEveryNPosts, 4);
+  assert.ok(policy.autoPromptDirectives.length >= 3);
+});
+
+test('creative director selects UCB1 hookStyle and encodes granular utm_content attribution', () => {
+  const pkg = buildDeterministicCreativePackage({
+    candidate: { title: 'Stop repeating identical templates', bodyText: 'Rotate 11 visual layouts and track every conversion.' },
+    brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot', category: 'Autonomous Social Growth', tagline: 'Plan, design, and publish autonomously.' },
+    postFormat: 'product_demo_reel',
+    archetypeId: 'comparison_vs_card',
+    optimizationPolicy: {
+      hookStyles: {
+        costly_mistake: { ucbScore: 2.4 },
+        pattern_interrupt: { ucbScore: 0.9 },
+      },
+    },
+  });
+  assert.equal(pkg.hookStyle, 'costly_mistake');
+  assert.equal(pkg.attributionAngle, 'product_demo_reel_comparison_vs_card_costly_mistake');
+  assert.ok(pkg.captions.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
 });

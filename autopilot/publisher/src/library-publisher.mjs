@@ -12,6 +12,7 @@ import {
   renderEditorialCover,
   renderEditorialMotionReel,
   renderEditorialStory,
+  renderProductDemoReel,
   selectVisualDirection,
 } from './editorial-studio.mjs';
 import { generatePostVisualArt } from './visual-art-generator.mjs';
@@ -54,6 +55,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'Fantasy Quant',
     webUrl: 'https://sentaient.com/fantasyquant',
     heroAsset: 'public/fantasyquant_tunnel_lights_keyart.jpg',
+    heroGallery: [
+      'public/fantasyquant_tunnel_lights_keyart.jpg',
+      'public/autopilot-bg/fantasyquant/golden_turf_macro.jpg',
+      'public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg',
+    ],
     logoAsset: 'public/fantasyquant_logo_final.png',
     accentHex: '#22C55E',
     bgHex: '#060D16',
@@ -67,6 +73,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'LightSpeed',
     webUrl: 'https://sentaient.com/lightspeed',
     heroAsset: 'public/lightspeed_quantum_amber_keyart.jpg',
+    heroGallery: [
+      'public/lightspeed_quantum_amber_keyart.jpg',
+      'public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg',
+      'public/autopilot-bg/lightspeed/amber_horizon_beam.jpg',
+    ],
     logoAsset: 'public/lightspeed_logo_final.png',
     accentHex: '#F59E0B',
     bgHex: '#070B14',
@@ -84,6 +95,7 @@ const LIBRARY_BRAND_PROFILES = {
       'public/elevate_action_hero.jpg',
       'public/elevate_survival_storm.jpg',
       'public/elevate_cliff_drop.jpg',
+      'public/autopilot-bg/elevate/bluebird_powder_crest.jpg',
     ],
     logoAsset: 'public/elevate_logo_final.png',
     accentHex: '#38BDF8',
@@ -97,7 +109,13 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'interstellar',
     name: 'Interstellar',
     webUrl: 'https://sentaient.com/interstellar',
-    heroAsset: 'public/hero_slide_interstellar.jpg',
+    heroAsset: 'public/autopilot-bg/interstellar/orbital_horizon.jpg',
+    heroGallery: [
+      'public/autopilot-bg/interstellar/orbital_horizon.jpg',
+      'public/autopilot-bg/interstellar/solar_sail_glint.jpg',
+      'public/autopilot-bg/interstellar/emerald_nebula_void.jpg',
+      'public/deep_space_bg.png',
+    ],
     logoAsset: 'public/interstellar_logo_final.png',
     accentHex: '#00D4FF',
     bgHex: '#050712',
@@ -111,6 +129,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'Sphinx',
     webUrl: 'https://sentaient.com/sphinx',
     heroAsset: 'public/sphinx_storm_radar_keyart.jpg',
+    heroGallery: [
+      'public/sphinx_storm_radar_keyart.jpg',
+      'public/sphinx_perimeter_night_keyart.jpg',
+      'public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg',
+    ],
     logoAsset: 'public/sphinx_logo_final.png',
     accentHex: '#10B981',
     bgHex: '#040B0E',
@@ -124,6 +147,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'MindWave',
     webUrl: 'https://sentaient.com/mindwave',
     heroAsset: 'public/mindwave_focus_keyart.jpg',
+    heroGallery: [
+      'public/mindwave_focus_keyart.jpg',
+      'public/mindwave_calm_sanctuary.jpg',
+      'public/mindwave_sleep_waves.jpg',
+    ],
     logoAsset: 'public/mindwave-lotus-clean.png',
     accentHex: '#A78BFA',
     bgHex: '#070614',
@@ -136,7 +164,12 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'legaleagle',
     name: 'Legal Eagle',
     webUrl: 'https://sentaient.com/legaleagle',
-    heroAsset: 'public/legal_eagle_courtroom_bg.jpg',
+    heroAsset: 'public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg',
+    heroGallery: [
+      'public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg',
+      'public/autopilot-bg/legaleagle/mahogany_brass_study.jpg',
+      'public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg',
+    ],
     logoAsset: 'public/legal_eagle_logo.png',
     accentHex: '#FBBF24',
     bgHex: '#080A12',
@@ -150,6 +183,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'PyRAmid',
     webUrl: 'https://sentaient.com/pyramid',
     heroAsset: 'public/pyramid_venture_glass_keyart.jpg',
+    heroGallery: [
+      'public/pyramid_venture_glass_keyart.jpg',
+      'public/pyramid_copper_studio_keyart.jpg',
+      'public/autopilot-bg/pyramid/travertine_steps_sunlight.jpg',
+    ],
     logoAsset: 'public/pyramid_logo_final.png',
     accentHex: '#F97316',
     bgHex: '#09070F',
@@ -163,6 +201,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'Liquid',
     webUrl: 'https://sentaient.com/liquid',
     heroAsset: 'public/liquid_treasury_ocean.jpg',
+    heroGallery: [
+      'public/liquid_treasury_ocean.jpg',
+      'public/autopilot-bg/liquid/daylight_water_caustics.jpg',
+      'public/autopilot-bg/liquid/frosted_glass_horizon.jpg',
+    ],
     logoAsset: 'public/liquid_logo_final.png',
     accentHex: '#38BDF8',
     bgHex: '#040914',
@@ -176,6 +219,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'AutoPilot',
     webUrl: 'https://sentaient.com/autopilot',
     heroAsset: 'public/autopilot_editorial_studio_keyart.jpg',
+    heroGallery: [
+      'public/autopilot_editorial_studio_keyart.jpg',
+      'public/autopilot_kinetic_light_keyart.jpg',
+      'public/autopilot-bg/autopilot/daylight_editorial_studio.jpg',
+    ],
     logoAsset: 'public/autopilot_logo.png',
     accentHex: '#38BDF8',
     bgHex: '#050814',
@@ -188,7 +236,12 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'maya',
     name: 'Maya',
     webUrl: 'https://sentaient.com/maya',
-    heroAsset: 'public/emotional_ai_hero.jpg',
+    heroAsset: 'public/autopilot-bg/maya/studio_prism.jpg',
+    heroGallery: [
+      'public/autopilot-bg/maya/studio_prism.jpg',
+      'public/autopilot-bg/maya/silk_light_ribbon.jpg',
+      'public/autopilot-bg/maya/warm_atelier_glow.jpg',
+    ],
     logoAsset: 'public/maya_logo_final.png',
     accentHex: '#E879F9',
     bgHex: '#0A0614',
@@ -201,7 +254,12 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'icebreaker',
     name: 'Icebreaker',
     webUrl: 'https://sentaient.com/icebreaker',
-    heroAsset: 'public/hero_slide_icebreaker.jpg',
+    heroAsset: 'public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg',
+    heroGallery: [
+      'public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg',
+      'public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg',
+      'public/autopilot-bg/icebreaker/morning_park_walkway.jpg',
+    ],
     logoAsset: 'public/icebreaker_logo.png',
     accentHex: '#FF6B35',
     bgHex: '#0B0D18',
@@ -214,7 +272,12 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'matrix',
     name: 'Matrix',
     webUrl: 'https://sentaient.com/matrix',
-    heroAsset: 'public/autopilot_command_center.jpg',
+    heroAsset: 'public/autopilot-bg/matrix/emerald_glass_atrium.jpg',
+    heroGallery: [
+      'public/autopilot-bg/matrix/emerald_glass_atrium.jpg',
+      'public/autopilot-bg/matrix/carbon_light_channels.jpg',
+      'public/autopilot-bg/matrix/concrete_studio_loft.jpg',
+    ],
     logoAsset: 'public/matrix_logo_final.png',
     accentHex: '#10B981',
     bgHex: '#040B08',
@@ -227,7 +290,12 @@ const LIBRARY_BRAND_PROFILES = {
     id: 'contangoquant',
     name: 'Contango Quant',
     webUrl: 'https://sentaient.com/contango',
-    heroAsset: 'public/contango_quantum_core.jpg',
+    heroAsset: 'public/autopilot-bg/contangoquant/brushed_gold_waves.jpg',
+    heroGallery: [
+      'public/autopilot-bg/contangoquant/brushed_gold_waves.jpg',
+      'public/autopilot-bg/contangoquant/twilight_maritime_horizon.jpg',
+      'public/autopilot-bg/contangoquant/amber_prism_refraction.jpg',
+    ],
     logoAsset: 'public/contango_quant_logo.png',
     accentHex: '#FBBF24',
     bgHex: '#09080E',
@@ -241,6 +309,11 @@ const LIBRARY_BRAND_PROFILES = {
     name: 'SentAIent',
     webUrl: 'https://sentaient.com',
     heroAsset: 'public/sentaient_cobalt_prism_keyart.jpg',
+    heroGallery: [
+      'public/sentaient_cobalt_prism_keyart.jpg',
+      'public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg',
+      'public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg',
+    ],
     logoAsset: 'public/sentaient_logo_final.png',
     accentHex: '#00D4FF',
     bgHex: '#05070E',
@@ -278,7 +351,7 @@ export function resolveLibraryBrandMeta(rawBrand, catalog = null) {
   const catalogBrand = catalog?.brands?.find((b) => b.id === id) || null;
   const heroAsset = fs.existsSync(path.join(REPO_ROOT, base.heroAsset))
     ? base.heroAsset
-    : catalogBrand?.heroAssets?.[0] || 'public/human_centered_apps_hero.jpg';
+    : catalogBrand?.heroAssets?.[0] || 'public/sentaient_cobalt_prism_keyart.jpg';
   const logoAsset = fs.existsSync(path.join(REPO_ROOT, base.logoAsset))
     ? base.logoAsset
     : catalogBrand?.logoAsset || 'public/sentaient_logo_final.png';
@@ -1243,23 +1316,58 @@ async function main() {
       platformRules: scheduleCfg.platformRules,
     });
     const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
+    const evalCalPath = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
+    let optimizationPolicy = null;
+    if (fs.existsSync(evalCalPath)) {
+      try {
+        const evalCalData = JSON.parse(fs.readFileSync(evalCalPath, 'utf-8'));
+        optimizationPolicy = evalCalData?.autonomousOptimizationPolicy || null;
+      } catch {
+        optimizationPolicy = null;
+      }
+    }
+
+    let direction = selectVisualDirection({
+      ledgerEntries: ledger.entries,
+      brandId: brandMeta.id,
+      formatOverride: args.format !== 'auto' ? args.format : (creativeControls.defaultPostFormat || 'auto'),
+      archetypeOverride: args.archetype,
+      enabledArchetypes: creativeControls.enabledArchetypes,
+      antiRepeatWindow: creativeControls.antiRepeatWindow,
+      alternateLightDarkPolarity: creativeControls.alternateLightDarkPolarity !== false,
+      optimizationPolicy,
+    });
+    const wantIgPost = activeIgPlacements.includes('post');
+    const wantIgReel = activeIgPlacements.includes('reel');
+    const wantIgStory = activeIgPlacements.includes('story');
+    if (wantIgPost && !wantIgReel && (direction.postFormat === 'editorial_motion_reel' || direction.postFormat === 'product_demo_reel')) {
+      direction = { ...direction, postFormat: 'editorial_carousel' };
+    } else if (wantIgReel && !wantIgPost && args.format === 'auto') {
+      direction = { ...direction, postFormat: 'editorial_motion_reel' };
+    }
+
     const ruleEvalPre = evaluateContentRules({
       config: rulesConfig,
       context: {
         brand: brandMeta.id,
         platform: targetPlatforms[0] || args.platforms[0] || 'instagram',
-        format: 'editorial_carousel',
+        format: direction.postFormat,
         content_source: candidate.contentOrigin || 'library_archive',
       },
       draft: baseCopy,
     });
     const brandProfile = ruleEvalPre.brandProfile || null;
 
+    const runId = `lib_${brandMeta.id}_${Date.now()}`;
     const creative = await directCreativePackage({
       candidate,
       brandMeta,
       brandProfile,
       creativeControls,
+      optimizationPolicy,
+      postFormat: direction.postFormat,
+      archetypeId: direction.archetypeId,
+      runId,
       skipLlm: args.skipLlm,
     });
 
@@ -1282,29 +1390,11 @@ async function main() {
       context: {
         brand: brandMeta.id,
         platform: args.platforms[0] || 'instagram',
-        format: 'editorial_carousel',
+        format: direction.postFormat,
         content_source: candidate.contentOrigin || 'library_archive',
       },
       draft: directedBaseCopy,
     });
-
-    let direction = selectVisualDirection({
-      ledgerEntries: ledger.entries,
-      brandId: brandMeta.id,
-      formatOverride: args.format !== 'auto' ? args.format : (creativeControls.defaultPostFormat || 'auto'),
-      archetypeOverride: args.archetype,
-      enabledArchetypes: creativeControls.enabledArchetypes,
-      antiRepeatWindow: creativeControls.antiRepeatWindow,
-      alternateLightDarkPolarity: creativeControls.alternateLightDarkPolarity !== false,
-    });
-    const wantIgPost = activeIgPlacements.includes('post');
-    const wantIgReel = activeIgPlacements.includes('reel');
-    const wantIgStory = activeIgPlacements.includes('story');
-    if (wantIgPost && !wantIgReel && direction.postFormat === 'editorial_motion_reel') {
-      direction = { ...direction, postFormat: 'editorial_carousel' };
-    } else if (wantIgReel && !wantIgPost && args.format === 'auto') {
-      direction = { ...direction, postFormat: 'editorial_motion_reel' };
-    }
 
     const copy = {
       ...(ruleEval.sanitizedDraft || directedBaseCopy),
@@ -1320,10 +1410,15 @@ async function main() {
     };
 
     const avatar = MAYA_AVATAR_ROSTER.find((a) => a.brandIds.includes(brandMeta.id)) || MAYA_AVATAR_ROSTER[0];
-    const runId = `lib_${brandMeta.id}_${Date.now()}`;
     const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
     fs.mkdirSync(outDir, { recursive: true });
     const issueNumber = String((ledger.entries.filter((e) => !e.dryRun && e.status === 'published').length || 0) + 1).padStart(2, '0');
+    const recentBackgroundPaths = new Set(
+      (ledger.entries || [])
+        .filter((e) => !e.dryRun && e.backgroundAsset)
+        .slice(-12)
+        .map((e) => e.backgroundAsset)
+    );
 
     const brandDna = loadBrandCreativeDna(brandMeta.id);
     const artResult = await generatePostVisualArt({
@@ -1342,7 +1437,11 @@ async function main() {
     if (artResult.paths.length > 0) {
       console.log(`[VisualArt] Generated ${artResult.paths.length} bespoke backdrop(s) via ${artResult.modelsUsed.join(', ')}`);
     } else {
-      console.log(`[VisualArt] Using rotated gallery backdrop (${artResult.reason || 'fallback'}).`);
+      console.log(
+        `[VisualArt] Using rotated gallery backdrop (${artResult.reason || 'fallback'}).${
+          artResult.errors?.length ? ` Errors: ${artResult.errors.slice(0, 2).join(' | ')}` : ''
+        }`
+      );
     }
     const dynamicHeroPaths = artResult.paths || [];
 
@@ -1357,6 +1456,7 @@ async function main() {
           brandProfile,
           issueNumber,
           dynamicHeroPaths,
+          recentBackgroundPaths,
           outDir,
           slideCount: creativeControls.carouselSlideCount || 5,
         });
@@ -1370,9 +1470,39 @@ async function main() {
           durationSec: 0,
           avatarRenderMode: `editorial:${dir.archetypeId}`,
           backgroundSource: artResult.source,
+          backgroundAsset: res.backgroundAsset || null,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: false,
+        };
+      } else if (dir.postFormat === 'product_demo_reel') {
+        const res = await renderProductDemoReel({
+          archetypeId: dir.archetypeId,
+          creative,
+          brandMeta,
+          brandProfile,
+          issueNumber,
+          dynamicHeroPaths,
+          recentBackgroundPaths,
+          outDir,
+          includeVoiceover: creativeControls.includeReelVoiceover !== false,
+          voiceName: creativeControls.voicePersona || 'Aoede',
+        });
+        storyBeatPngPath = res.storyBeatPngPath || null;
+        baseMedia = {
+          formatId: 'product_demo_reel',
+          cardPath: res.coverPath,
+          videoPath: res.videoPath,
+          landscapeVideoPath: null,
+          squareVideoPath: null,
+          carouselPaths: [],
+          durationSec: res.durationSec,
+          avatarRenderMode: `product_demo_reel:${dir.archetypeId}`,
+          backgroundSource: artResult.source,
+          backgroundAsset: res.backgroundAsset || null,
+          captionsBurned: false,
+          musicDucked: false,
+          usedFallbackAudio: !res.hasVoiceover,
         };
       } else if (dir.postFormat === 'editorial_motion_reel') {
         const res = await renderEditorialMotionReel({
@@ -1382,6 +1512,7 @@ async function main() {
           brandProfile,
           issueNumber,
           dynamicHeroPaths,
+          recentBackgroundPaths,
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
@@ -1397,13 +1528,14 @@ async function main() {
           durationSec: res.durationSec,
           avatarRenderMode: `editorial_reel:${dir.archetypeId}`,
           backgroundSource: artResult.source,
+          backgroundAsset: res.backgroundAsset || null,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: !res.hasVoiceover,
         };
       } else {
-        const cardPath = path.join(outDir, `${brandMeta.id}_editorial_poster.png`);
-        await renderEditorialCover({
+        const cardPath = path.join(outDir, `${brandMeta.id}_${dir.postFormat}.png`);
+        const coverRes = await renderEditorialCover({
           width: 1080,
           height: 1350,
           archetypeId: dir.archetypeId,
@@ -1413,10 +1545,11 @@ async function main() {
           isCarouselCover: false,
           issueNumber,
           dynamicHeroPaths,
+          recentBackgroundPaths,
           outPath: cardPath,
         });
         baseMedia = {
-          formatId: 'editorial_poster',
+          formatId: dir.postFormat,
           cardPath,
           videoPath: null,
           landscapeVideoPath: null,
@@ -1425,13 +1558,14 @@ async function main() {
           durationSec: 0,
           avatarRenderMode: `editorial:${dir.archetypeId}`,
           backgroundSource: artResult.source,
+          backgroundAsset: coverRes?.backgroundAsset || null,
           captionsBurned: false,
           musicDucked: false,
           usedFallbackAudio: false,
         };
       }
 
-      // If BOTH Feed Post AND Reel are requested, also render the 9:16 Motion Reel
+      // If BOTH Feed Post AND Reel are requested for a non-reel format, also render the 9:16 Motion Reel
       if (wantIgReel && !baseMedia.videoPath) {
         const reelRes = await renderEditorialMotionReel({
           archetypeId: dir.archetypeId,
@@ -1440,6 +1574,7 @@ async function main() {
           brandProfile,
           issueNumber,
           dynamicHeroPaths,
+          recentBackgroundPaths,
           outDir,
           includeVoiceover: creativeControls.includeReelVoiceover !== false,
           voiceName: creativeControls.voicePersona || 'Aoede',
@@ -1452,6 +1587,7 @@ async function main() {
 
       // If Story is requested, generate crisp 9:16 JPEG Story (reusing Reel 9:16 frame when available!)
       let storyPath = null;
+      let storyLayout = null;
       if (wantIgStory && !(igStoryFormat === 'video' && baseMedia.videoPath)) {
         const storyRes = await renderEditorialStory({
           archetypeId: dir.archetypeId,
@@ -1460,15 +1596,18 @@ async function main() {
           brandProfile,
           issueNumber,
           dynamicHeroPaths,
+          recentBackgroundPaths,
           outDir,
           source9x16PngPath: storyBeatPngPath,
         });
         storyPath = storyRes.storyPath;
+        storyLayout = storyRes.storyLayout || null;
       }
 
       return {
         ...baseMedia,
         storyPath,
+        storyLayout,
         instagramPlacements: activeIgPlacements,
         instagramStoryFormat: igStoryFormat,
         reelShareToFeedMode: publishingControls.reelShareToFeedMode || 'auto_clean_grid',
@@ -1569,8 +1708,29 @@ async function main() {
       );
     }
     const finalPlatforms = safeCeilingCheck.allowedPlatforms;
+    const trialCfg = scheduleCfg.platformRules?.instagramTrialReels || {};
+    const trialRatio = Number.isFinite(Number(optimizationPolicy?.recommendedTrialReelRatio))
+      ? Number(optimizationPolicy.recommendedTrialReelRatio)
+      : Number.isFinite(Number(trialCfg.trialRatioPercent))
+      ? Number(trialCfg.trialRatioPercent)
+      : 60;
+    const publishedCountForTrial = (ledger.entries || []).filter((e) => !e.dryRun && (e.status === 'published' || e.status === 'partial')).length;
+    const useTrialReel = Boolean(
+      wantIgReel &&
+        media.videoPath &&
+        trialCfg.enabled !== false &&
+        trialRatio > 0 &&
+        ((publishedCountForTrial * 37) % 100) < trialRatio
+    );
+    const trialGraduationStrategy =
+      String(trialCfg.graduationStrategy || 'SS_PERFORMANCE').toUpperCase() === 'MANUAL'
+        ? 'MANUAL'
+        : 'SS_PERFORMANCE';
+
     const mediaWithCeilings = {
       ...media,
+      useTrialReel,
+      trialGraduationStrategy,
       allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
     };
 
@@ -1624,6 +1784,19 @@ async function main() {
     });
 
     if (!args.dryRun) {
+      const publishedNow = new Date();
+      let publishHourPT = null;
+      try {
+        const hourStr = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles',
+          hour: '2-digit',
+          hour12: false,
+        }).format(publishedNow);
+        const parsedHour = parseInt(hourStr, 10);
+        if (Number.isFinite(parsedHour)) publishHourPT = parsedHour % 24;
+      } catch {
+        publishHourPT = publishedNow.getUTCHours();
+      }
       ledger.entries.push({
         runId,
         libraryId: candidate.libraryId,
@@ -1644,6 +1817,14 @@ async function main() {
         visualArchetype: direction.archetypeId,
         colorPolarity: direction.colorPolarity,
         postFormat: direction.postFormat,
+        hookStyle: creative.hookStyle || null,
+        carouselStyle: creative.carouselStyle || null,
+        storyLayout: media.storyLayout || null,
+        isTrialReel: useTrialReel,
+        trialGraduationStrategy: useTrialReel ? trialGraduationStrategy : null,
+        publishHourPT,
+        attributionAngle: creative.attributionAngle || null,
+        backgroundAsset: media.backgroundAsset || null,
         instagramPlacements: activeIgPlacements,
         storyPath: media.storyPath || null,
         slideCount: media.carouselPaths?.length || 1,
@@ -1656,7 +1837,7 @@ async function main() {
         sourcePlatformTag: candidate.platform || null,
         requestIds,
         liveUrls: extractLiveUrlsFromResults(publishResult?.results),
-        publishedAt: new Date().toISOString(),
+        publishedAt: publishedNow.toISOString(),
         logFile: persisted.logFile,
         evaluatedAt: null,
         actualMetrics: null,

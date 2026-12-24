@@ -18,7 +18,7 @@ export const VALID_INSTAGRAM_PLACEMENTS = ['post', 'story', 'reel'];
  * a deduplicated subset of ['post', 'story', 'reel'], supporting any combination
  * including all 3. Falls back to `fallback` if empty/invalid.
  */
-export function normalizeInstagramPlacements(raw, fallback = ['post', 'story']) {
+export function normalizeInstagramPlacements(raw, fallback = ['post', 'story', 'reel']) {
   const list = Array.isArray(raw)
     ? raw
     : typeof raw === 'string'
@@ -59,8 +59,13 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
-    instagramPlacements: ['post', 'story'],
+    instagramPlacements: ['post', 'story', 'reel'],
     instagramStoryFormat: 'image',
+    instagramTrialReels: {
+      enabled: true,
+      graduationStrategy: 'SS_PERFORMANCE',
+      trialRatioPercent: 60,
+    },
   },
   contentMix: {
     mode: 'hybrid',
@@ -83,6 +88,8 @@ export const DEFAULT_SCHEDULE_CONFIG = {
       'split_editorial_diptych',
       'monolith_hardware_frame',
       'bold_manifesto_quote',
+      'comparison_vs_card',
+      'bento_feature_grid',
     ],
     defaultPostFormat: 'auto',
     antiRepeatWindow: 3,
@@ -144,7 +151,15 @@ export function normalizeScheduleConfig(raw = {}) {
         .filter((a) => validArchetypes.has(a))
     )
   );
-  const validFormats = new Set(['auto', 'editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+  const validFormats = new Set([
+    'auto',
+    'editorial_carousel',
+    'editorial_poster',
+    'editorial_motion_reel',
+    'product_demo_reel',
+    'data_stat_card',
+    'visual_bento_showcase',
+  ]);
   const validVoices = new Set(['Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda']);
   const validEmoji = new Set(['none', 'minimal', 'expressive']);
   const validCta = new Set(['brand_url', 'question_prompt', 'save_and_share', 'subtle']);
@@ -250,6 +265,14 @@ export function normalizeScheduleConfig(raw = {}) {
       enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
       instagramPlacements: normalizeInstagramPlacements(pr.instagramPlacements, base.platformRules.instagramPlacements),
       instagramStoryFormat: String(pr.instagramStoryFormat || '').toLowerCase() === 'video' ? 'video' : 'image',
+      instagramTrialReels: {
+        enabled: pr.instagramTrialReels?.enabled !== false,
+        graduationStrategy:
+          String(pr.instagramTrialReels?.graduationStrategy || '').toUpperCase() === 'MANUAL'
+            ? 'MANUAL'
+            : 'SS_PERFORMANCE',
+        trialRatioPercent: clampInt(pr.instagramTrialReels?.trialRatioPercent, 0, 100, 60),
+      },
     },
     contentMix: {
       mode: mixMode,

@@ -16,8 +16,8 @@ import sharp from 'sharp';
 
 export const GEMINI_IMAGE_MODELS = [
   'gemini-3.1-flash-image',
-  'gemini-3.1-flash-lite-image',
   'gemini-2.5-flash-image',
+  'gemini-3.1-flash-image-preview',
 ];
 
 const CAMERA_ANGLES = [
@@ -30,12 +30,12 @@ const CAMERA_ANGLES = [
 ];
 
 const LIGHTING_MOODS = [
+  'bright sunlit editorial daylight with crisp natural shadows and vibrant sky tones',
+  'golden-hour directional backlighting slicing through soft warm atmospheric mist',
+  'clean warm gallery softbox lighting over pale travertine, alabaster, and brushed metal',
+  'crisp cool dawn haze transitioning into serene slate-blue mountain light',
   'moody twilight blue-hour lighting with rich obsidian shadows and luminous rim glow',
-  'golden-hour directional backlighting slicing through soft atmospheric mist',
-  'velvet midnight studio lighting with subtle electric edge highlights',
   'dramatic storm-lit chiaroscuro with soft volumetric light shafts',
-  'crisp cool dawn haze transitioning into deep slate shadows',
-  'refined gallery softbox lighting with jewel-toned specular reflections',
 ];
 
 const COMPOSITION_STYLES = [
@@ -261,7 +261,7 @@ export async function generatePostVisualArt({
   }
 
   const normalizedFmt = String(postFormat || 'editorial_poster').toLowerCase();
-  const isReel = normalizedFmt === 'editorial_motion_reel';
+  const isReel = normalizedFmt === 'editorial_motion_reel' || normalizedFmt === 'product_demo_reel';
   const isCarousel = normalizedFmt === 'editorial_carousel';
   const variantCount = isCarousel || isReel ? 2 : 1;
   const aspectRatio = isReel ? '9:16' : '3:4';

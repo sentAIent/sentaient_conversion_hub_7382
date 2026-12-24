@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-23T06:12:51.788Z",
+  "updatedAt": "2026-12-24T21:15:16.242Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -94,9 +94,15 @@
     "enforceBrandIntegrityGate": true,
     "instagramPlacements": [
       "post",
-      "story"
+      "story",
+      "reel"
     ],
-    "instagramStoryFormat": "image"
+    "instagramStoryFormat": "image",
+    "instagramTrialReels": {
+      "enabled": true,
+      "graduationStrategy": "SS_PERFORMANCE",
+      "trialRatioPercent": 60
+    }
   },
   "contentMix": {
     "mode": "hybrid",
@@ -118,7 +124,9 @@
       "sculptural_data_poster",
       "split_editorial_diptych",
       "monolith_hardware_frame",
-      "bold_manifesto_quote"
+      "bold_manifesto_quote",
+      "comparison_vs_card",
+      "bento_feature_grid"
     ],
     "defaultPostFormat": "auto",
     "antiRepeatWindow": 3,

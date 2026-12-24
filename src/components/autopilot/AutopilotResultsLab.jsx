@@ -281,6 +281,70 @@ export default function AutopilotResultsLab({
           </div>
         )}
 
+        {/* Autonomous Self-Optimization Engine (UCB1 Bandit) */}
+        {evalReport?.autonomousOptimizationPolicy && (
+          <div className="rounded-xl bg-gradient-to-br from-fuchsia-950/35 via-slate-950 to-cyan-950/30 border border-fuchsia-500/35 p-3.5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-fuchsia-300 font-bold">
+                Autonomous Self-Optimization Engine (UCB1 Bandit · Explore 1/{evalReport.autonomousOptimizationPolicy.exploreEveryNPosts || 4} Posts)
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-mono text-[10px]">
+                Trial Reels Target: {evalReport.autonomousOptimizationPolicy.recommendedTrialReelRatio ?? 60}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Winning Format</div>
+                <div className="text-xs font-extrabold text-cyan-200 mt-0.5 truncate">
+                  {(evalReport.autonomousOptimizationPolicy.topFormat?.id || 'editorial_carousel').replace(/_/g, ' ')}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                  {evalReport.autonomousOptimizationPolicy.topFormat?.avgViews ?? 0} avg views • {evalReport.autonomousOptimizationPolicy.topFormat?.conversions ?? 0} conv
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Winning Hook Style</div>
+                <div className="text-xs font-extrabold text-fuchsia-200 mt-0.5 truncate">
+                  {(evalReport.autonomousOptimizationPolicy.topHookStyle?.id || 'pattern_interrupt').replace(/_/g, ' ')}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                  {evalReport.autonomousOptimizationPolicy.topHookStyle?.avgEngRate ?? 0}% eng • {evalReport.autonomousOptimizationPolicy.topHookStyle?.conversions ?? 0} conv
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Winning Archetype</div>
+                <div className="text-xs font-extrabold text-emerald-200 mt-0.5 truncate">
+                  {(evalReport.autonomousOptimizationPolicy.topArchetype?.id || 'editorial_magazine_cover').replace(/_/g, ' ')}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                  UCB {evalReport.autonomousOptimizationPolicy.topArchetype?.ucbScore ?? '—'}
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Best Hours (PT)</div>
+                <div className="text-xs font-extrabold text-amber-200 mt-0.5 truncate">
+                  {evalReport.autonomousOptimizationPolicy.bestHoursPT?.length > 0
+                    ? evalReport.autonomousOptimizationPolicy.bestHoursPT.slice(0, 3).map((h) => h.label).join(', ')
+                    : 'Collecting data'}
+                </div>
+                <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                  Trial vs Std: {evalReport.autonomousOptimizationPolicy.trialReelsObserved?.trialAvgViews ?? 0} / {evalReport.autonomousOptimizationPolicy.trialReelsObserved?.standardAvgViews ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-900/80 border border-slate-800 p-2.5">
+                <div className="text-[10px] font-mono uppercase text-slate-400">Sales &amp; Conversions</div>
+                <div className="text-xs font-extrabold text-emerald-300 mt-0.5">
+                  {evalReport.conversionsSummary?.totalConversions ?? evalReport.totalConversions ?? 0} events
+                </div>
+                <div className="text-[10px] font-mono text-emerald-400 mt-0.5">
+                  ${((evalReport.conversionsSummary?.totalRevenueCents ?? evalReport.totalRevenueCents ?? 0) / 100).toFixed(2)} tracked
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Platform Delivery Summary */}
         {evalReport?.platformSummary?.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">

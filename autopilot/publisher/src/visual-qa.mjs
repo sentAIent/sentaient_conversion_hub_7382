@@ -156,7 +156,7 @@ Evaluate:
 4. noFakeCtaButton: No tacky bright cyan fake clickable pill button saying "SIGN UP FREE".
 5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
 6. prominentBrandLockup: Brand logo AND app name are large, unmistakably legible even on a small phone grid thumbnail, accompanied by a plain-English descriptor of what the app does.
-7. clearFeaturesAndBenefits: Clear hook backed up by specific, readable features and user benefits visible right on the creative.
+7. clearFeaturesAndBenefits: Clear hook backed up by a concrete value proposition, metric, comparison, or crisp benefit visible on the creative (minimalist editorial posters, magazine covers, quote cards, comparison cards, and bento grids do NOT need bulky stacked checkmark boxes).
 8. highColorContrast: Every headline, subtext, label, pill, and footer across ALL slides has crisp, effortlessly readable contrast against its background (never dark text on dark backgrounds).
 9. noBakedBackgroundText: Zero unrelated baked-in background text (such as "Future of Data", "Lorem ipsum", clipped UI screenshots, or garbled AI letters) bleeding behind slide typography.
 10. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
@@ -171,7 +171,7 @@ Return ONLY valid JSON:
       parts.push({ inlineData: { mimeType: 'image/png', data: b64 } });
     }
 
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash']) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
         apiKey
       )}`;

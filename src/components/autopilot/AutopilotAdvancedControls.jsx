@@ -24,6 +24,8 @@ const ARCHETYPE_OPTIONS = [
   { id: 'split_editorial_diptych', label: 'Split Editorial Diptych', polarity: 'HYBRID' },
   { id: 'monolith_hardware_frame', label: 'Monolith Hardware Frame', polarity: 'DARK' },
   { id: 'bold_manifesto_quote', label: 'Bold Manifesto Quote', polarity: 'LIGHT' },
+  { id: 'comparison_vs_card', label: 'Comparison VS Card', polarity: 'LIGHT' },
+  { id: 'bento_feature_grid', label: 'Bento Feature Grid', polarity: 'HYBRID' },
 ];
 
 const VOICE_OPTIONS = ['Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda'];
@@ -200,10 +202,13 @@ export default function AutopilotAdvancedControls({
                 onChange={(e) => updateCreative({ defaultPostFormat: e.target.value })}
                 className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               >
-                <option value="auto">Auto Rotate (All Formats)</option>
-                <option value="editorial_carousel">Editorial Carousel</option>
-                <option value="editorial_poster">Editorial Poster</option>
-                <option value="editorial_motion_reel">9:16 Motion Reel</option>
+                <option className="bg-slate-950 text-white" value="auto">Auto Rotate (All 6 Formats)</option>
+                <option className="bg-slate-950 text-white" value="editorial_carousel">Editorial Carousel (4–5 Slides)</option>
+                <option className="bg-slate-950 text-white" value="editorial_poster">Editorial Hero Poster</option>
+                <option className="bg-slate-950 text-white" value="editorial_motion_reel">9:16 Motion Reel (Video)</option>
+                <option className="bg-slate-950 text-white" value="product_demo_reel">9:16 Inside-App Demo Reel (Video)</option>
+                <option className="bg-slate-950 text-white" value="data_stat_card">Data / Comparison Card</option>
+                <option className="bg-slate-950 text-white" value="visual_bento_showcase">Visual Bento Grid Showcase</option>
               </select>
             </label>
 
@@ -214,9 +219,9 @@ export default function AutopilotAdvancedControls({
                 onChange={(e) => updateCreative({ carouselSlideCount: Number(e.target.value) })}
                 className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               >
-                <option value={3}>3 Slides (Concise)</option>
-                <option value={4}>4 Slides (Balanced)</option>
-                <option value={5}>5 Slides (Full Story)</option>
+                <option className="bg-slate-950 text-white" value={3}>3 Slides (Concise)</option>
+                <option className="bg-slate-950 text-white" value={4}>4 Slides (Balanced)</option>
+                <option className="bg-slate-950 text-white" value={5}>5 Slides (Full Story)</option>
               </select>
             </label>
 
@@ -230,7 +235,7 @@ export default function AutopilotAdvancedControls({
                 className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               >
                 {VOICE_OPTIONS.map((v) => (
-                  <option key={v} value={v}>{v}</option>
+                  <option className="bg-slate-950 text-white" key={v} value={v}>{v}</option>
                 ))}
               </select>
             </label>
@@ -284,9 +289,9 @@ export default function AutopilotAdvancedControls({
                 onChange={(e) => updateCreative({ emojiPolicy: e.target.value })}
                 className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               >
-                <option value="none">None (Executive Clean)</option>
-                <option value="minimal">Minimal (Curated Accents)</option>
-                <option value="expressive">Expressive (Social Energy)</option>
+                <option className="bg-slate-950 text-white" value="none">None (Executive Clean)</option>
+                <option className="bg-slate-950 text-white" value="minimal">Minimal (Curated Accents)</option>
+                <option className="bg-slate-950 text-white" value="expressive">Expressive (Social Energy)</option>
               </select>
             </label>
 
@@ -297,10 +302,10 @@ export default function AutopilotAdvancedControls({
                 onChange={(e) => updateCreative({ ctaStyle: e.target.value })}
                 className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
               >
-                <option value="brand_url">Direct Brand URL</option>
-                <option value="question_prompt">Question / Comment Prompt</option>
-                <option value="save_and_share">Save &amp; Share Prompt</option>
-                <option value="subtle">Subtle Editorial Close</option>
+                <option className="bg-slate-950 text-white" value="brand_url">Direct Brand URL</option>
+                <option className="bg-slate-950 text-white" value="question_prompt">Question / Comment Prompt</option>
+                <option className="bg-slate-950 text-white" value="save_and_share">Save &amp; Share Prompt</option>
+                <option className="bg-slate-950 text-white" value="subtle">Subtle Editorial Close</option>
               </select>
             </label>
           </div>
@@ -365,10 +370,10 @@ export default function AutopilotAdvancedControls({
                   onChange={(e) => updatePublishing({ approvalMode: e.target.value })}
                   className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                 >
-                  <option value="auto_publish">Auto-Publish on Schedule</option>
-                  <option value="require_approval_all">Require Approval (All Posts)</option>
-                  <option value="require_approval_new_only">Approve New Posts Only</option>
-                  <option value="dry_run_only">Dry-Run Simulation Only</option>
+                  <option className="bg-slate-950 text-white" value="auto_publish">Auto-Publish on Schedule</option>
+                  <option className="bg-slate-950 text-white" value="require_approval_all">Require Approval (All Posts)</option>
+                  <option className="bg-slate-950 text-white" value="require_approval_new_only">Approve New Posts Only</option>
+                  <option className="bg-slate-950 text-white" value="dry_run_only">Dry-Run Simulation Only</option>
                 </select>
               </label>
 
@@ -379,9 +384,9 @@ export default function AutopilotAdvancedControls({
                   onChange={(e) => updatePublishing({ publisherTransport: e.target.value })}
                   className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                 >
-                  <option value="direct_first">Direct Official APIs First ($0)</option>
-                  <option value="direct_only">Direct APIs Only (No Fallback)</option>
-                  <option value="upload_post_only">Upload-Post Only</option>
+                  <option className="bg-slate-950 text-white" value="direct_first">Direct Official APIs First ($0)</option>
+                  <option className="bg-slate-950 text-white" value="direct_only">Direct APIs Only (No Fallback)</option>
+                  <option className="bg-slate-950 text-white" value="upload_post_only">Upload-Post Only</option>
                 </select>
               </label>
 
@@ -392,9 +397,9 @@ export default function AutopilotAdvancedControls({
                   onChange={(e) => updatePublishing({ reelShareToFeedMode: e.target.value })}
                   className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                 >
-                  <option value="auto_clean_grid">Clean Grid (Reels Tab When Post Enabled)</option>
-                  <option value="always_share">Always Share Reel to Feed Grid</option>
-                  <option value="reels_tab_only">Always Reels Tab Only</option>
+                  <option className="bg-slate-950 text-white" value="auto_clean_grid">Clean Grid (Reels Tab When Post Enabled)</option>
+                  <option className="bg-slate-950 text-white" value="always_share">Always Share Reel to Feed Grid</option>
+                  <option className="bg-slate-950 text-white" value="reels_tab_only">Always Reels Tab Only</option>
                 </select>
               </label>
             </div>
@@ -458,9 +463,9 @@ export default function AutopilotAdvancedControls({
                   onChange={(e) => setRunSource(e.target.value)}
                   className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                 >
-                  <option value="auto">Auto (Obeys Hybrid Mix)</option>
-                  <option value="library">Top-Rated Library Item</option>
-                  <option value="new">Fresh Brand-New Post</option>
+                  <option className="bg-slate-950 text-white" value="auto">Auto (Obeys Hybrid Mix)</option>
+                  <option className="bg-slate-950 text-white" value="library">Top-Rated Library Item</option>
+                  <option className="bg-slate-950 text-white" value="new">Fresh Brand-New Post</option>
                 </select>
               </label>
 
@@ -471,13 +476,13 @@ export default function AutopilotAdvancedControls({
                   onChange={(e) => setRunPlacements(e.target.value)}
                   className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white"
                 >
-                  <option value="auto">Use Saved Setting</option>
-                  <option value="post,story">Post + Story</option>
-                  <option value="post,story,reel">All 3 (Post + Story + Reel)</option>
-                  <option value="story,reel">Story + Reel</option>
-                  <option value="post">Post Only</option>
-                  <option value="story">Story Only</option>
-                  <option value="reel">Reel Only</option>
+                  <option className="bg-slate-950 text-white" value="auto">Use Saved Setting</option>
+                  <option className="bg-slate-950 text-white" value="post,story">Post + Story</option>
+                  <option className="bg-slate-950 text-white" value="post,story,reel">All 3 (Post + Story + Reel)</option>
+                  <option className="bg-slate-950 text-white" value="story,reel">Story + Reel</option>
+                  <option className="bg-slate-950 text-white" value="post">Post Only</option>
+                  <option className="bg-slate-950 text-white" value="story">Story Only</option>
+                  <option className="bg-slate-950 text-white" value="reel">Reel Only</option>
                 </select>
               </label>
             </div>

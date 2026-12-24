@@ -48,7 +48,8 @@
       "trendKeywords": ["ai agent", "web app", "browser ai", "multi-agent", "voice ai", "saas"],
       "heroAssets": [
         "public/sentaient_cobalt_prism_keyart.jpg",
-        "public/human_centered_apps_hero.jpg"
+        "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+        "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg"
       ],
       "logoAsset": "public/sentaient_logo_final.png",
       "category": "AI Web App Ecosystem",
@@ -84,10 +85,9 @@
       },
       "trendKeywords": ["social", "dating", "networking", "events", "community", "loneliness"],
       "heroAssets": [
-        "public/hero_slide_icebreaker.jpg",
-        "public/icebreaker_feed_mockup.jpg",
-        "public/icebreaker_map_mockup.jpg",
-        "public/icebreaker_merchant_mockup.jpg"
+        "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+        "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
+        "public/autopilot-bg/icebreaker/morning_park_walkway.jpg"
       ],
       "logoAsset": "public/icebreaker_logo.png",
       "category": "Social Discovery & Real-World Connection",
@@ -161,8 +161,9 @@
       },
       "trendKeywords": ["avatar", "voice ai", "concierge", "realtime", "gemini", "webrtc"],
       "heroAssets": [
-        "public/emotional_ai_hero.jpg",
-        "public/mindwave_sleep_waves.jpg"
+        "public/autopilot-bg/maya/studio_prism.jpg",
+        "public/autopilot-bg/maya/silk_light_ribbon.jpg",
+        "public/autopilot-bg/maya/warm_atelier_glow.jpg"
       ],
       "logoAsset": "public/maya_logo_final.png",
       "category": "Conversational 3D AI Concierge",
@@ -198,7 +199,9 @@
       },
       "trendKeywords": ["space", "webgl", "threejs", "gaming", "simulation", "nasa"],
       "heroAssets": [
-        "public/hero_slide_interstellar.jpg",
+        "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+        "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
+        "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
         "public/deep_space_bg.png"
       ],
       "logoAsset": "public/interstellar_logo_final.png",
@@ -236,7 +239,8 @@
       "trendKeywords": ["geospatial", "osint", "satellite", "real estate", "market", "analytics"],
       "heroAssets": [
         "public/sphinx_storm_radar_keyart.jpg",
-        "public/sphinx_perimeter_night_keyart.jpg"
+        "public/sphinx_perimeter_night_keyart.jpg",
+        "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg"
       ],
       "logoAsset": "public/sphinx_logo_final.png",
       "category": "AI Geospatial & Intelligence Radar",
@@ -272,8 +276,9 @@
       },
       "trendKeywords": ["contract", "legal", "nda", "terms", "compliance", "lawsuit"],
       "heroAssets": [
-        "public/legal_eagle_courtroom_bg.jpg",
-        "public/pyramid_copper_studio_keyart.jpg"
+        "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+        "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
+        "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg"
       ],
       "logoAsset": "public/legal_eagle_logo.png",
       "category": "AI Contract Review & Risk Analysis",

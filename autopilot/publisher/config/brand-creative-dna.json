@@ -12,7 +12,9 @@
       "editorial_ivory_magazine",
       "swiss_color_flood",
       "sculptural_data_poster",
-      "bold_manifesto_quote"
+      "bold_manifesto_quote",
+      "comparison_vs_card",
+      "bento_feature_grid"
     ],
     "bannedArchetypes": [],
     "bannedCopyCliches": [
@@ -53,22 +55,22 @@
       "featureBenefits": [
         "Carve razor Alaskan spines & drop 400ft granite cliffs",
         "Outrun sudden blizzards & shifting backcountry snow",
-        "Full 3D snowboarding right in your browser — no download"
+        "Full 3D snowboarding right in your browser \u2014 no download"
       ],
       "requireFullBleedVisual": true,
-      "defaultFormat": "editorial_poster",
-      "maxCarouselSlides": 3,
+      "maxCarouselSlides": 4,
       "allowedArchetypes": [
         "cinematic_action_poster",
         "game_hud_keyart",
-        "editorial_magazine_cover"
+        "editorial_magazine_cover",
+        "split_editorial_diptych",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
         "swiss_color_flood",
         "editorial_ivory_magazine",
         "sculptural_data_poster",
-        "split_editorial_diptych",
         "monolith_hardware_frame"
       ],
       "slideCopy": {
@@ -102,6 +104,7 @@
         "public/elevate_action_hero.jpg",
         "public/elevate_survival_storm.jpg",
         "public/elevate_cliff_drop.jpg",
+        "public/autopilot-bg/elevate/bluebird_powder_crest.jpg",
         "public/app-media/elevate/world.jpg",
         "public/app-media/elevate/demo_01.jpg",
         "public/app-media/elevate/demo_02.jpg"
@@ -144,7 +147,7 @@
       "featureBenefits": [
         "Pilot 3D space fleets around real planetary orbits",
         "Claim planets, trade routes & survive deep-space rivals",
-        "Launch straight from a browser tab — no giant install"
+        "Launch straight from a browser tab \u2014 no giant install"
       ],
       "requireFullBleedVisual": true,
       "slideCopy": {
@@ -160,7 +163,9 @@
         "game_hud_keyart",
         "editorial_magazine_cover",
         "split_editorial_diptych",
-        "monolith_hardware_frame"
+        "monolith_hardware_frame",
+        "bento_feature_grid",
+        "comparison_vs_card"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
@@ -180,7 +185,9 @@
         "synergy"
       ],
       "heroGallery": [
-        "public/hero_slide_interstellar.jpg",
+        "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+        "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
+        "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
         "public/deep_space_bg.png",
         "public/app-media/interstellar/world.jpg",
         "public/app-media/interstellar/demo_01.jpg",
@@ -220,14 +227,16 @@
       "featureBenefits": [
         "See who nearby at cafes & events is open to talking",
         "Smart conversation starters remove awkward first words",
-        "Privacy-first — you choose when you appear visible"
+        "Privacy-first \u2014 you choose when you appear visible"
       ],
       "requireFullBleedVisual": true,
       "allowedArchetypes": [
         "cinematic_action_poster",
         "editorial_magazine_cover",
         "split_editorial_diptych",
-        "monolith_hardware_frame"
+        "monolith_hardware_frame",
+        "bento_feature_grid",
+        "comparison_vs_card"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
@@ -235,7 +244,7 @@
         "editorial_ivory_magazine",
         "sculptural_data_poster"
       ],
-      "visualDirection": "Warm golden-hour lifestyle photography — cafes, events, campuses, natural IRL conversations, plus clean mobile UI frames.",
+      "visualDirection": "Warm golden-hour lifestyle photography \u2014 cafes, events, campuses, natural IRL conversations, plus clean mobile UI frames.",
       "voiceRules": "Warm, observant, socially effortless, anti-awkward, anti-swipe-fatigue.",
       "bannedCopyCliches": [
         "cold email",
@@ -248,10 +257,9 @@
         "sign up free"
       ],
       "heroGallery": [
-        "public/hero_slide_icebreaker.jpg",
-        "public/icebreaker_feed_mockup.jpg",
-        "public/icebreaker_map_mockup.jpg",
-        "public/icebreaker_merchant_mockup.jpg",
+        "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+        "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
+        "public/autopilot-bg/icebreaker/morning_park_walkway.jpg",
         "public/app-media/icebreaker/world.jpg",
         "public/app-media/icebreaker/demo_01.jpg",
         "public/app-media/icebreaker/demo_02.jpg"
@@ -290,14 +298,16 @@
       "featureBenefits": [
         "Precision focus, calm & deep-sleep binaural audio",
         "Hypnotic visual waves help quiet racing thoughts fast",
-        "Press play in your browser — calm without clutter"
+        "Press play in your browser \u2014 calm without clutter"
       ],
       "requireFullBleedVisual": true,
       "allowedArchetypes": [
         "cinematic_action_poster",
         "editorial_magazine_cover",
         "split_editorial_diptych",
-        "monolith_hardware_frame"
+        "monolith_hardware_frame",
+        "bento_feature_grid",
+        "comparison_vs_card"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
@@ -306,7 +316,7 @@
         "sculptural_data_poster"
       ],
       "visualDirection": "Luminous serene atmosphere, acoustic wave harmony, deep indigo/violet stillness, generous breathing room.",
-      "voiceRules": "Calm, sensory, grounded. Speak about relief, focus, and better sleep — never dense medical jargon.",
+      "voiceRules": "Calm, sensory, grounded. Speak about relief, focus, and better sleep \u2014 never dense medical jargon.",
       "bannedCopyCliches": [
         "cognitive bandwidth",
         "entrainment protocol",
@@ -374,7 +384,9 @@
         "cinematic_action_poster",
         "editorial_magazine_cover",
         "split_editorial_diptych",
-        "monolith_hardware_frame"
+        "monolith_hardware_frame",
+        "bento_feature_grid",
+        "comparison_vs_card"
       ],
       "bannedArchetypes": [
         "bold_manifesto_quote",
@@ -394,8 +406,9 @@
         "guaranteed"
       ],
       "heroGallery": [
-        "public/emotional_ai_hero.jpg",
-        "public/mindwave_sleep_waves.jpg",
+        "public/autopilot-bg/maya/studio_prism.jpg",
+        "public/autopilot-bg/maya/silk_light_ribbon.jpg",
+        "public/autopilot-bg/maya/warm_atelier_glow.jpg",
         "public/app-media/maya/world.jpg",
         "public/app-media/maya/demo_01.jpg",
         "public/app-media/maya/demo_02.jpg"
@@ -445,7 +458,9 @@
         "monolith_hardware_frame",
         "sculptural_data_poster",
         "swiss_color_flood",
-        "bold_manifesto_quote"
+        "bold_manifesto_quote",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Stadium floodlight tension paired with crisp plain-English simulation stats and clean emerald accents.",
@@ -460,7 +475,8 @@
       ],
       "heroGallery": [
         "public/fantasyquant_tunnel_lights_keyart.jpg",
-        "public/fantasy_quant_stadium.jpg",
+        "public/autopilot-bg/fantasyquant/golden_turf_macro.jpg",
+        "public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg",
         "public/app-media/fantasyquant/world.jpg",
         "public/app-media/fantasyquant/demo_01.jpg",
         "public/app-media/fantasyquant/demo_02.jpg"
@@ -510,7 +526,9 @@
         "swiss_color_flood",
         "editorial_ivory_magazine",
         "bold_manifesto_quote",
-        "split_editorial_diptych"
+        "split_editorial_diptych",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Precision tactical hardware glow, amber/obsidian aerospace feel, crisp engineering authority.",
@@ -527,7 +545,8 @@
       ],
       "heroGallery": [
         "public/lightspeed_quantum_amber_keyart.jpg",
-        "public/hologram_f35.jpg",
+        "public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg",
+        "public/autopilot-bg/lightspeed/amber_horizon_beam.jpg",
         "public/app-media/lightspeed/world.jpg",
         "public/app-media/lightspeed/demo_01.jpg",
         "public/app-media/lightspeed/demo_02.jpg"
@@ -578,7 +597,9 @@
         "sculptural_data_poster",
         "swiss_color_flood",
         "editorial_ivory_magazine",
-        "bold_manifesto_quote"
+        "bold_manifesto_quote",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Command-center radar intelligence over dramatic full-bleed backdrop, emerald highlights, giant unmistakable Sphinx brand lockup.",
@@ -597,6 +618,7 @@
       "heroGallery": [
         "public/sphinx_storm_radar_keyart.jpg",
         "public/sphinx_perimeter_night_keyart.jpg",
+        "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg",
         "public/app-media/sphinx/world.jpg",
         "public/app-media/sphinx/demo_01.jpg",
         "public/app-media/sphinx/demo_02.jpg"
@@ -645,11 +667,13 @@
         "swiss_color_flood",
         "bold_manifesto_quote",
         "monolith_hardware_frame",
-        "sculptural_data_poster"
+        "sculptural_data_poster",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Editorial brass-and-obsidian authority, clean fine-art paper spreads, architectural courtroom depth.",
-      "voiceRules": "Clear, reassuring, plain-English deal protection — never legalistic filler.",
+      "voiceRules": "Clear, reassuring, plain-English deal protection \u2014 never legalistic filler.",
       "bannedCopyCliches": [
         "0ms",
         "oms",
@@ -660,8 +684,9 @@
         "guaranteed"
       ],
       "heroGallery": [
-        "public/legal_eagle_courtroom_bg.jpg",
-        "public/pyramid_copper_studio_keyart.jpg",
+        "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+        "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
+        "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg",
         "public/app-media/legaleagle/world.jpg",
         "public/app-media/legaleagle/demo_01.jpg",
         "public/app-media/legaleagle/demo_02.jpg"
@@ -669,7 +694,7 @@
       "hudMetrics": [
         {
           "label": "REVIEW",
-          "value": "10× FASTER"
+          "value": "10\u00d7 FASTER"
         },
         {
           "label": "CLARITY",
@@ -710,7 +735,9 @@
         "bold_manifesto_quote",
         "split_editorial_diptych",
         "monolith_hardware_frame",
-        "sculptural_data_poster"
+        "sculptural_data_poster",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Copper/terracotta architectural precision, Swiss grid editorial layouts, crisp founder execution focus.",
@@ -727,6 +754,7 @@
       "heroGallery": [
         "public/pyramid_venture_glass_keyart.jpg",
         "public/pyramid_copper_studio_keyart.jpg",
+        "public/autopilot-bg/pyramid/travertine_steps_sunlight.jpg",
         "public/app-media/pyramid/world.jpg",
         "public/app-media/pyramid/demo_01.jpg",
         "public/app-media/pyramid/demo_02.jpg"
@@ -776,11 +804,13 @@
         "editorial_ivory_magazine",
         "swiss_color_flood",
         "sculptural_data_poster",
-        "bold_manifesto_quote"
+        "bold_manifesto_quote",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Cool oceanic depth, glass clarity, CFO-ready calm institutional precision.",
-      "voiceRules": "Transparent, calm, practical money clarity. No crypto hype clichés.",
+      "voiceRules": "Transparent, calm, practical money clarity. No crypto hype clich\u00e9s.",
       "bannedCopyCliches": [
         "0ms",
         "oms",
@@ -793,7 +823,8 @@
       ],
       "heroGallery": [
         "public/liquid_treasury_ocean.jpg",
-        "public/mindwave_calm_sanctuary.jpg",
+        "public/autopilot-bg/liquid/daylight_water_caustics.jpg",
+        "public/autopilot-bg/liquid/frosted_glass_horizon.jpg",
         "public/app-media/liquid/world.jpg",
         "public/app-media/liquid/demo_01.jpg",
         "public/app-media/liquid/demo_02.jpg"
@@ -842,7 +873,9 @@
         "editorial_ivory_magazine",
         "bold_manifesto_quote",
         "split_editorial_diptych",
-        "editorial_magazine_cover"
+        "editorial_magazine_cover",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Institutional gold/obsidian quant graphics, sharp curves, minimalist Swiss clarity.",
@@ -857,8 +890,9 @@
         "get rich"
       ],
       "heroGallery": [
-        "public/contango_quantum_core.jpg",
-        "public/lightspeed_quantum_amber_keyart.jpg",
+        "public/autopilot-bg/contangoquant/brushed_gold_waves.jpg",
+        "public/autopilot-bg/contangoquant/twilight_maritime_horizon.jpg",
+        "public/autopilot-bg/contangoquant/amber_prism_refraction.jpg",
         "public/app-media/contangoquant/world.jpg",
         "public/app-media/contangoquant/demo_01.jpg",
         "public/app-media/contangoquant/demo_02.jpg"
@@ -908,10 +942,12 @@
         "split_editorial_diptych",
         "editorial_ivory_magazine",
         "bold_manifesto_quote",
-        "cinematic_action_poster"
+        "cinematic_action_poster",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
-      "visualDirection": "Emerald dark-studio engineering frames, sharp architectural hierarchy, zero cheesy hacker clichés.",
+      "visualDirection": "Emerald dark-studio engineering frames, sharp architectural hierarchy, zero cheesy hacker clich\u00e9s.",
       "voiceRules": "Builder-first, honest shipping outcomes over buzzwords.",
       "bannedCopyCliches": [
         "0ms",
@@ -923,8 +959,9 @@
         "synergy"
       ],
       "heroGallery": [
-        "public/autopilot_command_center.jpg",
-        "public/autopilot_kinetic_light_keyart.jpg",
+        "public/autopilot-bg/matrix/emerald_glass_atrium.jpg",
+        "public/autopilot-bg/matrix/carbon_light_channels.jpg",
+        "public/autopilot-bg/matrix/concrete_studio_loft.jpg",
         "public/app-media/matrix/world.jpg",
         "public/app-media/matrix/demo_01.jpg",
         "public/app-media/matrix/demo_02.jpg"
@@ -974,7 +1011,9 @@
         "editorial_ivory_magazine",
         "swiss_color_flood",
         "sculptural_data_poster",
-        "bold_manifesto_quote"
+        "bold_manifesto_quote",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
       "visualDirection": "Rotating showcase of boutique agency craft across full-bleed covers, diptychs, Swiss color floods, and hardware frames.",
@@ -991,6 +1030,7 @@
       "heroGallery": [
         "public/autopilot_editorial_studio_keyart.jpg",
         "public/autopilot_kinetic_light_keyart.jpg",
+        "public/autopilot-bg/autopilot/daylight_editorial_studio.jpg",
         "public/app-media/autopilot/world.jpg",
         "public/app-media/autopilot/demo_01.jpg",
         "public/app-media/autopilot/demo_02.jpg"
@@ -1040,10 +1080,12 @@
         "editorial_ivory_magazine",
         "swiss_color_flood",
         "sculptural_data_poster",
-        "bold_manifesto_quote"
+        "bold_manifesto_quote",
+        "comparison_vs_card",
+        "bento_feature_grid"
       ],
       "bannedArchetypes": [],
-      "visualDirection": "Confident ecosystem showcase — electric cobalt, fine-art alabaster, and vibrant product key art.",
+      "visualDirection": "Confident ecosystem showcase \u2014 electric cobalt, fine-art alabaster, and vibrant product key art.",
       "voiceRules": "Clear, curious, human-centered builder tone across 15 specialized AI web apps.",
       "bannedCopyCliches": [
         "0ms",
@@ -1056,7 +1098,8 @@
       ],
       "heroGallery": [
         "public/sentaient_cobalt_prism_keyart.jpg",
-        "public/human_centered_apps_hero.jpg",
+        "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+        "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg",
         "public/app-media/sentaient/world.jpg",
         "public/app-media/sentaient/demo_01.jpg",
         "public/app-media/sentaient/demo_02.jpg"

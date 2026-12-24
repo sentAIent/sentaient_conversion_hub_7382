@@ -4,7 +4,7 @@ import { REPO_ROOT } from './env.mjs';
 
 const REGISTRY_PATH = path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'app-media-registry.json');
 
-const BANNED_BASENAMES = new Set([
+export const BANNED_BASENAMES = new Set([
   'mirror_lake_hero.jpg',
   'ocean_hero.jpg',
   'ocean_hero_backup.jpg',
@@ -18,6 +18,18 @@ const BANNED_BASENAMES = new Set([
   'matrix_katakana_atlas.png',
   'matrix_katakana_atlas_v2.png',
   'hologram_child.jpg',
+  'hologram_f35.jpg',
+  'emotional_ai_hero.jpg',
+  'hero_slide_icebreaker.jpg',
+  'hero_slide_interstellar.jpg',
+  'legal_eagle_courtroom_bg.jpg',
+  'human_centered_apps_hero.jpg',
+  'fantasy_quant_stadium.jpg',
+  'contango_quantum_core.jpg',
+  'autopilot_command_center.jpg',
+  'icebreaker_feed_mockup.jpg',
+  'icebreaker_map_mockup.jpg',
+  'icebreaker_merchant_mockup.jpg',
 ]);
 
 let cachedRegistry = null;
@@ -156,12 +168,23 @@ export function getBrandDemoVideoPath(brandId) {
 
 const DEMO_TOPIC_RE = /\b(demo|app|ui|interface|dashboard|walkthrough|inside|features?|live|browser|tool|screen|workflow|how[- ]to|studio|planner|calendar|player|map|chart|audit|contracts?)\b/i;
 const WORLD_TOPIC_RE = /\b(world|3d|universe|ecosystem|portal|explore|immersi(?:ve|on)|alpine|space|orbit|metaverse|station|wormhole|tour|realm|journey)\b/i;
-const DEVICE_ARCHETYPES = new Set(['monolith_hardware_frame', 'split_editorial_diptych', 'editorial_ivory_magazine']);
-const CINEMA_ARCHETYPES = new Set(['cinematic_action_poster', 'game_hud_keyart', 'editorial_magazine_cover']);
+const DEVICE_ARCHETYPES = new Set(['monolith_hardware_frame']);
+const EDITORIAL_BG_ONLY_ARCHETYPES = new Set([
+  'cinematic_action_poster',
+  'game_hud_keyart',
+  'editorial_magazine_cover',
+  'split_editorial_diptych',
+  'sculptural_data_poster',
+  'editorial_ivory_magazine',
+  'bento_feature_grid',
+]);
 
 /**
  * Picks the single best background image for a specific app, slide, archetype, and topic.
- * Never repeats any path in `usedPaths` while unused alternatives exist.
+ * - Full-bleed photographic & editorial archetypes STRICTLY select from clean zero-text `editorialKeyart`
+ *   (never raw `world.jpg` or `demo_01.jpg` UI screenshots).
+ * - Device/UI showcase archetypes (`monolith_hardware_frame`) explicitly select `app_demo_ui`.
+ * - Never repeats any path in `usedPaths` (same carousel/reel) or `recentBackgroundPaths` (recent posts).
  */
 export function selectBestBackgroundForSlide({
   brandId = 'sentaient',
@@ -176,9 +199,14 @@ export function selectBestBackgroundForSlide({
   topicText = '',
   rotationSeed = 0,
   usedPaths = new Set(),
+  recentBackgroundPaths = new Set(),
 } = {}) {
   const pool = getBrandMediaPool(brandId, { brandMeta, brandDna, brandProfile });
   const usedSet = usedPaths instanceof Set ? usedPaths : new Set(Array.isArray(usedPaths) ? usedPaths : []);
+  const recentSet =
+    recentBackgroundPaths instanceof Set
+      ? recentBackgroundPaths
+      : new Set(Array.isArray(recentBackgroundPaths) ? recentBackgroundPaths : []);
 
   if (pool.allImages.length === 0) {
     const fallback = 'public/sentaient_cobalt_prism_keyart.jpg';
@@ -187,77 +215,39 @@ export function selectBestBackgroundForSlide({
 
   const combinedText = `${headline} ${subheadline} ${topicText}`.trim();
   const wantsDemo = DEMO_TOPIC_RE.test(combinedText);
-  const wantsWorld = WORLD_TOPIC_RE.test(combinedText);
   const seed = Math.abs(Math.round(Number(rotationSeed) || 0) + Math.round(Number(slideIndex) || 0));
   const kind = String(slideKind || (slideIndex === 0 ? 'cover' : 'feature')).toLowerCase();
+  const isDeviceFrame = DEVICE_ARCHETYPES.has(archetypeId) && (kind === 'cover' || slideIndex === 0);
+  const requireCleanEditorial = EDITORIAL_BG_ONLY_ARCHETYPES.has(archetypeId) || !isDeviceFrame;
 
-  // Base type weights + reason
-  const scored = pool.allImages.map((item, idx) => {
+  // Hard separation: never stretch raw screenshots behind full-bleed text!
+  let candidatePool = pool.allImages;
+  if (isDeviceFrame && pool.appDemoUi.length > 0) {
+    candidatePool = pool.appDemoUi;
+  } else if (requireCleanEditorial && pool.editorialKeyart.length > 0) {
+    candidatePool = pool.editorialKeyart;
+  }
+
+  const scored = candidatePool.map((item, idx) => {
     let score = 10;
-    let reason = 'balanced_rotation';
+    let reason = 'clean_editorial_rotation';
 
-    if (kind === 'cover' || slideIndex === 0) {
-      if (DEVICE_ARCHETYPES.has(archetypeId) && item.type === 'app_demo_ui') {
-        score += 45;
-        reason = 'device_archetype_prefers_app_demo';
-      } else if (wantsDemo && item.type === 'app_demo_ui') {
-        score += 50;
-        reason = 'demo_topic_match';
-      } else if (wantsWorld && item.type === 'world_3d') {
-        score += 50;
-        reason = 'world_topic_match';
-      } else if (CINEMA_ARCHETYPES.has(archetypeId)) {
-        // Rotate covers cleanly across editorial_keyart, world_3d, and app_demo_ui
-        const cycleType = ['editorial_keyart', 'world_3d', 'app_demo_ui'][seed % 3];
-        if (item.type === cycleType) {
-          score += 28;
-          reason = `cover_rotation_${cycleType}`;
-        } else if (item.type === 'editorial_keyart') {
-          score += 12;
-        }
-      } else {
-        const cycleType = ['app_demo_ui', 'world_3d', 'editorial_keyart'][seed % 3];
-        if (item.type === cycleType) {
-          score += 24;
-          reason = `cover_rotation_${cycleType}`;
-        }
-      }
-    } else if (kind === 'shift' || kind === 'contrast' || slideIndex === 1 || slideIndex === 2) {
-      // Interior feature/proof beats showcase inside-app demo UI & 3D World!
-      if (slideIndex === 1 || kind === 'shift') {
-        if (item.type === 'app_demo_ui') {
-          score += 55;
-          reason = 'interior_feature_shows_app_demo';
-        } else if (item.type === 'world_3d') {
-          score += 32;
-        }
-      } else if (item.type === 'world_3d') {
-        score += 52;
-        reason = 'interior_proof_shows_3d_world';
-      } else if (item.type === 'app_demo_ui') {
-        score += 36;
-        reason = 'interior_proof_shows_app_demo';
-      }
-    } else if (kind === 'edge' || slideIndex === 3) {
-      if (item.type === 'app_demo_ui') {
-        score += 42;
-        reason = 'edge_slide_shows_secondary_demo';
-      } else if (item.type === 'world_3d') {
-        score += 38;
-      }
-    } else if (kind === 'endcard' || slideIndex >= 4) {
-      if (item.type === 'world_3d') {
-        score += 42;
-        reason = 'endcard_shows_3d_world';
-      } else if (item.type === 'editorial_keyart') {
-        score += 30;
-        reason = 'endcard_editorial_keyart';
-      }
+    if (isDeviceFrame && item.type === 'app_demo_ui') {
+      score += 60;
+      reason = 'device_archetype_framed_app_demo';
+    } else if (item.type === 'editorial_keyart') {
+      score += 40;
+      if (wantsDemo && kind !== 'cover') reason = 'editorial_backdrop_for_demo_slide';
     }
 
     // Strongly penalize reusing an already-shown asset inside the same carousel/reel
     if (usedSet.has(item.path)) {
       score -= 120;
+    }
+
+    // Strongly penalize reusing any background used in recent published posts across days
+    if (recentSet.has(item.path)) {
+      score -= 180;
     }
 
     // Zero-bias deterministic rotation among items with identical score

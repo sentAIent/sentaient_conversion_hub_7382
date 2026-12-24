@@ -130,7 +130,7 @@
       ],
       "publishedAt": "2026-12-18T03:58:35.432Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_fantasyquant_1797566315273.json",
-      "evaluatedAt": "2026-12-23T20:50:39.366Z",
+      "evaluatedAt": "2026-12-24T20:35:26.507Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -139,10 +139,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
         "engagements": 2,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:21.224Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:34:50.668Z",
         "byPlatform": {
           "facebook": {
             "views": 0,
@@ -152,6 +155,8 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
           },
           "instagram": {
@@ -162,7 +167,15 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -300,7 +313,7 @@
       ],
       "publishedAt": "2026-12-18T04:48:14.136Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_lightspeed_1797569293916.json",
-      "evaluatedAt": "2026-12-23T20:50:39.556Z",
+      "evaluatedAt": "2026-12-24T20:35:26.760Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -309,10 +322,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
         "engagements": 2,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:22.312Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:34:52.186Z",
         "byPlatform": {
           "facebook": {
             "views": 0,
@@ -322,6 +338,8 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
           },
           "instagram": {
@@ -332,7 +350,15 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -531,7 +557,7 @@
       ],
       "publishedAt": "2026-12-21T02:49:37.493Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_interstellar_1797821376675.json",
-      "evaluatedAt": "2026-12-23T20:50:23.814Z",
+      "evaluatedAt": "2026-12-24T20:34:55.756Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -540,10 +566,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 1,
         "engagements": 1,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:23.814Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:34:55.756Z",
         "byPlatform": {
           "facebook": {
             "views": 0,
@@ -553,6 +582,8 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
           },
           "instagram": {
@@ -563,7 +594,15 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 3
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -799,7 +838,7 @@
       ],
       "publishedAt": "2026-12-23T00:41:30.644Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797986489839.json",
-      "evaluatedAt": "2026-12-23T20:50:26.732Z",
+      "evaluatedAt": "2026-12-24T20:35:02.570Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -808,10 +847,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
         "engagements": 2,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:26.732Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:35:02.570Z",
         "byPlatform": {
           "instagram": {
             "views": 0,
@@ -821,7 +863,9 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
-            "count": 2
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
           },
           "facebook": {
             "views": 0,
@@ -831,7 +875,19 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 1,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -940,7 +996,7 @@
       ],
       "publishedAt": "2026-12-23T03:18:05.815Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797995884435.json",
-      "evaluatedAt": "2026-12-23T20:50:30.618Z",
+      "evaluatedAt": "2026-12-24T20:35:09.700Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -949,10 +1005,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 4,
         "engagements": 4,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:30.618Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:35:09.700Z",
         "byPlatform": {
           "instagram": {
             "views": 0,
@@ -962,7 +1021,9 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
-            "count": 6
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
           },
           "facebook": {
             "views": 0,
@@ -972,7 +1033,19 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -1072,7 +1145,7 @@
       ],
       "publishedAt": "2026-12-23T03:40:22.852Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797997221901.json",
-      "evaluatedAt": "2026-12-23T20:50:33.835Z",
+      "evaluatedAt": "2026-12-24T20:35:17.155Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -1081,10 +1154,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
         "engagements": 2,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:33.835Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:35:17.155Z",
         "byPlatform": {
           "instagram": {
             "views": 0,
@@ -1094,7 +1170,9 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
-            "count": 5
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
           },
           "facebook": {
             "views": 0,
@@ -1104,7 +1182,19 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 2,
+            "mediaType": "IMAGE"
           }
         }
       }
@@ -1213,7 +1303,7 @@
       ],
       "publishedAt": "2026-12-23T03:42:23.705Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797997342593.json",
-      "evaluatedAt": "2026-12-23T20:50:37.327Z",
+      "evaluatedAt": "2026-12-24T20:35:24.560Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -1222,10 +1312,13 @@
         "comments": 0,
         "shares": 0,
         "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 4,
         "engagements": 4,
         "engagementRate": 0,
-        "source": "direct_meta_graph",
-        "syncedAt": "2026-12-23T20:50:37.327Z",
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-24T20:35:24.560Z",
         "byPlatform": {
           "instagram": {
             "views": 0,
@@ -1235,7 +1328,9 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
-            "count": 6
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
           },
           "facebook": {
             "views": 0,
@@ -1245,7 +1340,19 @@
             "comments": 0,
             "shares": 0,
             "saves": 0,
+            "replies": 0,
+            "clicks": 0,
             "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
           }
         }
       }

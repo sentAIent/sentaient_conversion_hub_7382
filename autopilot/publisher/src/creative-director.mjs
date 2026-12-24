@@ -3,11 +3,39 @@ import { loadBrandCreativeDna } from './editorial-studio.mjs';
 import { enforceCmoGuardrails } from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 
+export const HOOK_FRAMEWORKS = [
+  'pattern_interrupt',
+  'costly_mistake',
+  'contrarian_truth',
+  'before_after_proof',
+  'curiosity_gap',
+  'rapid_playbook',
+];
+
 export const GEMINI_CREATIVE_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
   'gemini-flash-latest',
 ];
+
+function selectHookFramework({ seed = 0, optimizationPolicy = null, forceExplore = false } = {}) {
+  const pool = HOOK_FRAMEWORKS;
+  const scoreMap = optimizationPolicy?.hookStyles;
+  if (!forceExplore && scoreMap && typeof scoreMap === 'object') {
+    let best = null;
+    let bestUcb = -Infinity;
+    for (const h of pool) {
+      const entry = scoreMap[h];
+      const rawUcb = entry?.ucbScore ?? entry?.ucb;
+      if (entry && Number.isFinite(Number(rawUcb)) && Number(rawUcb) > bestUcb) {
+        bestUcb = Number(rawUcb);
+        best = h;
+      }
+    }
+    if (best) return best;
+  }
+  return pool[Math.abs(Math.round(seed)) % pool.length];
+}
 
 const HANGING_END_WORDS = new Set([
   'a', 'an', 'the', 'and', 'or', 'but', 'nor', 'for', 'yet', 'so',
@@ -306,7 +334,15 @@ function buildCleanVerifiedCta(brandMeta, brandProfile) {
  * Deterministic zero-LLM creative direction fallback that guarantees complete sentences,
  * zero ellipsis, sharp cover headlines, structured 5-slide carousels, and platform-native copy.
  */
-export function buildDeterministicCreativePackage({ candidate, brandMeta, brandProfile = null }) {
+export function buildDeterministicCreativePackage({
+  candidate,
+  brandMeta,
+  brandProfile = null,
+  optimizationPolicy = null,
+  postFormat = null,
+  archetypeId = null,
+  runId = null,
+}) {
   const brandId = brandMeta?.id || 'sentaient';
   const brandName = brandMeta?.name || 'SentAIent';
   const webUrl = brandMeta?.webUrl || 'https://sentaient.com';
@@ -348,31 +384,112 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
     contrastPair.newWay ||
     brandMeta?.tagline;
   const takeawaySentence = takeawayCandidate;
+  const carouselStylePool = ['problem_playbook', 'myth_vs_reality', 'step_by_step_guide', 'feature_teardown'];
+  const carouselSeed = [...`${brandId}:${rawTitle}:cs`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const carouselStyle = carouselStylePool[carouselSeed % carouselStylePool.length];
   const slideCopy = brandDna?.slideCopy || {};
-  const slides = [
-    {
-      index: '01',
-      kicker: slideCopy.shiftKicker || 'THE SHIFT',
-      headline: slideCopy.shiftHeadline || 'Why the old playbook breaks',
-      body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
-      badge: eyebrow,
-    },
-    {
-      index: '02',
-      kicker: slideCopy.contrastKicker || 'OLD VS NEW',
-      headline: slideCopy.contrastHeadline || `The ${brandName} difference`,
-      oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
-      newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
-      body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
-    },
-    {
-      index: '03',
-      kicker: slideCopy.edgeKicker || 'THE EDGE',
-      headline: slideCopy.edgeHeadline || 'What compounds from here',
-      body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
-      takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
-    },
-  ];
+  let slides;
+  if (carouselStyle === 'myth_vs_reality') {
+    slides = [
+      {
+        index: '01',
+        kicker: 'THE MYTH',
+        headline: slideCopy.shiftHeadline || 'What most teams get wrong',
+        body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
+        badge: eyebrow,
+      },
+      {
+        index: '02',
+        kicker: 'MYTH VS REALITY',
+        headline: slideCopy.contrastHeadline || `Reality with ${brandName}`,
+        oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
+        newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
+        body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
+      },
+      {
+        index: '03',
+        kicker: 'THE PAYOFF',
+        headline: slideCopy.edgeHeadline || 'Why it matters today',
+        body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
+        takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
+      },
+    ];
+  } else if (carouselStyle === 'step_by_step_guide') {
+    slides = [
+      {
+        index: '01',
+        kicker: 'STEP 01',
+        headline: slideCopy.shiftHeadline || 'Start in your browser',
+        body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
+        badge: eyebrow,
+      },
+      {
+        index: '02',
+        kicker: 'STEP 02',
+        headline: slideCopy.contrastHeadline || 'Replace slow work',
+        oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
+        newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
+        body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
+      },
+      {
+        index: '03',
+        kicker: 'STEP 03',
+        headline: slideCopy.edgeHeadline || 'Scale your results',
+        body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
+        takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
+      },
+    ];
+  } else if (carouselStyle === 'feature_teardown') {
+    slides = [
+      {
+        index: '01',
+        kicker: 'INSIDE THE APP',
+        headline: slideCopy.shiftHeadline || `Built inside ${brandName}`,
+        body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
+        badge: eyebrow,
+      },
+      {
+        index: '02',
+        kicker: 'BEFORE & AFTER',
+        headline: slideCopy.contrastHeadline || 'See the upgrade clearly',
+        oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
+        newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
+        body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
+      },
+      {
+        index: '03',
+        kicker: 'BOTTOM LINE',
+        headline: slideCopy.edgeHeadline || 'One tool. Zero friction.',
+        body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
+        takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
+      },
+    ];
+  } else {
+    slides = [
+      {
+        index: '01',
+        kicker: slideCopy.shiftKicker || 'THE SHIFT',
+        headline: slideCopy.shiftHeadline || 'Why the old playbook breaks',
+        body: completeSentenceTrim(shiftSentence, 145, { requirePeriod: true }),
+        badge: eyebrow,
+      },
+      {
+        index: '02',
+        kicker: slideCopy.contrastKicker || 'OLD VS NEW',
+        headline: slideCopy.contrastHeadline || `The ${brandName} difference`,
+        oldWay: completeSentenceTrim(contrastPair.oldWay, 62, { requirePeriod: true }),
+        newWay: completeSentenceTrim(contrastPair.newWay, 62, { requirePeriod: true }),
+        body: completeSentenceTrim(edgeSentence, 96, { requirePeriod: true }),
+      },
+      {
+        index: '03',
+        kicker: slideCopy.edgeKicker || 'THE EDGE',
+        headline: slideCopy.edgeHeadline || 'What compounds from here',
+        body: completeSentenceTrim(edgeSentence, 138, { requirePeriod: true }),
+        takeaway: completeSentenceTrim(takeawaySentence, 78, { requirePeriod: true }),
+      },
+    ];
+  }
 
   const closingCta = buildCleanVerifiedCta(brandMeta, brandProfile);
   const voiceoverScript = completeSentenceTrim(
@@ -381,20 +498,31 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
     { requirePeriod: true }
   );
 
+  const hookSeed = [...`${brandId}:${rawTitle}:${runId || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const hookStyle = selectHookFramework({
+    seed: hookSeed,
+    optimizationPolicy,
+    forceExplore: hookSeed % 4 === 3,
+  });
+  const attributionAngle = [postFormat || 'editorial', archetypeId || 'auto', hookStyle]
+    .map((s) => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, ''))
+    .filter(Boolean)
+    .join('_');
+
   const trackingSocial = buildTrackingUrl(webUrl, {
     platform: 'instagram',
     brandId,
-    angle: 'editorial_studio',
+    angle: attributionAngle,
   });
   const trackingLinkedIn = buildTrackingUrl(webUrl, {
     platform: 'linkedin',
     brandId,
-    angle: 'editorial_studio',
+    angle: attributionAngle,
   });
   const trackingX = buildTrackingUrl(webUrl, {
     platform: 'x',
     brandId,
-    angle: 'editorial_studio',
+    angle: attributionAngle,
   });
 
   const tags = (brandMeta?.hashtags || ['#SentAIent', '#AI']).slice(0, 5).join(' ');
@@ -402,16 +530,26 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
     ? completeSentenceTrim(paragraphs.slice(0, 2).join(' '), 360, { requirePeriod: true })
     : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
 
+  const igLeadMap = {
+    pattern_interrupt: `STOP scrolling if you care about ${coverHeadline.toLowerCase()}.`,
+    costly_mistake: `The costly mistake holding teams back: ignoring ${coverHeadline.toLowerCase()}.`,
+    contrarian_truth: `Unpopular truth: most workflows fail before they even start.`,
+    before_after_proof: `Before ${brandName}: ${slides[1].oldWay}\nWith ${brandName}: ${slides[1].newWay}`,
+    curiosity_gap: `Most operators never notice this shortcut until they see ${brandName} live.`,
+    rapid_playbook: `3-second playbook for ${coverHeadline.toLowerCase()}:`,
+  };
+  const igLead = igLeadMap[hookStyle] || coverHeadline;
+
   const igCaption = [
-    coverHeadline,
+    igLead,
     '',
     subheadline,
     '',
     igBody,
     '',
-    `Save this for later — and explore ${brandName} at ${shortDomain}.`,
+    `→ Try ${brandName} live in your browser: ${trackingSocial}`,
     '',
-    `Which bottleneck hits your team hardest right now?`,
+    `Save this playbook and comment "LINK" if you want our fastest setup checklist.`,
     '',
     tags,
   ].join('\n');
@@ -501,6 +639,9 @@ export function buildDeterministicCreativePackage({ candidate, brandMeta, brandP
 
   const basePkg = {
     source: 'deterministic_editorial',
+    carouselStyle,
+    hookStyle,
+    attributionAngle,
     eyebrow,
     coverHeadline,
     accentPhrase,
@@ -628,6 +769,10 @@ export async function directCreativePackage({
   brandMeta,
   brandProfile = null,
   creativeControls = null,
+  optimizationPolicy = null,
+  postFormat = null,
+  archetypeId = null,
+  runId = null,
   env = process.env,
   skipLlm = false,
 } = {}) {
@@ -665,7 +810,17 @@ export async function directCreativePackage({
     },
   });
 
-  const fallback = applyCaptionPrefs(buildDeterministicCreativePackage({ candidate, brandMeta, brandProfile }));
+  const fallback = applyCaptionPrefs(
+    buildDeterministicCreativePackage({
+      candidate,
+      brandMeta,
+      brandProfile,
+      optimizationPolicy,
+      postFormat,
+      archetypeId,
+      runId,
+    })
+  );
   const apiKey = String(env.GEMINI_API_KEY || env.GOOGLE_AI_API_KEY || '').trim();
   if (skipLlm || aiDisabled || !apiKey) {
     return fallback;
@@ -682,6 +837,17 @@ export async function directCreativePackage({
   ];
   const liStyleSeed = [...`${brandMeta?.id || 'sentaient'}:${candidate?.title || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const chosenLiPromptStyle = liPromptStyles[liStyleSeed % liPromptStyles.length];
+  const liveDirectives = Array.isArray(optimizationPolicy?.autoPromptDirectives) && optimizationPolicy.autoPromptDirectives.length > 0
+    ? optimizationPolicy.autoPromptDirectives.slice(0, 5).map((d) => `- ${d}`).join('\n')
+    : '- Prioritize concrete outcomes, crisp pattern-interrupt hooks, and clear save/share/click incentives.';
+  const hookGuide = {
+    pattern_interrupt: 'Open with a sharp scroll-stopping pattern interrupt naming a vivid tension in under 8 words.',
+    costly_mistake: 'Lead with the expensive mistake readers make right now and how this app fixes it immediately.',
+    contrarian_truth: 'Challenge a tired industry belief with crisp proof in the very first line.',
+    before_after_proof: 'Lead with a stark Old Way vs With [Brand] transformation readers instantly grasp.',
+    curiosity_gap: 'Open a genuine curiosity gap around a specific result without clickbait dishonesty.',
+    rapid_playbook: 'Frame the post as a tight save-worthy playbook users bookmark and share with teammates.',
+  }[fallback.hookStyle] || 'Lead with a punchy, plain-English hook backed by a concrete benefit.';
   const prompt = `You are a Principal Creative Director & Direct-Response Copy Chief (Ogilvy, Schwartz, Hormozi, Red Bull Media House, Stripe Press).
 Distill the raw content below into a scroll-stopping, conversion-focused social campaign package for "${brandMeta?.name || 'SentAIent'}" (${brandDna?.category || brandMeta?.category || 'AI web app'}).
 
@@ -691,6 +857,12 @@ BRAND CREATIVE DNA:
 - Voice Rules: ${brandDna?.voiceRules || 'Sharp, concrete, zero fluff'}
 - Preferred CTA Verbs: ${ctaOptions}
 - Banned Clichés / Off-Brand Terms: ${bannedCliches}
+
+DIRECT-RESPONSE HOOK FRAMEWORK (${fallback.hookStyle}):
+- ${hookGuide}
+
+LIVE AUTONOMOUS PERFORMANCE LEARNINGS (APPLY THESE STRICTLY):
+${liveDirectives}
 
 RAW TITLE: ${candidate?.title || ''}
 RAW CONTENT: ${String(candidate?.bodyText || '').slice(0, 1400)}

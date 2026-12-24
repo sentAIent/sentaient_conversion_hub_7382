@@ -392,7 +392,8 @@
         "autoGenerateBackgrounds": true,
         "approvedGallery": [
           "public/sentaient_cobalt_prism_keyart.jpg",
-          "public/human_centered_apps_hero.jpg"
+          "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+          "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -435,7 +436,8 @@
         "autoGenerateBackgrounds": true,
         "approvedGallery": [
           "public/fantasyquant_tunnel_lights_keyart.jpg",
-          "public/fantasy_quant_stadium.jpg"
+          "public/autopilot-bg/fantasyquant/golden_turf_macro.jpg",
+          "public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -510,11 +512,11 @@
       },
       "assets": {
         "logoAsset": "public/icebreaker_logo.png",
-        "heroAsset": "public/hero_slide_icebreaker.jpg",
+        "heroAsset": "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
         "approvedGallery": [
-          "public/hero_slide_icebreaker.jpg",
-          "public/icebreaker_feed_mockup.jpg",
-          "public/icebreaker_map_mockup.jpg"
+          "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+          "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
+          "public/autopilot-bg/icebreaker/morning_park_walkway.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -549,9 +551,13 @@
       },
       "assets": {
         "logoAsset": "public/maya_logo_final.png",
-        "heroAsset": "public/emotional_ai_hero.jpg",
+        "heroAsset": "public/autopilot-bg/maya/studio_prism.jpg",
         "autoGenerateBackgrounds": true,
-        "approvedGallery": ["public/emotional_ai_hero.jpg", "public/mindwave_sleep_waves.jpg"]
+        "approvedGallery": [
+          "public/autopilot-bg/maya/studio_prism.jpg",
+          "public/autopilot-bg/maya/silk_light_ribbon.jpg",
+          "public/autopilot-bg/maya/warm_atelier_glow.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": [
@@ -585,11 +591,12 @@
       },
       "assets": {
         "logoAsset": "public/legal_eagle_logo.png",
-        "heroAsset": "public/legal_eagle_courtroom_bg.jpg",
+        "heroAsset": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
         "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/legal_eagle_courtroom_bg.jpg",
-          "public/pyramid_copper_studio_keyart.jpg"
+          "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+          "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
+          "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -626,7 +633,11 @@
         "logoAsset": "public/lightspeed_logo_final.png",
         "heroAsset": "public/lightspeed_quantum_amber_keyart.jpg",
         "autoGenerateBackgrounds": true,
-        "approvedGallery": ["public/lightspeed_quantum_amber_keyart.jpg", "public/hologram_f35.jpg"]
+        "approvedGallery": [
+          "public/lightspeed_quantum_amber_keyart.jpg",
+          "public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg",
+          "public/autopilot-bg/lightspeed/amber_horizon_beam.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Autonomous cloud runtime inspection and zero-day containment telemetry."],
@@ -658,8 +669,13 @@
       },
       "assets": {
         "logoAsset": "public/interstellar_logo_final.png",
-        "heroAsset": "public/hero_slide_interstellar.jpg",
-        "approvedGallery": ["public/hero_slide_interstellar.jpg", "public/deep_space_bg.png"]
+        "heroAsset": "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+        "approvedGallery": [
+          "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+          "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
+          "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
+          "public/deep_space_bg.png"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Instant WebGL 3D space command & simulation directly in modern browsers."],
@@ -693,7 +709,11 @@
         "logoAsset": "public/sphinx_logo_final.png",
         "heroAsset": "public/sphinx_storm_radar_keyart.jpg",
         "autoGenerateBackgrounds": true,
-        "approvedGallery": ["public/sphinx_storm_radar_keyart.jpg", "public/sphinx_perimeter_night_keyart.jpg"]
+        "approvedGallery": [
+          "public/sphinx_storm_radar_keyart.jpg",
+          "public/sphinx_perimeter_night_keyart.jpg",
+          "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Aggregates global anomaly telemetry into actionable risk signals."],
@@ -730,7 +750,8 @@
         "approvedGallery": [
           "public/elevate_action_hero.jpg",
           "public/elevate_survival_storm.jpg",
-          "public/elevate_cliff_drop.jpg"
+          "public/elevate_cliff_drop.jpg",
+          "public/autopilot-bg/elevate/bluebird_powder_crest.jpg"
         ]
       },
       "verifiedOffers": [],

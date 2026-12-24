@@ -56,8 +56,13 @@ const PRESET_DEFAULT = {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,
     enforceBrandIntegrityGate: true,
-    instagramPlacements: ['post', 'story'],
+    instagramPlacements: ['post', 'story', 'reel'],
     instagramStoryFormat: 'image',
+    instagramTrialReels: {
+      enabled: true,
+      graduationStrategy: 'SS_PERFORMANCE',
+      trialRatioPercent: 60,
+    },
   },
   contentMix: {
     mode: 'hybrid',
@@ -80,6 +85,8 @@ const PRESET_DEFAULT = {
       'split_editorial_diptych',
       'monolith_hardware_frame',
       'bold_manifesto_quote',
+      'comparison_vs_card',
+      'bento_feature_grid',
     ],
     defaultPostFormat: 'auto',
     antiRepeatWindow: 3,
@@ -697,7 +704,7 @@ export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCrea
                 className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400"
               >
                 {TIMEZONES.map((tz) => (
-                  <option key={tz.id} value={tz.id}>
+                  <option className="bg-slate-950 text-white" key={tz.id} value={tz.id}>
                     {tz.label}
                   </option>
                 ))}
@@ -1172,10 +1179,10 @@ export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCrea
             <select
               value={config.platformRules?.instagramStoryFormat || 'image'}
               onChange={(e) => updateRule({ instagramStoryFormat: e.target.value })}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-white focus:outline-none focus:border-fuchsia-400"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-white focus:outline-none focus:border-fuchsia-400"
             >
-              <option value="image">Story Format: Crisp 9:16 Image (Fast)</option>
-              <option value="video">Story Format: 9:16 Video (With Reel)</option>
+              <option className="bg-slate-950 text-white" value="image">Story Format: Crisp 9:16 Image (Fast)</option>
+              <option className="bg-slate-950 text-white" value="video">Story Format: 9:16 Video (With Reel)</option>
             </select>
           </div>
 
@@ -1187,7 +1194,7 @@ export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCrea
             ].map((pl) => {
               const cur = Array.isArray(config.platformRules?.instagramPlacements) && config.platformRules.instagramPlacements.length > 0
                 ? config.platformRules.instagramPlacements
-                : ['post', 'story'];
+                : ['post', 'story', 'reel'];
               const active = cur.includes(pl.id);
               const toggle = () => {
                 const next = active ? cur.filter((x) => x !== pl.id) : [...cur, pl.id];
@@ -1231,6 +1238,72 @@ export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCrea
               </button>
             ))}
           </div>
+
+          <div className="mt-3 pt-3 border-t border-fuchsia-500/20 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-fuchsia-100 cursor-pointer pb-1.5">
+              <input
+                type="checkbox"
+                checked={config.platformRules?.instagramTrialReels?.enabled !== false}
+                onChange={(e) =>
+                  updateRule({
+                    instagramTrialReels: {
+                      enabled: e.target.checked,
+                      graduationStrategy: config.platformRules?.instagramTrialReels?.graduationStrategy || 'SS_PERFORMANCE',
+                      trialRatioPercent: config.platformRules?.instagramTrialReels?.trialRatioPercent ?? 60,
+                    },
+                  })
+                }
+                className="w-4 h-4 accent-fuchsia-400"
+              />
+              <span>Enable IG Trial Reels</span>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[10px] font-mono uppercase text-slate-400">Trial Graduation Strategy</span>
+              <select
+                value={config.platformRules?.instagramTrialReels?.graduationStrategy || 'SS_PERFORMANCE'}
+                onChange={(e) =>
+                  updateRule({
+                    instagramTrialReels: {
+                      enabled: config.platformRules?.instagramTrialReels?.enabled !== false,
+                      graduationStrategy: e.target.value,
+                      trialRatioPercent: config.platformRules?.instagramTrialReels?.trialRatioPercent ?? 60,
+                    },
+                  })
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-white focus:outline-none focus:border-fuchsia-400"
+              >
+                <option className="bg-slate-950 text-white" value="SS_PERFORMANCE">Auto by Performance (SS_PERFORMANCE)</option>
+                <option className="bg-slate-950 text-white" value="MANUAL">Manual Review (MANUAL)</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-[10px] font-mono uppercase text-slate-400">
+                Trial Reel Ratio ({config.platformRules?.instagramTrialReels?.trialRatioPercent ?? 60}%)
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={10}
+                value={config.platformRules?.instagramTrialReels?.trialRatioPercent ?? 60}
+                onChange={(e) =>
+                  updateRule({
+                    instagramTrialReels: {
+                      enabled: config.platformRules?.instagramTrialReels?.enabled !== false,
+                      graduationStrategy: config.platformRules?.instagramTrialReels?.graduationStrategy || 'SS_PERFORMANCE',
+                      trialRatioPercent: Number(e.target.value),
+                    },
+                  })
+                }
+                className="w-full accent-fuchsia-400"
+              />
+            </label>
+          </div>
+          <p className="text-[10px] text-slate-400">
+            Trial Reels test your video with non-followers first using Meta Graph <code className="text-fuchsia-300">trial_params</code> and auto-fallback to a standard Reel if an account is below Meta&apos;s eligibility threshold.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

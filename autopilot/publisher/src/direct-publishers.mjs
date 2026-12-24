@@ -484,7 +484,7 @@ export async function publishDirectFacebook({ brand, copy, media, env = process.
     .filter((p) => p && fs.existsSync(p))
     .slice(0, 10);
   const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
-  const isReelVideo = hasVideo && (!hasCard || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'vertical_avatar_reel');
+  const isReelVideo = hasVideo && (!hasCard || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel' || media?.formatId === 'vertical_avatar_reel');
   const accountResults = [];
 
   for (const pageId of pageIds) {
@@ -655,7 +655,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     !isCarousel &&
     media?.videoPath &&
     fs.existsSync(media.videoPath) &&
-    (!media?.cardPath || media?.formatId === 'vertical_avatar_reel' || media?.formatId === 'editorial_motion_reel')
+    (!media?.cardPath || media?.formatId === 'vertical_avatar_reel' || media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel')
   );
   const caption = String(copy?.videoCaption || copy?.shortPost || '').trim().slice(0, 2200);
   const accountResults = [];
@@ -917,23 +917,50 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
                   : reelFeedMode === 'reels_tab_only'
                   ? false
                   : !hasPost;
+              const useTrialReel = Boolean(media?.useTrialReel);
+              const trialGradStrategy =
+                String(media?.trialGraduationStrategy || 'SS_PERFORMANCE').toUpperCase() === 'MANUAL'
+                  ? 'MANUAL'
+                  : 'SS_PERFORMANCE';
               const params = new URLSearchParams({
                 access_token: token,
                 media_type: 'REELS',
                 video_url: hostedReelVideo.url,
                 caption,
-                share_to_feed: shareToFeed ? 'true' : 'false',
               });
+              if (useTrialReel) {
+                params.set('trial_params', JSON.stringify({ graduation_strategy: trialGradStrategy }));
+              } else {
+                params.set('share_to_feed', shareToFeed ? 'true' : 'false');
+              }
               if (hostedReelCover?.url) params.set('cover_url', hostedReelCover.url);
-              const createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+              let createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
                 method: 'POST',
                 body: params,
               });
-              const createData = await createRes.json().catch(() => null);
+              let createData = await createRes.json().catch(() => null);
+              let publishedAsTrial = useTrialReel;
+              if (
+                useTrialReel &&
+                (!createRes.ok || !createData?.id) &&
+                /trial|follower|eligib|graduation|unsupported|parameter/i.test(String(createData?.error?.message || ''))
+              ) {
+                console.warn(`[IG TrialReel] Account ${igId} not eligible for Trial Reels — retrying cleanly as standard Reel.`);
+                params.delete('trial_params');
+                params.set('share_to_feed', shareToFeed ? 'true' : 'false');
+                publishedAsTrial = false;
+                createRes = await fetch(`https://graph.facebook.com/${META_GRAPH_VERSION}/${igId}/media`, {
+                  method: 'POST',
+                  body: params,
+                });
+                createData = await createRes.json().catch(() => null);
+              }
               if (!createRes.ok || !createData?.id) {
                 accountResults.push({
                   accountId: igId,
                   placement: 'reel',
+                  isTrialReel: publishedAsTrial,
+                  trialGraduationStrategy: publishedAsTrial ? trialGradStrategy : null,
                   success: false,
                   postId: null,
                   postUrl: null,
@@ -946,6 +973,8 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
                 accountResults.push({
                   accountId: igId,
                   placement: 'reel',
+                  isTrialReel: publishedAsTrial,
+                  trialGraduationStrategy: publishedAsTrial ? trialGradStrategy : null,
                   success: false,
                   postId: null,
                   postUrl: null,
@@ -955,12 +984,23 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
               }
               const pub = await publishContainerWithRetry(igId, createData.id);
               if (!pub.ok) {
-                accountResults.push({ accountId: igId, placement: 'reel', success: false, postId: null, postUrl: null, error: pub.error });
+                accountResults.push({
+                  accountId: igId,
+                  placement: 'reel',
+                  isTrialReel: publishedAsTrial,
+                  trialGraduationStrategy: publishedAsTrial ? trialGradStrategy : null,
+                  success: false,
+                  postId: null,
+                  postUrl: null,
+                  error: pub.error,
+                });
                 continue;
               }
               accountResults.push({
                 accountId: igId,
                 placement: 'reel',
+                isTrialReel: publishedAsTrial,
+                trialGraduationStrategy: publishedAsTrial ? trialGradStrategy : null,
                 success: true,
                 postId: pub.postId,
                 postUrl: pub.postUrl,
@@ -968,7 +1008,9 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
                   igId,
                   placement: 'reel',
                   mediaKind: 'REELS',
-                  shareToFeed: !hasPost,
+                  isTrialReel: publishedAsTrial,
+                  trialGraduationStrategy: publishedAsTrial ? trialGradStrategy : null,
+                  shareToFeed: publishedAsTrial ? false : shareToFeed,
                   coverAttached: Boolean(hostedReelCover?.url),
                   hostedVia: hostedReelVideo.provider,
                   raw: pub.raw,
@@ -1768,7 +1810,7 @@ export async function publishDirectTelegram({ brand, copy, media, env = process.
     .filter((p) => p && fs.existsSync(p))
     .slice(0, 10);
   const isCarousel = media?.formatId === 'editorial_carousel' && carouselFiles.length >= 2;
-  const isReelVideo = Boolean(media?.formatId === 'editorial_motion_reel' && media?.videoPath && fs.existsSync(media.videoPath));
+  const isReelVideo = Boolean((media?.formatId === 'editorial_motion_reel' || media?.formatId === 'product_demo_reel') && media?.videoPath && fs.existsSync(media.videoPath));
   const accountResults = [];
 
   for (let chatId of chatTargets) {

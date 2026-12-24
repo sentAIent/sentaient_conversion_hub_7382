@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:55:52.618Z",
+  "generatedAt": "2026-12-24T20:35:32.479Z",
   "totalHistoricalRuns": 45,
   "latestCheckin": null,
   "trailing7d": {
@@ -5438,7 +5438,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "09:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5460,7 +5460,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "12:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5482,7 +5482,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "16:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5504,7 +5504,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "19:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5534,7 +5534,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5556,7 +5556,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5578,7 +5578,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5600,7 +5600,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5622,7 +5622,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "09:30",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5644,7 +5644,7 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "16:30",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5666,7 +5666,7 @@
         },
         {
           "slotNumber": 7,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "09:30",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -5688,7 +5688,7 @@
         },
         {
           "slotNumber": 8,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "16:30",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -5710,7 +5710,7 @@
         },
         {
           "slotNumber": 9,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "09:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -5732,7 +5732,7 @@
         },
         {
           "slotNumber": 10,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "16:30",
           "optionId": "sentaient__landscape_spokesperson",
           "brandId": "sentaient",
@@ -5754,7 +5754,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "09:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5776,7 +5776,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "16:30",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5798,7 +5798,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "09:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5820,7 +5820,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5850,7 +5850,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-23",
+          "date": "2026-12-24",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5872,7 +5872,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-24",
+          "date": "2026-12-25",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -5894,7 +5894,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-25",
+          "date": "2026-12-26",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -5916,7 +5916,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-26",
+          "date": "2026-12-27",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -5938,7 +5938,7 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -5960,7 +5960,7 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -5982,7 +5982,7 @@
         },
         {
           "slotNumber": 7,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -6004,7 +6004,7 @@
         },
         {
           "slotNumber": 8,
-          "date": "2026-12-30",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -6026,7 +6026,7 @@
         },
         {
           "slotNumber": 9,
-          "date": "2026-12-31",
+          "date": "2027-01-01",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6048,7 +6048,7 @@
         },
         {
           "slotNumber": 10,
-          "date": "2027-01-01",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
           "optionId": "sentaient__landscape_spokesperson",
           "brandId": "sentaient",
@@ -6070,7 +6070,7 @@
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-02",
+          "date": "2027-01-03",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6092,7 +6092,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-03",
+          "date": "2027-01-04",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -6114,7 +6114,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-04",
+          "date": "2027-01-05",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -6136,7 +6136,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-05",
+          "date": "2027-01-06",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6158,7 +6158,7 @@
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-06",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -6180,7 +6180,7 @@
         },
         {
           "slotNumber": 16,
-          "date": "2027-01-07",
+          "date": "2027-01-08",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -6202,7 +6202,7 @@
         },
         {
           "slotNumber": 17,
-          "date": "2027-01-08",
+          "date": "2027-01-09",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -6224,7 +6224,7 @@
         },
         {
           "slotNumber": 18,
-          "date": "2027-01-09",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -6246,7 +6246,7 @@
         },
         {
           "slotNumber": 19,
-          "date": "2027-01-10",
+          "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6268,7 +6268,7 @@
         },
         {
           "slotNumber": 20,
-          "date": "2027-01-11",
+          "date": "2027-01-12",
           "timeUtc": "10:00",
           "optionId": "sentaient__landscape_spokesperson",
           "brandId": "sentaient",
@@ -6290,7 +6290,7 @@
         },
         {
           "slotNumber": 21,
-          "date": "2027-01-12",
+          "date": "2027-01-13",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6312,7 +6312,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-13",
+          "date": "2027-01-14",
           "timeUtc": "10:00",
           "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
@@ -6334,7 +6334,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-14",
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -6356,7 +6356,7 @@
         },
         {
           "slotNumber": 24,
-          "date": "2027-01-15",
+          "date": "2027-01-16",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6378,7 +6378,7 @@
         },
         {
           "slotNumber": 25,
-          "date": "2027-01-16",
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -6400,7 +6400,7 @@
         },
         {
           "slotNumber": 26,
-          "date": "2027-01-17",
+          "date": "2027-01-18",
           "timeUtc": "10:00",
           "optionId": "legaleagle__landscape_spokesperson",
           "brandId": "legaleagle",
@@ -6422,7 +6422,7 @@
         },
         {
           "slotNumber": 27,
-          "date": "2027-01-18",
+          "date": "2027-01-19",
           "timeUtc": "10:00",
           "optionId": "maya__landscape_spokesperson",
           "brandId": "maya",
@@ -6444,7 +6444,7 @@
         },
         {
           "slotNumber": 28,
-          "date": "2027-01-19",
+          "date": "2027-01-20",
           "timeUtc": "10:00",
           "optionId": "mindwave__landscape_spokesperson",
           "brandId": "mindwave",
@@ -6466,7 +6466,7 @@
         },
         {
           "slotNumber": 29,
-          "date": "2027-01-20",
+          "date": "2027-01-21",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6488,7 +6488,7 @@
         },
         {
           "slotNumber": 30,
-          "date": "2027-01-21",
+          "date": "2027-01-22",
           "timeUtc": "10:00",
           "optionId": "sentaient__landscape_spokesperson",
           "brandId": "sentaient",

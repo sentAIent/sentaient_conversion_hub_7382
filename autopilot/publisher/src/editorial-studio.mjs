@@ -28,6 +28,9 @@ export const POST_FORMATS = [
   'editorial_carousel',
   'editorial_poster',
   'editorial_motion_reel',
+  'product_demo_reel',
+  'data_stat_card',
+  'visual_bento_showcase',
 ];
 
 export const EDITORIAL_ARCHETYPES = [
@@ -36,63 +39,77 @@ export const EDITORIAL_ARCHETYPES = [
     label: 'Cinematic Action Poster',
     polarity: 'cinema',
     fullBleedPhoto: true,
-    description: '100% full-bleed key-art poster with atmospheric scrim, bottom-anchored display type, and movie-poster impact.',
+    description: '100% full-bleed key-art poster with atmospheric scrim, monumental display headline, and minimalist hairline footer.',
   },
   {
     id: 'game_hud_keyart',
     label: 'Game HUD Key Art',
     polarity: 'dark',
     fullBleedPhoto: true,
-    description: 'Full-bleed AAA game box-art composition with subtle corner reticles and crisp live telemetry chips.',
+    description: 'Full-bleed AAA game box-art composition with crisp corner reticles, top stat HUD chips, and visceral tagline.',
   },
   {
     id: 'editorial_magazine_cover',
     label: 'Editorial Magazine Cover',
     polarity: 'cinema',
     fullBleedPhoto: true,
-    description: 'Glossy feature-magazine cover (Outside / Wired energy) layered over full-bleed photography.',
+    description: 'Glossy feature-magazine cover (Wired / Wallpaper*) with giant serif masthead layered over clean full-bleed photography.',
   },
   {
     id: 'editorial_ivory_magazine',
     label: 'Editorial Ivory Magazine',
     polarity: 'light',
     fullBleedPhoto: false,
-    description: 'Warm fine-art paper stock, oversized editorial serif headline, machined photo inset.',
+    description: 'Warm fine-art paper stock, oversized serif headline, asymmetric 2-column photo & typographic stat spread.',
   },
   {
     id: 'swiss_color_flood',
     label: 'Swiss Color Flood',
     polarity: 'color',
     fullBleedPhoto: false,
-    description: 'Full-bleed saturated pigment canvas, architectural Swiss grid, monumental center type.',
+    description: 'Full-bleed saturated brand pigment canvas, architectural Swiss grid, monumental headline, sharp colophon.',
   },
   {
     id: 'sculptural_data_poster',
     label: 'Sculptural Data Poster',
     polarity: 'dark',
     fullBleedPhoto: false,
-    description: 'Obsidian studio backdrop, massive metallic hero stat, domain-specific procedural vector art.',
+    description: 'Obsidian studio backdrop with monumental 168px hero stat anchor over subtle procedural vector art.',
   },
   {
     id: 'split_editorial_diptych',
     label: 'Split Editorial Diptych',
     polarity: 'hybrid',
     fullBleedPhoto: true,
-    description: 'Full-bleed vivid artwork above, razor-sharp solid alabaster editorial spread below.',
+    description: 'Vivid full-bleed key art above, razor-clean solid alabaster editorial spread below.',
   },
   {
     id: 'monolith_hardware_frame',
     label: 'Monolith Hardware Frame',
     polarity: 'dark',
     fullBleedPhoto: true,
-    description: 'Architectural midnight studio with overhead softbox & double-bezel floating hero display.',
+    description: 'Architectural midnight studio with sleek floating browser bezel framing real inside-app demo UI.',
   },
   {
     id: 'bold_manifesto_quote',
     label: 'Bold Manifesto Quote',
     polarity: 'light',
     fullBleedPhoto: false,
-    description: 'Warm chalk poster with contrarian headline, brand highlighter ribbon, minimalist colophon.',
+    description: 'Warm chalk pull-quote poster with oversized serif quotation mark, highlighter ribbon, and generous whitespace.',
+  },
+  {
+    id: 'comparison_vs_card',
+    label: 'Comparison VS Card',
+    polarity: 'light',
+    fullBleedPhoto: false,
+    description: 'High-contrast two-panel comparison contrasting the painful old way against the clean new outcome.',
+  },
+  {
+    id: 'bento_feature_grid',
+    label: 'Bento Feature Grid',
+    polarity: 'hybrid',
+    fullBleedPhoto: false,
+    description: 'Apple/Linear-style 4-tile bento layout pairing hero photo, brand tile, giant metric, and crisp takeaway.',
   },
 ];
 
@@ -146,6 +163,18 @@ export const BANNED_POLLUTED_HERO_ASSETS = new Set([
   'matrix_katakana_atlas.png',
   'matrix_katakana_atlas_v2.png',
   'hologram_child.jpg',
+  'hologram_f35.jpg',
+  'emotional_ai_hero.jpg',
+  'hero_slide_icebreaker.jpg',
+  'hero_slide_interstellar.jpg',
+  'legal_eagle_courtroom_bg.jpg',
+  'human_centered_apps_hero.jpg',
+  'fantasy_quant_stadium.jpg',
+  'contango_quantum_core.jpg',
+  'autopilot_command_center.jpg',
+  'icebreaker_feed_mockup.jpg',
+  'icebreaker_map_mockup.jpg',
+  'icebreaker_merchant_mockup.jpg',
 ]);
 
 function isPollutedHeroAsset(relPath) {
@@ -239,18 +268,44 @@ export function selectVisualDirection({
   formatOverride = 'auto',
   archetypeOverride = 'auto',
   enabledArchetypes = null,
-  antiRepeatWindow = 3,
+  antiRepeatWindow = 5,
   alternateLightDarkPolarity = true,
+  optimizationPolicy = null,
 } = {}) {
   const published = (ledgerEntries || [])
     .filter((e) => !e.dryRun && (e.status === 'published' || e.status === 'partial'))
     .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
 
-  const windowSize = Math.max(1, Math.min(5, Math.round(Number(antiRepeatWindow) || 3)));
+  const windowSize = Math.max(1, Math.min(6, Math.round(Number(antiRepeatWindow) || 5)));
   const recent = published.slice(0, windowSize);
   const recentArchetypes = new Set(recent.map((e) => e.visualArchetype).filter(Boolean));
-  const lastPolarity = recent[0]?.colorPolarity || 'dark'; // Prior legacy posts were all dark!
-  const lastFormat = recent[0]?.postFormat || null;
+  const lastArchetype = published[0]?.visualArchetype || null;
+  const recentFormats = new Set(published.slice(0, 4).map((e) => e.postFormat).filter(Boolean));
+  const lastPolarity = published[0]?.colorPolarity || 'dark';
+  const lastFormat = published[0]?.postFormat || null;
+  const lastWasDarkish = lastPolarity === 'dark' || lastPolarity === 'cinema';
+  const isExploreSlot = published.length % 4 === 3;
+
+  const pickWithUcb = (candidates, scoreMap, keyFn, fallbackIdx) => {
+    if (!candidates || candidates.length === 0) return null;
+    if (isExploreSlot || !scoreMap || typeof scoreMap !== 'object') {
+      return candidates[fallbackIdx % candidates.length];
+    }
+    let best = null;
+    let bestScore = -Infinity;
+    for (const item of candidates) {
+      const entry = scoreMap[keyFn(item)];
+      const rawUcb = entry?.ucbScore ?? entry?.ucb;
+      if (entry && Number.isFinite(Number(rawUcb))) {
+        const s = Number(rawUcb);
+        if (s > bestScore) {
+          bestScore = s;
+          best = item;
+        }
+      }
+    }
+    return best || candidates[fallbackIdx % candidates.length];
+  };
 
   const dna = loadBrandCreativeDna(brandId);
   const bannedSet = new Set((dna.bannedArchetypes || []).map((x) => String(x).toLowerCase()));
@@ -261,7 +316,6 @@ export function selectVisualDirection({
       ? new Set(enabledArchetypes.map((x) => String(x).toLowerCase()))
       : null;
 
-  // Enforce Brand Creative DNA first (blocks PDF/text-only slides for gaming/visual/survival brands!)
   let archetypePool = EDITORIAL_ARCHETYPES.filter((a) => !bannedSet.has(a.id) && dnaAllowedSet.has(a.id));
   if (archetypePool.length === 0) {
     archetypePool = EDITORIAL_ARCHETYPES.filter((a) => !bannedSet.has(a.id));
@@ -272,7 +326,7 @@ export function selectVisualDirection({
   }
   const activeArchetypes = archetypePool.length > 0 ? archetypePool : EDITORIAL_ARCHETYPES;
 
-  // Format selection
+  // Format selection across all 6 diverse formats
   const normalizedFormatOverride = String(formatOverride || 'auto').toLowerCase();
   const formatAliases = {
     carousel: 'editorial_carousel',
@@ -283,19 +337,34 @@ export function selectVisualDirection({
     reel: 'editorial_motion_reel',
     video: 'editorial_motion_reel',
     editorial_motion_reel: 'editorial_motion_reel',
+    demo_reel: 'product_demo_reel',
+    product_demo_reel: 'product_demo_reel',
+    stat: 'data_stat_card',
+    data_stat_card: 'data_stat_card',
+    comparison: 'data_stat_card',
+    bento: 'visual_bento_showcase',
+    visual_bento_showcase: 'visual_bento_showcase',
   };
 
   let postFormat = formatAliases[normalizedFormatOverride] || null;
   if (!postFormat) {
-    if (dna?.defaultFormat && POST_FORMATS.includes(dna.defaultFormat)) {
-      postFormat = dna.defaultFormat;
-    } else {
-      const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
-      postFormat = POST_FORMATS[(idx + 1) % POST_FORMATS.length];
-    }
+    // Rotate cleanly across all 6 formats without letting any brand hijack repetition
+    const eligibleFormats = POST_FORMATS.filter((f) => {
+      if (f === 'data_stat_card' && dna.requireFullBleedVisual && !dnaAllowedSet.has('comparison_vs_card') && !dnaAllowedSet.has('sculptural_data_poster')) {
+        return false;
+      }
+      if (f === 'visual_bento_showcase' && !dnaAllowedSet.has('bento_feature_grid')) {
+        return false;
+      }
+      return f !== lastFormat && !recentFormats.has(f);
+    });
+    const fallbackFormats = POST_FORMATS.filter((f) => f !== lastFormat);
+    const fmtPool = eligibleFormats.length > 0 ? eligibleFormats : fallbackFormats;
+    const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
+    postFormat = pickWithUcb(fmtPool, optimizationPolicy?.formats, (f) => f, Math.max(0, idx + 1) + published.length);
   }
 
-  // Archetype selection — honor explicit override only if not banned by Brand Creative DNA
+  // Explicit archetype override (only if not banned by Brand Creative DNA)
   const explicitArch = EDITORIAL_ARCHETYPES.find((a) => a.id === archetypeOverride);
   if (explicitArch && !bannedSet.has(explicitArch.id)) {
     return {
@@ -308,20 +377,49 @@ export function selectVisualDirection({
     };
   }
 
-  const avoidDark = alternateLightDarkPolarity && lastPolarity === 'dark' && !dna.requireFullBleedVisual;
-  const eligible = activeArchetypes.filter((a) => !recentArchetypes.has(a.id));
-  const baseEligible = eligible.length > 0 ? eligible : activeArchetypes;
+  // Pair dedicated card formats with their signature archetypes
+  let formatArchetypeHint = null;
+  if (postFormat === 'data_stat_card') {
+    formatArchetypeHint = ['comparison_vs_card', 'sculptural_data_poster'];
+  } else if (postFormat === 'visual_bento_showcase') {
+    formatArchetypeHint = ['bento_feature_grid'];
+  }
+
+  const brandHash = [...String(brandId || 'sentaient')].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+  if (formatArchetypeHint) {
+    const hinted = activeArchetypes.filter((a) => formatArchetypeHint.includes(a.id));
+    if (hinted.length > 0) {
+      const freshHint = hinted.filter((a) => a.id !== lastArchetype && !recentArchetypes.has(a.id));
+      const poolHint = freshHint.length > 0 ? freshHint : hinted;
+      const chosen = poolHint[(published.length + brandHash) % poolHint.length];
+      return {
+        postFormat,
+        archetypeId: chosen.id,
+        archetypeLabel: chosen.label,
+        colorPolarity: chosen.polarity,
+        palette: getBrandPalette(brandId),
+        fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+      };
+    }
+  }
+
+  const nonRepeat = activeArchetypes.filter((a) => a.id !== lastArchetype && !recentArchetypes.has(a.id));
+  const baseEligible =
+    nonRepeat.length > 0
+      ? nonRepeat
+      : activeArchetypes.filter((a) => a.id !== lastArchetype).length > 0
+      ? activeArchetypes.filter((a) => a.id !== lastArchetype)
+      : activeArchetypes;
+
   const polarityMatched = alternateLightDarkPolarity
-    ? avoidDark
-      ? baseEligible.filter((a) => a.polarity !== 'dark')
-      : baseEligible.filter((a) => a.polarity === 'dark' || a.polarity === 'color' || a.polarity === 'cinema')
+    ? lastWasDarkish
+      ? baseEligible.filter((a) => a.polarity === 'light' || a.polarity === 'color' || a.polarity === 'hybrid')
+      : baseEligible.filter((a) => a.polarity === 'dark' || a.polarity === 'cinema' || a.polarity === 'color')
     : baseEligible;
 
   const pool = polarityMatched.length > 0 ? polarityMatched : baseEligible;
-
-  // Deterministic spread using published count + brand hash so consecutive brands feel distinct
-  const brandHash = [...String(brandId || 'sentaient')].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const chosen = pool[(published.length + brandHash) % pool.length];
+  const chosen = pickWithUcb(pool, optimizationPolicy?.archetypes, (a) => a.id, published.length + brandHash);
 
   return {
     postFormat,
@@ -497,7 +595,7 @@ function computeRotationSeed(issueNumber = '01', headline = '') {
   return Math.abs((base + (h >>> 0)) % 997);
 }
 
-function getHeroUrl(
+function resolveHeroSelection(
   brandMeta,
   brandProfile,
   slideIndex = 0,
@@ -510,16 +608,16 @@ function getHeroUrl(
     subheadline = '',
     topicText = '',
     usedPaths = null,
+    recentBackgroundPaths = null,
   } = {}
 ) {
   const validDynamic = Array.isArray(dynamicHeroPaths)
     ? dynamicHeroPaths.filter((p) => p && fs.existsSync(p))
     : [];
-  // Keep dynamic AI art on cover slides; let interior feature/proof beats showcase real app demos & 3D worlds
   const isInteriorProofBeat = slideIndex >= 1 && (slideKind === 'shift' || slideKind === 'contrast' || slideKind === 'edge');
   if (validDynamic.length > 0 && !isInteriorProofBeat) {
     const dIdx = Math.abs(Math.round(Number(slideIndex) || 0)) % validDynamic.length;
-    return `/dynamic/${dIdx}`;
+    return { publicUrl: `/dynamic/${dIdx}`, path: validDynamic[dIdx] };
   }
 
   const dna = loadBrandCreativeDna(brandMeta?.id);
@@ -536,8 +634,13 @@ function getHeroUrl(
     topicText,
     rotationSeed,
     usedPaths: usedPaths || new Set(),
+    recentBackgroundPaths: recentBackgroundPaths || new Set(),
   });
-  return picked.publicUrl;
+  return { publicUrl: picked.publicUrl, path: picked.path };
+}
+
+function getHeroUrl(brandMeta, brandProfile, slideIndex = 0, opts = {}) {
+  return resolveHeroSelection(brandMeta, brandProfile, slideIndex, opts).publicUrl;
 }
 
 function getLogoUrl(brandMeta, brandProfile) {
@@ -652,6 +755,8 @@ export function buildEditorialCoverHtml({
   issueNumber = '01',
   dynamicHeroPaths = [],
   usedPaths = null,
+  recentBackgroundPaths = null,
+  onSelectHero = null,
 }) {
   const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
   const dna = loadBrandCreativeDna(brandMeta?.id);
@@ -666,12 +771,17 @@ export function buildEditorialCoverHtml({
     subheadline: creative?.subheadline || '',
     topicText: creative?.eyebrow || creative?.topic || '',
     usedPaths,
+    recentBackgroundPaths,
   };
-  const heroUrl = getHeroUrl(brandMeta, brandProfile, 0, heroCtx);
+  const heroSelection = resolveHeroSelection(brandMeta, brandProfile, 0, heroCtx);
+  const heroUrl = heroSelection.publicUrl;
+  if (typeof onSelectHero === 'function' && heroSelection.path) {
+    onSelectHero(heroSelection.path);
+  }
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const eyebrow = escapeHtml(creative?.eyebrow || 'SENTAIENT EDITION');
   const accentPhrase = String(creative?.accentPhrase || '');
-  const subline = escapeHtml(creative?.subheadline || brandMeta?.tagline || '');
+  const subline = escapeHtml(creative?.subheadline || dna?.featureBenefits?.[0] || brandMeta?.tagline || '');
   const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
   const appDescriptor = String(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App');
   const featureBenefits =
@@ -683,24 +793,25 @@ export function buildEditorialCoverHtml({
   const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
   const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'EXPLORE LIVE');
   const heroStat = creative?.heroStat || { value: '24/7 LIVE', label: 'READY NOW' };
+  const contrastPair = creative?.slides?.[1] || {};
+  const oldWayText = escapeHtml(contrastPair.oldWay || 'Slow manual workarounds and fragmented tools holding back momentum.');
+  const newWayText = escapeHtml(contrastPair.newWay || featureBenefits[0] || subline);
   const isVerticalReel = height / width >= 1.5;
   const padX = isVerticalReel ? 70 : 66;
-  const safeTop = isVerticalReel ? 150 : 62;
+  const safeTop = isVerticalReel ? 148 : 62;
   const safeBottom = isVerticalReel ? 168 : 60;
 
   let bodyHtml = '';
 
   if (archetypeId === 'cinematic_action_poster') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
-    const coverHeroUrl = heroUrl;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 104 : 92, isVerticalReel ? 72 : 66, isVerticalReel ? 114 : 102);
     const primaryMetric = Array.isArray(dna?.hudMetrics) && dna.hudMetrics[0]
       ? dna.hudMetrics[0]
       : { label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' };
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#030712;color:#FFFFFF;overflow:hidden;">
-        <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;filter:contrast(1.08) saturate(1.16);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.16) 24%, rgba(2,6,18,0.06) 44%, rgba(2,6,18,0.80) 68%, rgba(2,6,18,0.97) 100%);"></div>
-
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.08) saturate(1.16);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.72) 0%, rgba(2,6,18,0.08) 28%, rgba(2,6,18,0.06) 52%, rgba(2,6,18,0.82) 76%, rgba(2,6,18,0.96) 100%);"></div>
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
             ${renderBrandHeroLockup({
@@ -708,53 +819,43 @@ export function buildEditorialCoverHtml({
               brandName,
               appDescriptor,
               accentColor: palette.darkAccent,
-              logoSize: 114,
-              nameSize: isVerticalReel ? 62 : 58,
+              logoSize: 100,
+              nameSize: isVerticalReel ? 56 : 52,
             })}
             ${isCarouselCover
               ? `<div class="swipe-pill" style="background:#FFFFFF;color:#060B16;flex-shrink:0;">01/0${totalSlides} →</div>`
               : renderTopStatChip({ label: primaryMetric.label, value: primaryMetric.value, accentColor: palette.darkAccent })}
           </div>
-
-          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.94;font-weight:700;letter-spacing:-0.036em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.78);">
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.92;font-weight:700;letter-spacing:-0.04em;color:#FFFFFF;text-shadow:0 16px 46px rgba(0,0,0,0.82);">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
             </div>
-            ${renderFeatureBenefitsBlock({
-              benefits: featureBenefits,
-              accentColor: palette.darkAccent,
-              variant: 'glass',
-              isVerticalReel,
-              compact: !isVerticalReel,
-            })}
-            ${renderBillboardFooter({
-              shortDomain,
-              ctaVerb,
-              domainColor: '#FFFFFF',
-              accentColor: palette.darkAccent,
-            })}
+            <p style="font-size:${isVerticalReel ? 32 : 28}px;line-height:1.34;color:#F1F5F9;font-weight:500;max-width:90%;text-shadow:0 4px 16px rgba(0,0,0,0.8);">
+              ${subline}
+            </p>
+            <div style="display:flex;align-items:center;justify-content:space-between;border-top:1.5px solid rgba(255,255,255,0.34);padding-top:18px;">
+              <span class="mono" style="font-size:24px;font-weight:700;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,0.6);">${shortDomain}</span>
+              <span class="mono" style="font-size:19px;font-weight:800;letter-spacing:0.14em;color:${palette.darkAccent};">${ctaVerb} →</span>
+            </div>
           </div>
         </div>
       </div>`;
   } else if (archetypeId === 'game_hud_keyart') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 74, isVerticalReel ? 62 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = heroUrl;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 96 : 86, isVerticalReel ? 68 : 62, isVerticalReel ? 104 : 94);
     const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 1
       ? dna.hudMetrics.slice(0, isVerticalReel ? 2 : 1)
       : [{ label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' }];
     const metricsHtml = metrics
-      .map((m) => renderTopStatChip({ label: m.label, value: m.value, accentColor: palette.darkAccent, chipBg: 'rgba(3,8,18,0.88)' }))
+      .map((m) => renderTopStatChip({ label: m.label, value: m.value, accentColor: palette.darkAccent, chipBg: 'rgba(3,8,18,0.86)' }))
       .join('');
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#020611;color:#FFFFFF;overflow:hidden;">
-        <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 26%;filter:contrast(1.1) saturate(1.12);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.16) 25%, rgba(2,6,18,0.08) 45%, rgba(2,6,18,0.84) 69%, rgba(2,6,18,0.97) 100%);"></div>
-
-        <div style="position:absolute;top:${safeTop - 18}px;left:${padX - 20}px;width:42px;height:42px;border-top:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;top:${safeTop - 18}px;right:${padX - 20}px;width:42px;height:42px;border-top:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;bottom:${safeBottom - 18}px;left:${padX - 20}px;width:42px;height:42px;border-bottom:2.5px solid ${palette.darkAccent};border-left:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-        <div style="position:absolute;bottom:${safeBottom - 18}px;right:${padX - 20}px;width:42px;height:42px;border-bottom:2.5px solid ${palette.darkAccent};border-right:2.5px solid ${palette.darkAccent};opacity:0.85;"></div>
-
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;filter:contrast(1.1) saturate(1.12);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.74) 0%, rgba(2,6,18,0.10) 28%, rgba(2,6,18,0.06) 52%, rgba(2,6,18,0.84) 76%, rgba(2,6,18,0.97) 100%);"></div>
+        <div style="position:absolute;top:${safeTop - 16}px;left:${padX - 18}px;width:44px;height:44px;border-top:3px solid ${palette.darkAccent};border-left:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;top:${safeTop - 16}px;right:${padX - 18}px;width:44px;height:44px;border-top:3px solid ${palette.darkAccent};border-right:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 16}px;left:${padX - 18}px;width:44px;height:44px;border-bottom:3px solid ${palette.darkAccent};border-left:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 16}px;right:${padX - 18}px;width:44px;height:44px;border-bottom:3px solid ${palette.darkAccent};border-right:3px solid ${palette.darkAccent};opacity:0.9;"></div>
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
             ${renderBrandHeroLockup({
@@ -762,8 +863,8 @@ export function buildEditorialCoverHtml({
               brandName,
               appDescriptor,
               accentColor: palette.darkAccent,
-              logoSize: 114,
-              nameSize: isVerticalReel ? 62 : 58,
+              logoSize: 100,
+              nameSize: isVerticalReel ? 56 : 52,
             })}
             <div style="display:flex;gap:10px;flex-shrink:0;">
               ${isCarouselCover
@@ -771,80 +872,66 @@ export function buildEditorialCoverHtml({
                 : metricsHtml}
             </div>
           </div>
-
-          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;">
-            <div style="width:92px;height:4px;background:${palette.darkAccent};border-radius:99px;"></div>
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.03em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 10px 36px rgba(0,0,0,0.82);">
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div style="width:68px;height:4px;background:${palette.darkAccent};border-radius:99px;"></div>
+              <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.18em;color:${palette.darkAccent};">${eyebrow}</span>
+            </div>
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.93;font-weight:700;letter-spacing:-0.03em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 12px 42px rgba(0,0,0,0.85);">
               ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
             </div>
-            ${renderFeatureBenefitsBlock({
-              benefits: featureBenefits,
-              accentColor: palette.darkAccent,
-              variant: 'glass',
-              isVerticalReel,
-              compact: !isVerticalReel,
-            })}
-            ${renderBillboardFooter({
-              shortDomain,
-              ctaVerb,
-              domainColor: '#FFFFFF',
-              accentColor: palette.darkAccent,
-            })}
+            <p style="font-size:${isVerticalReel ? 30 : 27}px;line-height:1.34;color:#E2E8F0;font-weight:500;max-width:90%;text-shadow:0 4px 16px rgba(0,0,0,0.85);">
+              ${subline}
+            </p>
+            ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
           </div>
         </div>
       </div>`;
   } else if (archetypeId === 'editorial_magazine_cover') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 60 : 56, isVerticalReel ? 90 : 82);
-    const coverHeroUrl = heroUrl;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#050811;color:#FFFFFF;overflow:hidden;">
-        <img src="${coverHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.14);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,7,15,0.82) 0%, rgba(4,7,15,0.12) 28%, rgba(4,7,15,0.10) 48%, rgba(4,7,15,0.86) 70%, rgba(4,7,15,0.97) 100%);"></div>
-
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;filter:contrast(1.06) saturate(1.14);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,7,15,0.78) 0%, rgba(4,7,15,0.06) 30%, rgba(4,7,15,0.06) 54%, rgba(4,7,15,0.84) 76%, rgba(4,7,15,0.97) 100%);"></div>
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
           <div style="display:flex;flex-direction:column;gap:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.45);padding-bottom:10px;">
-              <span class="mono" style="font-size:19px;font-weight:700;letter-spacing:0.12em;color:${palette.darkAccent};">${escapeHtml(appDescriptor.toUpperCase())}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.5);padding-bottom:10px;">
+              <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.14em;color:${palette.darkAccent};">${escapeHtml(appDescriptor.toUpperCase())}</span>
               <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:#FFFFFF;">ISSUE № ${issueNumber}</span>
             </div>
             <div style="display:flex;align-items:center;justify-content:center;gap:22px;">
-              <div style="width:114px;height:114px;border-radius:26px;background:rgba(4,9,20,0.92);border:2.5px solid ${palette.darkAccent};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;box-shadow:0 16px 34px rgba(0,0,0,0.45);">
+              <div style="width:104px;height:104px;border-radius:24px;background:rgba(4,9,20,0.9);border:2px solid ${palette.darkAccent};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;">
                 <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
               </div>
-              <div class="serif" style="font-size:${isVerticalReel ? 132 : 122}px;line-height:0.86;font-weight:400;letter-spacing:-0.025em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.48);">
+              <div class="serif" style="font-size:${isVerticalReel ? 138 : 128}px;line-height:0.84;font-weight:400;letter-spacing:-0.025em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.55);">
                 ${brandName}
               </div>
             </div>
           </div>
-
-          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 20 : 16}px;border-left:6px solid ${palette.darkAccent};padding-left:24px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 10px 30px rgba(0,0,0,0.75);">
+          <div style="display:flex;flex-direction:column;gap:16px;border-left:6px solid ${palette.darkAccent};padding-left:26px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.035em;color:#FFFFFF;text-shadow:0 12px 34px rgba(0,0,0,0.8);">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
             </div>
-            ${renderFeatureBenefitsBlock({
-              benefits: featureBenefits,
-              accentColor: palette.darkAccent,
-              variant: 'glass',
-              isVerticalReel,
-              compact: !isVerticalReel,
-            })}
-            ${isCarouselCover
-              ? `<div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;"><span class="mono" style="font-size:28px;font-weight:700;color:${palette.darkAccent};">${shortDomain}</span><span class="swipe-pill" style="background:#FFFFFF;color:#050811;font-size:16px;">SWIPE 01/0${totalSlides} →</span></div>`
-              : renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+            <p style="font-size:${isVerticalReel ? 30 : 26}px;line-height:1.34;color:#F1F5F9;font-weight:500;max-width:92%;text-shadow:0 4px 16px rgba(0,0,0,0.82);">${subline}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;">
+              <span class="mono" style="font-size:24px;font-weight:700;color:${palette.darkAccent};">${shortDomain}</span>
+              ${isCarouselCover
+                ? `<span class="swipe-pill" style="background:#FFFFFF;color:#050811;font-size:15px;">SWIPE 01/0${totalSlides} →</span>`
+                : `<span class="mono" style="font-size:18px;font-weight:800;letter-spacing:0.12em;color:#FFFFFF;">${ctaVerb} →</span>`}
+            </div>
           </div>
         </div>
       </div>`;
   } else if (archetypeId === 'swiss_color_flood') {
     const fg = palette.floodInk;
     const isDarkFg = fg.toLowerCase().startsWith('#0');
-    const ruleColor = isDarkFg ? 'rgba(10,13,20,0.18)' : 'rgba(255,255,255,0.24)';
+    const ruleColor = isDarkFg ? 'rgba(10,13,20,0.2)' : 'rgba(255,255,255,0.26)';
     const accentLine = isDarkFg ? '#0A0D14' : palette.floodAccent;
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 108 : 96, isVerticalReel ? 74 : 68, isVerticalReel ? 118 : 106);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:${palette.floodBg};color:${fg};padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
         <div style="position:absolute;inset:0;background-image:linear-gradient(to right, ${ruleColor} 1px, transparent 1px),linear-gradient(to bottom, ${ruleColor} 1px, transparent 1px);background-size:${width / 4}px ${height / 5}px;opacity:0.42;pointer-events:none;"></div>
-
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${fg};padding-bottom:22px;gap:14px;">
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2.5px solid ${fg};padding-bottom:20px;gap:14px;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -852,26 +939,20 @@ export function buildEditorialCoverHtml({
             accentColor: accentLine,
             textColor: fg,
             chipBg: '#0B0E14',
-            chipBorder: `2.5px solid ${isDarkFg ? 'rgba(11,14,20,0.45)' : 'rgba(255,255,255,0.55)'}`,
-            logoSize: 114,
-            nameSize: isVerticalReel ? 62 : 58,
+            chipBorder: `2px solid ${isDarkFg ? 'rgba(11,14,20,0.45)' : 'rgba(255,255,255,0.5)'}`,
+            logoSize: 96,
+            nameSize: isVerticalReel ? 54 : 50,
           })}
-          ${isCarouselCover ? `<div class="swipe-pill" style="background:rgba(0,0,0,0.2);color:${fg};border:1.5px solid ${ruleColor};flex-shrink:0;">01/0${totalSlides} →</div>` : ''}
+          <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:${fg};flex-shrink:0;">${isCarouselCover ? `01/0${totalSlides} →` : `№ ${issueNumber}`}</span>
         </div>
-
-        <div style="position:relative;display:flex;flex-direction:column;gap:24px;margin:auto 0;padding:16px 0;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.035em;">
+        <div style="position:relative;display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+          <div class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.2em;color:${accentLine};">${eyebrow}</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.93;font-weight:700;letter-spacing:-0.042em;">
             ${renderAccentedHeadline(headline, accentPhrase, 'underline', accentLine)}
           </div>
-          ${renderFeatureBenefitsBlock({
-            benefits: featureBenefits,
-            accentColor: accentLine,
-            variant: 'color',
-            textColor: fg,
-            isVerticalReel,
-          })}
+          <div style="width:120px;height:6px;background:${accentLine};"></div>
+          <p style="font-size:${isVerticalReel ? 33 : 30}px;line-height:1.38;font-weight:500;max-width:88%;opacity:0.95;">${subline}</p>
         </div>
-
         ${renderBillboardFooter({
           shortDomain,
           ctaVerb,
@@ -882,70 +963,60 @@ export function buildEditorialCoverHtml({
         })}
       </div>`;
   } else if (archetypeId === 'sculptural_data_poster') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 82 : 74, isVerticalReel ? 62 : 58, isVerticalReel ? 90 : 82);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 70 : 62, isVerticalReel ? 54 : 48, isVerticalReel ? 78 : 70);
+    const metricVal = escapeHtml(heroStat.value || '24/7');
+    const metricLen = String(heroStat.value || '24/7').length;
+    const statPx = metricLen <= 5 ? (isVerticalReel ? 200 : 182) : metricLen <= 8 ? (isVerticalReel ? 156 : 140) : (isVerticalReel ? 116 : 104);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#050A14;color:#F8FAFC;overflow:hidden;">
-        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(1.1) contrast(1.06);" alt="" />
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,9,20,0.88) 0%, rgba(4,9,20,0.74) 42%, rgba(4,9,20,0.92) 78%, rgba(4,9,20,0.98) 100%);"></div>
-        <div style="position:absolute;top:0;right:-80px;opacity:0.24;pointer-events:none;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(0.95) brightness(0.45);" alt="" />
+        <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 65% at 50% 44%, ${palette.darkAccent}28 0%, rgba(4,9,20,0.88) 72%, rgba(4,9,20,0.97) 100%);"></div>
+        <div style="position:absolute;top:18%;right:-60px;opacity:0.35;pointer-events:none;">
           ${buildProceduralBrandArtSvg(brandMeta?.id, palette.darkAccent)}
         </div>
-
         <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.22);padding-bottom:22px;gap:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.22);padding-bottom:20px;gap:16px;">
             ${renderBrandHeroLockup({
               logoUrl,
               brandName,
               appDescriptor,
               accentColor: palette.darkAccent,
               logoSize: 114,
-              nameSize: isVerticalReel ? 62 : 58,
+              nameSize: 58,
             })}
-            ${isCarouselCover
-              ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.12);color:#F8FAFC;border:1px solid rgba(255,255,255,0.28);flex-shrink:0;">01/0${totalSlides} →</div>`
-              : renderTopStatChip({ label: heroStat.label, value: heroStat.value, accentColor: palette.darkAccent, chipBg: 'rgba(6,13,26,0.90)' })}
+            <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : eyebrow}</span>
           </div>
-
-          <div style="display:flex;flex-direction:column;gap:${isVerticalReel ? 26 : 22}px;margin:auto 0;padding:12px 0;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.032em;color:#FFFFFF;text-shadow:0 10px 30px rgba(0,0,0,0.5);">
-              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
+          <div style="display:flex;flex-direction:column;gap:22px;margin:auto 0;">
+            <div class="mono" style="font-size:20px;font-weight:700;letter-spacing:0.22em;color:${palette.darkAccent};">${escapeHtml(heroStat.label || 'LIVE METRIC')}</div>
+            <div class="grotesk" style="font-size:${statPx}px;line-height:0.86;font-weight:700;letter-spacing:-0.05em;color:#FFFFFF;text-shadow:0 18px 60px ${palette.darkAccent}44;">
+              ${metricVal}
             </div>
-            <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.36;color:#E2E8F0;max-width:94%;">
-              ${subline}
-            </p>
-            ${renderFeatureBenefitsBlock({
-              benefits: featureBenefits,
-              accentColor: palette.darkAccent,
-              variant: 'glass',
-              isVerticalReel,
-            })}
+            <div style="width:110px;height:5px;background:${palette.darkAccent};border-radius:99px;"></div>
+            <div class="grotesk" style="font-size:${hSize}px;line-height:1.0;font-weight:700;letter-spacing:-0.03em;color:#F8FAFC;max-width:94%;">
+              ${escapeHtml(headline)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 29 : 26}px;line-height:1.38;color:#CBD5E1;max-width:90%;">${subline}</p>
+            ${featureBenefits[0] ? `<div style="display:flex;align-items:center;gap:12px;border-left:4px solid ${palette.darkAccent};padding:6px 0 6px 16px;font-size:${isVerticalReel ? 24 : 22}px;line-height:1.25;font-weight:600;color:#F8FAFC;max-width:90%;">${escapeHtml(featureBenefits[0])}</div>` : ''}
           </div>
-
-          ${renderBillboardFooter({
-            shortDomain,
-            ctaVerb,
-            domainColor: '#FFFFFF',
-            accentColor: palette.darkAccent,
-          })}
+          ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
         </div>
       </div>`;
   } else if (archetypeId === 'split_editorial_diptych') {
-    const imgH = isVerticalReel ? Math.round(height * 0.40) : Math.round(height * 0.41);
+    const imgH = isVerticalReel ? Math.round(height * 0.50) : Math.round(height * 0.52);
     const panelH = height - imgH;
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 66 : 60, isVerticalReel ? 50 : 48, isVerticalReel ? 72 : 66);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 78 : 70, isVerticalReel ? 58 : 54, isVerticalReel ? 86 : 78);
     bodyHtml = `
-      <div style="position:relative;width:${width}px;height:${height}px;background:#FAF9F5;color:#0E121B;display:flex;flex-direction:column;">
+      <div style="position:relative;width:${width}px;height:${height}px;background:#FAF8F3;color:#0E121B;display:flex;flex-direction:column;">
         <div style="position:relative;width:100%;height:${imgH}px;overflow:hidden;">
-          <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.16) contrast(1.06);" alt="" />
-          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(8,10,16,0.45) 0%, transparent 50%, rgba(8,10,16,0.42) 100%);"></div>
-          <div style="position:absolute;top:${isVerticalReel ? 120 : 42}px;left:${padX}px;right:${padX}px;display:flex;justify-content:space-between;align-items:center;">
-            <span class="swipe-pill" style="background:rgba(10,14,22,0.86);color:#FFFFFF;border:1.5px solid rgba(255,255,255,0.3);font-size:17px;">${escapeHtml(appDescriptor.toUpperCase())}</span>
+          <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.05);" alt="" />
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(8,10,16,0.38) 0%, transparent 45%, rgba(8,10,16,0.28) 100%);"></div>
+          <div style="position:absolute;top:${isVerticalReel ? 116 : 42}px;left:${padX}px;right:${padX}px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="swipe-pill" style="background:rgba(10,14,22,0.86);color:#FFFFFF;border:1px solid rgba(255,255,255,0.28);font-size:15px;">${escapeHtml(appDescriptor.toUpperCase())}</span>
             ${isCarouselCover ? `<span class="swipe-pill" style="background:#FFFFFF;color:#0E121B;">01/0${totalSlides} →</span>` : ''}
           </div>
-          <div style="position:absolute;bottom:0;left:0;right:0;height:8px;background:${palette.floodBg};"></div>
+          <div style="position:absolute;bottom:0;left:0;right:0;height:10px;background:${palette.floodBg};"></div>
         </div>
-
-        <div style="position:relative;height:${panelH}px;padding:28px ${padX}px ${isVerticalReel ? 120 : 40}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:relative;height:${panelH}px;padding:34px ${padX}px ${isVerticalReel ? 124 : 44}px;display:flex;flex-direction:column;justify-content:space-between;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -953,21 +1024,15 @@ export function buildEditorialCoverHtml({
             accentColor: palette.paperAccent,
             textColor: '#0B0E14',
             chipBg: '#0B0E14',
-            chipBorder: '2.5px solid #0B0E14',
-            logoSize: 100,
-            nameSize: 50,
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 88,
+            nameSize: 46,
           })}
-          <div style="display:flex;flex-direction:column;gap:14px;">
-            <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.035em;color:#0B0E14;">
               ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
             </div>
-            ${renderFeatureBenefitsBlock({
-              benefits: featureBenefits,
-              accentColor: palette.paperAccent,
-              variant: 'light',
-              isVerticalReel,
-              compact: !isVerticalReel,
-            })}
+            <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.38;color:#334155;font-weight:500;max-width:94%;">${subline}</p>
           </div>
           ${renderBillboardFooter({
             shortDomain,
@@ -980,57 +1045,51 @@ export function buildEditorialCoverHtml({
         </div>
       </div>`;
   } else if (archetypeId === 'monolith_hardware_frame') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 72 : 64, isVerticalReel ? 54 : 50, isVerticalReel ? 80 : 72);
-    const frameH = isVerticalReel ? 500 : 340;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 66, isVerticalReel ? 56 : 50, isVerticalReel ? 82 : 74);
+    const frameH = isVerticalReel ? 640 : 460;
+    const pills = featureBenefits.slice(0, 2).map((b) =>
+      `<span style="padding:10px 18px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid ${palette.darkAccent}66;color:#E2E8F0;font-size:18px;font-weight:600;">${escapeHtml(b)}</span>`
+    ).join('');
     bodyHtml = `
-      <div style="position:relative;width:${width}px;height:${height}px;background:#0B1222;color:#F8FAFC;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
-        <div style="position:absolute;top:0;left:0;right:0;height:640px;background:radial-gradient(ellipse 80% 70% at 50% -10%, ${palette.darkAccent}36 0%, transparent 72%);pointer-events:none;"></div>
-
+      <div style="position:relative;width:${width}px;height:${height}px;background:#090F1D;color:#F8FAFC;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:absolute;top:0;left:0;right:0;height:620px;background:radial-gradient(ellipse 80% 70% at 50% -10%, ${palette.darkAccent}32 0%, transparent 72%);pointer-events:none;"></div>
         <div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
             appDescriptor,
             accentColor: palette.darkAccent,
-            logoSize: 110,
-            nameSize: 56,
+            logoSize: 96,
+            nameSize: 50,
           })}
-          ${isCarouselCover ? `<div class="swipe-pill" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border:1px solid rgba(255,255,255,0.2);">01/0${totalSlides} →</div>` : ''}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : 'LIVE APP'}</span>
         </div>
-
-        <div style="position:relative;display:flex;flex-direction:column;gap:14px;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.99;font-weight:700;letter-spacing:-0.03em;">
+        <div style="position:relative;display:flex;flex-direction:column;gap:20px;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.03em;">
             ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
           </div>
-          <div style="padding:8px;border-radius:28px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);">
-            <div style="width:100%;height:${frameH}px;border-radius:20px;overflow:hidden;background:#05070E;">
-              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.06);" alt="" />
+          <div style="padding:10px;border-radius:28px;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.18);box-shadow:0 32px 72px rgba(0,0,0,0.5);">
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 14px 12px;">
+              <span style="width:11px;height:11px;border-radius:99px;background:#EF4444;"></span>
+              <span style="width:11px;height:11px;border-radius:99px;background:#F59E0B;"></span>
+              <span style="width:11px;height:11px;border-radius:99px;background:#10B981;"></span>
+              <span class="mono" style="margin-left:10px;font-size:13px;color:#94A3B8;">${shortDomain}</span>
+            </div>
+            <div style="width:100%;height:${frameH}px;border-radius:18px;overflow:hidden;background:#05070E;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;object-position:center 16%;transform:scale(1.14);transform-origin:center 16%;" alt="" />
             </div>
           </div>
-          ${renderFeatureBenefitsBlock({
-            benefits: featureBenefits,
-            accentColor: palette.darkAccent,
-            variant: 'glass',
-            isVerticalReel,
-            compact: !isVerticalReel,
-          })}
+          ${pills ? `<div style="display:flex;flex-wrap:wrap;gap:10px;">${pills}</div>` : ''}
         </div>
-
-        ${renderBillboardFooter({
-          shortDomain,
-          ctaVerb,
-          domainColor: '#FFFFFF',
-          accentColor: palette.darkAccent,
-        })}
+        ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
       </div>`;
   } else if (archetypeId === 'bold_manifesto_quote') {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 84 : 76, isVerticalReel ? 64 : 58, isVerticalReel ? 92 : 82);
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 96 : 86, isVerticalReel ? 68 : 62, isVerticalReel ? 104 : 94);
     bodyHtml = `
       <div style="position:relative;width:${width}px;height:${height}px;background:#EFECE4;color:#111318;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
         <div class="grain"></div>
-        <div style="position:absolute;top:0;left:0;right:0;height:14px;background:${palette.floodBg};"></div>
-
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111318;padding-bottom:22px;gap:14px;">
+        <div style="position:absolute;top:0;left:0;right:0;height:16px;background:${palette.floodBg};"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111318;padding-bottom:20px;gap:14px;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -1038,26 +1097,20 @@ export function buildEditorialCoverHtml({
             accentColor: palette.paperAccent,
             textColor: '#111318',
             chipBg: '#0B0E14',
-            chipBorder: '2.5px solid #111318',
-            logoSize: 114,
-            nameSize: 56,
+            chipBorder: '2px solid #111318',
+            logoSize: 96,
+            nameSize: 50,
           })}
-          ${isCarouselCover ? `<div class="swipe-pill" style="background:#111318;color:#EFECE4;">01/0${totalSlides} →</div>` : ''}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:#334155;">${isCarouselCover ? `01/0${totalSlides} →` : `ISSUE ${issueNumber}`}</span>
         </div>
-
-        <div style="position:relative;margin:auto 0;display:flex;flex-direction:column;gap:24px;padding:16px 0;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.97;font-weight:700;letter-spacing:-0.035em;color:#111318;">
-            ${renderAccentedHeadline(headline, accentPhrase, 'highlight', palette.paperAccent, `${palette.paperAccent}24`)}
+        <div style="position:relative;margin:auto 0;display:flex;flex-direction:column;gap:22px;padding:12px 0;">
+          <div class="serif" style="font-size:210px;line-height:0.6;color:${palette.paperAccent};opacity:0.9;margin-left:-10px;">“</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.038em;color:#111318;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'highlight', palette.paperAccent, `${palette.paperAccent}26`)}
           </div>
-          <div style="width:110px;height:4px;background:#111318;"></div>
-          ${renderFeatureBenefitsBlock({
-            benefits: featureBenefits,
-            accentColor: palette.paperAccent,
-            variant: 'light',
-            isVerticalReel,
-          })}
+          <div style="width:110px;height:5px;background:#111318;margin-top:8px;"></div>
+          <p class="serif" style="font-size:${isVerticalReel ? 40 : 36}px;line-height:1.26;font-style:italic;color:#1E293B;max-width:92%;">${subline}</p>
         </div>
-
         ${renderBillboardFooter({
           shortDomain,
           ctaVerb,
@@ -1067,14 +1120,12 @@ export function buildEditorialCoverHtml({
           borderColor: '#111318',
         })}
       </div>`;
-  } else {
-    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 66, isVerticalReel ? 56 : 52, isVerticalReel ? 82 : 74);
-    const imgH = isVerticalReel ? 400 : 250;
+  } else if (archetypeId === 'comparison_vs_card') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 70 : 62, isVerticalReel ? 52 : 48, isVerticalReel ? 78 : 70);
     bodyHtml = `
-      <div style="position:relative;width:${width}px;height:${height}px;background:#F5F1E8;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F4F1EA;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
         <div class="grain"></div>
-
-        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #D5CEC0;padding-bottom:18px;gap:14px;">
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0B0E14;padding-bottom:18px;gap:14px;">
           ${renderBrandHeroLockup({
             logoUrl,
             brandName,
@@ -1082,38 +1133,133 @@ export function buildEditorialCoverHtml({
             accentColor: palette.paperAccent,
             textColor: '#0B0E14',
             chipBg: '#0B0E14',
-            chipBorder: '2.5px solid #0B0E14',
-            logoSize: 108,
-            nameSize: 54,
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 92,
+            nameSize: 48,
           })}
-          ${isCarouselCover ? `<div class="swipe-pill" style="background:${palette.floodBg};color:${palette.floodInk};">01/0${totalSlides} →</div>` : ''}
+          <span class="mono" style="font-size:15px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};">VS COMPARISON</span>
         </div>
-
-        <div style="position:relative;display:flex;flex-direction:column;gap:16px;margin:12px 0;">
-          <div class="grotesk" style="font-size:${hSize}px;line-height:0.98;font-weight:700;letter-spacing:-0.03em;color:#0B0E14;">
-            ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
+        <div style="position:relative;display:flex;flex-direction:column;gap:22px;margin:auto 0;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.032em;color:#0B0E14;">
+            ${escapeHtml(headline)}
           </div>
-          <div style="padding:8px;border-radius:26px;background:#EAE4D7;border:1px solid #D5CEC0;">
-            <div style="width:100%;height:${imgH}px;border-radius:20px;overflow:hidden;">
-              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.12) contrast(1.04);" alt="" />
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="border-radius:26px;background:#EAE5DA;border:2px solid #C8BFB0;border-left:10px solid #DC2626;padding:${isVerticalReel ? '42px 38px' : '34px 32px'};display:flex;flex-direction:column;gap:18px;">
+              <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#DC2626;color:#FFFFFF;padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 32 : 28}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(220,38,38,0.28);">✕  THE OLD WAY</div>
+              <div class="grotesk" style="font-size:${isVerticalReel ? 42 : 36}px;line-height:1.18;font-weight:600;color:#111827;">${oldWayText}</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;margin:-28px 0;z-index:2;">
+              <span class="mono" style="background:#0B0E14;color:#FFFFFF;font-size:22px;font-weight:800;padding:12px 28px;border-radius:999px;border:5px solid #F4F1EA;letter-spacing:0.16em;">VS</span>
+            </div>
+            <div style="border-radius:26px;background:${palette.floodBg};color:${palette.floodInk};padding:${isVerticalReel ? '46px 38px' : '38px 32px'};display:flex;flex-direction:column;gap:18px;box-shadow:0 26px 54px ${palette.floodBg}44;">
+              <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#FFFFFF;color:${palette.floodBg};padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 34 : 30}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(0,0,0,0.22);">✓  WITH ${brandName.toUpperCase()}</div>
+              <div class="grotesk" style="font-size:${isVerticalReel ? 44 : 39}px;line-height:1.14;font-weight:700;">${newWayText}</div>
             </div>
           </div>
-          ${renderFeatureBenefitsBlock({
-            benefits: featureBenefits,
-            accentColor: palette.paperAccent,
-            variant: 'light',
-            isVerticalReel,
-            compact: !isVerticalReel,
-          })}
         </div>
-
         ${renderBillboardFooter({
           shortDomain,
           ctaVerb,
           domainColor: '#0B0E14',
           accentColor: palette.paperAccent,
           ctaTextColor: '#FFFFFF',
-          borderColor: '#D5CEC0',
+          borderColor: '#0B0E14',
+        })}
+      </div>`;
+  } else if (archetypeId === 'bento_feature_grid') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 66 : 56, isVerticalReel ? 50 : 44, isVerticalReel ? 72 : 62);
+    const topRowH = isVerticalReel ? 690 : 490;
+    const midRowH = isVerticalReel ? 420 : 290;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#0C111C;color:#F8FAFC;padding:${safeTop - 10}px 52px ${safeBottom - 10}px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.darkAccent,
+            logoSize: 88,
+            nameSize: 48,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : eyebrow}</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:18px;height:${topRowH}px;">
+          <div style="border-radius:30px;overflow:hidden;position:relative;border:1.5px solid rgba(255,255,255,0.16);">
+            <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.06);" alt="" />
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="flex:1;border-radius:30px;background:${palette.floodBg};color:${palette.floodInk};padding:30px;display:flex;flex-direction:column;justify-content:space-between;">
+              <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.floodAccent};">${escapeHtml(heroStat.label || 'LIVE NOW')}</span>
+              <div class="grotesk" style="font-size:${String(heroStat.value || '').length <= 6 ? 78 : 54}px;line-height:0.9;font-weight:700;letter-spacing:-0.04em;">${escapeHtml(heroStat.value || '24/7')}</div>
+            </div>
+            <div style="flex:1;border-radius:30px;background:#F6F2E9;color:#0B0E14;padding:28px;display:flex;flex-direction:column;justify-content:center;gap:10px;">
+              <span class="mono" style="font-size:14px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};">BUILT FOR</span>
+              <div class="grotesk" style="font-size:28px;line-height:1.18;font-weight:700;">${escapeHtml(appDescriptor)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:18px;height:${midRowH}px;">
+          <div style="border-radius:30px;background:#151C2C;border:1.5px solid rgba(255,255,255,0.14);padding:34px;display:flex;flex-direction:column;justify-content:center;gap:14px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.98;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
+            </div>
+          </div>
+          <div style="border-radius:30px;background:rgba(255,255,255,0.06);border:1.5px solid ${palette.darkAccent}55;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:10px;">
+            <span class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">WHY IT MATTERS</span>
+            <p style="font-size:${isVerticalReel ? 25 : 22}px;line-height:1.34;color:#E2E8F0;font-weight:500;">${subline}</p>
+          </div>
+        </div>
+
+        ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+      </div>`;
+  } else {
+    // Editorial Ivory Magazine — Asymmetric 2-column magazine spread (NO checkmark boxes!)
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 98 : 86);
+    const imgH = isVerticalReel ? 760 : 510;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F6F2E9;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #C8C0B0;padding-bottom:18px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 94,
+            nameSize: 48,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:#475569;">${isCarouselCover ? `01/0${totalSlides} →` : `ISSUE № ${issueNumber}`}</span>
+        </div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:24px;margin:auto 0;">
+          <div class="serif" style="font-size:${hSize}px;line-height:0.96;font-weight:400;letter-spacing:-0.025em;color:#0B0E14;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
+          </div>
+          <div style="display:grid;grid-template-columns:1.38fr 1fr;gap:28px;align-items:stretch;">
+            <div style="height:${imgH}px;border-radius:24px;overflow:hidden;border:1px solid #D5CEC0;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.08) contrast(1.04);" alt="" />
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:space-between;border-left:2px solid #D5CEC0;padding-left:24px;">
+              <div>
+                <div class="mono" style="font-size:15px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};margin-bottom:8px;">${escapeHtml(heroStat.label || 'HIGHLIGHT')}</div>
+                <div class="grotesk" style="font-size:${String(heroStat.value || '').length <= 6 ? 68 : 46}px;line-height:0.92;font-weight:700;color:#0B0E14;letter-spacing:-0.04em;">${escapeHtml(heroStat.value || 'LIVE')}</div>
+              </div>
+              <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.4;color:#1E293B;font-weight:500;">${subline}</p>
+              <div class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.14em;color:${palette.paperAccent};">${eyebrow}</div>
+            </div>
+          </div>
+        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#0B0E14',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#C8C0B0',
         })}
       </div>`;
   }
@@ -1279,19 +1425,19 @@ export function buildCarouselSlideHtml({
           <span class="grotesk" style="font-size:64px;font-weight:700;color:${accent};opacity:0.9;">02</span>
         </div>
 
-        <!-- Double-bezel Old Way card -->
-        <div style="padding:10px;border-radius:28px;background:${border};">
-          <div style="background:${surface};border-radius:20px;padding:34px 36px;display:flex;flex-direction:column;gap:12px;">
-            <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.16em;color:${contrastOldWayLabel};">✕  THE OLD WAY</span>
-            <p style="font-size:${isVerticalReel ? 31 : 29}px;line-height:1.36;color:${contrastOldWayText};font-weight:600;">${escapeHtml(slideData.oldWay || '')}</p>
+        <!-- High-contrast Old Way card -->
+        <div style="padding:8px;border-radius:28px;background:rgba(220,38,38,0.22);">
+          <div style="background:${surface};border-left:10px solid #DC2626;border-radius:20px;padding:34px 36px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#DC2626;color:#FFFFFF;padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 32 : 28}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(220,38,38,0.32);">✕  THE OLD WAY</div>
+            <p class="grotesk" style="font-size:${isVerticalReel ? 40 : 35}px;line-height:1.24;color:${contrastOldWayText};font-weight:600;">${escapeHtml(slideData.oldWay || '')}</p>
           </div>
         </div>
 
-        <!-- Double-bezel New Way card -->
-        <div style="padding:10px;border-radius:28px;background:${accent}33;">
-          <div style="background:${palette.floodBg};color:${palette.floodInk};border-radius:20px;padding:38px 36px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 48px ${palette.floodBg}33;">
-            <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.16em;color:${palette.floodAccent};">✓  WITH ${brandName.toUpperCase()}</span>
-            <p style="font-size:${isVerticalReel ? 33 : 31}px;line-height:1.34;font-weight:700;">${escapeHtml(slideData.newWay || '')}</p>
+        <!-- High-contrast New Way card -->
+        <div style="padding:8px;border-radius:28px;background:${accent}44;">
+          <div style="background:${palette.floodBg};color:${palette.floodInk};border-radius:20px;padding:38px 36px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 48px ${palette.floodBg}44;">
+            <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#FFFFFF;color:${palette.floodBg};padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 34 : 30}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(0,0,0,0.25);">✓  WITH ${brandName.toUpperCase()}</div>
+            <p class="grotesk" style="font-size:${isVerticalReel ? 42 : 37}px;line-height:1.2;font-weight:700;">${escapeHtml(slideData.newWay || '')}</p>
           </div>
         </div>
       </div>
@@ -1543,8 +1689,10 @@ export async function renderEditorialCover({
   totalSlides = 5,
   issueNumber = '01',
   dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
   outPath,
 }) {
+  let backgroundAsset = null;
   const html = buildEditorialCoverHtml({
     width,
     height,
@@ -1556,13 +1704,15 @@ export async function renderEditorialCover({
     totalSlides,
     issueNumber,
     dynamicHeroPaths,
+    recentBackgroundPaths,
+    onSelectHero: (p) => { backgroundAsset = p; },
   });
   await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
-  return outPath;
+  return { outPath, backgroundAsset };
 }
 
 /**
- * Renders a complete 5-slide cohesive editorial Instagram/LinkedIn carousel.
+ * Renders a complete 3-5 slide cohesive editorial Instagram/LinkedIn carousel.
  */
 export async function renderEditorialCarousel({
   archetypeId = 'editorial_ivory_magazine',
@@ -1571,6 +1721,7 @@ export async function renderEditorialCarousel({
   brandProfile = null,
   issueNumber = '01',
   dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
   outDir,
   slideCount = 5,
 }) {
@@ -1594,6 +1745,7 @@ export async function renderEditorialCarousel({
   ];
 
   const usedPaths = new Set();
+  let backgroundAsset = null;
   const jobs = [
     {
       width,
@@ -1611,6 +1763,8 @@ export async function renderEditorialCarousel({
         issueNumber,
         dynamicHeroPaths,
         usedPaths,
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
       }),
     },
     {
@@ -1704,7 +1858,7 @@ export async function renderEditorialCarousel({
   const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
 
   await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
-  return { coverPath: selectedSlidePaths[0], slidePaths: selectedSlidePaths };
+  return { coverPath: selectedSlidePaths[0], slidePaths: selectedSlidePaths, backgroundAsset };
 }
 
 /**
@@ -1718,6 +1872,7 @@ export async function renderEditorialMotionReel({
   brandProfile = null,
   issueNumber = '01',
   dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
   outDir,
   includeVoiceover = true,
   voiceName = 'Aoede',
@@ -1734,6 +1889,7 @@ export async function renderEditorialMotionReel({
   ];
 
   const usedPaths = new Set();
+  let backgroundAsset = null;
   const jobs = [
     {
       width: 1080,
@@ -1750,6 +1906,8 @@ export async function renderEditorialMotionReel({
         issueNumber,
         dynamicHeroPaths,
         usedPaths: new Set(),
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
       }),
     },
     {
@@ -1967,12 +2125,369 @@ export async function renderEditorialMotionReel({
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
     usedAppDemoVideo,
+    backgroundAsset,
+  };
+}
+
+/**
+ * Renders a fast-paced 9:16 Product Demo Reel (2.5s hook cover -> 6s live inside-app demo.mp4 -> 3s CTA endcard).
+ * Gracefully falls back to `renderEditorialMotionReel` when the brand has no `demo.mp4` on disk.
+ */
+export async function renderProductDemoReel({
+  archetypeId = 'cinematic_action_poster',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  includeVoiceover = true,
+  voiceName = 'Aoede',
+}) {
+  const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
+  const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+  if (!hasDemoVideo) {
+    return renderEditorialMotionReel({
+      archetypeId,
+      creative,
+      brandMeta,
+      brandProfile,
+      issueNumber,
+      dynamicHeroPaths,
+      recentBackgroundPaths,
+      outDir,
+      includeVoiceover,
+      voiceName,
+    });
+  }
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const coverPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_demo_cover.png`);
+  const hookPngPath = path.join(outDir, 'demo_reel_hook_9x16.png');
+  const endcardPngPath = path.join(outDir, 'demo_reel_endcard_9x16.png');
+  let backgroundAsset = null;
+
+  const jobs = [
+    {
+      width: 1080,
+      height: 1350,
+      outPath: coverPath,
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1350,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: hookPngPath,
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        recentBackgroundPaths,
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: endcardPngPath,
+      html: buildCarouselSlideHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        slideKind: 'endcard',
+        slideData: {},
+        slideNumber: 3,
+        totalSlides: 3,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+      }),
+    },
+  ];
+  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+
+  let audioPath = null;
+  if (includeVoiceover && creative?.voiceoverScript) {
+    try {
+      const voOut = path.join(outDir, 'demo_reel_voiceover.wav');
+      const vo = await synthesizeSpeechSegment({
+        text: creative.voiceoverScript,
+        voiceName: String(voiceName || 'Aoede'),
+        outWavPath: voOut,
+        langCode: 'en',
+        allowFallback: false,
+      });
+      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+        audioPath = vo.audioPath;
+      }
+    } catch {
+      audioPath = null;
+    }
+  }
+
+  const hookDur = 2.5;
+  const demoDur = 6.0;
+  const endDur = 3.0;
+  const totalDur = hookDur + demoDur + endDur;
+  const fade = 0.25;
+  const fps = 24;
+  const hookFrames = Math.round(hookDur * fps);
+  const endFrames = Math.round(endDur * fps);
+  const offset1 = Math.round((hookDur - fade) * 100) / 100;
+  const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+
+  const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
+  const filterParts = [
+    `[0:v]scale=1140:2026,zoompan=z='min(zoom+0.0008,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${hookFrames}:s=1080x1920:fps=${fps},setsar=1,setpts=PTS-STARTPTS[v0]`,
+    `[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+    `[2:v]scale=1140:2026,zoompan=z='if(lte(zoom,1.0),1.03,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${endFrames}:s=1080x1920:fps=${fps},setsar=1,setpts=PTS-STARTPTS[v2]`,
+    `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+    `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
+  ].join(';');
+
+  const args = [
+    '-y',
+    '-loop', '1', '-t', String(hookDur), '-i', hookPngPath,
+    '-stream_loop', '-1', '-t', String(demoDur), '-i', demoVideoPath,
+    '-loop', '1', '-t', String(endDur), '-i', endcardPngPath,
+    ...(audioPath
+      ? ['-i', audioPath]
+      : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
+    '-filter_complex', filterParts,
+    '-map', '[vout]',
+    '-map', '3:a:0',
+    '-c:v', 'libx264',
+    '-preset', 'veryfast',
+    '-crf', '22',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    '-b:a', '128k',
+    '-movflags', '+faststart',
+    '-shortest',
+    videoPath,
+  ];
+  try {
+    await execFileAsync(ffmpegStatic, args, { timeout: 120000 });
+  } catch (err) {
+    console.warn(`[ProductDemoReel] Demo splice failed for ${brandMeta?.id}, falling back to editorial motion reel:`, err?.message || err);
+    return renderEditorialMotionReel({
+      archetypeId,
+      creative,
+      brandMeta,
+      brandProfile,
+      issueNumber,
+      dynamicHeroPaths,
+      recentBackgroundPaths,
+      outDir,
+      includeVoiceover,
+      voiceName,
+    });
+  }
+
+  return {
+    videoPath,
+    coverPath,
+    framePaths: [hookPngPath, endcardPngPath],
+    storyBeatPngPath: hookPngPath,
+    durationSec: totalDur,
+    hasVoiceover: Boolean(audioPath),
+    usedAppDemoVideo: true,
+    backgroundAsset,
+  };
+}
+
+/**
+ * Dedicated full-height 1080x1920 native Instagram Story layout engine.
+ * Maximizes the 1475px safe vertical canvas with giant mobile-legible type (96–122px headlines,
+ * 40–46px proof cards, 34px interactive CTAs) across 4 distinct rotating layouts.
+ */
+export const STORY_LAYOUTS = [
+  'story_bold_hook_card',
+  'story_vs_split',
+  'story_giant_stat',
+  'story_question_poll',
+];
+
+export function buildNativeStoryHtml({
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  storyLayout = 'auto',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+}) {
+  const width = 1080;
+  const height = 1920;
+  const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
+  const rotationSeed = computeRotationSeed(issueNumber, `${headline}:story`);
+  const chosenLayout = STORY_LAYOUTS.includes(storyLayout)
+    ? storyLayout
+    : STORY_LAYOUTS[rotationSeed % STORY_LAYOUTS.length];
+
+  const heroSelection = resolveHeroSelection(brandMeta, brandProfile, 0, {
+    dynamicHeroPaths,
+    rotationSeed,
+    archetypeId: 'cinematic_action_poster',
+    slideKind: 'cover',
+    headline,
+    subheadline: creative?.subheadline || '',
+    topicText: creative?.eyebrow || '',
+    recentBackgroundPaths,
+  });
+  const heroUrl = heroSelection.publicUrl;
+  const logoUrl = getLogoUrl(brandMeta, brandProfile);
+  const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
+  const appDescriptor = String(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App');
+  const subline = escapeHtml(creative?.subheadline || dna?.featureBenefits?.[0] || brandMeta?.tagline || '');
+  const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
+  const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'TAP TO EXPLORE');
+  const heroStat = creative?.heroStat || { value: '24/7 LIVE', label: 'READY NOW' };
+  const benefits = (Array.isArray(creative?.featureBenefits) && creative.featureBenefits.length >= 2
+    ? creative.featureBenefits
+    : Array.isArray(dna?.featureBenefits)
+    ? dna.featureBenefits
+    : []
+  ).slice(0, 2);
+  const oldWayText = escapeHtml(creative?.slides?.[1]?.oldWay || 'Slow manual guesswork holding back every decision.');
+  const newWayText = escapeHtml(creative?.slides?.[1]?.newWay || benefits[0] || subline);
+  const hSize = getHeadlineFontSize(headline, 114, 88, 122);
+
+  const safeHeader = (textColor = '#FFFFFF', accentColor = palette.darkAccent, chipBg = 'rgba(4,9,20,0.92)') => `
+    <div style="display:flex;align-items:center;gap:22px;">
+      <div style="width:108px;height:108px;border-radius:28px;background:${chipBg};border:3px solid ${accentColor};display:flex;align-items:center;justify-content:center;padding:10px;flex-shrink:0;box-shadow:0 18px 36px rgba(0,0,0,0.34);">
+        <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+        <div class="grotesk" style="font-size:58px;line-height:0.94;font-weight:700;letter-spacing:-0.03em;color:${textColor};">${brandName}</div>
+        <div class="mono" style="font-size:22px;font-weight:700;letter-spacing:0.08em;color:${accentColor};">${escapeHtml(appDescriptor.toUpperCase().slice(0, 34))}</div>
+      </div>
+    </div>`;
+
+  const ctaBar = (bg, fg, domainColor = '#FFFFFF') => `
+    <div style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;">
+      <div class="mono" style="width:100%;background:${bg};color:${fg};font-size:34px;font-weight:800;letter-spacing:0.08em;padding:28px 36px;border-radius:999px;box-shadow:0 20px 44px rgba(0,0,0,0.36);">${ctaVerb} →</div>
+      <div class="mono" style="font-size:30px;font-weight:700;color:${domainColor};letter-spacing:0.02em;">${shortDomain}</div>
+    </div>`;
+
+  let bodyHtml = '';
+  if (chosenLayout === 'story_vs_split') {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F4F1EA;color:#0B0E14;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        ${safeHeader('#0B0E14', palette.paperAccent, '#0B0E14')}
+        <div style="display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+          <div class="grotesk" style="font-size:${getHeadlineFontSize(headline, 86, 68, 94)}px;line-height:0.96;font-weight:700;letter-spacing:-0.035em;color:#0B0E14;">${escapeHtml(headline)}</div>
+          <div style="border-radius:30px;background:#EAE5DA;border:2.5px solid #C8BFB0;border-left:12px solid #DC2626;padding:42px 38px;display:flex;flex-direction:column;gap:20px;">
+            <div style="display:inline-flex;align-self:flex-start;background:#DC2626;color:#FFFFFF;padding:12px 26px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:800;letter-spacing:0.06em;">✕  THE OLD WAY</div>
+            <div class="grotesk" style="font-size:44px;line-height:1.2;font-weight:600;color:#111827;">${oldWayText}</div>
+          </div>
+          <div style="border-radius:30px;background:${palette.floodBg};color:${palette.floodInk};padding:46px 38px;display:flex;flex-direction:column;gap:20px;box-shadow:0 28px 58px ${palette.floodBg}44;">
+            <div style="display:inline-flex;align-self:flex-start;background:#FFFFFF;color:${palette.floodBg};padding:12px 26px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:800;letter-spacing:0.06em;">✓  WITH ${brandName.toUpperCase()}</div>
+            <div class="grotesk" style="font-size:46px;line-height:1.16;font-weight:700;">${newWayText}</div>
+          </div>
+        </div>
+        ${ctaBar(palette.floodBg, palette.floodInk, '#0B0E14')}
+      </div>`;
+  } else if (chosenLayout === 'story_giant_stat') {
+    const metricVal = escapeHtml(heroStat.value || '24/7');
+    const statSize = String(heroStat.value || '').length <= 6 ? 210 : 148;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#050A14;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.05) brightness(0.42);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,9,20,0.82) 0%, rgba(4,9,20,0.45) 48%, rgba(4,9,20,0.94) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${safeHeader('#FFFFFF', palette.darkAccent)}
+          <div style="display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+            <div class="mono" style="font-size:28px;font-weight:800;letter-spacing:0.18em;color:${palette.darkAccent};">${escapeHtml(heroStat.label || 'LIVE PROOF')}</div>
+            <div class="grotesk" style="font-size:${statSize}px;line-height:0.86;font-weight:700;letter-spacing:-0.05em;color:#FFFFFF;text-shadow:0 20px 60px ${palette.darkAccent}55;">${metricVal}</div>
+            <div style="width:140px;height:7px;background:${palette.darkAccent};border-radius:99px;"></div>
+            <div class="grotesk" style="font-size:${getHeadlineFontSize(headline, 88, 70, 96)}px;line-height:0.96;font-weight:700;color:#FFFFFF;">${escapeHtml(headline)}</div>
+            <p style="font-size:40px;line-height:1.34;color:#E2E8F0;font-weight:500;">${subline}</p>
+          </div>
+          ${ctaBar(palette.darkAccent, pickAccessibleTextColor(palette.darkAccent), '#FFFFFF')}
+        </div>
+      </div>`;
+  } else if (chosenLayout === 'story_question_poll') {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:${palette.floodBg};color:${palette.floodInk};padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:absolute;inset:0;background-image:linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);background-size:180px 180px;opacity:0.42;pointer-events:none;"></div>
+        <div style="position:relative;">${safeHeader(palette.floodInk, palette.floodAccent, '#0B0E14')}</div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:34px;margin:auto 0;">
+          <div class="mono" style="display:inline-flex;align-self:flex-start;background:rgba(0,0,0,0.28);padding:12px 24px;border-radius:999px;font-size:24px;font-weight:800;letter-spacing:0.14em;color:${palette.floodAccent};">QUICK QUESTION</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.038em;">${escapeHtml(headline)}</div>
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div style="background:rgba(255,255,255,0.16);border:2px solid rgba(255,255,255,0.42);border-radius:26px;padding:34px 36px;font-size:38px;line-height:1.26;font-weight:700;">A) Keep using slow manual tools</div>
+            <div style="background:#FFFFFF;color:#0B0E14;border-radius:26px;padding:34px 36px;font-size:40px;line-height:1.26;font-weight:800;box-shadow:0 20px 44px rgba(0,0,0,0.24);">B) Switch to ${brandName} →</div>
+          </div>
+          <p style="font-size:36px;line-height:1.34;font-weight:500;opacity:0.95;">${subline}</p>
+        </div>
+        <div style="position:relative;">${ctaBar('#FFFFFF', '#0B0E14', palette.floodInk)}</div>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#030712;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.08) saturate(1.16);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.14) 26%, rgba(2,6,18,0.20) 48%, rgba(2,6,18,0.88) 72%, rgba(2,6,18,0.97) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${safeHeader('#FFFFFF', palette.darkAccent)}
+          <div style="display:flex;flex-direction:column;gap:28px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.92;font-weight:700;letter-spacing:-0.04em;color:#FFFFFF;text-shadow:0 16px 46px rgba(0,0,0,0.85);">
+              ${renderAccentedHeadline(headline, String(creative?.accentPhrase || ''), 'italic', palette.darkAccent)}
+            </div>
+            <div style="background:rgba(6,12,24,0.88);border:2px solid ${palette.darkAccent}88;border-radius:28px;padding:34px 36px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 52px rgba(0,0,0,0.45);">
+              <div style="font-size:40px;line-height:1.28;font-weight:600;color:#F8FAFC;">${subline}</div>
+              ${benefits[0] ? `<div style="border-top:1.5px solid rgba(255,255,255,0.22);padding-top:18px;font-size:36px;line-height:1.28;font-weight:700;color:${palette.darkAccent};">✓ ${escapeHtml(benefits[0])}</div>` : ''}
+            </div>
+            ${ctaBar(palette.darkAccent, pickAccessibleTextColor(palette.darkAccent), '#FFFFFF')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  return {
+    layout: chosenLayout,
+    backgroundAsset: heroSelection.path,
+    html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+${getBaseFontHead()}
+<style>${getSharedStyles(width, height)}</style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`,
   };
 }
 
 /**
  * Renders a crisp 1080x1920 (9:16) JPEG Instagram Story asset.
- * Reuses an already-rendered 9:16 PNG frame (zero extra Chromium launch) when provided.
+ * Uses the dedicated full-height native Story engine (`buildNativeStoryHtml`) by default
+ * so text is massive and effortlessly readable across the entire mobile screen.
  */
 export async function renderEditorialStory({
   archetypeId = 'editorial_ivory_magazine',
@@ -1980,7 +2495,9 @@ export async function renderEditorialStory({
   brandMeta,
   brandProfile = null,
   issueNumber = '01',
+  storyLayout = 'auto',
   dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
   outDir,
   source9x16PngPath = null,
 }) {
@@ -1992,23 +2509,25 @@ export async function renderEditorialStory({
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
       .toFile(storyPath);
-    return { storyPath, reusedFrame: true };
+    return { storyPath, reusedFrame: true, storyLayout: 'reel_frame' };
   }
 
   const tmpPngPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.tmp.png`);
+  let renderedLayout = storyLayout;
+  let backgroundAsset = null;
   try {
-    const html = buildEditorialCoverHtml({
-      width: 1080,
-      height: 1920,
-      archetypeId,
+    const built = buildNativeStoryHtml({
       creative,
       brandMeta,
       brandProfile,
-      isCarouselCover: false,
       issueNumber,
+      storyLayout,
       dynamicHeroPaths,
+      recentBackgroundPaths,
     });
-    await renderHtmlPagesWithChrome([{ html, width: 1080, height: 1920, outPath: tmpPngPath }], dynamicHeroPaths);
+    renderedLayout = built.layout;
+    backgroundAsset = built.backgroundAsset;
+    await renderHtmlPagesWithChrome([{ html: built.html, width: 1080, height: 1920, outPath: tmpPngPath }], dynamicHeroPaths);
     await sharp(tmpPngPath)
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
@@ -2021,7 +2540,7 @@ export async function renderEditorialStory({
     }
   }
 
-  return { storyPath, reusedFrame: false };
+  return { storyPath, reusedFrame: false, storyLayout: renderedLayout, backgroundAsset };
 }
 
 /**
