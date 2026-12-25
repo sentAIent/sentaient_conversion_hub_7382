@@ -1,130 +1,249 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import { notify } from '../../../utils/notify';
 
+const normalizeDemoType = (demoType) => (demoType === 'development' ? 'automation' : demoType || 'chatbot');
+
+const WELCOME_MESSAGES = {
+  chatbot:
+    "Hi! I'm a live AI customer service & sales agent powered by Gemini. Ask me anything—refund policies, Shopify/CRM integrations, onboarding timelines, pricing, or a tough customer scenario—and I'll respond in real time.",
+  agent:
+    "Welcome to the live autonomous booking & operations agent demo. Ask how I coordinate multi-party scheduling, time zones, calendar conflicts, SMS/email reminders, or CRM handoffs—every reply is generated live.",
+  automation:
+    "Welcome to the live software development & workflow automation architect demo. Describe a manual bottleneck, tech stack, or integration you want automated and I'll map out a concrete solution live.",
+};
+
+const DEMO_SYSTEM_PROMPTS = {
+  chatbot: [
+    'MODE: LIVE INTERACTIVE AI VOICE & CUSTOMER SERVICE CHATBOT DEMO on sentAIent.',
+    'Act as an intelligent, real-time AI customer service & sales specialist demonstrating genuine live reasoning.',
+    'Answer the user\'s EXACT question directly with concrete, practical details (policies, integrations, workflows, pricing tiers when asked, edge cases, escalation logic).',
+    'NEVER repeat a previous reply or fall back to generic filler like "I understand you\'re interested in learning more."',
+    'Keep replies crisp and scannable (2–4 sentences or up to 4 short bullets).',
+    'Build directly on prior turns in the conversation history.',
+  ].join('\n'),
+  agent: [
+    'MODE: LIVE INTERACTIVE AUTONOMOUS BOOKING & OPERATIONS AGENT DEMO on sentAIent.',
+    'Demonstrate how an autonomous AI agent handles scheduling, timezone negotiation, calendar checks, rescheduling, automated SMS/email reminders, and CRM updates.',
+    'Respond directly to the user\'s exact request with realistic step-by-step actions (clearly framed as a live demo sandbox without claiming to modify their real external calendar).',
+    'NEVER repeat earlier responses; keep answers crisp (2–4 sentences or short bullets).',
+  ].join('\n'),
+  automation: [
+    'MODE: LIVE INTERACTIVE SOFTWARE DEVELOPMENT & WORKFLOW AUTOMATION ARCHITECT DEMO on sentAIent.',
+    'Act as a senior AI solutions architect designing custom web apps, API integrations (Shopify, HubSpot, Salesforce, Slack, QuickBooks, Stripe, webhooks), and end-to-end automations.',
+    'Give specific architecture steps, realistic ROI drivers, and integration mechanics tailored to the user\'s exact question.',
+    'NEVER repeat earlier responses; keep answers concise and high-signal (2–4 sentences or up to 4 short bullets).',
+  ].join('\n'),
+};
+
+const createWelcomeMessage = (normalizedType) => ({
+  id: `welcome-${normalizedType}-${Date.now()}`,
+  type: 'bot',
+  content: WELCOME_MESSAGES[normalizedType] || WELCOME_MESSAGES.chatbot,
+  timestamp: new Date(),
+  isWelcome: true,
+});
+
 const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0 }) => {
-  const [messages, setMessages] = useState([]);
+  const activeKey = normalizeDemoType(type);
+  const [threadsByType, setThreadsByType] = useState(() => ({
+    chatbot: [createWelcomeMessage('chatbot')],
+    agent: [createWelcomeMessage('agent')],
+    automation: [createWelcomeMessage('automation')],
+  }));
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const messagesEndRef = useRef(null);
+  const [aiStatus, setAiStatus] = useState('ready'); // 'ready' | 'live' | 'error'
+  const messagesContainerRef = useRef(null);
   const inputRef = useRef(null);
-  const prevTypeRef = useRef(null);
+  const abortControllerRef = useRef(null);
   const lastExternalQueryIdRef = useRef(null);
+  const shouldScrollInnerRef = useRef(false);
 
-  const scrollToBottom = () => {
-    messagesEndRef?.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  const messages = threadsByType[activeKey] || [];
+
+  const scrollInnerToBottom = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, []);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  useEffect(() => {
-    if (isActive && (messages?.length === 0 || prevTypeRef.current !== type)) {
-      prevTypeRef.current = type;
-      const welcomeMessage = getWelcomeMessage(type);
-      setMessages([{
-        id: Date.now(),
-        type: 'bot',
-        content: welcomeMessage,
-        timestamp: new Date()
-      }]);
+    if (shouldScrollInnerRef.current) {
+      shouldScrollInnerRef.current = false;
+      scrollInnerToBottom();
     }
-  }, [isActive, type, messages?.length]);
+  }, [messages.length, isTyping, scrollInnerToBottom]);
 
   useEffect(() => {
     if (focusSignal > 0) {
-      setTimeout(() => {
+      const t = setTimeout(() => {
         inputRef.current?.focus({ preventScroll: true });
       }, 350);
+      return () => clearTimeout(t);
     }
+    return undefined;
   }, [focusSignal]);
 
-  const getWelcomeMessage = (demoType) => {
-    const normalized = demoType === 'development' ? 'automation' : demoType;
-    const welcomeMessages = {
-      chatbot: "Hello! I'm your AI customer service assistant. I can help you with product information, order status, billing questions, and technical support. How can I assist you today?",
-      agent: "Welcome to our autonomous booking system. I can help you schedule appointments, check availability, manage your calendar, and send automated reminders. What would you like to do?",
-      automation: "This is our software development & workflow automation demo. I can show you how we streamline processes like data entry, report generation, email campaigns, and task management. Which process interests you?"
-    };
-    return welcomeMessages?.[normalized] || "Hello! How can I help you today?";
-  };
-
-  const getBotResponse = (userMessage, demoType) => {
-    const responses = {
-      chatbot: {
-        'product': "I'd be happy to help with product information! We offer three main AI solutions:\n\n• Autonomous Agents - Handle complex tasks independently\n• Generative Chatbots - Provide intelligent customer support\n• Custom Automation - Streamline your workflows\n\nWhich solution interests you most?",
-        'price': "Our pricing is customized based on your specific needs and scale. Here's a general overview:\n\n• Starter Package: $2,500/month\n• Professional: $7,500/month\n• Enterprise: Custom pricing\n\nWould you like me to connect you with our sales team for a detailed quote?",
-        'support': "Our support team is available 24/7 through multiple channels:\n\n• Live chat (response time: <2 minutes)\n• Email support (response time: <4 hours)\n• Phone support (business hours)\n• Dedicated account manager (Enterprise clients)\n\nHow can I help you get started?",
-        'default': "I understand you're interested in learning more. I can provide information about our AI solutions, pricing, implementation process, or connect you with a specialist. What specific area would you like to explore?"
-      },
-      agent: {
-        'schedule': "I can help you schedule an appointment! I have availability for:\n\n• Tomorrow at 2:00 PM - 30 min consultation\n• Friday at 10:00 AM - 60 min strategy session\n• Next Monday at 3:00 PM - 45 min demo\n\nWhich time works best for you?",
-        'calendar': "Let me check your calendar... I see you have:\n\n• Today: 2 meetings scheduled\n• Tomorrow: 1 consultation at 2 PM\n• This week: 5 total appointments\n\nWould you like me to reschedule anything or add a new appointment?",
-        'reminder': "I've set up automated reminders for your upcoming appointments:\n\n• Email reminder: 24 hours before\n• SMS reminder: 2 hours before\n• Calendar notification: 15 minutes before\n\nYour preferences have been saved. Is there anything else you'd like me to configure?",
-        'default': "I can help you with scheduling, calendar management, automated reminders, and appointment coordination. What would you like me to assist you with?"
-      },
-      automation: {
-        'workflow': "Here's how our automation transforms your workflow:\n\n• Data Entry: 95% reduction in manual input\n• Report Generation: Automated daily/weekly reports\n• Email Campaigns: Smart segmentation and timing\n• Task Management: Intelligent prioritization\n\nWhich process would you like to see automated first?",
-        'integration': "Our automation integrates seamlessly with:\n\n• CRM Systems (Salesforce, HubSpot)\n• Email Platforms (Mailchimp, Constant Contact)\n• Project Management (Asana, Trello)\n• Accounting Software (QuickBooks, Xero)\n\nWhat systems are you currently using?",
-        'roi': "Based on similar implementations, clients typically see:\n\n• 40-60% time savings on routine tasks\n• 25-35% increase in productivity\n• ROI achieved within 3-6 months\n• 90%+ accuracy improvement\n\nWould you like a customized ROI calculation for your business?",
-        'default': "I can demonstrate workflow automation, system integrations, ROI calculations, and implementation timelines. What aspect interests you most?"
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
       }
     };
+  }, []);
 
-    const normalized = demoType === 'development' ? 'automation' : demoType;
-    const typeResponses = responses?.[normalized] || responses?.chatbot;
-    const lowerMessage = userMessage?.toLowerCase();
-
-    for (const [key, response] of Object.entries(typeResponses)) {
-      if (key !== 'default' && (lowerMessage?.includes(key) || (key === 'price' && lowerMessage?.includes('pricing')))) {
-        return response;
-      }
+  const handleResetThread = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
     }
-
-    return typeResponses?.default;
+    setIsTyping(false);
+    setAiStatus('ready');
+    setThreadsByType((prev) => ({
+      ...prev,
+      [activeKey]: [createWelcomeMessage(activeKey)],
+    }));
   };
 
-  const handleSendMessage = (overrideText = null) => {
-    const textToSend = typeof overrideText === 'string' ? overrideText : inputValue;
-    if (!textToSend?.trim()) return;
+  const sendPromptToLiveAi = useCallback(
+    async (textToSend, targetKey, { isRetry = false, retryMessageId = null } = {}) => {
+      const trimmed = String(textToSend || '').trim();
+      if (!trimmed) return;
 
-    const userMessage = {
-      id: Date.now(),
-      type: 'user',
-      content: textToSend,
-      timestamp: new Date()
-    };
+      const priorThread = threadsByType[targetKey] || [];
+      const historyPayload = priorThread
+        .filter((m) => !m.isError && !m.isWelcome)
+        .slice(-12)
+        .map((m) => ({
+          role: m.type === 'user' ? 'user' : 'assistant',
+          text: m.content,
+        }));
 
-    setMessages(prev => [...prev, userMessage]);
-    if (typeof overrideText !== 'string') {
-      setInputValue('');
-    }
-    setIsTyping(true);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
-    // Simulate AI thinking time
-    setTimeout(() => {
-      const botResponse = {
-        id: Date.now() + 1,
-        type: 'bot',
-        content: getBotResponse(textToSend, type),
-        timestamp: new Date()
+      shouldScrollInnerRef.current = true;
+      setIsTyping(true);
+
+      if (isRetry && retryMessageId) {
+        setThreadsByType((prev) => ({
+          ...prev,
+          [targetKey]: (prev[targetKey] || []).filter((m) => m.id !== retryMessageId),
+        }));
+      }
+
+      try {
+        const res = await fetch('/.netlify/functions/maya-agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            message: trimmed,
+            history: historyPayload,
+            personaId: 'maya',
+            workflowMode: 'concierge',
+            responseStyle: 'balanced',
+            currentPath: typeof window !== 'undefined' ? window.location.pathname : '/autopilot',
+            appId: 'autopilot',
+            customSystemPrompt: DEMO_SYSTEM_PROMPTS[targetKey] || DEMO_SYSTEM_PROMPTS.chatbot,
+            features: {
+              ecosystemOrchestrator: true,
+              adminIntegrations: false,
+              personalityEvaluation: false,
+              languageLearning: false,
+              memory: false,
+              translation: true,
+            },
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok || !data?.reply) {
+          throw new Error(data?.error || `Live AI returned HTTP ${res.status}`);
+        }
+
+        setAiStatus('live');
+        shouldScrollInnerRef.current = true;
+        setThreadsByType((prev) => ({
+          ...prev,
+          [targetKey]: [
+            ...(prev[targetKey] || []),
+            {
+              id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              type: 'bot',
+              content: data.reply,
+              timestamp: new Date(),
+              modelUsed: data.modelUsed || 'gemini',
+            },
+          ],
+        }));
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setAiStatus('error');
+        shouldScrollInnerRef.current = true;
+        setThreadsByType((prev) => ({
+          ...prev,
+          [targetKey]: [
+            ...(prev[targetKey] || []),
+            {
+              id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              type: 'bot',
+              content: `Couldn't reach the live AI backend (${err?.message || 'network error'}). Click Retry to send your question again.`,
+              timestamp: new Date(),
+              isError: true,
+              retryPrompt: trimmed,
+            },
+          ],
+        }));
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        setIsTyping(false);
+      }
+    },
+    [threadsByType]
+  );
+
+  const handleSendMessage = useCallback(
+    (overrideText = null) => {
+      if (isTyping) return;
+      const textToSend = typeof overrideText === 'string' ? overrideText : inputValue;
+      const trimmed = String(textToSend || '').trim();
+      if (!trimmed) return;
+
+      const userMessage = {
+        id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'user',
+        content: trimmed,
+        timestamp: new Date(),
       };
 
-      setMessages(prev => [...prev, botResponse]);
-      setIsTyping(false);
-    }, 1500);
-  };
+      shouldScrollInnerRef.current = true;
+      setThreadsByType((prev) => ({
+        ...prev,
+        [activeKey]: [...(prev[activeKey] || []), userMessage],
+      }));
+      if (typeof overrideText !== 'string') {
+        setInputValue('');
+      }
+      sendPromptToLiveAi(trimmed, activeKey);
+    },
+    [activeKey, inputValue, isTyping, sendPromptToLiveAi]
+  );
 
   useEffect(() => {
     if (externalQuery?.text && externalQuery?.id !== lastExternalQueryIdRef.current) {
       lastExternalQueryIdRef.current = externalQuery.id;
       handleSendMessage(externalQuery.text);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalQuery]);
+  }, [externalQuery, handleSendMessage]);
 
   const handleKeyDown = (e) => {
     if (e?.key === 'Enter' && !e?.shiftKey) {
@@ -134,7 +253,6 @@ const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0
   };
 
   const handleReportContent = (messageId) => {
-    // In production, this would trigger a backend flag mechanism
     console.log(`Content reported for message ID: ${messageId}`);
     notify({
       title: 'Response Flagged',
@@ -156,45 +274,89 @@ const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0
     <div className="bg-background border border-border rounded-lg overflow-hidden">
       {/* Chat Header */}
       <div className="bg-primary text-primary-foreground p-4 flex items-center space-x-3">
-        <div className="w-8 h-8 bg-primary-foreground/20 rounded-full flex items-center justify-center">
+        <div className="w-8 h-8 bg-primary-foreground/20 rounded-full flex items-center justify-center shrink-0">
           <Icon name="Bot" size={16} />
         </div>
-        <div>
-          <h4 className="font-semibold">AI Assistant Demo</h4>
-          <p className="text-xs opacity-80">Try asking about our solutions, pricing, or support</p>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h4 className="font-semibold truncate">AI Assistant Demo</h4>
+            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shrink-0">
+              {aiStatus === 'error' ? 'AI Offline' : 'Live AI'}
+            </span>
+          </div>
+          <p className="text-xs opacity-80 truncate">Multi-turn live responses powered by Gemini</p>
         </div>
-        <div className="ml-auto flex items-center space-x-1">
-          <div className="w-2 h-2 bg-success rounded-full"></div>
-          <span className="text-xs">Online</span>
+        <div className="ml-auto flex items-center space-x-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleResetThread}
+            className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-primary-foreground/15 hover:bg-primary-foreground/25 transition-colors flex items-center gap-1 cursor-pointer"
+            title="Reset conversation"
+          >
+            <Icon name="RotateCcw" size={12} />
+            <span>Reset</span>
+          </button>
+          <div className="flex items-center space-x-1">
+            <div className={`w-2 h-2 rounded-full ${aiStatus === 'error' ? 'bg-amber-400' : 'bg-success'}`}></div>
+            <span className="text-xs">{aiStatus === 'error' ? 'Retry' : 'Online'}</span>
+          </div>
         </div>
       </div>
-      {/* Messages */}
-      <div className="h-80 overflow-y-auto p-4 space-y-4">
+
+      {/* Messages (strictly scrolls inner container only — never hijacks window scrollY) */}
+      <div
+        ref={messagesContainerRef}
+        className="h-80 overflow-y-auto p-4 space-y-4 overscroll-contain"
+      >
         {messages?.map((message) => (
           <div
             key={message?.id}
             className={`flex ${message?.type === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${message?.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-                }`}
+              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                message?.type === 'user'
+                  ? 'bg-primary text-primary-foreground'
+                  : message?.isError
+                  ? 'bg-amber-500/15 text-foreground border border-amber-500/40'
+                  : 'bg-muted text-foreground'
+              }`}
             >
               <p className="text-sm whitespace-pre-line">{message?.content}</p>
-              <div className="flex items-center justify-between mt-1">
-                <p className={`text-xs ${message?.type === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                  }`}>
+              <div className="flex items-center justify-between mt-1 gap-3">
+                <p
+                  className={`text-xs ${
+                    message?.type === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground'
+                  }`}
+                >
                   {message?.timestamp?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </p>
-                {message?.type === 'bot' && (
-                  <button 
+                {message?.type === 'bot' && message?.isError && message?.retryPrompt ? (
+                  <button
+                    type="button"
+                    disabled={isTyping}
+                    onClick={() =>
+                      sendPromptToLiveAi(message.retryPrompt, activeKey, {
+                        isRetry: true,
+                        retryMessageId: message.id,
+                      })
+                    }
+                    className="text-xs font-semibold text-amber-300 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Icon name="RotateCcw" size={12} />
+                    <span>Retry</span>
+                  </button>
+                ) : message?.type === 'bot' && !message?.isWelcome ? (
+                  <button
+                    type="button"
                     onClick={() => handleReportContent(message.id)}
-                    className="text-muted-foreground hover:text-error transition-colors flex items-center space-x-1"
+                    className="text-muted-foreground hover:text-error transition-colors flex items-center space-x-1 cursor-pointer"
                     title="Report inappropriate content"
                   >
                     <Icon name="AlertTriangle" size={12} />
                     <span className="text-[10px]">Report</span>
                   </button>
-                )}
+                ) : null}
               </div>
             </div>
           </div>
@@ -211,18 +373,19 @@ const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0
             </div>
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
+
       {/* Input */}
       <div className="border-t border-border p-4">
         <div className="flex space-x-2">
           <Input
             ref={inputRef}
             type="text"
-            placeholder="Type your message..."
+            placeholder="Ask any custom question..."
             value={inputValue}
             onChange={(e) => setInputValue(e?.target?.value)}
             onKeyDown={handleKeyDown}
+            disabled={isTyping}
             className="flex-1"
           />
           <Button
@@ -230,11 +393,11 @@ const InteractiveDemo = ({ type, isActive, externalQuery = null, focusSignal = 0
             size="sm"
             iconName="Send"
             onClick={() => handleSendMessage()}
-            disabled={!inputValue?.trim()}
+            disabled={!inputValue?.trim() || isTyping}
           />
         </div>
         <p className="text-xs text-muted-foreground mt-2">
-          Try asking: "Tell me about pricing", "How does scheduling work?", or "Show me automation benefits"
+          Try asking anything: "How do you handle complex refund policies?", "Can it integrate with Shopify?", or "Compare pricing tiers"
         </p>
       </div>
     </div>

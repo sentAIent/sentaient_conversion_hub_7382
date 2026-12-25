@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-24T21:15:16.242Z",
+  "updatedAt": "2026-12-25T06:11:14.001Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -158,6 +158,14 @@
       "sms"
     ]
   },
-  "brandBlacklist": [],
+  "brandBlacklist": [
+    "elevate",
+    "fantasyquant",
+    "lightspeed",
+    "pyramid",
+    "liquid",
+    "matrix",
+    "contangoquant"
+  ],
   "pausedUntil": null
 }

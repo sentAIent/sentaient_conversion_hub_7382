@@ -24,14 +24,23 @@ const AISolutionsExperienceCenter = () => {
     setIsVisible(true);
   }, []);
 
+  const scrollDemoIntoViewIfNeeded = () => {
+    const el = demoSectionRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top < 0 || rect.top > window.innerHeight * 0.6) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleStartInteractiveDemo = () => {
     setDemoPlaySignal((n) => n + 1);
-    demoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollDemoIntoViewIfNeeded();
   };
 
   const handleSampleQuery = (query) => {
     setQueuedDemoQuery({ id: Date.now() + Math.random(), text: query });
-    demoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollDemoIntoViewIfNeeded();
   };
 
   const solutions = [

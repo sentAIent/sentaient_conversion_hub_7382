@@ -1228,7 +1228,7 @@ exports.handler = async (event) => {
   const candidateModels = needsDeepMultimodal
     ? ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-flash-latest']
     : ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest'];
-  const maxOutputTokens = workflowMode === 'concierge' ? 320 : 680;
+  const maxOutputTokens = workflowMode === 'concierge' ? 460 : 680;
   let rawData = null;
   let modelUsed = candidateModels[0];
   let lastErr = null;

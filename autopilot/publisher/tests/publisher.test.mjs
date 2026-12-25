@@ -3573,3 +3573,69 @@ test('renderEditorialStory defaults to native full-height Story engine unless re
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('schedule-config focuses content exclusively on the 8 core priority brands', async () => {
+  const { loadScheduleConfigLocal } = await import('../src/schedule-config.mjs');
+  const { partitionLibraryCandidatesByTier } = await import('../src/library-publisher.mjs');
+  const { pickNextFreshBrand } = await import('../src/fresh-content-generator.mjs');
+
+  const cfg = loadScheduleConfigLocal();
+  const focusBrands = [
+    'icebreaker',
+    'mindwave',
+    'autopilot',
+    'maya',
+    'sphinx',
+    'interstellar',
+    'legaleagle',
+    'sentaient',
+  ];
+  const pausedBrands = [
+    'elevate',
+    'fantasyquant',
+    'lightspeed',
+    'pyramid',
+    'liquid',
+    'matrix',
+    'contangoquant',
+  ];
+
+  assert.deepEqual([...(cfg.brandBlacklist || [])].sort(), [...pausedBrands].sort());
+
+  const rawItems = [
+    ...focusBrands.map((b, i) => ({
+      id: `focus_${i}`,
+      brand_name: b === 'legaleagle' ? 'Legal Eagle' : b,
+      title: `Priority update about ${b} workflow automation and product launch`,
+      overall_score: 95 - i,
+      content: `Real user benefit from ${b} designed to deliver immediate value and clarity right in the browser.`,
+    })),
+    ...pausedBrands.map((b, i) => ({
+      id: `paused_${i}`,
+      brand_name: b,
+      title: `Paused brand update for ${b} security snowboarding finance`,
+      overall_score: 99,
+      content: `Should be paused ${b} item that must never enter the eligible queue when blacklisted.`,
+    })),
+  ];
+
+  const inv = partitionLibraryCandidatesByTier({
+    rawItems,
+    ledgerEntries: [],
+    enforceBrandIntegrity: false,
+    brandBlacklist: cfg.brandBlacklist,
+  });
+  const eligibleBrands = inv.autoEligible.map((c) => c.brandId);
+  assert.deepEqual([...eligibleBrands].sort(), [...focusBrands].sort());
+  for (const pb of pausedBrands) {
+    assert.equal(eligibleBrands.includes(pb), false, `Paused brand ${pb} must not appear in eligible queue`);
+  }
+
+  const nextFresh = pickNextFreshBrand({
+    ledgerEntries: [],
+    brandBlacklist: cfg.brandBlacklist,
+    brandIds: [...focusBrands, ...pausedBrands],
+  });
+  assert.ok(focusBrands.includes(nextFresh), `pickNextFreshBrand picked non-focus brand: ${nextFresh}`);
+  assert.equal(pausedBrands.includes(nextFresh), false);
+});

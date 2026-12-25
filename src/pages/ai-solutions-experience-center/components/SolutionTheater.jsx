@@ -7,9 +7,12 @@ import { openMayaConcierge } from '../../../services/mayaEngine';
 const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, onCalculateRoi, onAskMaya }) => {
   const [demoStep, setDemoStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const totalSteps = solution?.demoSteps?.length || 1;
 
   useEffect(() => {
     setDemoStep(0);
+    setIsPlaying(false);
   }, [solution?.id]);
 
   useEffect(() => {
@@ -20,25 +23,46 @@ const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, o
   }, [autoPlaySignal]);
 
   useEffect(() => {
-    let interval;
-    if (isPlaying && isActive) {
-      interval = setInterval(() => {
-        setDemoStep((prev) => (prev + 1) % solution?.demoSteps?.length);
-      }, 3000);
-    }
+    if (!isPlaying || !isActive || isHovered || totalSteps <= 1) return undefined;
+    const interval = setInterval(() => {
+      setDemoStep((prev) => {
+        if (prev >= totalSteps - 1) {
+          setIsPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 5500);
     return () => clearInterval(interval);
-  }, [isPlaying, isActive, solution?.demoSteps?.length]);
+  }, [isPlaying, isActive, isHovered, totalSteps]);
 
   const handlePlayDemo = () => {
-    setIsPlaying(!isPlaying);
+    if (isPlaying) {
+      setIsPlaying(false);
+    } else {
+      if (demoStep >= totalSteps - 1) {
+        setDemoStep(0);
+      }
+      setIsPlaying(true);
+    }
     if (!isActive) {
       onActivate();
     }
   };
 
+  const handleSelectStep = (idx) => {
+    setIsPlaying(false);
+    setDemoStep(Math.max(0, Math.min(totalSteps - 1, idx)));
+  };
+
   return (
-    <div className={`bg-card rounded-xl border transition-all duration-500 ${isActive ? 'border-primary shadow-brand scale-105' : 'border-border hover:border-primary/50'
-      }`}>
+    <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className={`bg-card rounded-xl border transition-all duration-300 ${
+        isActive ? 'border-primary shadow-brand' : 'border-border hover:border-primary/50'
+      }`}
+    >
       {/* Header */}
       <div className="p-6 border-b border-border">
         <div className="flex items-center justify-between mb-4">
@@ -55,47 +79,79 @@ const SolutionTheater = ({ solution, isActive, onActivate, autoPlaySignal = 0, o
           <Button
             variant={isPlaying ? "destructive" : "default"}
             size="sm"
-            iconName={isPlaying ? "Pause" : "Play"}
+            iconName={isPlaying ? "Pause" : demoStep >= totalSteps - 1 ? "RotateCcw" : "Play"}
             iconPosition="left"
             onClick={handlePlayDemo}
           >
-            {isPlaying ? 'Pause' : 'Demo'}
+            {isPlaying ? 'Pause' : demoStep >= totalSteps - 1 ? 'Replay' : 'Demo'}
           </Button>
         </div>
         <p className="text-muted-foreground">{solution?.description}</p>
       </div>
       {/* Demo Area */}
       <div className="p-6">
-        <div className="bg-muted rounded-lg p-4 mb-4 min-h-[300px] relative overflow-hidden">
+        <div className="bg-muted rounded-lg p-4 mb-4 min-h-[340px] flex flex-col justify-between relative overflow-hidden">
           {isActive ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-sm font-medium text-muted-foreground">
-                  Live Demo - Step {demoStep + 1} of {solution?.demoSteps?.length}
-                </span>
-                <div className="flex space-x-1">
-                  {solution?.demoSteps?.map((_, index) => (
-                    <div
-                      key={index}
-                      className={`w-2 h-2 rounded-full transition-colors ${index === demoStep ? 'bg-primary' : 'bg-border'
+            <div className="space-y-4 flex-1 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    Live Demo - Step {demoStep + 1} of {totalSteps}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {solution?.demoSteps?.map((_, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-label={`View step ${index + 1}`}
+                        onClick={() => handleSelectStep(index)}
+                        className={`w-2.5 h-2.5 rounded-full transition-colors cursor-pointer ${
+                          index === demoStep ? 'bg-primary' : 'bg-border hover:bg-primary/50'
                         }`}
-                    />
-                  ))}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-background rounded-lg p-4 border">
+                  <h4 className="font-semibold text-foreground mb-2">
+                    {solution?.demoSteps?.[demoStep]?.title}
+                  </h4>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    {solution?.demoSteps?.[demoStep]?.description}
+                  </p>
+
+                  {/* Interactive Demo Content */}
+                  <div className="bg-muted/50 rounded-lg p-3 font-mono text-sm whitespace-pre-line">
+                    {solution?.demoSteps?.[demoStep]?.content}
+                  </div>
                 </div>
               </div>
 
-              <div className="bg-background rounded-lg p-4 border">
-                <h4 className="font-semibold text-foreground mb-2">
-                  {solution?.demoSteps?.[demoStep]?.title}
-                </h4>
-                <p className="text-sm text-muted-foreground mb-3">
-                  {solution?.demoSteps?.[demoStep]?.description}
-                </p>
-
-                {/* Interactive Demo Content */}
-                <div className="bg-muted/50 rounded-lg p-3 font-mono text-sm">
-                  {solution?.demoSteps?.[demoStep]?.content}
-                </div>
+              <div className="flex items-center justify-between pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconName="ChevronLeft"
+                  iconPosition="left"
+                  disabled={demoStep === 0}
+                  onClick={() => handleSelectStep(demoStep - 1)}
+                >
+                  Prev
+                </Button>
+                <span className="text-[11px] text-muted-foreground">
+                  {isPlaying ? (isHovered ? 'Paused on hover' : 'Auto-playing walkthrough') : 'Manual navigation'}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconName="ChevronRight"
+                  iconPosition="right"
+                  disabled={demoStep >= totalSteps - 1}
+                  onClick={() => handleSelectStep(demoStep + 1)}
+                >
+                  Next
+                </Button>
               </div>
             </div>
           ) : (

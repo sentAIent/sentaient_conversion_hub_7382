@@ -166,7 +166,7 @@
       hideOnRoutes: [],
       anchorSelector: '',
       label: 'Ask ' + getLauncherDisplayName(siteName),
-      subtitle: 'sentAIent 4D \u2022 Voice',
+      subtitle: 'sentAIent AI \u2022 Voice',
       showSubtitle: true,
       persistUserState: true,
     };
@@ -203,7 +203,10 @@
       hideOnRoutes: src.hideOnRoutes !== undefined ? sanitizeRoutes(src.hideOnRoutes) : sanitizeRoutes(base.hideOnRoutes),
       anchorSelector: src.anchorSelector !== undefined ? sanitizeSelector(src.anchorSelector) : sanitizeSelector(base.anchorSelector),
       label: cleanText(src.label !== undefined ? src.label : base.label, 40, base.label),
-      subtitle: cleanText(src.subtitle !== undefined ? src.subtitle : base.subtitle, 48, base.subtitle),
+      subtitle: (function () {
+        var s = cleanText(src.subtitle !== undefined ? src.subtitle : base.subtitle, 48, base.subtitle);
+        return /^sentAIent 4D\s*[\u2022\u00B7]\s*Voice$/i.test(s) ? 'sentAIent AI \u2022 Voice' : s;
+      })(),
       showSubtitle: typeof src.showSubtitle === 'boolean' ? src.showSubtitle : Boolean(base.showSubtitle),
       persistUserState: typeof src.persistUserState === 'boolean' ? src.persistUserState : Boolean(base.persistUserState),
     };
@@ -507,7 +510,7 @@
   launcher.id = 'sentaient-maya-launcher';
   launcher.setAttribute('role', 'button');
   launcher.setAttribute('tabindex', '0');
-  launcher.setAttribute('aria-label', launcherCfg.label + ' sentAIent 4D AI Concierge');
+  launcher.setAttribute('aria-label', launcherCfg.label + ' sentAIent AI Concierge');
   launcher.style.display = 'inline-flex';
   launcher.style.alignItems = 'stretch';
   launcher.style.gap = '0px';
@@ -856,7 +859,7 @@
       launcher.style.borderRadius = '9999px';
       launcher.style.border = '1px solid ' + hexToRgba(color, 0.72);
       launcher.style.cursor = launcherCfg.draggable ? 'grab' : 'pointer';
-      launcher.setAttribute('aria-label', launcherCfg.label + ' sentAIent 4D AI Concierge');
+      launcher.setAttribute('aria-label', launcherCfg.label + ' sentAIent AI Concierge');
     }
 
     updateLauncherStateText();

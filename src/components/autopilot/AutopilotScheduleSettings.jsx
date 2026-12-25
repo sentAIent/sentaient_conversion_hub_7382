@@ -113,7 +113,15 @@ const PRESET_DEFAULT = {
     autoRunPerformanceEval: true,
     alertChannels: ['telegram', 'email', 'sms'],
   },
-  brandBlacklist: [],
+  brandBlacklist: [
+    'elevate',
+    'fantasyquant',
+    'lightspeed',
+    'pyramid',
+    'liquid',
+    'matrix',
+    'contangoquant',
+  ],
   pausedUntil: null,
 };
 

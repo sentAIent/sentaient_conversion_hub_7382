@@ -117,7 +117,15 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     autoRunPerformanceEval: true,
     alertChannels: ['telegram', 'email', 'sms'],
   },
-  brandBlacklist: [],
+  brandBlacklist: [
+    'elevate',
+    'fantasyquant',
+    'lightspeed',
+    'pyramid',
+    'liquid',
+    'matrix',
+    'contangoquant',
+  ],
   pausedUntil: null,
 };
 
