@@ -14,5 +14,5 @@ export default async (request, context) => {
 };
 
 export const config = {
-  path: ['/maya-concierge.js', '/maya/maya-concierge.js'],
+  path: ['/maya-concierge.js', '/maya/maya-concierge.js', '/mindwave-embed.js'],
 };

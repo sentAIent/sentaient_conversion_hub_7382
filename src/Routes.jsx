@@ -39,6 +39,7 @@ const MatrixChatDemo = React.lazy(() => import('./pages/MatrixChatDemo'));
 const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal'));
 const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
+const MindWaveEmbedPage = React.lazy(() => import('./pages/MindWaveEmbedPage'));
 const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
 const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
 const AutopilotPlannerPage = React.lazy(() => import('./pages/AutopilotPlannerPage'));
@@ -250,6 +251,7 @@ const ProjectRoutes = () => {
               <Route path="/mindwave" element={<MindWaveRedirect />} />
               <Route path="/mindwave.html" element={<MindWaveRedirect />} />
               <Route path="/embed/maya" element={<MayaEmbedPage />} />
+              <Route path="/embed/mindwave" element={<MindWaveEmbedPage />} />
               <Route path="/mi-amor" element={<MiAmorPage />} />
               <Route path="/clip" element={<SharedClipPage />} />
               <Route path="/autopilot" element={<AISolutionsExperienceCenter />} />

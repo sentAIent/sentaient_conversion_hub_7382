@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-24T20:35:32.479Z",
-  "totalHistoricalRuns": 45,
+  "generatedAt": "2026-12-24T23:56:41.316Z",
+  "totalHistoricalRuns": 46,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 26,
+    "totalRuns": 27,
     "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 11,
-    "avgScore": 95,
+    "dryRuns": 12,
+    "avgScore": 95.2,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -62,9 +62,9 @@
       {
         "id": "pyramid",
         "label": "pyramid",
-        "count": 1,
+        "count": 2,
         "liveCount": 0,
-        "avgScore": 85
+        "avgScore": 92.5
       }
     ],
     "formatBreakdown": [
@@ -95,36 +95,43 @@
         "count": 3,
         "liveCount": 1,
         "avgScore": 91.7
+      },
+      {
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 100
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 22,
+        "count": 23,
         "liveCount": 10,
-        "avgScore": 94.5
+        "avgScore": 94.8
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 21,
+        "count": 22,
         "liveCount": 9,
-        "avgScore": 94.5
+        "avgScore": 94.8
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 20,
+        "count": 21,
         "liveCount": 8,
-        "avgScore": 94.8
+        "avgScore": 95
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 8,
+        "count": 9,
         "liveCount": 5,
-        "avgScore": 90
+        "avgScore": 91.1
       },
       {
         "id": "youtube",
@@ -210,15 +217,15 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "26 total runs (8 live, 2 partial, 11 dry-run) averaging 95/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "27 total runs (8 live, 2 partial, 12 dry-run) averaging 95.2/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 45,
+    "totalRuns": 46,
     "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 30,
-    "avgScore": 96.9,
+    "dryRuns": 31,
+    "avgScore": 97,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -286,9 +293,9 @@
       {
         "id": "pyramid",
         "label": "pyramid",
-        "count": 1,
+        "count": 2,
         "liveCount": 0,
-        "avgScore": 85
+        "avgScore": 92.5
       }
     ],
     "formatBreakdown": [
@@ -347,36 +354,43 @@
         "count": 2,
         "liveCount": 0,
         "avgScore": 100
+      },
+      {
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 100
       }
     ],
     "platformBreakdown": [
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 40,
+        "count": 41,
         "liveCount": 10,
-        "avgScore": 97
+        "avgScore": 97.1
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 39,
+        "count": 40,
         "liveCount": 9,
         "avgScore": 97.1
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 38,
+        "count": 39,
         "liveCount": 8,
-        "avgScore": 97.2
+        "avgScore": 97.3
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 8,
+        "count": 9,
         "liveCount": 5,
-        "avgScore": 90
+        "avgScore": 91.1
       },
       {
         "id": "youtube",
@@ -462,10 +476,68 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "45 total runs (8 live, 2 partial, 30 dry-run) averaging 96.9/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "46 total runs (8 live, 2 partial, 31 dry-run) averaging 97/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
+      "2026-12-24": {
+        "key": "2026-12-24",
+        "label": "2026-12-24",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 100,
+        "brands": [
+          {
+            "id": "pyramid",
+            "name": "pyramid",
+            "count": 1
+          }
+        ],
+        "formats": [
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "linkedin",
+          "telegram"
+        ],
+        "topFocusSummary": "1 run (0 live) led by pyramid (editorial_motion_reel).",
+        "runs": [
+          {
+            "id": "ap_pyramid_1798156601315",
+            "timestamp": "2026-12-24T23:56:41.315Z",
+            "dayKey": "2026-12-24",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Editorial Ivory Magazine",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Autonomous business opportunity discovery",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          }
+        ]
+      },
       "2026-12-23": {
         "key": "2026-12-23",
         "label": "2026-12-23",
@@ -2188,14 +2260,14 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 9,
+        "count": 10,
         "liveCount": 6,
-        "avgScore": 90.6,
+        "avgScore": 91.5,
         "brands": [
           {
             "id": "pyramid",
             "name": "pyramid",
-            "count": 1
+            "count": 2
           },
           {
             "id": "elevate",
@@ -2214,6 +2286,11 @@
           }
         ],
         "formats": [
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -2236,8 +2313,36 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "9 runs (6 live) led by elevate (editorial_poster).",
+        "topFocusSummary": "10 runs (6 live) led by elevate (editorial_poster).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798156601315",
+            "timestamp": "2026-12-24T23:56:41.315Z",
+            "dayKey": "2026-12-24",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Editorial Ivory Magazine",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Autonomous business opportunity discovery",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
           {
             "id": "ap_pyramid_1798055265953",
             "timestamp": "2026-12-23T19:47:45.953Z",
@@ -3709,14 +3814,14 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 45,
+        "count": 46,
         "liveCount": 10,
-        "avgScore": 96.9,
+        "avgScore": 97,
         "brands": [
           {
             "id": "pyramid",
             "name": "pyramid",
-            "count": 1
+            "count": 2
           },
           {
             "id": "elevate",
@@ -3765,6 +3870,11 @@
           }
         ],
         "formats": [
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -3817,8 +3927,36 @@
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "45 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "46 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_pyramid_1798156601315",
+            "timestamp": "2026-12-24T23:56:41.315Z",
+            "dayKey": "2026-12-24",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "pyramid",
+            "brandName": "PyRAmid",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Editorial Ivory Magazine",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Autonomous business opportunity discovery",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
+            "websiteUrl": "https://sentaient.com/pyramid"
+          },
           {
             "id": "ap_pyramid_1798055265953",
             "timestamp": "2026-12-23T19:47:45.953Z",
