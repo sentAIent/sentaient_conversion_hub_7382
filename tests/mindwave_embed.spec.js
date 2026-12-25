@@ -23,6 +23,15 @@ import {
   createMindWaveVisualState,
   renderMindWaveVisualFrame,
 } from '../src/mindwave/embedVisualEngine.js';
+import {
+  MINDWAVE_EMBED_EVENTS_STORAGE_KEY,
+  aggregateMindWaveEmbedEvents,
+  createMindWaveAnalyticsTracker,
+  resolveEmbedSourceLabel,
+} from '../src/mindwave/embedAnalytics.js';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 
 const ROOT = process.cwd();
 
@@ -212,6 +221,8 @@ test('resolveMindWaveEmbedConfig and generateMindWaveEmbedSnippet sanitize input
   assert.equal(cfg.bottomOffset, 240);
   assert.equal(cfg.audioMode, 'isochronic');
   assert.equal(cfg.allowedOrigins.length, 2);
+  assert.equal(resolveMindWaveEmbedConfig({}).beatSync, false);
+  assert.equal(resolveMindWaveEmbedConfig({ beatSync: true }).beatSync, true);
 
   const snippet = generateMindWaveEmbedSnippet('https://sentaient.com/', {
     preset: 'temple-zen',
@@ -358,4 +369,181 @@ test('Embed widget, page, drop-in script, route, and Netlify CORS configs satisf
     'utf8'
   );
   assert.match(corsEdgeSrc, /\/mindwave-embed\.js/);
+
+  // New global installation & cross-site analytics contracts
+  assert.match(widgetSrc, /data-tint-exempt="mindwave-embed"/);
+  assert.match(widgetSrc, /createMindWaveAnalyticsTracker/);
+  assert.match(widgetSrc, /mindwave_embed_loaded/);
+  assert.match(widgetSrc, /mindwave_mode_changed/);
+  assert.match(widgetSrc, /mindwave_play_started/);
+  assert.match(widgetSrc, /mindwave_play_paused/);
+  assert.match(widgetSrc, /mindwave_preset_selected/);
+  assert.match(widgetSrc, /mindwave_visual_selected/);
+  assert.match(widgetSrc, /mindwave_soundscape_toggled/);
+  assert.match(widgetSrc, /mindwave_snippet_copied/);
+
+  assert.match(scriptSrc, /mindwave_embed_impression/);
+  assert.match(scriptSrc, /embedSource=/);
+  assert.match(scriptSrc, /hostPath=/);
+  assert.match(scriptSrc, /mindwave:analytics/);
+
+  assert.match(routesSrc, /GlobalMindWaveHost/);
+  assert.match(routesSrc, /SentaientMindWaveEmbed/);
+  assert.match(routesSrc, /embedSource:\s*'sentaient_site'/);
+
+  const dashboardSrc = fs.readFileSync(
+    path.join(ROOT, 'src/pages/analytics/AdminAnalyticsDashboard.jsx'),
+    'utf8'
+  );
+  assert.match(dashboardSrc, /id:\s*'mindwave_embed'/);
+  assert.match(dashboardSrc, /Utilization by Host Domain/);
+  assert.match(dashboardSrc, /Recent MindWave Embed Events/);
+
+  const ingestSrc = fs.readFileSync(
+    path.join(ROOT, 'netlify/functions/analytics-ingest.js'),
+    'utf8'
+  );
+  assert.match(ingestSrc, /'mindwave_embed_event'/);
+  assert.match(ingestSrc, /aggregateMindWaveEmbed/);
+
+  // Maya-style pill collapse-to-logo-circle and expand arrow contracts
+  assert.match(widgetSrc, /mindwave-launcher-minimize-btn/);
+  assert.match(widgetSrc, /mindwave-launcher-expand-btn/);
+  assert.match(widgetSrc, /mindwave-launcher-collapsed-circle/);
+  assert.match(widgetSrc, /sentaient_mindwave_launcher_collapsed_v1/);
+
+  assert.match(scriptSrc, /sentaient-mindwave-launcher-minimize-btn/);
+  assert.match(scriptSrc, /sentaient-mindwave-launcher-expand-btn/);
+  assert.match(scriptSrc, /sentaient-mindwave-launcher-circle/);
+  assert.match(scriptSrc, /sentaient_mindwave_launcher_collapsed_v1/);
+});
+
+test('createMindWaveAnalyticsTracker tracks lifecycle, listen duration, debounce, beacon, gtag, and localStorage', () => {
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  const fetches = [];
+  const beacons = [];
+  const gtags = [];
+  const features = [];
+  const bridges = [];
+  let fakeNow = 1000000;
+
+  const tracker = createMindWaveAnalyticsTracker({
+    embedSource: 'external_embed',
+    hostOrigin: 'https://partner-site.example',
+    hostPath: '/meditation',
+    analyticsOrigin: 'https://sentaient.com',
+    localStorage: mockStorage,
+    sessionStorage: mockStorage,
+    nowFn: () => fakeNow,
+    fetchFn: (url, opts) => {
+      fetches.push({ url, body: JSON.parse(opts.body) });
+      return Promise.resolve({ ok: true });
+    },
+    sendBeaconFn: (url, data) => {
+      beacons.push({ url, data });
+      return true;
+    },
+    gtagFn: (...args) => gtags.push(args),
+    onLocalFeature: (app, feat, meta) => features.push({ app, feat, meta }),
+    onBridgeEmit: (type, payload) => bridges.push({ type, payload }),
+    setTimeoutFn: (fn) => {
+      fn();
+      return 1;
+    },
+    clearTimeoutFn: () => {},
+    initialSnapshot: {
+      windowMode: 'compact',
+      presetId: 'deep-focus',
+      presetLabel: 'Deep Focus',
+      visualId: 'matrix',
+      audioMode: 'binaural',
+      soundscapes: ['rain'],
+    },
+  });
+
+  tracker.track('mindwave_embed_loaded');
+  tracker.startPlaybackSession();
+  tracker.track('mindwave_play_started', { trigger: 'preset' });
+  tracker.trackDebounced('master_volume', 'mindwave_slider_adjusted', { control: 'master_volume', value: 0.6 });
+  fakeNow += 45000; // 45 seconds of listening
+  const flushed = tracker.stopPlaybackSession(null, { eventName: 'mindwave_play_paused', useBeacon: true });
+  assert.equal(flushed, 45);
+
+  const saved = JSON.parse(mockStorage.getItem(MINDWAVE_EMBED_EVENTS_STORAGE_KEY));
+  assert.equal(saved.length, 4);
+  assert.equal(fetches[0].url, 'https://sentaient.com/.netlify/functions/analytics-ingest');
+  assert.equal(fetches[0].body.type, 'mindwave_embed_event');
+  assert.equal(fetches[0].body.payload.hostDomain, 'partner-site.example');
+  assert.equal(fetches[0].body.payload.embedSource, 'external_embed');
+  assert.equal(beacons.length, 1);
+  assert.equal(gtags.length, 4);
+  assert.equal(features.length, 4);
+  assert.equal(bridges.length, 4);
+  assert.equal(resolveEmbedSourceLabel('sentaient_site'), 'sentAIent.com');
+  assert.equal(resolveEmbedSourceLabel('external_embed'), 'External Site');
+
+  tracker.dispose();
+});
+
+test('aggregateMindWaveEmbedEvents rolls up multi-host usage, rankings, and listen metrics', () => {
+  const agg = aggregateMindWaveEmbedEvents([
+    { eventName: 'mindwave_embed_impression', sessionId: 's1', hostDomain: 'sentaient.com', embedSource: 'sentaient_site', windowMode: 'minimized', timestamp: '2026-12-24T10:00:00Z' },
+    { eventName: 'mindwave_mode_changed', sessionId: 's1', hostDomain: 'sentaient.com', embedSource: 'sentaient_site', windowMode: 'compact', toMode: 'compact', timestamp: '2026-12-24T10:00:10Z' },
+    { eventName: 'mindwave_play_started', sessionId: 's1', hostDomain: 'sentaient.com', embedSource: 'sentaient_site', windowMode: 'compact', presetId: 'deep-focus', presetLabel: 'Deep Focus', visualId: 'matrix', audioMode: 'binaural', soundscapes: ['rain', 'bells'], timestamp: '2026-12-24T10:00:15Z' },
+    { eventName: 'mindwave_play_paused', sessionId: 's1', hostDomain: 'sentaient.com', embedSource: 'sentaient_site', windowMode: 'minimized', listenSeconds: 120, timestamp: '2026-12-24T10:02:15Z' },
+    { eventName: 'mindwave_embed_impression', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'minimized', timestamp: '2026-12-24T11:00:00Z' },
+    { eventName: 'mindwave_mode_changed', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'fullscreen', toMode: 'fullscreen', timestamp: '2026-12-24T11:00:20Z' },
+    { eventName: 'mindwave_preset_selected', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'fullscreen', presetId: 'ocean-meditation', presetLabel: 'Ocean Drift', timestamp: '2026-12-24T11:00:25Z' },
+    { eventName: 'mindwave_play_started', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'fullscreen', presetId: 'ocean-meditation', presetLabel: 'Ocean Drift', visualId: 'ocean', audioMode: 'isochronic', soundscapes: ['ocean'], timestamp: '2026-12-24T11:00:26Z' },
+    { eventName: 'mindwave_listen_heartbeat', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'fullscreen', listenSeconds: 60, timestamp: '2026-12-24T11:01:26Z' },
+    { eventName: 'mindwave_snippet_copied', sessionId: 's3', hostDomain: 'sentaient.com', embedSource: 'standalone_studio', windowMode: 'compact', timestamp: '2026-12-24T12:00:00Z' },
+    { eventName: 'mindwave_studio_link_clicked', sessionId: 's2', hostDomain: 'partner.org', embedSource: 'external_embed', windowMode: 'fullscreen', timestamp: '2026-12-24T12:01:00Z' },
+  ]);
+
+  assert.equal(agg.totalEvents, 11);
+  assert.equal(agg.totalImpressions, 2);
+  assert.equal(agg.totalOpens, 2);
+  assert.equal(agg.totalFullscreenOpens, 1);
+  assert.equal(agg.totalPlays, 2);
+  assert.equal(agg.totalListenSeconds, 180);
+  assert.equal(agg.avgSessionListenSeconds, 90);
+  assert.equal(agg.uniqueHosts, 2);
+  assert.equal(agg.uniqueSessions, 3);
+  assert.equal(agg.snippetCopies, 1);
+  assert.equal(agg.studioClickthroughs, 1);
+  assert.equal(agg.byHostDomain.length, 2);
+  assert.equal(agg.byPreset[0].id, 'ocean-meditation');
+  assert.equal(agg.byPreset[0].count, 2);
+  assert.ok(agg.bySoundscape.some((s) => s.id === 'ocean'));
+  assert.ok(agg.byAudioMode.some((m) => m.id === 'isochronic'));
+  assert.equal(agg.byWindowMode.fullscreen, 5);
+});
+
+test('analytics-ingest handler accepts mindwave_embed_event POST cleanly', async () => {
+  const { handler } = require('../netlify/functions/analytics-ingest.js');
+  const res = await handler({
+    httpMethod: 'POST',
+    headers: { origin: 'https://external-example.com', 'x-forwarded-for': '203.0.113.42' },
+    body: JSON.stringify({
+      type: 'mindwave_embed_event',
+      payload: {
+        eventName: 'mindwave_play_started',
+        embedSource: 'external_embed',
+        hostOrigin: 'https://external-example.com',
+        hostDomain: 'external-example.com',
+        hostPath: '/focus',
+        presetId: 'deep-focus',
+        visualId: 'matrix',
+        listenSeconds: 0,
+      },
+    }),
+  });
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.equal(body.success, true);
 });

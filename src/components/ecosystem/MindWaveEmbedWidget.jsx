@@ -17,6 +17,8 @@ import {
   Eye,
   EyeOff,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   MINDWAVE_AUDIO_MODES,
@@ -37,6 +39,7 @@ import {
   createMindWaveVisualState,
   renderMindWaveVisualFrame,
 } from '../../mindwave/embedVisualEngine';
+import { createMindWaveAnalyticsTracker } from '../../mindwave/embedAnalytics';
 
 function hexToRgba(hex, alpha) {
   const clean = String(hex || '').replace('#', '').trim();
@@ -45,9 +48,31 @@ function hexToRgba(hex, alpha) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+export const MINDWAVE_LAUNCHER_COLLAPSED_KEY = 'sentaient_mindwave_launcher_collapsed_v1';
+
+function readCollapsedPref() {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    return localStorage.getItem(MINDWAVE_LAUNCHER_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsedPref(collapsed) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(MINDWAVE_LAUNCHER_COLLAPSED_KEY, collapsed ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
  * Floating minimized MindWave Logo launcher (counterpart to MayaLauncherButton).
- * Audio stays running uninterrupted while minimized down to the MindWave logo.
+ * Supports collapsing down to just the circular MindWave logo with an inline
+ * glowing expand arrow (matching Maya's lotus collapse/expand pattern).
+ * Audio stays running uninterrupted across every state.
  */
 export function MindWaveLauncherButton({
   windowMode = 'minimized',
@@ -58,50 +83,161 @@ export function MindWaveLauncherButton({
   bottomOffset = 20,
   onClick,
   onTogglePlay,
+  pillCollapsed = undefined,
+  onPillCollapsedChange = null,
   className = '',
   style = null,
 }) {
+  const [internalCollapsed, setInternalCollapsed] = useState(readCollapsedPref);
+  const isControlled = typeof pillCollapsed === 'boolean';
+  const isCollapsed = isControlled ? pillCollapsed : internalCollapsed;
+
+  const setCollapsedState = useCallback(
+    (nextVal) => {
+      const boolVal = Boolean(nextVal);
+      if (!isControlled) setInternalCollapsed(boolVal);
+      writeCollapsedPref(boolVal);
+      onPillCollapsedChange?.(boolVal);
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('sentaient:exempt-sync'));
+        });
+      }
+    },
+    [isControlled, onPillCollapsedChange]
+  );
+
   if (windowMode !== 'minimized') return null;
 
   const preset = activePreset || MINDWAVE_TOP_PRESETS[0];
   const color = accentColor || preset.accent || '#2dd4bf';
-  const sideStyle = position === 'bottom-right' ? { right: '16px' } : { left: '16px' };
+  const dockEdge = position === 'bottom-right' ? 'right' : 'left';
+  const sideStyle = dockEdge === 'right' ? { right: '16px' } : { left: '16px' };
+
+  const quickPauseBtn = isPlaying && typeof onTogglePlay === 'function' ? (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onTogglePlay();
+      }}
+      aria-label="Pause MindWave audio"
+      title="Pause audio"
+      style={{
+        borderColor: hexToRgba(color, 0.65),
+        color,
+      }}
+      className="w-8 h-8 rounded-full bg-slate-950/90 border backdrop-blur-xl flex items-center justify-center shadow-lg hover:bg-slate-900 active:scale-95 transition-all cursor-pointer shrink-0"
+    >
+      <Pause className="w-3.5 h-3.5" />
+    </button>
+  ) : null;
 
   return (
     <div
       style={{
         bottom: `${bottomOffset}px`,
         ...sideStyle,
+        flexDirection: dockEdge === 'right' ? 'row-reverse' : 'row',
         ...(style || {}),
       }}
+      data-tint-exempt="mindwave-embed"
       className={`fixed z-[94] max-w-[calc(100vw-24px)] flex items-center gap-1.5 ${className}`}
     >
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label="Open MindWave Binaural Window"
-        title="Open MindWave Binaural Player"
-        style={{
-          background: 'linear-gradient(135deg, rgba(7, 13, 27, 0.96), rgba(15, 32, 53, 0.94))',
-          borderColor: hexToRgba(color, isPlaying ? 0.85 : 0.65),
-          boxShadow: `0 10px 30px ${hexToRgba(color, isPlaying ? 0.38 : 0.25)}, 0 4px 16px rgba(2, 6, 23, 0.5)`,
-        }}
-        className="group flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
-      >
-        <div className="relative w-10 h-10 shrink-0">
-          <div
-            style={{ borderColor: hexToRgba(color, 0.78) }}
-            className="w-full h-full rounded-full overflow-hidden border bg-slate-950/90 shadow-inner flex items-center justify-center p-1"
+      {isCollapsed ? (
+        <div
+          data-testid="mindwave-launcher-collapsed-circle"
+          data-dock-edge={dockEdge}
+          className={`group relative w-12 h-12 rounded-full select-none transition-transform duration-200 shrink-0 ${
+            dockEdge === 'right' ? 'hover:-translate-x-0.5' : 'hover:translate-x-0.5'
+          }`}
+          style={{
+            background: 'radial-gradient(circle at 50% 42%, #0f2035, #070d1b)',
+            boxShadow: `0 0 18px ${hexToRgba(color, isPlaying ? 0.48 : 0.36)}, 0 6px 20px rgba(2, 6, 23, 0.55)`,
+          }}
+        >
+          {/* Open circular SVG border ring around the MindWave logo */}
+          <svg
+            viewBox="0 0 48 48"
+            className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+            aria-hidden="true"
+          >
+            <path
+              d={
+                dockEdge === 'right'
+                  ? 'M 4.1 15.9 A 21.5 21.5 0 1 1 4.1 32.1'
+                  : 'M 43.9 32.1 A 21.5 21.5 0 1 1 43.9 15.9'
+              }
+              fill="none"
+              stroke={color}
+              strokeWidth="1.75"
+              strokeOpacity="0.9"
+              strokeLinecap="round"
+              style={{ filter: `drop-shadow(0 0 4px ${hexToRgba(color, 0.55)})` }}
+            />
+          </svg>
+
+          {/* Full circle click target to open compact MindWave window */}
+          <button
+            type="button"
+            onClick={onClick}
+            aria-label="Open MindWave Binaural Window"
+            title={isPlaying ? `MindWave • ${preset.beatHz} Hz Playing — click to open` : 'Open MindWave Binaural Player'}
+            className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
           >
             <img
               src="/mindwave-logo-clean.png"
               alt="MindWave"
-              className={`w-full h-full object-contain transition-transform duration-300 ${
-                isPlaying ? 'scale-105' : 'group-hover:scale-105'
+              className={`w-7 h-7 object-contain transition-transform duration-200 ${
+                isPlaying ? 'scale-105' : 'group-hover:scale-110'
               }`}
+              style={{
+                transform: dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
+                filter: `drop-shadow(0 0 6px ${hexToRgba(color, 0.48)})`,
+              }}
             />
-          </div>
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+          </button>
+
+          {/* Glowing expand arrow built directly into the circular border gap */}
+          <button
+            type="button"
+            data-testid="mindwave-launcher-expand-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setCollapsedState(false);
+            }}
+            aria-label="Expand MindWave button"
+            title="Expand MindWave button"
+            className={`absolute top-1/2 -translate-y-1/2 z-20 w-[18px] h-8 bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer transition-transform duration-200 ${
+              dockEdge === 'right' ? '-left-[1px] hover:-translate-x-0.5' : '-right-[1px] hover:translate-x-0.5'
+            }`}
+          >
+            <svg viewBox="0 0 12 18" className="w-3 h-[18px] overflow-visible" aria-hidden="true">
+              <path
+                d={
+                  dockEdge === 'right'
+                    ? 'M 8.4 3.4 L 2.8 9 L 8.4 14.6'
+                    : 'M 3.6 3.4 L 9.2 9 L 3.6 14.6'
+                }
+                fill="none"
+                stroke="#e0f2fe"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{
+                  filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 11px ${color})`,
+                }}
+              />
+            </svg>
+          </button>
+
+          {/* Live status dot tucked on outer lower rim */}
+          <span
+            className={`absolute bottom-0.5 flex h-2 w-2 pointer-events-none ${
+              dockEdge === 'right' ? 'right-0.5' : 'left-0.5'
+            }`}
+          >
             {isPlaying && (
               <span
                 style={{ backgroundColor: color }}
@@ -111,45 +247,116 @@ export function MindWaveLauncherButton({
             <span
               style={{
                 backgroundColor: isPlaying ? color : '#64748b',
-                boxShadow: isPlaying ? `0 0 8px ${color}` : 'none',
+                boxShadow: isPlaying ? `0 0 6px ${color}` : 'none',
               }}
-              className="relative inline-flex rounded-full h-2.5 w-2.5 border border-[#070d1b]"
+              className="relative inline-flex rounded-full h-2 w-2 border border-[#070d1b]"
             />
           </span>
         </div>
-
-        <div className="text-left leading-tight">
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-tight">
-            <span>MindWave</span>
-            <Sparkles className="w-3 h-3 shrink-0" style={{ color }} />
-          </div>
-          <div
-            style={{ color: hexToRgba(color, 0.92) }}
-            className="text-[10px] font-mono whitespace-nowrap"
-          >
-            {isPlaying ? `${preset.beatHz} Hz • Playing` : 'Binaural • Soundscapes'}
-          </div>
-        </div>
-      </button>
-
-      {isPlaying && typeof onTogglePlay === 'function' && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePlay();
-          }}
-          aria-label="Pause MindWave audio"
-          title="Pause audio"
+      ) : (
+        <div
+          data-testid="mindwave-launcher-expanded"
+          data-dock-edge={dockEdge}
           style={{
-            borderColor: hexToRgba(color, 0.6),
-            color,
+            background: 'linear-gradient(135deg, rgba(7, 13, 27, 0.96), rgba(15, 32, 53, 0.94))',
+            borderColor: hexToRgba(color, isPlaying ? 0.85 : 0.65),
+            boxShadow: `0 10px 30px ${hexToRgba(color, isPlaying ? 0.38 : 0.25)}, 0 4px 16px rgba(2, 6, 23, 0.5)`,
+            flexDirection: dockEdge === 'left' ? 'row-reverse' : 'row',
           }}
-          className="w-8 h-8 rounded-full bg-slate-950/90 border backdrop-blur-xl flex items-center justify-center shadow-lg hover:bg-slate-900 active:scale-95 transition-all cursor-pointer"
+          className="group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
         >
-          <Pause className="w-3.5 h-3.5" />
-        </button>
+          <button
+            type="button"
+            onClick={onClick}
+            aria-label="Open MindWave Binaural Window"
+            title="Open MindWave Binaural Player"
+            className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 text-left cursor-pointer"
+          >
+            <div className="relative w-10 h-10 shrink-0">
+              <div
+                style={{ borderColor: hexToRgba(color, 0.78) }}
+                className="w-full h-full rounded-full overflow-hidden border bg-slate-950/90 shadow-inner flex items-center justify-center p-1"
+              >
+                <img
+                  src="/mindwave-logo-clean.png"
+                  alt="MindWave"
+                  className={`w-full h-full object-contain transition-transform duration-300 ${
+                    isPlaying ? 'scale-105' : 'group-hover:scale-105'
+                  }`}
+                />
+              </div>
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                {isPlaying && (
+                  <span
+                    style={{ backgroundColor: color }}
+                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                  />
+                )}
+                <span
+                  style={{
+                    backgroundColor: isPlaying ? color : '#64748b',
+                    boxShadow: isPlaying ? `0 0 8px ${color}` : 'none',
+                  }}
+                  className="relative inline-flex rounded-full h-2.5 w-2.5 border border-[#070d1b]"
+                />
+              </span>
+            </div>
+
+            <div className="text-left leading-tight">
+              <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-tight">
+                <span>MindWave</span>
+                <Sparkles className="w-3 h-3 shrink-0" style={{ color }} />
+              </div>
+              <div
+                style={{ color: hexToRgba(color, 0.92) }}
+                className="text-[10px] font-mono whitespace-nowrap"
+              >
+                {isPlaying ? `${preset.beatHz} Hz • Playing` : 'Binaural • Soundscapes'}
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="mindwave-launcher-minimize-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setCollapsedState(true);
+            }}
+            aria-label="Minimize MindWave button to logo"
+            title="Minimize to MindWave Logo"
+            style={{
+              background: `linear-gradient(180deg, ${hexToRgba(color, 0.16)}, ${hexToRgba(color, 0.08)})`,
+              borderColor: 'rgba(255,255,255,0.14)',
+              color: '#e0f2fe',
+            }}
+            className={`w-7 shrink-0 self-stretch flex items-center justify-center transition-colors hover:bg-white/15 cursor-pointer ${
+              dockEdge === 'left' ? 'border-r' : 'border-l'
+            }`}
+          >
+            {dockEdge === 'left' ? (
+              <ChevronLeft
+                className="w-3.5 h-3.5"
+                style={{
+                  color: '#e0f2fe',
+                  filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 10px ${color})`,
+                }}
+              />
+            ) : (
+              <ChevronRight
+                className="w-3.5 h-3.5"
+                style={{
+                  color: '#e0f2fe',
+                  filter: `drop-shadow(0 0 5px ${color}) drop-shadow(0 0 10px ${color})`,
+                }}
+              />
+            )}
+          </button>
+        </div>
       )}
+
+      {quickPauseBtn}
     </div>
   );
 }
@@ -169,6 +376,9 @@ export function MindWaveEmbedWindow({
   onStateChange = null,
   onEmitBridgeEvent = null,
   commandRef = null,
+  analyticsContext = null,
+  onAnalyticsEvent = null,
+  onLocalFeature = null,
 }) {
   const cfg = useMemo(() => resolveMindWaveEmbedConfig(initialConfig || {}), [initialConfig]);
   const initialPreset = useMemo(() => getMindWavePresetById(cfg.presetId), [cfg.presetId]);
@@ -182,7 +392,7 @@ export function MindWaveEmbedWindow({
   const [masterVolume, setMasterVolume] = useState(0.72);
   const [beatsVolume, setBeatsVolume] = useState(initialPreset.beatsVolume ?? 0.4);
   const [atmosVolume, setAtmosVolume] = useState(initialPreset.atmosVolume ?? 0.55);
-  const [beatSync, setBeatSync] = useState(cfg.beatSync !== false);
+  const [beatSync, setBeatSync] = useState(Boolean(cfg.beatSync));
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [timerMinutes, setTimerMinutes] = useState(0);
@@ -193,15 +403,21 @@ export function MindWaveEmbedWindow({
 
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
+  const trackerRef = useRef(null);
   const visualStateRef = useRef(null);
+  const prevWindowModeRef = useRef(windowMode);
   const preMuteVolumeRef = useRef(0.72);
   const onEmitRef = useRef(onEmitBridgeEvent);
   const onStateRef = useRef(onStateChange);
   const onModeChangeRef = useRef(onWindowModeChange);
+  const onAnalyticsEventRef = useRef(onAnalyticsEvent);
+  const onLocalFeatureRef = useRef(onLocalFeature);
 
   onEmitRef.current = onEmitBridgeEvent;
   onStateRef.current = onStateChange;
   onModeChangeRef.current = onWindowModeChange;
+  onAnalyticsEventRef.current = onAnalyticsEvent;
+  onLocalFeatureRef.current = onLocalFeature;
 
   const activePreset = useMemo(() => getMindWavePresetById(activePresetId), [activePresetId]);
   const accentColor = activePreset.accent || cfg.accentColor || '#2dd4bf';
@@ -223,8 +439,45 @@ export function MindWaveEmbedWindow({
     });
   }, [activePresetId, visualId, position, accentColor]);
 
-  // Mount persistent Web Audio engine once
+  // Mount persistent analytics tracker & Web Audio engine once
   useEffect(() => {
+    const tracker = createMindWaveAnalyticsTracker({
+      embedSource: analyticsContext?.embedSource || (embedded ? 'external_embed' : 'sentaient_site'),
+      hostOrigin:
+        analyticsContext?.hostOrigin ||
+        (typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com'),
+      hostPath:
+        analyticsContext?.hostPath ||
+        (typeof window !== 'undefined' ? window.location.pathname : '/'),
+      analyticsOrigin:
+        analyticsContext?.analyticsOrigin ||
+        (typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com'),
+      initialSnapshot: {
+        windowMode,
+        presetId: initialPreset.id,
+        presetLabel: initialPreset.label,
+        visualId: cfg.visualId || initialPreset.visual,
+        audioMode: cfg.audioMode || initialPreset.audioMode,
+        baseHz: initialPreset.baseHz,
+        beatHz: initialPreset.beatHz,
+        soundscapes: [...initialPreset.soundscapes],
+        masterVolume: 0.72,
+        beatsVolume: initialPreset.beatsVolume ?? 0.4,
+        atmosVolume: initialPreset.atmosVolume ?? 0.55,
+        beatSync: Boolean(cfg.beatSync),
+        timerMinutes: 0,
+      },
+      onLocalFeature: (app, feat, meta) => {
+        onLocalFeatureRef.current?.(app, feat, meta);
+      },
+      onBridgeEmit: (type, payload) => {
+        onEmitRef.current?.(type, payload);
+        onAnalyticsEventRef.current?.(payload?.event || payload);
+      },
+    });
+    trackerRef.current = tracker;
+    tracker.track('mindwave_embed_loaded');
+
     const engine = new MindWaveEmbedAudioEngine({
       presetId: initialPreset.id,
       baseHz: initialPreset.baseHz,
@@ -236,17 +489,47 @@ export function MindWaveEmbedWindow({
       atmosVolume: initialPreset.atmosVolume ?? 0.55,
       onExternalStop: () => {
         setIsPlaying(false);
+        trackerRef.current?.stopPlaybackSession(null, {
+          eventName: 'mindwave_play_paused',
+          reason: 'external_tab_stop',
+          emitIfZero: true,
+        });
       },
     });
     engineRef.current = engine;
     visualStateRef.current = createMindWaveVisualState();
 
     return () => {
+      tracker.dispose();
+      trackerRef.current = null;
       engine.dispose();
       engineRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep analytics host path/origin synced on SPA route changes
+  useEffect(() => {
+    if (!analyticsContext || !trackerRef.current) return;
+    trackerRef.current.updateContext({
+      ...(analyticsContext.embedSource ? { embedSource: analyticsContext.embedSource } : {}),
+      ...(analyticsContext.hostOrigin ? { hostOrigin: analyticsContext.hostOrigin } : {}),
+      ...(analyticsContext.hostPath ? { hostPath: analyticsContext.hostPath } : {}),
+    });
+  }, [analyticsContext?.embedSource, analyticsContext?.hostOrigin, analyticsContext?.hostPath]);
+
+  // Track window mode transitions cleanly once across all triggers
+  useEffect(() => {
+    const prev = prevWindowModeRef.current;
+    if (prev !== windowMode) {
+      prevWindowModeRef.current = windowMode;
+      trackerRef.current?.updateSnapshot({ windowMode });
+      trackerRef.current?.track('mindwave_mode_changed', {
+        fromMode: prev,
+        toMode: windowMode,
+      });
+    }
+  }, [windowMode]);
 
   // Broadcast state changes upward (for launcher badge & host postMessage bridge)
   useEffect(() => {
@@ -261,8 +544,13 @@ export function MindWaveEmbedWindow({
       audioMode,
       soundscapes,
       masterVolume,
+      beatsVolume,
+      atmosVolume,
+      beatSync,
+      timerMinutes,
       windowMode,
     };
+    trackerRef.current?.updateSnapshot(snapshot);
     onStateRef.current?.(snapshot);
     onEmitRef.current?.('mindwave:state', snapshot);
   }, [
@@ -276,6 +564,10 @@ export function MindWaveEmbedWindow({
     audioMode,
     soundscapes,
     masterVolume,
+    beatsVolume,
+    atmosVolume,
+    beatSync,
+    timerMinutes,
     windowMode,
   ]);
 
@@ -288,6 +580,10 @@ export function MindWaveEmbedWindow({
         if (timerMinutes > 0 && next >= timerMinutes * 60) {
           engineRef.current?.stop();
           setIsPlaying(false);
+          trackerRef.current?.stopPlaybackSession(null, {
+            eventName: 'mindwave_timer_completed',
+            emitIfZero: true,
+          });
           return 0;
         }
         return next;
@@ -377,9 +673,17 @@ export function MindWaveEmbedWindow({
     if (isPlaying) {
       engine.stop();
       setIsPlaying(false);
+      trackerRef.current?.stopPlaybackSession(null, {
+        eventName: 'mindwave_play_paused',
+        emitIfZero: true,
+      });
     } else {
       const started = engine.start();
-      if (started) setIsPlaying(true);
+      if (started) {
+        setIsPlaying(true);
+        trackerRef.current?.startPlaybackSession();
+        trackerRef.current?.track('mindwave_play_started', { trigger: 'play_button' });
+      }
     }
   }, [isPlaying]);
 
@@ -394,12 +698,30 @@ export function MindWaveEmbedWindow({
     setBeatsVolume(preset.beatsVolume ?? 0.4);
     setAtmosVolume(preset.atmosVolume ?? 0.55);
 
+    const presetSnap = {
+      presetId: preset.id,
+      presetLabel: preset.label,
+      visualId: preset.visual,
+      audioMode: preset.audioMode,
+      baseHz: preset.baseHz,
+      beatHz: preset.beatHz,
+      soundscapes: [...preset.soundscapes],
+    };
+    trackerRef.current?.track('mindwave_preset_selected', { snapshot: presetSnap });
+
     const engine = engineRef.current;
     if (engine) {
       engine.setPreset(preset);
       if (autoStart) {
         const started = engine.start();
-        if (started) setIsPlaying(true);
+        if (started) {
+          setIsPlaying(true);
+          trackerRef.current?.startPlaybackSession(presetSnap);
+          trackerRef.current?.track('mindwave_play_started', {
+            trigger: 'preset',
+            snapshot: presetSnap,
+          });
+        }
       }
     }
   }, []);
@@ -409,6 +731,11 @@ export function MindWaveEmbedWindow({
       const exists = prev.includes(soundscapeId);
       const next = exists ? prev.filter((id) => id !== soundscapeId) : [...prev, soundscapeId];
       engineRef.current?.setSoundscapes(next);
+      trackerRef.current?.track('mindwave_soundscape_toggled', {
+        soundscapeId,
+        enabled: !exists,
+        soundscapes: next,
+      });
       return next;
     });
   }, []);
@@ -416,12 +743,18 @@ export function MindWaveEmbedWindow({
   const handleAudioModeChange = useCallback((mode) => {
     setAudioMode(mode);
     engineRef.current?.setAudioMode(mode);
+    trackerRef.current?.track('mindwave_audio_mode_changed', { audioMode: mode });
   }, []);
 
   const handleBeatHzChange = useCallback((nextBeat) => {
     const val = Number(nextBeat);
     setBeatHz(val);
     engineRef.current?.setFrequencies(undefined, val);
+    trackerRef.current?.trackDebounced('beat_hz', 'mindwave_slider_adjusted', {
+      control: 'beat_hz',
+      value: val,
+      beatHz: val,
+    });
   }, []);
 
   const handleMasterVolumeChange = useCallback((nextVol) => {
@@ -430,15 +763,22 @@ export function MindWaveEmbedWindow({
     setIsMuted(val <= 0.001);
     if (val > 0.001) preMuteVolumeRef.current = val;
     engineRef.current?.setMasterVolume(val);
+    trackerRef.current?.trackDebounced('master_volume', 'mindwave_slider_adjusted', {
+      control: 'master_volume',
+      value: val,
+      masterVolume: val,
+    });
   }, []);
 
   const handleToggleMute = useCallback(() => {
     if (isMuted || masterVolume <= 0.001) {
       const restored = preMuteVolumeRef.current > 0.05 ? preMuteVolumeRef.current : 0.72;
       handleMasterVolumeChange(restored);
+      trackerRef.current?.track('mindwave_mute_toggled', { muted: false });
     } else {
       preMuteVolumeRef.current = masterVolume;
       handleMasterVolumeChange(0);
+      trackerRef.current?.track('mindwave_mute_toggled', { muted: true });
     }
   }, [isMuted, masterVolume, handleMasterVolumeChange]);
 
@@ -446,18 +786,29 @@ export function MindWaveEmbedWindow({
     const val = Number(nextVol);
     setBeatsVolume(val);
     engineRef.current?.setBeatsVolume(val);
+    trackerRef.current?.trackDebounced('beats_volume', 'mindwave_slider_adjusted', {
+      control: 'beats_volume',
+      value: val,
+      beatsVolume: val,
+    });
   }, []);
 
   const handleAtmosVolumeChange = useCallback((nextVol) => {
     const val = Number(nextVol);
     setAtmosVolume(val);
     engineRef.current?.setAtmosVolume(val);
+    trackerRef.current?.trackDebounced('atmos_volume', 'mindwave_slider_adjusted', {
+      control: 'atmos_volume',
+      value: val,
+      atmosVolume: val,
+    });
   }, []);
 
   const handleCopySnippet = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(embedSnippet);
       setCopiedSnippet(true);
+      trackerRef.current?.track('mindwave_snippet_copied', { source: 'widget_popover' });
       window.setTimeout(() => setCopiedSnippet(false), 2000);
     } catch {
       setCopiedSnippet(false);
@@ -470,9 +821,14 @@ export function MindWaveEmbedWindow({
     commandRef.current = {
       togglePlay,
       applyPreset,
-      setVisual: (id) => setVisualId(getMindWaveVisualById(id).id),
+      setVisual: (id) => {
+        const nextId = getMindWaveVisualById(id).id;
+        setVisualId(nextId);
+        trackerRef.current?.track('mindwave_visual_selected', { visualId: nextId });
+      },
       setMasterVolume: handleMasterVolumeChange,
       setMode,
+      trackEvent: (eventName, extra = {}) => trackerRef.current?.track(eventName, extra),
     };
   }, [commandRef, togglePlay, applyPreset, handleMasterVolumeChange, setMode]);
 
@@ -503,6 +859,7 @@ export function MindWaveEmbedWindow({
     <div
       data-testid="mindwave-embed-window"
       data-window-mode={windowMode}
+      data-tint-exempt="mindwave-embed"
       aria-hidden={isHiddenInNativeMode || undefined}
       style={wrapperStyle}
       className={wrapperClass}
@@ -571,6 +928,7 @@ export function MindWaveEmbedWindow({
               href="/mindwave"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackerRef.current?.track('mindwave_studio_link_clicked')}
               title="Open full MindWave Studio"
               aria-label="Open full MindWave Studio"
               className="p-1.5 rounded-lg border bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:text-white transition-all"
@@ -648,7 +1006,10 @@ export function MindWaveEmbedWindow({
         {isFullscreen && hudHidden && (
           <button
             type="button"
-            onClick={() => setHudHidden(false)}
+            onClick={() => {
+              setHudHidden(false);
+              trackerRef.current?.track('mindwave_hud_toggled', { hudHidden: false });
+            }}
             aria-label="Show controls"
             title="Show controls"
             className="absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 border border-white/15 text-[11px] font-medium text-slate-200 hover:bg-slate-900/90 backdrop-blur-md cursor-pointer"
@@ -667,7 +1028,10 @@ export function MindWaveEmbedWindow({
                 <button
                   key={vis.id}
                   type="button"
-                  onClick={() => setVisualId(vis.id)}
+                  onClick={() => {
+                    setVisualId(vis.id);
+                    trackerRef.current?.track('mindwave_visual_selected', { visualId: vis.id });
+                  }}
                   style={
                     active
                       ? {
@@ -690,7 +1054,13 @@ export function MindWaveEmbedWindow({
             <div className="shrink-0 ml-auto flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setBeatSync((v) => !v)}
+                onClick={() =>
+                  setBeatSync((v) => {
+                    const next = !v;
+                    trackerRef.current?.track('mindwave_beat_sync_toggled', { beatSync: next });
+                    return next;
+                  })
+                }
                 title="Toggle beat-synchronized visuals"
                 className={`shrink-0 px-2 py-1 rounded-full border text-[10px] font-mono backdrop-blur-md transition-all cursor-pointer ${
                   beatSync
@@ -703,7 +1073,10 @@ export function MindWaveEmbedWindow({
               {isFullscreen && (
                 <button
                   type="button"
-                  onClick={() => setHudHidden(true)}
+                  onClick={() => {
+                    setHudHidden(true);
+                    trackerRef.current?.track('mindwave_hud_toggled', { hudHidden: true });
+                  }}
                   aria-label="Hide controls"
                   title="Pure immersion (hide controls)"
                   className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/70 border border-white/15 text-[10px] font-medium text-slate-200 hover:bg-slate-900/90 backdrop-blur-md cursor-pointer"
@@ -885,6 +1258,7 @@ export function MindWaveEmbedWindow({
                     onClick={() => {
                       setTimerMinutes(mins);
                       setElapsedSeconds(0);
+                      trackerRef.current?.track('mindwave_timer_set', { timerMinutes: mins });
                     }}
                     className={`px-1.5 py-0.5 rounded border text-[9px] font-mono cursor-pointer ${
                       timerMinutes === mins
@@ -971,6 +1345,9 @@ export default function SentaientMindWaveEmbed({
   accentColor = null,
   onModeChange = null,
   onStateChange = null,
+  analyticsContext = null,
+  onAnalyticsEvent = null,
+  onLocalFeature = null,
 }) {
   const [windowMode, setWindowMode] = useState(() => sanitizeWindowMode(defaultMode, 'minimized'));
   const [playerState, setPlayerState] = useState({
@@ -1021,6 +1398,9 @@ export default function SentaientMindWaveEmbed({
         bottomOffset={bottomOffset}
         onClick={() => handleModeChange('compact')}
         onTogglePlay={() => commandRef.current?.togglePlay?.()}
+        onPillCollapsedChange={(collapsed) =>
+          commandRef.current?.trackEvent?.('mindwave_launcher_toggled', { collapsed })
+        }
       />
       <MindWaveEmbedWindow
         windowMode={windowMode}
@@ -1031,6 +1411,9 @@ export default function SentaientMindWaveEmbed({
         bottomOffset={bottomOffset}
         onStateChange={handleStateChange}
         commandRef={commandRef}
+        analyticsContext={analyticsContext}
+        onAnalyticsEvent={onAnalyticsEvent}
+        onLocalFeature={onLocalFeature}
       />
     </>
   );

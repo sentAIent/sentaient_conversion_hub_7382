@@ -182,7 +182,7 @@ export function resolveMindWaveEmbedConfig(overrides = {}) {
     bottomOffset,
     allowedOrigins,
     audioMode,
-    beatSync: src.beatSync !== false,
+    beatSync: src.beatSync === true,
     siteName: typeof src.siteName === 'string' && src.siteName.trim() ? src.siteName.trim().slice(0, 60) : 'MindWave',
   };
 }

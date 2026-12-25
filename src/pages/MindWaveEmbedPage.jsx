@@ -13,6 +13,7 @@ import {
   sanitizeWindowMode,
 } from '../mindwave/embedPresets';
 import { isOriginAllowed } from '../utils/securityGuard';
+import { createMindWaveAnalyticsTracker } from '../mindwave/embedAnalytics';
 
 function extractReferrerOrigin() {
   if (typeof document === 'undefined' || !document.referrer) return '';
@@ -41,6 +42,11 @@ function parseMindWaveLocationConfig() {
   const refOrigin = extractReferrerOrigin();
   const parentOrigin = isOriginAllowed(explicitParent, []) ? explicitParent : refOrigin;
   const hasExplicitMode = params.has('mode');
+  const hostPath = String(params.get('hostPath') || '/').slice(0, 240);
+  const rawEmbedSource = String(params.get('embedSource') || '').trim().toLowerCase();
+  const embedSource = ['sentaient_site', 'standalone_studio', 'first_party_embed', 'external_embed'].includes(rawEmbedSource)
+    ? rawEmbedSource
+    : '';
 
   const config = resolveMindWaveEmbedConfig({
     preset: params.get('preset') || undefined,
@@ -50,7 +56,7 @@ function parseMindWaveLocationConfig() {
     accentColor: params.get('color') || undefined,
     audioMode: params.get('audioMode') || undefined,
     allowedOrigins: params.get('allowedOrigins') || undefined,
-    beatSync: params.has('beatSync') ? params.get('beatSync') !== '0' : true,
+    beatSync: params.has('beatSync') ? (params.get('beatSync') === '1' || params.get('beatSync') === 'true') : false,
     bottomOffset: params.get('bottomOffset') || undefined,
   });
 
@@ -59,6 +65,8 @@ function parseMindWaveLocationConfig() {
     channelToken,
     parentOrigin,
     hasExplicitMode,
+    hostPath,
+    embedSource,
   };
 }
 
@@ -85,6 +93,7 @@ export default function MindWaveEmbedPage() {
   const [copied, setCopied] = useState(false);
 
   const commandRef = useRef(null);
+  const studioTrackerRef = useRef(null);
 
   const targetOriginForPost = useMemo(() => {
     const candidate = initial.parentOrigin || refOrigin || '';
@@ -216,15 +225,44 @@ export default function MindWaveEmbedPage() {
     ]
   );
 
+  const analyticsContext = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://sentaient.com';
+    if (isFramed) {
+      return {
+        embedSource: initial.embedSource || 'external_embed',
+        hostOrigin: initial.parentOrigin || refOrigin || 'unknown',
+        hostPath: initial.hostPath || '/',
+        analyticsOrigin: origin,
+      };
+    }
+    return {
+      embedSource: 'standalone_studio',
+      hostOrigin: origin,
+      hostPath: '/embed/mindwave',
+      analyticsOrigin: origin,
+    };
+  }, [isFramed, initial.embedSource, initial.parentOrigin, initial.hostPath, refOrigin]);
+
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(snippetCode);
       setCopied(true);
+      if (!studioTrackerRef.current) {
+        studioTrackerRef.current = createMindWaveAnalyticsTracker(analyticsContext);
+      }
+      studioTrackerRef.current.track('mindwave_snippet_copied', {
+        source: 'embed_studio_page',
+        presetId: playerState.presetId || initial.config.presetId,
+        visualId: playerState.visualId || initial.config.visualId,
+      });
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
-  }, [snippetCode]);
+  }, [snippetCode, analyticsContext, playerState.presetId, playerState.visualId, initial.config.presetId, initial.config.visualId]);
 
   if (isOriginBlocked) {
     return (
@@ -259,6 +297,7 @@ export default function MindWaveEmbedPage() {
           onStateChange={setPlayerState}
           onEmitBridgeEvent={emitBridgeEvent}
           commandRef={commandRef}
+          analyticsContext={analyticsContext}
         />
       </div>
     );
@@ -442,6 +481,7 @@ export default function MindWaveEmbedPage() {
         bottomOffset={20}
         onStateChange={setPlayerState}
         commandRef={commandRef}
+        analyticsContext={analyticsContext}
       />
     </div>
   );

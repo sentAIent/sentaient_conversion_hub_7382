@@ -8,6 +8,7 @@ import AdminRoute from './components/AdminRoute';
 import AskMayaConcierge, { MayaLauncherButton } from './components/ecosystem/AskMayaConcierge';
 import MiniSandboxDrawer from './components/ecosystem/MiniSandboxDrawer';
 import GlobalPageTint from './components/ui/GlobalPageTint';
+import analytics from './services/ComprehensiveAnalytics';
 import {
   detectAppIdFromPathname,
   resolveFirstPartyAppConfig,
@@ -40,6 +41,7 @@ const PyramidOrderPortal = React.lazy(() => import('./pages/PyramidOrderPortal')
 const Interstellar = React.lazy(() => import('./pages/Interstellar'));
 const MayaEmbedPage = React.lazy(() => import('./pages/MayaEmbedPage'));
 const MindWaveEmbedPage = React.lazy(() => import('./pages/MindWaveEmbedPage'));
+const SentaientMindWaveEmbed = React.lazy(() => import('./components/ecosystem/MindWaveEmbedWidget'));
 const SharedClipPage = React.lazy(() => import('./pages/SharedClipPage'));
 const AutopilotAvatarStudioPage = React.lazy(() => import('./pages/AutopilotAvatarStudioPage'));
 const AutopilotPlannerPage = React.lazy(() => import('./pages/AutopilotPlannerPage'));
@@ -169,7 +171,12 @@ const GlobalMayaConciergeHost = () => {
 
   return (
     <>
-      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
+      <MayaLauncherButton
+        isOpen={mayaOpen}
+        onClick={() => setMayaOpen(true)}
+        appId={activeAppId}
+        launcherConfig={firstPartyAppConfig?.launcher || null}
+      />
       <AskMayaConcierge
         isOpen={mayaOpen}
         onClose={() => setMayaOpen(false)}
@@ -191,6 +198,116 @@ const GlobalMayaConciergeHost = () => {
   );
 };
 
+const GlobalMindWaveHost = () => {
+  const location = useLocation();
+  const path = location?.pathname || '/';
+  const [bottomOffset, setBottomOffset] = useState(84);
+
+  const excludedPrefixes = [
+    '/mindwave',
+    '/embed',
+    '/clip',
+    '/admin',
+    '/analytics',
+    '/account-deletion',
+    '/privacy',
+    '/tos',
+    '/autopilot/privacy',
+    '/autopilot/terms',
+    '/maya',
+  ];
+
+  const isExcluded = excludedPrefixes.some((prefix) => path.startsWith(prefix));
+
+  React.useEffect(() => {
+    if (isExcluded || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+
+    const computeOffset = () => {
+      try {
+        const candidates = document.querySelectorAll(
+          'button[aria-label*="Ask Maya"], button[aria-label*="Close Maya"], [data-testid="maya-launcher-minimized-lotus"]'
+        );
+        let nextOffset = 20;
+        const vh = window.innerHeight || 800;
+        const vw = window.innerWidth || 1280;
+        candidates.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          if (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.right > vw * 0.5 &&
+            rect.bottom > vh * 0.5 &&
+            rect.top < vh
+          ) {
+            const candidate = Math.max(84, Math.ceil(vh - rect.top) + 12);
+            if (candidate > nextOffset) nextOffset = candidate;
+          }
+        });
+        setBottomOffset((prev) => (prev === nextOffset ? prev : nextOffset));
+      } catch {
+        // Ignore measurement errors during transitions
+      }
+    };
+
+    computeOffset();
+    const rafId = window.requestAnimationFrame(computeOffset);
+    const lateTimer = window.setTimeout(computeOffset, 450);
+
+    let mo = null;
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      mo = new MutationObserver(() => computeOffset());
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
+    }
+
+    window.addEventListener('resize', computeOffset);
+    window.addEventListener('sentaient:exempt-sync', computeOffset);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(lateTimer);
+      if (mo) mo.disconnect();
+      window.removeEventListener('resize', computeOffset);
+      window.removeEventListener('sentaient:exempt-sync', computeOffset);
+    };
+  }, [isExcluded, path]);
+
+  const analyticsContext = React.useMemo(
+    () => ({
+      embedSource: 'sentaient_site',
+      hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+      hostPath: path,
+    }),
+    [path]
+  );
+
+  const handleLocalFeature = React.useCallback((app, feat, meta) => {
+    try {
+      analytics.trackFeature(app, feat, meta);
+    } catch {
+      // Non-blocking
+    }
+  }, []);
+
+  if (isExcluded) return null;
+
+  return (
+    <React.Suspense fallback={null}>
+      <SentaientMindWaveEmbed
+        defaultMode="minimized"
+        preset="deep-focus"
+        position="bottom-right"
+        bottomOffset={bottomOffset}
+        analyticsContext={analyticsContext}
+        onLocalFeature={handleLocalFeature}
+      />
+    </React.Suspense>
+  );
+};
+
 const ProjectRoutes = () => {
   return (
     <BrowserRouter>
@@ -198,6 +315,7 @@ const ProjectRoutes = () => {
           <ErrorBoundary>
             <ScrollToTop />
             <GlobalMayaConciergeHost />
+            <GlobalMindWaveHost />
             <GlobalPageTint />
             <React.Suspense fallback={<PageLoader />}>
             <RouterRoutes>

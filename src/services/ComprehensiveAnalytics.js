@@ -13,6 +13,10 @@
 
 import { getAuthHeaders } from '../utils/authToken.js';
 import { getOrCreateAbAssignment, aggregateAbExperiments } from './abExperiments.js';
+import {
+  aggregateMindWaveEmbedEvents,
+  loadLocalMindWaveEmbedEvents,
+} from '../mindwave/embedAnalytics.js';
 
 const STORAGE_KEYS = {
   SESSION_ID: 'sentaient_analytics_session_id',
@@ -903,16 +907,22 @@ class ComprehensiveAnalytics {
         remote.source === 'supabase' &&
         ((Array.isArray(remote.sessions) && remote.sessions.length > 0) ||
           (Array.isArray(remote.feedback) && remote.feedback.length > 0) ||
-          (Array.isArray(remote.errors) && remote.errors.length > 0));
+          (Array.isArray(remote.errors) && remote.errors.length > 0) ||
+          (remote.mindwaveEmbed?.totalEvents || 0) > 0);
       if (hasRemoteData) {
         const mergedFeedback = this._mergeFeedbackLists(remote.feedback || [], localData.feedback || []);
         const mergedCsat = mergedFeedback.length > 0
           ? (mergedFeedback.reduce((acc, f) => acc + (Number(f.rating) || 5), 0) / mergedFeedback.length).toFixed(1)
           : (remote.kpis?.csatScore || localData.kpis?.csatScore || '5.0');
+        const resolvedMindWaveEmbed =
+          remote.mindwaveEmbed?.totalEvents > 0
+            ? remote.mindwaveEmbed
+            : localData.mindwaveEmbed;
         return {
           ...localData,
           ...remote,
           feedback: mergedFeedback,
+          mindwaveEmbed: resolvedMindWaveEmbed,
           abExperiments: remote.abExperiments || localData.abExperiments,
           favoriteVotes: remote.favoriteVotes || localData.favoriteVotes,
           kpis: {
@@ -920,6 +930,9 @@ class ComprehensiveAnalytics {
             ...(remote.kpis || {}),
             totalFeedback: mergedFeedback.length,
             csatScore: mergedCsat,
+            mindwavePlays: resolvedMindWaveEmbed?.totalPlays || 0,
+            mindwaveListenSeconds: resolvedMindWaveEmbed?.totalListenSeconds || 0,
+            mindwaveActiveHosts: resolvedMindWaveEmbed?.uniqueHosts || 0,
           },
           settings: localData.settings,
           dataSource: 'supabase',
@@ -941,6 +954,7 @@ class ComprehensiveAnalytics {
       const feedback = this._getMergedLocalFeedback();
       const abEvents = JSON.parse(localStorage.getItem(STORAGE_KEYS.AB_EVENTS) || '[]');
       const abExperiments = aggregateAbExperiments(sessions, abEvents, feedback);
+      const mindwaveEmbed = aggregateMindWaveEmbedEvents(loadLocalMindWaveEmbedEvents());
       const localVoteMap = this.getFavoriteVotes();
       const favoriteVotes = {
         tintColor: localVoteMap.tintColor ? { [localVoteMap.tintColor.label || localVoteMap.tintColor.value]: 1 } : {},
@@ -1008,6 +1022,9 @@ class ComprehensiveAnalytics {
           avgIntentScore,
           highIntentSessions,
           corporateAccounts,
+          mindwavePlays: mindwaveEmbed.totalPlays,
+          mindwaveListenSeconds: mindwaveEmbed.totalListenSeconds,
+          mindwaveActiveHosts: mindwaveEmbed.uniqueHosts,
         },
         audience: {
           byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -1028,6 +1045,7 @@ class ComprehensiveAnalytics {
         pages,
         features,
         mayaByApp,
+        mindwaveEmbed,
         abExperiments,
         favoriteVotes,
         errors,
@@ -1042,6 +1060,7 @@ class ComprehensiveAnalytics {
         worlds: {},
         apps: {},
         features: {},
+        mindwaveEmbed: aggregateMindWaveEmbedEvents([]),
         abExperiments: aggregateAbExperiments([], [], []),
         favoriteVotes: { tintColor: {}, background: {}, app: {} },
         errors: [],
@@ -1054,7 +1073,7 @@ class ComprehensiveAnalytics {
   // --- Daily Digest Email Generator & Dispatcher ---
   generateDailyEmailHtml(recipient = DEFAULT_RECIPIENT) {
     const data = this.getAllAnalyticsData();
-    const { kpis, worlds, apps, features, errors, feedback } = data;
+    const { kpis, worlds, apps, features, errors, feedback, mindwaveEmbed = {} } = data;
 
     // Top worlds sorted by dwell time
     const topWorlds = Object.entries(worlds)
@@ -1169,6 +1188,26 @@ class ComprehensiveAnalytics {
         </tbody>
       </table>
     </div>
+
+    ${(mindwaveEmbed.totalEvents || 0) > 0 ? `
+    <div class="card">
+      <h2>MindWave Embed Usage</h2>
+      <table>
+        <thead>
+          <tr><th>Impressions</th><th>Opens</th><th>Plays</th><th>Listen Time</th><th>Host Domains</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${mindwaveEmbed.totalImpressions || 0}</td>
+            <td>${mindwaveEmbed.totalOpens || 0} (${mindwaveEmbed.totalFullscreenOpens || 0} fullscreen)</td>
+            <td>${mindwaveEmbed.totalPlays || 0}</td>
+            <td style="color: #38bdf8; font-weight: 700;">${formatTime(mindwaveEmbed.totalListenSeconds)}</td>
+            <td>${mindwaveEmbed.uniqueHosts || 0}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    ` : ''}
 
     <!-- User Feedback & Suggestions -->
     <div class="card">

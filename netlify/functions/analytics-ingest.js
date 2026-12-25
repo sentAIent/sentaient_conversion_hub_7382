@@ -325,6 +325,190 @@ function aggregateAbExperiments(sessions = [], eventRows = [], feedback = []) {
   };
 }
 
+function aggregateMindWaveEmbed(eventRows = []) {
+  const hostMap = new Map();
+  const sourceMap = new Map();
+  const presetMap = new Map();
+  const visualMap = new Map();
+  const soundscapeMap = new Map();
+  const audioModeMap = new Map();
+  const sessionSet = new Set();
+  const playSessions = new Set();
+  const byWindowMode = { minimized: 0, compact: 0, fullscreen: 0 };
+
+  let totalEvents = 0;
+  let totalImpressions = 0;
+  let totalOpens = 0;
+  let totalFullscreenOpens = 0;
+  let totalMinimizes = 0;
+  let totalPlays = 0;
+  let totalListenSeconds = 0;
+  let snippetCopies = 0;
+  let studioClickthroughs = 0;
+
+  const parseDomain = (val) => {
+    const raw = String(val || '').trim();
+    if (!raw || raw === 'unknown') return 'unknown';
+    try {
+      return new URL(raw).hostname.toLowerCase();
+    } catch {
+      return raw.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase() || 'unknown';
+    }
+  };
+
+  const mwEvents = [];
+  for (const row of Array.isArray(eventRows) ? eventRows : []) {
+    if (row?.event_type !== 'mindwave_embed_event') continue;
+    const ev = row.payload || {};
+    if (!ev.eventName) continue;
+    mwEvents.push(ev);
+    totalEvents += 1;
+
+    const name = String(ev.eventName);
+    const domain = parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown');
+    const source = String(ev.embedSource || 'unknown');
+    const listenSec = Math.max(0, Math.round(Number(ev.listenSeconds) || 0));
+    const sid = ev.sessionId || row.session_id;
+    if (sid) sessionSet.add(String(sid));
+
+    let hostEntry = hostMap.get(domain);
+    if (!hostEntry) {
+      hostEntry = {
+        domain,
+        embedSource: source,
+        impressions: 0,
+        opens: 0,
+        fullscreenOpens: 0,
+        plays: 0,
+        listenSeconds: 0,
+      };
+      hostMap.set(domain, hostEntry);
+    }
+
+    sourceMap.set(source, (sourceMap.get(source) || 0) + 1);
+    if (ev.windowMode && Object.prototype.hasOwnProperty.call(byWindowMode, ev.windowMode)) {
+      byWindowMode[ev.windowMode] += 1;
+    }
+
+    if (name === 'mindwave_embed_impression' || name === 'mindwave_embed_loaded') {
+      totalImpressions += 1;
+      hostEntry.impressions += 1;
+    } else if (name === 'mindwave_mode_changed') {
+      if (ev.toMode === 'compact') {
+        totalOpens += 1;
+        hostEntry.opens += 1;
+      } else if (ev.toMode === 'fullscreen') {
+        totalOpens += 1;
+        totalFullscreenOpens += 1;
+        hostEntry.opens += 1;
+        hostEntry.fullscreenOpens += 1;
+      } else if (ev.toMode === 'minimized') {
+        totalMinimizes += 1;
+      }
+    } else if (name === 'mindwave_play_started') {
+      totalPlays += 1;
+      hostEntry.plays += 1;
+      if (sid) playSessions.add(String(sid));
+    } else if (name === 'mindwave_snippet_copied') {
+      snippetCopies += 1;
+    } else if (name === 'mindwave_studio_link_clicked') {
+      studioClickthroughs += 1;
+    }
+
+    if (listenSec > 0) {
+      totalListenSeconds += listenSec;
+      hostEntry.listenSeconds += listenSec;
+      if (sid) playSessions.add(String(sid));
+    }
+
+    if (ev.presetId && (name === 'mindwave_preset_selected' || name === 'mindwave_play_started')) {
+      const id = String(ev.presetId);
+      const prev = presetMap.get(id) || { id, label: ev.presetLabel || id, count: 0 };
+      prev.count += 1;
+      presetMap.set(id, prev);
+    }
+    if (ev.visualId && (name === 'mindwave_visual_selected' || name === 'mindwave_play_started')) {
+      const id = String(ev.visualId);
+      const prev = visualMap.get(id) || { id, count: 0 };
+      prev.count += 1;
+      visualMap.set(id, prev);
+    }
+    if (name === 'mindwave_soundscape_toggled' && ev.soundscapeId && ev.enabled !== false) {
+      const id = String(ev.soundscapeId);
+      const prev = soundscapeMap.get(id) || { id, count: 0 };
+      prev.count += 1;
+      soundscapeMap.set(id, prev);
+    } else if (name === 'mindwave_play_started' && Array.isArray(ev.soundscapes)) {
+      for (const sc of ev.soundscapes) {
+        const id = String(sc);
+        const prev = soundscapeMap.get(id) || { id, count: 0 };
+        prev.count += 1;
+        soundscapeMap.set(id, prev);
+      }
+    }
+    if (ev.audioMode && (name === 'mindwave_audio_mode_changed' || name === 'mindwave_play_started')) {
+      const id = String(ev.audioMode);
+      const prev = audioModeMap.get(id) || { id, count: 0 };
+      prev.count += 1;
+      audioModeMap.set(id, prev);
+    }
+  }
+
+  const byHostDomain = Array.from(hostMap.values()).sort((a, b) => {
+    if (b.plays !== a.plays) return b.plays - a.plays;
+    if (b.impressions !== a.impressions) return b.impressions - a.impressions;
+    return b.listenSeconds - a.listenSeconds;
+  });
+
+  const recentEvents = mwEvents
+    .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
+    .slice(0, 40)
+    .map((ev) => ({
+      eventName: String(ev.eventName),
+      timestamp: ev.timestamp || null,
+      hostDomain: parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown'),
+      embedSource: String(ev.embedSource || 'unknown'),
+      windowMode: ev.windowMode || null,
+      toMode: ev.toMode || null,
+      presetId: ev.presetId || null,
+      visualId: ev.visualId || null,
+      audioMode: ev.audioMode || null,
+      listenSeconds: Math.max(0, Math.round(Number(ev.listenSeconds) || 0)),
+    }));
+
+  const avgSessionListenSeconds =
+    playSessions.size > 0
+      ? Math.round(totalListenSeconds / playSessions.size)
+      : totalPlays > 0
+      ? Math.round(totalListenSeconds / totalPlays)
+      : 0;
+
+  return {
+    totalEvents,
+    totalImpressions,
+    totalOpens,
+    totalFullscreenOpens,
+    totalMinimizes,
+    totalPlays,
+    totalListenSeconds,
+    avgSessionListenSeconds,
+    uniqueHosts: hostMap.size,
+    uniqueSessions: sessionSet.size,
+    snippetCopies,
+    studioClickthroughs,
+    byHostDomain,
+    byEmbedSource: Array.from(sourceMap.entries())
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count),
+    byPreset: Array.from(presetMap.values()).sort((a, b) => b.count - a.count),
+    byVisual: Array.from(visualMap.values()).sort((a, b) => b.count - a.count),
+    bySoundscape: Array.from(soundscapeMap.values()).sort((a, b) => b.count - a.count),
+    byAudioMode: Array.from(audioModeMap.values()).sort((a, b) => b.count - a.count),
+    byWindowMode,
+    recentEvents,
+  };
+}
+
 function aggregateRemoteData(sessionRows, eventRows) {
   const sessions = sessionRows.map((r) => ({
     sessionId: r.session_id,
@@ -395,6 +579,12 @@ function aggregateRemoteData(sessionRows, eventRows) {
       if (cat && val && Object.prototype.hasOwnProperty.call(favoriteVotes, cat)) {
         favoriteVotes[cat][val] = (favoriteVotes[cat][val] || 0) + 1;
       }
+    } else if (ev.event_type === 'mindwave_embed_event') {
+      const fApp = 'MindWave Embed';
+      const fName = p.eventName || 'mindwave_embed_event';
+      const key = `${fApp}::${fName}`;
+      if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
+      features[key].count += 1;
     } else if (ev.event_type === 'feature_usage' || ev.event_type === 'intent_event') {
       const fApp = ev.app_name || p.appId || 'Global';
       const fName = p.eventName || p.featureName || ev.event_type;
@@ -435,6 +625,8 @@ function aggregateRemoteData(sessionRows, eventRows) {
   const highIntentSessions = sessions.filter((s) => (s.behavioral?.intentScore || 0) >= 70).length;
   const corporateAccounts = sessions.filter((s) => s.firmographics?.accountType === 'Corporate').length;
 
+  const mindwaveEmbed = aggregateMindWaveEmbed(eventRows);
+
   return {
     source: 'supabase',
     kpis: {
@@ -448,6 +640,9 @@ function aggregateRemoteData(sessionRows, eventRows) {
       avgIntentScore,
       highIntentSessions,
       corporateAccounts,
+      mindwavePlays: mindwaveEmbed.totalPlays,
+      mindwaveListenSeconds: mindwaveEmbed.totalListenSeconds,
+      mindwaveActiveHosts: mindwaveEmbed.uniqueHosts,
     },
     audience: {
       byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -467,6 +662,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
     apps,
     features,
     mayaByApp,
+    mindwaveEmbed,
     abExperiments: aggregateAbExperiments(sessions, eventRows, feedback),
     favoriteVotes,
     errors,
@@ -598,9 +794,18 @@ exports.handler = async (event) => {
         'experiment_exposure',
         'experiment_override',
         'auto_tour_metric',
+        'mindwave_embed_event',
       ]);
 
       if (eventTypes.has(type)) {
+        const defaultAppName =
+          type === 'mindwave_embed_event'
+            ? 'MindWave Embed'
+            : payload.appName || payload.app || payload.metadata?.appId || null;
+        const defaultPath =
+          type === 'mindwave_embed_event'
+            ? payload.hostPath || payload.path || '/'
+            : payload.path || sessionSnapshot?.entryPath || null;
         tasks.push(
           supabaseRequest(cfg, 'analytics_events', {
             method: 'POST',
@@ -609,8 +814,8 @@ exports.handler = async (event) => {
               session_id: payload.sessionId || sessionSnapshot?.sessionId || null,
               visitor_id: payload.visitorId || sessionSnapshot?.visitorId || null,
               event_type: type,
-              app_name: payload.appName || payload.app || payload.metadata?.appId || null,
-              path: payload.path || sessionSnapshot?.entryPath || null,
+              app_name: defaultAppName,
+              path: defaultPath,
               payload,
             },
           })

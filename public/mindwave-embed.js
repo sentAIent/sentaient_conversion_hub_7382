@@ -79,6 +79,7 @@
   var attrColor = scriptEl && scriptEl.getAttribute('data-mindwave-color');
   var attrBottom = scriptEl && scriptEl.getAttribute('data-mindwave-bottom');
   var attrOrigins = scriptEl && scriptEl.getAttribute('data-mindwave-allowed-origins');
+  var attrBeatSync = scriptEl && scriptEl.getAttribute('data-mindwave-beat-sync');
 
   var channelToken = createChannelToken();
   var presetId = cleanText(attrPreset || parsedConfig.preset || parsedConfig.presetId, 40, 'deep-focus');
@@ -88,6 +89,7 @@
   var rawColor = String(attrColor || parsedConfig.accentColor || parsedConfig.color || '#22d3ee');
   var accentColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : '#22d3ee';
   var allowedOrigins = cleanText(attrOrigins || parsedConfig.allowedOrigins || '', 1024, '');
+  var beatSyncEnabled = attrBeatSync === '1' || attrBeatSync === 'true' || parsedConfig.beatSync === true;
   var explicitBottom = Number(attrBottom || parsedConfig.bottomOffset);
   var bottomOffset = Math.max(
     12,
@@ -100,6 +102,39 @@
   var iframeLoaded = false;
   var pendingCommands = [];
   var eventListeners = {};
+  var hostPath = (window.location && window.location.pathname) || '/';
+  var embedSource = /(^|\.)sentaient\.com$/i.test((window.location && window.location.hostname) || '')
+    ? 'first_party_embed'
+    : 'external_embed';
+
+  function sendImpressionBeacon() {
+    try {
+      if (typeof window.fetch !== 'function') return;
+      var payload = {
+        type: 'mindwave_embed_event',
+        payload: {
+          eventName: 'mindwave_embed_impression',
+          embedSource: embedSource,
+          hostOrigin: (window.location && window.location.origin) || '',
+          hostDomain: (window.location && window.location.hostname) || 'unknown',
+          hostPath: hostPath,
+          windowMode: currentMode,
+          presetId: presetId,
+          visualId: visualId || null,
+          timestamp: new Date().toISOString(),
+        },
+      };
+      window
+        .fetch(hostOrigin + '/.netlify/functions/analytics-ingest', {
+          method: 'POST',
+          mode: 'cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
 
   function emitBridge(eventName, payload) {
     var list = eventListeners[eventName] || [];
@@ -114,6 +149,8 @@
     var qs = [
       'channelToken=' + encodeURIComponent(channelToken),
       'parentOrigin=' + encodeURIComponent(window.location.origin || ''),
+      'hostPath=' + encodeURIComponent(hostPath),
+      'embedSource=' + encodeURIComponent(embedSource),
       'preset=' + encodeURIComponent(presetId),
       'position=' + encodeURIComponent(position),
       'color=' + encodeURIComponent(accentColor),
@@ -121,6 +158,7 @@
     ];
     if (visualId) qs.push('visual=' + encodeURIComponent(visualId));
     if (allowedOrigins) qs.push('allowedOrigins=' + encodeURIComponent(allowedOrigins));
+    if (beatSyncEnabled) qs.push('beatSync=1');
     return hostOrigin + '/embed/mindwave?' + qs.join('&');
   }
 
@@ -173,12 +211,37 @@
   iframe.style.display = 'block';
   panel.appendChild(iframe);
 
-  // Launcher row (logo button + optional quick pause button while playing)
+  // Launcher row (expanded pill or collapsed logo circle + optional quick pause button while playing)
+  var dockEdge = position === 'bottom-right' ? 'right' : 'left';
+  var COLLAPSED_STORAGE_KEY = 'sentaient_mindwave_launcher_collapsed_v1';
+  var isPillCollapsed = false;
+  try {
+    isPillCollapsed = window.localStorage && window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+  } catch (e) {}
+
   var launcherRow = document.createElement('div');
   launcherRow.id = 'sentaient-mindwave-launcher-row';
   launcherRow.style.display = 'flex';
   launcherRow.style.alignItems = 'center';
+  launcherRow.style.flexDirection = dockEdge === 'right' ? 'row-reverse' : 'row';
   launcherRow.style.gap = '6px';
+
+  // Expanded pill wrapper
+  var launcherPill = document.createElement('div');
+  launcherPill.id = 'sentaient-mindwave-launcher-pill';
+  launcherPill.setAttribute('data-dock-edge', dockEdge);
+  launcherPill.style.display = 'inline-flex';
+  launcherPill.style.alignItems = 'stretch';
+  launcherPill.style.flexDirection = dockEdge === 'left' ? 'row-reverse' : 'row';
+  launcherPill.style.borderRadius = '9999px';
+  launcherPill.style.overflow = 'hidden';
+  launcherPill.style.border = '1px solid ' + hexToRgba(accentColor, 0.72);
+  launcherPill.style.background = 'linear-gradient(135deg, rgba(7, 13, 27, 0.96), rgba(15, 32, 53, 0.94))';
+  launcherPill.style.backdropFilter = 'blur(16px)';
+  launcherPill.style.webkitBackdropFilter = 'blur(16px)';
+  launcherPill.style.color = '#ffffff';
+  launcherPill.style.boxShadow = '0 10px 30px ' + hexToRgba(accentColor, 0.3) + ', 0 4px 16px rgba(2, 6, 23, 0.5)';
+  launcherPill.style.transition = 'transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease';
 
   var launcher = document.createElement('button');
   launcher.id = 'sentaient-mindwave-launcher';
@@ -187,15 +250,11 @@
   launcher.style.display = 'inline-flex';
   launcher.style.alignItems = 'center';
   launcher.style.gap = '10px';
-  launcher.style.padding = '6px 14px 6px 6px';
-  launcher.style.borderRadius = '9999px';
-  launcher.style.border = '1px solid ' + hexToRgba(accentColor, 0.72);
-  launcher.style.background = 'linear-gradient(135deg, rgba(7, 13, 27, 0.96), rgba(15, 32, 53, 0.94))';
-  launcher.style.backdropFilter = 'blur(16px)';
-  launcher.style.webkitBackdropFilter = 'blur(16px)';
+  launcher.style.padding = '6px 12px 6px 6px';
+  launcher.style.border = '0';
+  launcher.style.background = 'transparent';
   launcher.style.color = '#ffffff';
   launcher.style.cursor = 'pointer';
-  launcher.style.boxShadow = '0 10px 30px ' + hexToRgba(accentColor, 0.3) + ', 0 4px 16px rgba(2, 6, 23, 0.5)';
 
   var avatarWrap = document.createElement('div');
   avatarWrap.style.position = 'relative';
@@ -277,6 +336,180 @@
   launcher.appendChild(avatarWrap);
   launcher.appendChild(labelWrap);
 
+  var svgNs = 'http://www.w3.org/2000/svg';
+  function createChevronSvg(pointLeft, w, h, strokeColor) {
+    var svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('viewBox', '0 0 12 18');
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', String(h));
+    svg.style.overflow = 'visible';
+    svg.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(svgNs, 'path');
+    p.setAttribute('d', pointLeft ? 'M 8.4 3.4 L 2.8 9 L 8.4 14.6' : 'M 3.6 3.4 L 9.2 9 L 3.6 14.6');
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', strokeColor);
+    p.setAttribute('stroke-width', '2.5');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('stroke-linejoin', 'round');
+    p.style.filter = 'drop-shadow(0 0 5px ' + accentColor + ') drop-shadow(0 0 11px ' + accentColor + ')';
+    svg.appendChild(p);
+    return svg;
+  }
+
+  // Collapse arrow cap attached to expanded pill
+  var collapseBtn = document.createElement('button');
+  collapseBtn.id = 'sentaient-mindwave-launcher-minimize-btn';
+  collapseBtn.type = 'button';
+  collapseBtn.setAttribute('aria-label', 'Minimize MindWave button to logo');
+  collapseBtn.title = 'Minimize to MindWave Logo';
+  collapseBtn.style.width = '28px';
+  collapseBtn.style.flexShrink = '0';
+  collapseBtn.style.display = 'flex';
+  collapseBtn.style.alignItems = 'center';
+  collapseBtn.style.justifyContent = 'center';
+  collapseBtn.style.border = '0';
+  if (dockEdge === 'left') collapseBtn.style.borderRight = '1px solid rgba(255,255,255,0.14)';
+  else collapseBtn.style.borderLeft = '1px solid rgba(255,255,255,0.14)';
+  collapseBtn.style.background = 'linear-gradient(180deg, ' + hexToRgba(accentColor, 0.16) + ', ' + hexToRgba(accentColor, 0.08) + ')';
+  collapseBtn.style.color = '#e0f2fe';
+  collapseBtn.style.cursor = 'pointer';
+  collapseBtn.style.padding = '0';
+  collapseBtn.appendChild(createChevronSvg(dockEdge === 'left', 10, 15, '#e0f2fe'));
+
+  launcherPill.appendChild(launcher);
+  launcherPill.appendChild(collapseBtn);
+
+  // Collapsed circular logo orb with open SVG ring and glowing inline expand arrow
+  var launcherCircle = document.createElement('div');
+  launcherCircle.id = 'sentaient-mindwave-launcher-circle';
+  launcherCircle.setAttribute('data-dock-edge', dockEdge);
+  launcherCircle.style.position = 'relative';
+  launcherCircle.style.width = '48px';
+  launcherCircle.style.height = '48px';
+  launcherCircle.style.borderRadius = '9999px';
+  launcherCircle.style.flexShrink = '0';
+  launcherCircle.style.background = 'radial-gradient(circle at 50% 42%, #0f2035, #070d1b)';
+  launcherCircle.style.boxShadow = '0 0 18px ' + hexToRgba(accentColor, 0.36) + ', 0 6px 20px rgba(2, 6, 23, 0.55)';
+  launcherCircle.style.display = 'none';
+
+  var ringSvg = document.createElementNS(svgNs, 'svg');
+  ringSvg.setAttribute('viewBox', '0 0 48 48');
+  ringSvg.style.position = 'absolute';
+  ringSvg.style.inset = '0';
+  ringSvg.style.width = '100%';
+  ringSvg.style.height = '100%';
+  ringSvg.style.pointerEvents = 'none';
+  ringSvg.style.overflow = 'visible';
+  ringSvg.setAttribute('aria-hidden', 'true');
+  var ringPath = document.createElementNS(svgNs, 'path');
+  ringPath.setAttribute(
+    'd',
+    dockEdge === 'right'
+      ? 'M 4.1 15.9 A 21.5 21.5 0 1 1 4.1 32.1'
+      : 'M 43.9 32.1 A 21.5 21.5 0 1 1 43.9 15.9'
+  );
+  ringPath.setAttribute('fill', 'none');
+  ringPath.setAttribute('stroke', accentColor);
+  ringPath.setAttribute('stroke-width', '1.75');
+  ringPath.setAttribute('stroke-opacity', '0.9');
+  ringPath.setAttribute('stroke-linecap', 'round');
+  ringPath.style.filter = 'drop-shadow(0 0 4px ' + hexToRgba(accentColor, 0.55) + ')';
+  ringSvg.appendChild(ringPath);
+  launcherCircle.appendChild(ringSvg);
+
+  var circleOpenBtn = document.createElement('button');
+  circleOpenBtn.type = 'button';
+  circleOpenBtn.setAttribute('aria-label', 'Open MindWave Binaural Window');
+  circleOpenBtn.title = 'Open MindWave Binaural Player';
+  circleOpenBtn.style.position = 'absolute';
+  circleOpenBtn.style.inset = '0';
+  circleOpenBtn.style.borderRadius = '9999px';
+  circleOpenBtn.style.border = '0';
+  circleOpenBtn.style.background = 'transparent';
+  circleOpenBtn.style.display = 'flex';
+  circleOpenBtn.style.alignItems = 'center';
+  circleOpenBtn.style.justifyContent = 'center';
+  circleOpenBtn.style.cursor = 'pointer';
+  circleOpenBtn.style.padding = '0';
+  var circleImg = document.createElement('img');
+  circleImg.src = hostOrigin + '/mindwave-logo-clean.png';
+  circleImg.alt = 'MindWave';
+  circleImg.style.width = '28px';
+  circleImg.style.height = '28px';
+  circleImg.style.objectFit = 'contain';
+  circleImg.style.transform = dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)';
+  circleImg.style.filter = 'drop-shadow(0 0 6px ' + hexToRgba(accentColor, 0.48) + ')';
+  circleOpenBtn.appendChild(circleImg);
+  launcherCircle.appendChild(circleOpenBtn);
+
+  var expandBtn = document.createElement('button');
+  expandBtn.id = 'sentaient-mindwave-launcher-expand-btn';
+  expandBtn.type = 'button';
+  expandBtn.setAttribute('aria-label', 'Expand MindWave button');
+  expandBtn.title = 'Expand MindWave button';
+  expandBtn.style.position = 'absolute';
+  expandBtn.style.top = '50%';
+  expandBtn.style.transform = 'translateY(-50%)';
+  if (dockEdge === 'right') expandBtn.style.left = '-1px';
+  else expandBtn.style.right = '-1px';
+  expandBtn.style.width = '18px';
+  expandBtn.style.height = '32px';
+  expandBtn.style.background = 'transparent';
+  expandBtn.style.border = '0';
+  expandBtn.style.padding = '0';
+  expandBtn.style.display = 'flex';
+  expandBtn.style.alignItems = 'center';
+  expandBtn.style.justifyContent = 'center';
+  expandBtn.style.cursor = 'pointer';
+  expandBtn.style.zIndex = '20';
+  expandBtn.appendChild(createChevronSvg(dockEdge === 'right', 12, 18, '#e0f2fe'));
+  launcherCircle.appendChild(expandBtn);
+
+  var circlePulseOuter = document.createElement('span');
+  circlePulseOuter.style.position = 'absolute';
+  circlePulseOuter.style.bottom = '2px';
+  if (dockEdge === 'right') circlePulseOuter.style.right = '2px';
+  else circlePulseOuter.style.left = '2px';
+  circlePulseOuter.style.width = '8px';
+  circlePulseOuter.style.height = '8px';
+  circlePulseOuter.style.display = 'flex';
+  circlePulseOuter.style.pointerEvents = 'none';
+
+  var circlePulsePing = document.createElement('span');
+  circlePulsePing.style.position = 'absolute';
+  circlePulsePing.style.inset = '0';
+  circlePulsePing.style.borderRadius = '9999px';
+  circlePulsePing.style.background = accentColor;
+  circlePulsePing.style.opacity = '0';
+  circlePulsePing.style.animation = 'none';
+
+  var circlePulseDot = document.createElement('span');
+  circlePulseDot.style.position = 'relative';
+  circlePulseDot.style.display = 'inline-flex';
+  circlePulseDot.style.width = '8px';
+  circlePulseDot.style.height = '8px';
+  circlePulseDot.style.borderRadius = '9999px';
+  circlePulseDot.style.background = '#64748b';
+  circlePulseDot.style.border = '1px solid #070d1b';
+
+  circlePulseOuter.appendChild(circlePulsePing);
+  circlePulseOuter.appendChild(circlePulseDot);
+  launcherCircle.appendChild(circlePulseOuter);
+
+  function syncCollapsedVisual() {
+    launcherPill.style.display = isPillCollapsed ? 'none' : 'inline-flex';
+    launcherCircle.style.display = isPillCollapsed ? 'block' : 'none';
+  }
+  syncCollapsedVisual();
+
+  function setPillCollapsed(nextVal) {
+    isPillCollapsed = Boolean(nextVal);
+    try {
+      if (window.localStorage) window.localStorage.setItem(COLLAPSED_STORAGE_KEY, isPillCollapsed ? '1' : '0');
+    } catch (e) {}
+    syncCollapsedVisual();
+  }
+
   var pauseBtn = document.createElement('button');
   pauseBtn.type = 'button';
   pauseBtn.setAttribute('aria-label', 'Pause MindWave audio');
@@ -294,7 +527,8 @@
   pauseBtn.style.boxShadow = '0 8px 20px rgba(2, 6, 23, 0.45)';
   pauseBtn.textContent = '\u23F8';
 
-  launcherRow.appendChild(launcher);
+  launcherRow.appendChild(launcherPill);
+  launcherRow.appendChild(launcherCircle);
   launcherRow.appendChild(pauseBtn);
 
   function ensureIframeLoaded() {
@@ -340,17 +574,28 @@
       pulsePing.style.opacity = '0.75';
       pulsePing.style.background = accentColor;
       pulsePing.style.animation = 'sentaientMwPing 1.3s cubic-bezier(0, 0, 0.2, 1) infinite';
+      circlePulseDot.style.background = accentColor;
+      circlePulseDot.style.boxShadow = '0 0 6px ' + accentColor;
+      circlePulsePing.style.opacity = '0.75';
+      circlePulsePing.style.background = accentColor;
+      circlePulsePing.style.animation = 'sentaientMwPing 1.3s cubic-bezier(0, 0, 0.2, 1) infinite';
       subtitleRow.textContent = activeBeatHz + ' Hz \u2022 Playing';
       pauseBtn.style.display = 'inline-flex';
-      launcher.style.border = '1px solid ' + hexToRgba(accentColor, 0.88);
+      launcherPill.style.border = '1px solid ' + hexToRgba(accentColor, 0.88);
+      launcherCircle.style.boxShadow = '0 0 22px ' + hexToRgba(accentColor, 0.48) + ', 0 6px 20px rgba(2, 6, 23, 0.55)';
     } else {
       pulseDot.style.background = '#64748b';
       pulseDot.style.boxShadow = 'none';
       pulsePing.style.opacity = '0';
       pulsePing.style.animation = 'none';
+      circlePulseDot.style.background = '#64748b';
+      circlePulseDot.style.boxShadow = 'none';
+      circlePulsePing.style.opacity = '0';
+      circlePulsePing.style.animation = 'none';
       subtitleRow.textContent = 'Binaural \u2022 Soundscapes';
       pauseBtn.style.display = 'none';
-      launcher.style.border = '1px solid ' + hexToRgba(accentColor, 0.72);
+      launcherPill.style.border = '1px solid ' + hexToRgba(accentColor, 0.72);
+      launcherCircle.style.boxShadow = '0 0 18px ' + hexToRgba(accentColor, 0.36) + ', 0 6px 20px rgba(2, 6, 23, 0.55)';
     }
   }
 
@@ -441,6 +686,22 @@
     applyHostLayout('compact', true);
   });
 
+  circleOpenBtn.addEventListener('click', function () {
+    applyHostLayout('compact', true);
+  });
+
+  collapseBtn.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    setPillCollapsed(true);
+  });
+
+  expandBtn.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    setPillCollapsed(false);
+  });
+
   pauseBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();
     postToIframe({ type: 'mindwave:toggle-play' });
@@ -465,6 +726,8 @@
       }
       updatePlaybackBadge();
       emitBridge('state', ev.data);
+    } else if (t === 'mindwave:analytics') {
+      emitBridge('analytics', ev.data.event || ev.data);
     }
   });
 
@@ -474,6 +737,7 @@
     container.appendChild(launcherRow);
     document.body.appendChild(container);
     applyHostLayout(currentMode, false);
+    sendImpressionBeacon();
     window.addEventListener('resize', checkMayaCollisionOffset);
   }
 

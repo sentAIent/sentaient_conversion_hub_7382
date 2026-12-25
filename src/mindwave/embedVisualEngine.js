@@ -260,7 +260,7 @@ export function renderMindWaveVisualFrame(ctx, width, height, opts = {}) {
   if (!ctx || width <= 0 || height <= 0) return;
   const visualId = String(opts.visualId || 'ocean').toLowerCase();
   const time = Number(opts.time) || 0;
-  const beatSync = opts.beatSync !== false;
+  const beatSync = opts.beatSync === true;
   const pulse = beatSync ? Math.max(0, Math.min(1, Number(opts.level) || 0)) : 0.18;
   const rgb = hexToRgb(opts.accentColor || '#2dd4bf');
   const visualState = opts.visualState || createMindWaveVisualState();
