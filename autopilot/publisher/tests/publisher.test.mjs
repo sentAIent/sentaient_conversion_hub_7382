@@ -3545,3 +3545,31 @@ test('creative director selects UCB1 hookStyle and encodes granular utm_content 
   assert.equal(pkg.attributionAngle, 'product_demo_reel_comparison_vs_card_costly_mistake');
   assert.ok(pkg.captions.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
 });
+
+test('renderEditorialStory defaults to native full-height Story engine unless reuseReelFrame=true, and loadRemoteJsonState is exported', async () => {
+  const { renderEditorialStory } = await import('../src/editorial-studio.mjs');
+  const { loadRemoteJsonState } = await import('../src/library-publisher.mjs');
+  assert.equal(typeof loadRemoteJsonState, 'function');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_story_reuse_'));
+  const fakeReelPng = path.join(tmpDir, 'reel_frame.png');
+  const { default: sharp } = await import('sharp');
+  await sharp({ create: { width: 1080, height: 1920, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } } })
+    .png()
+    .toFile(fakeReelPng);
+
+  try {
+    const reused = await renderEditorialStory({
+      brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot' },
+      creative: { coverHeadline: 'Test Story' },
+      outDir: tmpDir,
+      source9x16PngPath: fakeReelPng,
+      reuseReelFrame: true,
+    });
+    assert.equal(reused.reusedFrame, true);
+    assert.equal(reused.storyLayout, 'reel_frame');
+    assert.equal(fs.existsSync(reused.storyPath), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

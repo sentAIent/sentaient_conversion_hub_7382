@@ -1995,13 +1995,11 @@ export async function renderEditorialMotionReel({
   let totalDur = 14.0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
-      const voOut = path.join(outDir, 'reel_voiceover.wav');
       const vo = await synthesizeSpeechSegment({
         text: creative.voiceoverScript,
         voiceName: String(voiceName || 'Aoede'),
-        outWavPath: voOut,
-        langCode: 'en',
-        allowFallback: false,
+        outBasePath: path.join(outDir, 'reel_voiceover'),
+        lang: 'en',
       });
       if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
         audioPath = vo.audioPath;
@@ -2025,30 +2023,28 @@ export async function renderEditorialMotionReel({
   const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
 
   const encodeWithDemo = async () => {
+    const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
-      `[0:v]scale=1166:2074,zoompan=z='min(zoom+0.0009,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v0]`,
-      `[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=${fps},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
-      `[2:v]scale=1166:2074,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v2]`,
-      `[3:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.04,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v3]`,
+      `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
       `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
     ].join(';');
 
-    const args = [
+    const baseInputs = [
       '-y',
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
       '-stream_loop', '-1', '-t', String(clipDur), '-i', demoVideoPath,
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
     ];
-    if (audioPath) {
-      args.push('-i', audioPath);
-    } else {
-      args.push('-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
-    }
-    args.push(
-      '-filter_complex', filterParts,
+    const commonOut = [
       '-map', '[vout]',
       '-map', '4:a:0',
       '-c:v', 'libx264',
@@ -2059,36 +2055,46 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
-      videoPath
-    );
-    await execFileAsync(ffmpegStatic, args, { timeout: 120000 });
+      videoPath,
+    ];
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[EditorialReel] Demo xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+        `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+        `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
   };
 
   const encodeStaticKenBurns = async () => {
+    const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
     const filterParts = [
-      `[0:v]scale=1166:2074,zoompan=z='min(zoom+0.0009,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v0]`,
-      `[1:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.05,max(1.001,zoom-0.0007))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v1]`,
-      `[2:v]scale=1166:2074,zoompan=z='min(zoom+0.0007,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v2]`,
-      `[3:v]scale=1166:2074,zoompan=z='if(lte(zoom,1.0),1.04,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${framesPerClip}:s=1080x1920:fps=${fps},setpts=PTS-STARTPTS[v3]`,
+      `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
       `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
       `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
       `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
     ].join(';');
 
-    const ffmpegArgs = [
+    const baseInputs = [
       '-y',
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[1],
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
       '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
     ];
-    if (audioPath) {
-      ffmpegArgs.push('-i', audioPath);
-    } else {
-      ffmpegArgs.push('-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
-    }
-    ffmpegArgs.push(
-      '-filter_complex', filterParts,
+    const commonOut = [
       '-map', '[vout]',
       '-map', '4:a:0',
       '-c:v', 'libx264',
@@ -2099,9 +2105,21 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
-      videoPath
-    );
-    await execFileAsync(ffmpegStatic, ffmpegArgs, { timeout: 120000 });
+      videoPath,
+    ];
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[EditorialReel] Static xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+        `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+        `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
   };
 
   let usedAppDemoVideo = false;
@@ -2229,13 +2247,11 @@ export async function renderProductDemoReel({
   let audioPath = null;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
-      const voOut = path.join(outDir, 'demo_reel_voiceover.wav');
       const vo = await synthesizeSpeechSegment({
         text: creative.voiceoverScript,
         voiceName: String(voiceName || 'Aoede'),
-        outWavPath: voOut,
-        langCode: 'en',
-        allowFallback: false,
+        outBasePath: path.join(outDir, 'demo_reel_voiceover'),
+        lang: 'en',
       });
       if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
         audioPath = vo.audioPath;
@@ -2257,15 +2273,16 @@ export async function renderProductDemoReel({
   const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
 
   const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
+  const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
   const filterParts = [
-    `[0:v]scale=1140:2026,zoompan=z='min(zoom+0.0008,1.05)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${hookFrames}:s=1080x1920:fps=${fps},setsar=1,setpts=PTS-STARTPTS[v0]`,
-    `[1:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
-    `[2:v]scale=1140:2026,zoompan=z='if(lte(zoom,1.0),1.03,max(1.001,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${endFrames}:s=1080x1920:fps=${fps},setsar=1,setpts=PTS-STARTPTS[v2]`,
+    `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+    `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+    `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
     `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
     `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
   ].join(';');
 
-  const args = [
+  const baseInputs = [
     '-y',
     '-loop', '1', '-t', String(hookDur), '-i', hookPngPath,
     '-stream_loop', '-1', '-t', String(demoDur), '-i', demoVideoPath,
@@ -2273,7 +2290,8 @@ export async function renderProductDemoReel({
     ...(audioPath
       ? ['-i', audioPath]
       : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
-    '-filter_complex', filterParts,
+  ];
+  const commonOut = [
     '-map', '[vout]',
     '-map', '3:a:0',
     '-c:v', 'libx264',
@@ -2287,7 +2305,18 @@ export async function renderProductDemoReel({
     videoPath,
   ];
   try {
-    await execFileAsync(ffmpegStatic, args, { timeout: 120000 });
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[ProductDemoReel] xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+        `[v0][v1][v2]concat=n=3:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
   } catch (err) {
     console.warn(`[ProductDemoReel] Demo splice failed for ${brandMeta?.id}, falling back to editorial motion reel:`, err?.message || err);
     return renderEditorialMotionReel({
@@ -2500,11 +2529,12 @@ export async function renderEditorialStory({
   recentBackgroundPaths = null,
   outDir,
   source9x16PngPath = null,
+  reuseReelFrame = false,
 }) {
   fs.mkdirSync(outDir, { recursive: true });
   const storyPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.jpg`);
 
-  if (source9x16PngPath && fs.existsSync(source9x16PngPath)) {
+  if (reuseReelFrame && source9x16PngPath && fs.existsSync(source9x16PngPath)) {
     await sharp(source9x16PngPath)
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })

@@ -489,6 +489,23 @@ export async function saveRemoteJsonState(objectPath, data, env = process.env) {
   }
 }
 
+export async function loadRemoteJsonState(objectPath, env = process.env) {
+  const cfg = getRemoteStateClientConfig(env);
+  if (!cfg) return null;
+  try {
+    const supabase = createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    const { data, error } = await supabase.storage
+      .from(REMOTE_STATE_BUCKET)
+      .download(objectPath);
+    if (!error && data) {
+      return JSON.parse(await data.text());
+    }
+  } catch {
+    // Graceful fallback to local disk
+  }
+  return null;
+}
+
 export async function loadPublishLedgerSynced(ledgerPath = DEFAULT_LEDGER_PATH, env = process.env) {
   const local = loadPublishLedger(ledgerPath);
   const cfg = getRemoteStateClientConfig(env);
@@ -1316,14 +1333,24 @@ async function main() {
       platformRules: scheduleCfg.platformRules,
     });
     const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
-    const evalCalPath = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
     let optimizationPolicy = null;
-    if (fs.existsSync(evalCalPath)) {
-      try {
-        const evalCalData = JSON.parse(fs.readFileSync(evalCalPath, 'utf-8'));
-        optimizationPolicy = evalCalData?.autonomousOptimizationPolicy || null;
-      } catch {
-        optimizationPolicy = null;
+    try {
+      const remoteEval = await loadRemoteJsonState('autopilot-eval-report.json');
+      if (remoteEval?.autonomousOptimizationPolicy) {
+        optimizationPolicy = remoteEval.autonomousOptimizationPolicy;
+      }
+    } catch {
+      optimizationPolicy = null;
+    }
+    if (!optimizationPolicy) {
+      const evalCalPath = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
+      if (fs.existsSync(evalCalPath)) {
+        try {
+          const evalCalData = JSON.parse(fs.readFileSync(evalCalPath, 'utf-8'));
+          optimizationPolicy = evalCalData?.autonomousOptimizationPolicy || null;
+        } catch {
+          optimizationPolicy = null;
+        }
       }
     }
 
@@ -1598,7 +1625,6 @@ async function main() {
           dynamicHeroPaths,
           recentBackgroundPaths,
           outDir,
-          source9x16PngPath: storyBeatPngPath,
         });
         storyPath = storyRes.storyPath;
         storyLayout = storyRes.storyLayout || null;
@@ -1914,7 +1940,7 @@ async function main() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   main().catch((err) => {
-    console.error('[LibraryPublisher] Fatal error:', err?.message || err);
+    console.error('[LibraryPublisher] Fatal error:', err?.stack || err?.message || err);
     process.exit(1);
   });
 }
