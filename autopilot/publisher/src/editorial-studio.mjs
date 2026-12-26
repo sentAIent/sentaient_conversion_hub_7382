@@ -643,9 +643,18 @@ function getHeroUrl(brandMeta, brandProfile, slideIndex = 0, opts = {}) {
   return resolveHeroSelection(brandMeta, brandProfile, slideIndex, opts).publicUrl;
 }
 
+const LEGACY_TEXT_LOGO_REMAP = {
+  'contango_quant_logo.png': 'assets/images/contango_quant_logo_new.png',
+  'contango_logo.png': 'assets/images/contango_quant_logo_new.png',
+};
+
 function getLogoUrl(brandMeta, brandProfile) {
   const rel = brandProfile?.assets?.logoAsset || brandMeta?.logoAsset || 'public/sentaient_logo_final.png';
-  const cleanRel = String(rel).replace(/^public\//, '').replace(/^\/+/, '');
+  let cleanRel = String(rel).replace(/^public\//, '').replace(/^\/+/, '');
+  const baseName = path.basename(cleanRel).toLowerCase();
+  if (LEGACY_TEXT_LOGO_REMAP[baseName]) {
+    cleanRel = LEGACY_TEXT_LOGO_REMAP[baseName];
+  }
   return `/public/${cleanRel}`;
 }
 

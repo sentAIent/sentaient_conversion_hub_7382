@@ -296,7 +296,7 @@ const LIBRARY_BRAND_PROFILES = {
       'public/autopilot-bg/contangoquant/twilight_maritime_horizon.jpg',
       'public/autopilot-bg/contangoquant/amber_prism_refraction.jpg',
     ],
-    logoAsset: 'public/contango_quant_logo.png',
+    logoAsset: 'public/assets/images/contango_quant_logo_new.png',
     accentHex: '#FBBF24',
     bgHex: '#09080E',
     category: 'Quantitative Commodity & Term Analytics',

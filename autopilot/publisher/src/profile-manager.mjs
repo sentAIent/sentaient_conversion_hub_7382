@@ -133,7 +133,10 @@ export function buildBrandProfileKit(brandProfile = {}, brandAccountsEntry = {})
     ? String(brandProfile.approvedFacts[0]).trim()
     : `${name} — ${category} by SentAIent.`;
   const voiceHint = String(brandProfile.voiceGuidelines || '').trim();
-  const rawLogo = brandProfile.assets?.logoAsset || 'public/sentaient_logo_final.png';
+  const initialLogo = brandProfile.assets?.logoAsset || 'public/sentaient_logo_final.png';
+  const rawLogo = /(?:^|\/)(?:contango_quant_logo|contango_logo)\.png$/i.test(String(initialLogo))
+    ? 'public/assets/images/contango_quant_logo_new.png'
+    : initialLogo;
   const logoPath = String(rawLogo).startsWith('/') ? rawLogo : `/${String(rawLogo).replace(/^public\//, '')}`;
   const handles = Array.isArray(brandAccountsEntry?.handles) ? brandAccountsEntry.handles : [];
 

@@ -3639,3 +3639,28 @@ test('schedule-config focuses content exclusively on the 8 core priority brands'
   assert.ok(focusBrands.includes(nextFresh), `pickNextFreshBrand picked non-focus brand: ${nextFresh}`);
   assert.equal(pausedBrands.includes(nextFresh), false);
 });
+
+test('Contango Quant resolves to clean zero-text CQ mark and remaps legacy text-baked logos', async () => {
+  const { resolveLibraryBrandMeta } = await import('../src/library-publisher.mjs');
+  const { buildEditorialCoverHtml } = await import('../src/editorial-studio.mjs');
+  const { buildBrandProfileKit } = await import('../src/profile-manager.mjs');
+
+  const meta = resolveLibraryBrandMeta('Contango Quant');
+  assert.equal(meta.logoAsset, 'public/assets/images/contango_quant_logo_new.png');
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, meta.logoAsset)), true);
+
+  const html = buildEditorialCoverHtml({
+    archetypeId: 'swiss_color_flood',
+    creative: { coverHeadline: 'Read the Curve First', subheadline: 'Live futures curve intelligence.' },
+    brandMeta: { ...meta, logoAsset: 'public/contango_quant_logo.png' },
+  });
+  assert.ok(html.includes('/public/assets/images/contango_quant_logo_new.png'), 'Legacy logo must remap to clean CQ mark');
+  assert.equal(html.includes('/public/contango_quant_logo.png'), false, 'Text-baked legacy Contango logo must never render');
+
+  const kit = buildBrandProfileKit({
+    id: 'contangoquant',
+    name: 'Contango Quant',
+    assets: { logoAsset: 'public/contango_quant_logo.png' },
+  });
+  assert.equal(kit.logoAsset, 'public/assets/images/contango_quant_logo_new.png');
+});
