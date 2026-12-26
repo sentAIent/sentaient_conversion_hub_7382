@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-25T01:20:03.961Z",
-  "totalHistoricalRuns": 47,
+  "generatedAt": "2026-12-24T20:35:32.479Z",
+  "totalHistoricalRuns": 45,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 24,
-    "livePublished": 7,
-    "partialPublished": 1,
-    "dryRuns": 13,
-    "avgScore": 94.6,
+    "totalRuns": 26,
+    "livePublished": 8,
+    "partialPublished": 2,
+    "dryRuns": 11,
+    "avgScore": 95,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -16,6 +16,13 @@
         "count": 5,
         "liveCount": 3,
         "avgScore": 91
+      },
+      {
+        "id": "sentaient",
+        "label": "SentAIent",
+        "count": 8,
+        "liveCount": 2,
+        "avgScore": 100
       },
       {
         "id": "sphinx",
@@ -46,25 +53,18 @@
         "avgScore": 95
       },
       {
-        "id": "sentaient",
-        "label": "SentAIent",
-        "count": 4,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "pyramid",
-        "label": "pyramid",
-        "count": 3,
-        "liveCount": 0,
-        "avgScore": 95
-      },
-      {
         "id": "mindwave",
         "label": "MindWave",
         "count": 3,
         "liveCount": 0,
         "avgScore": 95
+      },
+      {
+        "id": "pyramid",
+        "label": "pyramid",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
@@ -83,25 +83,18 @@
         "avgScore": 95
       },
       {
+        "id": "vertical_avatar_reel",
+        "label": "Maya Avatar 9:16 Reel",
+        "count": 8,
+        "liveCount": 2,
+        "avgScore": 100
+      },
+      {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
         "count": 3,
         "liveCount": 1,
         "avgScore": 91.7
-      },
-      {
-        "id": "vertical_avatar_reel",
-        "label": "Maya Avatar 9:16 Reel",
-        "count": 4,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
       }
     ],
     "platformBreakdown": [
@@ -109,42 +102,42 @@
         "id": "facebook",
         "label": "facebook",
         "count": 22,
-        "liveCount": 8,
+        "liveCount": 10,
         "avgScore": 94.5
-      },
-      {
-        "id": "linkedin",
-        "label": "linkedin",
-        "count": 21,
-        "liveCount": 7,
-        "avgScore": 95
       },
       {
         "id": "instagram",
         "label": "instagram",
         "count": 21,
-        "liveCount": 7,
+        "liveCount": 9,
         "avgScore": 94.5
+      },
+      {
+        "id": "linkedin",
+        "label": "linkedin",
+        "count": 20,
+        "liveCount": 8,
+        "avgScore": 94.8
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 10,
+        "count": 8,
         "liveCount": 5,
-        "avgScore": 92
-      },
-      {
-        "id": "tiktok",
-        "label": "tiktok",
-        "count": 4,
-        "liveCount": 0,
-        "avgScore": 100
+        "avgScore": 90
       },
       {
         "id": "youtube",
         "label": "youtube",
-        "count": 4,
-        "liveCount": 0,
+        "count": 6,
+        "liveCount": 2,
+        "avgScore": 100
+      },
+      {
+        "id": "tiktok",
+        "label": "tiktok",
+        "count": 5,
+        "liveCount": 1,
         "avgScore": 100
       },
       {
@@ -170,14 +163,6 @@
       }
     ],
     "underCoveredBrands": [
-      {
-        "id": "sentaient",
-        "name": "SentAIent",
-        "category": "AI Web App Ecosystem",
-        "weight": 2,
-        "recentRuns": 4,
-        "liveRuns": 0
-      },
       {
         "id": "icebreaker",
         "name": "Icebreaker",
@@ -225,15 +210,15 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "24 total runs (7 live, 1 partial, 13 dry-run) averaging 94.6/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: SentAIent, Icebreaker, MindWave."
+    "focusSummary": "26 total runs (8 live, 2 partial, 11 dry-run) averaging 95/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 47,
+    "totalRuns": 45,
     "livePublished": 8,
     "partialPublished": 2,
-    "dryRuns": 32,
-    "avgScore": 97,
+    "dryRuns": 30,
+    "avgScore": 96.9,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -301,9 +286,9 @@
       {
         "id": "pyramid",
         "label": "pyramid",
-        "count": 3,
+        "count": 1,
         "liveCount": 0,
-        "avgScore": 95
+        "avgScore": 85
       }
     ],
     "formatBreakdown": [
@@ -350,13 +335,6 @@
         "avgScore": 100
       },
       {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
         "id": "morning_podcast_briefing",
         "label": "Executive Podcast Briefing",
         "count": 2,
@@ -375,30 +353,30 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 42,
+        "count": 40,
         "liveCount": 10,
-        "avgScore": 97.1
+        "avgScore": 97
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 41,
+        "count": 39,
         "liveCount": 9,
-        "avgScore": 97.2
+        "avgScore": 97.1
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 40,
+        "count": 38,
         "liveCount": 8,
-        "avgScore": 97.4
+        "avgScore": 97.2
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 10,
+        "count": 8,
         "liveCount": 5,
-        "avgScore": 92
+        "avgScore": 90
       },
       {
         "id": "youtube",
@@ -484,126 +462,10 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "47 total runs (8 live, 2 partial, 32 dry-run) averaging 97/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "45 total runs (8 live, 2 partial, 30 dry-run) averaging 96.9/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
-      "2026-12-25": {
-        "key": "2026-12-25",
-        "label": "2026-12-25",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 100,
-        "brands": [
-          {
-            "id": "pyramid",
-            "name": "pyramid",
-            "count": 1
-          }
-        ],
-        "formats": [
-          {
-            "id": "editorial_motion_reel",
-            "name": "editorial_motion_reel",
-            "count": 1
-          }
-        ],
-        "platforms": [
-          "instagram",
-          "facebook",
-          "linkedin",
-          "telegram"
-        ],
-        "topFocusSummary": "1 run (0 live) led by pyramid (editorial_motion_reel).",
-        "runs": [
-          {
-            "id": "ap_pyramid_1798161603955",
-            "timestamp": "2026-12-25T01:20:03.955Z",
-            "dayKey": "2026-12-25",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          }
-        ]
-      },
-      "2026-12-24": {
-        "key": "2026-12-24",
-        "label": "2026-12-24",
-        "count": 1,
-        "liveCount": 0,
-        "avgScore": 100,
-        "brands": [
-          {
-            "id": "pyramid",
-            "name": "pyramid",
-            "count": 1
-          }
-        ],
-        "formats": [
-          {
-            "id": "editorial_motion_reel",
-            "name": "editorial_motion_reel",
-            "count": 1
-          }
-        ],
-        "platforms": [
-          "instagram",
-          "facebook",
-          "linkedin",
-          "telegram"
-        ],
-        "topFocusSummary": "1 run (0 live) led by pyramid (editorial_motion_reel).",
-        "runs": [
-          {
-            "id": "ap_pyramid_1798156601315",
-            "timestamp": "2026-12-24T23:56:41.315Z",
-            "dayKey": "2026-12-24",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          }
-        ]
-      },
       "2026-12-23": {
         "key": "2026-12-23",
         "label": "2026-12-23",
@@ -2326,14 +2188,14 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 11,
+        "count": 9,
         "liveCount": 6,
-        "avgScore": 92.3,
+        "avgScore": 90.6,
         "brands": [
           {
             "id": "pyramid",
             "name": "pyramid",
-            "count": 3
+            "count": 1
           },
           {
             "id": "elevate",
@@ -2352,11 +2214,6 @@
           }
         ],
         "formats": [
-          {
-            "id": "editorial_motion_reel",
-            "name": "editorial_motion_reel",
-            "count": 2
-          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -2379,64 +2236,8 @@
           "linkedin",
           "telegram"
         ],
-        "topFocusSummary": "11 runs (6 live) led by elevate (editorial_poster).",
+        "topFocusSummary": "9 runs (6 live) led by elevate (editorial_poster).",
         "runs": [
-          {
-            "id": "ap_pyramid_1798161603955",
-            "timestamp": "2026-12-25T01:20:03.955Z",
-            "dayKey": "2026-12-25",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          },
-          {
-            "id": "ap_pyramid_1798156601315",
-            "timestamp": "2026-12-24T23:56:41.315Z",
-            "dayKey": "2026-12-24",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          },
           {
             "id": "ap_pyramid_1798055265953",
             "timestamp": "2026-12-23T19:47:45.953Z",
@@ -3908,14 +3709,14 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 47,
+        "count": 45,
         "liveCount": 10,
-        "avgScore": 97,
+        "avgScore": 96.9,
         "brands": [
           {
             "id": "pyramid",
             "name": "pyramid",
-            "count": 3
+            "count": 1
           },
           {
             "id": "elevate",
@@ -3964,11 +3765,6 @@
           }
         ],
         "formats": [
-          {
-            "id": "editorial_motion_reel",
-            "name": "editorial_motion_reel",
-            "count": 2
-          },
           {
             "id": "editorial_carousel",
             "name": "editorial_carousel",
@@ -4021,64 +3817,8 @@
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "47 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "45 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
-          {
-            "id": "ap_pyramid_1798161603955",
-            "timestamp": "2026-12-25T01:20:03.955Z",
-            "dayKey": "2026-12-25",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          },
-          {
-            "id": "ap_pyramid_1798156601315",
-            "timestamp": "2026-12-24T23:56:41.315Z",
-            "dayKey": "2026-12-24",
-            "weekKey": "2026-W52",
-            "monthKey": "2026-12",
-            "dryRun": true,
-            "brandId": "pyramid",
-            "brandName": "PyRAmid",
-            "formatId": "editorial_motion_reel",
-            "formatLabel": "Editorial Ivory Magazine",
-            "avatarId": "richard_thorne",
-            "avatarName": "Richard Thorne — Chief Executive Officer",
-            "angleId": "editorial_studio",
-            "lang": "en",
-            "score": 100,
-            "hook": "Autonomous business opportunity discovery",
-            "overallStatus": "dry_run",
-            "platforms": [
-              "instagram",
-              "facebook",
-              "linkedin",
-              "telegram"
-            ],
-            "publishedLinks": [],
-            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=pyramid&topic=Autonomous%20business%20opportunity%20discovery%20and%20validation",
-            "websiteUrl": "https://sentaient.com/pyramid"
-          },
           {
             "id": "ap_pyramid_1798055265953",
             "timestamp": "2026-12-23T19:47:45.953Z",
@@ -5411,34 +5151,6 @@
   },
   "recommendations": [
     {
-      "id": "icebreaker__vertical_avatar_reel",
-      "brandId": "icebreaker",
-      "brandName": "Icebreaker",
-      "brandCategory": "Social Discovery & Real-World Connection",
-      "accentHex": "#FF6B35",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "nadia_al_mansoor",
-      "avatarName": "Nadia Al-Mansoor",
-      "angleId": "problem_solution_hook",
-      "angleLabel": "Problem -> Instant Web Solution",
-      "suggestedHook": "Skip App Store Delays With Icebreaker",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 99,
-      "reasons": [
-        "2x flagship ecosystem priority",
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/icebreaker"
-    },
-    {
       "id": "icebreaker__ugc_creator_short",
       "brandId": "icebreaker",
       "brandName": "Icebreaker",
@@ -5457,7 +5169,7 @@
         "youtube",
         "linkedin"
       ],
-      "potentialScore": 98,
+      "potentialScore": 99,
       "reasons": [
         "2x flagship ecosystem priority",
         "Zero live posts in trailing 7d",
@@ -5467,144 +5179,32 @@
       "webUrl": "https://sentaient.com/icebreaker"
     },
     {
-      "id": "sentaient__vertical_avatar_reel",
-      "brandId": "sentaient",
-      "brandName": "SentAIent",
-      "brandCategory": "AI Web App Ecosystem",
-      "accentHex": "#00D4FF",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "richard_thorne",
-      "avatarName": "Richard Thorne",
-      "angleId": "web_launch_no_wait",
-      "angleLabel": "Live on Web Now — Zero App Store Wait",
-      "suggestedHook": "Use SentAIent Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 94,
-      "reasons": [
-        "2x flagship ecosystem priority",
-        "Zero live posts in trailing 7d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com"
-    },
-    {
-      "id": "sentaient__ugc_creator_short",
-      "brandId": "sentaient",
-      "brandName": "SentAIent",
-      "brandCategory": "AI Web App Ecosystem",
-      "accentHex": "#00D4FF",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "richard_thorne",
-      "avatarName": "Richard Thorne",
-      "angleId": "problem_solution_hook",
-      "angleLabel": "Problem -> Instant Web Solution",
-      "suggestedHook": "I Tried SentAIent in Safari — No Download",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 92,
-      "reasons": [
-        "2x flagship ecosystem priority",
-        "Zero live posts in trailing 7d",
-        "Fresh format gap (UGC Creator Short)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com"
-    },
-    {
-      "id": "legaleagle__vertical_avatar_reel",
-      "brandId": "legaleagle",
-      "brandName": "Legal Eagle",
-      "brandCategory": "AI Contract Review & Risk Analysis",
-      "accentHex": "#F59E0B",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "julian_mercer",
-      "avatarName": "Julian Mercer",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Use Legal Eagle Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/legaleagle"
-    },
-    {
-      "id": "maya__vertical_avatar_reel",
-      "brandId": "maya",
-      "brandName": "Maya",
-      "brandCategory": "Conversational 3D AI Concierge",
-      "accentHex": "#22D3EE",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
+      "id": "icebreaker__landscape_spokesperson",
+      "brandId": "icebreaker",
+      "brandName": "Icebreaker",
+      "brandCategory": "Social Discovery & Real-World Connection",
+      "accentHex": "#FF6B35",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
       "avatarId": "nadia_al_mansoor",
       "avatarName": "Nadia Al-Mansoor",
       "angleId": "founder_build_in_public",
       "angleLabel": "Build in Public / Ecosystem Velocity",
-      "suggestedHook": "Use Maya Live on Web Today",
+      "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
       "platforms": [
-        "instagram",
-        "facebook",
         "youtube",
-        "linkedin"
+        "linkedin",
+        "facebook",
+        "instagram"
       ],
-      "potentialScore": 89,
+      "potentialScore": 98,
       "reasons": [
+        "2x flagship ecosystem priority",
         "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
+        "Untapped over trailing 30d"
       ],
       "trendTitle": null,
-      "webUrl": "https://sentaient.com/maya"
-    },
-    {
-      "id": "mindwave__vertical_avatar_reel",
-      "brandId": "mindwave",
-      "brandName": "MindWave",
-      "brandCategory": "Neuroscience & Focus Audio",
-      "accentHex": "#8B5CF6",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "dr_maya_lin",
-      "avatarName": "Dr. Maya Lin",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Use MindWave Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/mindwave"
+      "webUrl": "https://sentaient.com/icebreaker"
     },
     {
       "id": "legaleagle__ugc_creator_short",
@@ -5625,7 +5225,7 @@
         "youtube",
         "linkedin"
       ],
-      "potentialScore": 87,
+      "potentialScore": 89,
       "reasons": [
         "Zero live posts in trailing 7d",
         "Untapped over trailing 30d",
@@ -5653,7 +5253,7 @@
         "youtube",
         "linkedin"
       ],
-      "potentialScore": 87,
+      "potentialScore": 89,
       "reasons": [
         "Zero live posts in trailing 7d",
         "Untapped over trailing 30d",
@@ -5681,14 +5281,152 @@
         "youtube",
         "linkedin"
       ],
-      "potentialScore": 87,
+      "potentialScore": 89,
       "reasons": [
         "Zero live posts in trailing 7d",
         "Untapped over trailing 30d",
         "Fresh format gap (UGC Creator Short)"
       ],
       "trendTitle": null,
-      "webUrl": "https://sentaient.com/mindwave"
+      "webUrl": "https://sentaient.com/mindwave.html"
+    },
+    {
+      "id": "legaleagle__landscape_spokesperson",
+      "brandId": "legaleagle",
+      "brandName": "Legal Eagle",
+      "brandCategory": "AI Contract Review & Risk Analysis",
+      "accentHex": "#F59E0B",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "julian_mercer",
+      "avatarName": "Julian Mercer",
+      "angleId": "web_launch_no_wait",
+      "angleLabel": "Live on Web Now — Zero App Store Wait",
+      "suggestedHook": "Legal Eagle Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 87,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Untapped over trailing 30d",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/legaleagle"
+    },
+    {
+      "id": "maya__landscape_spokesperson",
+      "brandId": "maya",
+      "brandName": "Maya",
+      "brandCategory": "Conversational 3D AI Concierge",
+      "accentHex": "#22D3EE",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "nadia_al_mansoor",
+      "avatarName": "Nadia Al-Mansoor",
+      "angleId": "problem_solution_hook",
+      "angleLabel": "Problem -> Instant Web Solution",
+      "suggestedHook": "Maya Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 87,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Untapped over trailing 30d",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/maya"
+    },
+    {
+      "id": "mindwave__landscape_spokesperson",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "brandCategory": "Neuroscience & Focus Audio",
+      "accentHex": "#8B5CF6",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "dr_maya_lin",
+      "avatarName": "Dr. Maya Lin",
+      "angleId": "web_launch_no_wait",
+      "angleLabel": "Live on Web Now — Zero App Store Wait",
+      "suggestedHook": "MindWave Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 87,
+      "reasons": [
+        "Zero live posts in trailing 7d",
+        "Untapped over trailing 30d",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/mindwave.html"
+    },
+    {
+      "id": "sentaient__ugc_creator_short",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "brandCategory": "AI Web App Ecosystem",
+      "accentHex": "#00D4FF",
+      "formatId": "ugc_creator_short",
+      "formatLabel": "UGC Creator Short",
+      "avatarId": "richard_thorne",
+      "avatarName": "Richard Thorne",
+      "angleId": "problem_solution_hook",
+      "angleLabel": "Problem -> Instant Web Solution",
+      "suggestedHook": "I Tried SentAIent in Safari — No Download",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 80,
+      "reasons": [
+        "2x flagship ecosystem priority",
+        "Fresh format gap (UGC Creator Short)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com"
+    },
+    {
+      "id": "sentaient__landscape_spokesperson",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "brandCategory": "AI Web App Ecosystem",
+      "accentHex": "#00D4FF",
+      "formatId": "landscape_spokesperson",
+      "formatLabel": "16:9 Spokesperson Broadcast",
+      "avatarId": "richard_thorne",
+      "avatarName": "Richard Thorne",
+      "angleId": "feature_spotlight",
+      "angleLabel": "Core Feature Spotlight",
+      "suggestedHook": "SentAIent Live Demo: Zero Install Required",
+      "platforms": [
+        "youtube",
+        "linkedin",
+        "facebook",
+        "instagram"
+      ],
+      "potentialScore": 78,
+      "reasons": [
+        "2x flagship ecosystem priority",
+        "Fresh format gap (16:9 Spokesperson Broadcast)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com"
     }
   ],
   "presetPlans": {
@@ -5700,30 +5438,8 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "timeUtc": "09:00",
-          "optionId": "icebreaker__vertical_avatar_reel",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 99,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 2,
-          "date": "2026-12-25",
-          "timeUtc": "12:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
@@ -5739,51 +5455,73 @@
             "youtube",
             "linkedin"
           ],
+          "potentialScore": 99,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 2,
+          "date": "2026-12-24",
+          "timeUtc": "12:30",
+          "optionId": "icebreaker__landscape_spokesperson",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
           "potentialScore": 98,
           "status": "planned"
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "timeUtc": "16:00",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 94,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "timeUtc": "19:30",
-          "optionId": "sentaient__ugc_creator_short",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 92,
+          "potentialScore": 89,
           "status": "planned"
         }
       ]
@@ -5796,30 +5534,8 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "timeUtc": "09:30",
-          "optionId": "icebreaker__vertical_avatar_reel",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 99,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 2,
-          "date": "2026-12-25",
-          "timeUtc": "16:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
@@ -5835,123 +5551,35 @@
             "youtube",
             "linkedin"
           ],
+          "potentialScore": 99,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 2,
+          "date": "2026-12-24",
+          "timeUtc": "16:30",
+          "optionId": "icebreaker__landscape_spokesperson",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
           "potentialScore": 98,
           "status": "planned"
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-26",
+          "date": "2026-12-25",
           "timeUtc": "09:30",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 94,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 4,
-          "date": "2026-12-26",
-          "timeUtc": "16:30",
-          "optionId": "sentaient__ugc_creator_short",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried SentAIent in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 92,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 5,
-          "date": "2026-12-27",
-          "timeUtc": "09:30",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 6,
-          "date": "2026-12-27",
-          "timeUtc": "16:30",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 7,
-          "date": "2026-12-28",
-          "timeUtc": "09:30",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 8,
-          "date": "2026-12-28",
-          "timeUtc": "16:30",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
           "brandName": "Legal Eagle",
@@ -5967,13 +5595,13 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
-          "slotNumber": 9,
-          "date": "2026-12-29",
-          "timeUtc": "09:30",
+          "slotNumber": 4,
+          "date": "2026-12-25",
+          "timeUtc": "16:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
           "brandName": "Maya",
@@ -5989,13 +5617,13 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
-          "slotNumber": 10,
-          "date": "2026-12-29",
-          "timeUtc": "16:30",
+          "slotNumber": 5,
+          "date": "2026-12-26",
+          "timeUtc": "09:30",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
           "brandName": "MindWave",
@@ -6011,79 +5639,79 @@
             "youtube",
             "linkedin"
           ],
+          "potentialScore": 89,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 6,
+          "date": "2026-12-26",
+          "timeUtc": "16:30",
+          "optionId": "legaleagle__landscape_spokesperson",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Legal Eagle Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
           "potentialScore": 87,
           "status": "planned"
         },
         {
-          "slotNumber": 11,
-          "date": "2026-12-30",
+          "slotNumber": 7,
+          "date": "2026-12-27",
           "timeUtc": "09:30",
-          "optionId": "icebreaker__vertical_avatar_reel",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
+          "optionId": "maya__landscape_spokesperson",
+          "brandId": "maya",
+          "brandName": "Maya",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
           "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
+          "suggestedHook": "Maya Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 99,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
-          "slotNumber": 12,
-          "date": "2026-12-30",
+          "slotNumber": 8,
+          "date": "2026-12-27",
           "timeUtc": "16:30",
-          "optionId": "icebreaker__ugc_creator_short",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 98,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 13,
-          "date": "2026-12-31",
-          "timeUtc": "09:30",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
           "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 94,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
-          "slotNumber": 14,
-          "date": "2026-12-31",
-          "timeUtc": "16:30",
+          "slotNumber": 9,
+          "date": "2026-12-28",
+          "timeUtc": "09:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
           "brandName": "SentAIent",
@@ -6099,7 +5727,117 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 92,
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2026-12-28",
+          "timeUtc": "16:30",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 78,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 11,
+          "date": "2026-12-29",
+          "timeUtc": "09:30",
+          "optionId": "icebreaker__ugc_creator_short",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 99,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 12,
+          "date": "2026-12-29",
+          "timeUtc": "16:30",
+          "optionId": "icebreaker__landscape_spokesperson",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 98,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 13,
+          "date": "2026-12-30",
+          "timeUtc": "09:30",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 89,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 14,
+          "date": "2026-12-30",
+          "timeUtc": "16:30",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 89,
           "status": "planned"
         }
       ]
@@ -6112,17 +5850,17 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "timeUtc": "10:00",
-          "optionId": "icebreaker__vertical_avatar_reel",
+          "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -6134,83 +5872,83 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-26",
+          "date": "2026-12-25",
           "timeUtc": "10:00",
-          "optionId": "icebreaker__ugc_creator_short",
+          "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
           "potentialScore": 98,
           "status": "planned"
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-27",
+          "date": "2026-12-26",
           "timeUtc": "10:00",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 94,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-28",
+          "date": "2026-12-27",
           "timeUtc": "10:00",
-          "optionId": "sentaient__ugc_creator_short",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 92,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-29",
+          "date": "2026-12-28",
           "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "optionId": "mindwave__ugc_creator_short",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried MindWave in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -6222,127 +5960,127 @@
         },
         {
           "slotNumber": 6,
-          "date": "2026-12-30",
+          "date": "2026-12-29",
           "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
+          "optionId": "legaleagle__landscape_spokesperson",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Legal Eagle Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 89,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 7,
-          "date": "2026-12-31",
+          "date": "2026-12-30",
           "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "optionId": "maya__landscape_spokesperson",
+          "brandId": "maya",
+          "brandName": "Maya",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Maya Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 89,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 8,
-          "date": "2027-01-01",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
           "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 9,
-          "date": "2027-01-02",
+          "date": "2027-01-01",
           "timeUtc": "10:00",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 80,
           "status": "planned"
         },
         {
           "slotNumber": 10,
-          "date": "2027-01-03",
+          "date": "2027-01-02",
           "timeUtc": "10:00",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 87,
+          "potentialScore": 78,
           "status": "planned"
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-04",
+          "date": "2027-01-03",
           "timeUtc": "10:00",
-          "optionId": "icebreaker__vertical_avatar_reel",
+          "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -6354,83 +6092,83 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-05",
+          "date": "2027-01-04",
           "timeUtc": "10:00",
-          "optionId": "icebreaker__ugc_creator_short",
+          "optionId": "icebreaker__landscape_spokesperson",
           "brandId": "icebreaker",
           "brandName": "Icebreaker",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
           "potentialScore": 98,
           "status": "planned"
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-06",
+          "date": "2027-01-05",
           "timeUtc": "10:00",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
+          "optionId": "legaleagle__ugc_creator_short",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 94,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-07",
+          "date": "2027-01-06",
           "timeUtc": "10:00",
-          "optionId": "sentaient__ugc_creator_short",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
+          "optionId": "maya__ugc_creator_short",
+          "brandId": "maya",
+          "brandName": "Maya",
           "formatId": "ugc_creator_short",
           "formatLabel": "UGC Creator Short",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "I Tried Maya in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 92,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-08",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "optionId": "mindwave__ugc_creator_short",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "founder_build_in_public",
+          "suggestedHook": "I Tried MindWave in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
@@ -6442,183 +6180,73 @@
         },
         {
           "slotNumber": 16,
-          "date": "2027-01-09",
+          "date": "2027-01-08",
           "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
+          "optionId": "legaleagle__landscape_spokesperson",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Legal Eagle Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 89,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 17,
-          "date": "2027-01-10",
+          "date": "2027-01-09",
           "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
+          "optionId": "maya__landscape_spokesperson",
+          "brandId": "maya",
+          "brandName": "Maya",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Maya Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 89,
+          "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 18,
-          "date": "2027-01-11",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
           "potentialScore": 87,
           "status": "planned"
         },
         {
           "slotNumber": 19,
-          "date": "2027-01-12",
-          "timeUtc": "10:00",
-          "optionId": "maya__ugc_creator_short",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "I Tried Maya in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 20,
-          "date": "2027-01-13",
-          "timeUtc": "10:00",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 21,
-          "date": "2027-01-14",
-          "timeUtc": "10:00",
-          "optionId": "icebreaker__vertical_avatar_reel",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "problem_solution_hook",
-          "suggestedHook": "Skip App Store Delays With Icebreaker",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 99,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 22,
-          "date": "2027-01-15",
-          "timeUtc": "10:00",
-          "optionId": "icebreaker__ugc_creator_short",
-          "brandId": "icebreaker",
-          "brandName": "Icebreaker",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "nadia_al_mansoor",
-          "avatarName": "Nadia Al-Mansoor",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 98,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 23,
-          "date": "2027-01-16",
-          "timeUtc": "10:00",
-          "optionId": "sentaient__vertical_avatar_reel",
-          "brandId": "sentaient",
-          "brandName": "SentAIent",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "richard_thorne",
-          "avatarName": "Richard Thorne",
-          "angleId": "web_launch_no_wait",
-          "suggestedHook": "Use SentAIent Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 94,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 24,
-          "date": "2027-01-17",
+          "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6635,78 +6263,78 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 92,
+          "potentialScore": 80,
           "status": "planned"
         },
         {
-          "slotNumber": 25,
-          "date": "2027-01-18",
+          "slotNumber": 20,
+          "date": "2027-01-12",
           "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
           "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 78,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 21,
+          "date": "2027-01-13",
+          "timeUtc": "10:00",
+          "optionId": "icebreaker__ugc_creator_short",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "I Tried Icebreaker in Safari — No Download",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 89,
+          "potentialScore": 99,
           "status": "planned"
         },
         {
-          "slotNumber": 26,
-          "date": "2027-01-19",
+          "slotNumber": 22,
+          "date": "2027-01-14",
           "timeUtc": "10:00",
-          "optionId": "maya__vertical_avatar_reel",
-          "brandId": "maya",
-          "brandName": "Maya",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
+          "optionId": "icebreaker__landscape_spokesperson",
+          "brandId": "icebreaker",
+          "brandName": "Icebreaker",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
           "avatarId": "nadia_al_mansoor",
           "avatarName": "Nadia Al-Mansoor",
           "angleId": "founder_build_in_public",
-          "suggestedHook": "Use Maya Live on Web Today",
+          "suggestedHook": "Icebreaker Live Demo: Zero Install Required",
           "platforms": [
-            "instagram",
-            "facebook",
             "youtube",
-            "linkedin"
+            "linkedin",
+            "facebook",
+            "instagram"
           ],
-          "potentialScore": 89,
+          "potentialScore": 98,
           "status": "planned"
         },
         {
-          "slotNumber": 27,
-          "date": "2027-01-20",
-          "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 28,
-          "date": "2027-01-21",
+          "slotNumber": 23,
+          "date": "2027-01-15",
           "timeUtc": "10:00",
           "optionId": "legaleagle__ugc_creator_short",
           "brandId": "legaleagle",
@@ -6723,12 +6351,12 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
-          "slotNumber": 29,
-          "date": "2027-01-22",
+          "slotNumber": 24,
+          "date": "2027-01-16",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6745,12 +6373,12 @@
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 89,
           "status": "planned"
         },
         {
-          "slotNumber": 30,
-          "date": "2027-01-23",
+          "slotNumber": 25,
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "mindwave__ugc_creator_short",
           "brandId": "mindwave",
@@ -6767,7 +6395,117 @@
             "youtube",
             "linkedin"
           ],
+          "potentialScore": 89,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 26,
+          "date": "2027-01-18",
+          "timeUtc": "10:00",
+          "optionId": "legaleagle__landscape_spokesperson",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Legal Eagle Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
           "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 27,
+          "date": "2027-01-19",
+          "timeUtc": "10:00",
+          "optionId": "maya__landscape_spokesperson",
+          "brandId": "maya",
+          "brandName": "Maya",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "nadia_al_mansoor",
+          "avatarName": "Nadia Al-Mansoor",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "Maya Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 28,
+          "date": "2027-01-20",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__landscape_spokesperson",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "MindWave Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 87,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 29,
+          "date": "2027-01-21",
+          "timeUtc": "10:00",
+          "optionId": "sentaient__ugc_creator_short",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried SentAIent in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 80,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 30,
+          "date": "2027-01-22",
+          "timeUtc": "10:00",
+          "optionId": "sentaient__landscape_spokesperson",
+          "brandId": "sentaient",
+          "brandName": "SentAIent",
+          "formatId": "landscape_spokesperson",
+          "formatLabel": "16:9 Spokesperson Broadcast",
+          "avatarId": "richard_thorne",
+          "avatarName": "Richard Thorne",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "SentAIent Live Demo: Zero Install Required",
+          "platforms": [
+            "youtube",
+            "linkedin",
+            "facebook",
+            "instagram"
+          ],
+          "potentialScore": 78,
           "status": "planned"
         }
       ]
@@ -6796,7 +6534,7 @@
       "category": "Neuroscience & Focus Audio",
       "accentHex": "#8B5CF6",
       "weight": 1,
-      "webUrl": "https://sentaient.com/mindwave"
+      "webUrl": "https://sentaient.com/mindwave.html"
     },
     {
       "id": "maya",

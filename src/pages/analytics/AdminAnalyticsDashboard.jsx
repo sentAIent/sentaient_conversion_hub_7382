@@ -165,7 +165,7 @@ export default function AdminAnalyticsDashboard() {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   };
 
-  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions, abExperiments = {}, favoriteVotes = {}, mindwaveEmbed = {} } = data;
+  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions, abExperiments = {}, favoriteVotes = {}, mindwaveEmbed = {}, sphinxEmbed = {}, mayaByApp = {} } = data;
 
   // Transform world data for charts
   const worldChartData = Object.entries(worlds)
@@ -308,6 +308,7 @@ export default function AdminAnalyticsDashboard() {
             { id: 'worlds', label: 'World Dwell Times', icon: Globe },
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
             { id: 'mindwave_embed', label: 'MindWave Embed', icon: Radio },
+            { id: 'sphinx_embed', label: 'Sphinx Embed', icon: ShieldAlert },
             { id: 'ab_tests', label: 'A/B Experiments', icon: SlidersHorizontal },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
             { id: 'feedback', label: `User Feedback & Voice (${feedback.length})`, icon: MessageSquare },
@@ -677,6 +678,163 @@ export default function AdminAnalyticsDashboard() {
                   ) : (
                     <div className="px-4 py-6 text-center text-xs font-mono text-slate-500">
                       Interact with MindWave on sentaient.com or any embed host to stream events here.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Tab: Sphinx Embed Usage & Cross-Site Analytics */}
+        {activeTab === 'sphinx_embed' && (() => {
+          const spx = sphinxEmbed || {};
+          const byHost = Array.isArray(spx.byHostDomain) ? spx.byHostDomain : [];
+          const byTab = Array.isArray(spx.byTab) ? spx.byTab : [];
+          const byWindow = spx.byWindowMode || { minimized: 0, compact: 0, fullscreen: 0 };
+          const recent = Array.isArray(spx.recentEvents) ? spx.recentEvents : [];
+          const sphinxBots = mayaByApp?.sphinx?.byBot || mayaByApp?.sphinx_embed?.byBot || {};
+          const botRows = Object.values(sphinxBots);
+
+          return (
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-6 shadow-xl space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <ShieldAlert className="w-5 h-5 text-cyan-400" />
+                    Sphinx Embed Usage &amp; Chatbot Telemetry
+                  </h3>
+                  <p className="text-xs text-slate-400 font-mono">
+                    Live utilization across sentAIent.com, /sphinx/embed/, /embed/sphinx, and external sites loading /sphinx-embed.js
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300">
+                  {spx.totalEvents || 0} tracked events
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Impressions / Loads</div>
+                  <div className="text-2xl font-black text-white mt-1">{spx.totalImpressions || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{spx.uniqueSessions || 0} sessions</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Opens / Fullscreen</div>
+                  <div className="text-2xl font-black text-cyan-400 mt-1">{spx.totalOpens || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{spx.totalFullscreenOpens || 0} fullscreen</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Location / Profile Saves</div>
+                  <div className="text-2xl font-black text-emerald-400 mt-1">{spx.profileSaves || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{spx.locationUpdates || 0} location updates</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Dwell / Full App</div>
+                  <div className="text-2xl font-black text-indigo-400 mt-1">{formatSeconds(spx.totalDwellSeconds)}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{spx.fullAppClickthroughs || 0} full launches</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Active Host Domains</div>
+                  <div className="text-2xl font-black text-amber-400 mt-1">{spx.uniqueHosts || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{spx.totalMinimizes || 0} minimizes</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2 overflow-x-auto border border-slate-800 rounded-xl bg-slate-950/40">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-950/80 text-slate-400 font-mono uppercase text-[10px]">
+                      <tr>
+                        <th className="px-3 py-2.5">Host Domain</th>
+                        <th className="px-3 py-2.5">Source</th>
+                        <th className="px-3 py-2.5 text-right">Impr.</th>
+                        <th className="px-3 py-2.5 text-right">Opens</th>
+                        <th className="px-3 py-2.5 text-right">Locations</th>
+                        <th className="px-3 py-2.5 text-right">Saves</th>
+                        <th className="px-3 py-2.5 text-right">Dwell</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {byHost.length > 0 ? byHost.map((host) => (
+                        <tr key={host.domain}>
+                          <td className="px-3 py-2 font-mono text-white">{host.domain}</td>
+                          <td className="px-3 py-2 text-slate-400">{host.embedSource}</td>
+                          <td className="px-3 py-2 text-right font-mono">{host.impressions}</td>
+                          <td className="px-3 py-2 text-right font-mono text-cyan-300">{host.opens}</td>
+                          <td className="px-3 py-2 text-right font-mono">{host.locationUpdates}</td>
+                          <td className="px-3 py-2 text-right font-mono text-emerald-400">{host.profileSaves}</td>
+                          <td className="px-3 py-2 text-right font-mono text-indigo-300">{formatSeconds(host.dwellSeconds)}</td>
+                        </tr>
+                      )) : (
+                        <tr>
+                          <td colSpan={7} className="px-4 py-6 text-center text-slate-500 font-mono">
+                            No Sphinx embed host activity recorded yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-bold font-mono uppercase text-cyan-400">Top Tabs</h4>
+                    {byTab.length > 0 ? byTab.map((t) => (
+                      <div key={t.id} className="flex justify-between text-xs">
+                        <span className="text-slate-200 capitalize">{t.label || t.id}</span>
+                        <span className="font-mono text-slate-400">{t.count}</span>
+                      </div>
+                    )) : <div className="text-[11px] font-mono text-slate-500">No tab switches yet.</div>}
+                  </div>
+                  <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-bold font-mono uppercase text-amber-400">Window States</h4>
+                    <div className="flex justify-between text-xs"><span className="text-slate-300">Minimized</span><span className="font-mono">{byWindow.minimized || 0}</span></div>
+                    <div className="flex justify-between text-xs"><span className="text-slate-300">Compact</span><span className="font-mono">{byWindow.compact || 0}</span></div>
+                    <div className="flex justify-between text-xs"><span className="text-slate-300">Fullscreen</span><span className="font-mono">{byWindow.fullscreen || 0}</span></div>
+                  </div>
+                </div>
+              </div>
+
+              {botRows.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-slate-300 font-mono uppercase">Embedded Chatbot Breakdown</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {botRows.map((b) => (
+                      <div key={b.botId} className="bg-slate-950/60 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                        <div className="font-mono font-bold text-cyan-300 truncate">{b.botId}</div>
+                        <div className="flex justify-between text-slate-300"><span>Queries</span><span className="font-mono">{b.queries || 0}</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Turns</span><span className="font-mono">{b.completedTurns || 0}</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Avg Latency</span><span className="font-mono">{b.avgLatencyMs || 0} ms</span></div>
+                        <div className="flex justify-between text-slate-300"><span>Actions / Errors</span><span className="font-mono">{b.actionsExecuted || 0} / {b.errors || 0}</span></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-slate-300 font-mono uppercase">Recent Sphinx Embed Events</h4>
+                <div className="max-h-72 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800/70 bg-slate-950/40">
+                  {recent.length > 0 ? recent.map((ev, idx) => (
+                    <div key={`${ev.timestamp || idx}-${ev.eventName}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px] font-bold">
+                          {ev.eventName}
+                        </span>
+                        <span className="font-mono text-slate-300 truncate">{ev.hostDomain}</span>
+                        {ev.activeTab && <span className="text-slate-500 font-mono text-[10px]">{ev.activeTab}</span>}
+                        {ev.locationLabel && <span className="text-emerald-300 font-mono text-[10px]">• {ev.locationLabel}</span>}
+                        {ev.toMode && <span className="text-amber-300 font-mono text-[10px]">→ {ev.toMode}</span>}
+                        {ev.dwellSeconds > 0 && <span className="text-indigo-300 font-mono text-[10px]">+{formatSeconds(ev.dwellSeconds)}</span>}
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                        {ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
+                      </span>
+                    </div>
+                  )) : (
+                    <div className="px-4 py-6 text-center text-xs font-mono text-slate-500">
+                      Interact with Sphinx on sentaient.com or any embed host to stream events here.
                     </div>
                   )}
                 </div>

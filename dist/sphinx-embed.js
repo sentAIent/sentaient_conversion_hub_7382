@@ -81,10 +81,48 @@
     }
   }
 
+  function sendEmbedAnalytics(eventName, extra) {
+    var payload = Object.assign({
+      eventName: eventName,
+      embedSource: 'external_script',
+      hostOrigin: window.location.origin || 'unknown',
+      hostDomain: (window.location.hostname || 'unknown').toLowerCase(),
+      hostPath: window.location.pathname || '/',
+      windowMode: isOpen ? (isExpanded ? 'fullscreen' : 'compact') : 'minimized',
+      preset: preset,
+      timestamp: new Date().toISOString(),
+    }, extra || {});
+    embedAnalytics.eventsCount += 1;
+    embedAnalytics.lastEvent = payload;
+    embedAnalytics.events.unshift(payload);
+    if (embedAnalytics.events.length > 50) embedAnalytics.events.pop();
+    emit('analytics', payload);
+    try {
+      var ingestUrl = hostOrigin + '/.netlify/functions/analytics-ingest';
+      var bodyStr = JSON.stringify({ type: 'sphinx_embed_event', payload: payload });
+      if (navigator && typeof navigator.sendBeacon === 'function') {
+        var blob = typeof Blob !== 'undefined' ? new Blob([bodyStr], { type: 'application/json' }) : bodyStr;
+        if (navigator.sendBeacon(ingestUrl, blob)) return;
+      }
+      if (typeof fetch === 'function') {
+        fetch(ingestUrl, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: bodyStr,
+          keepalive: true,
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
   function buildUrl() {
     var params = new URLSearchParams();
     params.set('channelToken', channelToken);
     params.set('parentOrigin', window.location.origin || '');
+    params.set('embedSource', 'external_script');
+    params.set('hostOrigin', window.location.origin || '');
+    params.set('hostPath', window.location.pathname || '/');
     if (preset && preset !== 'all') params.set('preset', preset);
     if (mode && mode !== 'map') params.set('mode', mode);
     if (rawLat !== null && rawLat !== undefined && rawLat !== '' && rawLon !== null && rawLon !== undefined && rawLon !== '') {
@@ -95,7 +133,7 @@
     if (color.toLowerCase() !== '#06b6d4') params.set('color', color);
     if (siteName && siteName !== 'SPHINX Live') params.set('siteName', siteName);
     if (position === 'bottom-left') params.set('position', 'bottom-left');
-    return hostOrigin + '/embed/sphinx?' + params.toString();
+    return hostOrigin + '/sphinx/embed/?' + params.toString();
   }
 
   var container = document.createElement('div');
@@ -193,30 +231,30 @@
 
   function open() {
     ensureIframeLoaded();
-    if (!isOpen) {
+    var wasClosed = !isOpen;
+    if (wasClosed) {
       embedAnalytics.opens += 1;
-      embedAnalytics.eventsCount += 1;
-      embedAnalytics.lastEvent = { eventName: 'embed_launcher_open', timestamp: new Date().toISOString() };
-      embedAnalytics.events.unshift(embedAnalytics.lastEvent);
-      if (embedAnalytics.events.length > 50) embedAnalytics.events.pop();
     }
     isOpen = true;
     panel.style.display = 'block';
     btnLabel.textContent = 'CLOSE';
+    if (wasClosed) {
+      sendEmbedAnalytics('sphinx_mode_changed', { fromMode: 'minimized', toMode: isExpanded ? 'fullscreen' : 'compact' });
+    }
     emit('open', {});
   }
 
   function close() {
-    if (isOpen) {
+    var wasOpen = isOpen;
+    if (wasOpen) {
       embedAnalytics.closes += 1;
-      embedAnalytics.eventsCount += 1;
-      embedAnalytics.lastEvent = { eventName: 'embed_launcher_close', timestamp: new Date().toISOString() };
-      embedAnalytics.events.unshift(embedAnalytics.lastEvent);
-      if (embedAnalytics.events.length > 50) embedAnalytics.events.pop();
     }
     isOpen = false;
     panel.style.display = 'none';
     btnLabel.textContent = siteName.toUpperCase();
+    if (wasOpen) {
+      sendEmbedAnalytics('sphinx_mode_changed', { fromMode: isExpanded ? 'fullscreen' : 'compact', toMode: 'minimized' });
+    }
     emit('close', {});
   }
 
@@ -237,15 +275,15 @@
       }
       emit('ready', data);
     } else if (data.type === 'sphinx:location-changed') {
+      sendEmbedAnalytics('sphinx_location_updated', { label: data.label || null });
       emit('location-changed', data);
     } else if (data.type === 'sphinx:profile-saved') {
+      sendEmbedAnalytics('sphinx_profile_saved', { label: data.label || null });
       emit('profile-saved', data);
     } else if (data.type === 'sphinx:analytics-event' && data.event && typeof data.event === 'object') {
-      embedAnalytics.eventsCount += 1;
-      embedAnalytics.lastEvent = data.event;
-      embedAnalytics.events.unshift(data.event);
-      if (embedAnalytics.events.length > 50) embedAnalytics.events.pop();
-      emit('analytics', data.event);
+      if (data.event.eventName && data.event.eventName !== 'embed_ready') {
+        sendEmbedAnalytics(data.event.eventName, data.event);
+      }
     } else if (data.type === 'sphinx:toggle-expand') {
       setExpanded(typeof data.expanded === 'boolean' ? data.expanded : !isExpanded);
     } else if (data.type === 'sphinx:close') {
@@ -256,6 +294,7 @@
   function mount() {
     if (!document.getElementById('sentaient-sphinx-embed-root')) {
       document.body.appendChild(container);
+      sendEmbedAnalytics('sphinx_embed_impression', { windowMode: 'minimized' });
     }
   }
 

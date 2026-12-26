@@ -196,15 +196,36 @@ export function SphinxEmbedWidget() {
   const trackEmbed = useCallback(
     (eventName: SphinxEmbedEventName, meta: Record<string, unknown> = {}) => {
       sphinxChatbotAnalytics.trackEmbedEvent(eventName, meta);
-      postToParent('sphinx:analytics-event', {
-        event: {
-          eventName,
-          timestamp: new Date().toISOString(),
-          ...meta,
-        },
-      });
+      const eventPayload = {
+        eventName,
+        timestamp: new Date().toISOString(),
+        ...meta,
+      };
+      if (isFramed && embedCfg.parentOrigin && embedCfg.channelToken) {
+        postToParent('sphinx:analytics-event', { event: eventPayload });
+      } else if (typeof window !== 'undefined' && typeof fetch === 'function') {
+        try {
+          fetch(`${window.location.origin}/.netlify/functions/analytics-ingest`, {
+            method: 'POST',
+            mode: 'cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'sphinx_embed_event',
+              payload: {
+                ...eventPayload,
+                embedSource: 'standalone_embed',
+                hostOrigin: window.location.origin,
+                hostDomain: window.location.hostname.toLowerCase(),
+                hostPath: window.location.pathname || '/sphinx/embed/',
+                windowMode: 'compact',
+              },
+            }),
+            keepalive: true,
+          }).catch(() => {});
+        } catch {}
+      }
     },
-    [postToParent]
+    [isFramed, embedCfg.parentOrigin, embedCfg.channelToken, postToParent]
   );
 
   // Sync initial saved home location if embed URL did not specify coordinates

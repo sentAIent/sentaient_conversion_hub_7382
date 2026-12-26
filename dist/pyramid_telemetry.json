@@ -1,12 +1,12 @@
 {
-  "timestamp": 1796244111.154727,
-  "total_treasury_balance_dollars": 976.95,
-  "gross_revenue_dollars": 980.0,
-  "total_spend_dollars": 3.05,
-  "net_profit_dollars": 976.95,
+  "timestamp": 1797564685.354774,
+  "total_treasury_balance_dollars": 847.26,
+  "gross_revenue_dollars": 850.0,
+  "total_spend_dollars": 2.74,
+  "net_profit_dollars": 847.26,
   "aggregate_margin_pct": 99.7,
   "solvency_health_score": 99,
-  "synaptic_pulse_intensity": 0.6,
+  "synaptic_pulse_intensity": 0.2,
   "active_ventures": [
     "Marketing Agency (#1)",
     "Academic Synthesis Studio (#2)",
@@ -20,19 +20,19 @@
     "Clinical & Biomedical Synthesizer (#11)"
   ],
   "vault": {
-    "tax_escrow_dollars": 244.21,
+    "tax_escrow_dollars": 211.79,
     "dividend_pool_available_dollars": 0.0,
-    "growth_buffer_dollars": 244.29,
-    "cumulative_dividends_paid_dollars": 488.45,
+    "growth_buffer_dollars": 211.87,
+    "cumulative_dividends_paid_dollars": 423.6,
     "milestones_reached": [
       250.0,
       500.0
     ],
     "disbursements_count": 1,
     "latest_disbursement": {
-      "disbursement_id": "div_1796244111_250",
-      "timestamp": 1796244111.141248,
-      "amount_dollars": 488.45,
+      "disbursement_id": "div_1797564685_250",
+      "timestamp": 1797564685.326097,
+      "amount_dollars": 423.6,
       "destination": "Primary_Owner_ACH_Stripe",
       "milestone_trigger_dollars": 250.0,
       "status": "completed"
@@ -57,8 +57,8 @@
     "cross_pollination_efficiency": "100% Internal Synergy"
   },
   "app_mesh": {
-    "total_connected_apps": 9,
-    "available_apps_count": 9,
+    "total_connected_apps": 14,
+    "available_apps_count": 14,
     "workspace_root": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website",
     "apps": {
       "legaleagle": {
@@ -74,14 +74,20 @@
           "clause_risk_scoring",
           "gdpr_dpa_synthesis"
         ],
-        "total_jobs_dispatched": 1,
-        "last_dispatched_at": 1796244110.976201,
-        "engine_type": "native_integration"
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/legaleagle/",
+        "aliases": [
+          "legal",
+          "legal_eagle",
+          "legal-eagle"
+        ]
       },
       "autopilot": {
         "app_id": "autopilot",
         "app_name": "SentAient Autopilot Marketing",
-        "category": "Marketing & Conversion",
+        "category": "Marketing & Growth",
         "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot",
         "is_available": true,
         "capabilities": [
@@ -93,7 +99,13 @@
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/autopilot",
+        "aliases": [
+          "autopilot_mobile",
+          "autopilot-mobile",
+          "growth"
+        ]
       },
       "finance_app": {
         "app_id": "finance_app",
@@ -106,11 +118,19 @@
           "expense_classification",
           "13_week_cash_flow_forecast",
           "tax_deduction_scanner",
+          "plaid_banking_sync",
           "invoice_audit"
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/liquid",
+        "aliases": [
+          "liquid",
+          "finance",
+          "treasury",
+          "accounting"
+        ]
       },
       "lim_quant": {
         "app_id": "lim_quant",
@@ -127,30 +147,43 @@
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/contango/",
+        "aliases": [
+          "contango",
+          "lim",
+          "quant"
+        ]
       },
       "maya_concierge": {
         "app_id": "maya_concierge",
         "app_name": "SentAient Maya 3D AI Sales Concierge",
         "category": "Sales & Customer Concierge",
-        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/public/maya",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/maya",
         "is_available": true,
         "capabilities": [
           "3d_conversational_avatar",
           "inbound_lead_qualification",
           "b2b_meeting_scheduler",
           "onboarding_concierge",
+          "digital_admin_actions",
           "churn_intervention"
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/maya/index.html",
+        "aliases": [
+          "maya",
+          "maya_studio",
+          "concierge"
+        ]
       },
       "agent_studio": {
         "app_id": "agent_studio",
         "app_name": "SentAient Agent Studio Coder",
         "category": "Autonomous Software Engineering",
-        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/src/pages/AgentStudio.jsx",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/matrix",
         "is_available": true,
         "capabilities": [
           "ast_syntax_patching",
@@ -161,30 +194,87 @@
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/matrix",
+        "aliases": [
+          "matrix",
+          "agent-studio",
+          "coding"
+        ]
       },
-      "comprehensive_analytics": {
-        "app_id": "comprehensive_analytics",
-        "app_name": "SentAient Comprehensive Analytics",
-        "category": "Business & Telemetry Analytics",
-        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/src/services/ComprehensiveAnalytics.js",
+      "lightspeed": {
+        "app_id": "lightspeed",
+        "app_name": "SentAient LightSpeed Edge Security",
+        "category": "Engineering & Security",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/lightspeed",
         "is_available": true,
         "capabilities": [
-          "real_time_kpi_tracking",
-          "cross_app_session_telemetry",
-          "daily_executive_digest",
-          "retention_cohort_metrics",
-          "system_error_monitoring"
+          "zero_trust_csp_hardening",
+          "ssrf_egress_firewall",
+          "edge_latency_sla_monitoring",
+          "jwt_bearer_enforcement",
+          "soc2_security_gates"
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/lightspeed/",
+        "aliases": [
+          "lightspeed_sentry",
+          "edge_security",
+          "cto"
+        ]
+      },
+      "sphinx_security": {
+        "app_id": "sphinx_security",
+        "app_name": "SentAient Sphinx Base Defense & Security",
+        "category": "Cybersecurity & Geospatial Intel",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/sphinx",
+        "is_available": true,
+        "capabilities": [
+          "adversarial_prompt_firewall",
+          "zero_day_threat_monitoring",
+          "geospatial_parcel_recon",
+          "zoning_and_cap_rate_audit",
+          "tamper_proof_audit_logs"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/sphinx/",
+        "aliases": [
+          "sphinx",
+          "parcel_recon",
+          "real_estate"
+        ]
+      },
+      "fantasy_quant": {
+        "app_id": "fantasy_quant",
+        "app_name": "SentAient FantasyQuant Analytics",
+        "category": "Sports Analytics & Kelly Quant",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/fantasy-quant",
+        "is_available": true,
+        "capabilities": [
+          "ppr_projection_modeling",
+          "kelly_bankroll_optimization",
+          "odds_ev_arbitrage",
+          "slate_correlation_matrix"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/fantasyquant",
+        "aliases": [
+          "fantasy",
+          "fantasyquant",
+          "sports_analytics"
+        ]
       },
       "mindwave": {
         "app_id": "mindwave",
         "app_name": "SentAient MindWave Neuroacoustics",
         "category": "Health & Wellness",
-        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/binaural-assets",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/mindwave",
         "is_available": true,
         "capabilities": [
           "binaural_frequency_synthesis",
@@ -195,24 +285,101 @@
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/mindwave",
+        "aliases": [
+          "binaural",
+          "cymatics",
+          "wellness"
+        ]
       },
-      "sphinx_security": {
-        "app_id": "sphinx_security",
-        "app_name": "SentAient Sphinx Base Defense & Security",
-        "category": "Cybersecurity & Threat Monitoring",
-        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/sphinx",
+      "elevate": {
+        "app_id": "elevate",
+        "app_name": "SentAient Elevate Performance",
+        "category": "Performance & Resilience",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/coach-backend",
         "is_available": true,
         "capabilities": [
-          "adversarial_prompt_firewall",
-          "zero_day_threat_monitoring",
-          "tamper_proof_audit_logs",
-          "penetration_risk_scanner",
-          "cve_surface_shield"
+          "hiit_zone2_periodization",
+          "hrv_recovery_scoring",
+          "alpine_acclimatization_plan",
+          "executive_burnout_prevention"
         ],
         "total_jobs_dispatched": 0,
         "last_dispatched_at": null,
-        "engine_type": "native_integration"
+        "engine_type": "native_integration",
+        "route_url": "/landing",
+        "aliases": [
+          "coach",
+          "performance",
+          "endurance"
+        ]
+      },
+      "icebreaker": {
+        "app_id": "icebreaker",
+        "app_name": "SentAient Icebreaker Live Social",
+        "category": "Social, Venues & Hospitality",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/icebreaker",
+        "is_available": true,
+        "capabilities": [
+          "live_venue_discovery",
+          "merchant_perks_campaigns",
+          "founder_mixer_matching",
+          "ugc_check_in_clips"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/icebreaker/",
+        "aliases": [
+          "icebusiness",
+          "iceadmin",
+          "social_venues"
+        ]
+      },
+      "interstellar": {
+        "app_id": "interstellar",
+        "app_name": "SentAient Interstellar Fleet Command",
+        "category": "Spatial Strategy & Simulation",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/interstellar",
+        "is_available": true,
+        "capabilities": [
+          "orbital_logistics_sim",
+          "3d_webgl_fleet_combat",
+          "multi_sector_resource_routing",
+          "spatial_telemetry_benchmarks"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/interstellar",
+        "aliases": [
+          "interstellar-game",
+          "fleet_command"
+        ]
+      },
+      "pyramid": {
+        "app_id": "pyramid",
+        "app_name": "SentAient Pyramid Operations Brain & Analytics",
+        "category": "Business Operations & Intelligence",
+        "workspace_path": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/pyramid",
+        "is_available": true,
+        "capabilities": [
+          "14_app_mesh_orchestration",
+          "full_business_pnl_and_kpi_reports",
+          "page_and_feature_telemetry",
+          "c_suite_dag_execution",
+          "external_enterprise_api_hub"
+        ],
+        "total_jobs_dispatched": 0,
+        "last_dispatched_at": null,
+        "engine_type": "native_integration",
+        "route_url": "/pyramid",
+        "aliases": [
+          "comprehensive_analytics",
+          "analytics",
+          "pyramid_brain"
+        ]
       }
     }
   },
@@ -225,9 +392,9 @@
     },
     "east": {
       "name": "Academic Synthesis Studio (#2)",
-      "jobs": 2,
-      "revenue_dollars": 190.0,
-      "profit_dollars": 189.49
+      "jobs": 3,
+      "revenue_dollars": 240.0,
+      "profit_dollars": 239.26000000000002
     },
     "south": {
       "name": "Media Localization Studio (#3)",
@@ -244,54 +411,54 @@
   },
   "recent_events": [
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "MARGIN_DECLINE",
       "message": "Declined 'Dub 60-minute documentary for $5'. Auto-generated counter-offer of $42.29"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix' (Venture: marketing_agency, Reward: $120.00)"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_DELIVERED",
       "message": "Delivered SEO topic cluster for 'Autopilot Conversion Funnel: 12-Asset Micro-Landing Page Copy Matrix'. Profit: +$119.66"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief' (Venture: academic_studio, Reward: $140.00)"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_DELIVERED",
       "message": "Delivered study package for 'Legal Eagle: Cross-Border AI IP Case Precedents Synthesis Brief'. Profit: +$139.77"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls' (Venture: bug_bounty, Reward: $150.00)"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_DELIVERED",
       "message": "Merged PR fix for 'Matrix / LightSpeed: Optimize Three.js Instanced Mesh GPU Draw Calls'. Bounty collected: +$149.85"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:24",
       "type": "JOB_ACCEPTED",
       "message": "Accepted 'Contango Quant: Localize Alpha Strategy Video into Japanese & German' (Venture: media_localization, Reward: $110.00)"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:25",
       "type": "JOB_DELIVERED",
       "message": "Delivered localized package for 'Contango Quant: Localize Alpha Strategy Video into Japanese & German'. Profit: +$109.50"
     },
     {
-      "time": "12:41:51",
+      "time": "19:31:25",
       "type": "DIVIDEND_DISBURSED",
-      "message": "Milestone $250 hit! Auto-disbursed $488.45 dividend to Primary_Owner_ACH_Stripe."
+      "message": "Milestone $250 hit! Auto-disbursed $423.60 dividend to Primary_Owner_ACH_Stripe."
     }
   ]
 }

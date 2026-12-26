@@ -83,6 +83,7 @@ export function getSoilIntelUrl(): string {
 }
 
 export function getAnalyticsIngestUrl(): string {
-  const billingBase = getBillingApiBaseUrl();
-  return billingBase ? `${billingBase}/api/analytics` : '/api/analytics';
+  const configured = process.env.NEXT_PUBLIC_BILLING_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return `${configured}/.netlify/functions/analytics-ingest`;
+  return '/.netlify/functions/analytics-ingest';
 }

@@ -509,6 +509,140 @@ function aggregateMindWaveEmbed(eventRows = []) {
   };
 }
 
+function aggregateSphinxEmbed(eventRows = []) {
+  const hostMap = new Map();
+  const sourceMap = new Map();
+  const tabMap = new Map();
+  const sessionSet = new Set();
+  const openSessions = new Set();
+  const byWindowMode = { minimized: 0, compact: 0, fullscreen: 0 };
+
+  let totalEvents = 0;
+  let totalImpressions = 0;
+  let totalOpens = 0;
+  let totalFullscreenOpens = 0;
+  let totalMinimizes = 0;
+  let locationUpdates = 0;
+  let profileSaves = 0;
+  let fullAppClickthroughs = 0;
+  let snippetCopies = 0;
+  let totalDwellSeconds = 0;
+
+  const parseDomain = (val) => {
+    const raw = String(val || '').trim();
+    if (!raw || raw === 'unknown') return 'unknown';
+    try {
+      return new URL(raw).hostname.toLowerCase();
+    } catch {
+      return raw.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase() || 'unknown';
+    }
+  };
+
+  const spxEvents = [];
+  for (const row of Array.isArray(eventRows) ? eventRows : []) {
+    if (row?.event_type !== 'sphinx_embed_event') continue;
+    const ev = row.payload || {};
+    if (!ev.eventName) continue;
+    spxEvents.push(ev);
+    totalEvents += 1;
+
+    const name = String(ev.eventName);
+    const domain = parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown');
+    const source = String(ev.embedSource || 'unknown');
+    const dwellSec = Math.max(0, Math.round(Number(ev.dwellSeconds) || 0));
+    const sid = ev.sessionId || row.session_id;
+    if (sid) sessionSet.add(String(sid));
+
+    let hostEntry = hostMap.get(domain);
+    if (!hostEntry) {
+      hostEntry = {
+        domain,
+        embedSource: source,
+        impressions: 0,
+        opens: 0,
+        fullscreenOpens: 0,
+        locationUpdates: 0,
+        profileSaves: 0,
+        dwellSeconds: 0,
+      };
+      hostMap.set(domain, hostEntry);
+    }
+
+    sourceMap.set(source, (sourceMap.get(source) || 0) + 1);
+    if (ev.windowMode && Object.prototype.hasOwnProperty.call(byWindowMode, ev.windowMode)) {
+      byWindowMode[ev.windowMode] += 1;
+    }
+
+    if (name === 'sphinx_embed_impression' || name === 'sphinx_embed_loaded' || name === 'embed_ready') {
+      totalImpressions += 1;
+      hostEntry.impressions += 1;
+    } else if (name === 'sphinx_mode_changed') {
+      if (ev.toMode === 'compact') {
+        totalOpens += 1;
+        hostEntry.opens += 1;
+        if (sid) openSessions.add(String(sid));
+      } else if (ev.toMode === 'fullscreen') {
+        totalOpens += 1;
+        totalFullscreenOpens += 1;
+        hostEntry.opens += 1;
+        hostEntry.fullscreenOpens += 1;
+        if (sid) openSessions.add(String(sid));
+      } else if (ev.toMode === 'minimized') {
+        totalMinimizes += 1;
+      }
+    } else if (name === 'sphinx_location_updated' || name === 'embed_location_set') {
+      locationUpdates += 1;
+      hostEntry.locationUpdates += 1;
+    } else if (name === 'sphinx_profile_saved' || name === 'embed_profile_saved') {
+      profileSaves += 1;
+      hostEntry.profileSaves += 1;
+    } else if (name === 'sphinx_open_full' || name === 'embed_full_launch') {
+      fullAppClickthroughs += 1;
+    } else if (name === 'sphinx_snippet_copied') {
+      snippetCopies += 1;
+    }
+
+    if (dwellSec > 0) {
+      totalDwellSeconds += dwellSec;
+      hostEntry.dwellSeconds += dwellSec;
+      if (sid) openSessions.add(String(sid));
+    }
+
+    const tabId = ev.activeTab || ev.tab;
+    if (tabId && (name === 'sphinx_tab_changed' || name === 'embed_tab_change')) {
+      const id = String(tabId);
+      const prev = tabMap.get(id) || { id, label: id.replace(/_/g, ' '), count: 0 };
+      prev.count += 1;
+      tabMap.set(id, prev);
+    }
+  }
+
+  return {
+    totalEvents,
+    totalImpressions,
+    totalOpens,
+    totalFullscreenOpens,
+    totalMinimizes,
+    locationUpdates,
+    profileSaves,
+    fullAppClickthroughs,
+    snippetCopies,
+    totalDwellSeconds,
+    avgSessionDwellSeconds: openSessions.size > 0 ? Math.round(totalDwellSeconds / openSessions.size) : 0,
+    uniqueHosts: hostMap.size,
+    uniqueSessions: sessionSet.size,
+    byHostDomain: Array.from(hostMap.values()).sort(
+      (a, b) => b.opens + b.impressions - (a.opens + a.impressions)
+    ),
+    byEmbedSource: Array.from(sourceMap.entries())
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count),
+    byTab: Array.from(tabMap.values()).sort((a, b) => b.count - a.count),
+    byWindowMode,
+    recentEvents: spxEvents.slice(0, 60),
+  };
+}
+
 function aggregateRemoteData(sessionRows, eventRows) {
   const sessions = sessionRows.map((r) => ({
     sessionId: r.session_id,
@@ -729,6 +863,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
   const corporateAccounts = sessions.filter((s) => s.firmographics?.accountType === 'Corporate').length;
 
   const mindwaveEmbed = aggregateMindWaveEmbed(eventRows);
+  const sphinxEmbed = aggregateSphinxEmbed(eventRows);
 
   return {
     source: 'supabase',
@@ -746,6 +881,9 @@ function aggregateRemoteData(sessionRows, eventRows) {
       mindwavePlays: mindwaveEmbed.totalPlays,
       mindwaveListenSeconds: mindwaveEmbed.totalListenSeconds,
       mindwaveActiveHosts: mindwaveEmbed.uniqueHosts,
+      sphinxOpens: sphinxEmbed.totalOpens,
+      sphinxProfileSaves: sphinxEmbed.profileSaves,
+      sphinxActiveHosts: sphinxEmbed.uniqueHosts,
     },
     audience: {
       byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -766,6 +904,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
     features,
     mayaByApp,
     mindwaveEmbed,
+    sphinxEmbed,
     abExperiments: aggregateAbExperiments(sessions, eventRows, feedback),
     favoriteVotes,
     errors,
@@ -898,15 +1037,21 @@ exports.handler = async (event) => {
         'experiment_override',
         'auto_tour_metric',
         'mindwave_embed_event',
+        'sphinx_embed_event',
+        'chatbot_event',
       ]);
 
       if (eventTypes.has(type)) {
         const defaultAppName =
           type === 'mindwave_embed_event'
             ? 'MindWave Embed'
+            : type === 'sphinx_embed_event'
+            ? 'Sphinx Embed'
+            : type === 'chatbot_event'
+            ? payload.botId || payload.appName || 'Sphinx Chatbot'
             : payload.appName || payload.app || payload.metadata?.appId || null;
         const defaultPath =
-          type === 'mindwave_embed_event'
+          type === 'mindwave_embed_event' || type === 'sphinx_embed_event'
             ? payload.hostPath || payload.path || '/'
             : payload.path || sessionSnapshot?.entryPath || null;
         tasks.push(
