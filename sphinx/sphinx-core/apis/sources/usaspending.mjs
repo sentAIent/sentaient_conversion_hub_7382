@@ -47,23 +47,25 @@ export async function searchAwards(opts = {}) {
     order,
   };
 
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(`${BASE}/search/spending_by_award/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    clearTimeout(timer);
     if (!res.ok) {
       const errBody = await res.text().catch(() => '');
       return { error: `HTTP ${res.status}: ${errBody.slice(0, 300)}`, results: [] };
     }
-    return res.json();
+    return await res.json();
   } catch (e) {
     return { error: e.message, results: [] };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

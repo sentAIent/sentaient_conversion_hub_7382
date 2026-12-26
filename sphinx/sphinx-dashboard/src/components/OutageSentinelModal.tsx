@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Zap,
@@ -36,6 +36,15 @@ interface OutageSentinelModalProps {
   onFlyToCoordinates?: (coords: [number, number], zoom?: number) => void;
 }
 
+const LIVE_STATUSPAGE_PROBES = [
+  { id: 'cloudflare', name: 'Cloudflare Edge', url: 'https://www.cloudflarestatus.com/api/v2/status.json' },
+  { id: 'github', name: 'GitHub', url: 'https://www.githubstatus.com/api/v2/status.json' },
+  { id: 'discord', name: 'Discord', url: 'https://discordstatus.com/api/v2/status.json' },
+  { id: 'openai', name: 'OpenAI API', url: 'https://status.openai.com/api/v2/status.json' },
+  { id: 'stripe', name: 'Stripe Billing', url: 'https://status.stripe.com/api/v2/status.json' },
+  { id: 'twilio', name: 'Twilio Comms', url: 'https://status.twilio.com/api/v2/status.json' },
+];
+
 export const OutageSentinelModal: React.FC<OutageSentinelModalProps> = ({
   isOpen,
   onClose,
@@ -47,6 +56,41 @@ export const OutageSentinelModal: React.FC<OutageSentinelModalProps> = ({
   const [activeTab, setActiveTab] = useState<'matrix' | 'epicenters' | 'playbook'>('matrix');
   const [selectedPlaybookKey, setSelectedPlaybookKey] = useState<string>('cellular');
   const [reportedOutageIds, setReportedOutageIds] = useState<Record<string, number>>({});
+  const [liveProbes, setLiveProbes] = useState<Array<{ id: string; name: string; indicator: string; description: string; ok: boolean }>>([]);
+  const [probesLoading, setProbesLoading] = useState(false);
+
+  const runLiveStatusProbes = async () => {
+    setProbesLoading(true);
+    try {
+      const results = await Promise.all(
+        LIVE_STATUSPAGE_PROBES.map(async (p) => {
+          try {
+            const res = await fetch(p.url, { signal: AbortSignal.timeout(4000) });
+            if (!res.ok) return { id: p.id, name: p.name, indicator: 'unknown', description: `HTTP ${res.status}`, ok: false };
+            const json = await res.json();
+            return {
+              id: p.id,
+              name: p.name,
+              indicator: String(json?.status?.indicator || 'none'),
+              description: String(json?.status?.description || 'Operational'),
+              ok: true,
+            };
+          } catch {
+            return { id: p.id, name: p.name, indicator: 'unreachable', description: 'Unreachable / Offline', ok: false };
+          }
+        })
+      );
+      setLiveProbes(results);
+    } finally {
+      setProbesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && liveProbes.length === 0) {
+      runLiveStatusProbes();
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -90,7 +134,7 @@ export const OutageSentinelModal: React.FC<OutageSentinelModalProps> = ({
                   TELECOM &amp; INFRASTRUCTURE OUTAGE SENTINEL
                 </h2>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-900/40 text-cyan-300 border border-cyan-700/50 font-semibold">
-                  DOWNDETECTOR HUD
+                  LIVE PROBES + CONTINGENCY PLAYBOOK
                 </span>
               </div>
               <p className="text-[11px] font-mono text-cyan-400/80">
@@ -107,25 +151,65 @@ export const OutageSentinelModal: React.FC<OutageSentinelModalProps> = ({
           </button>
         </div>
 
-        {/* Global Metric Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-5 py-2.5 bg-neutral-900/70 border-b border-white/5 text-xs font-mono shrink-0">
+        {/* Live Official Statuspage Probes Strip */}
+        <div className="px-5 py-2.5 bg-slate-950/90 border-b border-cyan-900/40 space-y-1.5 shrink-0 font-mono">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="text-emerald-300 font-bold uppercase tracking-wider">
+              Live Backbone Status Probes (Direct Vendor APIs)
+            </span>
+            <button
+              type="button"
+              disabled={probesLoading}
+              onClick={runLiveStatusProbes}
+              className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${probesLoading ? 'animate-spin' : ''}`} />
+              <span>{probesLoading ? 'Probing...' : 'Refresh Probes'}</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[10px]">
+            {liveProbes.map((pr) => {
+              const healthy = pr.ok && pr.indicator === 'none';
+              const degraded = pr.ok && pr.indicator !== 'none';
+              return (
+                <span
+                  key={pr.id}
+                  className={`px-2 py-0.5 rounded border flex items-center gap-1 ${
+                    healthy
+                      ? 'bg-emerald-950/50 border-emerald-600/50 text-emerald-200'
+                      : degraded
+                        ? 'bg-amber-950/70 border-amber-500 text-amber-200'
+                        : 'bg-slate-900 border-slate-700 text-gray-400'
+                  }`}
+                  title={pr.description}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${healthy ? 'bg-emerald-400' : degraded ? 'bg-amber-400' : 'bg-gray-500'}`} />
+                  <strong>{pr.name}:</strong> {pr.ok ? (pr.indicator === 'none' ? 'Operational' : pr.description) : 'No response'}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Baseline Reference Metrics Ribbon (clearly marked as reference scenario data) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-5 py-2 bg-neutral-900/70 border-b border-white/5 text-xs font-mono shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-gray-400">National Status:</span>
+            <span className="text-gray-400">Reference Directory:</span>
             <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${threatColor}`}>
-              {summary.nationalThreatLevel}
+              BASELINE MODEL ({summary.nationalThreatLevel})
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-400">Critical Outages:</span>
-            <span className="text-red-400 font-bold">{summary.criticalCount} Active</span>
+            <span className="text-gray-400">Cataloged Nodes:</span>
+            <span className="text-cyan-300 font-bold">{services.length} Services</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-400">Degraded Nodes:</span>
-            <span className="text-amber-400 font-bold">{summary.degradedCount} Services</span>
+            <span className="text-gray-400">Live Probe Degraded:</span>
+            <span className="text-amber-400 font-bold">{liveProbes.filter((p) => p.ok && p.indicator !== 'none').length} / {liveProbes.length || 6}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-gray-400">Peak Anomaly:</span>
-            <span className="text-rose-400 font-bold">{summary.highestSpikeService.spikeRatio}x ({summary.highestSpikeService.name.split(' ')[0]})</span>
+            <span className="text-gray-400">Crowd Reports:</span>
+            <span className="text-rose-400 font-bold">{Object.values(reportedOutageIds).reduce((a, b) => a + b, 0)} logged</span>
           </div>
         </div>
 

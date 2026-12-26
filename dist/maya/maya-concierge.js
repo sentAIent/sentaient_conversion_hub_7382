@@ -326,6 +326,23 @@
   var registeredActionHandler = null;
   var pendingPassportSession = null;
   var eventListeners = {};
+  var widgetStats = {
+    appId: appId || null,
+    opens: 0,
+    closes: 0,
+    queries: 0,
+    turns: 0,
+    actions: 0,
+    errors: 0,
+    speakingCount: 0,
+    openStartedAt: null,
+    totalOpenSeconds: 0,
+    lastEventAt: null,
+  };
+
+  function markStatEvent() {
+    widgetStats.lastEventAt = new Date().toISOString();
+  }
 
   function emitBridge(eventName, payload) {
     var list = eventListeners[eventName] || [];
@@ -1098,6 +1115,11 @@
   function openWidget(trigger) {
     if (isDisabledByRemote) return;
     if (!iframe.src) iframe.src = buildEmbedUrl();
+    if (!isOpen) {
+      widgetStats.opens += 1;
+      widgetStats.openStartedAt = Date.now();
+      markStatEvent();
+    }
     isOpen = true;
     proactiveBubble.style.display = 'none';
     panel.style.display = 'block';
@@ -1113,6 +1135,14 @@
 
   function closeWidget() {
     var wasOpen = isOpen;
+    if (wasOpen) {
+      widgetStats.closes += 1;
+      if (widgetStats.openStartedAt) {
+        widgetStats.totalOpenSeconds += Math.max(1, Math.round((Date.now() - widgetStats.openStartedAt) / 1000));
+        widgetStats.openStartedAt = null;
+      }
+      markStatEvent();
+    }
     isOpen = false;
     panel.style.display = 'none';
     applyPlacementLayout();
@@ -1277,9 +1307,52 @@
         panel.style.height = 'min(620px, ' + maxHCalc + ')';
       }
     } else if (t === 'maya:speaking-start') {
+      widgetStats.speakingCount += 1;
+      markStatEvent();
       emitBridge('speaking-start', { appId: appId || null });
     } else if (t === 'maya:speaking-end') {
+      markStatEvent();
       emitBridge('speaking-end', { appId: appId || null });
+    } else if (t === 'maya:query') {
+      widgetStats.queries += 1;
+      markStatEvent();
+      emitBridge('query', {
+        appId: appId || null,
+        query: ev.data.query || '',
+        personaId: ev.data.personaId || null,
+        workflowMode: ev.data.workflowMode || null,
+        vision: Boolean(ev.data.vision),
+      });
+    } else if (t === 'maya:turn-completed') {
+      widgetStats.turns += 1;
+      markStatEvent();
+      emitBridge('turn-completed', {
+        appId: appId || null,
+        latencyMs: Number(ev.data.latencyMs) || 0,
+        mode: ev.data.mode || 'offline',
+        modelUsed: ev.data.modelUsed || null,
+        emotion: ev.data.emotion || null,
+        actionsCount: Number(ev.data.actionsCount) || 0,
+        success: ev.data.success !== false,
+      });
+    } else if (t === 'maya:action-executed') {
+      widgetStats.actions += 1;
+      markStatEvent();
+      emitBridge('action-executed', {
+        appId: appId || null,
+        actionName: ev.data.name || ev.data.actionName || 'host_action',
+        ok: ev.data.ok !== false,
+        error: ev.data.error || null,
+      });
+    } else if (t === 'maya:error') {
+      widgetStats.errors += 1;
+      markStatEvent();
+      emitBridge('error', {
+        appId: appId || null,
+        type: ev.data.errorType || ev.data.type || 'maya_error',
+        message: ev.data.message || 'Embedded Maya error',
+        stage: ev.data.stage || 'iframe',
+      });
     } else if (t === 'maya:stage-visible') {
       emitBridge('stage-visible', { visible: Boolean(ev.data.visible), appId: appId || null });
     } else if (t === 'maya:navigate' && ev.data.path) {
@@ -1291,6 +1364,14 @@
       var actionName = String(ev.data.name || '').trim();
       var isAllowedAction = registeredActionDefs.some(function (a) { return a.name === actionName; });
       if (!isAllowedAction || !registeredActionHandler) {
+        widgetStats.actions += 1;
+        markStatEvent();
+        emitBridge('action-executed', {
+          appId: appId || null,
+          actionName: actionName,
+          ok: false,
+          error: 'Action "' + actionName + '" is not registered by host app.',
+        });
         postToIframe({
           type: 'maya:action-result',
           requestId: reqId,
@@ -1302,6 +1383,14 @@
       Promise.resolve()
         .then(function () { return registeredActionHandler(actionName, ev.data.params || {}); })
         .then(function (res) {
+          widgetStats.actions += 1;
+          markStatEvent();
+          emitBridge('action-executed', {
+            appId: appId || null,
+            actionName: actionName,
+            ok: true,
+            error: null,
+          });
           postToIframe({
             type: 'maya:action-result',
             requestId: reqId,
@@ -1310,11 +1399,21 @@
           });
         })
         .catch(function (err) {
+          var errMsg = (err && err.message) || 'Host action execution failed.';
+          widgetStats.actions += 1;
+          widgetStats.errors += 1;
+          markStatEvent();
+          emitBridge('action-executed', {
+            appId: appId || null,
+            actionName: actionName,
+            ok: false,
+            error: errMsg,
+          });
           postToIframe({
             type: 'maya:action-result',
             requestId: reqId,
             ok: false,
-            error: (err && err.message) || 'Host action execution failed.',
+            error: errMsg,
           });
         });
     }
@@ -1378,6 +1477,25 @@
         setPlacement(nextCfg.launcher);
       }
       postToIframe({ type: 'maya:update-config', config: parsedConfig });
+    },
+    getStats: function () {
+      var liveOpenSeconds = widgetStats.openStartedAt
+        ? Math.max(1, Math.round((Date.now() - widgetStats.openStartedAt) / 1000))
+        : 0;
+      return {
+        appId: widgetStats.appId,
+        opens: widgetStats.opens,
+        closes: widgetStats.closes,
+        queries: widgetStats.queries,
+        turns: widgetStats.turns,
+        actions: widgetStats.actions,
+        errors: widgetStats.errors,
+        speakingCount: widgetStats.speakingCount,
+        totalOpenSeconds: widgetStats.totalOpenSeconds + liveOpenSeconds,
+        isOpen: isOpen,
+        isReady: isReady,
+        lastEventAt: widgetStats.lastEventAt,
+      };
     },
   };
 })();

@@ -147,6 +147,24 @@ import { getCrimeDataForCity } from './lib/crime/crime_service.mjs';
 import { getAviationSafetyReport } from './lib/aviation/safety_intel.mjs';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import {
+  getConfiguredProviders as getAlertProviders,
+  dispatchToServerChannels,
+  checkTextbeltQuota,
+  detectTelegramChatId,
+  resolveAlertEnv,
+} from './lib/alertDispatch.mjs';
+import {
+  getProfile as getAlertProfile,
+  getFullProfileForMonitor,
+  upsertProfile as upsertAlertProfile,
+  deleteProfile as deleteAlertProfile,
+  listActiveMonitorProfiles,
+  saveMonitorState,
+  getProfileStoreStats,
+} from './lib/alertProfileStore.mjs';
+import { evaluateProfileInBackground } from './lib/alertMonitor.mjs';
+import { getMayaTtsStatus, synthesizeMayaSpeech } from './lib/mayaTts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const opensky = new OpenSkyService();
@@ -420,10 +438,22 @@ app.post('/api/defense/frigate', async (req, res) => {
   res.status(200).send('OK');
 });
 
-// Home Assistant Sensor Webhook
+// Home Assistant Sensor Webhook + Manual Defense Commands
 app.post('/api/defense/home-assistant', async (req, res) => {
-  const { entity_id, state } = req.body;
-  
+  const { entity_id, state, action } = req.body || {};
+
+  if (action) {
+    try {
+      if (action === 'lock_doors') await haController.lockAllDoors();
+      else if (action === 'pulse_lights') await haController.pulseRedLights();
+      else if (action === 'arm_sensors') console.log('[Sphinx Base Defense] Perimeter sensors armed.');
+      else return res.status(400).send('Unknown action');
+      return res.status(200).send('OK');
+    } catch (e) {
+      return res.status(500).send(e.message);
+    }
+  }
+
   console.log(`[Sphinx Base Defense] Sensor ${entity_id} changed to ${state}.`);
   const assessment = await evaluator.evaluateData('Home Assistant', { entity: entity_id, state });
   console.log(`[Sphinx Base Defense] Assessment: ${assessment}`);
@@ -512,21 +542,6 @@ app.post('/api/vision/detect', async (req, res) => {
   res.status(200).send('OK');
 });
 
-// Physical Defense Manual Hooks
-app.post('/api/defense/home-assistant', async (req, res) => {
-  const { action } = req.body;
-  console.log(`[Sphinx Base Defense] Manual override triggered: ${action}`);
-  try {
-    if (action === 'lock_doors') await haController.lockAllDoors();
-    else if (action === 'pulse_lights') await haController.pulseRedLights();
-    else if (action === 'arm_sensors') console.log('[Sphinx Base Defense] Perimeter sensors armed.');
-    else return res.status(400).send('Unknown action');
-    res.status(200).send('OK');
-  } catch (e) {
-    res.status(500).send(e.message);
-  }
-});
-
 // 3. Voice Interface Hooks (openWakeWord + Whisper + Piper)
 app.post('/api/voice/command', async (req, res) => {
   const { command } = req.body;
@@ -566,12 +581,12 @@ app.get('/api/intel/aviation-crashes', (req, res) => {
 });
 
 // Crime & Threat Intel by City & Neighborhood Route
-app.get('/api/crime/city', (req, res) => {
+app.get('/api/crime/city', async (req, res) => {
   try {
     const cityName = req.query.name || req.query.city || 'chicago';
     const lat = req.query.lat ? Number(req.query.lat) : undefined;
     const lon = req.query.lon ? Number(req.query.lon) : undefined;
-    const data = getCrimeDataForCity(cityName, lat, lon);
+    const data = await getCrimeDataForCity(cityName, lat, lon);
     res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -595,7 +610,7 @@ app.post('/api/ai/chat', async (req, res) => {
     // Check if query is about crime or cities
     if (lower.includes('crime') || lower.includes('safe') || lower.includes('neighborhood') || lower.includes('homicide') || lower.includes('theft') || lower.includes('chicago') || lower.includes('york') || lower.includes('francisco') || lower.includes('angeles')) {
       const detectedCity = lower.includes('chicago') ? 'Chicago' : lower.includes('york') ? 'New York' : lower.includes('francisco') ? 'San Francisco' : lower.includes('angeles') ? 'Los Angeles' : (mapContext?.city || 'Chicago');
-      domainData = { ...(domainData || {}), crime: getCrimeDataForCity(detectedCity, mapContext?.center?.lat, mapContext?.center?.lon) };
+      domainData = { ...(domainData || {}), crime: await getCrimeDataForCity(detectedCity, mapContext?.center?.lat, mapContext?.center?.lon) };
     }
 
     const systemPrompt = `You are SPHINX AI, an elite tactical geospatial intelligence analyst and OSINT operative.
@@ -639,7 +654,7 @@ Based on empirical analysis of historical NTSB and Aviation Safety Network recor
 2. **Flight Phase Breakdown:** **53.4%** occur during Approach & Landing, **20.1%** during Takeoff & Initial Climb, and **14.8%** En Route.
 3. **Primary Fatal Hazard:** Loss of Control In-Flight (LOC-I) accounts for **38.5%** of fatal incidents, followed by Controlled Flight Into Terrain (CFIT) at **18.2%**.`;
       } else if (lower.includes('crime') || lower.includes('safe') || lower.includes('neighborhood')) {
-        const cityData = domainData?.crime || getCrimeDataForCity(mapContext?.city || 'Chicago', mapContext?.center?.lat, mapContext?.center?.lon);
+        const cityData = domainData?.crime || (await getCrimeDataForCity(mapContext?.city || 'Chicago', mapContext?.center?.lat, mapContext?.center?.lon));
         replyText = `### 🚨 TACTICAL CRIME & THREAT ASSESSMENT: ${cityData.city.toUpperCase()}
 
 Sphinx OSINT crime intelligence has evaluated safety indices and incident distributions across **${cityData.neighborhoods.length} key sectors**:
@@ -680,17 +695,32 @@ All tactical layers, ephemeris, and crime heatmaps remain operational across cur
 
 // Start DJI RTMP Server
 startRTMPServer();
-// Start Live Crime Incident Polling
-setInterval(async () => {
-  // In a real app, locations come from the DB. Using hardcoded user ZIPs for now.
-  const incidents = await fetchLiveIncidents([{zip: "96150"}, {zip: "89460"}]);
-  const message = JSON.stringify({ type: "crime_incidents", data: incidents });
-  if (global.wss) {
-    global.wss.clients.forEach(client => {
-      if (client.readyState === 1) client.send(message);
-    });
-  }
-}, 15000);
+// Start Live Crime Incident Polling (only when operator-configured ZIPs are provided via SPHINX_CRIME_ZIPS)
+const configuredCrimeZips = String(process.env.SPHINX_CRIME_ZIPS || '')
+  .split(',')
+  .map((z) => z.trim())
+  .filter(Boolean)
+  .map((zip) => ({ zip }));
+
+if (configuredCrimeZips.length > 0) {
+  setInterval(async () => {
+    try {
+      const incidents = await fetchLiveIncidents(configuredCrimeZips);
+      const message = JSON.stringify({ type: "crime_incidents", data: incidents });
+      if (global.wss) {
+        global.wss.clients.forEach(client => {
+          if (client.readyState === 1) {
+            try {
+              client.send(message);
+            } catch {}
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('[Sphinx WS] Crime poll error:', err?.message || err);
+    }
+  }, 15000);
+}
 // Start Drone Telemetry Bridge
 startTelemetryBridge((payload) => {
   const message = JSON.stringify(payload);
@@ -700,6 +730,441 @@ startTelemetryBridge((payload) => {
     });
   }
 });
+// ============================================
+// STRIPE BILLING & ACCOUNT DELETION ROUTES
+// ============================================
+const SPHINX_BUILTIN_STRIPE_CATALOG = {
+  sphinx_pro_tactical: {
+    key: 'sphinx_pro_tactical',
+    name: 'SPHINX Pro Tactical',
+    description: 'Stealth Anti-ALPR routing, ALPR FOV cones, live flight hazard badges, GPU crime heatmaps, HD satellite & unlimited SPHINX AI.',
+    price: 29,
+    currency: 'usd',
+    mode: 'subscription',
+    interval: 'month'
+  },
+  sphinx_sovereign_sentinel: {
+    key: 'sphinx_sovereign_sentinel',
+    name: 'SPHINX Sovereign Sentinel',
+    description: 'Everything in Pro Tactical plus offline tile pack downloader, 3D celestial dome, range rings, drone RTSP, RF scanner & base defense.',
+    price: 99,
+    currency: 'usd',
+    mode: 'subscription',
+    interval: 'month'
+  }
+};
+
+function loadCoreStripeCatalog() {
+  const catalogPath = path.resolve(__dirname, '../../matrix/server/stripe-catalog.json');
+  try {
+    if (fs.existsSync(catalogPath)) {
+      return { ...SPHINX_BUILTIN_STRIPE_CATALOG, ...JSON.parse(fs.readFileSync(catalogPath, 'utf8')) };
+    }
+  } catch {}
+  return { ...SPHINX_BUILTIN_STRIPE_CATALOG };
+}
+
+function getCoreSafeOrigin(req) {
+  const candidate = req.body?.origin || req.headers?.origin || '';
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === 'sentaient.com' || parsed.hostname.endsWith('.netlify.app')) {
+      return candidate.replace(/\/+$/, '');
+    }
+  } catch {}
+  return 'http://localhost:3007';
+}
+
+function sanitizeCoreRelPath(rawPath, fallback) {
+  if (typeof rawPath !== 'string') return fallback;
+  const trimmed = rawPath.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return fallback;
+  return trimmed;
+}
+
+app.get('/api/matrix/stripe/catalog', (req, res) => {
+  res.json({ catalog: loadCoreStripeCatalog() });
+});
+
+app.post('/api/matrix/stripe/checkout', async (req, res) => {
+  try {
+    const secretKey = process.env.STRIPE_SECRET_KEY || '';
+    if (!/^sk_(test|live)_/.test(secretKey)) {
+      return res.status(503).json({
+        error: 'Stripe billing is not configured on this local server. Set STRIPE_SECRET_KEY in sphinx-core/.env or deploy on Netlify.'
+      });
+    }
+
+    const body = req.body || {};
+    const catalog = loadCoreStripeCatalog();
+    const item = body.productKey ? catalog[body.productKey] : null;
+    const customAmount = body.amountDollars ? Number(body.amountDollars) : null;
+    const effectivePrice = customAmount && customAmount > 0 ? customAmount : Number(item?.price || 0);
+    if (!effectivePrice || effectivePrice <= 0) {
+      return res.status(400).json({ error: 'Invalid or missing price/productKey.' });
+    }
+
+    const effectiveMode = body.mode === 'subscription' || (!body.mode && item?.mode === 'subscription') ? 'subscription' : 'payment';
+    const effectiveInterval = body.interval === 'year' || item?.interval === 'year' ? 'year' : 'month';
+    const origin = getCoreSafeOrigin(req);
+    const successPath = sanitizeCoreRelPath(body.successPath, '/?checkout_status=success');
+    const cancelPath = sanitizeCoreRelPath(body.cancelPath, '/?checkout_status=cancelled');
+    const joinChar = successPath.includes('?') ? '&' : '?';
+
+    const sphinxTier =
+      body.metadata?.sphinxTier ||
+      (body.productKey === 'sphinx_sovereign_sentinel' || body.productKey === 'app_sphinx_premium' || body.productKey === 'app_sphinx_enterprise'
+        ? 'sovereign'
+        : body.productKey === 'sphinx_pro_tactical' || body.productKey === 'app_sphinx_pro'
+          ? 'pro'
+          : '');
+
+    const form = new URLSearchParams();
+    form.set('mode', effectiveMode);
+    form.set('allow_promotion_codes', 'true');
+    form.set('billing_address_collection', effectiveMode === 'subscription' ? 'required' : 'auto');
+    form.set('success_url', `${origin}${successPath}${joinChar}session_id={CHECKOUT_SESSION_ID}`);
+    form.set('cancel_url', `${origin}${cancelPath}`);
+    form.set('line_items[0][quantity]', String(Math.max(1, Number(body.quantity) || 1)));
+    form.set('line_items[0][price_data][currency]', (body.currency || item?.currency || 'usd').toLowerCase());
+    form.set('line_items[0][price_data][unit_amount]', String(Math.round(effectivePrice * 100)));
+    form.set('line_items[0][price_data][product_data][name]', body.name || item?.name || 'sentAIent Order');
+    const desc = body.description || item?.description;
+    if (desc) form.set('line_items[0][price_data][product_data][description]', String(desc));
+    if (effectiveMode === 'subscription') {
+      form.set('line_items[0][price_data][recurring][interval]', effectiveInterval);
+    }
+    if (body.clientReferenceId) form.set('client_reference_id', String(body.clientReferenceId));
+    if (body.customerEmail && String(body.customerEmail).includes('@')) {
+      form.set('customer_email', String(body.customerEmail).trim());
+    }
+
+    const metaEntries = {
+      productKey: String(body.productKey || 'custom_order'),
+      ...(sphinxTier ? { sphinxTier: String(sphinxTier) } : {}),
+      ...(body.metadata && typeof body.metadata === 'object' ? body.metadata : {})
+    };
+    for (const [k, v] of Object.entries(metaEntries)) {
+      if (v === undefined || v === null) continue;
+      form.set(`metadata[${k}]`, String(v));
+      if (effectiveMode === 'subscription') {
+        form.set(`subscription_data[metadata][${k}]`, String(v));
+      }
+    }
+
+    const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: form.toString()
+    });
+    const session = await stripeRes.json();
+    if (!stripeRes.ok) {
+      return res.status(stripeRes.status).json({ error: session?.error?.message || 'Stripe checkout error' });
+    }
+    res.json({ ok: true, url: session.url, sessionId: session.id, via: 'checkout_session' });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Stripe checkout error' });
+  }
+});
+
+app.get('/api/matrix/stripe/verify-session', async (req, res) => {
+  try {
+    const secretKey = process.env.STRIPE_SECRET_KEY || '';
+    const sessionId = String(req.query.session_id || '').trim();
+    if (!/^sk_(test|live)_/.test(secretKey) || !sessionId) {
+      return res.json({ verified: false });
+    }
+    const stripeRes = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+      headers: { Authorization: `Bearer ${secretKey}` }
+    });
+    if (!stripeRes.ok) return res.json({ verified: false });
+    const session = await stripeRes.json();
+    return res.json({
+      verified: true,
+      id: session.id,
+      status: session.status,
+      paymentStatus: session.payment_status,
+      amountTotalDollars: typeof session.amount_total === 'number' ? session.amount_total / 100 : null,
+      currency: (session.currency || 'usd').toUpperCase(),
+      customerEmail: session.customer_details?.email || session.customer_email || null,
+      productKey: session.metadata?.productKey || null,
+      sphinxTier: session.metadata?.sphinxTier || null,
+      mode: session.mode || null,
+      subscriptionId: typeof session.subscription === 'string' ? session.subscription : session.subscription?.id || null,
+      metadata: session.metadata || {}
+    });
+  } catch {
+    res.json({ verified: false });
+  }
+});
+
+app.post('/api/account/delete', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ ok: false, error: 'A valid account email address is required.' });
+    }
+    const requestId = `del_${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now().toString(36)}`;
+    const dataDir = path.resolve(__dirname, 'data');
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    const record = {
+      requestId,
+      email,
+      notes: req.body?.notes ? String(req.body.notes).slice(0, 500) : '',
+      source: req.body?.source || 'sphinx_local',
+      status: 'queued_verification',
+      createdAt: new Date().toISOString()
+    };
+    fs.appendFileSync(path.join(dataDir, 'deletion_requests.jsonl'), JSON.stringify(record) + '\n', 'utf8');
+    if (req.body?.clearLocalPins) {
+      try {
+        const pins = await profileService.getPins();
+        for (const p of pins) {
+          if (p?.id) await profileService.deletePin(p.id);
+        }
+      } catch {}
+    }
+    res.json({ ok: true, mode: 'queued_verification', requestId, message: 'Deletion request recorded for processing.' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || 'Account deletion request failed.' });
+  }
+});
+
+// ============================================
+// MULTI-CHANNEL ALERT DISPATCH ROUTES
+// ============================================
+app.get('/api/alerts/channels', (req, res) => {
+  res.json({ ok: true, providers: getAlertProviders(process.env) });
+});
+
+app.post('/api/alerts/dispatch', async (req, res) => {
+  try {
+    const action = req.body?.action;
+    if (action === 'textbelt_quota') {
+      return res.json(await checkTextbeltQuota(req.body?.apiKey, process.env));
+    }
+    if (action === 'telegram_detect_chat') {
+      return res.json(await detectTelegramChatId(req.body?.botToken, process.env));
+    }
+    const alert = req.body?.alert;
+    if (!alert || !alert.title) {
+      return res.status(400).json({ ok: false, error: 'Missing alert payload with title.' });
+    }
+    const results = await dispatchToServerChannels(alert, req.body?.channels || {}, process.env);
+    try {
+      const dataDir = path.resolve(__dirname, 'data');
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      fs.appendFileSync(
+        path.join(dataDir, 'alert_dispatch_log.jsonl'),
+        JSON.stringify({ alertId: alert.id || null, title: alert.title, severity: alert.severity, results, sentAt: new Date().toISOString() }) + '\n',
+        'utf8'
+      );
+    } catch {}
+    res.json({ ok: true, alertId: alert.id || `alert_${Date.now()}`, results, dispatchedAt: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Alert dispatch error.' });
+  }
+});
+
+// ============================================
+// CLOUD SYNC PROFILES & 24/7 BACKGROUND MONITOR
+// ============================================
+const ALERT_MONITOR_INTERVAL_MS = Math.max(
+  60_000,
+  Number(process.env.ALERT_MONITOR_INTERVAL_MS || 300_000)
+);
+let isMonitorSweepRunning = false;
+let lastMonitorSweepAt = null;
+let lastMonitorSweepSummary = null;
+
+async function runAllProfilesMonitorSweep() {
+  if (isMonitorSweepRunning) {
+    return { ok: true, skipped: true, reason: 'sweep_already_running' };
+  }
+  isMonitorSweepRunning = true;
+  try {
+    const active = await listActiveMonitorProfiles();
+    let totalAlertsTriggered = 0;
+    let totalFeedsChecked = 0;
+    const perProfile = [];
+    for (const prof of active) {
+      const result = await evaluateProfileInBackground(prof, { env: process.env });
+      await saveMonitorState(prof.profileId, result.nextMonitorState);
+      totalAlertsTriggered += result.alertsTriggered || 0;
+      totalFeedsChecked += result.feedsChecked || 0;
+      perProfile.push({
+        profileId: prof.profileId,
+        feedsChecked: result.feedsChecked,
+        alertsTriggered: result.alertsTriggered,
+      });
+    }
+    lastMonitorSweepAt = new Date().toISOString();
+    lastMonitorSweepSummary = {
+      evaluatedAt: lastMonitorSweepAt,
+      profilesEvaluated: active.length,
+      totalFeedsChecked,
+      totalAlertsTriggered,
+    };
+    return { ok: true, ...lastMonitorSweepSummary, profiles: perProfile };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Background monitor sweep failed.' };
+  } finally {
+    isMonitorSweepRunning = false;
+  }
+}
+
+app.get('/api/alerts/profile', async (req, res) => {
+  try {
+    const profileId = String(req.query?.profileId || '').trim();
+    const syncToken = String(req.headers['x-sync-token'] || '').trim();
+    const result = await getAlertProfile(profileId, syncToken);
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ ok: false, error: result.error });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Failed to read alert profile.' });
+  }
+});
+
+const handleUpsertAlertProfile = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const syncToken = String(req.headers['x-sync-token'] || body.syncToken || '').trim();
+    const result = await upsertAlertProfile({
+      profileId: String(body.profileId || '').trim(),
+      syncToken,
+      uid: body.uid || null,
+      prefs: body.prefs,
+      homeLocation: body.homeLocation,
+      timezone: body.timezone || 'UTC',
+      backgroundMonitoringEnabled: body.backgroundMonitoringEnabled,
+    });
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ ok: false, error: result.error });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Failed to save alert profile.' });
+  }
+};
+
+app.put('/api/alerts/profile', handleUpsertAlertProfile);
+app.post('/api/alerts/profile', handleUpsertAlertProfile);
+
+app.delete('/api/alerts/profile', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const profileId = String(req.query?.profileId || body.profileId || '').trim();
+    const syncToken = String(req.headers['x-sync-token'] || body.syncToken || '').trim();
+    const result = await deleteAlertProfile(profileId, syncToken);
+    if (!result.ok) {
+      return res.status(result.status || 400).json({ ok: false, error: result.error });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Failed to delete alert profile.' });
+  }
+});
+
+app.get('/api/alerts/monitor/status', async (req, res) => {
+  try {
+    const stats = await getProfileStoreStats();
+    res.json({
+      ok: true,
+      mode: 'sphinx_core_daemon',
+      running: true,
+      intervalMs: ALERT_MONITOR_INTERVAL_MS,
+      activeProfiles: stats.activeProfiles,
+      totalProfiles: stats.totalProfiles,
+      lastSweepAt: lastMonitorSweepAt,
+      lastSweepSummary: lastMonitorSweepSummary,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Monitor status unavailable.' });
+  }
+});
+
+app.post('/api/alerts/monitor/run', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const resolvedEnv = resolveAlertEnv(process.env);
+    const internalKey = String(req.headers['x-internal-key'] || '').trim();
+
+    if (body.all === true) {
+      const configuredInternalKey = String(resolvedEnv.AUTOPILOT_INTERNAL_API_KEY || '').trim();
+      const host = String(req.headers.host || '');
+      const isLocalReq = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+      if (!isLocalReq && (!configuredInternalKey || internalKey !== configuredInternalKey)) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized full-sweep request.' });
+      }
+      return res.json(await runAllProfilesMonitorSweep());
+    }
+
+    const profileId = String(body.profileId || req.query?.profileId || '').trim();
+    const syncToken = String(req.headers['x-sync-token'] || body.syncToken || '').trim();
+    const profRes = await getFullProfileForMonitor(profileId, syncToken);
+    if (!profRes.ok) {
+      return res.status(profRes.status || 400).json({ ok: false, error: profRes.error });
+    }
+
+    // Re-read full stored record for monitor state via list/upsert internal state
+    const evalProfile = {
+      ...profRes.profile,
+      backgroundMonitoringEnabled:
+        typeof body.force === 'boolean' && body.force ? true : profRes.profile.backgroundMonitoringEnabled,
+    };
+    const result = await evaluateProfileInBackground(evalProfile, { env: process.env });
+    await saveMonitorState(profileId, result.nextMonitorState);
+    res.json({
+      ok: true,
+      profileId,
+      skipped: result.skipped,
+      reason: result.reason || null,
+      evaluatedAt: result.evaluatedAt,
+      feedsChecked: result.feedsChecked,
+      candidatesFound: result.candidatesFound || 0,
+      alertsTriggered: result.alertsTriggered,
+      dispatchedRecords: result.dispatchedRecords,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || 'Background monitor execution failed.' });
+  }
+});
+
+setInterval(() => {
+  runAllProfilesMonitorSweep().catch(() => {});
+}, ALERT_MONITOR_INTERVAL_MS);
+
+// ============================================
+// MAYA NEURAL HUMAN VOICE TTS ROUTES
+// ============================================
+app.get('/api/maya/tts/status', (req, res) => {
+  res.json(getMayaTtsStatus(process.env));
+});
+
+app.post('/api/maya/tts', async (req, res) => {
+  try {
+    const result = await synthesizeMayaSpeech(req.body || {}, process.env);
+    if (result.audioBuffer) {
+      res.setHeader('Content-Type', result.contentType || 'audio/mpeg');
+      res.setHeader('X-Maya-TTS-Provider', result.provider || 'neural');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(result.audioBuffer);
+    }
+    return res.status(result.status || 503).json({
+      ok: false,
+      unconfigured: Boolean(result.unconfigured),
+      error: result.error || 'Neural TTS unavailable.',
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'TTS relay error' });
+  }
+});
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 global.wss = wss;

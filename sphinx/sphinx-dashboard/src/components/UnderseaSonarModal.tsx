@@ -18,6 +18,7 @@ import {
   SubmarineClass,
   SonarLinkBudget
 } from '../lib/maritime/underseaSonarEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 
 interface UnderseaSonarModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ export const UnderseaSonarModal: React.FC<UnderseaSonarModalProps> = ({
   isOpen,
   onClose,
   onFlyToSonar,
-  subCoords = [-122.4194, 37.7749]
+  subCoords
 }) => {
   const [selectedSubKey, setSelectedSubKey] = useState<SubmarineClass>('TYPE_094_SSBN');
   const [depthMeters, setDepthMeters] = useState<number>(250);
@@ -39,6 +40,13 @@ export const UnderseaSonarModal: React.FC<UnderseaSonarModalProps> = ({
   const [rangeNm, setRangeNm] = useState<number>(18);
 
   if (!isOpen) return null;
+
+  const hasValidSubCoords = Boolean(
+    subCoords &&
+      Number.isFinite(subCoords[0]) &&
+      Number.isFinite(subCoords[1]) &&
+      !isDefaultUnsetHomeLocation({ lat: subCoords[1], lon: subCoords[0] })
+  );
 
   const currentSub = SUBMARINE_CATALOG[selectedSubKey];
 
@@ -271,8 +279,14 @@ export const UnderseaSonarModal: React.FC<UnderseaSonarModalProps> = ({
           <button
             type="button"
             data-testid="sonar-fly-btn"
-            onClick={() => onFlyToSonar && onFlyToSonar(subCoords)}
-            className="px-3 py-1.5 rounded-lg bg-cyan-900/60 hover:bg-cyan-800 text-cyan-200 border border-cyan-600/40 font-bold transition-all flex items-center gap-1.5"
+            disabled={!hasValidSubCoords}
+            title={
+              hasValidSubCoords
+                ? 'Center map on sonar contact'
+                : 'Set Home Location or pan the map to a real area first'
+            }
+            onClick={() => hasValidSubCoords && subCoords && onFlyToSonar && onFlyToSonar(subCoords)}
+            className="px-3 py-1.5 rounded-lg bg-cyan-900/60 hover:bg-cyan-800 text-cyan-200 border border-cyan-600/40 font-bold transition-all flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <MapPin className="w-3.5 h-3.5" />
             <span>CENTER SONAR CONTACT ON MAP</span>

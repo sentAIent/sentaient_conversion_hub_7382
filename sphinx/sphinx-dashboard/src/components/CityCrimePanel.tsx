@@ -7,6 +7,8 @@ import { CrimeSettingsModal } from './CrimeSettingsModal';
 interface CityCrimePanelProps {
   activeCityCrime: CityCrimeData | null;
   currentCoords?: { lat: number; lon: number };
+  homeLocationConfigured?: boolean;
+  onOpenSetupGuide?: () => void;
   onPinpointCurrentView?: () => void;
   onSelectCity: (city: string, lat?: number, lon?: number) => void;
   onSelectNeighborhood: (neighborhood: NeighborhoodProfile) => void;
@@ -18,22 +20,27 @@ interface CityCrimePanelProps {
   onClose: () => void;
 }
 
-const POPULAR_METROS = [
-  { name: 'Chicago', lat: 41.8781, lon: -87.6298 },
-  { name: 'New York', lat: 40.7128, lon: -74.0060 },
-  { name: 'San Francisco', lat: 37.7749, lon: -122.4194 },
-  { name: 'Los Angeles', lat: 34.0522, lon: -118.2437 },
+const POPULAR_METROS: Array<{ name: string; lat: number; lon: number; live?: boolean }> = [
+  { name: 'Las Vegas', lat: 36.1699, lon: -115.1398, live: true },
+  { name: 'Chicago', lat: 41.8781, lon: -87.6298, live: true },
+  { name: 'San Francisco', lat: 37.7749, lon: -122.4194, live: true },
+  { name: 'Los Angeles', lat: 34.0522, lon: -118.2437, live: true },
+  { name: 'New York', lat: 40.7128, lon: -74.0060, live: true },
+  { name: 'Seattle', lat: 47.6062, lon: -122.3321, live: true },
+  { name: 'Dallas', lat: 32.7767, lon: -96.7970, live: true },
+  { name: 'Austin', lat: 30.2672, lon: -97.7431, live: true },
+  { name: 'Kansas City', lat: 39.0997, lon: -94.5786, live: true },
   { name: 'Washington D.C.', lat: 38.9072, lon: -77.0369 },
   { name: 'Miami', lat: 25.7617, lon: -80.1918 },
   { name: 'Houston', lat: 29.7604, lon: -95.3698 },
-  { name: 'Atlanta', lat: 33.7490, lon: -84.3880 },
-  { name: 'Dallas', lat: 32.7767, lon: -96.7970 },
-  { name: 'Seattle', lat: 47.6062, lon: -122.3321 }
+  { name: 'Atlanta', lat: 33.7490, lon: -84.3880 }
 ];
 
 export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
   activeCityCrime,
   currentCoords,
+  homeLocationConfigured,
+  onOpenSetupGuide,
   onPinpointCurrentView,
   onSelectCity,
   onSelectNeighborhood,
@@ -122,14 +129,15 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
     setIsSearching(false);
   };
 
-  const currentCityName = activeCityCrime?.city || 'Chicago';
+  const currentCityName = activeCityCrime?.city || '';
+  const displayCityLabel = currentCityName ? currentCityName.toUpperCase() : 'SELECT LOCATION';
   const neighborhoods = activeCityCrime?.neighborhoods || [];
   const incidents = activeCityCrime?.incidents || [];
 
-  // Compute average city safety score
+  // Compute average city safety score (never fabricate 55/100 when no city is loaded)
   const avgSafetyScore = neighborhoods.length > 0
     ? Math.round(neighborhoods.reduce((acc, n) => acc + n.safetyScore, 0) / neighborhoods.length)
-    : 55;
+    : null;
 
   const violentIncidents = incidents.filter(i => i.category === 'violent').length;
   const propertyIncidents = incidents.filter(i => i.category === 'property').length;
@@ -150,10 +158,10 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
               <h2 className="text-sm font-bold text-white tracking-wider">CRIME & THREAT INTEL</h2>
               <span data-testid="crime-panel-city-pill" className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-red-950 text-red-300 border border-red-800 flex items-center gap-1">
                 <MapPin size={10} className="text-red-400 shrink-0" />
-                <span>{currentCityName.toUpperCase()}</span>
+                <span>{displayCityLabel}</span>
               </span>
               <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-red-950/80 border border-red-500/50 text-red-300 font-semibold uppercase">
-                {currentCoords ? `${currentCoords.lat.toFixed(2)}°, ${currentCoords.lon.toFixed(2)}°` : 'VIEW FOCUS'}
+                {currentCoords ? `${currentCoords.lat.toFixed(2)}°, ${currentCoords.lon.toFixed(2)}°` : 'NO LOCATION'}
               </span>
             </div>
             <p className="text-[10px] text-gray-400 mt-0.5">Pinpointed to central map focus • Neighborhood risk scoring</p>
@@ -179,6 +187,26 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Data Origin Banner: Live Official OpenData vs Estimated Fallback Model */}
+      {activeCityCrime && activeCityCrime.dataOrigin === 'live_api' && incidents.some((i) => i.isSynthetic === false) && (
+        <div className="px-3 py-1.5 bg-emerald-950/60 border-b border-emerald-500/40 text-[10px] text-emerald-200 flex items-center gap-1.5 shrink-0">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+          <span>
+            <strong>LIVE POLICE OPENDATA</strong> • {activeCityCrime.feedLabel || 'Official Municipal Dispatch'} ({incidents.filter((i) => i.isSynthetic === false).length} live records • Alerts Armed)
+          </span>
+        </div>
+      )}
+      {activeCityCrime &&
+        (activeCityCrime.dataOrigin === 'estimated_model' ||
+          incidents.some((i) => i.isSynthetic)) && (
+          <div className="px-3 py-1.5 bg-amber-950/60 border-b border-amber-500/40 text-[10px] text-amber-200 flex items-center gap-1.5 shrink-0">
+            <AlertTriangle size={12} className="text-amber-400 shrink-0" />
+            <span>
+              <strong>ESTIMATED RISK MODEL (NO PUBLIC 911 API)</strong> • Simulated visualization markers for this jurisdiction will never trigger fake crime alerts.
+            </span>
+          </div>
+        )}
 
       {/* City Search & Quick Select */}
       <div className="p-3 bg-slate-950/80 border-b border-red-900/40 space-y-2 shrink-0">
@@ -249,13 +277,15 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
               type="button"
               data-testid={`metro-btn-${m.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
               onClick={() => onSelectCity(m.name, m.lat, m.lon)}
-              className={`px-2 py-0.5 rounded-full border transition-all shrink-0 ${
+              className={`px-2 py-0.5 rounded-full border transition-all shrink-0 flex items-center gap-1 ${
                 currentCityName.toLowerCase() === m.name.toLowerCase()
                   ? 'bg-red-900 border-red-400 text-white font-bold shadow-[0_0_10px_rgba(239,68,68,0.4)]'
                   : 'bg-black/60 border-gray-800 text-gray-400 hover:text-white hover:border-gray-700'
               }`}
+              title={m.live ? `${m.name} (Official Live Police OpenData)` : `${m.name} (Estimated Risk Model)`}
             >
-              {m.name}
+              {m.live && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />}
+              <span>{m.name}</span>
             </button>
           ))}
         </div>
@@ -266,9 +296,11 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
         <div className="bg-black/50 p-2 rounded-lg border border-red-900/50">
           <span className="text-[10px] text-gray-400 block">SAFETY SCORE</span>
           <span className={`text-base font-black ${
-            avgSafetyScore < 40 ? 'text-red-400' : avgSafetyScore < 70 ? 'text-amber-400' : 'text-emerald-400'
+            avgSafetyScore === null
+              ? 'text-gray-400'
+              : avgSafetyScore < 40 ? 'text-red-400' : avgSafetyScore < 70 ? 'text-amber-400' : 'text-emerald-400'
           }`}>
-            {avgSafetyScore}/100
+            {avgSafetyScore === null ? '—' : `${avgSafetyScore}/100`}
           </span>
         </div>
         <div className="bg-black/50 p-2 rounded-lg border border-red-900/50">
@@ -316,6 +348,39 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
           <span>Neighborhood Risk Sectors ({neighborhoods.length})</span>
           <span>Click to Fly to Sector</span>
         </div>
+
+        {neighborhoods.length === 0 && (
+          <div className="p-4 rounded-xl bg-amber-950/20 border border-amber-600/40 text-center space-y-2.5">
+            <div className="text-xs font-bold text-amber-200">
+              {homeLocationConfigured === false
+                ? 'Home Location Required for Local Crime Intel'
+                : 'No City Crime Sector Selected'}
+            </div>
+            <p className="text-[11px] text-gray-300 leading-relaxed">
+              SPHINX only displays crime and safety telemetry for your configured Home Location or an explicitly chosen city/viewport — never an unrelated US default.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {homeLocationConfigured === false && onOpenSetupGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenSetupGuide}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold text-[11px] transition-colors"
+                >
+                  Set Home Location
+                </button>
+              )}
+              {onPinpointCurrentView && (
+                <button
+                  type="button"
+                  onClick={onPinpointCurrentView}
+                  className="px-3 py-1.5 rounded-lg bg-red-950 hover:bg-red-900 border border-red-600 text-red-200 font-bold text-[11px] transition-colors"
+                >
+                  Pinpoint Current View
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {neighborhoods.map((zone) => (
           <div
@@ -366,11 +431,18 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
         <button
           type="button"
           data-testid="btn-ask-ai-crime"
-          onClick={() => onOpenAI(`Provide a comprehensive tactical crime risk assessment for ${currentCityName}, including violent crime hotspots, safe transit corridors, and neighborhood safety indices.`)}
+          onClick={() => {
+            if (!currentCityName && onOpenSetupGuide && homeLocationConfigured === false) {
+              onOpenSetupGuide();
+              return;
+            }
+            const targetArea = currentCityName || 'my current area';
+            onOpenAI(`Provide a comprehensive tactical crime risk assessment for ${targetArea}, including violent crime hotspots, safe transit corridors, and neighborhood safety indices.`);
+          }}
           className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-orange-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-bold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(239,68,68,0.4)] transition-all"
         >
           <Sparkles size={14} />
-          <span>Ask SPHINX AI about {currentCityName} Crime ➔</span>
+          <span>{currentCityName ? `Ask Maya about ${currentCityName} Crime ➔` : 'Ask Maya about Local Crime ➔'}</span>
         </button>
       </div>
 

@@ -174,8 +174,8 @@ export const AcousticSentinelModal: React.FC<AcousticSentinelModalProps> = ({
                 <h2 className="text-base sm:text-lg font-bold tracking-wider text-cyan-300">
                   ACOUSTIC SENTINEL // AUDIO SIGINT & TDOA
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700 font-bold">
-                  PASSIVE RADAR
+                <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600/70 font-bold">
+                  LOCAL SENSOR / DRILL SIMULATOR
                 </span>
               </div>
               <p className="text-xs text-gray-400">

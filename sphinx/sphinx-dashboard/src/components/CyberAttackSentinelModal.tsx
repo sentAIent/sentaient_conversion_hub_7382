@@ -17,6 +17,11 @@ import {
   SECTOR_LABELS,
   getCyberAttackSentinel
 } from '../lib/intelligence/cyberAttackEngine';
+import {
+  fetchLiveCisaKevAdvisories,
+  CisaKevTelemetry,
+  CISA_KEV_PORTAL_URL
+} from '../lib/intelligence/cyberGridTelemetryEngine';
 
 export type CyberViewMode = 'all' | 'live' | 'historical' | 'off';
 
@@ -37,7 +42,9 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
 }) => {
   const [activeTab, setActiveTab] = useState<'live' | 'historical' | 'sectors' | 'actors'>('live');
   const [liveAttacks, setLiveAttacks] = useState<LiveCyberAttack[]>([]);
-  const [pollingRateMs, setPollingRateMs] = useState<number>(2000);
+  const [cisaKev, setCisaKev] = useState<CisaKevTelemetry | null>(null);
+  const [loadingKev, setLoadingKev] = useState<boolean>(false);
+  const [pollingRateMs, setPollingRateMs] = useState<number>(5000);
   const [severityFilter, setSeverityFilter] = useState<'all' | CyberAttackSeverity>('all');
   const [searchFilter, setSearchFilter] = useState<string>('');
 
@@ -59,6 +66,19 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
     return () => {
       unsubscribe();
     };
+  }, [isOpen]);
+
+  // Load live CISA Known Exploited Vulnerabilities (KEV) advisories
+  const refreshCisaKev = (force = false) => {
+    setLoadingKev(true);
+    fetchLiveCisaKevAdvisories(force)
+      .then((res) => setCisaKev(res))
+      .finally(() => setLoadingKev(false));
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    refreshCisaKev(false);
   }, [isOpen]);
 
   // Adjust telemetry polling rate via discrete stepper (Zero-Slider Rule)
@@ -159,12 +179,12 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
                 <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-cyan-950 border border-cyan-500/60 text-cyan-400">
                   DEFCON 2
                 </span>
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-red-950 border border-red-500/60 text-red-400 animate-pulse">
-                  LIVE TELEMETRY
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-950 border border-amber-500/60 text-amber-300">
+                  SIMULATED LIVE ARCS • VERIFIED ARCHIVE
                 </span>
               </div>
               <p className="text-[11px] text-gray-400">
-                Real-time ballistic attack trajectory arcs & landmark historical cyber warfare archive
+                Simulated real-time attack arc visualizer (non-alerting) &amp; verified historical cyber warfare archive
               </p>
             </div>
           </div>
@@ -339,6 +359,89 @@ export const CyberAttackSentinelModal: React.FC<CyberAttackSentinelModalProps> =
                   <span className="text-xs font-bold text-purple-300 truncate">{liveStats.topSectorLabel}</span>
                 </div>
               </div>
+            </div>
+
+            {/* Live CISA KEV Active Advisories Panel */}
+            <div className="bg-black/60 border border-cyan-800/60 rounded-lg p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-bold text-cyan-300 tracking-wide">
+                    LIVE CISA KEV ACTIVE ADVISORIES
+                  </span>
+                  {cisaKev?.isLive && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/50 text-cyan-200 font-bold">
+                      {cisaKev.totalCount.toLocaleString()} CVEs{cisaKev.catalogVersion ? ` • v${cisaKev.catalogVersion}` : ''}
+                    </span>
+                  )}
+                  {cisaKev && cisaKev.recent72hCount > 0 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-950/80 border border-red-500/60 text-red-300 font-bold">
+                      {cisaKev.recent72hCount} ADDED &lt;72H
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => refreshCisaKev(true)}
+                    disabled={loadingKev}
+                    className="px-2 py-0.5 rounded bg-gray-900 hover:bg-gray-800 border border-gray-700 text-[10px] text-cyan-300 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {loadingKev ? 'SYNCING...' : 'REFRESH KEV'}
+                  </button>
+                  <a
+                    href={CISA_KEV_PORTAL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2 py-0.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-600/60 text-[10px] text-cyan-200 font-bold"
+                  >
+                    CISA CATALOG ↗
+                  </a>
+                </div>
+              </div>
+              {!cisaKev || cisaKev.advisories.length === 0 ? (
+                <div className="text-[11px] text-gray-400">
+                  {loadingKev
+                    ? 'Loading official CISA Known Exploited Vulnerabilities catalog...'
+                    : (cisaKev?.note || 'No CISA KEV advisories loaded yet.')}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[140px] overflow-y-auto pr-1">
+                  {cisaKev.advisories.slice(0, 6).map((adv) => (
+                    <a
+                      key={adv.cveID}
+                      href={adv.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 rounded bg-gray-950/90 hover:bg-gray-900 border border-gray-800 hover:border-cyan-600/60 transition-colors flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                        <span className="font-bold text-cyan-300">{adv.cveID}</span>
+                        <div className="flex items-center gap-1">
+                          {adv.ransomwareKnown && (
+                            <span className="px-1 py-0.2 rounded bg-red-950 text-red-300 border border-red-600/60 font-bold text-[9px]">
+                              RANSOMWARE
+                            </span>
+                          )}
+                          {adv.isRecent72h && (
+                            <span className="px-1 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-500/60 font-bold text-[9px]">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-white font-semibold truncate">
+                        {adv.vendorProject} {adv.product}
+                      </div>
+                      <div className="text-[10px] text-gray-400 line-clamp-1">
+                        {adv.vulnerabilityName}
+                      </div>
+                      <div className="text-[9px] text-gray-500">
+                        Added {adv.dateAdded}{adv.dueDate ? ` • Due ${adv.dueDate}` : ''}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Controls Bar: Polling Stepper (0 Sliders) & Severity Filters */}

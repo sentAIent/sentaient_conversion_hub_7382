@@ -53,6 +53,14 @@ function createLocalFunctionsMiddleware() {
     '/api/assessment-lead': path.resolve(__dirname, 'netlify/functions/assessment-lead.js'),
     '/api/analytics': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
     '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
+    '/api/soil/intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
+    '/api/soil-intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
+    '/api/alerts/profile': path.resolve(__dirname, 'netlify/functions/alert-profile.js'),
+    '/api/alerts/monitor/status': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
+    '/api/alerts/monitor/run': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
+    '/api/alerts/dispatch': path.resolve(__dirname, 'netlify/functions/alert-dispatch.js'),
+    '/api/alerts/channels': path.resolve(__dirname, 'netlify/functions/alert-dispatch.js'),
+    '/api/maya/tts': path.resolve(__dirname, 'netlify/functions/maya-tts.js'),
     '/api/stripe-checkout': path.resolve(__dirname, 'netlify/functions/stripe-checkout.js'),
     '/api/delete-account': path.resolve(__dirname, 'netlify/functions/delete-account.js'),
   };
@@ -74,6 +82,16 @@ function createLocalFunctionsMiddleware() {
       return res.end(JSON.stringify({ total_treasury_balance_dollars: 14890.5, pillars: [] }));
     }
     let fnPath = fnMap[urlPath];
+    if (!fnPath && urlPath.startsWith('/.netlify/functions/')) {
+      const fnName = urlPath.slice('/.netlify/functions/'.length).split('/')[0];
+      if (/^[a-zA-Z0-9_-]+$/.test(fnName)) {
+        const candidate = path.resolve(__dirname, 'netlify/functions', `${fnName}.js`);
+        const fnRoot = path.resolve(__dirname, 'netlify/functions');
+        if (candidate.startsWith(fnRoot + path.sep) && fs.existsSync(candidate)) {
+          fnPath = candidate;
+        }
+      }
+    }
     if (!fnPath && urlPath.startsWith('/api/ecosystem/')) {
       fnPath = fnMap['/api/ecosystem-sandbox'];
     }
@@ -134,14 +152,75 @@ function createStaticSubappsMiddleware(isPreview) {
         return fs.createReadStream(embedFile).pipe(res);
       }
     }
+    if (
+      urlPath === '/embed/sphinx' ||
+      urlPath === '/embed/sphinx/' ||
+      urlPath === '/sphinx/embed' ||
+      urlPath === '/sphinx/embed/'
+    ) {
+      const sphinxEmbedFile = path.resolve(__dirname, 'dist/sphinx/embed/index.html');
+      if (fs.existsSync(sphinxEmbedFile)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return fs.createReadStream(sphinxEmbedFile).pipe(res);
+      }
+    }
+    if (urlPath === '/sphinx-embed.js' || urlPath === '/sphinx/sphinx-embed.js') {
+      const jsCandidates = [
+        path.resolve(__dirname, 'dist/sphinx-embed.js'),
+        path.resolve(__dirname, 'public/sphinx-embed.js'),
+      ];
+      for (const candidate of jsCandidates) {
+        if (fs.existsSync(candidate)) {
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return fs.createReadStream(candidate).pipe(res);
+        }
+      }
+    }
+    const mimeTypes = {
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.html': 'text/html; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+      '.ico': 'image/x-icon',
+      '.woff2': 'font/woff2',
+      '.woff': 'font/woff',
+      '.ttf': 'font/ttf',
+      '.txt': 'text/plain; charset=utf-8',
+      '.xml': 'application/xml; charset=utf-8',
+      '.wasm': 'application/wasm',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+      '.webm': 'video/webm',
+      '.map': 'application/json; charset=utf-8',
+    };
     const subapps = ['maya', 'sphinx', 'legaleagle', 'contango', 'lightspeed', 'liquid', 'icebreaker', 'icebusiness', 'iceadmin', 'interstellar-game'];
     for (const app of subapps) {
-      if (urlPath === `/${app}` || urlPath === `/${app}/`) {
+      if (urlPath === `/${app}` || urlPath === `/${app}/` || urlPath.startsWith(`/${app}/`)) {
+        const rawRel = urlPath === `/${app}` || urlPath === `/${app}/`
+          ? 'index.html'
+          : decodeURIComponent(urlPath.slice(app.length + 2));
         for (const baseDir of roots) {
-          const filePath = path.resolve(__dirname, `${baseDir}/${app}/index.html`);
-          if (fs.existsSync(filePath)) {
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            return fs.createReadStream(filePath).pipe(res);
+          const appRoot = path.resolve(__dirname, `${baseDir}/${app}`);
+          let candidate = path.resolve(appRoot, rawRel);
+          if (candidate !== appRoot && !candidate.startsWith(appRoot + path.sep)) continue;
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+            candidate = path.resolve(candidate, 'index.html');
+          }
+          if (candidate.startsWith(appRoot + path.sep) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            const ext = path.extname(candidate).toLowerCase();
+            res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream');
+            if (urlPath === '/sphinx/sphinx-embed.js') {
+              res.setHeader('Access-Control-Allow-Origin', '*');
+            }
+            return fs.createReadStream(candidate).pipe(res);
           }
         }
       }

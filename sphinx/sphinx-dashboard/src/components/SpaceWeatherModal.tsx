@@ -1,6 +1,6 @@
 "use client";
-import React, { useState } from 'react';
-import { X, Sun, Zap, Radio, Compass, ShieldAlert, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Sun, Zap, Radio, Compass, ShieldAlert, CheckCircle2, RefreshCw } from 'lucide-react';
 import { SpaceWeatherEngine, SpaceWeatherTelemetry, GeomagneticStormLevel } from '../lib/space/spaceWeatherEngine';
 
 interface SpaceWeatherModalProps {
@@ -9,11 +9,32 @@ interface SpaceWeatherModalProps {
 }
 
 export const SpaceWeatherModal: React.FC<SpaceWeatherModalProps> = ({ isOpen, onClose }) => {
-  const [selectedKp, setSelectedKp] = useState<number>(3.2);
+  const [simulatedKp, setSimulatedKp] = useState<number | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<SpaceWeatherTelemetry | null>(null);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  const loadLive = async (forceRefresh = false) => {
+    setLoadingLive(true);
+    try {
+      const live = await SpaceWeatherEngine.fetchLiveTelemetry(forceRefresh);
+      setLiveTelemetry(live);
+    } finally {
+      setLoadingLive(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadLive(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const data: SpaceWeatherTelemetry = SpaceWeatherEngine.getCurrentTelemetry(selectedKp);
+  const data: SpaceWeatherTelemetry =
+    simulatedKp !== null
+      ? SpaceWeatherEngine.getCurrentTelemetry(simulatedKp)
+      : liveTelemetry || SpaceWeatherEngine.getCurrentTelemetry();
 
   const stormColors: Record<GeomagneticStormLevel, string> = {
     G0_NOMINAL: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
@@ -35,20 +56,55 @@ export const SpaceWeatherModal: React.FC<SpaceWeatherModalProps> = ({ isOpen, on
               <Sun className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-white tracking-wide">
-                SPACE WEATHER, SOLAR CME & EMP MONITOR
-              </h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-bold text-white tracking-wide">
+                  SPACE WEATHER, SOLAR CME &amp; EMP MONITOR
+                </h2>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                    simulatedKp !== null
+                      ? 'bg-amber-950/70 border-amber-500/60 text-amber-300'
+                      : data.source === 'noaa_swpc_live'
+                        ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
+                        : 'bg-slate-900 border-slate-700 text-gray-400'
+                  }`}
+                >
+                  {simulatedKp !== null
+                    ? 'SIMULATED DRILL'
+                    : data.source === 'noaa_swpc_live'
+                      ? 'LIVE NOAA SWPC'
+                      : loadingLive
+                        ? 'SYNCING...'
+                        : 'OFFLINE FALLBACK'}
+                </span>
+              </div>
               <p className="text-[11px] font-mono text-amber-400/80">
-                NOAA SWPC Planetary K-Index & Geomagnetically Induced Currents (GIC)
+                NOAA SWPC Planetary K-Index, 10.7cm Solar Flux{data.solarFlux107Sfu ? ` (${data.solarFlux107Sfu} sfu)` : ''} &amp; GIC Risk
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={loadingLive}
+              onClick={() => {
+                setSimulatedKp(null);
+                loadLive(true);
+              }}
+              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-mono flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              title="Fetch latest NOAA SWPC telemetry"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingLive ? 'animate-spin' : ''}`} />
+              <span>Live</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Content Body */}
@@ -67,24 +123,43 @@ export const SpaceWeatherModal: React.FC<SpaceWeatherModalProps> = ({ isOpen, on
             </div>
           </div>
 
-          {/* Zero-Slider Rule: Kp Simulator Chips */}
+          {/* Zero-Slider Rule: Live NOAA vs Scenario Drill Chips */}
           <div className="bg-neutral-900/50 border border-white/10 rounded-lg p-3 space-y-2">
             <div className="text-[11px] font-bold text-gray-300 uppercase tracking-wider flex items-center justify-between">
-              <span>Simulate Solar Geomagnetic Intensity</span>
-              <span className="text-amber-400 font-mono text-[10px]">100% Zero-Slider Compliant</span>
+              <span>Live Telemetry vs. Geomagnetic Drill Scenarios</span>
+              <span className="text-amber-400 font-mono text-[10px]">
+                {data.rText} • {data.sText} • {data.gText}
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSimulatedKp(null);
+                  loadLive(false);
+                }}
+                className={`px-2.5 py-1 rounded font-mono text-[11px] border transition-colors cursor-pointer ${
+                  simulatedKp === null
+                    ? 'bg-emerald-950 border-emerald-400 text-emerald-200 font-bold shadow-[0_0_8px_rgba(16,185,129,0.3)]'
+                    : 'bg-black/30 border-gray-700 text-gray-400 hover:text-white'
+                }`}
+              >
+                Live NOAA ({liveTelemetry ? `Kp ${liveTelemetry.kpIndex.toFixed(1)}` : 'Sync'})
+              </button>
               {[
-                { label: 'Kp 1.0 (Quiet)', val: 1.0 },
-                { label: 'Kp 3.2 (Active / Live)', val: 3.2 },
-                { label: 'Kp 5.0 (G1 Minor)', val: 5.0 },
-                { label: 'Kp 7.0 (G3 Strong)', val: 7.0 },
-                { label: 'Kp 9.0 (G5 Extreme CME)', val: 9.0 }
-              ].map(opt => (
+                { label: 'Drill: Kp 5.0 (G1 Minor)', val: 5.0 },
+                { label: 'Drill: Kp 7.0 (G3 Strong)', val: 7.0 },
+                { label: 'Drill: Kp 9.0 (G5 Extreme CME)', val: 9.0 },
+              ].map((opt) => (
                 <button
                   key={opt.val}
-                  onClick={() => setSelectedKp(opt.val)}
-                  className={`px-2.5 py-1 rounded font-mono text-[11px] border transition-colors ${selectedKp === opt.val ? 'bg-amber-950 border-amber-400 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]' : 'bg-black/30 border-gray-700 text-gray-400 hover:text-white'}`}
+                  type="button"
+                  onClick={() => setSimulatedKp(opt.val)}
+                  className={`px-2.5 py-1 rounded font-mono text-[11px] border transition-colors cursor-pointer ${
+                    simulatedKp === opt.val
+                      ? 'bg-amber-950 border-amber-400 text-amber-300 font-bold shadow-[0_0_8px_rgba(245,158,11,0.3)]'
+                      : 'bg-black/30 border-gray-700 text-gray-400 hover:text-white'
+                  }`}
                 >
                   {opt.label}
                 </button>
@@ -145,7 +220,12 @@ export const SpaceWeatherModal: React.FC<SpaceWeatherModalProps> = ({ isOpen, on
         {/* Footer */}
         <div className="px-5 py-3 border-t border-white/10 bg-neutral-900/60 flex items-center justify-between text-[11px] text-gray-400">
           <span className="font-mono text-amber-400 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Planetary Space Weather Engine Live
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {simulatedKp !== null
+              ? 'Simulation Drill Active (No Real Alert Sent)'
+              : data.source === 'noaa_swpc_live'
+                ? 'Synced with Live NOAA SWPC Telemetry'
+                : 'Offline Local Fallback Model'}
           </span>
           <button
             onClick={onClose}

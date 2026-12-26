@@ -18,7 +18,7 @@ export interface AIModelConfig {
 export const AVAILABLE_MODELS: AIModelConfig[] = [
   {
     id: 'gemini-1.5-pro',
-    name: 'Gemini 1.5 Pro (Tactical)',
+    name: 'sentAIent Tactical Pro',
     provider: 'gemini',
     contextWindow: 1000000,
     offlineCapable: false,

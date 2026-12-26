@@ -16,9 +16,10 @@ export class WeatherRadarService {
       return this.cache;
     }
 
+    let timeout;
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
+      timeout = setTimeout(() => controller.abort(), 4000);
 
       const res = await fetch('https://api.rainviewer.com/public/weather-maps.json', {
         headers: {
@@ -26,7 +27,6 @@ export class WeatherRadarService {
         },
         signal: controller.signal
       });
-      clearTimeout(timeout);
 
       if (res.ok) {
         const data = await res.json();
@@ -48,6 +48,8 @@ export class WeatherRadarService {
       }
     } catch (err) {
       // Fallback below
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
 
     // Static fallback using standard RainViewer timestamp estimate

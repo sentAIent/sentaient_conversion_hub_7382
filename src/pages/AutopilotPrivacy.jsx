@@ -55,7 +55,7 @@ export default function PrivacyPolicy() {
     )},
     { id: 'third-party', icon: Globe, title: '4. Third-Party AI Models', content: (
       <p className="text-gray-300 leading-relaxed bg-white/5 p-6 rounded-xl border-l-4 border-[#60a9ff]">
-        To provide our core service, your text prompts and selected brand assets may be processed by third-party AI providers (such as OpenAI, Google Gemini, or Anthropic). <strong className="text-white">We explicitly configure our enterprise API agreements to prohibit these providers from using your personal data to train their foundational models.</strong>
+        To provide our core service, your text prompts and selected brand assets may be processed by cloud AI infrastructure powered by sentAIent. <strong className="text-white">We explicitly configure our enterprise API agreements to prohibit these providers from using your personal data to train their foundational models.</strong>
       </p>
     )},
     { id: 'security', icon: Lock, title: '5. Data Security', content: (

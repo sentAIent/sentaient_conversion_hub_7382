@@ -131,12 +131,12 @@ async function fetchHTML(url, timeoutMs = 15000) {
         'Accept-Language': 'en-US,en;q=0.9',
       },
     });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.text();
   } catch (e) {
-    clearTimeout(timer);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

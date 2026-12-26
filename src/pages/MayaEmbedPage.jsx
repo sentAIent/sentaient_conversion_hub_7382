@@ -213,10 +213,20 @@ function EmbedBridgeInner({ initialState }) {
       return new Promise((resolve) => {
         const timer = window.setTimeout(() => {
           pendingActionResolversRef.current.delete(requestId);
+          emitBridgeEvent('maya:action-executed', {
+            name,
+            ok: false,
+            error: 'Host app action timed out.',
+          });
           resolve({ ok: false, error: 'Host app action timed out.' });
         }, 8000);
         pendingActionResolversRef.current.set(requestId, (result) => {
           window.clearTimeout(timer);
+          emitBridgeEvent('maya:action-executed', {
+            name,
+            ok: Boolean(result?.ok),
+            error: result?.error || null,
+          });
           resolve(result);
         });
         emitBridgeEvent('maya:invoke-action', { requestId, name, params });

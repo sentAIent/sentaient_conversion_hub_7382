@@ -16,11 +16,9 @@ export class RoadClosuresService {
       return this.filterByBbox(this.cache, bboxStr);
     }
 
+    let timeout;
     try {
       // 1. Attempt live query to national 511 / OpenStreetMap active highway closures
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-
       // Overpass query for active construction and barriers on major primary/motorway/trunk highways
       if (bboxStr) {
         const parts = bboxStr.split(',').map(Number);
@@ -32,13 +30,14 @@ export class RoadClosuresService {
             node["barrier"="debris|jersey_barrier|chain|block"](${minLat},${minLon},${maxLat},${maxLon});
           );out geom 30;`;
 
+          const controller = new AbortController();
+          timeout = setTimeout(() => controller.abort(), 4000);
           const overpassRes = await fetch('https://overpass-api.de/api/interpreter', {
             method: 'POST',
             body: query,
             headers: { 'User-Agent': 'SphinxTactical/2.0 (OSINT Road Closure)' },
             signal: controller.signal
           });
-          clearTimeout(timeout);
 
           if (overpassRes.ok) {
             const data = await overpassRes.json();
@@ -52,9 +51,10 @@ export class RoadClosuresService {
           }
         }
       }
-      clearTimeout(timeout);
     } catch (err) {
       // Fall through to tactical corridor database
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
 
     // 2. High-Fidelity Tactical Interstate Corridor Closures & Construction

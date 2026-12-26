@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <section className="space-y-3 text-xs leading-relaxed">
           <h2 className="text-sm font-bold text-cyan-300 uppercase">2. Third-Party AI Data Consent (Apple Guideline 5.1.2)</h2>
           <p>
-            No prompt or geospatial query is transmitted to third-party AI inference providers (Google Gemini, Anthropic Claude)
+            No prompt or geospatial query is transmitted to cloud AI inference servers powered by sentAIent
             without explicit prior consent granted via the in-app consent dialog.
           </p>
         </section>

@@ -17,6 +17,10 @@ import {
   aggregateMindWaveEmbedEvents,
   loadLocalMindWaveEmbedEvents,
 } from '../mindwave/embedAnalytics.js';
+import {
+  aggregateSphinxEmbedEvents,
+  loadLocalSphinxEmbedEvents,
+} from '../sphinx/embedAnalytics.js';
 
 const STORAGE_KEYS = {
   SESSION_ID: 'sentaient_analytics_session_id',
@@ -908,7 +912,8 @@ class ComprehensiveAnalytics {
         ((Array.isArray(remote.sessions) && remote.sessions.length > 0) ||
           (Array.isArray(remote.feedback) && remote.feedback.length > 0) ||
           (Array.isArray(remote.errors) && remote.errors.length > 0) ||
-          (remote.mindwaveEmbed?.totalEvents || 0) > 0);
+          (remote.mindwaveEmbed?.totalEvents || 0) > 0 ||
+          (remote.sphinxEmbed?.totalEvents || 0) > 0);
       if (hasRemoteData) {
         const mergedFeedback = this._mergeFeedbackLists(remote.feedback || [], localData.feedback || []);
         const mergedCsat = mergedFeedback.length > 0
@@ -918,11 +923,16 @@ class ComprehensiveAnalytics {
           remote.mindwaveEmbed?.totalEvents > 0
             ? remote.mindwaveEmbed
             : localData.mindwaveEmbed;
+        const resolvedSphinxEmbed =
+          remote.sphinxEmbed?.totalEvents > 0
+            ? remote.sphinxEmbed
+            : localData.sphinxEmbed;
         return {
           ...localData,
           ...remote,
           feedback: mergedFeedback,
           mindwaveEmbed: resolvedMindWaveEmbed,
+          sphinxEmbed: resolvedSphinxEmbed,
           abExperiments: remote.abExperiments || localData.abExperiments,
           favoriteVotes: remote.favoriteVotes || localData.favoriteVotes,
           kpis: {
@@ -933,6 +943,9 @@ class ComprehensiveAnalytics {
             mindwavePlays: resolvedMindWaveEmbed?.totalPlays || 0,
             mindwaveListenSeconds: resolvedMindWaveEmbed?.totalListenSeconds || 0,
             mindwaveActiveHosts: resolvedMindWaveEmbed?.uniqueHosts || 0,
+            sphinxOpens: resolvedSphinxEmbed?.totalOpens || 0,
+            sphinxProfileSaves: resolvedSphinxEmbed?.profileSaves || 0,
+            sphinxActiveHosts: resolvedSphinxEmbed?.uniqueHosts || 0,
           },
           settings: localData.settings,
           dataSource: 'supabase',
@@ -955,6 +968,7 @@ class ComprehensiveAnalytics {
       const abEvents = JSON.parse(localStorage.getItem(STORAGE_KEYS.AB_EVENTS) || '[]');
       const abExperiments = aggregateAbExperiments(sessions, abEvents, feedback);
       const mindwaveEmbed = aggregateMindWaveEmbedEvents(loadLocalMindWaveEmbedEvents());
+      const sphinxEmbed = aggregateSphinxEmbedEvents(loadLocalSphinxEmbedEvents());
       const localVoteMap = this.getFavoriteVotes();
       const favoriteVotes = {
         tintColor: localVoteMap.tintColor ? { [localVoteMap.tintColor.label || localVoteMap.tintColor.value]: 1 } : {},
@@ -1025,6 +1039,9 @@ class ComprehensiveAnalytics {
           mindwavePlays: mindwaveEmbed.totalPlays,
           mindwaveListenSeconds: mindwaveEmbed.totalListenSeconds,
           mindwaveActiveHosts: mindwaveEmbed.uniqueHosts,
+          sphinxOpens: sphinxEmbed.totalOpens,
+          sphinxProfileSaves: sphinxEmbed.profileSaves,
+          sphinxActiveHosts: sphinxEmbed.uniqueHosts,
         },
         audience: {
           byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -1046,6 +1063,7 @@ class ComprehensiveAnalytics {
         features,
         mayaByApp,
         mindwaveEmbed,
+        sphinxEmbed,
         abExperiments,
         favoriteVotes,
         errors,
@@ -1061,6 +1079,7 @@ class ComprehensiveAnalytics {
         apps: {},
         features: {},
         mindwaveEmbed: aggregateMindWaveEmbedEvents([]),
+        sphinxEmbed: aggregateSphinxEmbedEvents([]),
         abExperiments: aggregateAbExperiments([], [], []),
         favoriteVotes: { tintColor: {}, background: {}, app: {} },
         errors: [],

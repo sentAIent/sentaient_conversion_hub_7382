@@ -24,11 +24,6 @@ export const SphinxReconModal: React.FC<SphinxReconModalProps> = ({
   operatorCoords,
   onFlyTo
 }) => {
-  // Dual-layer App Store Anti-Rejection Shield: never render on store submission builds
-  if (IS_STORE_SUBMISSION_BUILD) {
-    return null;
-  }
-
   const [activeTab, setActiveTab] = useState<'BEACONS' | 'ALPR' | 'AIRCRAFT' | 'SIGHTINGS'>('BEACONS');
   const [testSsid, setTestSsid] = useState('');
   const [matchedBeacon, setMatchedBeacon] = useState<SurveillanceBeaconSignature | null>(null);
@@ -42,7 +37,8 @@ export const SphinxReconModal: React.FC<SphinxReconModalProps> = ({
     return SphinxReconEngine.getNearbyAlprChokepoints(operatorCoords.lat, operatorCoords.lon, 100);
   }, [operatorCoords.lat, operatorCoords.lon]);
 
-  if (!isOpen) return null;
+  // Dual-layer App Store Anti-Rejection Shield: never render on store submission builds
+  if (IS_STORE_SUBMISSION_BUILD || !isOpen) return null;
 
   const handleTestSsid = () => {
     if (!testSsid.trim()) return;

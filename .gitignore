@@ -69,7 +69,16 @@ maya/test-results/
 playwright-report/
 maya/typecheck_output*.txt
 pyramid/backend/*.db
+sphinx/sphinx-core/data/alert_profiles.json
+sphinx/sphinx-core/data/alert_dispatch_log.jsonl
+sphinx/sphinx-core/data/deletion_requests.jsonl
+sphinx/sphinx-core/sphinx_cache.db-shm
+sphinx/sphinx-core/sphinx_cache.db-wal
+sphinx/sphinx-dashboard/.next-export/
 
 
 
 
+
+# Local Next.js static export build directory
+sphinx/sphinx-dashboard/.next-export/

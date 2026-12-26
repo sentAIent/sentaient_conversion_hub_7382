@@ -10,20 +10,33 @@ import {
 } from '../lib/survival/survivalData';
 import { offlineStorage, StorageStats } from '../lib/survival/offlineStorageEngine';
 import { OfflineGisCacheEngine, GisCacheSummary, CRITICAL_GEOJSON_TARGETS } from '../lib/survival/offlineGisCacheEngine';
-import { OfflineMapPackEngine, TacticalMapPack, OfflinePackSummary } from '../lib/survival/offlineMapPackEngine';
+import {
+  OfflineMapPackEngine,
+  TacticalMapPack,
+  OfflinePackSummary,
+  buildSectorPackForLocation,
+} from '../lib/survival/offlineMapPackEngine';
 
 interface OfflineSurvivalHubModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentTier: string;
   onUpgradeTier?: () => void;
+  homeLocation?: { lat: number; lon: number; name?: string };
+  homeLocationConfigured?: boolean;
+  alternateLocations?: Array<{ id: string; name: string; lat: number; lon: number }>;
+  currentViewCenter?: { lat: number; lon: number };
 }
 
 export function OfflineSurvivalHubModal({
   isOpen,
   onClose,
   currentTier,
-  onUpgradeTier
+  onUpgradeTier,
+  homeLocation,
+  homeLocationConfigured,
+  alternateLocations,
+  currentViewCenter,
 }: OfflineSurvivalHubModalProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -61,6 +74,58 @@ export function OfflineSurvivalHubModal({
   const [mapPacks, setMapPacks] = useState<TacticalMapPack[]>([]);
   const [packSummary, setPackSummary] = useState<OfflinePackSummary | null>(null);
   const [downloadingPackId, setDownloadingPackId] = useState<string | null>(null);
+  const [packProgressMap, setPackProgressMap] = useState<Record<string, { pct: number; detail: string }>>({});
+
+  const dynamicSectorPacks = useMemo<TacticalMapPack[]>(() => {
+    const out: TacticalMapPack[] = [];
+    if (homeLocationConfigured && homeLocation && Number.isFinite(homeLocation.lat) && Number.isFinite(homeLocation.lon)) {
+      out.push(
+        buildSectorPackForLocation({
+          id: 'sector-home-primary',
+          name: `Home Sector: ${homeLocation.name || 'Primary'}`,
+          lat: homeLocation.lat,
+          lon: homeLocation.lon,
+          radiusKm: 40,
+          region: 'PRIMARY HOME',
+        })
+      );
+    }
+    if (Array.isArray(alternateLocations)) {
+      for (const alt of alternateLocations) {
+        if (!alt || !Number.isFinite(alt.lat) || !Number.isFinite(alt.lon)) continue;
+        if (
+          homeLocation &&
+          Math.abs(alt.lat - homeLocation.lat) < 0.001 &&
+          Math.abs(alt.lon - homeLocation.lon) < 0.001
+        ) {
+          continue;
+        }
+        out.push(
+          buildSectorPackForLocation({
+            id: `sector-alt-${alt.id}`,
+            name: `Alt Sector: ${alt.name}`,
+            lat: alt.lat,
+            lon: alt.lon,
+            radiusKm: 35,
+            region: 'ALTERNATE SITE',
+          })
+        );
+      }
+    }
+    if (currentViewCenter && Number.isFinite(currentViewCenter.lat) && Number.isFinite(currentViewCenter.lon)) {
+      out.push(
+        buildSectorPackForLocation({
+          id: `sector-viewport-${currentViewCenter.lat.toFixed(1)}-${currentViewCenter.lon.toFixed(1)}`,
+          name: 'Current Map View Sector',
+          lat: currentViewCenter.lat,
+          lon: currentViewCenter.lon,
+          radiusKm: 30,
+          region: `${currentViewCenter.lat.toFixed(2)}, ${currentViewCenter.lon.toFixed(2)}`,
+        })
+      );
+    }
+    return out;
+  }, [homeLocation, homeLocationConfigured, alternateLocations, currentViewCenter]);
 
   const isPremium = currentTier === 'pro' || currentTier === 'sovereign';
 
@@ -88,13 +153,13 @@ export function OfflineSurvivalHubModal({
     offlineStorage.getStorageStats().then(setStorageStats);
     offlineStorage.getBookmarks().then(setBookmarks);
     OfflineGisCacheEngine.getCacheSummary().then(setGisCacheSummary);
-    setMapPacks(OfflineMapPackEngine.getMapPacks());
-    setPackSummary(OfflineMapPackEngine.getStats());
-  }, [isOpen]);
+    setMapPacks(OfflineMapPackEngine.getMapPacks(dynamicSectorPacks));
+    setPackSummary(OfflineMapPackEngine.getStats(dynamicSectorPacks));
+  }, [isOpen, dynamicSectorPacks]);
 
   const refreshPacks = () => {
-    setMapPacks(OfflineMapPackEngine.getMapPacks());
-    setPackSummary(OfflineMapPackEngine.getStats());
+    setMapPacks(OfflineMapPackEngine.getMapPacks(dynamicSectorPacks));
+    setPackSummary(OfflineMapPackEngine.getStats(dynamicSectorPacks));
   };
 
   const handleToggleFieldMode = () => {
@@ -102,15 +167,25 @@ export function OfflineSurvivalHubModal({
     refreshPacks();
   };
 
-  const handleDownloadPack = async (packId: string) => {
-    setDownloadingPackId(packId);
-    await OfflineMapPackEngine.cacheMapPack(packId);
+  const handleDownloadPack = async (pack: TacticalMapPack) => {
+    setDownloadingPackId(pack.id);
+    setPackProgressMap((prev) => ({ ...prev, [pack.id]: { pct: 2, detail: 'Enumerating tiles...' } }));
+    const res = await OfflineMapPackEngine.cacheMapPack(pack, (pct, detail) => {
+      setPackProgressMap((prev) => ({ ...prev, [pack.id]: { pct, detail } }));
+    });
+    if (!res.ok) {
+      setDownloadSuccessMessage(res.error || 'Offline pack download failed.');
+    } else {
+      setDownloadSuccessMessage(
+        `Cached ${res.tileCount} real map tiles (${(res.actualBytes / (1024 * 1024)).toFixed(2)} MB)${res.weatherCached ? ' + 7-day weather forecast' : ''} for offline use.`
+      );
+    }
     setDownloadingPackId(null);
     refreshPacks();
   };
 
-  const handleDeletePack = (packId: string) => {
-    OfflineMapPackEngine.deleteMapPack(packId);
+  const handleDeletePack = async (packId: string) => {
+    await OfflineMapPackEngine.deleteMapPack(packId);
     refreshPacks();
   };
 
@@ -696,7 +771,13 @@ export function OfflineSurvivalHubModal({
                           <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-2 font-mono">
                             <span>{pack.sizeFormatted}</span>
                             <span>•</span>
-                            <span>{pack.featuresCount.toLocaleString()} vector elements</span>
+                            <span>{pack.featuresCount.toLocaleString()} {pack.status === 'cached' ? 'cached tiles' : 'est. tiles'}</span>
+                            {pack.weatherCached && (
+                              <>
+                                <span>•</span>
+                                <span className="text-emerald-400">7d weather cached</span>
+                              </>
+                            )}
                           </div>
                         </div>
 
@@ -740,14 +821,14 @@ export function OfflineSurvivalHubModal({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => handleDownloadPack(pack.id)}
+                              onClick={() => handleDownloadPack(pack)}
                               disabled={downloadingPackId === pack.id}
                               className="text-[10px] px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center gap-1 transition-all disabled:opacity-50"
                             >
                               {downloadingPackId === pack.id ? (
                                 <>
                                   <RefreshCw size={11} className="animate-spin" />
-                                  <span>Downloading...</span>
+                                  <span>{packProgressMap[pack.id]?.pct ?? 0}%</span>
                                 </>
                               ) : (
                                 <>

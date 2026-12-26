@@ -9,7 +9,7 @@ export default async (request, context) => {
   );
   headers.set(
     'Permissions-Policy',
-    'geolocation=(), microphone=*, camera=*, autoplay=*, payment=(), usb=()'
+    'geolocation=*, microphone=*, camera=*, autoplay=*, payment=(), usb=()'
   );
   return new Response(response.body, {
     status: response.status,
@@ -19,5 +19,5 @@ export default async (request, context) => {
 };
 
 export const config = {
-  path: '/embed/*',
+  path: ['/embed/*', '/sphinx/embed/*'],
 };

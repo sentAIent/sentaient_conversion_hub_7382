@@ -134,9 +134,10 @@ export class WatchtowerService {
       let lastErr = null;
 
       for (const endpoint of endpoints) {
+        let timeoutId;
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 2500);
+          timeoutId = setTimeout(() => controller.abort(), 2500);
 
           const response = await fetch(endpoint, {
             method: 'POST',
@@ -147,7 +148,6 @@ export class WatchtowerService {
             },
             signal: controller.signal
           });
-          clearTimeout(timeoutId);
 
           if (!response.ok) throw new Error(`Overpass API Error: ${response.status}`);
           const data = await response.json();
@@ -162,6 +162,8 @@ export class WatchtowerService {
         } catch (err) {
           console.warn('[Sphinx Overpass Endpoint Error]', endpoint, err.message);
           lastErr = err;
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       }
       if (lastErr && osmElements.length === 0) throw lastErr;
@@ -287,13 +289,168 @@ export class WatchtowerService {
   constructor() {
     this.cache = new OsintCache();
     this.overpassUrl = 'https://overpass-api.de/api/interpreter';
-    this.bbox = '38.8,-77.1,39.0,-76.9'; 
+    this.bbox = '38.8,-77.1,39.0,-76.9';
+    this._fccDb = null;
+    this._cellsDb = null;
+    this._rtreeChecked = new Set();
+  }
+
+  _resolveUsCarrierName(mcc, net) {
+    if (net === null || net === undefined || net === '') return 'Unknown Carrier';
+    const numericNet = Number(net);
+    const numericMcc = mcc == null ? null : Number(mcc);
+    const usMccs = new Set([310, 311, 312, 313, 316]);
+    if (!Number.isNaN(numericNet) && (numericMcc === null || usMccs.has(numericMcc))) {
+      if (numericMcc === 311 && numericNet === 220) return 'UScellular (MNC 220)';
+      const mncMap = {
+        4: 'Verizon',
+        5: 'Verizon',
+        12: 'Verizon',
+        70: 'AT&T',
+        90: 'AT&T',
+        120: 'Sprint / T-Mobile',
+        150: 'AT&T',
+        160: 'T-Mobile',
+        170: 'AT&T',
+        200: 'T-Mobile',
+        210: 'T-Mobile',
+        220: 'T-Mobile',
+        230: 'T-Mobile',
+        240: 'T-Mobile',
+        250: 'T-Mobile',
+        260: 'T-Mobile',
+        270: 'T-Mobile',
+        310: 'T-Mobile',
+        340: 'Dish 5G',
+        341: 'Dish 5G',
+        380: 'AT&T',
+        410: 'AT&T',
+        480: 'Verizon',
+        489: 'Verizon',
+        490: 'T-Mobile',
+        560: 'AT&T',
+        580: 'UScellular',
+        660: 'T-Mobile',
+        680: 'AT&T',
+        800: 'T-Mobile'
+      };
+      if (mncMap[numericNet]) return `${mncMap[numericNet]} (MNC ${numericNet})`;
+      return `MNC ${numericNet}`;
+    }
+    return `MCC ${mcc ?? '?'} / MNC ${net}`;
+  }
+
+  _parseBbox(bboxString) {
+    const parts = String(bboxString).split(',').map(Number);
+    if (parts.length !== 4 || parts.some(n => !Number.isFinite(n))) return null;
+    const minLon = Math.max(-180, Math.min(180, Math.min(parts[0], parts[2])));
+    const maxLon = Math.max(-180, Math.min(180, Math.max(parts[0], parts[2])));
+    const minLat = Math.max(-90, Math.min(90, Math.min(parts[1], parts[3])));
+    const maxLat = Math.max(-90, Math.min(90, Math.max(parts[1], parts[3])));
+    return { minLon, minLat, maxLon, maxLat };
+  }
+
+  _ensureRTreeIndex(Database, dbPath, tableName, rtreeName) {
+    if (this._rtreeChecked.has(rtreeName)) return true;
+    let roDb;
+    try {
+      roDb = new Database(dbPath, { readonly: true });
+      const exists = roDb.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(rtreeName);
+      if (exists) {
+        this._rtreeChecked.add(rtreeName);
+        return true;
+      }
+    } catch {
+      return false;
+    } finally {
+      if (roDb) roDb.close();
+    }
+
+    let rwDb;
+    try {
+      rwDb = new Database(dbPath);
+      rwDb.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS ${rtreeName} USING rtree(id, minLat, maxLat, minLon, maxLon);`);
+      const countRow = rwDb.prepare(`SELECT COUNT(*) AS cnt FROM ${rtreeName}`).get();
+      if (!countRow || countRow.cnt === 0) {
+        rwDb.exec(`
+          INSERT INTO ${rtreeName} (id, minLat, maxLat, minLon, maxLon)
+          SELECT rowid, lat, lat, lon, lon
+          FROM ${tableName}
+          WHERE lat IS NOT NULL AND lon IS NOT NULL;
+        `);
+      }
+      this._rtreeChecked.add(rtreeName);
+      console.log(`[Sphinx Watchtower] Built R-Tree spatial index ${rtreeName} on ${tableName}.`);
+      return true;
+    } catch (error) {
+      console.warn(`[Sphinx Watchtower] Failed to build R-Tree ${rtreeName}:`, error.message);
+      return false;
+    } finally {
+      if (rwDb) rwDb.close();
+    }
+  }
+
+  _sampleRowIds(ids, maxCount = 1500) {
+    if (ids.length <= maxCount) return ids;
+    const sampled = [];
+    const step = ids.length / maxCount;
+    for (let i = 0; i < maxCount; i++) {
+      sampled.push(ids[Math.floor(i * step)]);
+    }
+    return sampled;
+  }
+
+  _queryRTreeRowIds(db, rtreeName, minLat, maxLat, minLon, maxLon, maxCount = 1500) {
+    const latSpan = maxLat - minLat;
+    const lonSpan = maxLon - minLon;
+    const stmt = db.prepare(
+      `SELECT id FROM ${rtreeName} WHERE maxLat >= ? AND minLat <= ? AND maxLon >= ? AND minLon <= ? LIMIT ?`
+    );
+
+    if (latSpan * lonSpan > 100) {
+      const grid = 6;
+      const latStep = latSpan / grid;
+      const lonStep = lonSpan / grid;
+      const perCell = Math.max(1, Math.ceil(maxCount / (grid * grid)));
+      const seen = new Set();
+      for (let i = 0; i < grid; i++) {
+        const la0 = minLat + i * latStep;
+        const la1 = i === grid - 1 ? maxLat : la0 + latStep;
+        for (let j = 0; j < grid; j++) {
+          const lo0 = minLon + j * lonStep;
+          const lo1 = j === grid - 1 ? maxLon : lo0 + lonStep;
+          const cellRows = stmt.all(la0, la1, lo0, lo1, perCell);
+          for (const r of cellRows) {
+            seen.add(r.id);
+            if (seen.size >= maxCount) return Array.from(seen);
+          }
+        }
+      }
+      return Array.from(seen);
+    }
+
+    const matchedIds = stmt.all(minLat, maxLat, minLon, maxLon, 15000).map(r => r.id);
+    return this._sampleRowIds(matchedIds, maxCount);
+  }
+
+  _fetchRowsByRowIds(db, columnsSql, tableName, rowIds) {
+    const rows = [];
+    const chunkSize = 500;
+    for (let i = 0; i < rowIds.length; i += chunkSize) {
+      const chunk = rowIds.slice(i, i + chunkSize);
+      const placeholders = chunk.map(() => '?').join(',');
+      const stmt = db.prepare(`SELECT rowid AS _rid, ${columnsSql} FROM ${tableName} WHERE rowid IN (${placeholders})`);
+      rows.push(...stmt.all(...chunk));
+    }
+    return rows;
   }
 
   async fetchCellTowers(bboxString = null) {
     if (!bboxString) return { type: 'FeatureCollection', features: [] };
-    const [sw_lon, sw_lat, ne_lon, ne_lat] = bboxString.split(',');
-    
+    const parsed = this._parseBbox(bboxString);
+    if (!parsed) return { type: 'FeatureCollection', features: [] };
+    const { minLon, minLat, maxLon, maxLat } = parsed;
+
     let features = [];
     const Database = (await import('better-sqlite3')).default;
     const fsMod = await import('fs');
@@ -301,77 +458,122 @@ export class WatchtowerService {
     const { fileURLToPath } = await import('url');
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-    // 1. Fetch Exact Physical Towers from FCC ASR Database
+    // 1. Fetch Exact Physical Towers from FCC ASR Database via R-Tree
     const fccDbPath = path.join(__dirname, '../data/fcc-asr.db');
     if (fsMod.existsSync(fccDbPath)) {
-      let fccDb;
       try {
-        fccDb = new Database(fccDbPath, { readonly: true });
-        const stmt = fccDb.prepare(`
-          SELECT id, asr, lat, lon, owner, structure_type, height, lighting 
-          FROM towers 
-          WHERE lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?
-          LIMIT 2000
-        `);
-        const rows = stmt.all(parseFloat(sw_lat), parseFloat(ne_lat), parseFloat(sw_lon), parseFloat(ne_lon));
-        
-        const fccTowers = rows.map(row => ({
-          type: 'Feature',
-          properties: {
-            type: 'cell_tower',
-            is_physical: true,
-            radio: 'FCC Registered',
-            net: row.owner,
-            cell: row.asr || row.id,
-            structure_type: row.structure_type,
-            height: row.height,
-            lighting: row.lighting,
-            range: row.height || 100
-          },
-          geometry: { type: 'Point', coordinates: [row.lon, row.lat] }
-        }));
-        
+        const hasRTree = this._ensureRTreeIndex(Database, fccDbPath, 'towers', 'towers_rtree');
+        if (!this._fccDb) {
+          this._fccDb = new Database(fccDbPath, { readonly: true });
+        }
+        let rows = [];
+        if (hasRTree) {
+          const sampledIds = this._queryRTreeRowIds(this._fccDb, 'towers_rtree', minLat, maxLat, minLon, maxLon, 1500);
+          if (sampledIds.length > 0) {
+            rows = this._fetchRowsByRowIds(
+              this._fccDb,
+              'id, asr, lat, lon, owner, structure_type, height, lighting',
+              'towers',
+              sampledIds
+            );
+          }
+        } else {
+          rows = this._fccDb.prepare(`
+            SELECT rowid AS _rid, id, asr, lat, lon, owner, structure_type, height, lighting
+            FROM towers
+            WHERE lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?
+            LIMIT 1500
+          `).all(minLat, maxLat, minLon, maxLon);
+        }
+
+        const fccTowers = rows.map(row => {
+          const rawHeight = Number(row.height);
+          const rawStructStr = row.structure_type == null ? '' : String(row.structure_type).trim();
+          const structAsNum = rawStructStr && !/[a-zA-Z]/.test(rawStructStr) ? Number(rawStructStr) : NaN;
+          let validHeight = Number.isFinite(rawHeight) && rawHeight > 0 && rawHeight <= 1000 ? rawHeight : null;
+          let structureType = rawStructStr || 'Registered Tower';
+          if (Number.isFinite(structAsNum) && structAsNum > 0 && structAsNum <= 1000) {
+            if (!validHeight) validHeight = structAsNum;
+            structureType = 'Registered Tower';
+          }
+          return {
+            type: 'Feature',
+            id: `fcc-${row.asr || row.id || row._rid}`,
+            properties: {
+              type: 'cell_tower',
+              is_physical: true,
+              radio: 'FCC Registered',
+              net: row.owner || 'FCC Registrant',
+              cell: row.asr || row.id,
+              structure_type: structureType,
+              height: validHeight,
+              lighting: row.lighting,
+              range: validHeight || 100
+            },
+            geometry: { type: 'Point', coordinates: [row.lon, row.lat] }
+          };
+        });
+
         features = features.concat(fccTowers);
         console.log(`[Sphinx Watchtower] Discovered ${fccTowers.length} physical towers from FCC ASR.`);
       } catch (error) {
         console.warn('[Sphinx Watchtower] Failed to query FCC ASR database:', error.message);
-      } finally {
-        if (fccDb) fccDb.close();
+        if (this._fccDb) {
+          try { this._fccDb.close(); } catch {}
+          this._fccDb = null;
+        }
       }
     }
 
-    // 2. Fetch Coverage Centroids from OpenCelliD Local DB
+    // 2. Fetch Coverage Centroids from OpenCelliD Local DB via R-Tree
     const dbPath = path.join(__dirname, '../data/towers.db');
     if (fsMod.existsSync(dbPath)) {
-      let db;
       try {
-        db = new Database(dbPath, { readonly: true });
-        const stmt = db.prepare(`
-          SELECT radio, net, cell, lon, lat, range 
-          FROM cells 
-          WHERE lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?
-          LIMIT 2000
-        `);
-        const rows = stmt.all(parseFloat(sw_lat), parseFloat(ne_lat), parseFloat(sw_lon), parseFloat(ne_lon));
-        
+        const hasRTree = this._ensureRTreeIndex(Database, dbPath, 'cells', 'cells_rtree');
+        if (!this._cellsDb) {
+          this._cellsDb = new Database(dbPath, { readonly: true });
+        }
+        let rows = [];
+        if (hasRTree) {
+          const sampledIds = this._queryRTreeRowIds(this._cellsDb, 'cells_rtree', minLat, maxLat, minLon, maxLon, 1500);
+          if (sampledIds.length > 0) {
+            rows = this._fetchRowsByRowIds(
+              this._cellsDb,
+              'radio, mcc, net, cell, lon, lat, range',
+              'cells',
+              sampledIds
+            );
+          }
+        } else {
+          rows = this._cellsDb.prepare(`
+            SELECT rowid AS _rid, radio, mcc, net, cell, lon, lat, range
+            FROM cells
+            WHERE lat >= ? AND lat <= ? AND lon >= ? AND lon <= ?
+            LIMIT 1500
+          `).all(minLat, maxLat, minLon, maxLon);
+        }
+
         const centroidTowers = rows.map(row => ({
           type: 'Feature',
+          id: `cell-${row.radio || 'unk'}-${row.net ?? '0'}-${row.cell ?? row._rid}-${row._rid}`,
           properties: {
             type: 'cell_tower',
             is_physical: false,
             radio: row.radio,
-            net: row.net,
+            net: this._resolveUsCarrierName(row.mcc, row.net),
             cell: row.cell,
             range: row.range
           },
           geometry: { type: 'Point', coordinates: [row.lon, row.lat] }
         }));
-        
+
         features = features.concat(centroidTowers);
       } catch (error) {
         console.warn('[Sphinx Watchtower] Failed to query local cell tower database:', error.message);
-      } finally {
-        if (db) db.close();
+        if (this._cellsDb) {
+          try { this._cellsDb.close(); } catch {}
+          this._cellsDb = null;
+        }
       }
     }
 

@@ -291,17 +291,23 @@ export class OfflineStorageEngine {
     const db = await this.getDB();
     if (!db) {
       if (typeof window !== 'undefined') {
-        const saved = JSON.parse(localStorage.getItem('sphinx_vault_bookmarks') || '[]');
-        const idx = saved.indexOf(articleId);
-        let nowBookmarked = false;
-        if (idx >= 0) {
-          saved.splice(idx, 1);
-        } else {
-          saved.push(articleId);
-          nowBookmarked = true;
+        try {
+          const raw = localStorage.getItem('sphinx_vault_bookmarks') || '[]';
+          const parsed = JSON.parse(raw);
+          const saved = Array.isArray(parsed) ? parsed : [];
+          const idx = saved.indexOf(articleId);
+          let nowBookmarked = false;
+          if (idx >= 0) {
+            saved.splice(idx, 1);
+          } else {
+            saved.push(articleId);
+            nowBookmarked = true;
+          }
+          localStorage.setItem('sphinx_vault_bookmarks', JSON.stringify(saved));
+          return nowBookmarked;
+        } catch {
+          return false;
         }
-        localStorage.setItem('sphinx_vault_bookmarks', JSON.stringify(saved));
-        return nowBookmarked;
       }
       return false;
     }
@@ -336,7 +342,12 @@ export class OfflineStorageEngine {
     const db = await this.getDB();
     if (!db) {
       if (typeof window !== 'undefined') {
-        return JSON.parse(localStorage.getItem('sphinx_vault_bookmarks') || '[]');
+        try {
+          const parsed = JSON.parse(localStorage.getItem('sphinx_vault_bookmarks') || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
       }
       return [];
     }

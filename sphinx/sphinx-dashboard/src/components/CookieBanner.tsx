@@ -7,6 +7,7 @@ export const CookieBanner: React.FC = () => {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      if (window.location.pathname.includes('/embed')) return;
       const consent = localStorage.getItem('sphinx_cookie_consent');
       if (!consent) {
         setIsVisible(true);

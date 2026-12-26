@@ -27,6 +27,8 @@ export const STRIPE_PRODUCTS = {
 
   proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, mode: 'subscription', interval: 'month', credits: 2000 },
   aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, mode: 'subscription', interval: 'month' },
+  sphinx_pro_tactical: { name: 'SPHINX Pro Tactical', price: 29, mode: 'subscription', interval: 'month' },
+  sphinx_sovereign_sentinel: { name: 'SPHINX Sovereign Sentinel', price: 99, mode: 'subscription', interval: 'month' },
 
   autopilot_starter: { name: 'AutoPilot Starter — 1 Brand Workspace', price: 49, mode: 'subscription', interval: 'month', credits: 1500 },
   autopilot_pro: { name: 'AutoPilot Pro — 5 Brand Workspaces', price: 149, mode: 'subscription', interval: 'month', credits: 5000 },

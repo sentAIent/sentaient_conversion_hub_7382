@@ -81,7 +81,7 @@ export const TrustHubModal: React.FC<TrustHubModalProps> = ({ isOpen, onClose })
                 <span>Subprocessor Transparency</span>
               </div>
               <p className="text-[11px] text-zinc-400">
-                Zero third-party advertising trackers. Zero data broking. Optional frontier inference only via Gemini and Claude under zero-retention SLAs.
+                Zero third-party advertising trackers. Zero data broking. Optional frontier inference powered by sentAIent under zero-retention SLAs.
               </p>
             </div>
           </div>

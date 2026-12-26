@@ -75,14 +75,14 @@ export class WildfiresService {
 
       // 1. Ingest NASA FIRMS thermal anomaly feeds (VIIRS 375m & MODIS 1km)
       await Promise.all(this.firmsUrls.map(async ({ url, sat }) => {
+        let timeoutId;
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 12000);
+          timeoutId = setTimeout(() => controller.abort(), 12000);
           const res = await fetch(url, {
             headers: { "User-Agent": "SphinxTactical/2.0" },
             signal: controller.signal
           });
-          clearTimeout(timeoutId);
 
           if (!res.ok) return;
           const csvText = await res.text();
@@ -138,15 +138,17 @@ export class WildfiresService {
           }
         } catch (e) {
           console.warn(`[Sphinx Wildfires] Error fetching ${sat} feed:`, e.message);
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       }));
 
       // 2. Ingest NIFC / WFIGS official wildland fire incident commands
+      let wfigsTimeoutId;
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 12000);
+        wfigsTimeoutId = setTimeout(() => controller.abort(), 12000);
         const res = await fetch(this.wfigsUrl, { signal: controller.signal });
-        clearTimeout(timeoutId);
 
         if (res.ok) {
           const data = await res.json();
@@ -181,6 +183,8 @@ export class WildfiresService {
         }
       } catch (e) {
         console.warn("[Sphinx Wildfires] Error fetching WFIGS incident feed:", e.message);
+      } finally {
+        if (wfigsTimeoutId) clearTimeout(wfigsTimeoutId);
       }
 
       if (features.length > 0) {

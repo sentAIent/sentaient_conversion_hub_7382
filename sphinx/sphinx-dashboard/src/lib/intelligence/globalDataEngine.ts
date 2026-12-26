@@ -6,6 +6,7 @@
 import { GlobalDroneDockDataEngine } from './globalDroneDockData';
 import { LandOwnershipEngine } from './landOwnershipEngine';
 import { GLOBAL_TOXIC_SITES, ToxicSite } from './toxicSitesData';
+import { getSphinxApiBaseUrl, getSphinxApiUrl } from '../apiConfig';
 
 export interface ViewportAuditResult {
   sensor_density_score: number;       // 0 - 100%
@@ -23,7 +24,7 @@ export class GlobalDataEngine {
     if (typeof window === 'undefined') return false;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
     if (Date.now() < this.localServerDownUntil) return false;
-    return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    return Boolean(getSphinxApiBaseUrl());
   }
 
   private static markLocalServerFailed(): void {
@@ -36,13 +37,14 @@ export class GlobalDataEngine {
   public static async fetchGlobalAircraft(bboxStr: string | null): Promise<GeoJSON.Feature[]> {
     if (!bboxStr) return [];
 
-    // Tier 1: Try Local Sphinx-Core Ingestion
-    if (this.isLocalEnvironment()) {
+    // Tier 1: Try Configured Sphinx-Core Ingestion
+    const aircraftUrl = this.isLocalEnvironment() ? getSphinxApiUrl(`/api/osint/aircraft?bbox=${bboxStr}`) : null;
+    if (aircraftUrl) {
+      let timeout: ReturnType<typeof setTimeout> | null = null;
       try {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 800);
-        const res = await fetch(`http://127.0.0.1:3117/api/osint/aircraft?bbox=${bboxStr}`, { signal: controller.signal });
-        clearTimeout(timeout);
+        timeout = setTimeout(() => controller.abort(), 800);
+        const res = await fetch(aircraftUrl, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.aircraft) && data.aircraft.length > 0) {
@@ -57,6 +59,8 @@ export class GlobalDataEngine {
         }
       } catch (err) {
         this.markLocalServerFailed();
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
     }
 
@@ -70,13 +74,14 @@ export class GlobalDataEngine {
    * 2. Global Maritime & AIS Shipping (Commercial & Naval Choke Points)
    */
   public static async fetchGlobalVessels(bboxStr: string | null): Promise<GeoJSON.Feature[]> {
-    // Tier 1: Try Local Sphinx-Core AIS
-    if (this.isLocalEnvironment()) {
+    // Tier 1: Try Configured Sphinx-Core AIS
+    const vesselsUrl = this.isLocalEnvironment() ? getSphinxApiUrl(`/api/osint/vessels?bbox=${bboxStr || ''}`) : null;
+    if (vesselsUrl) {
+      let timeout: ReturnType<typeof setTimeout> | null = null;
       try {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 800);
-        const res = await fetch(`http://127.0.0.1:3117/api/osint/vessels?bbox=${bboxStr || ''}`, { signal: controller.signal });
-        clearTimeout(timeout);
+        timeout = setTimeout(() => controller.abort(), 800);
+        const res = await fetch(vesselsUrl, { signal: controller.signal });
         if (res.ok) {
           const d = await res.json();
           if (Array.isArray(d.features) && d.features.length > 0) return d.features;
@@ -85,6 +90,8 @@ export class GlobalDataEngine {
         }
       } catch (err) {
         this.markLocalServerFailed();
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
     }
 
@@ -96,10 +103,11 @@ export class GlobalDataEngine {
    * 3. Global Natural Disasters & Planetary Hazards (NASA EONET + USGS + EMSC)
    */
   public static async fetchGlobalDisasters(timeframe = 'live'): Promise<GeoJSON.Feature[]> {
-    // Tier 1: Local Sphinx-Core
-    if (this.isLocalEnvironment()) {
+    // Tier 1: Configured Sphinx-Core
+    const disastersUrl = this.isLocalEnvironment() ? getSphinxApiUrl(`/api/osint/disasters?timeframe=${timeframe}`) : null;
+    if (disastersUrl) {
       try {
-        const res = await fetch(`http://127.0.0.1:3117/api/osint/disasters?timeframe=${timeframe}`, { signal: AbortSignal.timeout(800) });
+        const res = await fetch(disastersUrl, { signal: AbortSignal.timeout(800) });
         if (res.ok) {
           const d = await res.json();
           if (Array.isArray(d.features) && d.features.length > 0) return d.features;
@@ -115,11 +123,11 @@ export class GlobalDataEngine {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return this.getBaselineDisasters();
     }
+    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
+      timer = setTimeout(() => controller.abort(), 3500);
       const res = await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?limit=40&days=7', { signal: controller.signal });
-      clearTimeout(timer);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.events)) {
@@ -146,7 +154,9 @@ export class GlobalDataEngine {
           });
         }
       }
-    } catch (err) {}
+    } catch (err) {} finally {
+      if (timer) clearTimeout(timer);
+    }
 
     return this.getBaselineDisasters();
   }
@@ -155,9 +165,10 @@ export class GlobalDataEngine {
    * 4. Global Earthquakes (USGS Worldwide Feed)
    */
   public static async fetchGlobalEarthquakes(timeframe = 'live'): Promise<GeoJSON.Feature[]> {
-    if (this.isLocalEnvironment()) {
+    const quakesUrl = this.isLocalEnvironment() ? getSphinxApiUrl(`/api/osint/earthquakes?timeframe=${timeframe}`) : null;
+    if (quakesUrl) {
       try {
-        const res = await fetch(`http://127.0.0.1:3117/api/osint/earthquakes?timeframe=${timeframe}`, { signal: AbortSignal.timeout(800) });
+        const res = await fetch(quakesUrl, { signal: AbortSignal.timeout(800) });
         if (res.ok) {
           const d = await res.json();
           if (Array.isArray(d.features) && d.features.length > 0) return d.features;
@@ -189,9 +200,10 @@ export class GlobalDataEngine {
    * 5. Global Autonomous Drone Docks & Aerial Stations
    */
   public static async fetchGlobalDroneDocks(bboxStr: string | null): Promise<GeoJSON.FeatureCollection> {
-    if (this.isLocalEnvironment()) {
+    const docksUrl = this.isLocalEnvironment() ? getSphinxApiUrl(`/api/osint/drone-docks?bbox=${bboxStr || ''}`) : null;
+    if (docksUrl) {
       try {
-        const res = await fetch(`http://127.0.0.1:3117/api/osint/drone-docks?bbox=${bboxStr || ''}`);
+        const res = await fetch(docksUrl);
         if (res.ok) {
           const d = await res.json();
           if (Array.isArray(d.features) && d.features.length > 0) return d;
@@ -328,7 +340,8 @@ export class GlobalDataEngine {
         properties: {
           ...f,
           type: 'aircraft',
-          feed_source: 'tactical_strategic_baseline'
+          feed_source: 'tactical_strategic_baseline',
+          isOfflineBaseline: true
         },
         geometry: {
           type: 'Point',
@@ -354,7 +367,7 @@ export class GlobalDataEngine {
       return majorVessels.map(v => ({
         type: 'Feature',
         id: `vessel-${v.mmsi}`,
-        properties: { ...v, type: 'vessel', feed_source: 'global_maritime_baseline' },
+        properties: { ...v, type: 'vessel', feed_source: 'global_maritime_baseline', isOfflineBaseline: true },
         geometry: { type: 'Point', coordinates: v.coordinates }
       }));
     }
@@ -368,7 +381,7 @@ export class GlobalDataEngine {
       .map(v => ({
         type: 'Feature',
         id: `vessel-${v.mmsi}`,
-        properties: { ...v, type: 'vessel', feed_source: 'global_maritime_baseline' },
+        properties: { ...v, type: 'vessel', feed_source: 'global_maritime_baseline', isOfflineBaseline: true },
         geometry: { type: 'Point', coordinates: v.coordinates }
       }));
   }
@@ -386,7 +399,8 @@ export class GlobalDataEngine {
           date: new Date().toISOString(),
           link: 'https://volcanoes.usgs.gov/volcanoes/kilauea/',
           type: 'disaster',
-          feed_source: 'offline_planetary_baseline'
+          feed_source: 'offline_planetary_baseline',
+          isOfflineBaseline: true
         }
       },
       {
@@ -400,7 +414,8 @@ export class GlobalDataEngine {
           date: new Date().toISOString(),
           link: 'https://en.vedur.is/about-imo/news/',
           type: 'disaster',
-          feed_source: 'offline_planetary_baseline'
+          feed_source: 'offline_planetary_baseline',
+          isOfflineBaseline: true
         }
       },
       {
@@ -414,7 +429,8 @@ export class GlobalDataEngine {
           date: new Date().toISOString(),
           link: 'https://www.ct.ingv.it/',
           type: 'disaster',
-          feed_source: 'offline_planetary_baseline'
+          feed_source: 'offline_planetary_baseline',
+          isOfflineBaseline: true
         }
       },
       {
@@ -428,7 +444,8 @@ export class GlobalDataEngine {
           date: new Date().toISOString(),
           link: 'https://www.alberta.ca/wildfire-status',
           type: 'disaster',
-          feed_source: 'offline_planetary_baseline'
+          feed_source: 'offline_planetary_baseline',
+          isOfflineBaseline: true
         }
       }
     ];
@@ -463,7 +480,8 @@ export class GlobalDataEngine {
         time: q.time,
         depth: q.depth,
         type: 'earthquake',
-        feed_source: 'offline_usgs_baseline'
+        feed_source: 'offline_usgs_baseline',
+        isOfflineBaseline: true
       }
     }));
   }

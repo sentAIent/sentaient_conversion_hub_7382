@@ -2,9 +2,17 @@
 // Capacitor 6 Multi-Platform Mobile Deployment Configuration
 // Targets Apple iOS (Xcode / App Store) and Google Android (Android Studio / Play Store)
 
-import type { CapacitorConfig } from '@capacitor/cli';
+interface SphinxCapacitorConfig {
+  appId: string;
+  appName: string;
+  webDir: string;
+  server?: Record<string, unknown>;
+  ios?: Record<string, unknown>;
+  android?: Record<string, unknown>;
+  plugins?: Record<string, Record<string, unknown>>;
+}
 
-const config: CapacitorConfig = {
+const config: SphinxCapacitorConfig = {
   appId: 'ai.sentaient.sphinx',
   appName: 'SPHINX Tactical OS',
   webDir: 'out',

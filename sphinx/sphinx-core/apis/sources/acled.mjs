@@ -27,7 +27,6 @@ async function loginCookie(email, password) {
       redirect: 'manual',
       signal: controller.signal,
     });
-    clearTimeout(timer);
 
     // Collect Set-Cookie headers
     const setCookies = res.headers.getSetCookie?.() || [];
@@ -45,9 +44,10 @@ async function loginCookie(email, password) {
     const errText = await res.text().catch(() => '');
     return { error: `Cookie login failed (HTTP ${res.status}): ${errText.slice(0, 200)}` };
   } catch (e) {
-    clearTimeout(timer);
     const cause = e.cause ? ` → ${e.cause.message || e.cause.code || e.cause}` : '';
     return { error: `Cookie login error: ${e.message}${cause}` };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -69,7 +69,6 @@ async function loginOAuth(email, password) {
       body: body.toString(),
       signal: controller.signal,
     });
-    clearTimeout(timer);
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -83,9 +82,10 @@ async function loginOAuth(email, password) {
 
     return { token: data.access_token };
   } catch (e) {
-    clearTimeout(timer);
     const cause = e.cause ? ` → ${e.cause.message || e.cause.code || e.cause}` : '';
     return { error: `OAuth error: ${e.message}${cause}` };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -172,6 +172,7 @@ export async function getEvents(opts = {}) {
   if (region) params.set('region', String(region));
 
   const debug = process.argv.includes('--debug');
+  let timer;
   try {
     const url = `${API_BASE}?${params}`;
     const hdrs = authHeaders(session);
@@ -180,12 +181,11 @@ export async function getEvents(opts = {}) {
       console.error(`[ACLED DEBUG] Headers: ${JSON.stringify(hdrs)}`);
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
+    timer = setTimeout(() => controller.abort(), 25000);
     const res = await fetch(url, {
       headers: hdrs,
       signal: controller.signal,
     });
-    clearTimeout(timer);
     if (debug) console.error(`[ACLED DEBUG] Data response: HTTP ${res.status}`);
 
     if (!res.ok) {
@@ -220,6 +220,8 @@ export async function getEvents(opts = {}) {
     }
     const rootCause = e.cause ? `${e.cause.message || e.cause.code || e.cause}` : '';
     return { error: `ACLED data error: ${e.message}${rootCause ? ' → ' + rootCause : ''}` };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

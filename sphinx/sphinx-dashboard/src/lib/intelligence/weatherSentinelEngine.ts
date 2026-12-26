@@ -61,6 +61,7 @@ export interface MinutePrecipItem {
 
 export interface HourlyProjectedItem {
   time: string;
+  date: string;
   hourLabel: string;
   tempF: number;
   tempC: number;
@@ -68,14 +69,46 @@ export interface HourlyProjectedItem {
   feelsLikeC: number;
   precipProb: number;
   rainIn: number;
+  rainMm: number;
   snowfallIn: number;
+  snowfallCm: number;
   snowDepthIn: number;
   windSpeedMph: number;
+  windSpeedKts: number;
   windGustMph: number;
+  windGustKts: number;
   windDirDeg: number;
+  windDirCardinal: string;
+  cloudCoverPct: number;
+  humidity: number;
+  pressureHpa: number;
+  uvIndex: number;
   freezingAltitudeFt: number;
   conditionText: string;
   icon: string;
+}
+
+export interface DailyHourlyBucket {
+  date: string;
+  dayIndex: number;
+  dayLabel: string;
+  shortLabel: string;
+  tempMaxF: number;
+  tempMaxC: number;
+  tempMinF: number;
+  tempMinC: number;
+  maxWindMph: number;
+  maxWindKts: number;
+  maxGustMph: number;
+  maxGustKts: number;
+  rainSumIn: number;
+  rainSumMm: number;
+  snowSumIn: number;
+  snowSumCm: number;
+  precipProbMax: number;
+  icon: string;
+  conditionText: string;
+  hours: HourlyProjectedItem[];
 }
 
 export interface DailyProjectedItem {
@@ -117,6 +150,8 @@ export interface UnifiedWeatherTelemetry {
   current: CurrentWeatherReport;
   minutely60: MinutePrecipItem[];
   hourly48: HourlyProjectedItem[];
+  hourly264: HourlyProjectedItem[];
+  hourlyByDay: DailyHourlyBucket[];
   daily14: DailyProjectedItem[];
   historicalExtremes: HistoricalExtremeStorm[];
 }
@@ -402,6 +437,108 @@ export function generateMinutely60Cast(
   return items;
 }
 
+export function decodeWeatherCode(
+  code: number,
+  rainIn: number = 0,
+  snowIn: number = 0,
+  cloudPct: number = 40
+): { conditionText: string; icon: string } {
+  if (snowIn >= 0.4 || code === 75 || code === 86) return { conditionText: 'Heavy Snow', icon: '❄️' };
+  if (snowIn > 0 || (code >= 71 && code <= 77) || code === 85) return { conditionText: 'Snow Showers', icon: '❄️' };
+  if (code === 95 || code === 96 || code === 99) return { conditionText: 'Thunderstorm', icon: '⛈️' };
+  if (code === 66 || code === 67 || code === 56 || code === 57) return { conditionText: 'Freezing Rain', icon: '🌨️' };
+  if (rainIn >= 0.2 || code === 65 || code === 82) return { conditionText: 'Heavy Rain', icon: '🌧️' };
+  if (rainIn > 0.01 || (code >= 61 && code <= 63) || code === 80 || code === 81) return { conditionText: 'Rain', icon: '🌦️' };
+  if (code >= 51 && code <= 55) return { conditionText: 'Light Drizzle', icon: '🌦️' };
+  if (code === 45 || code === 48) return { conditionText: 'Fog / Mist', icon: '🌫️' };
+  if (code === 3 || cloudPct >= 75) return { conditionText: 'Overcast', icon: '☁️' };
+  if (code === 2 || cloudPct >= 35) return { conditionText: 'Partly Cloudy', icon: '⛅' };
+  if (code === 1 || cloudPct >= 15) return { conditionText: 'Mainly Clear', icon: '🌤️' };
+  return { conditionText: 'Clear Sky', icon: '☀️' };
+}
+
+function buildDailyHourlyBuckets(hours: HourlyProjectedItem[]): DailyHourlyBucket[] {
+  const byDate = new Map<string, HourlyProjectedItem[]>();
+  for (const h of hours) {
+    const key = h.date || h.time.slice(0, 10);
+    if (!byDate.has(key)) byDate.set(key, []);
+    byDate.get(key)!.push(h);
+  }
+
+  const buckets: DailyHourlyBucket[] = [];
+  let idx = 0;
+  for (const [date, dayHours] of byDate.entries()) {
+    if (idx >= 11) break; // Today through Day +10 (11 calendar days)
+    const dt = new Date(`${date}T12:00:00`);
+    const validDate = !isNaN(dt.getTime());
+    const dayLabel =
+      idx === 0
+        ? 'Today'
+        : idx === 1
+          ? 'Tomorrow'
+          : validDate
+            ? dt.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' })
+            : `Day +${idx}`;
+    const shortLabel =
+      idx === 0
+        ? 'Today'
+        : idx === 1
+          ? 'Tom'
+          : validDate
+            ? dt.toLocaleDateString([], { weekday: 'short' })
+            : `+${idx}d`;
+
+    const tempMaxF = Math.max(...dayHours.map((h) => h.tempF));
+    const tempMinF = Math.min(...dayHours.map((h) => h.tempF));
+    const tempMaxC = Math.max(...dayHours.map((h) => h.tempC));
+    const tempMinC = Math.min(...dayHours.map((h) => h.tempC));
+    const maxWindMph = Math.max(...dayHours.map((h) => h.windSpeedMph));
+    const maxWindKts = Math.max(...dayHours.map((h) => h.windSpeedKts));
+    const maxGustMph = Math.max(...dayHours.map((h) => h.windGustMph));
+    const maxGustKts = Math.max(...dayHours.map((h) => h.windGustKts));
+    const rainSumIn = +dayHours.reduce((s, h) => s + h.rainIn, 0).toFixed(2);
+    const rainSumMm = +dayHours.reduce((s, h) => s + h.rainMm, 0).toFixed(1);
+    const snowSumIn = +dayHours.reduce((s, h) => s + h.snowfallIn, 0).toFixed(1);
+    const snowSumCm = +dayHours.reduce((s, h) => s + h.snowfallCm, 0).toFixed(1);
+    const precipProbMax = Math.max(...dayHours.map((h) => h.precipProb));
+    const avgCloud = Math.round(dayHours.reduce((s, h) => s + h.cloudCoverPct, 0) / dayHours.length);
+    const { conditionText, icon } = decodeWeatherCode(
+      snowSumIn > 0 ? 73 : rainSumIn > 0.05 ? 61 : avgCloud >= 75 ? 3 : 2,
+      rainSumIn,
+      snowSumIn,
+      avgCloud
+    );
+
+    buckets.push({
+      date,
+      dayIndex: idx,
+      dayLabel,
+      shortLabel,
+      tempMaxF: +tempMaxF.toFixed(1),
+      tempMaxC: +tempMaxC.toFixed(1),
+      tempMinF: +tempMinF.toFixed(1),
+      tempMinC: +tempMinC.toFixed(1),
+      maxWindMph: +maxWindMph.toFixed(1),
+      maxWindKts: +maxWindKts.toFixed(1),
+      maxGustMph: +maxGustMph.toFixed(1),
+      maxGustKts: +maxGustKts.toFixed(1),
+      rainSumIn,
+      rainSumMm,
+      snowSumIn,
+      snowSumCm,
+      precipProbMax,
+      icon,
+      conditionText,
+      hours: dayHours,
+    });
+    idx += 1;
+  }
+  return buckets;
+}
+
+const unifiedTelemetryCache = new Map<string, { ts: number; data: UnifiedWeatherTelemetry }>();
+const TELEMETRY_CACHE_TTL_MS = 300_000;
+
 // Primary Unified Fetcher with offline/deterministic synthesis fallback
 export async function fetchUnifiedWeatherTelemetry(
   lat: number,
@@ -410,22 +547,34 @@ export async function fetchUnifiedWeatherTelemetry(
 ): Promise<UnifiedWeatherTelemetry> {
   const latStr = lat.toFixed(4);
   const lonStr = lon.toFixed(4);
+  const cacheKey = `${lat.toFixed(2)}_${lon.toFixed(2)}`;
+  const cached = unifiedTelemetryCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < TELEMETRY_CACHE_TTL_MS) {
+    return {
+      ...cached.data,
+      current: { ...cached.data.current, locationName },
+    };
+  }
 
   try {
-    // Open-Meteo comprehensive forecast with precipitation, rain, snowfall, and snow_depth
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latStr}&longitude=${lonStr}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,rain,snowfall,snow_depth,surface_pressure,freezing_level_height,wind_speed_10m,wind_gusts_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=kn&timezone=auto`;
+    // Open-Meteo comprehensive forecast with precipitation, rain, snowfall, snow_depth, clouds, wind & UV through 14 days
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${latStr}&longitude=${lonStr}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,rain,snowfall,snow_depth,weather_code,cloud_cover,surface_pressure,freezing_level_height,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max&forecast_days=14&wind_speed_unit=kn&timezone=auto`;
 
     const res = await fetch(url);
     if (res.ok) {
       const data = await res.json();
-      return parseOpenMeteoUnified(data, lat, lon, locationName);
+      const parsed = parseOpenMeteoUnified(data, lat, lon, locationName);
+      unifiedTelemetryCache.set(cacheKey, { ts: Date.now(), data: parsed });
+      return parsed;
     }
   } catch (err) {
     console.warn('[WeatherSentinel] Live Open-Meteo query failed, building deterministic synthesis:', err);
   }
 
   // Deterministic high-fidelity fallback if network blocked
-  return generateDeterministicUnified(lat, lon, locationName);
+  const fallback = generateDeterministicUnified(lat, lon, locationName);
+  unifiedTelemetryCache.set(cacheKey, { ts: Date.now(), data: fallback });
+  return fallback;
 }
 
 // Parser for Open-Meteo API response
@@ -527,55 +676,82 @@ function parseOpenMeteoUnified(
   // Next-Hour 60-Minute Precipitation Cast
   const minutely60 = generateMinutely60Cast(precipInPerHour, snowfallInPerHour, tempF);
 
-  // 48-Hour Hourly Projection
-  const hourly48: HourlyProjectedItem[] = [];
+  // 11-Day Hourly Projection (Today through Day +10 = 264 hours)
+  const hourly264: HourlyProjectedItem[] = [];
   const hTimes = hourly.time || [];
-  const maxH = Math.min(48, hTimes.length);
+  const maxH = Math.min(264, hTimes.length);
+  const nowMs = Date.now();
+  let startIdxFor48 = 0;
+  let foundCurrentHour = false;
+
   for (let i = 0; i < maxH; i++) {
     const rawTime = hTimes[i] || '';
+    const dateIso = rawTime.slice(0, 10);
     const dateObj = new Date(rawTime);
-    const hourLabel = isNaN(dateObj.getTime()) ? `+${i}h` : dateObj.toLocaleTimeString([], { hour: 'numeric' });
-    const hTempC = Number(hourly.temperature_2m?.[i]) || 15;
+    if (!foundCurrentHour && !isNaN(dateObj.getTime()) && dateObj.getTime() >= nowMs - 3600_000) {
+      startIdxFor48 = i;
+      foundCurrentHour = true;
+    }
+    const hourLabel = isNaN(dateObj.getTime())
+      ? `+${i}h`
+      : dateObj.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const hTempC = Number(hourly.temperature_2m?.[i] ?? tempC);
     const hTempF = Number(((hTempC * 9) / 5 + 32).toFixed(1));
-    const hAppC = Number(hourly.apparent_temperature?.[i]) || hTempC;
+    const hAppC = Number(hourly.apparent_temperature?.[i] ?? hTempC);
     const hAppF = Number(((hAppC * 9) / 5 + 32).toFixed(1));
     const hProb = Math.round(Number(hourly.precipitation_probability?.[i]) || 0);
-    const hRainMm = Number(hourly.rain?.[i]) || 0;
+    const hRainMm = Number(hourly.rain?.[i] ?? hourly.precipitation?.[i] ?? 0);
     const hRainIn = Number((hRainMm * 0.0393701).toFixed(2));
     const hSnowCm = Number(hourly.snowfall?.[i]) || 0;
     const hSnowIn = Number((hSnowCm * 0.393701).toFixed(1));
     const hSnowDepthCm = Number(hourly.snow_depth?.[i]) || 0;
     const hSnowDepthIn = Number((hSnowDepthCm * 0.393701).toFixed(1));
-    const hWindKts = Number(hourly.wind_speed_10m?.[i]) || 10;
+    const hWindKts = Number(hourly.wind_speed_10m?.[i] ?? windKts);
     const hWindMph = Number((hWindKts * 1.15078).toFixed(1));
-    const hGustKts = Number(hourly.wind_gusts_10m?.[i]) || hWindKts * 1.3;
+    const hGustKts = Number(hourly.wind_gusts_10m?.[i] ?? hWindKts * 1.3);
     const hGustMph = Number((hGustKts * 1.15078).toFixed(1));
     const hDir = Math.round(Number(hourly.wind_direction_10m?.[i]) || 240);
     const hFreezeM = Number(hourly.freezing_level_height?.[i]) || 1800;
     const hFreezeFt = Math.round(hFreezeM * 3.28084);
+    const hCloud = Math.round(Number(hourly.cloud_cover?.[i] ?? cloudCoverPct));
+    const hHumidity = Math.round(Number(hourly.relative_humidity_2m?.[i] ?? humidity));
+    const hPress = Number((Number(hourly.surface_pressure?.[i]) || pressureHpa).toFixed(1));
+    const hUv = Number((Number(hourly.uv_index?.[i]) || 0).toFixed(1));
+    const hCode = Number(hourly.weather_code?.[i] ?? 2);
+    const { conditionText: hCond, icon: hIcon } = decodeWeatherCode(hCode, hRainIn, hSnowIn, hCloud);
 
-    const hIcon = hSnowIn > 0 ? '❄️' : hRainIn > 0.2 ? '🌧️' : hRainIn > 0 ? '🌦️' : '⛅';
-    const hCond = hSnowIn > 0.5 ? 'Heavy Snow' : hSnowIn > 0 ? 'Snow Showers' : hRainIn > 0.2 ? 'Heavy Rain' : hRainIn > 0 ? 'Rain' : 'Partly Cloudy';
-
-    hourly48.push({
+    hourly264.push({
       time: rawTime,
+      date: dateIso,
       hourLabel,
       tempF: hTempF,
-      tempC: hTempC,
+      tempC: Number(hTempC.toFixed(1)),
       feelsLikeF: hAppF,
-      feelsLikeC: hAppC,
+      feelsLikeC: Number(hAppC.toFixed(1)),
       precipProb: hProb,
       rainIn: hRainIn,
+      rainMm: Number(hRainMm.toFixed(1)),
       snowfallIn: hSnowIn,
+      snowfallCm: Number(hSnowCm.toFixed(1)),
       snowDepthIn: hSnowDepthIn,
       windSpeedMph: hWindMph,
+      windSpeedKts: Number(hWindKts.toFixed(1)),
       windGustMph: hGustMph,
+      windGustKts: Number(hGustKts.toFixed(1)),
       windDirDeg: hDir,
+      windDirCardinal: degToCardinal(hDir),
+      cloudCoverPct: hCloud,
+      humidity: hHumidity,
+      pressureHpa: hPress,
+      uvIndex: hUv,
       freezingAltitudeFt: hFreezeFt,
       conditionText: hCond,
       icon: hIcon
     });
   }
+
+  const hourlyByDay = buildDailyHourlyBuckets(hourly264);
+  const hourly48 = hourly264.slice(startIdxFor48, startIdxFor48 + 48);
 
   // 14-Day Daily Projection
   const daily14: DailyProjectedItem[] = [];
@@ -585,35 +761,34 @@ function parseOpenMeteoUnified(
     const rawDate = dTimes[i] || '';
     const dateObj = new Date(rawDate + 'T12:00:00');
     const dayLabel = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dateObj.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
-    const maxC = Number(daily.temperature_2m_max?.[i]) || 18;
+    const maxC = Number(daily.temperature_2m_max?.[i] ?? 18);
     const maxF = Number(((maxC * 9) / 5 + 32).toFixed(1));
-    const minC = Number(daily.temperature_2m_min?.[i]) || 8;
+    const minC = Number(daily.temperature_2m_min?.[i] ?? 8);
     const minF = Number(((minC * 9) / 5 + 32).toFixed(1));
-    const dRainMm = Number(daily.rain_sum?.[i]) || Number(daily.precipitation_sum?.[i]) || 0;
+    const dRainMm = Number(daily.rain_sum?.[i] ?? daily.precipitation_sum?.[i] ?? 0);
     const dRainIn = Number((dRainMm * 0.0393701).toFixed(2));
     const dSnowCm = Number(daily.snowfall_sum?.[i]) || 0;
     const dSnowIn = Number((dSnowCm * 0.393701).toFixed(1));
     const dProb = Math.round(Number(daily.precipitation_probability_max?.[i]) || 0);
     const dWindKts = Number(daily.wind_speed_10m_max?.[i]) || 15;
     const dWindMph = Number((dWindKts * 1.15078).toFixed(1));
-
-    const icon = dSnowIn > 0 ? '❄️' : dRainIn > 0.4 ? '🌧️' : dRainIn > 0 ? '🌦️' : '☀️';
-    const cond = dSnowIn > 2.0 ? 'Winter Storm' : dSnowIn > 0 ? 'Snow Showers' : dRainIn > 0.5 ? 'Heavy Rain' : dRainIn > 0 ? 'Light Rain' : 'Mostly Sunny';
+    const dCode = Number(daily.weather_code?.[i] ?? 2);
+    const decoded = decodeWeatherCode(dCode, dRainIn, dSnowIn, dRainIn > 0 ? 75 : 35);
 
     daily14.push({
       date: rawDate,
       dayLabel,
       tempMaxF: maxF,
-      tempMaxC: maxC,
+      tempMaxC: Number(maxC.toFixed(1)),
       tempMinF: minF,
-      tempMinC: minC,
+      tempMinC: Number(minC.toFixed(1)),
       rainSumIn: dRainIn,
       snowfallSumIn: dSnowIn,
       precipProbMax: dProb,
       maxSnowDepthIn: +(dSnowIn * 0.8).toFixed(1),
       windMaxMph: dWindMph,
-      conditionText: cond,
-      icon
+      conditionText: decoded.conditionText,
+      icon: decoded.icon
     });
   }
 
@@ -621,6 +796,8 @@ function parseOpenMeteoUnified(
     current: currentReport,
     minutely60,
     hourly48,
+    hourly264,
+    hourlyByDay,
     daily14,
     historicalExtremes: LANDMARK_HISTORICAL_STORMS
   };
@@ -668,8 +845,8 @@ function generateDeterministicUnified(
     snowDepthCm: isNorthernCold ? 9.0 : 0,
     snowDepthIn: snowDepth,
     precipState,
-    conditionText: isNorthernCold ? 'Moderate Lake Snow' : 'Passing Rain Showers',
-    cloudCoverPct: 75,
+    conditionText: isNorthernCold ? 'Moderate Lake Snow' : 'Partly Cloudy',
+    cloudCoverPct: 40,
     uvIndex: 3,
     visibilityMiles: isNorthernCold ? 3.5 : 9.0,
     freezingAltitudeFt: isNorthernCold ? 1200 : 7800,
@@ -678,43 +855,78 @@ function generateDeterministicUnified(
 
   const minutely60 = generateMinutely60Cast(rainRate, snowRate, baseTempF);
 
-  const hourly48: HourlyProjectedItem[] = [];
-  for (let i = 0; i < 48; i++) {
-    const tF = baseTempF + Math.sin(i * 0.3) * 6;
-    const hRain = isNorthernCold ? 0 : +(0.08 + Math.sin(i * 0.2) * 0.07).toFixed(2);
-    const hSnow = isNorthernCold ? +(0.35 + Math.sin(i * 0.2) * 0.25).toFixed(1) : 0;
-    hourly48.push({
-      time: `+${i}h`,
-      hourLabel: `${(i % 12 || 12)} ${i < 12 || i >= 24 ? 'AM' : 'PM'}`,
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const hourly264: HourlyProjectedItem[] = [];
+  for (let i = 0; i < 264; i++) {
+    const dt = new Date(startOfToday.getTime() + i * 3600_000);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const dayNum = String(dt.getDate()).padStart(2, '0');
+    const dateIso = `${y}-${m}-${dayNum}`;
+    const hourNum = dt.getHours();
+    const tF = baseTempF + Math.sin(((hourNum - 8) / 24) * 2 * Math.PI) * 7 + Math.sin(i * 0.08) * 3;
+    const tC = ((tF - 32) * 5) / 9;
+    const prob = Math.round(Math.max(0, Math.min(95, 35 + Math.sin(i * 0.22) * 40)));
+    const hRain = !isNorthernCold && prob > 55 ? +((prob - 50) * 0.004).toFixed(2) : 0;
+    const hSnow = isNorthernCold && prob > 55 ? +((prob - 50) * 0.025).toFixed(1) : 0;
+    const hWindMph = +(Math.max(3, 12 + Math.cos(i * 0.18) * 6)).toFixed(1);
+    const hWindKts = +(hWindMph / 1.15078).toFixed(1);
+    const hGustMph = +(hWindMph * 1.4).toFixed(1);
+    const hGustKts = +(hGustMph / 1.15078).toFixed(1);
+    const hDir = (260 + i * 3) % 360;
+    const hCloud = Math.round(Math.min(100, Math.max(10, 35 + Math.sin(i * 0.2) * 40)));
+    const hUv = hourNum >= 8 && hourNum <= 17 ? Math.max(0, +(Math.sin(((hourNum - 7) / 11) * Math.PI) * (1 - hCloud / 180) * 7).toFixed(1)) : 0;
+    const decoded = decodeWeatherCode(hSnow > 0 ? 73 : hRain > 0 ? 61 : hCloud >= 75 ? 3 : 2, hRain, hSnow, hCloud);
+
+    hourly264.push({
+      time: `${dateIso}T${String(hourNum).padStart(2, '0')}:00`,
+      date: dateIso,
+      hourLabel: dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       tempF: +tF.toFixed(1),
-      tempC: +((tF - 32) * 5 / 9).toFixed(1),
+      tempC: +tC.toFixed(1),
       feelsLikeF: +(tF - 2).toFixed(1),
       feelsLikeC: +(((tF - 2) - 32) * 5 / 9).toFixed(1),
-      precipProb: Math.round(55 + Math.sin(i * 0.25) * 35),
+      precipProb: prob,
       rainIn: hRain,
+      rainMm: +(hRain * 25.4).toFixed(1),
       snowfallIn: hSnow,
-      snowDepthIn: +(snowDepth + (hSnow * i * 0.05)).toFixed(1),
-      windSpeedMph: +(12 + Math.cos(i * 0.2) * 5).toFixed(1),
-      windGustMph: +(18 + Math.cos(i * 0.2) * 8).toFixed(1),
-      windDirDeg: (270 + i * 2) % 360,
+      snowfallCm: +(hSnow * 2.54).toFixed(1),
+      snowDepthIn: +(snowDepth + hSnow * 0.25).toFixed(1),
+      windSpeedMph: hWindMph,
+      windSpeedKts: hWindKts,
+      windGustMph: hGustMph,
+      windGustKts: hGustKts,
+      windDirDeg: hDir,
+      windDirCardinal: degToCardinal(hDir),
+      cloudCoverPct: hCloud,
+      humidity: Math.round(Math.min(95, Math.max(30, 62 + Math.sin(i * 0.25) * 18))),
+      pressureHpa: +(1013 + Math.cos(i * 0.1) * 4).toFixed(1),
+      uvIndex: hUv,
       freezingAltitudeFt: isNorthernCold ? 1400 : 7500,
-      conditionText: isNorthernCold ? 'Snow Flurries' : 'Scattered Showers',
-      icon: isNorthernCold ? '❄️' : '🌧️'
+      conditionText: decoded.conditionText,
+      icon: decoded.icon
     });
   }
 
+  const hourlyByDay = buildDailyHourlyBuckets(hourly264);
+  const currentHourIdx = now.getHours();
+  const hourly48 = hourly264.slice(currentHourIdx, currentHourIdx + 48);
+
   const daily14: DailyProjectedItem[] = [];
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const todayIdx = new Date().getDay();
   for (let d = 0; d < 14; d++) {
-    const name = d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : dayNames[(todayIdx + d) % 7];
+    const dayDate = new Date(startOfToday.getTime() + d * 86400_000);
+    const y = dayDate.getFullYear();
+    const m = String(dayDate.getMonth() + 1).padStart(2, '0');
+    const dayNum = String(dayDate.getDate()).padStart(2, '0');
+    const name = d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : dayDate.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
     const maxF = +(baseTempF + 8 + Math.sin(d * 0.4) * 4).toFixed(1);
     const minF = +(baseTempF - 5 + Math.sin(d * 0.4) * 3).toFixed(1);
     const rainSum = isNorthernCold ? 0.0 : +(0.45 + Math.sin(d) * 0.35).toFixed(2);
     const snowSum = isNorthernCold ? +(2.4 + Math.sin(d) * 1.8).toFixed(1) : 0.0;
 
     daily14.push({
-      date: `Day +${d}`,
+      date: `${y}-${m}-${dayNum}`,
       dayLabel: name,
       tempMaxF: maxF,
       tempMaxC: +((maxF - 32) * 5 / 9).toFixed(1),
@@ -725,8 +937,8 @@ function generateDeterministicUnified(
       precipProbMax: Math.round(60 + Math.sin(d) * 30),
       maxSnowDepthIn: +(snowDepth + snowSum * 0.7).toFixed(1),
       windMaxMph: +(16 + Math.cos(d) * 6).toFixed(1),
-      conditionText: isNorthernCold ? 'Snow & Cold' : 'Breezy & Showers',
-      icon: isNorthernCold ? '❄️' : '🌦️'
+      conditionText: isNorthernCold ? 'Snow & Cold' : 'Partly Cloudy',
+      icon: isNorthernCold ? '❄️' : '⛅'
     });
   }
 
@@ -734,6 +946,8 @@ function generateDeterministicUnified(
     current,
     minutely60,
     hourly48,
+    hourly264,
+    hourlyByDay,
     daily14,
     historicalExtremes: LANDMARK_HISTORICAL_STORMS
   };

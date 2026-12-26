@@ -1,0 +1,1101 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '../../..');
+const compiledRoot = process.env.SPHINX_CI_COMPILED_DIR || '/tmp/sphinx_ci_tests';
+const require = createRequire(import.meta.url);
+
+// Minimal browser polyfills for Node
+const memStorage = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (memStorage.has(k) ? memStorage.get(k) : null),
+  setItem: (k, v) => memStorage.set(k, String(v)),
+  removeItem: (k) => memStorage.delete(k),
+  clear: () => memStorage.clear(),
+};
+if (!globalThis.window) {
+  globalThis.window = {
+    localStorage: globalThis.localStorage,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
+    location: { origin: 'https://sentaient.com', pathname: '/sphinx/', search: '', hash: '' },
+  };
+}
+if (!globalThis.CustomEvent) {
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, init = {}) {
+      this.type = type;
+      this.detail = init.detail;
+    }
+  };
+}
+
+// ── 1. Web Push RFC 8291 (aes128gcm) + RFC 8292 (VAPID ES256) tests ─────────
+{
+  const webPush = require(path.join(repoRoot, 'netlify/functions/lib/webPushSender.js'));
+  const { publicKey, privateKey } = webPush.generateVapidKeyPair();
+  const rawPub = webPush.fromBase64Url(publicKey);
+  assert.equal(rawPub.length, 65, 'VAPID public key must be 65 bytes uncompressed');
+  assert.equal(rawPub[0], 0x04, 'VAPID public key must start with 0x04');
+  assert.equal(webPush.fromBase64Url(privateKey).length, 32, 'VAPID private key must be 32 bytes');
+
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/example-token-123';
+  const authHeader = webPush.buildVapidAuthHeader(endpoint, 'mailto:ops@sentaient.com', publicKey, privateKey);
+  assert.ok(authHeader.startsWith('vapid t='), 'Header must start with vapid t=');
+  const jwtMatch = authHeader.match(/^vapid t=([^,]+), k=(.+)$/);
+  assert.ok(jwtMatch, 'Authorization header format invalid');
+  const [, jwt, keyEcho] = jwtMatch;
+  assert.equal(keyEcho, publicKey);
+  const [hB64, pB64, sB64] = jwt.split('.');
+  const pubKeyObj = crypto.createPublicKey({
+    key: {
+      kty: 'EC',
+      crv: 'P-256',
+      x: webPush.toBase64Url(rawPub.subarray(1, 33)),
+      y: webPush.toBase64Url(rawPub.subarray(33, 65)),
+    },
+    format: 'jwk',
+  });
+  const verified = crypto.verify(
+    'sha256',
+    Buffer.from(`${hB64}.${pB64}`),
+    { key: pubKeyObj, dsaEncoding: 'ieee-p1363' },
+    webPush.fromBase64Url(sB64)
+  );
+  assert.equal(verified, true, 'VAPID ES256 JWT signature must verify cleanly');
+  const claims = JSON.parse(webPush.fromBase64Url(pB64).toString('utf8'));
+  assert.equal(claims.aud, 'https://fcm.googleapis.com');
+  assert.equal(claims.sub, 'mailto:ops@sentaient.com');
+
+  // RFC 8291 encryption & independent client decryption round-trip
+  const clientEcdh = crypto.createECDH('prime256v1');
+  clientEcdh.generateKeys();
+  const clientPub = clientEcdh.getPublicKey();
+  const clientAuth = crypto.randomBytes(16);
+  const originalPayload = JSON.stringify({
+    title: 'SPHINX Alert',
+    body: 'Flash flood warning active',
+    severity: 'critical',
+  });
+
+  const encrypted = webPush.encryptWebPushPayload(
+    originalPayload,
+    webPush.toBase64Url(clientPub),
+    webPush.toBase64Url(clientAuth)
+  );
+  assert.equal(encrypted.headers['Content-Encoding'], 'aes128gcm');
+
+  const body = encrypted.body;
+  const salt = body.subarray(0, 16);
+  const rs = body.readUInt32BE(16);
+  const idlen = body[20];
+  assert.equal(rs, 4096);
+  assert.equal(idlen, 65);
+  const serverPub = body.subarray(21, 21 + idlen);
+  const ctAndTag = body.subarray(21 + idlen);
+  const ct = ctAndTag.subarray(0, ctAndTag.length - 16);
+  const tag = ctAndTag.subarray(ctAndTag.length - 16);
+
+  const sharedSecret = clientEcdh.computeSecret(serverPub);
+  const keyInfo = Buffer.concat([Buffer.from('WebPush: info\0', 'utf8'), clientPub, serverPub]);
+  const ikm = Buffer.from(crypto.hkdfSync('sha256', sharedSecret, clientAuth, keyInfo, 32));
+  const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0', 'utf8'), 16));
+  const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0', 'utf8'), 12));
+  const decipher = crypto.createDecipheriv('aes-128-gcm', cek, nonce);
+  decipher.setAuthTag(tag);
+  const decryptedWithPad = Buffer.concat([decipher.update(ct), decipher.final()]);
+  assert.equal(decryptedWithPad[decryptedWithPad.length - 1], 0x02);
+  const decryptedJson = decryptedWithPad.subarray(0, decryptedWithPad.length - 1).toString('utf8');
+  assert.equal(decryptedJson, originalPayload, 'Decrypted Web Push payload must match original verbatim');
+
+  const sub = {
+    endpoint,
+    keys: {
+      p256dh: webPush.toBase64Url(clientPub),
+      auth: webPush.toBase64Url(clientAuth),
+    },
+  };
+  const unconf = await webPush.sendWebPushNotification(sub, { title: 'Test' }, {});
+  assert.equal(unconf.status, 'unconfigured');
+
+  const delivered = await webPush.sendWebPushNotification(
+    sub,
+    { title: 'Live Push', body: 'Sector clear', severity: 'high' },
+    { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: 'mailto:ops@sentaient.com' },
+    async (url, init) => {
+      assert.equal(url, endpoint);
+      assert.equal(init.method, 'POST');
+      assert.equal(init.headers['Content-Encoding'], 'aes128gcm');
+      assert.ok(String(init.headers.Authorization).startsWith('vapid t='));
+      return { ok: true, status: 201 };
+    }
+  );
+  assert.equal(delivered.status, 'delivered', `Expected delivered, got ${JSON.stringify(delivered)}`);
+  console.log('[PASS] Web Push RFC 8291/8292 crypto round-trip & sender verified');
+}
+
+// ── 2. Netlify alert-dispatch.js & monitor parity ───────────────────────────
+{
+  const alertDispatch = require(path.join(repoRoot, 'netlify/functions/alert-dispatch.js'));
+  const providers = alertDispatch.getConfiguredProviders({
+    VAPID_PUBLIC_KEY: 'pub_test_123',
+    VAPID_PRIVATE_KEY: 'priv_test_456',
+  });
+  assert.equal(providers.webPush, true);
+  assert.equal(providers.vapidPublicKey, 'pub_test_123');
+
+  const noVapidRes = await alertDispatch.dispatchToServerChannels(
+    { id: 't1', title: 'Test', description: 'Check', severity: 'high' },
+    { web_push: { enabled: true, subscriptions: [] } },
+    {}
+  );
+  assert.equal(noVapidRes.web_push.status, 'unconfigured');
+
+  const { evaluateProfileInBackground } = require(
+    path.join(repoRoot, 'netlify/functions/lib/alertMonitorEngine.js')
+  );
+  const { evaluateProfileInBackground: evaluateCore } = await import(
+    pathToFileURL(path.join(repoRoot, 'sphinx/sphinx-core/lib/alertMonitor.mjs')).href
+  );
+
+  const nowUtc = new Date('2026-12-16T20:00:00Z');
+  const profile = {
+    backgroundMonitoringEnabled: true,
+    timezone: 'America/Los_Angeles',
+    homeLocation: { lat: 36.17, lon: -115.14 },
+    monitorState: {
+      gaugeBaselines: {
+        '09419700': { gageHeightFt: 3.0, dischargeCfs: 150, updatedAtMs: nowUtc.getTime() - 3600_000 },
+      },
+    },
+    prefs: {
+      enabled: true,
+      channels: {
+        web_push: {
+          enabled: true,
+          minSeverity: 'low',
+          subscriptions: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'x', auth: 'y' } }],
+        },
+      },
+      weatherBriefing: { enabled: true, scheduleMode: 'every_3h', notifyOnPrecipitation: true, tempUnit: 'F' },
+      solar: { skinType: 'III', spectralBands: { nir: { enabled: true, intervalMinutes: 30, maxRepeats: 4 } } },
+      rules: {
+        uv_burn_risk: { enabled: true, minSeverity: 'low' },
+        weather_update: { enabled: true, minSeverity: 'low' },
+        air_quality: { enabled: true, minSeverity: 'low' },
+        cbrn_hazard: { enabled: true, minSeverity: 'low' },
+        cyber_attack: { enabled: true, minSeverity: 'low' },
+        grid_outage: { enabled: true, minSeverity: 'low', radiusKm: 250 },
+        flood_dam_risk: { enabled: true, minSeverity: 'low' },
+        space_weather: { enabled: true, minSeverity: 'low' },
+        optimal_sun_window: { enabled: true, minSeverity: 'low' },
+        severe_weather: { enabled: true, minSeverity: 'low' },
+        earthquake_seismic: { enabled: false },
+        wildfire_vector: { enabled: false },
+        natural_disaster: { enabled: false },
+        aircraft_proximity: { enabled: false },
+      },
+    },
+  };
+  const mockFeeds = {
+    weather: {
+      current: { temperature_2m: 28, apparent_temperature: 29, precipitation: 0.5, weather_code: 95, wind_speed_10m: 22, wind_gusts_10m: 44, cloud_cover: 10, uv_index: 9.2 },
+      daily: { temperature_2m_max: [30], temperature_2m_min: [18], precipitation_probability_max: [60] },
+    },
+    nws: { features: [{ id: 'f1', properties: { event: 'Flash Flood Warning', severity: 'Extreme', headline: 'Flood' } }] },
+    spaceWeather: [['time_tag', 'Kp'], ['2026-12-16 20:00:00.000', '6.33']],
+    airQuality: {
+      current: {
+        us_aqi: 142,
+        pm2_5: 52.3,
+        pm10: 88.1,
+        ozone: 112.4,
+        dust: 18.0,
+      },
+    },
+    safecast: [
+      { id: 1, latitude: 36.18, longitude: -115.15, value: 0.85, unit: 'uSv/h', captured_at: '2026-12-16T19:50:00Z' },
+    ],
+    usgsHydro: {
+      value: {
+        timeSeries: [
+          {
+            sourceInfo: { siteCode: [{ value: '09419700' }], siteName: 'Las Vegas Wash', geoLocation: { geogLocation: { latitude: 36.1, longitude: -114.9 } } },
+            variable: { variableCode: [{ value: '00065' }] },
+            values: [{ value: [{ value: '7.5', dateTime: '2026-12-16T19:55:00Z' }] }],
+          },
+          {
+            sourceInfo: { siteCode: [{ value: '09419700' }], siteName: 'Las Vegas Wash', geoLocation: { geogLocation: { latitude: 36.1, longitude: -114.9 } } },
+            variable: { variableCode: [{ value: '00060' }] },
+            values: [{ value: [{ value: '950', dateTime: '2026-12-16T19:55:00Z' }] }],
+          },
+        ],
+      },
+    },
+    cisaKev: {
+      vulnerabilities: [
+        {
+          cveID: 'CVE-2026-9999',
+          vendorProject: 'Acme',
+          product: 'RouterOS',
+          vulnerabilityName: 'Remote Code Execution',
+          dateAdded: '2026-12-15',
+          knownRansomwareCampaignUse: 'Known',
+          requiredAction: 'Apply vendor patch immediately.',
+        },
+      ],
+    },
+    odinOutages: {
+      results: [
+        {
+          fips: '32003',
+          county: 'Clark',
+          state: 'Nevada',
+          utility: 'NV Energy',
+          metersaffected: 4200,
+          geo_point_2d: { lat: 36.17, lon: -115.14 },
+        },
+      ],
+    },
+    iodaOutages: {
+      data: [
+        {
+          entity: { code: 'US', name: 'United States' },
+          datasource: 'bgp',
+          level: 'critical',
+          time: Math.floor(nowUtc.getTime() / 1000) - 600,
+        },
+      ],
+    },
+  };
+
+  for (const [label, fn] of [['netlify', evaluateProfileInBackground], ['sphinx-core', evaluateCore]]) {
+    const out = await fn(JSON.parse(JSON.stringify(profile)), {
+      now: nowUtc,
+      mockFeeds,
+      dispatchFn: async (_alert, chs) => {
+        assert.ok(chs.web_push, `${label} monitor must route alerts to web_push`);
+        return { web_push: { status: 'delivered', provider: 'web_push' } };
+      },
+    });
+    const cats = new Set(out.dispatchedRecords.map((r) => r.category));
+    for (const expected of ['uv_burn_risk', 'weather_update', 'air_quality', 'cbrn_hazard', 'cyber_attack', 'grid_outage', 'flood_dam_risk', 'space_weather', 'optimal_sun_window']) {
+      assert.ok(cats.has(expected), `${label} expected ${expected}, got ${[...cats]}`);
+    }
+    const wxBrief = out.dispatchedRecords.find((r) => r.category === 'weather_update' && String(r.title).includes('Weather Update'));
+    assert.ok(wxBrief && String(wxBrief.description).includes('US AQI 142') && String(wxBrief.description).includes('PM2.5 52.3'), `${label} weather briefing should include US AQI 142 and PM2.5 52.3`);
+    assert.ok(out.dispatchedRecords.some((r) => String(r.title).includes('Rapid Stream Rise')), `${label} expected rapid stream rise alert from USGS baseline`);
+    assert.ok(out.dispatchedRecords.some((r) => String(r.title).includes('CVE-2026-9999')), `${label} expected CISA KEV alert`);
+    assert.ok(out.dispatchedRecords.some((r) => String(r.title).includes('Clark, Nevada')), `${label} expected ODIN power outage alert`);
+    assert.ok(out.dispatchedRecords.some((r) => String(r.title).includes('Internet Outage (US)')), `${label} expected IODA internet outage alert`);
+    assert.ok(out.dispatchedRecords.some((r) => String(r.title).includes('NIR')), `${label} expected NIR band alert`);
+    console.log(`[PASS] ${label} background monitor routed all alerts (incl. pm2_5 fix, cbrn_hazard, USGS flood rise, CISA KEV, ODIN/IODA) to web_push`);
+  }
+}
+
+// ── 3. Compiled TypeScript Engines (SpaceWeather, OfflineMapPack, Spectral) ─
+{
+  const { SpaceWeatherEngine } = require(path.join(compiledRoot, 'lib/space/spaceWeatherEngine.js'));
+  const quiet = SpaceWeatherEngine.parseLiveNoaaSwpcPayload(
+    [['time_tag', 'Kp'], ['2026-12-16 20:00:00.000', '2.33']],
+    { '0': { R: { Scale: 0 }, S: { Scale: 0 }, G: { Scale: 0 } } },
+    { Flux: 142 },
+    { WindSpeed: 415 }
+  );
+  assert.equal(quiet.source, 'noaa_swpc_live');
+  assert.equal(quiet.stormLevel, 'G0_NOMINAL');
+  assert.equal(quiet.solarFlux107Sfu, 142);
+
+  const storm = SpaceWeatherEngine.parseLiveNoaaSwpcPayload(
+    [['time_tag', 'Kp'], ['2026-12-16 21:00:00.000', '7.33']],
+    { '0': { R: { Scale: 3 }, S: { Scale: 2 }, G: { Scale: 3 } } },
+    { Flux: 215 },
+    { WindSpeed: 740 }
+  );
+  assert.equal(storm.stormLevel, 'G3_STRONG');
+  assert.equal(storm.gScale, 3);
+  console.log('[PASS] SpaceWeatherEngine quiet + storm live NOAA SWPC parsing verified');
+
+  const {
+    OfflineMapPackEngine,
+    lonLatToTileXY,
+    enumerateBboxTiles,
+    buildSectorPackForLocation,
+  } = require(path.join(compiledRoot, 'lib/survival/offlineMapPackEngine.js'));
+
+  OfflineMapPackEngine.resetForTests();
+  assert.equal(OfflineMapPackEngine.getStats().cachedPacksCount, 0, 'No fake pre-cached packs allowed');
+
+  const xy = lonLatToTileXY(-115.1398, 36.1699, 10);
+  assert.ok(xy.x >= 0 && xy.x < 1024 && xy.y >= 0 && xy.y < 1024);
+
+  const sector = buildSectorPackForLocation({
+    id: 'test-vegas',
+    name: 'Las Vegas Test',
+    lat: 36.1699,
+    lon: -115.1398,
+    radiusKm: 20,
+  });
+  const tiles = enumerateBboxTiles(sector.bbox, 8, 11, 120);
+  assert.ok(tiles.length > 0 && tiles.length <= 120);
+
+  // Mock CacheStorage + fetch for deterministic offline pack download & purge test
+  const cacheStores = new Map();
+  globalThis.caches = {
+    open: async (name) => {
+      if (!cacheStores.has(name)) cacheStores.set(name, new Map());
+      const store = cacheStores.get(name);
+      return {
+        put: async (k, v) => store.set(k, v),
+        match: async (k) => store.get(k),
+        delete: async (k) => store.delete(k),
+      };
+    },
+  };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    clone: () => ({
+      blob: async () => ({ size: String(url).includes('open-meteo') ? 2048 : 1024 }),
+    }),
+  });
+  try {
+    const dl = await OfflineMapPackEngine.cacheMapPack(sector);
+    assert.equal(dl.ok, true);
+    assert.equal(dl.weatherCached, true);
+    assert.equal(dl.tileCount, tiles.length);
+    assert.equal(dl.actualBytes, tiles.length * 1024 + 2048);
+    assert.equal(OfflineMapPackEngine.isPackCached(sector.id), true);
+    assert.equal(OfflineMapPackEngine.getStats([sector]).cachedPacksCount, 1);
+
+    await OfflineMapPackEngine.deleteMapPack(sector.id);
+    assert.equal(OfflineMapPackEngine.isPackCached(sector.id), false);
+    assert.equal(OfflineMapPackEngine.getStats([sector]).cachedPacksCount, 0);
+    console.log('[PASS] OfflineMapPackEngine real CacheStorage download + purge verified');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const { computeSpectralBandWindows, SPECTRAL_BAND_ORDER } = require(
+    path.join(compiledRoot, 'lib/solar/sunExposureEngine.js')
+  );
+  assert.deepEqual(SPECTRAL_BAND_ORDER, ['nir', 'blue', 'uva', 'uvb']);
+  const bands = computeSpectralBandWindows({ lat: 36.1699, lon: -115.1398, now: new Date('2026-06-21T19:30:00Z') });
+  assert.equal(bands.uvb.status, 'open');
+  console.log('[PASS] Spectral bands calculation verified');
+
+  const {
+    parseOpenMeteoAirQualityPayload,
+    classifyUsAqi,
+    identifyDominantPollutant,
+    recordDailyAirQualitySnapshot,
+    getDailyAirQualityLog,
+  } = require(path.join(compiledRoot, 'lib/intelligence/airQualityEngine.js'));
+
+  assert.equal(classifyUsAqi(35).label, 'Good');
+  assert.equal(classifyUsAqi(142).label, 'Unhealthy for Sensitive Groups');
+  assert.equal(classifyUsAqi(240).label, 'Very Unhealthy');
+  assert.equal(
+    identifyDominantPollutant({ pm25: 55, pm10: 60, ozone: 70, nitrogenDioxide: 20, sulphurDioxide: 5, carbonMonoxide: 300 }),
+    'PM2.5'
+  );
+  const parsedAq = parseOpenMeteoAirQualityPayload(
+    {
+      current: {
+        time: '2026-12-21T14:00',
+        us_aqi: 142,
+        european_aqi: 68,
+        pm2_5: 52.3,
+        pm10: 88.1,
+        ozone: 112.4,
+        nitrogen_dioxide: 24.5,
+        sulphur_dioxide: 4.1,
+        carbon_monoxide: 380,
+        dust: 18.0,
+        aerosol_optical_depth: 0.34,
+        grass_pollen: 2.5,
+      },
+      hourly: {
+        time: ['2026-12-21T14:00', '2026-12-21T15:00', '2026-12-22T12:00'],
+        us_aqi: [142, 136, 84],
+        pm2_5: [52.3, 49.0, 22.1],
+        pm10: [88.1, 80.2, 41.0],
+        ozone: [112.4, 118.0, 90.0],
+        dust: [18.0, 15.0, 8.0],
+      },
+    },
+    36.17,
+    -115.14,
+    'Las Vegas, NV'
+  );
+  assert.ok(parsedAq);
+  assert.equal(parsedAq.current.usAqi, 142);
+  assert.equal(parsedAq.current.dominantPollutant, 'PM2.5');
+  assert.equal(parsedAq.dailyForecast.length, 2);
+  assert.equal(parsedAq.dailyForecast[0].peakUsAqi, 142);
+  assert.equal(parsedAq.dailyForecast[1].peakUsAqi, 84);
+  const log = recordDailyAirQualitySnapshot(parsedAq);
+  assert.ok(log.length >= 1 && getDailyAirQualityLog()[0].usAqi === 142);
+  console.log('[PASS] AirQualityEngine parsing, EPA classification, forecast & daily log verified');
+
+  const {
+    parseOpenMeteoRadiationPayload,
+    parseNasaPowerClimatologyPayload,
+    findNearestSolarObservatories,
+    estimateSolarPvYield,
+    classifyAod,
+    assessContrailPersistence,
+    recordDailySrmSnapshot,
+    getDailySrmLog,
+    OFFICIAL_SRM_PORTALS,
+  } = require(path.join(compiledRoot, 'lib/intelligence/solarRadiationEngine.js'));
+
+  assert.equal(classifyAod(0.08).label, 'Clear Column');
+  assert.equal(classifyAod(0.45).label, 'Elevated Aerosols');
+  assert.equal(assessContrailPersistence(-52, 78).level, 'favorable');
+  assert.equal(assessContrailPersistence(-30, 30).level, 'unlikely');
+  assert.ok(OFFICIAL_SRM_PORTALS.some((p) => p.url === 'https://www.epa.gov/geoengineering'));
+
+  const parsedSrm = parseOpenMeteoRadiationPayload(
+    {
+      current: { time: '2026-12-21T12:00' },
+      hourly: {
+        time: ['2026-12-21T12:00', '2026-12-21T13:00', '2026-12-22T12:00'],
+        shortwave_radiation: [520, 480, 600],
+        direct_radiation: [390, 350, 450],
+        diffuse_radiation: [130, 130, 150],
+        direct_normal_irradiance: [640, 610, 700],
+        terrestrial_radiation: [740, 700, 760],
+        uv_index: [4.2, 3.8, 5.1],
+        uv_index_clear_sky: [5.4, 5.0, 5.6],
+        cloud_cover_low: [10, 12, 0],
+        cloud_cover_mid: [15, 20, 5],
+        cloud_cover_high: [45, 50, 10],
+        temperature_250hPa: [-52.4, -51.8, -48.0],
+        relative_humidity_250hPa: [76, 72, 40],
+      },
+    },
+    {
+      current: { aerosol_optical_depth: 0.22, dust: 14.5 },
+      hourly: {
+        time: ['2026-12-21T12:00', '2026-12-21T13:00', '2026-12-22T12:00'],
+        aerosol_optical_depth: [0.22, 0.26, 0.12],
+      },
+    },
+    36.17,
+    -115.14,
+    'Las Vegas, NV',
+    {
+      f107Json: [{ flux: 148.5 }],
+      xrayJson: [{ energy: '0.1-0.8nm', flux: 2.3e-6 }],
+    }
+  );
+  assert.ok(parsedSrm);
+  assert.equal(parsedSrm.current.shortwaveWm2, 520);
+  assert.equal(parsedSrm.current.clearnessIndexKt, 0.7);
+  assert.equal(parsedSrm.current.diffuseFractionPct, 25);
+  assert.equal(parsedSrm.current.expectedClearSkyWm2, 555);
+  assert.equal(parsedSrm.current.attenuationWm2, 35);
+  assert.equal(parsedSrm.current.attenuationPct, 6);
+  assert.equal(parsedSrm.current.uvIndex, 4.2);
+  assert.equal(parsedSrm.current.uvClearSky, 5.4);
+  assert.equal(parsedSrm.current.solarFlux107Sfu, 148.5);
+  assert.equal(parsedSrm.current.goesXrayClass, 'C2.3');
+  assert.equal(parsedSrm.current.aerosolOpticalDepth, 0.22);
+  assert.equal(parsedSrm.current.contrailLevel, 'favorable');
+  assert.equal(parsedSrm.dailyForecast.length, 2);
+  assert.equal(parsedSrm.dailyForecast[0].dailyInsolationKwhM2, 1);
+  assert.equal(parsedSrm.dailyForecast[1].dailyInsolationKwhM2, 0.6);
+  const srmLog = recordDailySrmSnapshot(parsedSrm);
+  assert.ok(srmLog.length >= 1 && getDailySrmLog()[0].peakShortwaveWm2 === 600);
+  console.log('[PASS] SolarRadiationEngine (SRM) Space→Surface parity, attenuation, 5-day forecast & daily log verified');
+
+  const {
+    parseNwsObservationPayload,
+    computeNwsBarometricTrend,
+    parseNwsNexradStationPayload,
+    parseKc2gIonosondePayload,
+    classifyXrayFlux,
+    findNearestNexradStationId,
+  } = require(path.join(compiledRoot, 'lib/intelligence/stationTelemetryEngine.js'));
+
+  const obs = parseNwsObservationPayload(
+    {
+      geometry: { coordinates: [-115.1634, 36.084] },
+      properties: { stationIdentifier: 'KLAS', name: 'Las Vegas, Harry Reid Intl' },
+    },
+    {
+      properties: {
+        timestamp: '2026-12-21T22:56:00Z',
+        elevation: { value: 664 },
+        temperature: { value: 16.7, unitCode: 'wmoUnit:degC' },
+        dewpoint: { value: -2.2, unitCode: 'wmoUnit:degC' },
+        relativeHumidity: { value: 27 },
+        windDirection: { value: 210 },
+        windSpeed: { value: 18.52, unitCode: 'wmoUnit:km_h-1' },
+        windGust: { value: 29.63, unitCode: 'wmoUnit:km_h-1' },
+        barometricPressure: { value: 101850, unitCode: 'wmoUnit:Pa' },
+        visibility: { value: 16093, unitCode: 'wmoUnit:m' },
+        textDescription: 'Mostly Clear',
+        cloudLayers: [{ amount: 'FEW', base: { value: 4570 } }],
+        rawMessage: 'KLAS 212256Z 21010G16KT 10SM FEW150 17/M02 A3008',
+      },
+    },
+    36.1699,
+    -115.1398
+  );
+  assert.ok(obs);
+  assert.equal(obs.stationId, 'KLAS');
+  assert.equal(obs.windSpeedKt, 10);
+  assert.equal(obs.windGustKt, 16);
+  assert.equal(obs.barometricPressureHpa, 1018.5);
+  assert.equal(obs.visibilityKm, 16.1);
+
+  const nexrad = parseNwsNexradStationPayload({
+    geometry: { coordinates: [-114.8103, 35.7011] },
+    properties: {
+      id: 'KESX',
+      name: 'Las Vegas / Nelson',
+      stationType: 'WSR-88D',
+      elevation: { value: 1484 },
+      rda: {
+        properties: {
+          status: 'OPERATE',
+          mode: 'Clear Air',
+          volumeCoveragePattern: 'VCP35',
+          operabilityStatus: 'On-Line',
+          superResolutionStatus: 'Enabled',
+        },
+      },
+      latency: { current: { value: 14 }, levelTwoLastReceivedTime: '2026-12-21T22:55:00Z' },
+    },
+  });
+  assert.ok(nexrad);
+  assert.equal(nexrad.stationId, 'KESX');
+  assert.equal(nexrad.rdaStatus, 'OPERATE');
+  assert.equal(nexrad.vcp, 'VCP35');
+  assert.equal(nexrad.latencySec, 14);
+
+  const sounders = parseKc2gIonosondePayload(
+    [
+      {
+        station: { code: 'GA762', name: 'Gakona', latitude: 62.38, longitude: -145.14 },
+        time: '2026-12-21T22:45:00Z',
+        fof2: 5.25,
+        mufd: 16.8,
+        hmf2: 265,
+        md: 3.2,
+        cs: 88,
+      },
+      {
+        station: { code: 'PA836', name: 'Point Arguello', latitude: 34.58, longitude: -120.57 },
+        time: '2026-12-21T22:45:00Z',
+        fof2: 7.1,
+        mufd: 21.4,
+        hmf2: 255,
+        md: 3.01,
+        cs: 92,
+      },
+    ],
+    36.17,
+    -115.14
+  );
+  assert.equal(sounders.length, 2);
+  assert.equal(sounders[0].stationCode, 'PA836'); // nearest to Las Vegas
+  assert.equal(sounders[0].foF2Mhz, 7.1);
+  assert.equal(classifyXrayFlux(1.4e-5), 'M1.4');
+  assert.equal(
+    findNearestNexradStationId(36.17, -115.14, [
+      { id: 'KATX', lat: 48.19, lon: -122.49 },
+      { id: 'KESX', lat: 35.7, lon: -114.81 },
+    ]),
+    'KESX'
+  );
+  const baroTrend = computeNwsBarometricTrend('KLAS', {
+    features: [
+      { properties: { timestamp: '2026-12-21T22:00:00Z', seaLevelPressure: { value: 101000, unitCode: 'wmoUnit:Pa' } } },
+      { properties: { timestamp: '2026-12-21T19:00:00Z', seaLevelPressure: { value: 101300, unitCode: 'wmoUnit:Pa' } } },
+      { properties: { timestamp: '2026-12-20T22:00:00Z', seaLevelPressure: { value: 101800, unitCode: 'wmoUnit:Pa' } } },
+    ],
+  });
+  assert.equal(baroTrend.delta3hHpa, -3);
+  assert.equal(baroTrend.delta24hHpa, -8);
+  assert.equal(baroTrend.trend3h, 'falling_rapidly');
+  console.log('[PASS] StationTelemetryEngine (NWS ASOS + 24h Baro Trend, NEXRAD WSR-88D, KC2G Ionosondes) verified');
+
+  const {
+    normalizeRadiationToUSvHr,
+    parseSafecastMeasurementsPayload,
+    parseVerticalAtmosphericPayload,
+    parseJetStreamBatchPayload,
+    parseNoaaOvationAuroraPayload,
+    parseSensorCommunityPayload,
+    parseUsgsWaterServicesPayload,
+  } = require(path.join(compiledRoot, 'lib/intelligence/environmentalTelemetryEngine.js'));
+
+  assert.equal(normalizeRadiationToUSvHr(334, 'cpm'), 1);
+  assert.equal(normalizeRadiationToUSvHr(250, 'nSv/h'), 0.25);
+  const rad = parseSafecastMeasurementsPayload(
+    [
+      { id: 1, latitude: 36.17, longitude: -115.14, value: 35, unit: 'cpm', captured_at: '2026-12-21T22:00:00Z', device_id: 100 },
+      { id: 2, latitude: 36.2, longitude: -115.1, value: 0.62, unit: 'uSv/h', captured_at: '2026-12-21T21:55:00Z', device_id: 101 },
+    ],
+    36.17,
+    -115.14
+  );
+  assert.equal(rad.isLive, true);
+  assert.equal(rad.readings.length, 2);
+  assert.equal(rad.statusLevel, 'high');
+  assert.equal(rad.maxUSvHr, 0.62);
+
+  const prof = parseVerticalAtmosphericPayload(
+    {
+      current: { time: '2026-12-21T12:00' },
+      hourly: {
+        time: ['2026-12-21T12:00'],
+        temperature_1000hPa: [10], relative_humidity_1000hPa: [40], wind_speed_1000hPa: [8], wind_direction_1000hPa: [180], geopotential_height_1000hPa: [120],
+        temperature_850hPa: [12], relative_humidity_850hPa: [35], wind_speed_850hPa: [18], wind_direction_850hPa: [220], geopotential_height_850hPa: [1500],
+        temperature_700hPa: [2], relative_humidity_700hPa: [45], wind_speed_700hPa: [30], wind_direction_700hPa: [240], geopotential_height_700hPa: [3100],
+        temperature_500hPa: [-15], relative_humidity_500hPa: [50], wind_speed_500hPa: [55], wind_direction_500hPa: [255], geopotential_height_500hPa: [5650],
+        temperature_300hPa: [-42], relative_humidity_300hPa: [65], wind_speed_300hPa: [95], wind_direction_300hPa: [265], geopotential_height_300hPa: [9300],
+        temperature_250hPa: [-51], relative_humidity_250hPa: [70], wind_speed_250hPa: [125], wind_direction_250hPa: [270], geopotential_height_250hPa: [10500],
+        temperature_100hPa: [-65], relative_humidity_100hPa: [20], wind_speed_100hPa: [40], wind_direction_100hPa: [260], geopotential_height_100hPa: [16200],
+        freezing_level_height: [3200],
+        cape: [420],
+        lifted_index: [-1.5],
+      },
+    },
+    36.17,
+    -115.14
+  );
+  assert.ok(prof && prof.levels.length === 7);
+  assert.equal(prof.hasLowLevelInversion, true); // 850 hPa (12°C) > 1000 hPa (10°C)
+  assert.equal(prof.capeJkg, 420);
+
+  const jets = parseJetStreamBatchPayload(
+    [
+      {
+        current: { time: '2026-12-21T12:00' },
+        hourly: {
+          time: ['2026-12-21T12:00'],
+          wind_speed_250hPa: [148],
+          wind_direction_250hPa: [265],
+          temperature_250hPa: [-54.2],
+          relative_humidity_250hPa: [62],
+        },
+      },
+    ],
+    [{ sectorId: 's1', sectorName: 'PNW', boundingLatLon: [47.5, -125], flightLevel: 'FL340', averageCoreKnots: 135, atmosphericImpact: 'Test' }]
+  );
+  assert.equal(jets[0].isLive, true);
+  assert.equal(jets[0].liveWind250Kt, 148);
+
+  const aurora = parseNoaaOvationAuroraPayload(
+    {
+      'Observation Time': '2026-12-21T22:00:00Z',
+      'Forecast Time': '2026-12-21T22:30:00Z',
+      coordinates: [[245, 36, 4], [245, 65, 72], [245, 58, 28]],
+    },
+    36.17,
+    -115.14
+  );
+  assert.equal(aurora.isLive, true);
+  assert.equal(aurora.localAuroraProbPct, 4);
+  assert.equal(aurora.maxGlobalProbPct, 72);
+  assert.equal(aurora.northPeakLat, 58);
+
+  const pm = parseSensorCommunityPayload(
+    [
+      {
+        sensor: { id: 9001 },
+        timestamp: '2026-12-21 22:00:00',
+        location: { id: 1, latitude: '36.171', longitude: '-115.141', indoor: 0 },
+        sensordatavalues: [{ value_type: 'P1', value: '24.5' }, { value_type: 'P2', value: '9.2' }],
+      },
+    ],
+    36.17,
+    -115.14
+  );
+  assert.equal(pm.isLive, true);
+  assert.equal(pm.monitors[0].pm25UgM3, 9.2);
+  assert.equal(pm.monitors[0].pm10UgM3, 24.5);
+
+  const usgs = parseUsgsWaterServicesPayload(
+    {
+      value: {
+        timeSeries: [
+          {
+            sourceInfo: { siteCode: [{ value: '09419700' }], siteName: 'Las Vegas Wash', geoLocation: { geogLocation: { latitude: 36.1, longitude: -114.9 } } },
+            variable: { variableCode: [{ value: '00065' }] },
+            values: [{ value: [{ value: '4.12', dateTime: '2026-12-21T22:00:00Z' }] }],
+          },
+          {
+            sourceInfo: { siteCode: [{ value: '09419700' }], siteName: 'Las Vegas Wash', geoLocation: { geogLocation: { latitude: 36.1, longitude: -114.9 } } },
+            variable: { variableCode: [{ value: '00060' }] },
+            values: [{ value: [{ value: '285', dateTime: '2026-12-21T22:00:00Z' }] }],
+          },
+          {
+            sourceInfo: { siteCode: [{ value: '09419999' }], siteName: 'Sentinel Test', geoLocation: { geogLocation: { latitude: 36.2, longitude: -115.0 } } },
+            variable: { variableCode: [{ value: '00065' }] },
+            values: [{ value: [{ value: '-999999', dateTime: '2026-12-21T22:00:00Z' }] }],
+          },
+        ],
+      },
+    },
+    36.17,
+    -115.14
+  );
+  assert.equal(usgs.gauges.length, 1);
+  assert.equal(usgs.gauges[0].gageHeightFt, 4.12);
+  assert.equal(usgs.gauges[0].dischargeCfs, 285);
+  console.log('[PASS] EnvironmentalTelemetryEngine (Safecast, Vertical Sounding, Jet Stream, OVATION, Sensor.Community, USGS) verified');
+
+  const {
+    parseCisaKevPayload,
+    parseOrnlOdinOutagesPayload,
+    parseIodaOutageAlertsPayload,
+  } = require(path.join(compiledRoot, 'lib/intelligence/cyberGridTelemetryEngine.js'));
+
+  const refNowMs = Date.parse('2026-12-22T12:00:00Z');
+  const kev = parseCisaKevPayload(
+    {
+      catalogVersion: '2026.12.22',
+      dateReleased: '2026-12-22T10:00:00Z',
+      vulnerabilities: [
+        {
+          cveID: 'CVE-2026-1111',
+          vendorProject: 'VendorA',
+          product: 'FirewallX',
+          vulnerabilityName: 'Auth Bypass',
+          dateAdded: '2026-12-21',
+          shortDescription: 'Active exploit',
+          requiredAction: 'Patch immediately',
+          dueDate: '2027-01-11',
+          knownRansomwareCampaignUse: 'Known',
+        },
+        {
+          cveID: 'CVE-2025-0001',
+          vendorProject: 'VendorB',
+          product: 'OldApp',
+          vulnerabilityName: 'Old Flaw',
+          dateAdded: '2025-01-01',
+          knownRansomwareCampaignUse: 'Unknown',
+        },
+      ],
+    },
+    refNowMs
+  );
+  assert.equal(kev.isLive, true);
+  assert.equal(kev.totalCount, 2);
+  assert.equal(kev.recent72hCount, 1);
+  assert.equal(kev.advisories[0].cveID, 'CVE-2026-1111');
+  assert.equal(kev.advisories[0].ransomwareKnown, true);
+
+  const odin = parseOrnlOdinOutagesPayload(
+    {
+      results: [
+        { fips: '32003', county: 'Clark', state: 'Nevada', utility: 'NV Energy', metersaffected: 3200, geo_point_2d: { lat: 36.17, lon: -115.14 } },
+        { fips: '32005', county: 'Small', state: 'Nevada', metersaffected: 120 },
+      ],
+    },
+    36.17,
+    -115.14
+  );
+  assert.equal(odin.length, 1);
+  assert.equal(odin[0].customersOut, 3200);
+  assert.equal(odin[0].level, 'high');
+
+  const ioda = parseIodaOutageAlertsPayload({
+    data: [
+      { entity: { code: 'US', name: 'United States' }, datasource: 'bgp', level: 'critical', time: 1797940000 },
+      { entity: { code: 'ZZ', name: 'Quiet' }, datasource: 'ping-slash24', level: 'normal', condition: 'normal', time: 1797940000 },
+    ],
+  });
+  assert.equal(ioda.length, 1);
+  assert.equal(ioda[0].source, 'IODA');
+  assert.equal(ioda[0].level, 'critical');
+  console.log('[PASS] CyberGridTelemetryEngine (CISA KEV, ORNL ODIN, IODA v2) verified');
+
+  // Solar Radiation Phase 2 tests (NASA POWER climatology, pyranometers, PV yield, dimming)
+  const clim = parseNasaPowerClimatologyPayload(
+    {
+      properties: {
+        header: { start: '1991', end: '2020' },
+        parameter: {
+          ALLSKY_SFC_SW_DWN: { JAN: 2.8, DEC: 2.5, ANN: 5.1 },
+          CLRSKY_SFC_SW_DWN: { JAN: 3.5, DEC: 3.2, ANN: 6.0 },
+        },
+      },
+    },
+    1.5,
+    new Date('2026-12-15T12:00:00Z')
+  );
+  assert.ok(clim && clim.isLive);
+  assert.equal(clim.currentMonthKey, 'DEC');
+  assert.equal(clim.normalDailyKwhM2, 2.5);
+  assert.equal(clim.todayAnomalyPct, -40);
+  assert.ok(clim.anomalyLabel.includes('Severe Dimming'));
+
+  const obsList = findNearestSolarObservatories(36.17, -115.14, 2);
+  assert.equal(obsList.length, 2);
+  assert.equal(obsList[0].id, 'DRA'); // Desert Rock NV SURFRAD
+
+  const pv = estimateSolarPvYield({
+    arrayWatts: 400,
+    lat: 36.17,
+    dailyForecast: [{ dateIso: '2026-12-23', dayLabel: 'Today', peakShortwaveWm2: 550, dailyInsolationKwhM2: 3.0, avgAttenuationPct: 10, peakUv: 3, peakUvClearSky: 3.5, avgAod: 0.1, maxCloudHighPct: 5 }],
+  });
+  assert.equal(pv.optimalTiltDeg, 31);
+  assert.equal(pv.todayWh, 936);
+
+  const dimTest = parseOpenMeteoRadiationPayload(
+    {
+      current: { time: '2026-12-21T12:00' },
+      hourly: {
+        time: ['2026-12-21T12:00'],
+        shortwave_radiation: [320],
+        direct_radiation: [180],
+        diffuse_radiation: [140],
+        direct_normal_irradiance: [300],
+        terrestrial_radiation: [740],
+        cloud_cover_low: [5],
+        cloud_cover_mid: [5],
+        cloud_cover_high: [5],
+        total_column_integrated_water_vapour: [18.4],
+      },
+    },
+    { current: { aerosol_optical_depth: 0.72, dust: 45 }, hourly: { time: ['2026-12-21T12:00'], aerosol_optical_depth: [0.72] } },
+    36.17,
+    -115.14,
+    'Las Vegas'
+  );
+  assert.equal(dimTest.current.solarDimmingAlert, true);
+  assert.equal(dimTest.current.precipitableWaterMm, 18.4);
+  assert.ok(dimTest.current.aerosolAttenuationPct > 25);
+  console.log('[PASS] SolarRadiationEngine Phase 2 (NASA POWER, SURFRAD/BSRN, PV yield, dimming breakdown) verified');
+
+  // Netlify soil-intel.js proxy parser tests
+  const soilProxy = require(path.join(repoRoot, 'netlify/functions/soil-intel.js'));
+  const sgProxyParsed = soilProxy.parseSoilGridsJson({
+    properties: {
+      layers: [
+        { name: 'phh2o', depths: [{ label: '0-5cm', values: { mean: 52 } }] },
+        { name: 'sand', depths: [{ label: '0-5cm', values: { mean: 680 } }] },
+        { name: 'clay', depths: [{ label: '0-5cm', values: { mean: 120 } }] },
+        { name: 'silt', depths: [{ label: '0-5cm', values: { mean: 200 } }] },
+        { name: 'soc', depths: [{ label: '0-5cm', values: { mean: 80 } }] },
+        { name: 'cec', depths: [{ label: '0-5cm', values: { mean: 85 } }] },
+        { name: 'bdod', depths: [{ label: '0-5cm', values: { mean: 145 } }] },
+        { name: 'nitrogen', depths: [{ label: '0-5cm', values: { mean: 120 } }] },
+      ],
+    },
+  });
+  assert.ok(sgProxyParsed && sgProxyParsed[0].phH2O === 5.2 && sgProxyParsed[0].sandPct === 68);
+  const epaParsed = soilProxy.parseEpaFrsFacilities(
+    { Results: { FRSFacility: [{ RegistryId: '110000123456', FacilityName: 'Test Smelter', Latitude83: 36.1, Longitude83: -115.1, CityName: 'Las Vegas', StateAbbr: 'NV' }] } },
+    'SEMS'
+  );
+  assert.equal(epaParsed.length, 1);
+  assert.equal(epaParsed[0].program, 'SEMS');
+  const wqpParsed = soilProxy.parseWqpCsvSamples(
+    'ActivityStartDate,ActivityMediaName,MonitoringLocationIdentifier,CharacteristicName,ResultMeasureValue,ResultMeasure/MeasureUnitCode,OrganizationFormalName\n2026-10-01,Soil,LOC-1,Lead,42.5,mg/kg,USGS\n',
+    10
+  );
+  assert.equal(wqpParsed.length, 1);
+  assert.equal(wqpParsed[0].characteristic, 'Lead');
+  assert.equal(wqpParsed[0].value, 42.5);
+  console.log('[PASS] Netlify soil-intel.js proxy parsers (SoilGrids, EPA FRS, WQP CSV) verified');
+
+  // SoilContaminationEngine tests
+  const {
+    GLOBAL_HISTORICAL_SOIL_SITES,
+    parseSoilGridsResponse,
+    parseOpenMeteoSoilPhysicsPayload,
+    computeSoilContaminantMobility,
+  } = require(path.join(compiledRoot, 'lib/intelligence/soilContaminationEngine.js'));
+  const regions = new Set(GLOBAL_HISTORICAL_SOIL_SITES.map((s) => s.region));
+  for (const r of ['NORTH_AMERICA', 'EUROPE', 'ASIA', 'AFRICA', 'SOUTH_AMERICA', 'OCEANIA', 'ARCTIC_EURASIA']) {
+    assert.ok(regions.has(r), `Expected global soil registry to cover region ${r}`);
+  }
+  const chem = parseSoilGridsResponse(sgProxyParsed);
+  const phys = parseOpenMeteoSoilPhysicsPayload(
+    {
+      current: { time: '2026-12-23T12:00' },
+      hourly: {
+        time: ['2026-12-23T12:00'],
+        soil_temperature_0cm: [12],
+        soil_temperature_6cm: [11],
+        soil_temperature_18cm: [10],
+        soil_temperature_54cm: [9],
+        soil_moisture_0_to_1cm: [0.39],
+        soil_moisture_1_to_3cm: [0.38],
+        soil_moisture_3_to_9cm: [0.36],
+        soil_moisture_9_to_27cm: [0.32],
+        soil_moisture_27_to_81cm: [0.28],
+        precipitation: [18.5],
+      },
+    },
+    {
+      daily: { time: ['2026-12-20', '2026-12-21'], precipitation_sum: [5.0, 12.0] },
+      hourly: { soil_moisture_0_to_7cm: [0.25, 0.35], soil_temperature_0_to_7cm: [10, 12] },
+    }
+  );
+  assert.ok(phys && phys.precip24hMm === 18.5 && phys.archive30d?.totalPrecipMm === 17);
+  const mob = computeSoilContaminantMobility({ chemistry: chem, physics: phys, nearestSiteKm: 8.5 });
+  assert.equal(mob.heavyMetalMobility, 'severe'); // pH 5.2 + low CEC + high sand
+  assert.equal(mob.pfasSolventLeachingRisk, 'severe'); // high sand + low SOC + moist
+  assert.equal(mob.activeRunoffMobilization, true);
+  console.log('[PASS] SoilContaminationEngine (7-region registry, SoilGrids, 4-depth/30d physics, mobility scoring) verified');
+
+  // Embeddable SPHINX config & snippet generator tests
+  const {
+    parseSphinxEmbedParams,
+    buildSphinxEmbedUrl,
+    buildSphinxFullLaunchUrl,
+    generateSphinxEmbedSnippets,
+  } = require(path.join(compiledRoot, 'lib/embed/sphinxEmbedConfig.js'));
+
+  const parsedEmbed = parseSphinxEmbedParams(
+    '?lat=36.17&lon=-115.14&label=Las%20Vegas&preset=homebuyer&mode=compact&color=%2310b981&position=bottom-left&siteName=HomeCheck'
+  );
+  assert.equal(parsedEmbed.lat, 36.17);
+  assert.equal(parsedEmbed.lon, -115.14);
+  assert.equal(parsedEmbed.preset, 'homebuyer');
+  assert.equal(parsedEmbed.mode, 'compact');
+  assert.equal(parsedEmbed.accentColor, '#10b981');
+  assert.equal(parsedEmbed.position, 'bottom-left');
+  assert.equal(parsedEmbed.siteName, 'HomeCheck');
+
+  // Invalid coords & invalid preset sanitize safely without defaulting to Kansas
+  const badEmbed = parseSphinxEmbedParams('?lat=999&lon=abc&preset=bogus&color=red');
+  assert.equal(badEmbed.lat, null);
+  assert.equal(badEmbed.lon, null);
+  assert.equal(badEmbed.preset, 'all');
+  assert.equal(badEmbed.accentColor, '#06b6d4');
+
+  const embedUrl = buildSphinxEmbedUrl({ lat: 36.17, lon: -115.14, preset: 'solar', label: 'Vegas' }, 'https://sentaient.com');
+  assert.ok(embedUrl.startsWith('https://sentaient.com/embed/sphinx?'));
+  assert.ok(embedUrl.includes('preset=solar'));
+
+  const fullUrl = buildSphinxFullLaunchUrl({ lat: 36.17, lon: -115.14, label: 'Home', saveHome: true, openAlerts: true });
+  assert.ok(fullUrl.includes('saveHome=1') && fullUrl.includes('openAlerts=1'));
+
+  const snips = generateSphinxEmbedSnippets({ preset: 'weather', mode: 'map', lat: 36.17, lon: -115.14 });
+  assert.ok(snips.scriptSnippet.includes('sphinx-embed.js') && snips.scriptSnippet.includes('data-sphinx-preset="weather"'));
+  assert.ok(snips.iframeSnippet.includes('/embed/sphinx?') && snips.iframeSnippet.includes('allow="geolocation"'));
+  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, script/iframe snippets) verified');
+
+  // Embedded Chatbot Analytics Engine tests (window.sphinx / window.sphinxAnalytics + MayaConcierge bridge)
+  const sentPayloads = [];
+  const fakeListeners = {};
+  const fakeWindow = {
+    location: { hostname: 'sentaient.com', pathname: '/sphinx', search: '' },
+    addEventListener: () => {},
+    MayaConcierge: {
+      on: (name, cb) => {
+        fakeListeners[name] = fakeListeners[name] || [];
+        fakeListeners[name].push(cb);
+      },
+      off: () => {},
+    },
+  };
+  const prevWindow = globalThis.window;
+  const prevDocument = globalThis.document;
+  globalThis.window = fakeWindow;
+  globalThis.document = { visibilityState: 'visible', addEventListener: () => {} };
+
+  const { sphinxChatbotAnalytics } = require(path.join(compiledRoot, 'lib/analytics/sphinxChatbotAnalytics.js'));
+  sphinxChatbotAnalytics.reset();
+  sphinxChatbotAnalytics.init({
+    appId: 'sphinx',
+    endpoint: '/api/analytics',
+    transport: (url, body, useBeacon) => {
+      sentPayloads.push({ url, body, useBeacon });
+    },
+  });
+
+  // Verify global window.sphinx & window.sphinxAnalytics objects
+  assert.ok(fakeWindow.sphinx && typeof fakeWindow.sphinx.trackQuery === 'function');
+  assert.ok(fakeWindow.sphinx.analytics && typeof fakeWindow.sphinx.analytics.getSnapshot === 'function');
+  assert.ok(fakeWindow.sphinxAnalytics === fakeWindow.sphinx.analytics);
+
+  // Track lifecycle & metrics across SPHINX bots
+  sphinxChatbotAnalytics.trackOpen('maya_3d_copilot', { city: 'Las Vegas' });
+  sphinxChatbotAnalytics.trackQuery('maya_3d_copilot', {
+    query: 'Contact user@example.com about solar storm',
+    deepResearch: true,
+    inputMethod: 'voice',
+  });
+  sphinxChatbotAnalytics.trackTurnCompleted('maya_3d_copilot', {
+    latencyMs: 420,
+    sourcesCount: 2,
+    actionsCount: 1,
+    actionTypes: ['FLY_TO'],
+    voiceSpoken: true,
+    deepResearch: true,
+  });
+  sphinxChatbotAnalytics.trackTurnCompleted('maya_3d_copilot', {
+    latencyMs: 580,
+    sourcesCount: 1,
+    actionsCount: 0,
+    voiceSpoken: false,
+  });
+  sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: 'FLY_TO', ok: true });
+  sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'tts_start', { voice: 'maya' });
+  sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'tts_end', { voice: 'maya' });
+  sphinxChatbotAnalytics.trackPromptSelected('sphinx_tactical_ai', { label: 'Active hazards', query: 'Active hazards' });
+  sphinxChatbotAnalytics.trackError('sphinx_tactical_ai', { type: 'ai_timeout', message: 'Timeout after 8s', stage: 'query' });
+  sphinxChatbotAnalytics.trackEmbedEvent('embed_profile_saved', { label: 'Home' });
+  sphinxChatbotAnalytics.trackClose('maya_3d_copilot');
+
+  // Attach MayaConcierge bridge and emit synthetic events
+  assert.equal(sphinxChatbotAnalytics.attachMayaConciergeBridge(fakeWindow), true);
+  assert.equal(sphinxChatbotAnalytics.attachMayaConciergeBridge(fakeWindow), true); // idempotent
+  (fakeListeners.open || []).forEach((fn) => fn({ appId: 'sphinx' }));
+  (fakeListeners.query || []).forEach((fn) => fn({ query: 'Check wildfire perimeter', workflowMode: 'concierge' }));
+  (fakeListeners['turn-completed'] || []).forEach((fn) => fn({ latencyMs: 300, mode: 'gemini', modelUsed: 'gemini-3-flash', actionsCount: 1, success: true }));
+  (fakeListeners['speaking-start'] || []).forEach((fn) => fn({ appId: 'sphinx' }));
+  (fakeListeners['speaking-end'] || []).forEach((fn) => fn({ appId: 'sphinx' }));
+  (fakeListeners['action-executed'] || []).forEach((fn) => fn({ actionName: 'fly_to', ok: true }));
+  (fakeListeners.error || []).forEach((fn) => fn({ type: 'bridge_err', message: 'Bridge hiccup' }));
+  (fakeListeners.close || []).forEach((fn) => fn({ appId: 'sphinx' }));
+
+  const botSnap = sphinxChatbotAnalytics.getSnapshot();
+  assert.equal(botSnap.totals.opens, 2);
+  assert.equal(botSnap.totals.queries, 2);
+  assert.equal(botSnap.totals.deepResearchQueries, 1);
+  assert.equal(botSnap.totals.completedTurns, 3);
+  assert.equal(botSnap.totals.avgLatencyMs, Math.round((420 + 580 + 300) / 3));
+  assert.equal(botSnap.totals.actionsExecuted, 2);
+  assert.equal(botSnap.totals.ttsSpokenCount, 2);
+  assert.equal(botSnap.totals.quickPromptClicks, 1);
+  assert.equal(botSnap.totals.errors, 2);
+  assert.ok(botSnap.bots.maya_3d_copilot.recentTopics[0].includes('[redacted-email]'));
+  assert.equal(botSnap.bots.maya_concierge_embed.queries, 1);
+  assert.equal(botSnap.bots.maya_concierge_embed.completedTurns, 1);
+  assert.equal(botSnap.bots.maya_concierge_embed.actionsExecuted, 1);
+  assert.ok(botSnap.recentEvents.some((e) => e.eventName === 'embed_profile_saved'));
+  assert.ok(sentPayloads.length >= 12);
+  assert.ok(sentPayloads.every((p) => p.url === '/api/analytics' && p.body && p.body.payload && p.body.payload.appId === 'sphinx'));
+  assert.ok(sentPayloads.some((p) => p.body.type === 'intent_event' && p.body.payload.eventName === 'maya_turn_completed'));
+  assert.ok(sentPayloads.some((p) => p.body.type === 'error_incident' && p.body.payload.botId === 'sphinx_tactical_ai'));
+
+  // Verify localStorage persistence parity keys
+  assert.ok(globalThis.localStorage.getItem('sphinx_chatbot_analytics_v1'));
+  assert.ok(globalThis.localStorage.getItem('sentaient_analytics_feature_usage'));
+  const parsedFeatures = JSON.parse(globalThis.localStorage.getItem('sentaient_analytics_feature_usage'));
+  assert.ok(parsedFeatures['sphinx::maya_query'] && parsedFeatures['sphinx::maya_query'].count === 2);
+  assert.ok(parsedFeatures['sphinx::maya_turn_completed'] && parsedFeatures['sphinx::maya_turn_completed'].count === 3);
+
+  globalThis.window = prevWindow;
+  globalThis.document = prevDocument;
+  console.log('[PASS] SphinxChatbotAnalytics (window.sphinx, PII sanitization, latency avg, MayaConcierge bridge, storage & /api/analytics parity) verified');
+}
+
+console.log('ALL_SPHINX_CI_TESTS_PASSED');

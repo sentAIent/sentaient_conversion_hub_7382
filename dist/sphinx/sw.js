@@ -1,7 +1,10 @@
 // Sphinx Tactical OSINT Hub - Autonomous Grid-Down Service Worker
-// Version: sphinx-grid-down-v2
+// Version: sphinx-grid-down-v3
 
-const CACHE_NAME = 'sphinx-grid-down-v2';
+const CACHE_NAME = 'sphinx-grid-down-v3';
+const TILE_CACHE_NAME = 'sphinx-offline-tiles-v1';
+const PACK_CACHE_NAME = 'sphinx-offline-packs-v1';
+const PRESERVED_CACHES = new Set([CACHE_NAME, TILE_CACHE_NAME, PACK_CACHE_NAME]);
 
 const BASELINE_DATASETS = [
   'watchtower_baseline.json',
@@ -65,7 +68,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((k) => {
-          if (k !== CACHE_NAME && k.startsWith('sphinx-grid-down-')) {
+          if (!PRESERVED_CACHES.has(k) && k.startsWith('sphinx-grid-down-')) {
             console.log('[Sphinx SW] Evicting deprecated cache:', k);
             return caches.delete(k);
           }
@@ -80,6 +83,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return;
 
   // 1. Baseline GeoJSON / JSON data: Cache-first with network fallback
   if (url.pathname.includes('/data/') || url.pathname.endsWith('.geojson') || url.pathname.endsWith('.json')) {
@@ -111,22 +115,35 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. MapLibre font glyphs & map tiles: Cache-first
-  if (url.hostname.includes('demotiles.maplibre.org') || url.pathname.includes('/font/')) {
+  // 2. MapLibre font glyphs & map tiles: Cache-first (shared with OfflineMapPackEngine)
+  if (
+    url.hostname.includes('basemaps.cartocdn.com') ||
+    url.hostname.includes('tile.openstreetmap.org') ||
+    url.hostname.includes('tile.opentopomap.org') ||
+    url.hostname.includes('server.arcgisonline.com') ||
+    url.hostname.includes('demotiles.maplibre.org') ||
+    url.pathname.includes('/font/')
+  ) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req);
-        if (cached) return cached;
+      (async () => {
+        const tileCache = await caches.open(TILE_CACHE_NAME);
+        const tileHit = await tileCache.match(req);
+        if (tileHit) return tileHit;
+
+        const coreCache = await caches.open(CACHE_NAME);
+        const coreHit = await coreCache.match(req);
+        if (coreHit) return coreHit;
+
         try {
           const fresh = await fetch(req);
           if (fresh && fresh.ok) {
-            cache.put(req, fresh.clone());
+            tileCache.put(req, fresh.clone());
           }
           return fresh;
-        } catch (e) {
-          return cached || new Response('', { status: 404 });
+        } catch {
+          return new Response('', { status: 404 });
         }
-      })
+      })()
     );
     return;
   }
@@ -153,6 +170,64 @@ self.addEventListener('fetch', (event) => {
       const matched = await cache.match(req, { ignoreSearch: true });
       if (matched) return matched;
       return cache.match('/sphinx/index.html') || cache.match('/index.html');
+    })
+  );
+});
+
+// Push Notifications for SPHINX Tactical Alerts
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: 'SPHINX Tactical Alert', body: event.data ? event.data.text() : 'New tactical advisory.' };
+  }
+
+  const title = payload.title || 'SPHINX Tactical Alert';
+  const severity = payload.severity || 'medium';
+  const vibrate = severity === 'critical' ? [300, 100, 300, 100, 400] : [200, 100, 200];
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || payload.description || 'Perimeter advisory triggered.',
+      icon: '/sphinx/icon-192.png',
+      badge: '/sphinx/icon-192.png',
+      tag: payload.tag || payload.alertId || 'sphinx-alert',
+      requireInteraction: severity === 'critical',
+      vibrate,
+      data: {
+        alertId: payload.alertId || null,
+        coords: payload.coords || payload.targetCoords || null,
+        url: payload.url || '/sphinx/'
+      }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const coords = data.coords;
+  const targetUrl =
+    coords && typeof coords.lat === 'number' && typeof coords.lng === 'number'
+      ? `/sphinx/?alert_lat=${encodeURIComponent(coords.lat)}&alert_lon=${encodeURIComponent(coords.lng)}`
+      : data.url || '/sphinx/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.postMessage({
+            type: 'SPHINX_ALERT_FOCUS',
+            coords,
+            alertId: data.alertId || null
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });

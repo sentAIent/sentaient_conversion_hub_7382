@@ -10,14 +10,14 @@ const RECEIVERBOOK_URL = 'https://www.receiverbook.de/map?type=kiwisdr';
 
 // Fetch the full list of public KiwiSDR receivers from receiverbook.de
 export async function getAllReceivers() {
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    timer = setTimeout(() => controller.abort(), 20000);
     const res = await fetch(RECEIVERBOOK_URL, {
       headers: { 'User-Agent': 'Crucix/1.0' },
       signal: controller.signal,
     });
-    clearTimeout(timer);
     if (!res.ok) return { error: `HTTP ${res.status}` };
     const html = await res.text();
     // Extract embedded JS: var receivers = [...];
@@ -49,6 +49,8 @@ export async function getAllReceivers() {
     return flat;
   } catch (e) {
     return { error: e.message };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

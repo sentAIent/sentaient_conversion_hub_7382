@@ -790,5 +790,27 @@
     "mode": "subscription",
     "interval": "month",
     "credits": 20000
+  },
+  "sphinx_pro_tactical": {
+    "key": "sphinx_pro_tactical",
+    "group": "sphinx",
+    "name": "SPHINX Pro Tactical",
+    "description": "Stealth Anti-ALPR routing, ALPR FOV cones, live flight hazard badges, GPU crime heatmaps, HD satellite & unlimited SPHINX AI.",
+    "price": 29,
+    "currency": "usd",
+    "mode": "subscription",
+    "interval": "month",
+    "credits": 0
+  },
+  "sphinx_sovereign_sentinel": {
+    "key": "sphinx_sovereign_sentinel",
+    "group": "sphinx",
+    "name": "SPHINX Sovereign Sentinel",
+    "description": "Everything in Pro Tactical plus offline tile pack downloader, 3D celestial dome, range rings, drone RTSP, RF scanner & base defense.",
+    "price": 99,
+    "currency": "usd",
+    "mode": "subscription",
+    "interval": "month",
+    "credits": 0
   }
 }

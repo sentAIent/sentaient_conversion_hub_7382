@@ -777,6 +777,140 @@ function aggregateMindWaveEmbed(eventRows = []) {
   };
 }
 
+function aggregateSphinxEmbed(eventRows = []) {
+  const hostMap = new Map();
+  const sourceMap = new Map();
+  const tabMap = new Map();
+  const sessionSet = new Set();
+  const openSessions = new Set();
+  const byWindowMode = { minimized: 0, compact: 0, fullscreen: 0 };
+
+  let totalEvents = 0;
+  let totalImpressions = 0;
+  let totalOpens = 0;
+  let totalFullscreenOpens = 0;
+  let totalMinimizes = 0;
+  let locationUpdates = 0;
+  let profileSaves = 0;
+  let fullAppClickthroughs = 0;
+  let snippetCopies = 0;
+  let totalDwellSeconds = 0;
+
+  const parseDomain = (val) => {
+    const raw = String(val || '').trim();
+    if (!raw || raw === 'unknown') return 'unknown';
+    try {
+      return new URL(raw).hostname.toLowerCase();
+    } catch {
+      return raw.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase() || 'unknown';
+    }
+  };
+
+  const spxEvents = [];
+  for (const row of Array.isArray(eventRows) ? eventRows : []) {
+    if (row?.event_type !== 'sphinx_embed_event') continue;
+    const ev = row.payload || {};
+    if (!ev.eventName) continue;
+    spxEvents.push(ev);
+    totalEvents += 1;
+
+    const name = String(ev.eventName);
+    const domain = parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown');
+    const source = String(ev.embedSource || 'unknown');
+    const dwellSec = Math.max(0, Math.round(Number(ev.dwellSeconds) || 0));
+    const sid = ev.sessionId || row.session_id;
+    if (sid) sessionSet.add(String(sid));
+
+    let hostEntry = hostMap.get(domain);
+    if (!hostEntry) {
+      hostEntry = {
+        domain,
+        embedSource: source,
+        impressions: 0,
+        opens: 0,
+        fullscreenOpens: 0,
+        locationUpdates: 0,
+        profileSaves: 0,
+        dwellSeconds: 0,
+      };
+      hostMap.set(domain, hostEntry);
+    }
+
+    sourceMap.set(source, (sourceMap.get(source) || 0) + 1);
+    if (ev.windowMode && Object.prototype.hasOwnProperty.call(byWindowMode, ev.windowMode)) {
+      byWindowMode[ev.windowMode] += 1;
+    }
+
+    if (name === 'sphinx_embed_impression' || name === 'sphinx_embed_loaded' || name === 'embed_ready') {
+      totalImpressions += 1;
+      hostEntry.impressions += 1;
+    } else if (name === 'sphinx_mode_changed') {
+      if (ev.toMode === 'compact') {
+        totalOpens += 1;
+        hostEntry.opens += 1;
+        if (sid) openSessions.add(String(sid));
+      } else if (ev.toMode === 'fullscreen') {
+        totalOpens += 1;
+        totalFullscreenOpens += 1;
+        hostEntry.opens += 1;
+        hostEntry.fullscreenOpens += 1;
+        if (sid) openSessions.add(String(sid));
+      } else if (ev.toMode === 'minimized') {
+        totalMinimizes += 1;
+      }
+    } else if (name === 'sphinx_location_updated' || name === 'embed_location_set') {
+      locationUpdates += 1;
+      hostEntry.locationUpdates += 1;
+    } else if (name === 'sphinx_profile_saved' || name === 'embed_profile_saved') {
+      profileSaves += 1;
+      hostEntry.profileSaves += 1;
+    } else if (name === 'sphinx_open_full' || name === 'embed_full_launch') {
+      fullAppClickthroughs += 1;
+    } else if (name === 'sphinx_snippet_copied') {
+      snippetCopies += 1;
+    }
+
+    if (dwellSec > 0) {
+      totalDwellSeconds += dwellSec;
+      hostEntry.dwellSeconds += dwellSec;
+      if (sid) openSessions.add(String(sid));
+    }
+
+    const tabId = ev.activeTab || ev.tab;
+    if (tabId && (name === 'sphinx_tab_changed' || name === 'embed_tab_change')) {
+      const id = String(tabId);
+      const prev = tabMap.get(id) || { id, label: id.replace(/_/g, ' '), count: 0 };
+      prev.count += 1;
+      tabMap.set(id, prev);
+    }
+  }
+
+  return {
+    totalEvents,
+    totalImpressions,
+    totalOpens,
+    totalFullscreenOpens,
+    totalMinimizes,
+    locationUpdates,
+    profileSaves,
+    fullAppClickthroughs,
+    snippetCopies,
+    totalDwellSeconds,
+    avgSessionDwellSeconds: openSessions.size > 0 ? Math.round(totalDwellSeconds / openSessions.size) : 0,
+    uniqueHosts: hostMap.size,
+    uniqueSessions: sessionSet.size,
+    byHostDomain: Array.from(hostMap.values()).sort(
+      (a, b) => b.opens + b.impressions - (a.opens + a.impressions)
+    ),
+    byEmbedSource: Array.from(sourceMap.entries())
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count),
+    byTab: Array.from(tabMap.values()).sort((a, b) => b.count - a.count),
+    byWindowMode,
+    recentEvents: spxEvents.slice(0, 60),
+  };
+}
+
 function aggregateRemoteData(sessionRows, eventRows) {
   const sessions = sessionRows.map((r) => ({
     sessionId: r.session_id,
@@ -830,10 +964,68 @@ function aggregateRemoteData(sessionRows, eventRows) {
     app: {},
   };
 
+  const CHATBOT_EVENT_NAMES = new Set([
+    'maya_turn_completed',
+    'maya_query',
+    'maya_handoff',
+    'chatbot_open',
+    'chatbot_close',
+    'chatbot_action_executed',
+    'chatbot_voice_event',
+    'chatbot_prompt_selected',
+    'maya_concierge_ready',
+  ]);
+
+  const ensureMayaApp = (mApp) => {
+    if (!mayaByApp[mApp]) {
+      mayaByApp[mApp] = {
+        turns: 0,
+        totalLatencyMs: 0,
+        avgLatencyMs: 0,
+        topics: [],
+        opens: 0,
+        queries: 0,
+        completedTurns: 0,
+        voiceTurns: 0,
+        actionsExecuted: 0,
+        errors: 0,
+        dwellSeconds: 0,
+        byBot: {},
+      };
+    }
+    return mayaByApp[mApp];
+  };
+
+  const ensureBotBucket = (appBucket, botId) => {
+    if (!appBucket.byBot[botId]) {
+      appBucket.byBot[botId] = {
+        opens: 0,
+        queries: 0,
+        turns: 0,
+        completedTurns: 0,
+        totalLatencyMs: 0,
+        avgLatencyMs: 0,
+        actionsExecuted: 0,
+        voiceTurns: 0,
+        errors: 0,
+        dwellSeconds: 0,
+      };
+    }
+    return appBucket.byBot[botId];
+  };
+
   for (const ev of eventRows) {
     const p = ev.payload || {};
+    const meta = p.metadata && typeof p.metadata === 'object' ? p.metadata : {};
     if (ev.event_type === 'error_incident') {
       errors.push(p);
+      const errBotId = String(p.botId || meta.botId || '').trim();
+      if (errBotId) {
+        const mApp = String(p.appId || meta.appId || p.appName || p.app || ev.app_name || 'sentaient').toLowerCase();
+        const appBucket = ensureMayaApp(mApp);
+        appBucket.errors += 1;
+        ensureBotBucket(appBucket, errBotId).errors += 1;
+      }
     } else if (ev.event_type === 'security_incident') {
       securityIncidents.push(p);
     } else if (ev.event_type === 'lightspeed_recovery') {
@@ -853,33 +1045,78 @@ function aggregateRemoteData(sessionRows, eventRows) {
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
+    } else if (ev.event_type === 'sphinx_embed_event') {
+      const fApp = 'Sphinx Embed';
+      const fName = p.eventName || 'sphinx_embed_event';
+      const key = `${fApp}::${fName}`;
+      if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
+      features[key].count += 1;
     } else if (ev.event_type === 'maya_embed_event') {
       const fApp = 'Maya Embed';
       const fName = p.eventName || 'maya_embed_event';
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
-    } else if (ev.event_type === 'feature_usage' || ev.event_type === 'intent_event') {
-      const fApp = ev.app_name || p.appId || 'Global';
+    } else if (
+      ev.event_type === 'feature_usage' ||
+      ev.event_type === 'intent_event' ||
+      ev.event_type === 'maya_handoff' ||
+      ev.event_type === 'chatbot_event'
+    ) {
+      const fApp = ev.app_name || p.appId || meta.appId || 'Global';
       const fName = p.eventName || p.featureName || ev.event_type;
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
 
-      if (fName === 'maya_turn_completed' || fName === 'maya_query' || fName === 'maya_handoff') {
-        const mApp = String(p.appId || p.appName || fApp || 'sentaient').toLowerCase();
-        if (!mayaByApp[mApp]) {
-          mayaByApp[mApp] = { turns: 0, totalLatencyMs: 0, avgLatencyMs: 0, topics: [] };
+      if (CHATBOT_EVENT_NAMES.has(fName)) {
+        const mApp = String(p.appId || meta.appId || p.appName || fApp || 'sentaient').toLowerCase();
+        const botId = String(p.botId || meta.botId || 'default').trim() || 'default';
+        const appBucket = ensureMayaApp(mApp);
+        const botBucket = ensureBotBucket(appBucket, botId);
+
+        if (fName === 'maya_turn_completed' || fName === 'maya_query' || fName === 'maya_handoff') {
+          appBucket.turns += 1;
+          botBucket.turns += 1;
         }
-        mayaByApp[mApp].turns += 1;
-        const lat = Number(p.latencyMs) || 0;
+        if (fName === 'maya_query') {
+          appBucket.queries += 1;
+          botBucket.queries += 1;
+        } else if (fName === 'maya_turn_completed') {
+          appBucket.completedTurns += 1;
+          botBucket.completedTurns += 1;
+          if (p.voiceSpoken || meta.voiceSpoken) {
+            appBucket.voiceTurns += 1;
+            botBucket.voiceTurns += 1;
+          }
+        } else if (fName === 'chatbot_open') {
+          appBucket.opens += 1;
+          botBucket.opens += 1;
+        } else if (fName === 'chatbot_close') {
+          const dwell = Math.max(0, Number(p.dwellSeconds ?? meta.dwellSeconds) || 0);
+          appBucket.dwellSeconds += dwell;
+          botBucket.dwellSeconds += dwell;
+        } else if (fName === 'chatbot_action_executed') {
+          appBucket.actionsExecuted += 1;
+          botBucket.actionsExecuted += 1;
+        } else if (fName === 'chatbot_voice_event') {
+          const vEvent = p.voiceEvent || meta.voiceEvent;
+          if (vEvent === 'tts_start') {
+            appBucket.voiceTurns += 1;
+            botBucket.voiceTurns += 1;
+          }
+        }
+
+        const lat = Number(p.latencyMs ?? meta.latencyMs) || 0;
         if (lat > 0) {
-          mayaByApp[mApp].totalLatencyMs += lat;
-          mayaByApp[mApp].avgLatencyMs = Math.round(mayaByApp[mApp].totalLatencyMs / mayaByApp[mApp].turns);
+          appBucket.totalLatencyMs += lat;
+          appBucket.avgLatencyMs = Math.round(appBucket.totalLatencyMs / Math.max(1, appBucket.completedTurns || appBucket.turns));
+          botBucket.totalLatencyMs += lat;
+          botBucket.avgLatencyMs = Math.round(botBucket.totalLatencyMs / Math.max(1, botBucket.completedTurns || botBucket.turns));
         }
-        const topicHint = p.query || p.mayaTopic || '';
-        if (topicHint && mayaByApp[mApp].topics.length < 10) {
-          mayaByApp[mApp].topics.push(String(topicHint).slice(0, 90));
+        const topicHint = p.query || meta.query || p.mayaTopic || meta.mayaTopic || '';
+        if (topicHint && appBucket.topics.length < 10) {
+          appBucket.topics.push(String(topicHint).slice(0, 90));
         }
       }
     }
@@ -900,6 +1137,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
   const corporateAccounts = sessions.filter((s) => s.firmographics?.accountType === 'Corporate').length;
 
   const mindwaveEmbed = aggregateMindWaveEmbed(eventRows);
+  const sphinxEmbed = aggregateSphinxEmbed(eventRows);
   const mayaEmbed = aggregateMayaEmbed(eventRows);
 
   return {
@@ -918,6 +1156,9 @@ function aggregateRemoteData(sessionRows, eventRows) {
       mindwavePlays: mindwaveEmbed.totalPlays,
       mindwaveListenSeconds: mindwaveEmbed.totalListenSeconds,
       mindwaveActiveHosts: mindwaveEmbed.uniqueHosts,
+      sphinxOpens: sphinxEmbed.totalOpens,
+      sphinxProfileSaves: sphinxEmbed.profileSaves,
+      sphinxActiveHosts: sphinxEmbed.uniqueHosts,
       mayaEmbedImpressions: mayaEmbed.totalImpressions,
       mayaEmbedOpens: mayaEmbed.totalOpens,
       mayaEmbedTurns: mayaEmbed.totalTurns,
@@ -944,6 +1185,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
     features,
     mayaByApp,
     mindwaveEmbed,
+    sphinxEmbed,
     mayaEmbed,
     abExperiments: aggregateAbExperiments(sessions, eventRows, feedback),
     favoriteVotes,
@@ -1082,6 +1324,8 @@ exports.handler = async (event) => {
         'experiment_override',
         'auto_tour_metric',
         'mindwave_embed_event',
+        'sphinx_embed_event',
+        'chatbot_event',
         'maya_embed_event',
       ]);
 
@@ -1089,11 +1333,15 @@ exports.handler = async (event) => {
         const defaultAppName =
           type === 'mindwave_embed_event'
             ? 'MindWave Embed'
+            : type === 'sphinx_embed_event'
+            ? 'Sphinx Embed'
+            : type === 'chatbot_event'
+            ? payload.botId || payload.appName || 'Sphinx Chatbot'
             : type === 'maya_embed_event'
             ? (payload.appId ? `Maya Embed:${payload.appId}` : 'Maya Embed')
             : payload.appName || payload.app || payload.metadata?.appId || null;
         const defaultPath =
-          type === 'mindwave_embed_event' || type === 'maya_embed_event'
+          type === 'mindwave_embed_event' || type === 'sphinx_embed_event' || type === 'maya_embed_event'
             ? payload.hostPath || payload.path || '/'
             : payload.path || sessionSnapshot?.entryPath || null;
         tasks.push(
@@ -1140,5 +1388,6 @@ exports.handler = async (event) => {
 exports._test = {
   aggregateMayaEmbed,
   aggregateMindWaveEmbed,
+  aggregateSphinxEmbed,
   aggregateRemoteData,
 };

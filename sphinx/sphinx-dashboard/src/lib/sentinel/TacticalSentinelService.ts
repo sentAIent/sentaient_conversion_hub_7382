@@ -1,6 +1,50 @@
 "use client";
 
-export type SentinelThreatType = 'alpr_camera' | 'crime_hotspot' | 'wildfire_vector' | 'aircraft_loiter';
+export type SentinelThreatType =
+  // Solar & Photobiology
+  | 'optimal_sun_window'
+  | 'circadian_sunrise_sunset'
+  | 'uv_burn_risk'
+  | 'space_weather'
+  // Hazards, Weather & Disasters
+  | 'wildfire_vector'
+  | 'fire_spread_risk'
+  | 'earthquake_seismic'
+  | 'natural_disaster'
+  | 'lightning_strike'
+  | 'weather_update'
+  | 'air_quality'
+  | 'severe_weather'
+  | 'flood_dam_risk'
+  | 'cbrn_hazard'
+  | 'toxic_chemical_site'
+  // Airspace, Drones & Maritime
+  | 'aircraft_proximity'
+  | 'aircraft_loiter'
+  | 'drone_proximity'
+  | 'drone_dock_activity'
+  | 'aviation_facility'
+  | 'maritime_ais'
+  // Security, Crime & Surveillance
+  | 'crime_hotspot'
+  | 'alpr_camera'
+  | 'geofence_breach'
+  | 'acoustic_event'
+  | 'cyber_attack'
+  | 'road_closure'
+  | 'community_report'
+  // Critical Infrastructure & Defense
+  | 'grid_outage'
+  | 'power_infrastructure'
+  | 'cell_tower_signal'
+  | 'subsea_datacenter'
+  | 'military_defense_asset'
+  // Terrain, Emergency & Survival
+  | 'emergency_medical'
+  | 'water_spring_foraging'
+  | 'outdoor_recreation'
+  | 'atlas_obscura'
+  | 'system_tactical';
 
 export interface SentinelAlert {
   id: string;
@@ -12,6 +56,8 @@ export interface SentinelAlert {
   timestamp: number;
   actionText?: string;
   targetCoords?: { lat: number; lng: number };
+  reminderCount?: number;
+  snoozedUntil?: number;
 }
 
 class TacticalSentinelEngine {
@@ -68,6 +114,11 @@ class TacticalSentinelEngine {
     this.notify();
   }
 
+  public clearAllAlerts() {
+    this.activeAlerts = [];
+    this.notify();
+  }
+
   /**
    * Cyber-tactical Audio Synthesis using native Web Audio API oscillators
    */
@@ -85,7 +136,6 @@ class TacticalSentinelEngine {
       gain.connect(this.audioCtx.destination);
 
       if (type === 'ping') {
-        // Radar sonar blip (880Hz to 1760Hz decaying)
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, now);
         osc.frequency.exponentialRampToValueAtTime(1760, now + 0.15);
@@ -94,7 +144,6 @@ class TacticalSentinelEngine {
         osc.start(now);
         osc.stop(now + 0.35);
       } else if (type === 'caution') {
-        // Double pulse caution tone
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.setValueAtTime(554.37, now + 0.1);
@@ -103,7 +152,6 @@ class TacticalSentinelEngine {
         osc.start(now);
         osc.stop(now + 0.28);
       } else if (type === 'warning') {
-        // Tactical perimeter sweep (low sweep 300 to 650Hz)
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(320, now);
         osc.frequency.linearRampToValueAtTime(640, now + 0.3);
@@ -112,7 +160,6 @@ class TacticalSentinelEngine {
         osc.start(now);
         osc.stop(now + 0.45);
       } else if (type === 'critical') {
-        // Emergency dual-tone siren
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(700, now);
         osc.frequency.linearRampToValueAtTime(950, now + 0.15);
@@ -183,26 +230,31 @@ class TacticalSentinelEngine {
   /**
    * Dispatches a prioritized tactical alert with rate limiting and audio cue
    */
-  public triggerAlert(alert: Omit<SentinelAlert, 'timestamp'>) {
+  public triggerAlert(
+    alert: Omit<SentinelAlert, 'timestamp'>,
+    options?: { suppressSpeech?: boolean; bypassCooldown?: boolean }
+  ) {
     const key = `${alert.type}-${alert.id}`;
     const now = Date.now();
-    // 30-second cooldown per distinct threat node
-    if (this.lastAlertTimes[key] && now - this.lastAlertTimes[key] < 30000) {
+    if (!options?.bypassCooldown && this.lastAlertTimes[key] && now - this.lastAlertTimes[key] < 30000) {
       return;
     }
     this.lastAlertTimes[key] = now;
 
     const fullAlert: SentinelAlert = { ...alert, timestamp: now };
-    this.activeAlerts = [fullAlert, ...this.activeAlerts.filter(a => a.id !== alert.id)].slice(0, 3);
+    this.activeAlerts = [fullAlert, ...this.activeAlerts.filter(a => a.id !== alert.id)].slice(0, 5);
     this.notify();
 
-    // Trigger audio & voice
     if (alert.severity === 'critical') {
       this.playTacticalSound('critical');
-      this.speakAdvisory(`Perimeter Alert. ${alert.title}. ${alert.description}`);
+      if (!options?.suppressSpeech) {
+        this.speakAdvisory(`Perimeter Alert. ${alert.title}. ${alert.description}`);
+      }
     } else if (alert.severity === 'high') {
       this.playTacticalSound('warning');
-      this.speakAdvisory(`Caution. ${alert.title}. Distance: ${Math.round(alert.distanceMeters)} meters.`);
+      if (!options?.suppressSpeech) {
+        this.speakAdvisory(`Caution. ${alert.title}. Distance: ${Math.round(alert.distanceMeters)} meters.`);
+      }
     } else {
       this.playTacticalSound('caution');
     }
@@ -212,7 +264,7 @@ class TacticalSentinelEngine {
    * Computes distance in meters between two lat/lng coordinates (Haversine formula)
    */
   public static calculateDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371000; // meters
+    const R = 6371000;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const a =

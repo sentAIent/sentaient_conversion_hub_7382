@@ -9,19 +9,21 @@ const GSCPI_CSV_URL = 'https://www.newyorkfed.org/medialibrary/research/interact
 // The CSV is wide-format: each column is a revision vintage, last column is latest estimate.
 // Uses raw fetch instead of safeFetch because safeFetch truncates non-JSON to 500 chars.
 export async function getGSCPI(months = 12) {
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    timer = setTimeout(() => controller.abort(), 20000);
     const res = await fetch(GSCPI_CSV_URL, {
       signal: controller.signal,
       headers: { 'User-Agent': 'Crucix/1.0' },
     });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     return { data: parseCSV(text, months) };
   } catch (e) {
     return { error: e.message || 'Failed to fetch GSCPI data', data: [] };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

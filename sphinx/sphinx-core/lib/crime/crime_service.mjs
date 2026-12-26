@@ -109,16 +109,150 @@ export function generateIncidentsForNeighborhood(profile, count = 12) {
       lat: Number((profile.lat + dLat).toFixed(5)),
       lon: Number((profile.lon + dLon).toFixed(5)),
       timestamp: incidentTime,
-      description: `Reported incident in ${profile.name} (${type.toLowerCase()})`,
-      source: 'Sphinx Crime Intel / OpenData'
+      description: `Estimated risk profile marker in ${profile.name} (${type.toLowerCase()})`,
+      source: 'Estimated Baseline Model (No Live 911 Feed)',
+      isSynthetic: true,
     });
   }
 
   return incidents;
 }
 
-// Retrieves crime profile and GeoJSON for any city
-export function getCrimeDataForCity(cityName, targetLat, targetLon) {
+const SOCRATA_PORTALS = [
+  { matchNames: ['chicago'], agency: 'Chicago PD', url: 'https://data.cityofchicago.org/resource/ijzp-q8t2.json?$limit=35&$order=date%20DESC' },
+  { matchNames: ['san francisco'], agency: 'San Francisco PD', url: 'https://data.sfgov.org/resource/wg3w-h783.json?$limit=35&$order=incident_datetime%20DESC' },
+  { matchNames: ['los angeles', 'hollywood', 'santa monica'], agency: 'LAPD', url: 'https://data.lacity.org/resource/2nrs-mtv8.json?$limit=35&$order=date_rptd%20DESC' },
+  { matchNames: ['seattle'], agency: 'Seattle PD', url: 'https://data.seattle.gov/resource/tazs-3rd5.json?$limit=35&$order=report_datetime%20DESC' },
+  { matchNames: ['new york', 'manhattan', 'brooklyn'], agency: 'NYPD', url: 'https://data.cityofnewyork.us/resource/5uac-w243.json?$limit=35&$order=cmplnt_fr_dt%20DESC' },
+  { matchNames: ['dallas'], agency: 'Dallas PD', url: 'https://www.dallasopendata.com/resource/qv6i-rri7.json?$limit=35&$order=date1%20DESC' },
+  { matchNames: ['austin'], agency: 'Austin PD', url: 'https://data.austintexas.gov/resource/fdj4-gpfu.json?$limit=35&$order=occ_date_time%20DESC' },
+  { matchNames: ['kansas city'], agency: 'Kansas City PD', url: 'https://data.kcmo.org/resource/pxaa-ahcm.json?$limit=35' },
+];
+
+function classifyOffenseServer(rawType) {
+  const t = String(rawType || '').toUpperCase();
+  if (/HOMICIDE|MURDER|SHOOT|STAB|ASSAULT|BATTERY|ROBBERY|CARJACK|KIDNAP|WEAPON|FIREARM|ARSON/i.test(t)) {
+    return { category: 'violent', severity: 'high' };
+  }
+  if (/DRUG|NARCOTIC|OPIOID/i.test(t)) return { category: 'substance', severity: 'medium' };
+  if (/BURGLARY|THEFT|LARCENY|STOLEN|VEHICLE|AUTO|VANDALISM/i.test(t)) return { category: 'property', severity: 'medium' };
+  return { category: 'public_order', severity: 'low' };
+}
+
+async function fetchLiveOpenDataCrimeServer(cityName, targetLat, targetLon) {
+  const lower = String(cityName || '').toLowerCase();
+  try {
+    if (/las vegas|henderson|north las vegas|clark county/i.test(lower)) {
+      const dirRes = await fetch('https://services.arcgis.com/jjSk6t82vIntwDbs/arcgis/rest/services?f=json', { signal: AbortSignal.timeout(3500) });
+      if (dirRes.ok) {
+        const dirJson = await dirRes.json();
+        const services = Array.isArray(dirJson?.services) ? dirJson.services : [];
+        const svc = services.find((s) => s?.type === 'FeatureServer' && /calls|nibrs|crime/i.test(String(s?.name || '')));
+        if (svc?.url) {
+          const qRes = await fetch(`${String(svc.url).replace(/^http:/i, 'https:')}/0/query?where=1%3D1&outFields=*&orderByFields=OBJECTID%20DESC&resultRecordCount=35&outSR=4326&f=json`, { signal: AbortSignal.timeout(4500) });
+          if (qRes.ok) {
+            const qJson = await qRes.json();
+            const incidents = (qJson?.features || [])
+              .map((f, idx) => {
+                const a = f.attributes || {};
+                const g = f.geometry || {};
+                const lat = Number(g.y ?? a.Latitude ?? a.lat);
+                const lon = Number(g.x ?? a.Longitude ?? a.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return null;
+                const type = String(a.Type_Description || a.NIBRS_Offense || a.Call_Type || 'LVMPD Dispatch');
+                const { category, severity } = classifyOffenseServer(type);
+                return {
+                  id: `live_lvmpd_${a.OBJECTID || idx}`,
+                  type,
+                  category,
+                  severity,
+                  neighborhood: String(a.Area_Command || 'Las Vegas Metro'),
+                  lat,
+                  lon,
+                  timestamp: new Date().toISOString(),
+                  description: type,
+                  source: 'LVMPD Official OpenData',
+                  isSynthetic: false,
+                };
+              })
+              .filter(Boolean);
+            if (incidents.length > 0) {
+              return {
+                city: cityName,
+                dataOrigin: 'live_api',
+                neighborhoods: [],
+                incidents,
+                totalIncidents: incidents.length,
+                geojson: {
+                  type: 'FeatureCollection',
+                  features: incidents.map((inc) => ({
+                    type: 'Feature',
+                    id: inc.id,
+                    geometry: { type: 'Point', coordinates: [inc.lon, inc.lat] },
+                    properties: { ...inc, markerType: 'incident' },
+                  })),
+                },
+              };
+            }
+          }
+        }
+      }
+    }
+
+    const portal = SOCRATA_PORTALS.find((p) => p.matchNames.some((m) => lower.includes(m)));
+    if (!portal) return null;
+    const res = await fetch(portal.url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return null;
+    const incidents = rows
+      .map((r, idx) => {
+        const lat = Number(r.latitude ?? r.lat ?? r.location?.coordinates?.[1]);
+        const lon = Number(r.longitude ?? r.lon ?? r.location?.coordinates?.[0]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return null;
+        const type = String(r.primary_type || r.incident_category || r.crm_cd_desc || r.offense || r.ofns_desc || 'Police Incident');
+        const { category, severity } = classifyOffenseServer(type);
+        return {
+          id: `live_${portal.agency.replace(/\W+/g, '').toLowerCase()}_${r.id || idx}`,
+          type,
+          category,
+          severity,
+          neighborhood: String(r.analysis_neighborhood || r.neighborhood || cityName),
+          lat,
+          lon,
+          timestamp: r.date || r.incident_datetime || new Date().toISOString(),
+          description: type,
+          source: `${portal.agency} Official OpenData`,
+          isSynthetic: false,
+        };
+      })
+      .filter(Boolean);
+    if (incidents.length === 0) return null;
+    return {
+      city: cityName,
+      dataOrigin: 'live_api',
+      neighborhoods: [],
+      incidents,
+      totalIncidents: incidents.length,
+      geojson: {
+        type: 'FeatureCollection',
+        features: incidents.map((inc) => ({
+          type: 'Feature',
+          id: inc.id,
+          geometry: { type: 'Point', coordinates: [inc.lon, inc.lat] },
+          properties: { ...inc, markerType: 'incident' },
+        })),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Retrieves real live OpenData crime first, falling back to clearly flagged estimated model
+export async function getCrimeDataForCity(cityName, targetLat, targetLon) {
+  const liveData = await fetchLiveOpenDataCrimeServer(cityName, targetLat, targetLon);
+  if (liveData) return liveData;
   const normalized = cityName.toLowerCase().trim();
   let profiles = [];
 
@@ -235,6 +369,7 @@ export function getCrimeDataForCity(cityName, targetLat, targetLon) {
 
   return {
     city: cityName,
+    dataOrigin: 'estimated_model',
     neighborhoods: profiles,
     incidents: allIncidents,
     totalIncidents: allIncidents.length,

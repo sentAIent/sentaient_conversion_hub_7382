@@ -3,6 +3,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Marker, Popup } from 'react-map-gl/maplibre';
 import { CloudRain, CloudSnow, Zap, Wind, Droplets, Thermometer, X } from 'lucide-react';
 import { generateARWeatherCells } from '../lib/intelligence/weatherSentinelEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 
 interface Weather3DARLayerProps {
   visible: boolean;
@@ -37,23 +38,11 @@ export const Weather3DARLayer: React.FC<Weather3DARLayerProps> = ({
   center
 }) => {
   const [selectedCell, setSelectedCell] = useState<ARWeatherCell | null>(null);
-  const [pulseTick, setPulseTick] = useState(0);
-
-  // Pulse animation ticker for dynamic 3D lightning shockwaves and rain shafts
-  useEffect(() => {
-    if (!visible) return;
-    const interval = setInterval(() => {
-      setPulseTick(t => (t + 1) % 100);
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [visible]);
 
   // Weather cells: populate volumetric rain, snow, and severe storm cells around center
   const weatherCells: ARWeatherCell[] = useMemo(() => {
-    if (!visible) return [];
-    const lat = center?.lat ?? 39.8283;
-    const lon = center?.lon ?? -98.5795;
-    return generateARWeatherCells(lat, lon);
+    if (!visible || !center || isDefaultUnsetHomeLocation(center)) return [];
+    return generateARWeatherCells(center.lat, center.lon);
   }, [visible, center?.lat, center?.lon]);
 
   // Filter live lightning strikes for 3D volumetric electric arc markers

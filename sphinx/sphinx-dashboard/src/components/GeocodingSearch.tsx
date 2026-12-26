@@ -176,7 +176,6 @@ export function GeocodingSearch({ onLocationSelected, placeholder = "Search loca
   }, [query]);
 
   const handleSelect = (sugg: Suggestion) => {
-    console.log('[GeocodingSearch] handleSelect:', sugg.name, sugg.category);
     isSelectingRef.current = true;
     setQuery(sugg.name);
     setShowDropdown(false);

@@ -8,6 +8,7 @@ import {
 import {
   DeadReckoningEngine, PDRState, BarometricAltitudeState, SolarAzimuthResult
 } from '../lib/geo/deadReckoningEngine';
+import { isDefaultUnsetHomeLocation } from '../lib/alerts/alertDispatchEngine';
 
 interface DeadReckoningModalProps {
   isOpen: boolean;
@@ -29,12 +30,12 @@ export function DeadReckoningModal({ isOpen, onClose, mapCenter }: DeadReckoning
 
   useEffect(() => {
     if (!isOpen) return;
-    const lat = mapCenter?.lat || 37.7749;
-    const lon = mapCenter?.lon || -122.4194;
-    
-    // Compute current celestial solar azimuth
-    const sol = DeadReckoningEngine.computeSolarAzimuth(lat, lon);
-    setSolar(sol);
+    if (!mapCenter || isDefaultUnsetHomeLocation(mapCenter)) {
+      setSolar(null);
+    } else {
+      const sol = DeadReckoningEngine.computeSolarAzimuth(mapCenter.lat, mapCenter.lon);
+      setSolar(sol);
+    }
     setPdr(DeadReckoningEngine.getPDRState());
     setBaro(DeadReckoningEngine.getBaroState());
   }, [isOpen, mapCenter]);
@@ -335,6 +336,12 @@ export function DeadReckoningModal({ isOpen, onClose, mapCenter }: DeadReckoning
           )}
 
           {/* TAB 3: SOLAR COMPASS VERIFICATION */}
+          {activeTab === 'SOLAR' && !solar && (
+            <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/60 text-amber-200 text-xs font-mono">
+              Set your Home Location or pan the map to a real location for accurate solar azimuth and dead-reckoning anchor calibration.
+            </div>
+          )}
+
           {activeTab === 'SOLAR' && solar && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

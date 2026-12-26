@@ -4,6 +4,7 @@ import "./globals.css";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { JsonLd } from "../components/JsonLd";
 import { CookieBanner } from "../components/CookieBanner";
+import { SphinxMayaConciergeLoader } from "../components/SphinxMayaConciergeLoader";
 
 export const metadata: Metadata = {
   title: "Sphinx Tactical OSINT Hub",
@@ -104,7 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <CookieBanner />
         </ErrorBoundary>
-        <script src="/maya-concierge.js" data-maya-app="sphinx" async />
+        <SphinxMayaConciergeLoader />
       </body>
     </html>
   );
