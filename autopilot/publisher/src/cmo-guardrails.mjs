@@ -29,6 +29,138 @@ export const CRYPTIC_HERO_STAT_RE = /^(0\s*ms|0\.\d+\s*ms|oms|n×n|nxn|term|real
 
 const UNVERIFIED_FREE_RE = /\b(free\s+sign\s*up|sign\s*up\s*(for\s*)?free|free\s+trial|\$0\b|for\s+free)\b/i;
 
+/**
+ * Words that unambiguously leave an English headline or sentence unfinished when trailing.
+ * Deliberately excludes valid predicative complements (e.g. "live", "fast", "faster", "smarter",
+ * "better", "calm", "clear", "clean", "ready", "now", "today", "early", "safe", "strong").
+ */
+export const DANGLING_END_WORDS = new Set([
+  // Articles, determiners, pronouns & possessives
+  'a', 'an', 'the', 'this', 'that', 'these', 'those', 'every', 'other', 'another',
+  'my', 'your', 'our', 'their', 'its', 'his', 'her', 'whose', 'which', 'who', 'whom',
+  // Prepositions & conjunctions
+  'and', 'or', 'but', 'nor', 'yet', 'so', 'than',
+  'in', 'on', 'at', 'to', 'of', 'by', 'as', 'up', 'with', 'from', 'for',
+  'into', 'onto', 'over', 'about', 'under', 'after', 'before', 'without',
+  'between', 'through', 'during', 'across', 'against', 'toward', 'towards',
+  'within', 'beyond', 'behind', 'around',
+  // Auxiliaries, negations & degree adverbs
+  'is', 'are', 'was', 'were', 'be', 'been', 'being',
+  'have', 'has', 'had', 'do', 'does', 'did',
+  'will', 'would', 'could', 'should', 'can', 'may', 'might', 'must',
+  'very', 'just', 'only', 'still', 'already', 'never', 'always', 'not', 'no',
+  'more', 'most', 'less', 'least', 'also',
+  // Transitive verbs & participles missing their object
+  'replaced', 'replacing', 'built', 'designed', 'made', 'powered', 'driven', 'tuned', 'focused',
+  'finding', 'creating', 'making', 'getting', 'using', 'turning', 'giving', 'taking',
+  'keeping', 'stopping', 'starting', 'watching', 'waiting', 'chasing', 'guessing', 'stitching',
+  'missing', 'ignoring', 'protecting', 'delivering', 'transforming', 'enabling', 'helping',
+  'showing', 'bringing', 'leaving', 'losing', 'winning', 'running', 'working', 'moving',
+  'living', 'feeling', 'thinking', 'seeing', 'knowing', 'wanting', 'needing', 'collecting',
+  'reconciling', 'orchestrating', 'blending', 'commanding',
+  'mastering', 'surviving', 'carving',
+  // Strictly prenominal modifiers that cannot finish a thought alone
+  'human', 'everyday', 'effortless', 'awkward', 'expressive', 'modern', 'digital',
+  'personal', 'emotional', 'financial', 'social', 'visual', 'quantitative', 'technical',
+  'physical', 'mental', 'cognitive', 'global', 'local', 'autonomous', 'predictive',
+  'adaptive', 'strategic', 'commercial', 'generic', 'manual', 'static', 'hidden',
+  'unfair', 'endless', 'passive', 'mutual', 'shared', 'fragile', 'massive', 'giant',
+  'single', 'zero', 'real', 'true', 'new', 'old', 'last', 'next',
+  'raw', 'pure', 'cold', 'hot', 'warm', 'flat', 'binaural', 'synchronized', 'acoustic',
+  'backcountry', 'orbital', 'alpine',
+]);
+
+const DANGLING_HYPHEN_MODIFIER_RE = /^[a-z]+-(world|time|day|click|speed|stakes|based|powered|driven|first|native|ready|grade|level|scale|aware|free|heavy|term|end|pass|line|class|rate)$/i;
+const VALID_TRAILING_PHRASE_RE = /(?:^|\s)(built\s+in|drop\s+in|log\s+in|sign\s+in|opt\s+in|check\s+in|lock\s+in|talk\s+to|listen\s+to|connect\s+to|matters\s+most|and\s+more|&\s+more|stand\s+out|roll\s+out|reach\s+out|scale\s+up|speed\s+up|set\s+up|back\s+up|level\s+up|show\s+up)\s*$/i;
+const DOUBLED_WORD_RE = /\b([a-z]{2,})\s+\1\b/i;
+
+/**
+ * Audits whether a headline, sentence, slide field, or caption prose block is a
+ * grammatically complete thought with zero truncation, ellipsis, or dangling modifiers.
+ */
+export function auditCompleteThought(text, { field = 'copy', isHeadline = false, requireTerminalPunctuation = false } = {}) {
+  const raw = String(text || '').trim();
+  const issues = [];
+  if (!raw) {
+    return { valid: false, issues: [`${field}: copy is empty.`] };
+  }
+
+  if (/\.\.\.|…/.test(raw)) {
+    issues.push(`${field}: contains ellipsis truncation ("..." or "…").`);
+  }
+
+  if (/[,;:\-–—]\s*$/.test(raw)) {
+    issues.push(`${field}: ends abruptly with trailing punctuation ("${raw.slice(-1)}").`);
+  }
+
+  // Unbalanced quotes or parentheses
+  const quoteCount = (raw.match(/"/g) || []).length;
+  if (quoteCount % 2 !== 0) {
+    issues.push(`${field}: contains unbalanced double quotes.`);
+  }
+  const openParens = (raw.match(/\(/g) || []).length;
+  const closeParens = (raw.match(/\)/g) || []).length;
+  if (openParens !== closeParens) {
+    issues.push(`${field}: contains unbalanced parentheses.`);
+  }
+
+  // Doubled consecutive words (e.g. "the the", "your your")
+  const dup = raw.match(DOUBLED_WORD_RE);
+  if (dup) {
+    issues.push(`${field}: contains doubled word ("${dup[0]}").`);
+  }
+
+  if (requireTerminalPunctuation && !/[.!?]$/.test(raw)) {
+    issues.push(`${field}: missing terminal sentence punctuation (. ! ?).`);
+  }
+
+  const strippedEnd = raw.replace(/[.!?'"”’)\]]+$/g, '').trim();
+  const tokens = strippedEnd.split(/\s+/).filter(Boolean);
+  if (tokens.length > 0 && !VALID_TRAILING_PHRASE_RE.test(strippedEnd)) {
+    const lastTokenRaw = tokens[tokens.length - 1].replace(/^['"“‘(\[]+/, '');
+    const lastTokenClean = lastTokenRaw.toLowerCase().replace(/[^a-z'-]/g, '');
+    if (DANGLING_HYPHEN_MODIFIER_RE.test(lastTokenClean)) {
+      issues.push(`${field}: ends on dangling hyphenated modifier ("${lastTokenRaw}").`);
+    } else if (DANGLING_END_WORDS.has(lastTokenClean)) {
+      issues.push(`${field}: ends on incomplete/dangling word ("${lastTokenRaw}").`);
+    }
+  }
+
+  if (isHeadline && /\.\s*$/.test(raw)) {
+    issues.push(`${field}: headline must not end with a trailing period.`);
+  }
+
+  return { valid: issues.length === 0, issues };
+}
+
+function auditCaptionBlocks(captionText, field) {
+  const issues = [];
+  const lines = String(captionText || '').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.length < 18) continue;
+    // Skip URL-only, hashtag-only, or short CTA link lines
+    if (/^https?:\/\//i.test(line)) continue;
+    if (/^(#[A-Za-z0-9_]+\s*)+$/.test(line)) continue;
+    if (/https?:\/\//i.test(line) && line.replace(/https?:\/\/\S+/g, '').trim().length < 48) continue;
+    if (/^[•\-*→✓✔]\s*/.test(line) && /https?:\/\//i.test(line)) continue;
+    // Strip trailing hashtags and trailing link-introducer phrases (e.g. "...live at https://...")
+    const cleaned = line
+      .replace(/^[-*•→✓✔]\s*/, '')
+      .replace(/(?:\s+#[A-Za-z0-9_]+)+\s*$/, '')
+      .replace(/\s+(?:at|on|via|here)\s*:?\s*https?:\/\/\S+/gi, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s*[:\-–—]\s*$/, '')
+      .trim();
+    if (!cleaned || cleaned.length < 16) continue;
+    // Lines ending with ":" legitimately introduce a bullet list right below
+    if (/:$/.test(cleaned)) continue;
+    const res = auditCompleteThought(cleaned, { field });
+    if (!res.valid) issues.push(...res.issues);
+  }
+  return issues;
+}
+
 export function findJargonMatches(text = '') {
   const input = String(text || '');
   if (!input) return [];
@@ -107,9 +239,46 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
 
   // 2. Clear hook check
   const hasEllipsis = /\.\.\.|…/.test(headline) || /\.\.\.|…/.test(subline);
-  const hasClearHook = headline.length >= 10 && headline.length <= 54 && !hasEllipsis && !/\.$/.test(headline);
+  const headlineThought = auditCompleteThought(headline, { field: 'coverHeadline', isHeadline: true });
+  const sublineThought = subline ? auditCompleteThought(subline, { field: 'subheadline', requireTerminalPunctuation: true }) : { valid: true, issues: [] };
+  const hasClearHook = headline.length >= 10 && headline.length <= 54 && !hasEllipsis && !/\.$/.test(headline) && headlineThought.valid;
   if (!hasClearHook) {
-    violations.push(`Cover headline "${headline}" must be 10–54 chars, punchy, complete, and free of ellipsis or trailing periods.`);
+    violations.push(`Cover headline "${headline}" must be 10–54 chars, punchy, grammatically complete, and free of ellipsis or trailing periods.`);
+  }
+
+  // 2b. Full-surface complete-thought audit (cover, subline, benefits, all slides, voiceover, captions)
+  const thoughtIssues = [];
+  if (!headlineThought.valid) thoughtIssues.push(...headlineThought.issues);
+  if (!sublineThought.valid) thoughtIssues.push(...sublineThought.issues);
+  for (let i = 0; i < benefits.length; i += 1) {
+    const bRes = auditCompleteThought(benefits[i], { field: `featureBenefits[${i}]` });
+    if (!bRes.valid) thoughtIssues.push(...bRes.issues);
+  }
+  const slides = Array.isArray(creative?.slides) ? creative.slides : [];
+  slides.forEach((sl, idx) => {
+    if (!sl || typeof sl !== 'object') return;
+    for (const key of ['headline', 'body', 'oldWay', 'newWay', 'takeaway']) {
+      if (sl[key]) {
+        const sRes = auditCompleteThought(sl[key], {
+          field: `slides[${idx}].${key}`,
+          isHeadline: key === 'headline',
+        });
+        if (!sRes.valid) thoughtIssues.push(...sRes.issues);
+      }
+    }
+  });
+  if (creative?.voiceoverScript) {
+    const voRes = auditCompleteThought(creative.voiceoverScript, { field: 'voiceoverScript' });
+    if (!voRes.valid) thoughtIssues.push(...voRes.issues);
+  }
+  if (creative?.captions && typeof creative.captions === 'object') {
+    for (const [plat, text] of Object.entries(creative.captions)) {
+      if (!text) continue;
+      thoughtIssues.push(...auditCaptionBlocks(text, `captions.${plat}`));
+    }
+  }
+  if (thoughtIssues.length > 0) {
+    violations.push(...thoughtIssues);
   }
 
   // 3. App descriptor check
@@ -119,7 +288,7 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
   }
 
   // 4. Feature -> Benefit proof check
-  const validBenefits = benefits.filter((b) => b.length >= 16 && b.length <= 82 && findJargonMatches(b).length === 0 && !UNVERIFIED_FREE_RE.test(b));
+  const validBenefits = benefits.filter((b) => b.length >= 16 && b.length <= 82 && findJargonMatches(b).length === 0 && !UNVERIFIED_FREE_RE.test(b) && auditCompleteThought(b).valid);
   const hasFeatureBenefits = validBenefits.length >= 2;
   if (!hasFeatureBenefits) {
     violations.push(`Creative requires at least 2 plain-English featureBenefits (got ${validBenefits.length}).`);
@@ -130,12 +299,13 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
   const checks = {
     noCrypticJargon: headlineJargon.length === 0 && sublineJargon.length === 0 && heroJargon.length === 0 && !isCrypticHeroVal,
     hasClearHook,
+    completeThoughts: thoughtIssues.length === 0,
     hasAppDescriptor,
     hasFeatureBenefits,
   };
 
   const passedCount = Object.values(checks).filter(Boolean).length;
-  const score = violations.length === 0 ? 100 : Math.max(0, Math.round((passedCount / 4) * 75));
+  const score = violations.length === 0 ? 100 : Math.max(0, Math.round((passedCount / 5) * 70));
 
   return {
     brandId,
@@ -165,10 +335,21 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
         `Explore ${brandName} live on sentaient.com`,
       ];
 
-  // Heal headline
+  // Heal headline (rotate deterministically across verified DNA hooks if incomplete/truncated/jargon)
   let coverHeadline = sanitizeCmoText(String(creative?.coverHeadline || '').replace(/\.+$/, '').trim());
-  if (!coverHeadline || coverHeadline.length < 10 || coverHeadline.length > 52 || findJargonMatches(coverHeadline).length > 0 || /\.\.\.|…/.test(coverHeadline)) {
-    coverHeadline = safeHooks[0];
+  const hookSeed = [...`${brandName}:${creative?.coverHeadline || ''}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  if (
+    !coverHeadline ||
+    coverHeadline.length < 10 ||
+    coverHeadline.length > 52 ||
+    findJargonMatches(coverHeadline).length > 0 ||
+    /\.\.\.|…/.test(coverHeadline) ||
+    !auditCompleteThought(coverHeadline, { isHeadline: true }).valid
+  ) {
+    const validSafeHooks = safeHooks.filter((h) => h && auditCompleteThought(h, { isHeadline: true }).valid);
+    coverHeadline = validSafeHooks.length > 0
+      ? validSafeHooks[hookSeed % validSafeHooks.length]
+      : safeHooks[0];
   }
 
   // Heal accent phrase so it still matches coverHeadline verbatim
@@ -180,10 +361,15 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
 
   // Heal subheadline
   let subheadline = sanitizeCmoText(String(creative?.subheadline || '').replace(/\u2026|\.{2,}/g, '.').trim());
-  if (!subheadline || subheadline.length < 16 || findJargonMatches(subheadline).length > 0) {
+  if (subheadline && !/[.!?]$/.test(subheadline)) subheadline = `${subheadline}.`;
+  if (
+    !subheadline ||
+    subheadline.length < 16 ||
+    findJargonMatches(subheadline).length > 0 ||
+    !auditCompleteThought(subheadline, { requireTerminalPunctuation: true }).valid
+  ) {
     subheadline = `${safeBenefits[0]}.`;
   }
-  if (!/[.!?]$/.test(subheadline)) subheadline = `${subheadline}.`;
 
   // Heal heroStat (never allow "0ms", "Oms", "N×N", "TERM", etc.)
   const rawHeroVal = String(creative?.heroStat?.value || '').trim();
@@ -203,11 +389,11 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
     };
   }
 
-  // Heal featureBenefits (always 3 crisp, human-readable bullets)
+  // Heal featureBenefits (always 3 crisp, human-readable, complete bullets)
   const rawBenefits = Array.isArray(creative?.featureBenefits)
     ? creative.featureBenefits
         .map(cleanSingleBenefit)
-        .filter((b) => b.length >= 16 && b.length <= 78 && findJargonMatches(b).length === 0 && !UNVERIFIED_FREE_RE.test(b))
+        .filter((b) => b.length >= 16 && b.length <= 78 && findJargonMatches(b).length === 0 && !UNVERIFIED_FREE_RE.test(b) && auditCompleteThought(b).valid)
     : [];
   const mergedBenefits = [...rawBenefits];
   for (const fallbackBenefit of safeBenefits) {
@@ -215,6 +401,46 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
     if (!mergedBenefits.some((b) => b.toLowerCase() === fallbackBenefit.toLowerCase())) {
       mergedBenefits.push(fallbackBenefit);
     }
+  }
+
+  // Heal incomplete slide fields from verified DNA copy without chopping sentences
+  const slideCopy = dna?.slideCopy || {};
+  const healedSlides = Array.isArray(creative?.slides)
+    ? creative.slides.map((sl, idx) => {
+        if (!sl || typeof sl !== 'object') return sl;
+        const next = { ...sl };
+        const fallbackHeadline =
+          idx === 0
+            ? (slideCopy.shiftHeadline || `Built inside ${brandName}`)
+            : idx === 1
+            ? (slideCopy.contrastHeadline || `The ${brandName} difference`)
+            : (slideCopy.edgeHeadline || `Explore ${brandName} live`);
+        if (next.headline && !auditCompleteThought(next.headline, { isHeadline: true }).valid) {
+          next.headline = String(fallbackHeadline).replace(/\.+$/, '').trim();
+        }
+        for (const bodyKey of ['body', 'oldWay', 'newWay', 'takeaway']) {
+          if (!next[bodyKey]) continue;
+          const cleanedField = sanitizeCmoText(String(next[bodyKey]).replace(/\u2026|\.{2,}/g, '.').trim());
+          const withPunct = /[.!?]$/.test(cleanedField) ? cleanedField : `${cleanedField}.`;
+          if (auditCompleteThought(withPunct, { requireTerminalPunctuation: true }).valid) {
+            next[bodyKey] = withPunct;
+          } else if (bodyKey === 'body' || bodyKey === 'newWay') {
+            next[bodyKey] = `${mergedBenefits[idx % mergedBenefits.length] || safeBenefits[0]}.`;
+          } else if (bodyKey === 'takeaway') {
+            next[bodyKey] = `${mergedBenefits[mergedBenefits.length - 1] || safeBenefits[0]}.`;
+          } else {
+            next[bodyKey] = subheadline;
+          }
+        }
+        return next;
+      })
+    : creative?.slides;
+
+  // Heal voiceoverScript if incomplete
+  let voiceoverScript = sanitizeCmoText(String(creative?.voiceoverScript || '').replace(/\u2026|\.{2,}/g, '.').trim());
+  if (voiceoverScript && !/[.!?]$/.test(voiceoverScript)) voiceoverScript = `${voiceoverScript}.`;
+  if (voiceoverScript && !auditCompleteThought(voiceoverScript, { requireTerminalPunctuation: true }).valid) {
+    voiceoverScript = `${coverHeadline}. ${subheadline} Explore ${brandName} live on sentaient.com.`;
   }
 
   const appDescriptor =
@@ -228,6 +454,8 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
     heroStat,
     appDescriptor,
     featureBenefits: mergedBenefits.slice(0, 3),
+    ...(Array.isArray(healedSlides) ? { slides: healedSlides } : {}),
+    ...(voiceoverScript ? { voiceoverScript } : {}),
   };
 
   return {

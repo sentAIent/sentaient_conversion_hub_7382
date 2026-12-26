@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { PUBLISHER_ROOT, REPO_ROOT, loadPublisherEnv } from './env.mjs';
 import { loadBrandCatalog } from './rotation.mjs';
 import { MAYA_AVATAR_ROSTER } from './maya-avatars.mjs';
-import { directCreativePackage } from './creative-director.mjs';
+import { directCreativePackage, completeSentenceTrim } from './creative-director.mjs';
 import {
   EDITORIAL_ARCHETYPES,
   loadBrandCreativeDna,
@@ -1051,12 +1051,8 @@ export async function fetchAccumulatedLibraryItems({ minScore = 85 } = {}) {
   return Array.from(byId.values());
 }
 
-function trimCopy(text, maxLen) {
-  const s = String(text || '').trim();
-  if (s.length <= maxLen) return s;
-  const cut = s.slice(0, maxLen - 1);
-  const idx = cut.lastIndexOf(' ');
-  return `${(idx > 40 ? cut.slice(0, idx) : cut).trim()}…`;
+function trimCopy(text, maxLen, { requirePeriod = true, fallback = '' } = {}) {
+  return completeSentenceTrim(text, maxLen, { requirePeriod, fallback });
 }
 
 function buildLibraryCopyBundle(candidate, brandMeta) {
@@ -1080,7 +1076,7 @@ function buildLibraryCopyBundle(candidate, brandMeta) {
   const bodyLead = paragraphs.find((p) => makeDedupeKey(brandMeta.name, p) !== titleKey) || brandMeta.tagline;
   const firstSentence = String(bodyLead).split(/(?<=[.!?])\s+/)[0]?.trim() || brandMeta.tagline;
   const excerpt = trimCopy(paragraphs.slice(0, 3).join('\n\n'), 620);
-  const hook = trimCopy(candidate.title, 78);
+  const hook = trimCopy(candidate.title, 78, { requirePeriod: false });
   const subline = firstSentence.length <= 105 ? firstSentence : brandMeta.tagline;
   const tags = (brandMeta.hashtags || ['#SentAIent']).slice(0, 4).join(' ');
 
@@ -1092,8 +1088,8 @@ function buildLibraryCopyBundle(candidate, brandMeta) {
     shortPost: `${hook}\n\n${trimCopy(paragraphs[0] || brandMeta.tagline, 180)}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
     videoCaption: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
     linkedinPost: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name} live at ${linkedinUrl}\n\n${tags}`,
-    xPost: trimCopy(`${hook} — ${brandMeta.tagline} ${buildTrackingUrl(brandMeta.webUrl, { platform: 'x', brandId: brandMeta.id, angle: 'library_top_rated' })}`, 275),
-    youtubeTitle: trimCopy(`${hook} | ${brandMeta.name}`, 96),
+    xPost: trimCopy(`${hook} — ${brandMeta.tagline}`, 225) + ` ${buildTrackingUrl(brandMeta.webUrl, { platform: 'x', brandId: brandMeta.id, angle: 'library_top_rated' })}`,
+    youtubeTitle: trimCopy(`${hook} | ${brandMeta.name}`, 96, { requirePeriod: false }),
     primaryWebUrl: trackingWeb,
     primarySignupUrl: trackingWeb,
     mayaHandoffUrl: `https://sentaient.com/embed/maya?app=${encodeURIComponent(brandMeta.id)}&topic=${encodeURIComponent(hook)}`,
@@ -1682,6 +1678,11 @@ async function main() {
           geminiApiKey: args.skipLlm || creativeControls.aiCreativeDirector === false ? null : process.env.GEMINI_API_KEY,
         });
       }
+    }
+    if (!qaReport.passed) {
+      throw new Error(
+        `[VisualQAGate] HARD BLOCK before publish (score ${qaReport.score}/${qaMinScore}): ${(qaReport.blockingIssues || []).join(' | ') || 'Failed visual/copy QA standards'}`
+      );
     }
     const cardPath = media.cardPath;
 
