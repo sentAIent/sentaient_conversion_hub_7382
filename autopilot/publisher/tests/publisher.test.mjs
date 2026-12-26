@@ -3747,3 +3747,146 @@ test('schedule-config.json enables X distribution alongside IG, FB, LinkedIn, an
     assert.ok(cfg.platforms.includes(plat), `Expected platform ${plat} to be enabled in schedule-config.json`);
   }
 });
+
+
+test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entries, and hard QA block enforce complete copy', async () => {
+  const { auditCompleteThought } = await import('../src/cmo-guardrails.mjs');
+  const { buildCompactCoverHeadline, completeSentenceTrim } = await import('../src/creative-director.mjs');
+  const { CURATED_FRESH_BANK } = await import('../src/fresh-content-generator.mjs');
+  const { validateBrandContentIntegrity } = await import('../src/brand-integrity.mjs');
+  const { runVisualQualityGate } = await import('../src/visual-qa.mjs');
+
+  // 1. Rejects incomplete thoughts & dangling adjectives/modifiers
+  assert.equal(auditCompleteThought('Endless swiping never replaced real-world human', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Turn everyday coffee shops into effortless real-world', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Built for real-time', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Drop in...', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Build your your empire', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Survive the mountain.', { isHeadline: true }).valid, false);
+
+  // 2. Accepts crisp, complete headlines including valid verb complements
+  assert.equal(auditCompleteThought('Drop In Live', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Survive 400ft Alaskan Cliff Drops', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Endless swiping never beat real chemistry', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Ship Fast', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Stay Calm', { isHeadline: true }).valid, true);
+
+  // 3. buildCompactCoverHeadline NEVER chops words mid-thought
+  const healed = buildCompactCoverHeadline(
+    'Endless swiping never replaced real-world human chemistry',
+    'Icebreaker',
+    54,
+    ['Meet People in Real Life']
+  );
+  assert.equal(healed, 'Meet People in Real Life');
+  assert.equal(auditCompleteThought(healed, { isHeadline: true }).valid, true);
+
+  // 4. completeSentenceTrim NEVER chops a single long sentence in half
+  const longSingle =
+    'Icebreaker turns everyday coffee shops, campus lounges, and live conferences into warm, natural real-world conversations with people genuinely open to meeting right now.';
+  const trimmed = completeSentenceTrim(longSingle, 90, { requirePeriod: true });
+  assert.equal(trimmed, longSingle);
+  assert.equal(auditCompleteThought(trimmed, { requireTerminalPunctuation: true }).valid, true);
+
+  // 5. Audit ALL 90 CURATED_FRESH_BANK entries across all 15 brands
+  const bankBrands = Object.keys(CURATED_FRESH_BANK);
+  assert.equal(bankBrands.length, 15);
+  let totalEntries = 0;
+  for (const brandId of bankBrands) {
+    for (const item of CURATED_FRESH_BANK[brandId]) {
+      totalEntries += 1;
+      assert.ok(
+        item.title.length <= 52,
+        `${brandId} title too long (${item.title.length}): "${item.title}"`
+      );
+      const tAudit = auditCompleteThought(item.title, { field: `${brandId}.title`, isHeadline: true });
+      assert.equal(tAudit.valid, true, `${brandId} title failed complete-thought QA: ${tAudit.issues.join(' | ')}`);
+      const bAudit = auditCompleteThought(item.bodyText, { field: `${brandId}.bodyText`, requireTerminalPunctuation: true });
+      assert.equal(bAudit.valid, true, `${brandId} body failed complete-thought QA: ${bAudit.issues.join(' | ')}`);
+      const integrity = validateBrandContentIntegrity({ brandId, title: item.title, bodyText: item.bodyText });
+      assert.equal(integrity.valid, true, `${brandId} failed brand integrity: ${integrity.reason}`);
+    }
+  }
+  assert.equal(totalEntries, 90);
+
+  // 6. Audit all 15 brands in brand-creative-dna.json
+  const dnaRaw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'brand-creative-dna.json'), 'utf-8'));
+  for (const [brandId, dna] of Object.entries(dnaRaw.brands || {})) {
+    for (const h of dna.plainEnglishHooks || []) {
+      const res = auditCompleteThought(h, { field: `dna.${brandId}.hook`, isHeadline: true });
+      assert.equal(res.valid, true, `DNA hook failed (${brandId}): "${h}" -> ${res.issues.join(' | ')}`);
+    }
+    for (const b of dna.featureBenefits || []) {
+      const res = auditCompleteThought(b, { field: `dna.${brandId}.benefit` });
+      assert.equal(res.valid, true, `DNA benefit failed (${brandId}): "${b}" -> ${res.issues.join(' | ')}`);
+    }
+  }
+
+  // 7. runVisualQualityGate hard-fails incomplete headline copy (score <= 55, passed === false)
+  const tmpDir = path.join(REPO_ROOT, 'autopilot', 'publisher', 'tmp_qa_incomplete_test');
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const qa = await runVisualQualityGate({
+    imagePaths: [],
+    brand: { id: 'icebreaker', name: 'Icebreaker', category: 'Social Discovery' },
+    copy: { hook: 'Endless swiping never replaced real-world human', subline: 'Meet people in real life.' },
+    creative: {
+      coverHeadline: 'Endless swiping never replaced real-world human',
+      subheadline: 'Meet people in real life.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+    },
+    outDir: tmpDir,
+    minScore: 88,
+    geminiApiKey: null,
+  });
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  assert.equal(qa.passed, false);
+  assert.ok(qa.score <= 55, `Expected capped score <= 55, got ${qa.score}`);
+  assert.ok(qa.blockingIssues.some((m) => /real-world human|human/i.test(m)));
+
+  // 8. library-publisher.mjs hard-blocks publishing when QA fails
+  const libSrc = fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'src', 'library-publisher.mjs'), 'utf-8');
+  assert.ok(libSrc.includes('[VisualQAGate] HARD BLOCK before publish'), 'library-publisher.mjs must throw hard block when QA fails');
+
+  // 9. Caption URL-introducer stripping prevents false positives on "...live at https://..." while still catching incomplete prose
+  const { auditCmoCreativePackage } = await import('../src/cmo-guardrails.mjs');
+  const okCapAudit = auditCmoCreativePackage({
+    brandId: 'icebreaker',
+    brandName: 'Icebreaker',
+    creative: {
+      coverHeadline: 'Meet People in Real Life',
+      subheadline: 'Turn everyday coffee shops into natural conversations.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+      captions: {
+        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=linkedin',
+      },
+    },
+  });
+  assert.equal(okCapAudit.passed, true, `Valid CTA URL caption falsely failed: ${okCapAudit.violations.join(' | ')}`);
+
+  const badCapAudit = auditCmoCreativePackage({
+    brandId: 'icebreaker',
+    brandName: 'Icebreaker',
+    creative: {
+      coverHeadline: 'Meet People in Real Life',
+      subheadline: 'Turn everyday coffee shops into natural conversations.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+      captions: {
+        instagram: 'Endless swiping never replaced real-world human',
+      },
+    },
+  });
+  assert.equal(badCapAudit.passed, false);
+  assert.ok(badCapAudit.violations.some((v) => v.includes('captions.instagram')));
+});
