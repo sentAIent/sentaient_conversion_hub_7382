@@ -6,7 +6,7 @@ import maplibregl from 'maplibre-gl';
 import { Eye, EyeOff, RefreshCw, ChevronDown, Compass, RotateCw, RotateCcw, Lightbulb, Bell, Sparkles } from 'lucide-react';
 import { TacticalModulesMenu, TacticalModuleItem } from './TacticalModulesMenu';
 
-import { useSettings, LocationState, CustomPin, UserTier, TIER_CONFIG, isFeatureAllowed, isHomeLocationConfigured } from '../lib/useSettings';
+import { useSettings, LocationState, CustomPin, UserTier, TIER_CONFIG, isFeatureAllowed, isHomeLocationConfigured, upsertHomeLocationPreset } from '../lib/useSettings';
 import { getSphinxApiUrl, getSphinxWsUrl, getBillingApiBaseUrl } from '../lib/apiConfig';
 import {
   alertDispatchEngine,
@@ -16,7 +16,9 @@ import {
   resolveAlertAnchor,
 } from '../lib/alerts/alertDispatchEngine';
 import type { MayaContext, MayaHudAction } from '../lib/maya/mayaJarvisEngine';
+import { sphinxChatbotAnalytics } from '../lib/analytics/sphinxChatbotAnalytics';
 const AlertCommandCenterModal = dynamic(() => import('./AlertCommandCenterModal').then(m => m.AlertCommandCenterModal), { ssr: false });
+const SphinxEmbedGeneratorModal = dynamic(() => import('./SphinxEmbedGeneratorModal').then(m => m.SphinxEmbedGeneratorModal), { ssr: false });
 const SetupGuideModal = dynamic(() => import('./SetupGuideModal').then(m => m.SetupGuideModal), { ssr: false });
 import type { SetupGuideStep } from './SetupGuideModal';
 const MayaJarvisHud = dynamic(() => import('./MayaJarvisHud').then(m => m.MayaJarvisHud), { ssr: false });
@@ -40,6 +42,26 @@ import { WindHudWidget } from './WindHudWidget';
 import { AppleWeatherHud, AppleWeatherMetrics } from './AppleWeatherHud';
 import { generateIsobarField } from '../lib/weatherPressureEngine';
 import { generateAtmosphericRadarGeoJSON } from '../lib/atmosphericRadarEngine';
+import {
+  fetchNearestNwsWeatherStations,
+  fetchLiveIonosphericTelemetry,
+} from '../lib/intelligence/stationTelemetryEngine';
+import {
+  fetchLiveSafecastRadiation,
+  fetchGroundAirMonitors,
+  fetchNearestUsgsStreamGauges,
+  fetchNoaaHmsSmokeGeoJson,
+} from '../lib/intelligence/environmentalTelemetryEngine';
+import {
+  fetchLiveCisaKevAdvisories,
+  fetchLiveGridOutageTelemetry,
+  CisaKevAdvisory,
+  GridOutageEvent,
+} from '../lib/intelligence/cyberGridTelemetryEngine';
+import {
+  GLOBAL_HISTORICAL_SOIL_SITES,
+  fetchGlobalSoilIntelligence,
+} from '../lib/intelligence/soilContaminationEngine';
 import { getCityCrimeData, CityCrimeData, CrimeIncident, NeighborhoodProfile, PRESET_METRO_NEIGHBORHOODS } from '../lib/intelligence/crimeEngine';
 import { MapAction, MapContext } from '../lib/intelligence/aiClient';
 import { DirectionsResult } from '../lib/directionsService';
@@ -511,7 +533,10 @@ const INTERACTIVE_LAYER_IDS = [
   'atlas-obscura-layer', 'lightning-layer', 'snowboard-resorts-point', 'snowboard-resorts-label',
   'topographic-peaks-point', 'topographic-peaks-label', 'hospitals-point', 'urgent-care-point',
   'military-bunkers-point', 'citizen-bunkers-point', 'bomb-storage-depots-point', 'military-bases-point',
-  'dams-point', 'farms-ranches-point', 'medicinal-flora-point', 'strategic-facilities-point'
+  'dams-point', 'farms-ranches-point', 'medicinal-flora-point', 'strategic-facilities-point',
+  'env-telemetry-stations-layer', 'env-telemetry-stations-label',
+  'ionosonde-live-point', 'ionosonde-live-label', 'hms-smoke-plumes-fill',
+  'soil-contamination-point', 'soil-contamination-label'
 ];
 
 const getSavedViewState = () => {
@@ -684,6 +709,7 @@ export default function SphinxMap() {
   const [droneData, setDroneData] = useState<any>(null);
   const [crimeData, setCrimeData] = useState<any[]>([]);
   const [isAlertCenterOpen, setIsAlertCenterOpen] = useState(false);
+  const [isEmbedGeneratorOpen, setIsEmbedGeneratorOpen] = useState(false);
   const [alertCenterInitialTab, setAlertCenterInitialTab] = useState<'feed' | 'channels' | 'rules' | 'server'>('feed');
   const [isMayaHudExpanded, setIsMayaHudExpanded] = useState(false);
   const [mayaIncomingQuery, setMayaIncomingQuery] = useState<string | null>(null);
@@ -1052,6 +1078,7 @@ export default function SphinxMap() {
   const [weatherRadarUrl, setWeatherRadarUrl] = useState<string | null>(null);
   const [weatherCloudsUrl, setWeatherCloudsUrl] = useState<string | null>(null);
   const [showAppleWeatherHud, setShowAppleWeatherHud] = useState(false);
+  const [appleWeatherInitialMode, setAppleWeatherInitialMode] = useState<'live' | 'hourly' | 'air_quality'>('live');
   const [radarSweepAngle, setRadarSweepAngle] = useState(0);
   const [directionsResult, setDirectionsResult] = useState<DirectionsResult | null>(null);
   const [showDirections, setShowDirections] = useState(false);
@@ -1918,6 +1945,42 @@ export default function SphinxMap() {
         window.history.replaceState({}, '', `${window.location.pathname}${qStr ? `?${qStr}` : ''}${window.location.hash}`);
       }
 
+      const dLat = Number(params.get('lat'));
+      const dLon = Number(params.get('lon') ?? params.get('lng'));
+      const dLabel = (params.get('label') || '').trim();
+      const shouldSaveHome = params.get('saveHome') === '1';
+      const shouldOpenAlerts = params.get('openAlerts') === '1';
+      if (params.has('lat') && (params.has('lon') || params.has('lng')) && Number.isFinite(dLat) && Number.isFinite(dLon)) {
+        if (dLat >= -90 && dLat <= 90 && dLon >= -180 && dLon <= 180) {
+          setTimeout(() => handleJumpTo({ lat: dLat, lon: dLon, zoom: 11 }), 450);
+          if (shouldSaveHome) {
+            const updates = upsertHomeLocationPreset(
+              settings,
+              { name: dLabel || 'Saved Sector', lat: dLat, lon: dLon, zoom: 11 },
+              true
+            );
+            updateSettings(updates);
+            alertDispatchEngine.setHomeLocationContext({ lat: dLat, lon: dLon, zoom: 11 });
+            if (alertDispatchEngine.getCloudSyncState().cloudSyncEnabled) {
+              alertDispatchEngine.pushCloudSync({ lat: dLat, lon: dLon, zoom: 11 }).catch(() => {});
+            }
+          }
+        }
+        params.delete('lat');
+        params.delete('lon');
+        params.delete('lng');
+        params.delete('label');
+        params.delete('saveHome');
+      }
+      if (shouldOpenAlerts) {
+        setTimeout(() => setIsAlertCenterOpen(true), 500);
+        params.delete('openAlerts');
+      }
+      if ((params.has('lat') === false && shouldSaveHome) || shouldOpenAlerts) {
+        const qStr = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qStr ? `?${qStr}` : ''}${window.location.hash}`);
+      }
+
       if ('serviceWorker' in navigator) {
         swMsgHandler = (ev: MessageEvent) => {
           if (ev.data?.type === 'SPHINX_ALERT_FOCUS' && ev.data?.coords) {
@@ -2086,6 +2149,318 @@ export default function SphinxMap() {
       .catch(() => {});
   }, [settings.layers.snowboard_trails]);
 
+  const [envTelemetryGeoJson, setEnvTelemetryGeoJson] = useState<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] });
+  const [liveIonosondeGeoJson, setLiveIonosondeGeoJson] = useState<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] });
+  const [hmsSmokeGeoJson, setHmsSmokeGeoJson] = useState<GeoJSON.FeatureCollection | null>(null);
+  const [liveRadiationSummary, setLiveRadiationSummary] = useState<{
+    isLive: boolean;
+    maxUSvHr: number;
+    avgUSvHr: number | null;
+    sensorCount: number;
+    source: string;
+    lat?: number;
+    lon?: number;
+  } | null>(null);
+  const [liveCyberAdvisories, setLiveCyberAdvisories] = useState<CisaKevAdvisory[]>([]);
+  const [liveGridOutages, setLiveGridOutages] = useState<GridOutageEvent[]>([]);
+  const [soilContaminationGeoJson, setSoilContaminationGeoJson] = useState<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: GLOBAL_HISTORICAL_SOIL_SITES.map((s) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+      properties: {
+        kind: 'global_historical_soil',
+        name: s.name,
+        label: s.name.split(' ')[0],
+        source: `Global Registry (${s.country})`,
+        category: s.category.replace('_', ' '),
+        era: s.era,
+        status: s.status,
+        contaminants: s.primaryContaminants.join(', '),
+        summary: s.summary,
+        referenceUrl: s.referenceUrl,
+        color: '#f97316',
+      },
+    })),
+  });
+
+  // Live EPA FRS facilities merged with global historical soil contamination pins when toxic_sites layer is ON
+  useEffect(() => {
+    if (!settings.layers.toxic_sites) return;
+    let active = true;
+    const t = setTimeout(() => {
+      fetchGlobalSoilIntelligence(viewState.latitude, viewState.longitude)
+        .then((res) => {
+          if (!active) return;
+          const globalFeatures: GeoJSON.Feature[] = GLOBAL_HISTORICAL_SOIL_SITES.map((s) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+            properties: {
+              kind: 'global_historical_soil',
+              name: s.name,
+              label: s.name.slice(0, 22),
+              source: `Global Registry (${s.country})`,
+              category: s.category.replace('_', ' '),
+              era: s.era,
+              status: s.status,
+              contaminants: s.primaryContaminants.join(', '),
+              summary: s.summary,
+              referenceUrl: s.referenceUrl,
+              color: '#f97316',
+            },
+          }));
+          const epaFeatures: GeoJSON.Feature[] = res.epaFacilities.map((f) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [f.lon, f.lat] },
+            properties: {
+              kind: 'epa_frs',
+              name: f.name,
+              label: `${f.program}: ${f.name.slice(0, 16)}`,
+              source: `U.S. EPA ${f.program}`,
+              category: f.program,
+              era: f.registryId,
+              status: 'Regulated Facility',
+              contaminants: `${f.city}, ${f.state}`,
+              summary: f.address || 'EPA Facility Registry Service location.',
+              referenceUrl: f.epaUrl,
+              color: '#ef4444',
+            },
+          }));
+          setSoilContaminationGeoJson({
+            type: 'FeatureCollection',
+            features: [...globalFeatures, ...epaFeatures],
+          });
+        })
+        .catch(() => {});
+    }, 900);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [settings.layers.toxic_sites, Math.round(viewState.latitude * 2), Math.round(viewState.longitude * 2)]);
+
+  // Live CISA KEV + ORNL ODIN / IODA outage poll (15m) for automatic cyber_attack & grid_outage alerts
+  useEffect(() => {
+    const anchor = isHomeLocationConfigured(settings) && settings.home_location
+      ? settings.home_location
+      : { lat: viewState.latitude, lon: viewState.longitude };
+    if (!Number.isFinite(anchor.lat) || !Number.isFinite(anchor.lon)) return;
+    let active = true;
+    const poll = () => {
+      fetchLiveCisaKevAdvisories()
+        .then((res) => {
+          if (active && res.isLive) setLiveCyberAdvisories(res.advisories);
+        })
+        .catch(() => {});
+      fetchLiveGridOutageTelemetry(anchor.lat, anchor.lon)
+        .then((res) => {
+          if (active && res.isLive) setLiveGridOutages(res.outages);
+        })
+        .catch(() => {});
+    };
+    const t = setTimeout(poll, 3500);
+    const interval = setInterval(poll, 15 * 60 * 1000);
+    return () => {
+      active = false;
+      clearTimeout(t);
+      clearInterval(interval);
+    };
+  }, [settings.home_location?.lat, settings.home_location?.lon]);
+
+  // Live background gamma radiation poll (Safecast) for automatic cbrn_hazard alerts
+  useEffect(() => {
+    const anchor = isHomeLocationConfigured(settings) && settings.home_location
+      ? settings.home_location
+      : { lat: viewState.latitude, lon: viewState.longitude };
+    if (!Number.isFinite(anchor.lat) || !Number.isFinite(anchor.lon)) return;
+    let active = true;
+    const poll = () => {
+      fetchLiveSafecastRadiation(anchor.lat, anchor.lon, 250)
+        .then((res) => {
+          if (!active || !res.isLive || res.maxUSvHr === null) return;
+          const peak = res.readings.reduce((best, r) => (r.microSvPerHr > best.microSvPerHr ? r : best), res.readings[0]);
+          setLiveRadiationSummary({
+            isLive: true,
+            maxUSvHr: res.maxUSvHr,
+            avgUSvHr: res.avgUSvHr,
+            sensorCount: res.readings.length,
+            source: 'Safecast',
+            lat: peak?.lat,
+            lon: peak?.lon,
+          });
+        })
+        .catch(() => {});
+    };
+    const t = setTimeout(poll, 2500);
+    const interval = setInterval(poll, 15 * 60 * 1000);
+    return () => {
+      active = false;
+      clearTimeout(t);
+      clearInterval(interval);
+    };
+  }, [settings.home_location?.lat, settings.home_location?.lon]);
+
+  // Live multi-network station pins (ASOS, USGS gauges, Safecast, Sensor.Community) when weather_stations layer is ON
+  useEffect(() => {
+    if (!settings.layers.weather_stations) return;
+    let active = true;
+    const lat = viewState.latitude;
+    const lon = viewState.longitude;
+    const timer = setTimeout(() => {
+      Promise.all([
+        fetchNearestNwsWeatherStations(lat, lon).catch(() => null),
+        fetchNearestUsgsStreamGauges(lat, lon, 0.75).catch(() => null),
+        fetchLiveSafecastRadiation(lat, lon, 250).catch(() => null),
+        fetchGroundAirMonitors(lat, lon, 60).catch(() => null),
+      ]).then(([asos, usgs, rad, pm]) => {
+        if (!active) return;
+        const features: GeoJSON.Feature[] = [];
+        if (asos?.stations) {
+          asos.stations.forEach((st) => {
+            features.push({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [st.lon, st.lat] },
+              properties: {
+                kind: 'asos',
+                label: `${st.stationId}${st.tempC !== null ? ` ${Math.round((st.tempC * 9) / 5 + 32)}°F` : ''}`,
+                color: '#38bdf8',
+                title: `${st.stationId} — ${st.stationName}`,
+                stationId: st.stationId,
+                stationName: st.stationName,
+                tempC: st.tempC,
+                dewpointC: st.dewpointC,
+                relativeHumidityPct: st.relativeHumidityPct,
+                windSpeedKt: st.windSpeedKt,
+                windGustKt: st.windGustKt,
+                windDirectionDeg: st.windDirectionDeg,
+                barometricPressureHpa: st.barometricPressureHpa,
+                visibilityKm: st.visibilityKm,
+                textDescription: st.textDescription,
+                rawMetar: st.rawMetar,
+                observedAtIso: st.observedAtIso,
+                distanceKm: st.distanceKm,
+              },
+            });
+          });
+        }
+        if (usgs?.gauges) {
+          usgs.gauges.slice(0, 12).forEach((g) => {
+            features.push({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [g.lon, g.lat] },
+              properties: {
+                kind: 'usgs',
+                label: `USGS ${g.gageHeightFt !== null ? `${g.gageHeightFt}ft` : g.dischargeCfs !== null ? `${Math.round(g.dischargeCfs)}cfs` : ''}`.trim(),
+                color: '#22d3ee',
+                title: `${g.siteName} (${g.siteCode})`,
+                siteCode: g.siteCode,
+                siteName: g.siteName,
+                gageHeightFt: g.gageHeightFt,
+                dischargeCfs: g.dischargeCfs,
+                waterTempC: g.waterTempC,
+                observedAtIso: g.observedAtIso,
+                distanceKm: g.distanceKm,
+                usgsUrl: g.usgsUrl,
+              },
+            });
+          });
+        }
+        if (rad?.readings) {
+          rad.readings.slice(0, 12).forEach((r) => {
+            features.push({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [r.lon, r.lat] },
+              properties: {
+                kind: 'safecast',
+                label: `☢ ${r.microSvPerHr.toFixed(2)}µSv/h`,
+                color: r.severity === 'critical' ? '#ef4444' : r.severity === 'high' ? '#f97316' : '#facc15',
+                title: `Safecast ${r.microSvPerHr.toFixed(3)} µSv/h`,
+                microSvPerHr: r.microSvPerHr,
+                rawValue: r.rawValue,
+                rawUnit: r.rawUnit,
+                cpm: r.cpm,
+                deviceId: r.deviceId,
+                severity: r.severity,
+                capturedAtIso: r.capturedAtIso,
+                distanceKm: r.distanceKm,
+              },
+            });
+          });
+        }
+        if (pm?.monitors) {
+          pm.monitors.slice(0, 12).forEach((m) => {
+            features.push({
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [m.lon, m.lat] },
+              properties: {
+                kind: 'sensor_community',
+                label: m.pm25UgM3 !== null ? `PM2.5 ${m.pm25UgM3}` : `PM10 ${m.pm10UgM3 ?? ''}`,
+                color: '#34d399',
+                title: `Sensor.Community #${m.sensorId}`,
+                sensorId: m.sensorId,
+                pm25UgM3: m.pm25UgM3,
+                pm10UgM3: m.pm10UgM3,
+                indoor: m.indoor,
+                timestampIso: m.timestampIso,
+                distanceKm: m.distanceKm,
+              },
+            });
+          });
+        }
+        setEnvTelemetryGeoJson({ type: 'FeatureCollection', features });
+      });
+    }, 900);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [settings.layers.weather_stations, Math.round(viewState.latitude * 4), Math.round(viewState.longitude * 4)]);
+
+  // Live GIRO / KC2G global ionosonde pins when atmospheric_radar layer is ON
+  useEffect(() => {
+    if (!settings.layers.atmospheric_radar) return;
+    let active = true;
+    fetchLiveIonosphericTelemetry(viewState.latitude, viewState.longitude)
+      .then((res) => {
+        if (!active) return;
+        const features: GeoJSON.Feature[] = res.sounders.map((s) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
+          properties: {
+            kind: 'ionosonde',
+            stationCode: s.stationCode,
+            label: `${s.stationCode}${s.foF2Mhz !== null ? ` ${s.foF2Mhz}MHz` : ''}`,
+            name: s.name,
+            foF2Mhz: s.foF2Mhz,
+            mufdMhz: s.mufdMhz,
+            hmF2Km: s.hmF2Km,
+            confidence: s.confidence,
+            distanceKm: s.distanceKm,
+            measuredAtIso: s.measuredAtIso,
+          },
+        }));
+        setLiveIonosondeGeoJson({ type: 'FeatureCollection', features });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [settings.layers.atmospheric_radar, Math.round(viewState.latitude), Math.round(viewState.longitude)]);
+
+  // Live NOAA HMS Wildfire Smoke Plume GeoJSON when wildfires or weather_radar layer is ON
+  useEffect(() => {
+    if (!settings.layers.wildfires && !settings.layers.weather_radar) return;
+    let active = true;
+    fetchNoaaHmsSmokeGeoJson()
+      .then((fc) => {
+        if (active && fc) setHmsSmokeGeoJson(fc);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [settings.layers.wildfires, settings.layers.weather_radar]);
+
   // Debounced live telemetry scanner for multi-channel threat alerting across all tracked datasets
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -2125,6 +2500,9 @@ export default function SphinxMap() {
           conditionText: appleWeatherMetrics.conditionText,
           isLive: isWeatherLive,
         },
+        radiationReading: liveRadiationSummary,
+        cyberAdvisories: liveCyberAdvisories,
+        gridOutages: liveGridOutages,
         homeLocation: settings.home_location || { lat: 39.8283, lon: -98.5795 },
         homeLocationConfigured: isHomeLocationConfigured(settings),
         viewportCenter: { lat: viewState.latitude, lon: viewState.longitude },
@@ -2161,6 +2539,9 @@ export default function SphinxMap() {
     currentWeatherVector,
     appleWeatherMetrics,
     isWeatherLive,
+    liveRadiationSummary,
+    liveCyberAdvisories,
+    liveGridOutages,
     settings.home_location,
     viewState.latitude,
     viewState.longitude,
@@ -2186,7 +2567,7 @@ export default function SphinxMap() {
         cat === 'circadian_sunrise_sunset' ||
         cat === 'uv_radiation' ||
         cat === 'uv_burn_risk';
-      const isWeatherAlert = cat === 'severe_weather';
+      const isWeatherAlert = cat === 'severe_weather' || cat === 'weather_update' || cat === 'air_quality';
       const coordsAreKansasPlaceholder = isDefaultUnsetHomeLocation(record.targetCoords);
       const targetCoords =
         coordsAreKansasPlaceholder && explicitHome
@@ -2206,6 +2587,8 @@ export default function SphinxMap() {
       }
 
       if (isWeatherAlert && (record.distanceMeters ?? 0) === 0) {
+        setAppleWeatherInitialMode(cat === 'air_quality' ? 'air_quality' : 'live');
+        setShowAppleWeatherHud(true);
         if (!settings.layers.weather_apple_hud) {
           updateSettings({
             layers: { ...settings.layers, weather_apple_hud: true },
@@ -2261,7 +2644,7 @@ export default function SphinxMap() {
         cat === 'circadian_sunrise_sunset' ||
         cat === 'uv_radiation' ||
         cat === 'uv_burn_risk';
-      const isWeatherAlert = cat === 'severe_weather';
+      const isWeatherAlert = cat === 'severe_weather' || cat === 'weather_update' || cat === 'air_quality';
       const coordsAreKansasPlaceholder = isDefaultUnsetHomeLocation(record.targetCoords);
       const homeConfigured = isHomeLocationConfigured(settings);
 
@@ -2507,6 +2890,138 @@ export default function SphinxMap() {
       handleExecuteMapAction(action as any);
     }
   }, [settings, updateSettings, viewState.zoom, viewState.latitude, viewState.longitude, handleExecuteMapAction]);
+
+  // Mount the single official SPHINX window.MayaConcierge controller (mirrors MindWave's mountOfficialMaya.jsx)
+  // so there is never a duplicate external Ask Maya iframe inside the SPHINX window.
+  const handleMayaActionRef = useRef(handleMayaAction);
+  handleMayaActionRef.current = handleMayaAction;
+
+  useEffect(() => {
+    sphinxChatbotAnalytics.init({ appId: 'sphinx' });
+
+    document.getElementById('sentaient-maya-embed-root')?.remove?.();
+    document.getElementById('sphinx-maya-concierge-script')?.remove?.();
+
+    const listeners: Record<string, Set<(payload?: any) => void>> = {};
+    const emit = (eventName: string, payload?: any) => {
+      const set = listeners[eventName];
+      if (!set) return;
+      set.forEach((fn) => {
+        try {
+          fn(payload);
+        } catch {
+          // ignore subscriber errors
+        }
+      });
+    };
+
+    let customActionDefs: Array<{ name: string; description?: string; riskLevel?: string; parameters?: any }> = [];
+    let customActionHandler: ((name: string, params?: Record<string, any>) => any) | null = null;
+    let latestContext: Record<string, any> | null = null;
+
+    const api = {
+      isOfficialReactMount: true,
+      appId: 'sphinx',
+      open: () => {
+        setIsMayaHudExpanded(true);
+        emit('open', { appId: 'sphinx' });
+        return true;
+      },
+      close: () => {
+        setIsMayaHudExpanded(false);
+        emit('close', { appId: 'sphinx' });
+        return true;
+      },
+      toggle: () => {
+        setIsMayaHudExpanded((prev) => {
+          const next = !prev;
+          emit(next ? 'open' : 'close', { appId: 'sphinx' });
+          return next;
+        });
+        return true;
+      },
+      nudge: (message?: string) => {
+        if (typeof message === 'string' && message.trim()) {
+          setMayaIncomingQuery(message.trim());
+        }
+        setIsMayaHudExpanded(true);
+        emit('nudge', { message, appId: 'sphinx' });
+      },
+      setContext: (ctx: Record<string, any>) => {
+        if (ctx && typeof ctx === 'object') {
+          latestContext = { ...(latestContext || {}), ...ctx, updatedAt: new Date().toISOString() };
+        }
+      },
+      getContext: () => latestContext,
+      registerActions: (defs: any[], handler?: (name: string, params?: Record<string, any>) => any) => {
+        if (Array.isArray(defs)) customActionDefs = defs.slice(0, 16);
+        if (typeof handler === 'function') customActionHandler = handler;
+      },
+      invokeAction: async (name: string, params: Record<string, any> = {}) => {
+        try {
+          if (name === 'fly_to' && Number.isFinite(Number(params.lat)) && Number.isFinite(Number(params.lon))) {
+            handleMayaActionRef.current({
+              type: 'FLY_TO',
+              payload: {
+                lat: Number(params.lat),
+                lon: Number(params.lon),
+                zoom: Number.isFinite(Number(params.zoom)) ? Number(params.zoom) : 12,
+                label: typeof params.label === 'string' ? params.label : undefined,
+              },
+            });
+            sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: true });
+            return { ok: true, action: name };
+          }
+          if (name === 'toggle_layer' && params.layers && typeof params.layers === 'object') {
+            handleMayaActionRef.current({
+              type: 'TOGGLE_LAYER',
+              payload: { layers: params.layers },
+            });
+            sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: true });
+            return { ok: true, action: name };
+          }
+          if (name === 'open_module' && typeof params.module === 'string') {
+            handleMayaActionRef.current({
+              type: 'OPEN_MODULE',
+              payload: { module: params.module as any },
+            });
+            sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: true });
+            return { ok: true, action: name };
+          }
+          if (name === 'acknowledge_alerts') {
+            handleMayaActionRef.current({ type: 'ACKNOWLEDGE_ALERTS' });
+            sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: true });
+            return { ok: true, action: name };
+          }
+          if (customActionHandler && customActionDefs.some((a) => a.name === name)) {
+            const result = await customActionHandler(name, params);
+            sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: true });
+            return { ok: true, result };
+          }
+          sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: false, error: `Unsupported action: ${name}` });
+          return { ok: false, error: `Unsupported action: ${name}` };
+        } catch (err: any) {
+          sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', { actionType: name, ok: false, error: err?.message || 'Action failed' });
+          return { ok: false, error: err?.message || 'Action failed' };
+        }
+      },
+      on: (eventName: string, cb: (payload?: any) => void) => {
+        if (!eventName || typeof cb !== 'function') return;
+        const set = listeners[eventName] || new Set<(payload?: any) => void>();
+        set.add(cb);
+        listeners[eventName] = set;
+      },
+      off: (eventName: string, cb: (payload?: any) => void) => {
+        listeners[eventName]?.delete(cb);
+      },
+      getStats: () => sphinxChatbotAnalytics.getSummary(),
+    };
+
+    (window as any).__sphinxOfficialMaya = api;
+    (window as any).MayaConcierge = api;
+    window.dispatchEvent(new CustomEvent('sphinx:official-maya-ready'));
+    emit('ready', { appId: 'sphinx' });
+  }, []);
 
   const loadersRef = useRef({ loadHighPriorityData, loadMediumPriorityData, loadLowPriorityData, updateWeatherVector, updateBbox });
   loadersRef.current = { loadHighPriorityData, loadMediumPriorityData, loadLowPriorityData, updateWeatherVector, updateBbox };
@@ -3189,6 +3704,41 @@ export default function SphinxMap() {
       </span>
     );
   };
+
+  useEffect(() => {
+    const concierge = (window as any)?.MayaConcierge;
+    if (!concierge || typeof concierge.setContext !== 'function') return;
+    const timer = setTimeout(() => {
+      concierge.setContext({
+        route: '/sphinx',
+        entityType: 'sphinx_sector',
+        entitySummary: activeCityCrime?.city
+          ? `SPHINX sector ${activeCityCrime.city} (${viewState.latitude.toFixed(3)}, ${viewState.longitude.toFixed(3)})`
+          : `SPHINX viewport (${viewState.latitude.toFixed(3)}, ${viewState.longitude.toFixed(3)}, z${viewState.zoom.toFixed(1)})`,
+        metrics: {
+          lat: Number(viewState.latitude.toFixed(4)),
+          lon: Number(viewState.longitude.toFixed(4)),
+          zoom: Number(viewState.zoom.toFixed(1)),
+          unreadAlerts: unreadAlertCount,
+          wildfires: visibleCounts.wildfires || 0,
+          earthquakes: visibleCounts.earthquakes || 0,
+          aircraft: visibleCounts.aircraft || 0,
+          vessels: visibleCounts.vessels || 0,
+        },
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [
+    viewState.latitude,
+    viewState.longitude,
+    viewState.zoom,
+    activeCityCrime?.city,
+    unreadAlertCount,
+    visibleCounts.wildfires,
+    visibleCounts.earthquakes,
+    visibleCounts.aircraft,
+    visibleCounts.vessels,
+  ]);
   
   const cellTowersData = React.useMemo(() => ({ type: 'FeatureCollection' as const, features: cellTowerFeatures }), [cellTowerFeatures]);
   const springData = React.useMemo(() => ({ type: 'FeatureCollection' as const, features: springFeatures }), [springFeatures]);
@@ -3674,6 +4224,16 @@ export default function SphinxMap() {
   }
 
   const tacticalModuleItems: TacticalModuleItem[] = [
+    {
+      id: 'hud-btn-embed-generator',
+      label: 'Embed SPHINX Widget',
+      icon: '🧩',
+      category: 'Cyber, OSINT & Recon',
+      badge: 'CODE',
+      description: 'Generate drop-in <script> or <iframe> embed snippets for external websites & apps',
+      active: isEmbedGeneratorOpen,
+      onSelect: () => setIsEmbedGeneratorOpen(true),
+    },
     // Weather & Hazards (13)
     {
       id: 'hud-btn-weather-forecast',
@@ -5312,9 +5872,45 @@ export default function SphinxMap() {
           </Source>
         )}
         {settings.layers.weather_stations && (
-          <Source id="weather-stations" type="geojson" data={weatherStationData}>
-            <Layer id="weather-station-layer" source="weather-stations" type="circle" paint={{ 'circle-radius': 5, 'circle-color': '#7dd3fc', 'circle-opacity': getOpacity('weather-stations')  }} />
-          </Source>
+          <>
+            <Source id="weather-stations" type="geojson" data={weatherStationData}>
+              <Layer id="weather-station-layer" source="weather-stations" type="circle" paint={{ 'circle-radius': 5, 'circle-color': '#7dd3fc', 'circle-opacity': getOpacity('weather-stations')  }} />
+            </Source>
+            {envTelemetryGeoJson.features.length > 0 && (
+              <Source id="env-telemetry-stations-source" type="geojson" data={envTelemetryGeoJson}>
+                <Layer
+                  id="env-telemetry-stations-layer"
+                  source="env-telemetry-stations-source"
+                  type="circle"
+                  paint={{
+                    'circle-radius': 6,
+                    'circle-color': ['coalesce', ['get', 'color'], '#38bdf8'],
+                    'circle-stroke-width': 1.5,
+                    'circle-stroke-color': '#020617',
+                    'circle-opacity': 0.92,
+                  }}
+                />
+                <Layer
+                  id="env-telemetry-stations-label"
+                  source="env-telemetry-stations-source"
+                  type="symbol"
+                  minzoom={6}
+                  layout={{
+                    'text-field': ['get', 'label'],
+                    'text-size': 10,
+                    'text-offset': [0, 1.2],
+                    'text-anchor': 'top',
+                    'text-font': ['Noto Sans Bold'],
+                  }}
+                  paint={{
+                    'text-color': '#f8fafc',
+                    'text-halo-color': '#020617',
+                    'text-halo-width': 1.5,
+                  }}
+                />
+              </Source>
+            )}
+          </>
         )}
         {settings.layers.data_centers && (
           <Source id="data-centers" type="geojson" data={dataCenterData}>
@@ -5511,6 +6107,42 @@ export default function SphinxMap() {
                   '#78350f'
                 ]
               }} 
+            />
+          </Source>
+        )}
+
+        {(settings.layers.wildfires || settings.layers.weather_radar) && hmsSmokeGeoJson && hmsSmokeGeoJson.features.length > 0 && (
+          <Source id="hms-smoke-plumes-source" type="geojson" data={hmsSmokeGeoJson}>
+            <Layer
+              id="hms-smoke-plumes-fill"
+              source="hms-smoke-plumes-source"
+              type="fill"
+              paint={{
+                'fill-color': [
+                  'match',
+                  ['to-string', ['coalesce', ['get', 'Density'], 'Light']],
+                  'Heavy', '#7c2d12',
+                  'Medium', '#b45309',
+                  '#94a3b8'
+                ],
+                'fill-opacity': [
+                  'match',
+                  ['to-string', ['coalesce', ['get', 'Density'], 'Light']],
+                  'Heavy', 0.34,
+                  'Medium', 0.22,
+                  0.13
+                ]
+              }}
+            />
+            <Layer
+              id="hms-smoke-plumes-outline"
+              source="hms-smoke-plumes-source"
+              type="line"
+              paint={{
+                'line-color': '#cbd5e1',
+                'line-width': 1,
+                'line-opacity': 0.35
+              }}
             />
           </Source>
         )}
@@ -5823,6 +6455,40 @@ export default function SphinxMap() {
               <Layer id="atmospheric-radar-point" type="circle" paint={{ 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2.5, 'circle-stroke-color': '#ffffff', 'circle-opacity': 0.95 }} />
               <Layer id="atmospheric-radar-label" type="symbol" layout={{ 'text-field': ['concat', ['get', 'icon'], ' ', ['get', 'name']], 'text-size': 11, 'text-offset': [0, 1.4], 'text-anchor': 'top', 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': '#ffffff', 'text-halo-color': '#020617', 'text-halo-width': 1.8 }} />
             </Source>
+            {liveIonosondeGeoJson.features.length > 0 && (
+              <Source id="ionosonde-live-source" type="geojson" data={liveIonosondeGeoJson}>
+                <Layer
+                  id="ionosonde-live-point"
+                  source="ionosonde-live-source"
+                  type="circle"
+                  paint={{
+                    'circle-radius': 6,
+                    'circle-color': '#c084fc',
+                    'circle-stroke-width': 1.5,
+                    'circle-stroke-color': '#ffffff',
+                    'circle-opacity': 0.9,
+                  }}
+                />
+                <Layer
+                  id="ionosonde-live-label"
+                  source="ionosonde-live-source"
+                  type="symbol"
+                  minzoom={4}
+                  layout={{
+                    'text-field': ['get', 'label'],
+                    'text-size': 10,
+                    'text-offset': [0, 1.2],
+                    'text-anchor': 'top',
+                    'text-font': ['Noto Sans Bold'],
+                  }}
+                  paint={{
+                    'text-color': '#e9d5ff',
+                    'text-halo-color': '#020617',
+                    'text-halo-width': 1.4,
+                  }}
+                />
+              </Source>
+            )}
           </>
         )}
 
@@ -7947,6 +8613,16 @@ export default function SphinxMap() {
                    (selectedFeature.layerId === 'fuel-pipelines-line' || selectedFeature.properties.type === 'pipeline') ? '⛽ Continental Fuel Pipeline' :
                    (selectedFeature.layerId === 'water-aqueducts-line' || selectedFeature.properties.type === 'aqueduct') ? '💧 Major Water Aqueduct & Canal' :
                    (selectedFeature.layerId === 'strategic-facilities-point' || selectedFeature.properties.facilityType) ? (selectedFeature.properties.category || '🛡️ Strategic National Facility') :
+                   (selectedFeature.layerId === 'env-telemetry-stations-layer' || selectedFeature.layerId === 'env-telemetry-stations-label') ? (
+                     selectedFeature.properties.kind === 'asos' ? '🌡️ NOAA ASOS Weather Station' :
+                     selectedFeature.properties.kind === 'usgs' ? '🌊 USGS River / Stream Gauge' :
+                     selectedFeature.properties.kind === 'safecast' ? '☢️ Safecast Gamma Sensor' :
+                     selectedFeature.properties.kind === 'sensor_community' ? '🌬️ Sensor.Community PM Monitor' :
+                     'Environmental Telemetry Station'
+                   ) :
+                   (selectedFeature.layerId === 'ionosonde-live-point' || selectedFeature.layerId === 'ionosonde-live-label' || selectedFeature.properties.kind === 'ionosonde') ? '🌐 GIRO / KC2G Live Ionosonde' :
+                   selectedFeature.layerId === 'hms-smoke-plumes-fill' ? '💨 NOAA HMS Wildfire Smoke Plume' :
+                   (selectedFeature.layerId === 'soil-contamination-point' || selectedFeature.layerId === 'soil-contamination-label') ? '🌍 Soil Contamination Site' :
                  'Data Point'}
               </h3>
               
@@ -9041,6 +9717,150 @@ export default function SphinxMap() {
                   )}
                 </div>
               )}
+
+              {(selectedFeature.layerId === 'env-telemetry-stations-layer' || selectedFeature.layerId === 'env-telemetry-stations-label') && (() => {
+                const p = selectedFeature.properties || {};
+                return (
+                  <div className="space-y-1.5 mt-2 font-mono text-xs">
+                    {p.kind === 'asos' && (
+                      <>
+                        <p className="text-sky-300 font-bold">{p.stationId} — {p.stationName}</p>
+                        {p.distanceKm !== undefined && <p className="text-gray-400 text-[11px]">Distance: {p.distanceKm} km • {p.textDescription || 'Reported'}</p>}
+                        <div className="grid grid-cols-2 gap-1 text-[11px] bg-black/40 p-2 rounded border border-white/10">
+                          <div>Temp: <strong>{p.tempC !== null && p.tempC !== undefined ? `${Math.round((Number(p.tempC) * 9) / 5 + 32)}°F (${p.tempC}°C)` : '—'}</strong></div>
+                          <div>Dew: <strong>{p.dewpointC !== null && p.dewpointC !== undefined ? `${Math.round((Number(p.dewpointC) * 9) / 5 + 32)}°F` : '—'}</strong></div>
+                          <div>RH: <strong>{p.relativeHumidityPct ?? '—'}%</strong></div>
+                          <div>Wind: <strong>{p.windSpeedKt !== null && p.windSpeedKt !== undefined ? `${p.windDirectionDeg ?? '—'}° ${p.windSpeedKt} kt${p.windGustKt ? ` G${p.windGustKt}` : ''}` : 'Calm'}</strong></div>
+                          <div>Baro: <strong>{p.barometricPressureHpa ? `${p.barometricPressureHpa} hPa` : '—'}</strong></div>
+                          <div>Vis: <strong>{p.visibilityKm ? `${(Number(p.visibilityKm) * 0.621371).toFixed(1)} mi` : '—'}</strong></div>
+                        </div>
+                        {p.rawMetar && <div className="text-[10px] text-gray-300 bg-black/50 p-1.5 rounded border border-white/10 break-all">{p.rawMetar}</div>}
+                      </>
+                    )}
+                    {p.kind === 'usgs' && (
+                      <>
+                        <p className="text-cyan-300 font-bold">{p.siteName}</p>
+                        <p className="text-gray-400 text-[11px]">USGS Site {p.siteCode}{p.distanceKm !== undefined ? ` • ${p.distanceKm} km` : ''}</p>
+                        <div className="grid grid-cols-3 gap-1 text-[11px] bg-black/40 p-2 rounded border border-white/10">
+                          <div><span className="text-gray-400 block text-[9px]">STAGE</span><strong className="text-cyan-300">{p.gageHeightFt !== null && p.gageHeightFt !== undefined ? `${p.gageHeightFt} ft` : '—'}</strong></div>
+                          <div><span className="text-gray-400 block text-[9px]">FLOW</span><strong>{p.dischargeCfs !== null && p.dischargeCfs !== undefined ? `${Math.round(Number(p.dischargeCfs)).toLocaleString()} cfs` : '—'}</strong></div>
+                          <div><span className="text-gray-400 block text-[9px]">TEMP</span><strong>{p.waterTempC !== null && p.waterTempC !== undefined ? `${p.waterTempC}°C` : '—'}</strong></div>
+                        </div>
+                        {p.usgsUrl && (
+                          <a href={String(p.usgsUrl)} target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-sky-300 hover:underline">
+                            Open Official USGS Gauge Page ↗
+                          </a>
+                        )}
+                      </>
+                    )}
+                    {p.kind === 'safecast' && (
+                      <>
+                        <p className="text-amber-300 font-bold">{Number(p.microSvPerHr).toFixed(3)} µSv/h ({String(p.severity || 'background').toUpperCase()})</p>
+                        <p className="text-gray-300 text-[11px]">Raw: {p.rawValue} {p.rawUnit}{p.cpm ? ` (${p.cpm} CPM)` : ''}</p>
+                        <p className="text-gray-400 text-[11px]">
+                          {p.deviceId ? `Device #${p.deviceId} • ` : ''}{p.distanceKm !== undefined ? `${p.distanceKm} km away` : ''}
+                        </p>
+                        <p className="text-[10px] text-gray-400">Typical natural background: 0.05–0.20 µSv/h. Verify spikes via EPA RadNet.</p>
+                      </>
+                    )}
+                    {p.kind === 'sensor_community' && (
+                      <>
+                        <p className="text-emerald-300 font-bold">Sensor #{p.sensorId}{p.indoor ? ' (Indoor)' : ' (Outdoor)'}</p>
+                        <div className="grid grid-cols-2 gap-1 text-[11px] bg-black/40 p-2 rounded border border-white/10">
+                          <div>PM2.5: <strong className="text-emerald-300">{p.pm25UgM3 !== null && p.pm25UgM3 !== undefined ? `${p.pm25UgM3} µg/m³` : '—'}</strong></div>
+                          <div>PM10: <strong className="text-sky-200">{p.pm10UgM3 !== null && p.pm10UgM3 !== undefined ? `${p.pm10UgM3} µg/m³` : '—'}</strong></div>
+                        </div>
+                        {p.distanceKm !== undefined && <p className="text-gray-400 text-[11px]">Distance: {p.distanceKm} km</p>}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsAtmosphericRadarOpen(true)}
+                      className="w-full py-1.5 px-2.5 rounded bg-sky-950 hover:bg-sky-900 border border-sky-500/60 text-sky-200 text-[11px] font-bold cursor-pointer"
+                    >
+                      Open Atmospheric &amp; Environmental Radar
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {(selectedFeature.layerId === 'ionosonde-live-point' || selectedFeature.layerId === 'ionosonde-live-label' || selectedFeature.properties.kind === 'ionosonde') && (() => {
+                const p = selectedFeature.properties || {};
+                return (
+                  <div className="space-y-1.5 mt-2 font-mono text-xs">
+                    <p className="text-purple-300 font-bold">{p.stationCode} — {p.name}</p>
+                    <div className="grid grid-cols-2 gap-1 text-[11px] bg-black/40 p-2 rounded border border-white/10">
+                      <div>foF2: <strong className="text-cyan-300">{p.foF2Mhz !== null && p.foF2Mhz !== undefined ? `${p.foF2Mhz} MHz` : '—'}</strong></div>
+                      <div>MUF(D): <strong className="text-amber-300">{p.mufdMhz !== null && p.mufdMhz !== undefined ? `${p.mufdMhz} MHz` : '—'}</strong></div>
+                      <div>hmF2: <strong>{p.hmF2Km !== null && p.hmF2Km !== undefined ? `${p.hmF2Km} km` : '—'}</strong></div>
+                      <div>Confidence: <strong className="text-emerald-300">{p.confidence !== null && p.confidence !== undefined ? `${p.confidence}%` : '—'}</strong></div>
+                    </div>
+                    {p.measuredAtIso && <p className="text-[10px] text-gray-400">Measured: {String(p.measuredAtIso).replace('T', ' ').slice(0, 19)}</p>}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsAtmosphericRadarOpen(true)}
+                        className="flex-1 py-1.5 px-2.5 rounded bg-purple-950 hover:bg-purple-900 border border-purple-500/60 text-purple-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        Open Ionosphere Tab
+                      </button>
+                      <a href="https://giro.uml.edu/" target="_blank" rel="noopener noreferrer" className="text-[11px] text-sky-300 hover:underline px-2">
+                        GIRO ↗
+                      </a>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {selectedFeature.layerId === 'hms-smoke-plumes-fill' && (() => {
+                const p = selectedFeature.properties || {};
+                const density = String(p.Density || 'Light');
+                const sat = String(p.Satellite || 'NOAA GOES/JPSS');
+                return (
+                  <div className="space-y-1.5 mt-2 font-mono text-xs">
+                    <p className="text-amber-300 font-bold">Density Tier: {density}</p>
+                    <p className="text-gray-300 text-[11px]">Satellite Source: {sat}</p>
+                    {(p.Start || p.End) && (
+                      <p className="text-gray-400 text-[10px]">Window: {String(p.Start || '')} → {String(p.End || '')}</p>
+                    )}
+                    <a href="https://www.ospo.noaa.gov/products/land/hms.html" target="_blank" rel="noopener noreferrer" className="inline-block text-[11px] text-sky-300 hover:underline">
+                      Official NOAA HMS Smoke Product ↗
+                    </a>
+                  </div>
+                );
+              })()}
+
+              {(selectedFeature.layerId === 'soil-contamination-point' || selectedFeature.layerId === 'soil-contamination-label') && (() => {
+                const p = selectedFeature.properties || {};
+                return (
+                  <div className="space-y-1.5 mt-2 font-mono text-xs">
+                    <p className="text-amber-300 font-bold">{p.name}</p>
+                    <p className="text-[10px] text-gray-400">
+                      {p.source} • {p.category} • {p.era}
+                    </p>
+                    {p.contaminants && (
+                      <p className="text-[11px] text-red-200">
+                        <strong>Contaminants:</strong> {p.contaminants}
+                      </p>
+                    )}
+                    {p.summary && <p className="text-[11px] text-gray-300 leading-snug">{p.summary}</p>}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsAtmosphericRadarOpen(true)}
+                        className="flex-1 py-1.5 px-2 rounded bg-amber-950 hover:bg-amber-900 border border-amber-500/60 text-amber-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        Open Soil Intelligence Tab
+                      </button>
+                      {p.referenceUrl && (
+                        <a href={String(p.referenceUrl)} target="_blank" rel="noopener noreferrer" className="text-[11px] text-sky-300 hover:underline px-2">
+                          Source ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
             </DraggablePopupWrapper>
           </Popup>
@@ -9276,6 +10096,40 @@ export default function SphinxMap() {
           onSelectSite={(site) => setSelectedToxicSite(site)}
           selectedSiteId={selectedToxicSite?.site_id}
         />
+        {settings.layers.toxic_sites && soilContaminationGeoJson.features.length > 0 && (
+          <Source id="soil-contamination-live-source" type="geojson" data={soilContaminationGeoJson}>
+            <Layer
+              id="soil-contamination-point"
+              source="soil-contamination-live-source"
+              type="circle"
+              paint={{
+                'circle-radius': 6,
+                'circle-color': ['coalesce', ['get', 'color'], '#f97316'],
+                'circle-stroke-width': 1.5,
+                'circle-stroke-color': '#ffffff',
+                'circle-opacity': 0.9,
+              }}
+            />
+            <Layer
+              id="soil-contamination-label"
+              source="soil-contamination-live-source"
+              type="symbol"
+              minzoom={5}
+              layout={{
+                'text-field': ['get', 'label'],
+                'text-size': 10,
+                'text-offset': [0, 1.2],
+                'text-anchor': 'top',
+                'text-font': ['Noto Sans Bold'],
+              }}
+              paint={{
+                'text-color': '#fed7aa',
+                'text-halo-color': '#020617',
+                'text-halo-width': 1.5,
+              }}
+            />
+          </Source>
+        )}
 
         {/* Built-in MapLibre Navigation Control (Zoom + Interactive Compass Heading Needle) */}
         <NavigationControl position="top-right" style={{ marginTop: 75, marginRight: 14 }} showCompass={true} showZoom={true} visualizePitch={true} />
@@ -11155,6 +12009,7 @@ export default function SphinxMap() {
           <AppleWeatherHud 
             metrics={appleWeatherMetrics}
             currentCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
+            initialViewMode={appleWeatherInitialMode}
             onClose={() => setShowAppleWeatherHud(false)} 
             onToggleLayer={(layer) => toggleLayer(layer as any)}
             activeLayers={{
@@ -12543,6 +13398,11 @@ export default function SphinxMap() {
       <AtmosphericRadarModal
         isOpen={isAtmosphericRadarOpen}
         onClose={() => setIsAtmosphericRadarOpen(false)}
+        currentCenter={
+          isHomeLocationConfigured(settings)
+            ? { lat: settings.home_location.lat, lon: settings.home_location.lon }
+            : { lat: viewState.latitude, lon: viewState.longitude }
+        }
         onFlyToCoordinates={(coords: [number, number], zoom?: number) => {
           if (mapRef.current) {
             mapRef.current.flyTo({ center: coords, zoom: zoom || 10, duration: 2000 });
@@ -12568,6 +13428,20 @@ export default function SphinxMap() {
       <SecurityClearanceModal
         isOpen={isSecurityClearanceOpen}
         onClose={() => setIsSecurityClearanceOpen(false)}
+      />
+      <SphinxEmbedGeneratorModal
+        isOpen={isEmbedGeneratorOpen}
+        onClose={() => setIsEmbedGeneratorOpen(false)}
+        currentCenter={{ lat: viewState.latitude, lon: viewState.longitude }}
+        homeLocation={
+          isHomeLocationConfigured(settings)
+            ? {
+                lat: settings.home_location.lat,
+                lon: settings.home_location.lon,
+                name: settings.home_location_name || 'Primary Home',
+              }
+            : null
+        }
       />
       <CustomCursor settings={settings.cursor} />
     </div>

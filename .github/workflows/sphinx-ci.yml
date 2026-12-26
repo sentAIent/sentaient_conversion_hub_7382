@@ -59,6 +59,13 @@ jobs:
           node --check netlify/functions/alert-dispatch.js
           node --check netlify/functions/alert-profile.js
           node --check netlify/functions/alert-monitor-scheduled.js
+          node --check netlify/functions/soil-intel.js
+          node --check netlify/functions/analytics-ingest.js
+          node --check netlify/edge-functions/embed-headers.js
+          node --check netlify/edge-functions/concierge-cors.js
+          node --check public/maya-concierge.js
+          node --check maya/public/maya-concierge.js
+          node --check sphinx/sphinx-dashboard/public/sphinx-embed.js
           node --check netlify/functions/lib/alertMonitorEngine.js
           node --check netlify/functions/lib/webPushSender.js
           node --check sphinx/sphinx-core/index.js
@@ -77,7 +84,16 @@ jobs:
           ./node_modules/.bin/tsc --outDir /tmp/sphinx_ci_tests --rootDir src --module commonjs --target ES2020 --esModuleInterop --skipLibCheck \
             src/lib/space/spaceWeatherEngine.ts \
             src/lib/survival/offlineMapPackEngine.ts \
-            src/lib/solar/sunExposureEngine.ts
+            src/lib/solar/sunExposureEngine.ts \
+            src/lib/intelligence/airQualityEngine.ts \
+            src/lib/intelligence/solarRadiationEngine.ts \
+            src/lib/intelligence/stationTelemetryEngine.ts \
+            src/lib/intelligence/environmentalTelemetryEngine.ts \
+            src/lib/intelligence/cyberGridTelemetryEngine.ts \
+            src/lib/intelligence/soilContaminationEngine.ts \
+            src/lib/embed/sphinxEmbedConfig.ts \
+            src/lib/analytics/attribution.ts \
+            src/lib/analytics/sphinxChatbotAnalytics.ts
           node scripts/verify_ci_engines.mjs
 
       - name: Build SPHINX Next.js Static Export
@@ -88,6 +104,8 @@ jobs:
         working-directory: sphinx/sphinx-dashboard
         run: |
           test -f .next-export/index.html
+          test -f .next-export/embed/index.html
+          test -f .next-export/sphinx-embed.js
           test -f .next-export/privacy/index.html || test -f .next-export/privacy.html
           test -f .next-export/terms/index.html || test -f .next-export/terms.html
           test -f .next-export/delete-account/index.html || test -f .next-export/delete-account.html

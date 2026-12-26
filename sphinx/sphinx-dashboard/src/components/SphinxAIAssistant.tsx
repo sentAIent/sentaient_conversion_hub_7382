@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Sparkles, Compass, AlertTriangle, Shield, MapPin, Database, RefreshCw, ChevronRight } from 'lucide-react';
 import { askSphinxAI, MapContext, AIResponse, MapAction } from '../lib/intelligence/aiClient';
 import { DEEP_RESEARCH_PROMPTS } from '../lib/intelligence/deepResearchEngine';
+import { sphinxChatbotAnalytics } from '../lib/analytics/sphinxChatbotAnalytics';
 
 interface Message {
   id: string;
@@ -53,6 +54,22 @@ Select a quick prompt below or type any question across all intelligence domains
   const [isLoading, setIsLoading] = useState(false);
   const [isDeepResearch, setIsDeepResearch] = useState(false);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    sphinxChatbotAnalytics.init({ appId: 'sphinx' });
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      sphinxChatbotAnalytics.trackOpen('sphinx_tactical_ai', {
+        deepResearch: isDeepResearch,
+      });
+    } else if (!isOpen && wasOpenRef.current) {
+      sphinxChatbotAnalytics.trackClose('sphinx_tactical_ai');
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, isDeepResearch]);
 
   useEffect(() => {
     if (isOpen) {
@@ -68,7 +85,27 @@ Select a quick prompt below or type any question across all intelligence domains
     }
   }, [messages, isOpen]);
 
-  const handleSend = async (queryText = inputQuery, forceDeep?: boolean) => {
+  const runTrackedAction = (action: MapAction) => {
+    try {
+      onExecuteAction(action);
+      sphinxChatbotAnalytics.trackActionExecuted('sphinx_tactical_ai', {
+        actionType: action.type,
+        ok: true,
+      });
+    } catch (err: any) {
+      sphinxChatbotAnalytics.trackActionExecuted('sphinx_tactical_ai', {
+        actionType: action.type,
+        ok: false,
+        error: err?.message || 'Action failed',
+      });
+    }
+  };
+
+  const handleSend = async (
+    queryText = inputQuery,
+    forceDeep?: boolean,
+    inputMethod: 'text' | 'quick_prompt' | 'incoming' = 'text'
+  ) => {
     const q = queryText.trim();
     if (!q || isLoading) return;
 
@@ -88,9 +125,17 @@ Select a quick prompt below or type any question across all intelligence domains
     setMessages(prev => [...prev, userMsg]);
     setInputQuery('');
     setIsLoading(true);
+    sphinxChatbotAnalytics.trackQuery('sphinx_tactical_ai', {
+      query: q,
+      mode: deep ? 'deep_research' : 'standard',
+      deepResearch: deep,
+      inputMethod,
+    });
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     try {
       const response: AIResponse = await askSphinxAI(q, mapContext, deep);
+      const elapsedMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt));
 
       const aiMsg: Message = {
         id: `ai-${Date.now()}`,
@@ -106,9 +151,31 @@ Select a quick prompt below or type any question across all intelligence domains
 
       // Automatically execute actions like loading crime data on map
       if (response.actions && response.actions.length > 0) {
-        response.actions.forEach(action => onExecuteAction(action));
+        response.actions.forEach(action => runTrackedAction(action));
       }
+
+      sphinxChatbotAnalytics.trackTurnCompleted('sphinx_tactical_ai', {
+        latencyMs: elapsedMs,
+        success: true,
+        mode: response.isDeepResearch ? 'deep_research' : 'standard',
+        modelUsed: response.isDeepResearch ? 'sphinx-deep-research' : 'sphinx-ai-client',
+        sourcesCount: response.sources?.length || 0,
+        actionsCount: response.actions?.length || 0,
+        actionTypes: (response.actions || []).map((a) => a.type),
+        deepResearch: Boolean(response.isDeepResearch || deep),
+      });
     } catch (err: any) {
+      const elapsedMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt));
+      sphinxChatbotAnalytics.trackTurnCompleted('sphinx_tactical_ai', {
+        latencyMs: elapsedMs,
+        success: false,
+        mode: deep ? 'deep_research' : 'standard',
+      });
+      sphinxChatbotAnalytics.trackError('sphinx_tactical_ai', {
+        type: 'sphinx_ai_error',
+        message: err?.message || 'Unable to complete intelligence query.',
+        stage: 'handleSend',
+      });
       const errorMsg: Message = {
         id: `ai-err-${Date.now()}`,
         sender: 'ai',
@@ -123,7 +190,7 @@ Select a quick prompt below or type any question across all intelligence domains
 
   useEffect(() => {
     if (isOpen && initialQuery) {
-      handleSend(initialQuery);
+      handleSend(initialQuery, undefined, 'incoming');
       if (onClearInitialQuery) onClearInitialQuery();
     }
   }, [isOpen, initialQuery]);
@@ -306,7 +373,7 @@ Select a quick prompt below or type any question across all intelligence domains
                         <button
                           key={ai}
                           type="button"
-                          onClick={() => onExecuteAction(act)}
+                          onClick={() => runTrackedAction(act)}
                           className="px-2 py-1 bg-red-950/80 hover:bg-red-900 border border-red-600 rounded text-[11px] text-red-200 flex items-center gap-1 transition-colors"
                         >
                           <Shield size={12} className="text-red-400" />
@@ -319,7 +386,7 @@ Select a quick prompt below or type any question across all intelligence domains
                         <button
                           key={ai}
                           type="button"
-                          onClick={() => onExecuteAction(act)}
+                          onClick={() => runTrackedAction(act)}
                           className="px-2 py-1 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-600 rounded text-[11px] text-cyan-200 flex items-center gap-1 transition-colors"
                         >
                           <Compass size={12} className="text-cyan-400" />
@@ -372,7 +439,14 @@ Select a quick prompt below or type any question across all intelligence domains
             key={i}
             type="button"
             data-testid="ai-quick-prompt-btn"
-            onClick={() => handleSend(qp.query)}
+            onClick={() => {
+              sphinxChatbotAnalytics.trackPromptSelected('sphinx_tactical_ai', {
+                label: qp.label,
+                query: qp.query,
+                isDeepResearch,
+              });
+              handleSend(qp.query, undefined, 'quick_prompt');
+            }}
             disabled={isLoading}
             className={`px-2 py-1 rounded text-[10px] whitespace-nowrap transition-colors flex items-center gap-1 ${
               isDeepResearch

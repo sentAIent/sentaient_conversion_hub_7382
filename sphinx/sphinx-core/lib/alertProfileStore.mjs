@@ -93,9 +93,19 @@ export function pruneMonitorState(monitorState = {}, timezone = 'UTC', now = Dat
     ? monitorState.recentBackgroundAlerts.slice(0, 50)
     : [];
 
+  const prevBaselines =
+    monitorState?.gaugeBaselines && typeof monitorState.gaugeBaselines === 'object'
+      ? monitorState.gaugeBaselines
+      : {};
+  const nextBaselines = {};
+  for (const [k, v] of Object.entries(prevBaselines).slice(0, 40)) {
+    if (v && typeof v === 'object') nextBaselines[k] = v;
+  }
+
   return {
     cooldownMap: nextCooldown,
     sunMilestonesSent: nextSun,
+    gaugeBaselines: nextBaselines,
     lastEvaluatedAt: monitorState?.lastEvaluatedAt || null,
     lastSummary: monitorState?.lastSummary || null,
     recentBackgroundAlerts: recent,

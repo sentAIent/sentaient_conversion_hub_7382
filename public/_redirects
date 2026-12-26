@@ -1,4 +1,11 @@
 /api/analytics /.netlify/functions/analytics-ingest 200!
+/api/soil/intel /.netlify/functions/soil-intel 200!
+/api/alerts/profile /.netlify/functions/alert-profile 200!
+/api/alerts/monitor/* /.netlify/functions/alert-monitor-scheduled 200!
+/api/alerts/* /.netlify/functions/alert-dispatch 200!
+/api/maya/tts /.netlify/functions/maya-tts 200!
+/api/maya/tts/* /.netlify/functions/maya-tts 200!
+/api/account/delete /.netlify/functions/delete-account 200!
 /api/maya-agent /.netlify/functions/maya-agent 200!
 /api/maya-speech /.netlify/functions/maya-speech 200!
 /api/maya-transcribe /.netlify/functions/maya-transcribe 200!
@@ -27,6 +34,9 @@
 /iceadmin/* https://sentaient-iceadmin-hub.netlify.app/:splat 200!
 /legaleagle /legaleagle/ 301
 /legaleagle/* /legaleagle/index.html 200
+/sphinx/embed /sphinx/embed/index.html 200!
+/sphinx/embed/ /sphinx/embed/index.html 200!
+/sphinx/embed/* /sphinx/embed/index.html 200!
 /sphinx /sphinx/ 301
 /sphinx/* /sphinx/index.html 200
 /contango /contango/ 301
@@ -44,5 +54,8 @@
 /mindwave /mindwave.html 200
 /icelogin /index.html 200
 /icewaitlist /index.html 200
+/embed/sphinx /sphinx/embed/index.html 200!
+/embed/sphinx/ /sphinx/embed/index.html 200!
+/embed/sphinx/* /sphinx/embed/index.html 200!
 /embed/maya /embed/maya/index.html 200
 /* /index.html 200

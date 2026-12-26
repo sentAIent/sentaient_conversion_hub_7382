@@ -1,39 +1,19 @@
 {
-  "generatedAt": "2026-12-18T04:28:19.516Z",
-  "totalHistoricalRuns": 29,
-  "latestCheckin": {
-    "id": "chk_mxshn0w1",
-    "createdAt": "2026-12-18T04:28:27.842Z",
-    "horizon": "week",
-    "status": "pending",
-    "deepLink": "https://sentaient.com/autopilot/planner?checkin=chk_mxshn0w1&horizon=week",
-    "title": "Autopilot Check-In: Plan Your Next Week",
-    "summary": "Top pick: Icebreaker (UGC Creator Short, score 99/99). Tap to approve your next Day/Week/Month plan & inspect calendar history.",
-    "topRecommendationIds": [
-      "icebreaker__ugc_creator_short",
-      "icebreaker__landscape_spokesperson",
-      "interstellar__ugc_creator_short",
-      "legaleagle__ugc_creator_short",
-      "maya__ugc_creator_short"
-    ],
-    "channelsAttempted": [
-      "email",
-      "sms",
-      "mobile"
-    ]
-  },
+  "generatedAt": "2026-12-18T21:28:04.830Z",
+  "totalHistoricalRuns": 36,
+  "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 21,
-    "livePublished": 2,
+    "totalRuns": 23,
+    "livePublished": 3,
     "partialPublished": 1,
-    "dryRuns": 15,
-    "avgScore": 98.1,
+    "dryRuns": 14,
+    "avgScore": 98,
     "brandBreakdown": [
       {
         "id": "sentaient",
         "label": "SentAIent",
-        "count": 7,
+        "count": 10,
         "liveCount": 2,
         "avgScore": 100
       },
@@ -45,59 +25,73 @@
         "avgScore": 95
       },
       {
-        "id": "icebreaker",
-        "label": "Icebreaker",
-        "count": 4,
-        "liveCount": 0,
-        "avgScore": 100
+        "id": "lightspeed",
+        "label": "lightspeed",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 95
       },
       {
         "id": "mindwave",
         "label": "MindWave",
         "count": 3,
         "liveCount": 0,
-        "avgScore": 96.7
+        "avgScore": 95
       },
       {
         "id": "maya",
         "label": "Maya",
-        "count": 3,
+        "count": 2,
         "liveCount": 0,
-        "avgScore": 96.7
+        "avgScore": 100
+      },
+      {
+        "id": "icebreaker",
+        "label": "Icebreaker",
+        "count": 2,
+        "liveCount": 0,
+        "avgScore": 100
+      },
+      {
+        "id": "interstellar",
+        "label": "Interstellar",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 95
       }
     ],
     "formatBreakdown": [
       {
-        "id": "vertical_avatar_reel",
-        "label": "Maya Avatar 9:16 Reel",
-        "count": 6,
-        "liveCount": 2,
-        "avgScore": 98.3
-      },
-      {
         "id": "library_editorial_card",
         "label": "library_editorial_card",
-        "count": 6,
-        "liveCount": 1,
+        "count": 9,
+        "liveCount": 2,
         "avgScore": 95
       },
       {
-        "id": "ugc_creator_short",
-        "label": "UGC Creator Short",
-        "count": 4,
+        "id": "vertical_avatar_reel",
+        "label": "Maya Avatar 9:16 Reel",
+        "count": 8,
+        "liveCount": 2,
+        "avgScore": 100
+      },
+      {
+        "id": "morning_podcast_briefing",
+        "label": "Executive Podcast Briefing",
+        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "four_voice_council",
         "label": "4-Voice AI Avatar Council",
-        "count": 3,
+        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       },
       {
-        "id": "morning_podcast_briefing",
-        "label": "Executive Podcast Briefing",
+        "id": "ugc_creator_short",
+        "label": "UGC Creator Short",
         "count": 2,
         "liveCount": 0,
         "avgScore": 100
@@ -107,23 +101,23 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 17,
-        "liveCount": 3,
-        "avgScore": 98.5
+        "count": 19,
+        "liveCount": 4,
+        "avgScore": 98.2
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 17,
-        "liveCount": 3,
-        "avgScore": 98.5
+        "count": 19,
+        "liveCount": 4,
+        "avgScore": 98.2
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 16,
-        "liveCount": 2,
-        "avgScore": 98.4
+        "count": 18,
+        "liveCount": 3,
+        "avgScore": 98.1
       },
       {
         "id": "youtube",
@@ -142,21 +136,21 @@
       {
         "id": "x",
         "label": "x",
-        "count": 10,
+        "count": 7,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "threads",
         "label": "threads",
-        "count": 10,
+        "count": 7,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "reddit",
         "label": "reddit",
-        "count": 10,
+        "count": 7,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -167,7 +161,7 @@
         "name": "Icebreaker",
         "category": "Social Discovery & Real-World Connection",
         "weight": 2,
-        "recentRuns": 4,
+        "recentRuns": 2,
         "liveRuns": 0
       },
       {
@@ -183,7 +177,7 @@
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
         "weight": 1,
-        "recentRuns": 3,
+        "recentRuns": 2,
         "liveRuns": 0
       },
       {
@@ -191,7 +185,7 @@
         "name": "Interstellar",
         "category": "Interactive Space Exploration Web App",
         "weight": 1,
-        "recentRuns": 0,
+        "recentRuns": 1,
         "liveRuns": 0
       },
       {
@@ -214,31 +208,31 @@
     "topBrand": {
       "id": "sentaient",
       "label": "SentAIent",
-      "count": 7,
+      "count": 10,
       "liveCount": 2,
       "avgScore": 100
     },
     "topFormat": {
-      "id": "vertical_avatar_reel",
-      "label": "Maya Avatar 9:16 Reel",
-      "count": 6,
+      "id": "library_editorial_card",
+      "label": "library_editorial_card",
+      "count": 9,
       "liveCount": 2,
-      "avgScore": 98.3
+      "avgScore": 95
     },
-    "focusSummary": "21 total runs (2 live, 1 partial, 15 dry-run) averaging 98.1/100. Top focus: SentAIent via Maya Avatar 9:16 Reel. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "23 total runs (3 live, 1 partial, 14 dry-run) averaging 98/100. Top focus: SentAIent via library_editorial_card. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 29,
-    "livePublished": 2,
+    "totalRuns": 36,
+    "livePublished": 3,
     "partialPublished": 1,
-    "dryRuns": 23,
-    "avgScore": 98.6,
+    "dryRuns": 27,
+    "avgScore": 98.5,
     "brandBreakdown": [
       {
         "id": "sentaient",
         "label": "SentAIent",
-        "count": 9,
+        "count": 13,
         "liveCount": 2,
         "avgScore": 100
       },
@@ -246,6 +240,13 @@
         "id": "fantasyquant",
         "label": "fantasyquant",
         "count": 4,
+        "liveCount": 1,
+        "avgScore": 95
+      },
+      {
+        "id": "lightspeed",
+        "label": "lightspeed",
+        "count": 1,
         "liveCount": 1,
         "avgScore": 95
       },
@@ -266,24 +267,31 @@
       {
         "id": "mindwave",
         "label": "MindWave",
-        "count": 3,
+        "count": 4,
         "liveCount": 0,
-        "avgScore": 96.7
+        "avgScore": 96.3
+      },
+      {
+        "id": "interstellar",
+        "label": "Interstellar",
+        "count": 1,
+        "liveCount": 0,
+        "avgScore": 95
       }
     ],
     "formatBreakdown": [
       {
         "id": "vertical_avatar_reel",
         "label": "Maya Avatar 9:16 Reel",
-        "count": 8,
+        "count": 12,
         "liveCount": 2,
-        "avgScore": 98.8
+        "avgScore": 99.2
       },
       {
         "id": "library_editorial_card",
         "label": "library_editorial_card",
-        "count": 6,
-        "liveCount": 1,
+        "count": 9,
+        "liveCount": 2,
         "avgScore": 95
       },
       {
@@ -319,56 +327,56 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 25,
-        "liveCount": 3,
-        "avgScore": 99
+        "count": 31,
+        "liveCount": 4,
+        "avgScore": 98.9
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 25,
-        "liveCount": 3,
-        "avgScore": 99
+        "count": 31,
+        "liveCount": 4,
+        "avgScore": 98.9
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 24,
-        "liveCount": 2,
-        "avgScore": 99
+        "count": 30,
+        "liveCount": 3,
+        "avgScore": 98.8
       },
       {
         "id": "youtube",
         "label": "youtube",
-        "count": 20,
+        "count": 24,
         "liveCount": 2,
         "avgScore": 100
       },
       {
         "id": "tiktok",
         "label": "tiktok",
-        "count": 19,
+        "count": 23,
         "liveCount": 1,
         "avgScore": 100
       },
       {
         "id": "x",
         "label": "x",
-        "count": 18,
+        "count": 19,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "threads",
         "label": "threads",
-        "count": 18,
+        "count": 19,
         "liveCount": 0,
         "avgScore": 100
       },
       {
         "id": "reddit",
         "label": "reddit",
-        "count": 16,
+        "count": 17,
         "liveCount": 0,
         "avgScore": 100
       }
@@ -387,7 +395,7 @@
         "name": "MindWave",
         "category": "Neuroscience & Focus Audio",
         "weight": 1,
-        "recentRuns": 3,
+        "recentRuns": 4,
         "liveRuns": 0
       },
       {
@@ -403,7 +411,7 @@
         "name": "Interstellar",
         "category": "Interactive Space Exploration Web App",
         "weight": 1,
-        "recentRuns": 0,
+        "recentRuns": 1,
         "liveRuns": 0
       },
       {
@@ -426,41 +434,51 @@
     "topBrand": {
       "id": "sentaient",
       "label": "SentAIent",
-      "count": 9,
+      "count": 13,
       "liveCount": 2,
       "avgScore": 100
     },
     "topFormat": {
       "id": "vertical_avatar_reel",
       "label": "Maya Avatar 9:16 Reel",
-      "count": 8,
+      "count": 12,
       "liveCount": 2,
-      "avgScore": 98.8
+      "avgScore": 99.2
     },
-    "focusSummary": "29 total runs (2 live, 1 partial, 23 dry-run) averaging 98.6/100. Top focus: SentAIent via Maya Avatar 9:16 Reel. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "36 total runs (3 live, 1 partial, 27 dry-run) averaging 98.5/100. Top focus: SentAIent via Maya Avatar 9:16 Reel. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
   },
   "calendar": {
     "byDay": {
       "2026-12-18": {
         "key": "2026-12-18",
         "label": "2026-12-18",
-        "count": 10,
-        "liveCount": 3,
-        "avgScore": 97,
+        "count": 17,
+        "liveCount": 4,
+        "avgScore": 97.4,
         "brands": [
           {
-            "id": "fantasyquant",
-            "name": "fantasyquant",
-            "count": 4
-          },
-          {
-            "id": "mindwave",
-            "name": "MindWave",
-            "count": 2
+            "id": "interstellar",
+            "name": "Interstellar",
+            "count": 1
           },
           {
             "id": "sentaient",
             "name": "SentAIent",
+            "count": 8
+          },
+          {
+            "id": "lightspeed",
+            "name": "lightspeed",
+            "count": 1
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 3
+          },
+          {
+            "id": "fantasyquant",
+            "name": "fantasyquant",
             "count": 4
           }
         ],
@@ -468,23 +486,228 @@
           {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
-            "count": 6
+            "count": 9
           },
           {
             "id": "vertical_avatar_reel",
             "name": "Maya Avatar 9:16 Reel",
-            "count": 4
+            "count": 8
           }
         ],
         "platforms": [
           "linkedin",
           "facebook",
           "instagram",
+          "tiktok",
           "youtube",
-          "tiktok"
+          "x",
+          "threads",
+          "reddit"
         ],
-        "topFocusSummary": "10 runs (3 live) led by fantasyquant (library_editorial_card).",
+        "topFocusSummary": "17 runs (4 live) led by SentAIent (library_editorial_card).",
         "runs": [
+          {
+            "id": "ap_interstellar_1797629284487",
+            "timestamp": "2026-12-18T21:28:04.488Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "failed",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          },
+          {
+            "id": "ap_sentaient_1797577946292",
+            "timestamp": "2026-12-18T07:12:26.292Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live In Your Browser Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+In+Your+Browser+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797575644427",
+            "timestamp": "2026-12-18T06:34:04.427Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI apps live in your browser today",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+apps+live+in+your+browser+today&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797571322507",
+            "timestamp": "2026-12-18T05:22:02.507Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797570957128",
+            "timestamp": "2026-12-18T05:15:57.128Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "7 AI Web Apps. Zero App Store Wait.",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "x",
+              "linkedin",
+              "facebook",
+              "threads",
+              "reddit"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=7+AI+Web+Apps.+Zero+App+Store+Wait.&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_lightspeed_1797569293915",
+            "timestamp": "2026-12-18T04:48:13.915Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "lightspeed",
+            "brandName": "LightSpeed",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Real-time cybersecurity defense that blocks zero-day…",
+            "overallStatus": "published",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [
+              {
+                "platform": "linkedin,facebook,instagram",
+                "url": null,
+                "requestId": "4ffd12aeaf2642049e9490d5d13597b4"
+              }
+            ],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=lightspeed&topic=Real-time%20cybersecurity%20defense%20that%20blocks%20zero-day%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/lightspeed"
+          },
+          {
+            "id": "ap_mindwave_1797568873941",
+            "timestamp": "2026-12-18T04:41:13.941Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Using synced audio-visuals to lower stress and…",
+            "overallStatus": "failed",
+            "platforms": [],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
           {
             "id": "ap_fantasyquant_1797566315272",
             "timestamp": "2026-12-18T03:58:35.272Z",
@@ -1591,24 +1814,34 @@
       "2026-W51": {
         "key": "2026-W51",
         "label": "Week 2026-W51",
-        "count": 14,
-        "liveCount": 3,
+        "count": 21,
+        "liveCount": 4,
         "avgScore": 97.9,
         "brands": [
           {
-            "id": "fantasyquant",
-            "name": "fantasyquant",
-            "count": 4
-          },
-          {
-            "id": "mindwave",
-            "name": "MindWave",
-            "count": 2
+            "id": "interstellar",
+            "name": "Interstellar",
+            "count": 1
           },
           {
             "id": "sentaient",
             "name": "SentAIent",
-            "count": 6
+            "count": 10
+          },
+          {
+            "id": "lightspeed",
+            "name": "lightspeed",
+            "count": 1
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 3
+          },
+          {
+            "id": "fantasyquant",
+            "name": "fantasyquant",
+            "count": 4
           },
           {
             "id": "maya",
@@ -1620,12 +1853,12 @@
           {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
-            "count": 6
+            "count": 9
           },
           {
             "id": "vertical_avatar_reel",
             "name": "Maya Avatar 9:16 Reel",
-            "count": 4
+            "count": 8
           },
           {
             "id": "morning_podcast_briefing",
@@ -1642,14 +1875,216 @@
           "linkedin",
           "facebook",
           "instagram",
-          "youtube",
           "tiktok",
+          "youtube",
           "x",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "14 runs (3 live) led by SentAIent (library_editorial_card).",
+        "topFocusSummary": "21 runs (4 live) led by SentAIent (library_editorial_card).",
         "runs": [
+          {
+            "id": "ap_interstellar_1797629284487",
+            "timestamp": "2026-12-18T21:28:04.488Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "failed",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          },
+          {
+            "id": "ap_sentaient_1797577946292",
+            "timestamp": "2026-12-18T07:12:26.292Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live In Your Browser Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+In+Your+Browser+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797575644427",
+            "timestamp": "2026-12-18T06:34:04.427Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI apps live in your browser today",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+apps+live+in+your+browser+today&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797571322507",
+            "timestamp": "2026-12-18T05:22:02.507Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797570957128",
+            "timestamp": "2026-12-18T05:15:57.128Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "7 AI Web Apps. Zero App Store Wait.",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "x",
+              "linkedin",
+              "facebook",
+              "threads",
+              "reddit"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=7+AI+Web+Apps.+Zero+App+Store+Wait.&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_lightspeed_1797569293915",
+            "timestamp": "2026-12-18T04:48:13.915Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "lightspeed",
+            "brandName": "LightSpeed",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Real-time cybersecurity defense that blocks zero-day…",
+            "overallStatus": "published",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [
+              {
+                "platform": "linkedin,facebook,instagram",
+                "url": null,
+                "requestId": "4ffd12aeaf2642049e9490d5d13597b4"
+              }
+            ],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=lightspeed&topic=Real-time%20cybersecurity%20defense%20that%20blocks%20zero-day%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/lightspeed"
+          },
+          {
+            "id": "ap_mindwave_1797568873941",
+            "timestamp": "2026-12-18T04:41:13.941Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Using synced audio-visuals to lower stress and…",
+            "overallStatus": "failed",
+            "platforms": [],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
           {
             "id": "ap_fantasyquant_1797566315272",
             "timestamp": "2026-12-18T03:58:35.272Z",
@@ -2596,24 +3031,34 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 29,
-        "liveCount": 3,
-        "avgScore": 98.6,
+        "count": 36,
+        "liveCount": 4,
+        "avgScore": 98.5,
         "brands": [
           {
-            "id": "fantasyquant",
-            "name": "fantasyquant",
-            "count": 4
-          },
-          {
-            "id": "mindwave",
-            "name": "MindWave",
-            "count": 3
+            "id": "interstellar",
+            "name": "Interstellar",
+            "count": 1
           },
           {
             "id": "sentaient",
             "name": "SentAIent",
-            "count": 9
+            "count": 13
+          },
+          {
+            "id": "lightspeed",
+            "name": "lightspeed",
+            "count": 1
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 4
+          },
+          {
+            "id": "fantasyquant",
+            "name": "fantasyquant",
+            "count": 4
           },
           {
             "id": "maya",
@@ -2630,12 +3075,12 @@
           {
             "id": "library_editorial_card",
             "name": "library_editorial_card",
-            "count": 6
+            "count": 9
           },
           {
             "id": "vertical_avatar_reel",
             "name": "Maya Avatar 9:16 Reel",
-            "count": 8
+            "count": 12
           },
           {
             "id": "morning_podcast_briefing",
@@ -2662,14 +3107,216 @@
           "linkedin",
           "facebook",
           "instagram",
-          "youtube",
           "tiktok",
+          "youtube",
           "x",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "29 runs (3 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "36 runs (4 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_interstellar_1797629284487",
+            "timestamp": "2026-12-18T21:28:04.488Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "interstellar",
+            "brandName": "Interstellar",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Next-generation space simulation gaming mechanics",
+            "overallStatus": "failed",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=interstellar&topic=Next-generation%20space%20simulation%20gaming%20mechanics",
+            "websiteUrl": "https://sentaient.com/interstellar"
+          },
+          {
+            "id": "ap_sentaient_1797577946292",
+            "timestamp": "2026-12-18T07:12:26.292Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live In Your Browser Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+In+Your+Browser+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797575644427",
+            "timestamp": "2026-12-18T06:34:04.427Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI apps live in your browser today",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+apps+live+in+your+browser+today&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797571322507",
+            "timestamp": "2026-12-18T05:22:02.507Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "Seven AI Web Apps Live Now",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=Seven+AI+Web+Apps+Live+Now&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_sentaient_1797570957128",
+            "timestamp": "2026-12-18T05:15:57.128Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sentaient",
+            "brandName": "SentAIent",
+            "formatId": "vertical_avatar_reel",
+            "formatLabel": "Maya Avatar 9:16 Reel",
+            "avatarId": "claire_beaumont",
+            "avatarName": "Claire Beaumont — Chief Marketing Officer",
+            "angleId": "founder_build_in_public",
+            "lang": "en",
+            "score": 100,
+            "hook": "7 AI Web Apps. Zero App Store Wait.",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "tiktok",
+              "instagram",
+              "youtube",
+              "x",
+              "linkedin",
+              "facebook",
+              "threads",
+              "reddit"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sentaient&avatar=claire_beaumont&topic=7+AI+Web+Apps.+Zero+App+Store+Wait.&from=social&utm_source=social&utm_medium=autopilot_maya&utm_campaign=sentaient&utm_content=founder_build_in_public_vertical_avatar_reel_en",
+            "websiteUrl": "https://sentaient.com"
+          },
+          {
+            "id": "ap_lightspeed_1797569293915",
+            "timestamp": "2026-12-18T04:48:13.915Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "lightspeed",
+            "brandName": "LightSpeed",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "richard_thorne",
+            "avatarName": "Richard Thorne — Chief Executive Officer",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Real-time cybersecurity defense that blocks zero-day…",
+            "overallStatus": "published",
+            "platforms": [
+              "linkedin",
+              "facebook",
+              "instagram"
+            ],
+            "publishedLinks": [
+              {
+                "platform": "linkedin,facebook,instagram",
+                "url": null,
+                "requestId": "4ffd12aeaf2642049e9490d5d13597b4"
+              }
+            ],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=lightspeed&topic=Real-time%20cybersecurity%20defense%20that%20blocks%20zero-day%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/lightspeed"
+          },
+          {
+            "id": "ap_mindwave_1797568873941",
+            "timestamp": "2026-12-18T04:41:13.941Z",
+            "dayKey": "2026-12-18",
+            "weekKey": "2026-W51",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "library_editorial_card",
+            "formatLabel": "Library Editorial Card",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "library_top_rated",
+            "lang": "en",
+            "score": 95,
+            "hook": "Using synced audio-visuals to lower stress and…",
+            "overallStatus": "failed",
+            "platforms": [],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%E2%80%A6",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
           {
             "id": "ap_fantasyquant_1797566315272",
             "timestamp": "2026-12-18T03:58:35.272Z",

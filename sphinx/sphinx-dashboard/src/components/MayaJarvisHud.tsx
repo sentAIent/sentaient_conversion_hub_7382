@@ -17,6 +17,10 @@ import {
   SlidersHorizontal,
   Play,
   Globe,
+  BarChart3,
+  Copy,
+  Check,
+  RotateCcw,
 } from 'lucide-react';
 import {
   MAYA_VOICE_OPTIONS,
@@ -27,6 +31,11 @@ import {
   mayaVoiceController,
   processMayaCommand,
 } from '../lib/maya/mayaJarvisEngine';
+import {
+  sphinxChatbotAnalytics,
+  SphinxChatbotAnalyticsSnapshot,
+  SphinxChatbotId,
+} from '../lib/analytics/sphinxChatbotAnalytics';
 import { alertDispatchEngine, DispatchedAlertRecord } from '../lib/alerts/alertDispatchEngine';
 import {
   MayaAvatar3DStage,
@@ -117,6 +126,11 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [showCustomize, setShowCustomize] = useState(false);
+  const [showAnalyticsPanel, setShowAnalyticsPanel] = useState(false);
+  const [analyticsSnapshot, setAnalyticsSnapshot] = useState<SphinxChatbotAnalyticsSnapshot>(() =>
+    sphinxChatbotAnalytics.getSnapshot()
+  );
+  const [copiedReport, setCopiedReport] = useState(false);
   const [deepResearchEnabled, setDeepResearchEnabled] = useState(false);
   const [isWideConsole, setIsWideConsole] = useState(false);
   const [avatarPrefs, setAvatarPrefs] = useState<MayaAvatarPrefs>(() => {
@@ -141,8 +155,28 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
   const recognitionRef = useRef<any>(null);
   const wakeRecognitionRef = useRef<any>(null);
   const contextRef = useRef(context);
+  const wasExpandedRef = useRef(false);
   const captionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    sphinxChatbotAnalytics.init({ appId: 'sphinx' });
+    sphinxChatbotAnalytics.attachMayaConciergeBridge();
+    setAnalyticsSnapshot(sphinxChatbotAnalytics.getSnapshot());
+    return sphinxChatbotAnalytics.subscribe((snap) => setAnalyticsSnapshot(snap));
+  }, []);
+
+  useEffect(() => {
+    if (isExpanded && !wasExpandedRef.current) {
+      sphinxChatbotAnalytics.trackOpen('maya_3d_copilot', {
+        city: contextRef.current.city || null,
+        unreadAlerts: contextRef.current.unreadAlerts,
+      });
+    } else if (!isExpanded && wasExpandedRef.current) {
+      sphinxChatbotAnalytics.trackClose('maya_3d_copilot');
+    }
+    wasExpandedRef.current = isExpanded;
+  }, [isExpanded]);
 
   useEffect(() => {
     contextRef.current = context;
@@ -201,8 +235,27 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
     }, durationMs);
   }, []);
 
+  const executeTrackedAction = useCallback(
+    (act: MayaHudAction) => {
+      try {
+        onExecuteAction(act);
+        sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', {
+          actionType: act.type,
+          ok: true,
+        });
+      } catch (err: any) {
+        sphinxChatbotAnalytics.trackActionExecuted('maya_3d_copilot', {
+          actionType: act.type,
+          ok: false,
+          error: err?.message || 'Action failed',
+        });
+      }
+    },
+    [onExecuteAction]
+  );
+
   const submitCommand = useCallback(
-    async (rawCmd: string) => {
+    async (rawCmd: string, inputMethod: 'text' | 'voice' | 'quick_prompt' | 'incoming' = 'text') => {
       const clean = rawCmd.trim();
       if (!clean) return;
 
@@ -215,10 +268,19 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
       setMessages((prev) => [...prev.slice(-30), userMsg]);
       setMayaState('thinking');
 
+      sphinxChatbotAnalytics.trackQuery('maya_3d_copilot', {
+        query: clean,
+        mode: deepResearchEnabled ? 'deep_research' : 'standard',
+        deepResearch: deepResearchEnabled,
+        inputMethod,
+      });
+      const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
       try {
         const resp = await processMayaCommand(clean, contextRef.current, {
           deepResearch: deepResearchEnabled,
         });
+        const elapsedMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt));
         const mayaMsg: MayaMessage = {
           id: `m-${Date.now()}`,
           sender: 'maya',
@@ -231,19 +293,48 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
         };
         setMessages((prev) => [...prev.slice(-30), mayaMsg]);
 
-        resp.actions.forEach((act) => onExecuteAction(act));
+        resp.actions.forEach((act) => executeTrackedAction(act));
+
+        sphinxChatbotAnalytics.trackTurnCompleted('maya_3d_copilot', {
+          latencyMs: elapsedMs,
+          success: true,
+          mode: resp.isDeepIntel ? 'deep_research' : 'standard',
+          modelUsed: resp.isDeepIntel ? 'sphinx-deep-intel' : 'maya-jarvis-engine',
+          sourcesCount: resp.sources?.length || 0,
+          actionsCount: resp.actions?.length || 0,
+          actionTypes: resp.actions.map((a) => a.type),
+          voiceSpoken: !isVoiceMuted,
+          deepResearch: Boolean(resp.isDeepIntel || deepResearchEnabled),
+        });
 
         showTempCaption(resp.spokenText, 8000);
         if (!isVoiceMuted) {
           mayaVoiceController.speak(resp.spokenText, {
-            onStart: () => setMayaState('speaking'),
-            onEnd: () => setMayaState('standby'),
+            onStart: () => {
+              setMayaState('speaking');
+              sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'tts_start', { voice: selectedVoice });
+            },
+            onEnd: () => {
+              setMayaState('standby');
+              sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'tts_end', { voice: selectedVoice });
+            },
           });
         } else {
           setMayaState('standby');
         }
       } catch (err: any) {
+        const elapsedMs = Math.max(0, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt));
         const errText = `Command fault: ${err?.message || 'Unable to execute tactical query.'}`;
+        sphinxChatbotAnalytics.trackTurnCompleted('maya_3d_copilot', {
+          latencyMs: elapsedMs,
+          success: false,
+          mode: deepResearchEnabled ? 'deep_research' : 'standard',
+        });
+        sphinxChatbotAnalytics.trackError('maya_3d_copilot', {
+          type: 'maya_command_fault',
+          message: err?.message || 'Unable to execute tactical query.',
+          stage: 'submitCommand',
+        });
         setMessages((prev) => [
           ...prev,
           {
@@ -257,7 +348,7 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
         setMayaState('standby');
       }
     },
-    [deepResearchEnabled, isVoiceMuted, onExecuteAction, showTempCaption]
+    [deepResearchEnabled, isVoiceMuted, executeTrackedAction, showTempCaption, selectedVoice]
   );
 
   // Incoming contextual prompt (e.g. "Ask Maya" clicked on alert banner)
@@ -266,7 +357,7 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
       const q = incomingQuery;
       onClearIncomingQuery?.();
       onToggleExpand(true);
-      submitCommand(q);
+      submitCommand(q, 'incoming');
     }
   }, [incomingQuery, onClearIncomingQuery, onToggleExpand, submitCommand]);
 
@@ -360,6 +451,7 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
     rec.maxAlternatives = 1;
     recognitionRef.current = rec;
     setMayaState('listening');
+    sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'mic_start');
     showTempCaption('Listening...', 10000);
 
     rec.onresult = (event: any) => {
@@ -369,7 +461,8 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
         .trim();
       if (transcript) showTempCaption(`"${transcript}"`, 4000);
       if (event.results[event.results.length - 1]?.isFinal && transcript) {
-        submitCommand(transcript);
+        sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'mic_transcript', { length: transcript.length });
+        submitCommand(transcript, 'voice');
       }
     };
     rec.onerror = () => setMayaState('standby');
@@ -415,7 +508,8 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
       const wakeMatch = transcript.match(/\b(?:hey\s+maya|maya)\b[,:\s]*(.*)/i);
       if (wakeMatch) {
         const commandPart = (wakeMatch[1] || '').trim() || 'Full sitrep';
-        submitCommand(commandPart);
+        sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'wake_word');
+        submitCommand(commandPart, 'voice');
       }
     };
     rec.onend = () => {
@@ -442,6 +536,7 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
     const next = !isVoiceMuted;
     setIsVoiceMuted(next);
     mayaVoiceController.setMuted(next);
+    sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'mute_toggle', { muted: next });
   };
 
   const ringStyle = STATE_RING_COLORS[mayaState];
@@ -533,7 +628,27 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setShowCustomize((v) => !v)}
+                onClick={() => {
+                  setShowAnalyticsPanel((v) => !v);
+                  setShowCustomize(false);
+                  setAnalyticsSnapshot(sphinxChatbotAnalytics.getSnapshot());
+                }}
+                data-testid="maya-btn-analytics"
+                className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                  showAnalyticsPanel
+                    ? 'bg-emerald-950 border-emerald-400 text-emerald-200'
+                    : 'bg-white/5 border-transparent hover:bg-white/10 text-slate-300'
+                }`}
+                title="View Embedded Chatbot Analytics"
+              >
+                <BarChart3 size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomize((v) => !v);
+                  setShowAnalyticsPanel(false);
+                }}
                 className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
                   showCustomize
                     ? 'bg-cyan-950 border-cyan-400 text-cyan-200'
@@ -592,7 +707,11 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
             <div className="absolute top-2 left-2.5 flex items-center gap-1.5 bg-black/70 border border-white/10 rounded-lg px-2 py-1 backdrop-blur-md">
               <select
                 value={selectedVoice}
-                onChange={(e) => mayaVoiceController.setVoice(e.target.value as MayaVoiceId)}
+                onChange={(e) => {
+                  const nextVoice = e.target.value as MayaVoiceId;
+                  mayaVoiceController.setVoice(nextVoice);
+                  sphinxChatbotAnalytics.trackVoiceEvent('maya_3d_copilot', 'voice_changed', { voice: nextVoice });
+                }}
                 className="bg-transparent text-[10px] font-bold text-cyan-200 outline-none cursor-pointer"
                 title="Select Maya Neural Voice"
               >
@@ -633,6 +752,123 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Inline Live Embedded Chatbot Analytics Panel */}
+          {showAnalyticsPanel && (
+            <div
+              data-testid="maya-analytics-panel"
+              className="p-3 bg-slate-950/95 border-b border-emerald-500/40 space-y-2 text-[10px] shrink-0 max-h-[270px] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <BarChart3 size={12} />
+                  <span>Embedded Chatbot Analytics</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        navigator.clipboard?.writeText(sphinxChatbotAnalytics.exportReport());
+                        setCopiedReport(true);
+                        setTimeout(() => setCopiedReport(false), 1500);
+                      } catch {}
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white font-bold flex items-center gap-1 cursor-pointer"
+                    title="Copy JSON Analytics Report"
+                  >
+                    {copiedReport ? <Check size={10} className="text-emerald-300" /> : <Copy size={10} />}
+                    <span>{copiedReport ? 'Copied' : 'JSON'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sphinxChatbotAnalytics.reset();
+                      setAnalyticsSnapshot(sphinxChatbotAnalytics.getSnapshot());
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-red-950/70 hover:bg-red-900 border border-red-500/40 text-red-200 font-bold flex items-center gap-1 cursor-pointer"
+                    title="Reset Local Analytics Stats"
+                  >
+                    <RotateCcw size={10} />
+                    <span>Reset</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">OPENS</div>
+                  <div className="text-sm font-bold text-white">{analyticsSnapshot.totals.opens}</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">QUERIES</div>
+                  <div className="text-sm font-bold text-cyan-300">{analyticsSnapshot.totals.queries}</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">AVG LAT</div>
+                  <div className="text-sm font-bold text-amber-300">{analyticsSnapshot.totals.avgLatencyMs}ms</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">DWELL</div>
+                  <div className="text-sm font-bold text-emerald-300">{analyticsSnapshot.totals.totalDwellSeconds}s</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">TURNS</div>
+                  <div className="text-sm font-bold text-white">{analyticsSnapshot.totals.completedTurns}</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">VOICE</div>
+                  <div className="text-sm font-bold text-indigo-300">{analyticsSnapshot.totals.ttsSpokenCount}</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">ACTIONS</div>
+                  <div className="text-sm font-bold text-sky-300">{analyticsSnapshot.totals.actionsExecuted}</div>
+                </div>
+                <div className="p-1.5 rounded bg-white/5 border border-white/10">
+                  <div className="text-[8px] text-slate-400">ERRORS</div>
+                  <div className={`text-sm font-bold ${analyticsSnapshot.totals.errors > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+                    {analyticsSnapshot.totals.errors}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {([
+                  { id: 'maya_concierge_embed', label: 'Maya Concierge Embed' },
+                  { id: 'maya_3d_copilot', label: 'Maya 3D Co-Pilot' },
+                  { id: 'sphinx_tactical_ai', label: 'SPHINX Tactical AI' },
+                  { id: 'sphinx_embed_widget', label: 'SPHINX Embed Widget' },
+                ] as Array<{ id: SphinxChatbotId; label: string }>).map((entry) => {
+                  const b = analyticsSnapshot.bots[entry.id];
+                  return (
+                    <div key={entry.id} className="p-1.5 rounded bg-black/50 border border-slate-800 space-y-0.5">
+                      <div className="font-bold text-slate-200 truncate text-[9px]">{entry.label}</div>
+                      <div className="text-[9px] text-slate-400 flex justify-between">
+                        <span>{b.queries}q / {b.completedTurns}t</span>
+                        <span>{b.actionsExecuted}act • {b.totalDwellSeconds}s</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {analyticsSnapshot.recentEvents.length > 0 && (
+                <div className="pt-1 border-t border-slate-800 space-y-0.5">
+                  <div className="text-[8px] uppercase text-slate-400 font-bold">Recent Tracked Events</div>
+                  {analyticsSnapshot.recentEvents.slice(0, 4).map((ev) => (
+                    <div key={ev.id} className="flex items-center justify-between gap-2 text-[9px] text-slate-300">
+                      <span className="truncate">
+                        <strong className="text-cyan-300">{ev.eventName}</strong> • {ev.botId.replace(/_/g, ' ')}
+                      </span>
+                      <span className="text-slate-500 shrink-0">
+                        {ev.latencyMs !== undefined ? `${ev.latencyMs}ms` : new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Inline Avatar & Voice Customizer (ZERO Sliders) */}
           {showCustomize && (
@@ -752,7 +988,14 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
               <button
                 key={cmd}
                 type="button"
-                onClick={() => submitCommand(cmd)}
+                onClick={() => {
+                  sphinxChatbotAnalytics.trackPromptSelected('maya_3d_copilot', {
+                    label: cmd,
+                    query: cmd,
+                    isDeepResearch: deepResearchEnabled,
+                  });
+                  submitCommand(cmd, 'quick_prompt');
+                }}
                 className="px-2 py-0.5 rounded bg-cyan-950/50 hover:bg-cyan-900/70 border border-cyan-700/50 text-cyan-200 text-[10px] font-bold cursor-pointer"
               >
                 {cmd}
@@ -800,7 +1043,7 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => onExecuteAction(act)}
+                          onClick={() => executeTrackedAction(act)}
                           className="px-2 py-0.5 rounded bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/50 text-cyan-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <Compass size={10} />
@@ -829,7 +1072,14 @@ export const MayaJarvisHud: React.FC<MayaJarvisHudProps> = ({
                         <button
                           key={follow}
                           type="button"
-                          onClick={() => submitCommand(follow)}
+                          onClick={() => {
+                            sphinxChatbotAnalytics.trackPromptSelected('maya_3d_copilot', {
+                              label: follow,
+                              query: follow,
+                              isDeepResearch: deepResearchEnabled,
+                            });
+                            submitCommand(follow, 'quick_prompt');
+                          }}
                           className="px-2 py-0.5 rounded-full bg-indigo-950/60 hover:bg-indigo-900/70 border border-indigo-500/40 text-indigo-200 text-[10px] font-medium cursor-pointer transition-colors"
                         >
                           {follow}

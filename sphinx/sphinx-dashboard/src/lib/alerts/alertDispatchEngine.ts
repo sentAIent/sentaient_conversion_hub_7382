@@ -175,10 +175,7 @@ export const STATIC_POI_ALERT_CATEGORIES: AlertCategory[] = [
 ];
 
 export const UNWIRED_MANUAL_ALERT_CATEGORIES: AlertCategory[] = [
-  'cbrn_hazard',
   'acoustic_event',
-  'grid_outage',
-  'cyber_attack',
 ];
 
 export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
@@ -187,6 +184,8 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'uv_burn_risk',
   'space_weather',
   'weather_update',
+  'air_quality',
+  'cbrn_hazard',
   'severe_weather',
   'wildfire_vector',
   'fire_spread_risk',
@@ -202,6 +201,8 @@ export const LIVE_AUTOMATIC_ALERT_CATEGORIES: AlertCategory[] = [
   'geofence_breach',
   'road_closure',
   'community_report',
+  'cyber_attack',
+  'grid_outage',
   'system_tactical',
 ];
 
@@ -487,6 +488,7 @@ export interface AlertThresholdsConfig {
   earthquakeMinMagnitude: number;
   windGustAlertKnots: number;
   uvBurnAlertIndex: number;
+  aqiAlertThreshold: number;
   aircraftMaxAltitudeFt: number;
   extremeTempHighC: number;
   extremeTempLowC: number;
@@ -600,6 +602,71 @@ export interface LiveTelemetrySnapshot {
     precipitationMm?: number;
     conditionText?: string;
     isLive?: boolean;
+  } | null;
+  airQuality?: {
+    isLive?: boolean;
+    usAqi: number;
+    pm25?: number;
+    pm10?: number;
+    ozone?: number;
+    dust?: number;
+    categoryLabel?: string;
+    dominantPollutant?: string;
+  } | null;
+  radiationReading?: {
+    isLive?: boolean;
+    maxUSvHr: number;
+    avgUSvHr?: number | null;
+    sensorCount?: number;
+    source?: string;
+    lat?: number;
+    lon?: number;
+  } | null;
+  streamGauge?: {
+    isLive?: boolean;
+    siteCode: string;
+    siteName: string;
+    gageHeightFt?: number | null;
+    dischargeCfs?: number | null;
+    lat?: number;
+    lon?: number;
+  } | null;
+  cyberAdvisories?: Array<{
+    cveID: string;
+    vendorProject: string;
+    product: string;
+    vulnerabilityName: string;
+    dateAdded: string;
+    requiredAction?: string;
+    ransomwareKnown?: boolean;
+    isRecent72h?: boolean;
+    isLive?: boolean;
+  }> | null;
+  gridOutages?: Array<{
+    id: string;
+    source: 'ODIN' | 'IODA';
+    label: string;
+    region: string;
+    utility?: string | null;
+    customersOut?: number | null;
+    level: 'warning' | 'high' | 'critical';
+    distanceKm?: number | null;
+    lat?: number | null;
+    lon?: number | null;
+  }> | null;
+  solarDimming?: {
+    isLive?: boolean;
+    aod: number;
+    attenuationPct: number;
+    cloudTotalPct: number;
+  } | null;
+  soilMobilization?: {
+    isLive?: boolean;
+    activeRunoff: boolean;
+    topsoilMoistureM3: number;
+    precip24hMm: number;
+    nearestSiteName?: string;
+    nearestSiteKm?: number | null;
   } | null;
   homeLocation: { lat: number; lon: number };
   homeLocationConfigured?: boolean;
@@ -1012,6 +1079,16 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       'low',
       25
     ),
+    air_quality: makeRule(
+      'air_quality',
+      'hazards',
+      '🌬️',
+      'Air Quality (US AQI & PM2.5)',
+      'Live EPA US AQI, PM2.5, PM10, Ozone (O₃), and wildfire smoke threshold alerts + daily reading.',
+      true,
+      'medium',
+      25
+    ),
     severe_weather: makeRule(
       'severe_weather',
       'hazards',
@@ -1163,8 +1240,8 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       'cyber_attack',
       'security',
       '☣️',
-      'Cyber Infrastructure & DDoS Waves',
-      'Manual / backend cyber sensor only.',
+      'Cyber Infrastructure & CISA KEV Advisories',
+      'Live CISA Known Exploited Vulnerabilities (KEV) added in the last 72 hours.',
       false,
       'high',
       500
@@ -1196,7 +1273,7 @@ export function createDefaultRules(): Record<AlertCategory, AlertRuleConfig> {
       'infrastructure',
       '🔌',
       'Power Grid / ISP / Cloud Outages',
-      'Manual outage monitor only (no automated public feed).',
+      'Live ORNL ODIN county power outages & Georgia Tech IODA internet outage alerts.',
       false,
       'medium',
       250
@@ -1338,6 +1415,7 @@ export function createDefaultAlertPreferences(): AlertPreferences {
       earthquakeMinMagnitude: 4.5,
       windGustAlertKnots: 35,
       uvBurnAlertIndex: 7,
+      aqiAlertThreshold: 101,
       aircraftMaxAltitudeFt: 18000,
       extremeTempHighC: 39,
       extremeTempLowC: -12,
@@ -3187,6 +3265,157 @@ class AlertDispatchEngine {
       }
     }
 
+    const aqRule = this.prefs.rules.air_quality;
+    if (
+      aqRule?.enabled &&
+      snapshot.airQuality &&
+      snapshot.airQuality.isLive === true &&
+      typeof snapshot.airQuality.usAqi === 'number' &&
+      Number.isFinite(snapshot.airQuality.usAqi)
+    ) {
+      const aqi = Math.round(snapshot.airQuality.usAqi);
+      const aqiThreshold = Number(thresholds.aqiAlertThreshold ?? 101);
+      if (aqi >= aqiThreshold) {
+        const pm25Part =
+          typeof snapshot.airQuality.pm25 === 'number'
+            ? ` • PM2.5 ${snapshot.airQuality.pm25.toFixed(1)} µg/m³`
+            : '';
+        const domPart = snapshot.airQuality.dominantPollutant
+          ? ` • Dominant: ${snapshot.airQuality.dominantPollutant}`
+          : '';
+        this.dispatchBackground({
+          id: `aq_${getLocalDateIso()}_${Math.floor(aqi / 25) * 25}`,
+          category: 'air_quality',
+          title: `Air Quality Alert: US AQI ${aqi}${snapshot.airQuality.categoryLabel ? ` (${snapshot.airQuality.categoryLabel})` : ''}`,
+          description: `Live air quality reached US AQI ${aqi} (threshold ${aqiThreshold})${pm25Part}${domPart}.`,
+          severity: aqi >= 201 ? 'critical' : aqi >= 151 ? 'high' : 'medium',
+          distanceMeters: 0,
+          targetCoords: { lat: refLat, lng: refLon },
+          actionText: 'Open SPHINX Air Quality HUD for pollutant breakdown & 5-day outlook',
+        });
+      }
+    }
+
+    const cbrnRule = this.prefs.rules.cbrn_hazard;
+    if (
+      cbrnRule?.enabled &&
+      snapshot.radiationReading &&
+      snapshot.radiationReading.isLive === true &&
+      typeof snapshot.radiationReading.maxUSvHr === 'number' &&
+      Number.isFinite(snapshot.radiationReading.maxUSvHr)
+    ) {
+      const uSvHr = snapshot.radiationReading.maxUSvHr;
+      if (uSvHr >= 0.5) {
+        const src = snapshot.radiationReading.source || 'Safecast';
+        const rLat = snapshot.radiationReading.lat ?? refLat;
+        const rLon = snapshot.radiationReading.lon ?? refLon;
+        this.dispatchBackground({
+          id: `cbrn_rad_${getLocalDateIso()}_${Math.floor(uSvHr * 2)}`,
+          category: 'cbrn_hazard',
+          title: `Elevated Gamma Radiation (${uSvHr.toFixed(3)} µSv/h)`,
+          description: `Live ${src} sensor detected ${uSvHr.toFixed(3)} µSv/h (normal background ~0.05–0.20 µSv/h). Verify against official EPA RadNet monitors.`,
+          severity: uSvHr >= 1.5 ? 'critical' : 'high',
+          distanceMeters: 0,
+          targetCoords: { lat: rLat, lng: rLon },
+          actionText: 'Open Atmospheric Radar → RADIATION tab & EPA RadNet links',
+        });
+      }
+    }
+
+    const cyberRule = this.prefs.rules.cyber_attack;
+    if (cyberRule?.enabled && Array.isArray(snapshot.cyberAdvisories)) {
+      const recentAdvs = snapshot.cyberAdvisories
+        .filter((a) => a && a.isLive !== false && a.isRecent72h)
+        .slice(0, 3);
+      for (const adv of recentAdvs) {
+        this.dispatchBackground({
+          id: `cisa_kev_${adv.cveID}`,
+          category: 'cyber_attack',
+          title: `CISA KEV Active Exploit: ${adv.cveID}`,
+          description: `${adv.vendorProject} ${adv.product} — ${adv.vulnerabilityName}.${adv.ransomwareKnown ? ' Known ransomware campaign use.' : ''}`,
+          severity: adv.ransomwareKnown ? 'critical' : 'high',
+          distanceMeters: 0,
+          targetCoords: { lat: refLat, lng: refLon },
+          actionText: adv.requiredAction || 'Apply vendor patches or mitigations immediately.',
+        });
+      }
+    }
+
+    const gridRule = this.prefs.rules.grid_outage;
+    if (gridRule?.enabled && Array.isArray(snapshot.gridOutages)) {
+      const maxKm = Math.max(50, Number(gridRule.radiusKm || 250));
+      const userInUS = refLat >= 18 && refLat <= 72 && refLon >= -180 && refLon <= -65;
+      for (const ev of snapshot.gridOutages) {
+        if (!ev) continue;
+        if (ev.source === 'ODIN') {
+          const outCount = Number(ev.customersOut || 0);
+          const dist = typeof ev.distanceKm === 'number' ? ev.distanceKm : null;
+          if (outCount < 1000 || (dist !== null && dist > maxKm)) continue;
+          this.dispatchBackground({
+            id: ev.id,
+            category: 'grid_outage',
+            title: ev.label,
+            description: `${ev.utility ? `${ev.utility} • ` : ''}${Math.round(outCount).toLocaleString()} meters affected in ${ev.region}${dist !== null ? ` (${dist.toFixed(1)} km away)` : ''}.`,
+            severity: outCount >= 10000 || (dist !== null && dist <= 40 && outCount >= 2500) ? 'critical' : 'high',
+            distanceMeters: dist !== null ? Math.round(dist * 1000) : 0,
+            targetCoords: { lat: ev.lat ?? refLat, lng: ev.lon ?? refLon },
+            actionText: 'Verify backup power, charge comms devices, and check utility restoration ETA.',
+          });
+        } else if (ev.source === 'IODA' && ev.level === 'critical') {
+          const matchesUS = userInUS && /\(US\)/i.test(ev.region);
+          if (!matchesUS && ev.level !== 'critical') continue;
+          if (userInUS && !matchesUS) continue;
+          this.dispatchBackground({
+            id: ev.id,
+            category: 'grid_outage',
+            title: ev.label,
+            description: `Georgia Tech IODA detected a critical internet connectivity anomaly in ${ev.region}.`,
+            severity: 'high',
+            distanceMeters: 0,
+            targetCoords: { lat: refLat, lng: refLon },
+            actionText: 'Confirm offline maps and backup mesh/radio links remain ready.',
+          });
+        }
+      }
+    }
+
+    if (
+      this.prefs.rules.air_quality?.enabled &&
+      snapshot.solarDimming?.isLive === true &&
+      snapshot.solarDimming.aod >= 0.55 &&
+      snapshot.solarDimming.cloudTotalPct < 35
+    ) {
+      this.dispatchBackground({
+        id: `solar_aod_dimming_${getLocalDateIso()}`,
+        category: 'air_quality',
+        title: `Clear-Sky Aerosol Dimming (AOD ${snapshot.solarDimming.aod.toFixed(2)})`,
+        description: `High atmospheric aerosol load attenuated sunlight by ~${snapshot.solarDimming.attenuationPct}% under low cloud cover (${snapshot.solarDimming.cloudTotalPct}%). Likely smoke, dust, or heavy haze.`,
+        severity: snapshot.solarDimming.aod >= 0.85 ? 'high' : 'medium',
+        distanceMeters: 0,
+        targetCoords: { lat: refLat, lng: refLon },
+        actionText: 'Open Weather HUD → SRM & AIR tabs for live optical depth and PM2.5',
+      });
+    }
+
+    if (
+      this.prefs.rules.flood_dam_risk?.enabled &&
+      snapshot.soilMobilization?.isLive === true &&
+      snapshot.soilMobilization.activeRunoff &&
+      typeof snapshot.soilMobilization.nearestSiteKm === 'number' &&
+      snapshot.soilMobilization.nearestSiteKm <= 25
+    ) {
+      this.dispatchBackground({
+        id: `soil_runoff_mob_${getLocalDateIso()}`,
+        category: 'flood_dam_risk',
+        title: `Soil Runoff Mobilization Risk Near ${snapshot.soilMobilization.nearestSiteName || 'Legacy Site'}`,
+        description: `Topsoil moisture (${snapshot.soilMobilization.topsoilMoistureM3.toFixed(2)} m³/m³) + ${snapshot.soilMobilization.precip24hMm.toFixed(1)} mm 24h rain elevates contaminant runoff/leaching within ${snapshot.soilMobilization.nearestSiteKm.toFixed(1)} km.`,
+        severity: 'high',
+        distanceMeters: Math.round(snapshot.soilMobilization.nearestSiteKm * 1000),
+        targetCoords: { lat: refLat, lng: refLon },
+        actionText: 'Open Atmospheric Radar → SOIL CONTAMINATION tab',
+      });
+    }
+
     // 6. Planes Within Range & Loitering Aircraft
     this.evaluatePointLayerProximity({
       category: 'aircraft_proximity',
@@ -3815,13 +4044,52 @@ class AlertDispatchEngine {
       }
 
       const locTag = locationLabel ? ` for ${locationLabel}` : '';
+      let aqBriefingText = '';
+      try {
+        const aqRes = await fetch(
+          `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=us_aqi,pm2_5,pm10,ozone,dust&timezone=auto`
+        );
+        if (aqRes.ok) {
+          const aqJson = await aqRes.json();
+          const curAq = aqJson?.current;
+          const usAqi = Number(curAq?.us_aqi);
+          if (Number.isFinite(usAqi)) {
+            const pm25 = Number(curAq?.pm2_5 ?? 0);
+            const pm10 = Number(curAq?.pm10 ?? 0);
+            const ozone = Number(curAq?.ozone ?? 0);
+            const dust = Number(curAq?.dust ?? 0);
+            const aqLabel =
+              usAqi <= 50 ? 'Good'
+                : usAqi <= 100 ? 'Moderate'
+                  : usAqi <= 150 ? 'Unhealthy for Sensitive Groups'
+                    : usAqi <= 200 ? 'Unhealthy'
+                      : usAqi <= 300 ? 'Very Unhealthy'
+                        : 'Hazardous';
+            aqBriefingText = ` Air quality: US AQI ${Math.round(usAqi)} (${aqLabel}, PM2.5 ${pm25.toFixed(1)} µg/m³).`;
+            const aqiThreshold = Number(this.prefs.thresholds.aqiAlertThreshold ?? 101);
+            if (!forceBriefing && this.prefs.rules.air_quality?.enabled && usAqi >= aqiThreshold) {
+              this.dispatchBackground({
+                id: `aq_${getLocalDateIso(nowDate)}_${Math.floor(usAqi / 25) * 25}`,
+                category: 'air_quality',
+                title: `Air Quality Alert: US AQI ${Math.round(usAqi)} (${aqLabel})${locTag}`,
+                description: `Live US AQI ${Math.round(usAqi)} (threshold ${aqiThreshold}) • PM2.5 ${pm25.toFixed(1)} µg/m³ • PM10 ${pm10.toFixed(1)} µg/m³ • O₃ ${ozone.toFixed(1)} µg/m³ • Dust ${dust.toFixed(1)} µg/m³.`,
+                severity: usAqi >= 201 ? 'critical' : usAqi >= 151 ? 'high' : 'medium',
+                distanceMeters: 0,
+                targetCoords: { lat, lng: lon },
+                actionText: 'Open SPHINX Air Quality HUD for pollutant breakdown & 5-day outlook',
+              });
+            }
+          }
+        }
+      } catch {}
+
       const hiLoText =
         Number.isFinite(dailyHighC) && Number.isFinite(dailyLowC)
           ? ` High ${formatAlertTemp(dailyHighC, unit)}, low ${formatAlertTemp(dailyLowC, unit)}.`
           : '';
       const rainText =
         dailyPrecipMax > 0 ? ` Rain chance ${Math.round(dailyPrecipMax)}% today.` : '';
-      const briefingDescription = `${cond.label}, ${formatAlertTemp(tempC, unit)} (feels like ${formatAlertTemp(feelsC, unit)}).${hiLoText} Winds ${windKt} knots${gustKt > windKt + 6 ? ` gusting ${gustKt}` : ''}, humidity ${humidity}%.${rainText}`;
+      const briefingDescription = `${cond.label}, ${formatAlertTemp(tempC, unit)} (feels like ${formatAlertTemp(feelsC, unit)}).${hiLoText} Winds ${windKt} knots${gustKt > windKt + 6 ? ` gusting ${gustKt}` : ''}, humidity ${humidity}%.${rainText}${aqBriefingText}`;
 
       const dateIso = getLocalDateIso(nowDate);
       const localHour = nowDate.getHours();

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-18T04:24:21.702Z",
+  "generatedAt": "2026-12-18T04:50:38.902Z",
   "profileUser": "sentaient",
   "observedSamples": 0,
-  "totalPublishedTracked": 3,
+  "totalPublishedTracked": 4,
   "totalConversions": 0,
   "globalViewsMultiplier": 1,
   "globalEngagementMultiplier": 1,
@@ -12,6 +12,15 @@
       "publishedCount": 1,
       "liveUrlCount": 3,
       "avgLibraryScore": 99,
+      "viewsMultiplier": 1,
+      "engagementMultiplier": 1,
+      "confidence": "baseline"
+    },
+    "lightspeed": {
+      "brandName": "LightSpeed",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 97,
       "viewsMultiplier": 1,
       "engagementMultiplier": 1,
       "confidence": "baseline"
@@ -29,24 +38,24 @@
   "platformSummary": [
     {
       "platform": "linkedin",
-      "attempts": 2,
-      "completed": 2,
+      "attempts": 3,
+      "completed": 3,
       "failed": 0,
       "views": 0,
       "engagements": 0
     },
     {
       "platform": "facebook",
-      "attempts": 3,
-      "completed": 2,
+      "attempts": 4,
+      "completed": 3,
       "failed": 0,
       "views": 0,
       "engagements": 0
     },
     {
       "platform": "instagram",
-      "attempts": 3,
-      "completed": 2,
+      "attempts": 4,
+      "completed": 3,
       "failed": 0,
       "views": 0,
       "engagements": 0
@@ -98,6 +107,34 @@
           "platform": "instagram",
           "url": "https://www.instagram.com/p/DhE1552jBym/",
           "postId": "18134136298852496",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "runId": "lib_lightspeed_1797569287433",
+      "brandName": "LightSpeed",
+      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "libraryScore": 97,
+      "status": "published",
+      "publishedAt": "2026-12-18T04:48:14.136Z",
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
+          "postId": "urn:li:share:7539552099676708864",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278623602252989",
+          "postId": "215095011697482_122278623602252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
+          "postId": "18083587991478539",
           "status": "completed"
         }
       ]

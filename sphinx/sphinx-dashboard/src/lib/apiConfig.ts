@@ -77,3 +77,12 @@ export function getMayaTtsUrl(): string {
 export function getMayaTtsStatusUrl(): string {
   return getSphinxApiUrl('/api/maya/tts/status') || `${getBillingApiBaseUrl()}/api/maya/tts/status`;
 }
+
+export function getSoilIntelUrl(): string {
+  return getSphinxApiUrl('/api/soil/intel') || `${getBillingApiBaseUrl()}/api/soil/intel`;
+}
+
+export function getAnalyticsIngestUrl(): string {
+  const billingBase = getBillingApiBaseUrl();
+  return billingBase ? `${billingBase}/api/analytics` : '/api/analytics';
+}

@@ -87,9 +87,19 @@ function pruneMonitorState(monitorState = {}, timezone = 'UTC', now = Date.now()
     ? monitorState.recentBackgroundAlerts.slice(0, 50)
     : [];
 
+  const prevBaselines =
+    monitorState?.gaugeBaselines && typeof monitorState.gaugeBaselines === 'object'
+      ? monitorState.gaugeBaselines
+      : {};
+  const nextBaselines = {};
+  for (const [k, v] of Object.entries(prevBaselines).slice(0, 40)) {
+    if (v && typeof v === 'object') nextBaselines[k] = v;
+  }
+
   return {
     cooldownMap: nextCooldown,
     sunMilestonesSent: nextSun,
+    gaugeBaselines: nextBaselines,
     lastEvaluatedAt: monitorState?.lastEvaluatedAt || null,
     lastSummary: monitorState?.lastSummary || null,
     recentBackgroundAlerts: recent,
@@ -427,6 +437,7 @@ async function evaluateProfileInBackground(
   const eqMinMag = Number(thresholds.earthquakeMinMagnitude ?? prefs.earthquakeMinMagnitude ?? 4.5);
   const windAlertKnots = Number(thresholds.windGustAlertKnots ?? prefs.windGustAlertKnots ?? 35);
   const uvBurnIndex = Number(thresholds.uvBurnAlertIndex ?? 8);
+  const aqiThreshold = Number(thresholds.aqiAlertThreshold ?? 101);
   const tempHighC = Number(thresholds.extremeTempHighC ?? 38);
   const tempLowC = Number(thresholds.extremeTempLowC ?? -10);
   const aircraftMaxAltFt = Number(thresholds.aircraftMaxAltitudeFt ?? 18000);
@@ -434,7 +445,21 @@ async function evaluateProfileInBackground(
 
   const isInUS = lat >= 18 && lat <= 72 && lon >= -180 && lon <= -65;
 
-  const [weatherData, nwsData, usgsData, eonetData, aircraftData, spaceWeatherData] = mockFeeds
+  const nowSec = Math.floor(nowMs / 1000);
+  const [
+    weatherData,
+    nwsData,
+    usgsData,
+    eonetData,
+    aircraftData,
+    spaceWeatherData,
+    airQualityData,
+    safecastData,
+    usgsHydroData,
+    cisaKevData,
+    odinOutagesData,
+    iodaOutagesData,
+  ] = mockFeeds
     ? [
         mockFeeds.weather ?? null,
         mockFeeds.nws ?? null,
@@ -442,6 +467,12 @@ async function evaluateProfileInBackground(
         mockFeeds.eonet ?? null,
         mockFeeds.aircraft ?? null,
         mockFeeds.spaceWeather ?? null,
+        mockFeeds.airQuality ?? null,
+        mockFeeds.safecast ?? null,
+        mockFeeds.usgsHydro ?? null,
+        mockFeeds.cisaKev ?? null,
+        mockFeeds.odinOutages ?? null,
+        mockFeeds.iodaOutages ?? null,
       ]
     : await Promise.all([
         fetchJsonWithTimeout(
@@ -478,9 +509,63 @@ async function evaluateProfileInBackground(
         rules.space_weather?.enabled !== false
           ? fetchJsonWithTimeout('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json')
           : Promise.resolve(null),
+        rules.air_quality?.enabled !== false || rules.weather_update?.enabled !== false
+          ? fetchJsonWithTimeout(
+              `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,dust&timezone=auto`
+            )
+          : Promise.resolve(null),
+        rules.cbrn_hazard?.enabled === true
+          ? fetchJsonWithTimeout(
+              `https://api.safecast.org/measurements.json?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&distance=250000&order=captured_at+desc&per_page=25`
+            )
+          : Promise.resolve(null),
+        isInUS && rules.flood_dam_risk?.enabled !== false
+          ? fetchJsonWithTimeout(
+              `https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=${(lon - 0.5).toFixed(3)},${Math.max(-89, lat - 0.5).toFixed(3)},${(lon + 0.5).toFixed(3)},${Math.min(89, lat + 0.5).toFixed(3)}&parameterCd=00065,00060&siteStatus=active`
+            )
+          : Promise.resolve(null),
+        rules.cyber_attack?.enabled === true
+          ? fetchJsonWithTimeout(
+              'https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json'
+            )
+          : Promise.resolve(null),
+        isInUS && rules.grid_outage?.enabled === true
+          ? fetchJsonWithTimeout(
+              'https://ornl.opendatasoft.com/api/explore/v2.1/catalog/datasets/odin-real-time-outages-county/records?limit=50'
+            )
+          : Promise.resolve(null),
+        rules.grid_outage?.enabled === true
+          ? fetchJsonWithTimeout(
+              `https://api.ioda.inetintel.cc.gatech.edu/v2/outages/alerts?entityType=country&from=${nowSec - 7200}&until=${nowSec}`
+            )
+          : Promise.resolve(null),
       ]);
 
-  const feedsChecked = [weatherData, nwsData, usgsData, eonetData, aircraftData, spaceWeatherData].filter(Boolean).length;
+  const feedsChecked = [
+    weatherData,
+    nwsData,
+    usgsData,
+    eonetData,
+    aircraftData,
+    spaceWeatherData,
+    airQualityData,
+    safecastData,
+    usgsHydroData,
+    cisaKevData,
+    odinOutagesData,
+    iodaOutagesData,
+  ].filter(Boolean).length;
+  const currentAq = airQualityData?.current || null;
+  const liveUsAqi = currentAq && Number.isFinite(Number(currentAq.us_aqi)) ? Number(currentAq.us_aqi) : null;
+  const rawPm25 = currentAq ? (currentAq.pm2_5 ?? currentAq.pm_2_5) : null;
+  const livePm25 = rawPm25 !== null && rawPm25 !== undefined && Number.isFinite(Number(rawPm25)) ? Number(rawPm25) : 0;
+  const livePm10 = currentAq && Number.isFinite(Number(currentAq.pm10)) ? Number(currentAq.pm10) : 0;
+  const liveOzone = currentAq && Number.isFinite(Number(currentAq.ozone)) ? Number(currentAq.ozone) : 0;
+  const liveDust = currentAq && Number.isFinite(Number(currentAq.dust)) ? Number(currentAq.dust) : 0;
+  const aqBriefingText =
+    liveUsAqi !== null
+      ? ` US AQI ${Math.round(liveUsAqi)} (PM2.5 ${livePm25.toFixed(1)} µg/m³).`
+      : '';
   const candidates = [];
 
   const currentWeather = weatherData?.current || weatherData || null;
@@ -787,7 +872,7 @@ async function evaluateProfileInBackground(
           dedupeKey: `wx:brief:${slotKey}`,
           type: 'weather_update',
           title: slotTitle,
-          description: `${cond.label}, ${formatTempServer(tempC, unit)} (feels like ${formatTempServer(feelsC, unit)}).${hiLo} Winds ${speedKt} kt.${dailyRainProb > 0 ? ` Rain chance ${Math.round(dailyRainProb)}%.` : ''}`,
+          description: `${cond.label}, ${formatTempServer(tempC, unit)} (feels like ${formatTempServer(feelsC, unit)}).${hiLo} Winds ${speedKt} kt.${dailyRainProb > 0 ? ` Rain chance ${Math.round(dailyRainProb)}%.` : ''}${aqBriefingText}`,
           severity: 'low',
           distanceMeters: 0,
           targetCoords: { lat, lng: lon },
@@ -862,6 +947,27 @@ async function evaluateProfileInBackground(
         actionText: 'Inspect NOAA SWPC Solar & Space Weather telemetry in SPHINX',
       });
     }
+  }
+
+  // Air Quality (US AQI / PM2.5 / PM10 / Ozone / Dust)
+  if (rules.air_quality?.enabled !== false && liveUsAqi !== null && liveUsAqi >= aqiThreshold) {
+    const aqLabel =
+      liveUsAqi <= 50 ? 'Good'
+        : liveUsAqi <= 100 ? 'Moderate'
+          : liveUsAqi <= 150 ? 'Unhealthy for Sensitive Groups'
+            : liveUsAqi <= 200 ? 'Unhealthy'
+              : liveUsAqi <= 300 ? 'Very Unhealthy'
+                : 'Hazardous';
+    candidates.push({
+      dedupeKey: `aq:${todayIso}:${Math.floor(liveUsAqi / 25) * 25}`,
+      type: 'air_quality',
+      title: `Air Quality Alert: US AQI ${Math.round(liveUsAqi)}`,
+      description: `${aqLabel} air quality (threshold ${aqiThreshold}) • PM2.5 ${livePm25.toFixed(1)} µg/m³ • PM10 ${livePm10.toFixed(1)} µg/m³ • O₃ ${liveOzone.toFixed(1)} µg/m³ • Dust ${liveDust.toFixed(1)} µg/m³.`,
+      severity: liveUsAqi >= 201 ? 'critical' : liveUsAqi >= 151 ? 'high' : 'medium',
+      distanceMeters: 0,
+      targetCoords: { lat, lng: lon },
+      actionText: 'Open SPHINX Air Quality HUD for pollutant breakdown & 5-day outlook',
+    });
   }
 
   const eqRule = rules.earthquake_seismic;
@@ -940,6 +1046,189 @@ async function evaluateProfileInBackground(
         distanceMeters: Math.round(distKm * 1000),
         targetCoords: { lat: aLat, lng: aLon },
         actionText: 'Open SPHINX Airspace layer to inspect heading and squawk',
+      });
+    }
+  }
+
+  // Safecast Background Gamma Radiation (cbrn_hazard)
+  if (rules.cbrn_hazard?.enabled === true && Array.isArray(safecastData)) {
+    let maxUSvHr = null;
+    let peakLat = lat;
+    let peakLon = lon;
+    for (const row of safecastData) {
+      if (!row || typeof row !== 'object') continue;
+      const val = Number(row.value);
+      const unit = String(row.unit || '').trim().toLowerCase();
+      if (!Number.isFinite(val) || val < 0) continue;
+      let uSvHr = null;
+      if (unit === 'cpm') uSvHr = val / 334;
+      else if (unit === 'usv' || unit === 'usv/h' || unit === 'usv/hr' || unit === 'µsv/h' || unit === 'µsv/hr') uSvHr = val;
+      else if (unit === 'nsv/h' || unit === 'nsv/hr') uSvHr = val / 1000;
+      else if (unit === 'msv/h' || unit === 'msv/hr') uSvHr = val * 1000;
+      if (uSvHr === null || uSvHr > 1000) continue;
+      if (maxUSvHr === null || uSvHr > maxUSvHr) {
+        maxUSvHr = uSvHr;
+        if (Number.isFinite(Number(row.latitude))) peakLat = Number(row.latitude);
+        if (Number.isFinite(Number(row.longitude))) peakLon = Number(row.longitude);
+      }
+    }
+    if (maxUSvHr !== null && maxUSvHr >= 0.5) {
+      const distKm = haversineKm(lat, lon, peakLat, peakLon);
+      candidates.push({
+        dedupeKey: `cbrn:rad:${todayIso}:${Math.floor(maxUSvHr * 2)}`,
+        type: 'cbrn_hazard',
+        title: `Elevated Gamma Radiation (${maxUSvHr.toFixed(3)} µSv/h)`,
+        description: `Safecast sensor ${distKm.toFixed(1)} km away detected ${maxUSvHr.toFixed(3)} µSv/h (normal background ~0.05–0.20 µSv/h). Verify with official EPA RadNet monitors.`,
+        severity: maxUSvHr >= 1.5 ? 'critical' : 'high',
+        distanceMeters: Math.round(distKm * 1000),
+        targetCoords: { lat: peakLat, lng: peakLon },
+        actionText: 'Open Atmospheric Radar → RADIATION tab & EPA RadNet links',
+      });
+    }
+  }
+
+  // USGS Water Services River/Stream Flood Gauge Spikes (flood_dam_risk)
+  if (rules.flood_dam_risk?.enabled !== false && Array.isArray(usgsHydroData?.value?.timeSeries)) {
+    const bySite = new Map();
+    for (const ts of usgsHydroData.value.timeSeries) {
+      const siteInfo = ts?.sourceInfo;
+      const siteCode = String(siteInfo?.siteCode?.[0]?.value || '').trim();
+      const siteName = String(siteInfo?.siteName || siteCode).trim();
+      const geo = siteInfo?.geoLocation?.geogLocation;
+      const gLat = Number(geo?.latitude);
+      const gLon = Number(geo?.longitude);
+      if (!siteCode || !Number.isFinite(gLat) || !Number.isFinite(gLon)) continue;
+      const paramCode = String(ts?.variable?.variableCode?.[0]?.value || '').trim();
+      const vals = Array.isArray(ts?.values?.[0]?.value) ? ts.values[0].value : [];
+      const latest = vals.length > 0 ? vals[vals.length - 1] : null;
+      const numVal = Number(latest?.value);
+      if (!Number.isFinite(numVal) || numVal <= -999000) continue;
+      let entry = bySite.get(siteCode);
+      if (!entry) {
+        entry = { siteCode, siteName, lat: gLat, lon: gLon, gageHeightFt: null, dischargeCfs: null };
+        bySite.set(siteCode, entry);
+      }
+      if (paramCode === '00065') entry.gageHeightFt = Number(numVal.toFixed(2));
+      else if (paramCode === '00060') entry.dischargeCfs = Number(numVal.toFixed(1));
+    }
+
+    const baselines = monitorState.gaugeBaselines && typeof monitorState.gaugeBaselines === 'object'
+      ? { ...monitorState.gaugeBaselines }
+      : {};
+    for (const g of bySite.values()) {
+      const prev = baselines[g.siteCode];
+      const absSurge =
+        (g.gageHeightFt !== null && g.gageHeightFt >= 20) ||
+        (g.dischargeCfs !== null && g.dischargeCfs >= 15000);
+      const rapidRise =
+        (g.gageHeightFt !== null && prev && typeof prev.gageHeightFt === 'number' && g.gageHeightFt >= 6 && g.gageHeightFt - prev.gageHeightFt >= 3.0) ||
+        (g.dischargeCfs !== null && prev && typeof prev.dischargeCfs === 'number' && prev.dischargeCfs > 0 && g.dischargeCfs >= 500 && g.dischargeCfs >= prev.dischargeCfs * 2.5);
+
+      if (absSurge || rapidRise) {
+        const distKm = haversineKm(lat, lon, g.lat, g.lon);
+        const isCritical =
+          (g.gageHeightFt !== null && g.gageHeightFt >= 30) ||
+          (g.dischargeCfs !== null && g.dischargeCfs >= 50000);
+        const parts = [];
+        if (g.gageHeightFt !== null) parts.push(`${g.gageHeightFt} ft`);
+        if (g.dischargeCfs !== null) parts.push(`${Math.round(g.dischargeCfs).toLocaleString()} cfs`);
+        candidates.push({
+          dedupeKey: `usgs_hydro:${g.siteCode}:${todayIso}`,
+          type: 'flood_dam_risk',
+          title: rapidRise ? `Rapid Stream Rise: ${g.siteName}` : `Flood Surge Gauge: ${g.siteName}`,
+          description: `USGS gauge ${g.siteCode} (${distKm.toFixed(1)} km away) reports ${parts.join(' • ')}${rapidRise ? ' (rapid rise from prior baseline)' : ''}.`,
+          severity: isCritical ? 'critical' : 'high',
+          distanceMeters: Math.round(distKm * 1000),
+          targetCoords: { lat: g.lat, lng: g.lon },
+          actionText: 'Avoid low-water crossings and inspect USGS gauges in Atmospheric Radar',
+        });
+      }
+
+      baselines[g.siteCode] = {
+        gageHeightFt: g.gageHeightFt,
+        dischargeCfs: g.dischargeCfs,
+        updatedAtMs: nowMs,
+      };
+    }
+    const entries = Object.entries(baselines).slice(-40);
+    monitorState.gaugeBaselines = Object.fromEntries(entries);
+  }
+
+  // CISA Known Exploited Vulnerabilities (cyber_attack)
+  if (rules.cyber_attack?.enabled === true && Array.isArray(cisaKevData?.vulnerabilities)) {
+    const recentKevs = [];
+    for (const v of cisaKevData.vulnerabilities) {
+      if (!v || !v.cveID || !v.dateAdded) continue;
+      const addedMs = Date.parse(`${String(v.dateAdded).slice(0, 10)}T00:00:00Z`);
+      if (!Number.isFinite(addedMs)) continue;
+      const ageMs = nowMs - addedMs;
+      if (ageMs <= 72 * 3600 * 1000 && ageMs >= -24 * 3600 * 1000) {
+        recentKevs.push(v);
+      }
+    }
+    recentKevs.sort((a, b) => String(b.dateAdded).localeCompare(String(a.dateAdded)));
+    for (const v of recentKevs.slice(0, 3)) {
+      const ransomware = String(v.knownRansomwareCampaignUse || '').toLowerCase() === 'known';
+      candidates.push({
+        dedupeKey: `kev:${v.cveID}`,
+        type: 'cyber_attack',
+        title: `CISA KEV Active Exploit: ${v.cveID}`,
+        description: `${v.vendorProject || 'Vendor'} ${v.product || ''} — ${v.vulnerabilityName || v.cveID}.${ransomware ? ' Known ransomware campaign use.' : ''}`,
+        severity: ransomware ? 'critical' : 'high',
+        distanceMeters: 0,
+        targetCoords: { lat, lng: lon },
+        actionText: String(v.requiredAction || 'Apply vendor patches immediately.').slice(0, 160),
+      });
+    }
+  }
+
+  // ORNL ODIN Power Outages & Georgia Tech IODA Internet Outages (grid_outage)
+  if (rules.grid_outage?.enabled === true) {
+    const maxKm = Math.max(50, Number(rules.grid_outage?.radiusKm || 250));
+    const odinRows = Array.isArray(odinOutagesData?.results)
+      ? odinOutagesData.results
+      : Array.isArray(odinOutagesData?.records)
+        ? odinOutagesData.records.map((r) => r?.fields || r)
+        : [];
+    for (const row of odinRows) {
+      if (!row || typeof row !== 'object') continue;
+      const outCount = Number(row.metersaffected ?? row.metersAffected ?? row.customers_out ?? row.total_customers_out ?? 0);
+      if (!Number.isFinite(outCount) || outCount < 1000) continue;
+      const gLat = Number(row.geo_point_2d?.lat ?? row.latitude);
+      const gLon = Number(row.geo_point_2d?.lon ?? row.geo_point_2d?.lng ?? row.longitude);
+      const hasCoords = Number.isFinite(gLat) && Number.isFinite(gLon);
+      const distKm = hasCoords ? haversineKm(lat, lon, gLat, gLon) : null;
+      if (distKm !== null && distKm > maxKm) continue;
+      const region = [row.county ?? row.county_name ?? row.community_name, row.state ?? row.state_name].filter(Boolean).join(', ') || 'U.S. County';
+      candidates.push({
+        dedupeKey: `odin:${String(row.fips ?? row.county_fips ?? region).replace(/\s+/g, '_')}:${todayIso}`,
+        type: 'grid_outage',
+        title: `Power Outage: ${region} (${Math.round(outCount).toLocaleString()} out)`,
+        description: `${row.utility || row.utility_name ? `${row.utility || row.utility_name} • ` : ''}${Math.round(outCount).toLocaleString()} meters affected${distKm !== null ? ` (${distKm.toFixed(1)} km away)` : ''}.`,
+        severity: outCount >= 10000 || (distKm !== null && distKm <= 40 && outCount >= 2500) ? 'critical' : 'high',
+        distanceMeters: distKm !== null ? Math.round(distKm * 1000) : 0,
+        targetCoords: { lat: hasCoords ? gLat : lat, lng: hasCoords ? gLon : lon },
+        actionText: 'Confirm backup power, charge comms gear, and monitor utility ETA.',
+      });
+    }
+
+    const iodaRows = Array.isArray(iodaOutagesData?.data) ? iodaOutagesData.data : Array.isArray(iodaOutagesData) ? iodaOutagesData : [];
+    for (const row of iodaRows) {
+      if (!row || typeof row !== 'object') continue;
+      if (String(row.level || '').toLowerCase() !== 'critical') continue;
+      const code = String(row.entity?.code || row.entityCode || '').trim().toUpperCase();
+      if (isInUS && code && code !== 'US') continue;
+      const name = String(row.entity?.name || code || 'Region').trim();
+      const ds = String(row.datasource || 'IODA').toUpperCase();
+      candidates.push({
+        dedupeKey: `ioda:${code || name}:${ds}:${todayIso}`,
+        type: 'grid_outage',
+        title: `Internet Outage (${code || name}): ${ds} CRITICAL`,
+        description: `Georgia Tech IODA detected a critical internet connectivity anomaly in ${name} (${code || 'N/A'}).`,
+        severity: 'high',
+        distanceMeters: 0,
+        targetCoords: { lat, lng: lon },
+        actionText: 'Verify offline maps and backup mesh/radio communications.',
       });
     }
   }

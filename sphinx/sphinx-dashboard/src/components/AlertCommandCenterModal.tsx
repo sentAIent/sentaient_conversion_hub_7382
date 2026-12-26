@@ -88,6 +88,7 @@ const RADIUS_PRESETS = [5, 10, 25, 50, 100, 250];
 const QUAKE_MAG_PRESETS = [3.5, 4.5, 5.5, 6.0];
 const WIND_KNOT_PRESETS = [25, 35, 50];
 const UV_BURN_PRESETS = [5, 7, 9, 11];
+const AQI_PRESETS = [51, 101, 151, 201];
 const AIRCRAFT_ALT_PRESETS = [
   { label: '5k ft', value: 5000 },
   { label: '12k ft', value: 12000 },
@@ -2978,6 +2979,29 @@ FIREBASE_PRIVATE_KEY=`;
                           </button>
                         ))}
                       </div>
+                    </div>
+                  </div>
+                  <div className="pt-1">
+                    <div className="text-[10px] font-bold text-emerald-300 uppercase mb-1">Air Quality (US AQI) ≥</div>
+                    <div className="flex gap-1">
+                      {AQI_PRESETS.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() =>
+                            alertDispatchEngine.updatePreferences({
+                              thresholds: { ...prefs.thresholds, aqiAlertThreshold: q },
+                            })
+                          }
+                          className={`flex-1 py-1 rounded border text-[10px] font-bold cursor-pointer ${
+                            (prefs.thresholds.aqiAlertThreshold ?? 101) === q
+                              ? 'bg-emerald-950 border-emerald-400 text-emerald-200'
+                              : 'bg-slate-900 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {q}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>

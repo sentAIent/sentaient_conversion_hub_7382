@@ -2222,7 +2222,14 @@ export default function AskMayaConcierge({
     }
 
     analytics.trackIntent('maya_query', {
+      appId: appId || effectiveConfig.appId || 'sentaient',
       query: userDisplayText,
+      personaId,
+      workflowMode,
+      vision: Boolean(cameraFrame),
+    });
+    onEmitBridgeEvent?.('maya:query', {
+      query: String(userDisplayText || '').slice(0, 120),
       personaId,
       workflowMode,
       vision: Boolean(cameraFrame),
@@ -2348,6 +2355,14 @@ export default function AskMayaConcierge({
     } else {
       setEngineBadge('OFFLINE ROUTER');
     }
+    onEmitBridgeEvent?.('maya:turn-completed', {
+      latencyMs: result?.latencyMs || 0,
+      mode: result?.mode || 'offline',
+      modelUsed: result?.modelUsed || 'offline-router',
+      emotion: result?.emotion || 'happy',
+      actionsCount: Array.isArray(result?.actions) ? result.actions.length : 0,
+      success: true,
+    });
 
     if (result?.emotion) setEmotion(result.emotion);
     else setEmotion('happy');

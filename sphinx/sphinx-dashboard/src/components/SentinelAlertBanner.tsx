@@ -33,6 +33,8 @@ function getCategoryMeta(type: SentinelAlert['type']): { icon: string; label: st
       return { icon: '⚡', label: 'Lightning' };
     case 'weather_update':
       return { icon: '🌤️', label: 'Weather Update' };
+    case 'air_quality':
+      return { icon: '🌬️', label: 'Air Quality' };
     case 'severe_weather':
       return { icon: '🌩️', label: 'Severe Weather' };
     case 'flood_dam_risk':
@@ -305,7 +307,8 @@ export const SentinelAlertBanner: React.FC<SentinelAlertBannerProps> = ({
               currentAlert.type === 'optimal_sun_window' ||
               currentAlert.type === 'circadian_sunrise_sunset' ||
               currentAlert.type === 'uv_burn_risk';
-            const isWx = currentAlert.type === 'severe_weather';
+            const isAq = currentAlert.type === 'air_quality';
+            const isWx = currentAlert.type === 'severe_weather' || currentAlert.type === 'weather_update' || isAq;
             const canInspect = Boolean((currentAlert.targetCoords || isSolar || isWx) && (onInspectAlert || onJumpTo));
             if (!canInspect) return null;
             return (
@@ -324,10 +327,10 @@ export const SentinelAlertBanner: React.FC<SentinelAlertBannerProps> = ({
                     ? 'bg-amber-950/75 hover:bg-amber-900 text-amber-200 border-amber-500/50'
                     : 'bg-white/5 hover:bg-white/15 text-white border-white/15'
                 }`}
-                title={isSolar ? 'Open Solar & Vitamin D Photobiology HUD' : isWx ? 'Open Weather HUD & Location' : 'Center map on alert location'}
+                title={isSolar ? 'Open Solar & Vitamin D Photobiology HUD' : isAq ? 'Open Live Air Quality HUD' : isWx ? 'Open Weather HUD & Location' : 'Center map on alert location'}
               >
                 {isSolar ? <Sun size={12} /> : <Eye size={12} />}
-                <span>{isSolar ? 'Solar HUD' : isWx ? 'Weather' : 'View Map'}</span>
+                <span>{isSolar ? 'Solar HUD' : isAq ? 'Air Quality' : isWx ? 'Weather' : 'View Map'}</span>
               </button>
             );
           })()}

@@ -52,6 +52,13 @@ function createLocalFunctionsMiddleware() {
     '/api/assessment-lead': path.resolve(__dirname, 'netlify/functions/assessment-lead.js'),
     '/api/analytics': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
     '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
+    '/api/soil/intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
+    '/api/alerts/profile': path.resolve(__dirname, 'netlify/functions/alert-profile.js'),
+    '/api/alerts/monitor/status': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
+    '/api/alerts/monitor/run': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
+    '/api/alerts/dispatch': path.resolve(__dirname, 'netlify/functions/alert-dispatch.js'),
+    '/api/alerts/channels': path.resolve(__dirname, 'netlify/functions/alert-dispatch.js'),
+    '/api/maya/tts': path.resolve(__dirname, 'netlify/functions/maya-tts.js'),
     '/api/stripe-checkout': path.resolve(__dirname, 'netlify/functions/stripe-checkout.js'),
     '/api/delete-account': path.resolve(__dirname, 'netlify/functions/delete-account.js'),
   };
@@ -131,6 +138,49 @@ function createStaticSubappsMiddleware(isPreview) {
       if (fs.existsSync(embedFile)) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return fs.createReadStream(embedFile).pipe(res);
+      }
+    }
+    if (
+      urlPath === '/embed/sphinx' ||
+      urlPath === '/embed/sphinx/' ||
+      urlPath === '/sphinx/embed' ||
+      urlPath === '/sphinx/embed/'
+    ) {
+      const sphinxEmbedFile = path.resolve(__dirname, 'dist/sphinx/embed/index.html');
+      if (fs.existsSync(sphinxEmbedFile)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return fs.createReadStream(sphinxEmbedFile).pipe(res);
+      }
+    }
+    if (urlPath === '/sphinx-embed.js' || urlPath === '/sphinx/sphinx-embed.js') {
+      const jsCandidates = [
+        path.resolve(__dirname, 'dist/sphinx-embed.js'),
+        path.resolve(__dirname, 'public/sphinx-embed.js'),
+      ];
+      for (const candidate of jsCandidates) {
+        if (fs.existsSync(candidate)) {
+          res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return fs.createReadStream(candidate).pipe(res);
+        }
+      }
+    }
+    if (urlPath.startsWith('/sphinx/_next/')) {
+      const rel = urlPath.replace(/^\/sphinx\//, '');
+      const assetPath = path.resolve(__dirname, 'dist/sphinx', rel);
+      const allowedRoot = path.resolve(__dirname, 'dist/sphinx');
+      if (assetPath.startsWith(allowedRoot) && fs.existsSync(assetPath) && fs.statSync(assetPath).isFile()) {
+        const ext = path.extname(assetPath).toLowerCase();
+        const mime =
+          ext === '.js' ? 'application/javascript; charset=utf-8'
+            : ext === '.css' ? 'text/css; charset=utf-8'
+              : ext === '.json' ? 'application/json; charset=utf-8'
+                : ext === '.png' ? 'image/png'
+                  : ext === '.svg' ? 'image/svg+xml'
+                    : ext === '.woff2' ? 'font/woff2'
+                      : 'application/octet-stream';
+        res.setHeader('Content-Type', mime);
+        return fs.createReadStream(assetPath).pipe(res);
       }
     }
     const subapps = ['maya', 'sphinx', 'legaleagle', 'contango', 'lightspeed', 'liquid', 'icebreaker', 'icebusiness', 'iceadmin', 'interstellar-game'];

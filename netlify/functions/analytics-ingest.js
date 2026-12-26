@@ -113,33 +113,129 @@ function aggregateRemoteData(sessionRows, eventRows) {
   const feedback = [];
   const mayaByApp = {};
 
+  const CHATBOT_EVENT_NAMES = new Set([
+    'maya_turn_completed',
+    'maya_query',
+    'maya_handoff',
+    'chatbot_open',
+    'chatbot_close',
+    'chatbot_action_executed',
+    'chatbot_voice_event',
+    'chatbot_prompt_selected',
+    'maya_concierge_ready',
+  ]);
+
+  const ensureMayaApp = (mApp) => {
+    if (!mayaByApp[mApp]) {
+      mayaByApp[mApp] = {
+        turns: 0,
+        totalLatencyMs: 0,
+        avgLatencyMs: 0,
+        topics: [],
+        opens: 0,
+        queries: 0,
+        completedTurns: 0,
+        voiceTurns: 0,
+        actionsExecuted: 0,
+        errors: 0,
+        dwellSeconds: 0,
+        byBot: {},
+      };
+    }
+    return mayaByApp[mApp];
+  };
+
+  const ensureBotBucket = (appBucket, botId) => {
+    if (!appBucket.byBot[botId]) {
+      appBucket.byBot[botId] = {
+        opens: 0,
+        queries: 0,
+        turns: 0,
+        completedTurns: 0,
+        totalLatencyMs: 0,
+        avgLatencyMs: 0,
+        actionsExecuted: 0,
+        voiceTurns: 0,
+        errors: 0,
+        dwellSeconds: 0,
+      };
+    }
+    return appBucket.byBot[botId];
+  };
+
   for (const ev of eventRows) {
     const p = ev.payload || {};
+    const meta = p.metadata && typeof p.metadata === 'object' ? p.metadata : {};
     if (ev.event_type === 'error_incident') {
       errors.push(p);
+      const errBotId = String(p.botId || meta.botId || '').trim();
+      if (errBotId) {
+        const mApp = String(p.appId || meta.appId || p.appName || p.app || ev.app_name || 'sentaient').toLowerCase();
+        const appBucket = ensureMayaApp(mApp);
+        appBucket.errors += 1;
+        ensureBotBucket(appBucket, errBotId).errors += 1;
+      }
     } else if (ev.event_type === 'user_feedback') {
       feedback.push(p);
-    } else if (ev.event_type === 'feature_usage' || ev.event_type === 'intent_event') {
-      const fApp = ev.app_name || p.appId || 'Global';
+    } else if (
+      ev.event_type === 'feature_usage' ||
+      ev.event_type === 'intent_event' ||
+      ev.event_type === 'maya_handoff'
+    ) {
+      const fApp = ev.app_name || p.appId || meta.appId || 'Global';
       const fName = p.eventName || p.featureName || ev.event_type;
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
 
-      if (fName === 'maya_turn_completed' || fName === 'maya_query' || fName === 'maya_handoff') {
-        const mApp = String(p.appId || p.appName || fApp || 'sentaient').toLowerCase();
-        if (!mayaByApp[mApp]) {
-          mayaByApp[mApp] = { turns: 0, totalLatencyMs: 0, avgLatencyMs: 0, topics: [] };
+      if (CHATBOT_EVENT_NAMES.has(fName)) {
+        const mApp = String(p.appId || meta.appId || p.appName || fApp || 'sentaient').toLowerCase();
+        const botId = String(p.botId || meta.botId || 'default').trim() || 'default';
+        const appBucket = ensureMayaApp(mApp);
+        const botBucket = ensureBotBucket(appBucket, botId);
+
+        if (fName === 'maya_turn_completed' || fName === 'maya_query' || fName === 'maya_handoff') {
+          appBucket.turns += 1;
+          botBucket.turns += 1;
         }
-        mayaByApp[mApp].turns += 1;
-        const lat = Number(p.latencyMs) || 0;
+        if (fName === 'maya_query') {
+          appBucket.queries += 1;
+          botBucket.queries += 1;
+        } else if (fName === 'maya_turn_completed') {
+          appBucket.completedTurns += 1;
+          botBucket.completedTurns += 1;
+          if (p.voiceSpoken || meta.voiceSpoken) {
+            appBucket.voiceTurns += 1;
+            botBucket.voiceTurns += 1;
+          }
+        } else if (fName === 'chatbot_open') {
+          appBucket.opens += 1;
+          botBucket.opens += 1;
+        } else if (fName === 'chatbot_close') {
+          const dwell = Math.max(0, Number(p.dwellSeconds ?? meta.dwellSeconds) || 0);
+          appBucket.dwellSeconds += dwell;
+          botBucket.dwellSeconds += dwell;
+        } else if (fName === 'chatbot_action_executed') {
+          appBucket.actionsExecuted += 1;
+          botBucket.actionsExecuted += 1;
+        } else if (fName === 'chatbot_voice_event') {
+          const vEvent = p.voiceEvent || meta.voiceEvent;
+          if (vEvent === 'tts_start') {
+            appBucket.voiceTurns += 1;
+            botBucket.voiceTurns += 1;
+          }
+        }
+
+        const lat = Number(p.latencyMs ?? meta.latencyMs) || 0;
         if (lat > 0) {
-          mayaByApp[mApp].totalLatencyMs += lat;
-          mayaByApp[mApp].avgLatencyMs = Math.round(mayaByApp[mApp].totalLatencyMs / mayaByApp[mApp].turns);
+          appBucket.totalLatencyMs += lat;
+          appBucket.avgLatencyMs = Math.round(appBucket.totalLatencyMs / Math.max(1, appBucket.completedTurns || appBucket.turns));
+          botBucket.totalLatencyMs += lat;
+          botBucket.avgLatencyMs = Math.round(botBucket.totalLatencyMs / Math.max(1, botBucket.completedTurns || botBucket.turns));
         }
-        const topicHint = p.query || p.mayaTopic || '';
-        if (topicHint && mayaByApp[mApp].topics.length < 10) {
-          mayaByApp[mApp].topics.push(String(topicHint).slice(0, 90));
+        const topicHint = p.query || meta.query || p.mayaTopic || meta.mayaTopic || '';
+        if (topicHint && appBucket.topics.length < 10) {
+          appBucket.topics.push(String(topicHint).slice(0, 90));
         }
       }
     }
