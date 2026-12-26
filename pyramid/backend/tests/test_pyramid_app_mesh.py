@@ -28,46 +28,45 @@ class TestSentAientAppMesh(unittest.TestCase):
     def setUp(self):
         self.mesh = SentAientAppMesh()
 
-    def test_discover_nine_native_apps(self):
+    def test_discover_fourteen_native_apps(self):
         status = self.mesh.get_mesh_status()
-        self.assertEqual(status["total_connected_apps"], 9)
+        self.assertEqual(status["total_connected_apps"], 14)
         apps = status["apps"]
 
-        # 1. Legal
-        self.assertIn("legaleagle", apps)
-        self.assertEqual(apps["legaleagle"]["app_name"], "SentAient LegalEagle")
-        self.assertIn("contract_redline", apps["legaleagle"]["capabilities"])
+        expected_ids = [
+            "legaleagle", "autopilot", "finance_app", "lim_quant", "maya_concierge",
+            "agent_studio", "lightspeed", "sphinx_security", "fantasy_quant",
+            "mindwave", "elevate", "icebreaker", "interstellar", "pyramid",
+        ]
+        for aid in expected_ids:
+            self.assertIn(aid, apps, f"Missing canonical app: {aid}")
 
-        # 2. Marketing
-        self.assertIn("autopilot", apps)
-        self.assertEqual(apps["autopilot"]["app_name"], "SentAient Autopilot Marketing")
+        # Verify alias resolution backward compatibility
+        self.assertEqual(self.mesh.resolve_app_id("comprehensive_analytics"), "pyramid")
+        self.assertEqual(self.mesh.resolve_app_id("liquid"), "finance_app")
+        self.assertEqual(self.mesh.resolve_app_id("contango"), "lim_quant")
+        self.assertEqual(self.mesh.resolve_app_id("fantasy"), "fantasy_quant")
+        self.assertEqual(self.mesh.apps["legaleagle"].app_name, "SentAient LegalEagle")
+        self.assertIn("contract_redline", self.mesh.apps["legaleagle"].capabilities)
 
-        # 3. Finance
-        self.assertIn("finance_app", apps)
-        self.assertEqual(apps["finance_app"]["app_name"], "SentAient Finance App")
+    def test_dispatch_to_newly_added_apps_and_chaining(self):
+        for v_id, expected_app in [
+            ("lightspeed", "lightspeed"),
+            ("fantasy_quant", "fantasy_quant"),
+            ("elevate", "elevate"),
+            ("icebreaker", "icebreaker"),
+            ("interstellar", "interstellar"),
+            ("pyramid", "pyramid"),
+        ]:
+            res = self.mesh.dispatch_job(v_id, f"job_{expected_app}", f"Run {expected_app} task", 12000, {})
+            self.assertTrue(res.success)
+            self.assertEqual(res.app_id, expected_app)
 
-        # 4. Quant
-        self.assertIn("lim_quant", apps)
-        self.assertEqual(apps["lim_quant"]["app_name"], "SentAient Lim Institutional Quant Engine")
-
-        # 5. Sales & Concierge
-        self.assertIn("maya_concierge", apps)
-        self.assertEqual(apps["maya_concierge"]["app_name"], "SentAient Maya 3D AI Sales Concierge")
-
-        # 6. Coding
-        self.assertIn("agent_studio", apps)
-        self.assertEqual(apps["agent_studio"]["app_name"], "SentAient Agent Studio Coder")
-
-        # 7. Analytics
-        self.assertIn("comprehensive_analytics", apps)
-
-        # 8. Health & Wellness
-        self.assertIn("mindwave", apps)
-        self.assertEqual(apps["mindwave"]["app_name"], "SentAient MindWave Neuroacoustics")
-
-        # 9. Cybersecurity
-        self.assertIn("sphinx_security", apps)
-        self.assertEqual(apps["sphinx_security"]["app_name"], "SentAient Sphinx Base Defense & Security")
+        chain = self.mesh.chain_apps("Run LegalEagle contract check, Liquid tax reconciliation, and Autopilot SEO launch")
+        self.assertTrue(chain["success"])
+        self.assertIn("legaleagle", chain["orchestrated_apps"])
+        self.assertIn("finance_app", chain["orchestrated_apps"])
+        self.assertIn("autopilot", chain["orchestrated_apps"])
 
     def test_dispatch_to_legaleagle(self):
         res = self.mesh.dispatch_job(
@@ -190,7 +189,7 @@ class TestCoordinatorAppMeshIntegration(unittest.TestCase):
         telemetry = self.coordinator.export_telemetry_json()
         self.assertIn("app_mesh", telemetry)
         mesh = telemetry["app_mesh"]
-        self.assertEqual(mesh["total_connected_apps"], 9)
+        self.assertEqual(mesh["total_connected_apps"], 14)
         self.assertIn("legaleagle", mesh["apps"])
         self.assertIn("lim_quant", mesh["apps"])
         self.assertIn("maya_concierge", mesh["apps"])
@@ -211,7 +210,7 @@ class TestApiRouterAppMeshEndpoints(unittest.TestCase):
         status, resp = self.router.handle_request("GET", "/api/mesh/status", {})
         self.assertEqual(status, 200)
         self.assertTrue(resp["success"])
-        self.assertEqual(resp["mesh"]["total_connected_apps"], 9)
+        self.assertEqual(resp["mesh"]["total_connected_apps"], 14)
 
     def test_mesh_dispatch_endpoint(self):
         body = {

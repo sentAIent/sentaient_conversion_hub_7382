@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, CalendarDays, Sparkles, X } from 'lucide-react';
 import { dismissAutopilotCheckin } from '../../services/autopilotPlannerApi';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
+import { getAuthHeaders } from '../../utils/authToken';
 
 const DISMISSED_CHECKIN_KEY = 'sentaient_dismissed_checkin_id_v1';
 
 export default function AutopilotCheckinBanner({ className = '' }) {
+  const { isAdmin } = useAutopilotAccess();
   const [checkin, setCheckin] = useState(null);
   const [topRec, setTopRec] = useState(null);
   const [dismissed, setDismissed] = useState(false);
@@ -35,7 +38,8 @@ export default function AutopilotCheckinBanner({ className = '' }) {
       }
 
       try {
-        const apiRes = await fetch('/api/autopilot-planner');
+        const headers = await getAuthHeaders();
+        const apiRes = await fetch('/api/autopilot-planner', { headers });
         if (apiRes.ok && active) {
           const apiData = await apiRes.json();
           const pending = (apiData?.checkins || []).find((c) => c.status === 'pending' && c.id !== dismissedId);
@@ -69,7 +73,9 @@ export default function AutopilotCheckinBanner({ className = '' }) {
     } catch {
       // Ignore
     }
-    await dismissAutopilotCheckin(checkin.id, 'dismissed').catch(() => {});
+    if (isAdmin) {
+      await dismissAutopilotCheckin(checkin.id, 'dismissed').catch(() => {});
+    }
   };
 
   return (

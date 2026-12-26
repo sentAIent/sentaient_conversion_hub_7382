@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { REPO_ROOT } from '../src/env.mjs';
+import { REPO_ROOT, resolveSupabaseApiKey } from '../src/env.mjs';
 import { buildTrackingUrl, buildMayaHandoffUrl, buildWebAppHandoffUrl } from '../src/utm.mjs';
 import { loadBrandCatalog, buildWeightedCycle, selectBrandAndAngle } from '../src/rotation.mjs';
 import { enforceCopyConstraints, buildFallbackCampaign } from '../src/generator.mjs';
@@ -34,7 +34,7 @@ import { selectTrendForBrand } from '../src/trends.mjs';
 import { buildKineticAssSubtitles, escapeAssFilterPath } from '../src/captions-audio.mjs';
 import { classifyCommentIntent, buildCommentReply } from '../src/comment-responder.mjs';
 import { pickOptimizedChoice } from '../src/optimizer.mjs';
-import { requestApprovalWebhook } from '../src/approval-gate.mjs';
+import { requestApprovalWebhook, notifyLowestTierReached } from '../src/approval-gate.mjs';
 import { dispatchOmnichannelExtras } from '../src/omnichannel-dispatch.mjs';
 import {
   extractWordVisemes,
@@ -63,7 +63,17 @@ import {
   checkRateLimitSafety,
   selectTopLibraryCandidates,
   makeDedupeKey,
+  mergeLedgerEntries,
+  isSuitableForVisualSocial,
+  resolveCandidatePlatforms,
+  partitionLibraryCandidatesByTier,
 } from '../src/library-publisher.mjs';
+import {
+  shouldGenerateFreshPost,
+  pickNextFreshBrand,
+  generateFreshBrandCandidate,
+} from '../src/fresh-content-generator.mjs';
+import { BRAND_INTEGRITY_RULES } from '../src/brand-integrity.mjs';
 import { calibrateProjections } from '../src/performance-eval.mjs';
 import {
   loadRulesConfig,
@@ -72,10 +82,59 @@ import {
   formatRulesForPrompt,
 } from '../src/rules-engine.mjs';
 import {
+  loadAppMediaRegistry,
+  getBrandMediaPool,
+  selectBestBackgroundForSlide,
+  getBrandDemoVideoPath,
+} from '../src/app-media-selector.mjs';
+import {
   isValidSecret,
   detectDirectPublishers,
   extractLiveUrlsFromResults,
+  buildXOAuth1Header,
+  refreshXOAuth2Token,
+  refreshTikTokOAuth2Token,
+  publishDirectX,
+  publishDirectFacebook,
+  publishDirectInstagram,
+  publishDirectTelegram,
+  publishDirectTikTok,
 } from '../src/direct-publishers.mjs';
+import { loadBrandAccountsConfig, resolveBrandPlatformTargets } from '../src/account-routing.mjs';
+import {
+  completeSentenceTrim,
+  buildCompactCoverHeadline,
+  buildDeterministicCreativePackage,
+  directCreativePackage,
+} from '../src/creative-director.mjs';
+import {
+  EDITORIAL_ARCHETYPES,
+  POST_FORMATS,
+  BANNED_POLLUTED_HERO_ASSETS,
+  BRAND_EDITORIAL_PALETTES,
+  computeContrastRatio,
+  pickAccessibleTextColor,
+  buildEditorialCoverHtml,
+  buildCarouselSlideHtml,
+  loadBrandCreativeDna,
+  selectVisualDirection,
+} from '../src/editorial-studio.mjs';
+import { buildVisualArtPrompt, generatePostVisualArt } from '../src/visual-art-generator.mjs';
+import { validateBrandContentIntegrity } from '../src/brand-integrity.mjs';
+import { auditCmoCreativePackage, enforceCmoGuardrails } from '../src/cmo-guardrails.mjs';
+import {
+  HARD_PLATFORM_CEILINGS,
+  normalizePlatformSafeLimits,
+  computePlatformUsage24h,
+  filterTargetsBySafeCeilings,
+} from '../src/platform-rate-limits.mjs';
+import {
+  DEFAULT_SCHEDULE_CONFIG,
+  normalizeScheduleConfig,
+  normalizeInstagramPlacements,
+  computeScheduledSlotMinutes,
+  evaluateScheduleGate,
+} from '../src/schedule-config.mjs';
 
 const EXPECTED_BRANDS = [
   'sentaient',
@@ -971,6 +1030,7 @@ test('runVisualQualityGate and monogram badge render clean QA-passing assets wit
   }
 });
 
+
 test('localization supports 24 major world languages, RTL flags, alias lookup, and avoids unverified free claims', () => {
   assert.equal(SUPPORTED_LANGUAGES.length, 24);
   assert.equal(listSupportedLanguages().length, 24);
@@ -1022,6 +1082,7 @@ test('universal translator detects modalities, converts SRT/VTT subtitles, and g
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
 
 test('isValidSecret rejects placeholders and short strings while accepting real tokens', () => {
   assert.equal(isValidSecret(''), false);
@@ -1077,8 +1138,9 @@ test('detectDirectPublishers reports ready vs missing platforms accurately', () 
 test('publishCampaign routes ready platforms to direct APIs with zero Upload-Post calls and extracts live URLs', async () => {
   const originalFetch = globalThis.fetch;
   const calledUrls = [];
+  let fbFeedAccessToken = null;
 
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
     const urlStr = String(url);
     calledUrls.push(urlStr);
 
@@ -1088,7 +1150,14 @@ test('publishCampaign routes ready platforms to direct APIs with zero Upload-Pos
         headers: { 'x-restli-id': 'urn:li:share:999888777' },
       });
     }
+    if (urlStr.includes('graph.facebook.com/v21.0/215095011697482?fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'derived_page_token_123', id: '215095011697482' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
     if (urlStr.includes('graph.facebook.com/v21.0/215095011697482/feed')) {
+      fbFeedAccessToken = init?.body?.get?.('access_token') || null;
       return new Response(JSON.stringify({ id: '215095011697482_555666777' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -1135,7 +1204,2463 @@ test('publishCampaign routes ready platforms to direct APIs with zero Upload-Pos
     assert.ok(liveUrls[0].url.includes('urn%3Ali%3Ashare%3A999888777'));
     assert.equal(liveUrls[1].platform, 'facebook');
     assert.ok(liveUrls[1].url.includes('215095011697482_555666777'));
+    assert.equal(fbFeedAccessToken, 'derived_page_token_123');
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('resolveSupabaseApiKey prioritizes new sb_secret_ and sb_publishable_ keys over legacy JWT keys', () => {
+  assert.equal(resolveSupabaseApiKey({}), null);
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_SECRET_KEY: 'sb_secret_new_key',
+      SUPABASE_SERVICE_ROLE_KEY: 'legacy_service_role_jwt',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_secret_new_key'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_SERVICE_ROLE_KEY: 'legacy_service_role_jwt',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+    }),
+    'legacy_service_role_jwt'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_new_key',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_publishable_new_key'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_generic',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'sb_publishable_generic'
+  );
+  assert.equal(
+    resolveSupabaseApiKey({
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'legacy_anon_jwt',
+    }),
+    'legacy_anon_jwt'
+  );
+});
+
+test('buildXOAuth1Header and publishDirectX support permanent OAuth 1.0a signing', async () => {
+  const header = buildXOAuth1Header({
+    method: 'POST',
+    url: 'https://api.twitter.com/2/tweets',
+    apiKey: 'consumer_key_12345',
+    apiKeySecret: 'consumer_secret_12345',
+    accessToken: 'access_token_12345',
+    accessTokenSecret: 'access_secret_12345',
+    nonce: 'fixednonce123',
+    timestamp: '1700000000',
+  });
+  assert.ok(header.startsWith('OAuth '));
+  assert.ok(header.includes('oauth_consumer_key="consumer_key_12345"'));
+  assert.ok(header.includes('oauth_signature_method="HMAC-SHA1"'));
+  assert.ok(header.includes('oauth_nonce="fixednonce123"'));
+  assert.ok(header.includes('oauth_timestamp="1700000000"'));
+  assert.ok(header.includes('oauth_token="access_token_12345"'));
+  assert.match(header, /oauth_signature="[A-Za-z0-9%_-]+"/);
+
+  const oauth1Env = {
+    X_API_KEY: 'consumer_key_12345',
+    X_API_KEY_SECRET: 'consumer_secret_12345',
+    X_ACCESS_TOKEN: 'access_token_12345',
+    X_ACCESS_TOKEN_SECRET: 'access_secret_12345',
+  };
+  const status = detectDirectPublishers(oauth1Env);
+  assert.equal(status.statuses.x.ready, true);
+  assert.equal(status.statuses.x.mode, 'direct_x_oauth1a');
+
+  const originalFetch = globalThis.fetch;
+  let capturedAuth = null;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), 'https://api.twitter.com/2/tweets');
+    capturedAuth = init?.headers?.Authorization || null;
+    return new Response(JSON.stringify({ data: { id: '1888999000111' } }), {
+      status: 201,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+
+  try {
+    const res = await publishDirectX({
+      copy: { xPost: 'Testing permanent OAuth 1.0a signing.' },
+      env: oauth1Env,
+    });
+    assert.equal(res.success, true);
+    assert.equal(res.provider, 'direct_x_oauth1a');
+    assert.equal(res.postId, '1888999000111');
+    assert.equal(res.postUrl, 'https://x.com/i/web/status/1888999000111');
+    assert.ok(capturedAuth && capturedAuth.startsWith('OAuth '));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('refreshXOAuth2Token and publishDirectX support OAuth 2.0 refresh token rotation', async () => {
+  const oauth2Env = {
+    X_CLIENT_ID: 'x_client_id_real_12345',
+    X_CLIENT_SECRET: 'x_client_secret_real_12345',
+    X_REFRESH_TOKEN: 'old_refresh_token_12345',
+  };
+
+  const status = detectDirectPublishers(oauth2Env);
+  assert.equal(status.statuses.x.ready, true);
+  assert.equal(status.statuses.x.mode, 'direct_x_oauth2_refresh');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_x_oauth_'));
+  const tmpEnvPath = path.join(tmpDir, '.env');
+  fs.writeFileSync(tmpEnvPath, 'X_REFRESH_TOKEN=old_refresh_token_12345\n', 'utf-8');
+
+  const originalFetch = globalThis.fetch;
+  let capturedBasic = null;
+  let capturedTweetAuth = null;
+
+  globalThis.fetch = async (url, init) => {
+    const urlStr = String(url);
+    if (urlStr === 'https://api.twitter.com/2/oauth2/token') {
+      capturedBasic = init?.headers?.Authorization || null;
+      return new Response(
+        JSON.stringify({
+          access_token: 'fresh_bearer_token_999',
+          refresh_token: 'rotated_refresh_token_999',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (urlStr === 'https://api.twitter.com/2/tweets') {
+      capturedTweetAuth = init?.headers?.Authorization || null;
+      return new Response(JSON.stringify({ data: { id: '1999888777666' } }), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${urlStr}`);
+  };
+
+  try {
+    const refreshed = await refreshXOAuth2Token(oauth2Env, { storePath: tmpEnvPath });
+    assert.equal(refreshed.ok, true);
+    assert.equal(refreshed.accessToken, 'fresh_bearer_token_999');
+    assert.equal(oauth2Env.X_REFRESH_TOKEN, 'rotated_refresh_token_999');
+    assert.ok(capturedBasic && capturedBasic.startsWith('Basic '));
+    assert.ok(fs.readFileSync(tmpEnvPath, 'utf-8').includes('X_REFRESH_TOKEN=rotated_refresh_token_999'));
+
+    const res = await publishDirectX({
+      copy: { xPost: 'Testing OAuth 2.0 refresh token publishing.' },
+      env: oauth2Env,
+    });
+    assert.equal(res.success, true);
+    assert.equal(res.provider, 'direct_x_oauth2_refresh');
+    assert.equal(res.postId, '1999888777666');
+    assert.equal(capturedTweetAuth, 'Bearer fresh_bearer_token_999');
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectInstagram auto-resolves real IG Business ID and publishDirectTelegram rejects bot username', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_tg_'));
+  const imgPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(imgPath, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  const originalFetch = globalThis.fetch;
+  const calledUrls = [];
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    calledUrls.push(urlStr);
+    if (urlStr.includes('graph.facebook.com/v21.0/215095011697482?fields=instagram_business_account')) {
+      return new Response(JSON.stringify({ instagram_business_account: { id: '178414999888777' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/178414999888777/media_publish')) {
+      return new Response(JSON.stringify({ id: '998877665544' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/178414999888777/media')) {
+      return new Response(JSON.stringify({ id: 'container_123' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('graph.facebook.com/v21.0/998877665544?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/TEST123/' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${urlStr}`);
+  };
+
+  try {
+    const igRes = await publishDirectInstagram({
+      copy: { shortPost: 'Auto-resolved IG test.' },
+      media: { cardPath: imgPath },
+      runId: 'test_ig_resolve',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+        FACEBOOK_PAGE_ID: '215095011697482',
+        INSTAGRAM_ACCOUNT_ID: '215095011697482',
+        AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+      },
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.postUrl, 'https://www.instagram.com/p/TEST123/');
+    assert.ok(calledUrls.some((u) => u.includes('/178414999888777/media')));
+
+    const tgRes = await publishDirectTelegram({
+      copy: { shortPost: 'Should reject bot self-username.' },
+      env: {
+        TELEGRAM_BOT_TOKEN: '123456:REAL_BOT_TOKEN_987654',
+        TELEGRAM_CHAT_ID: 'sentAIent_AutoPilotbot',
+      },
+    });
+    assert.equal(tgRes.success, false);
+    assert.match(tgRes.error, /bot username/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('resolveBrandPlatformTargets resolves per-brand env, JSON, socialAccounts, and cross-posting defaults', () => {
+  const baseEnv = {
+    FACEBOOK_PAGE_ID: '215095011697482',
+    INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+    FACEBOOK_PAGE_ID_ICEBREAKER: '998877665544',
+    INSTAGRAM_ACCOUNT_ID_ICEBREAKER: '178414000111222',
+    AUTOPILOT_CROSSPOST_DEFAULT_ICEBREAKER: 'true',
+    AUTOPILOT_BRAND_ACCOUNTS_JSON: JSON.stringify({
+      mindwave: {
+        facebookPageIds: ['555444333222'],
+        instagramAccountIds: ['178414000333444', '178414000555666'],
+        alsoPostToDefault: false,
+      },
+    }),
+  };
+
+  // Per-brand env + cross-post default
+  const iceFb = resolveBrandPlatformTargets({ platform: 'facebook', brand: { id: 'icebreaker' }, env: baseEnv });
+  assert.deepEqual(iceFb.targets, ['998877665544', '215095011697482']);
+  assert.equal(iceFb.alsoPostToDefault, true);
+  assert.equal(iceFb.source, 'env:FACEBOOK_PAGE_ID_ICEBREAKER');
+
+  // AUTOPILOT_BRAND_ACCOUNTS_JSON multi-account
+  const mwIg = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'mindwave' }, env: baseEnv });
+  assert.deepEqual(mwIg.targets, ['178414000333444', '178414000555666']);
+  assert.equal(mwIg.alsoPostToDefault, false);
+
+  // Brand profile socialAccounts fallback
+  const spFb = resolveBrandPlatformTargets({
+    platform: 'facebook',
+    brand: { id: 'sphinx', socialAccounts: { facebookPageIds: ['777888999000'], alsoPostToDefault: true } },
+    env: baseEnv,
+  });
+  assert.deepEqual(spFb.targets, ['777888999000', '215095011697482']);
+  assert.equal(spFb.source, 'profile:sphinx.socialAccounts');
+
+  // Global default fallback when brand has no override
+  const defIg = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'interstellar' }, env: baseEnv });
+  assert.deepEqual(defIg.targets, ['17841467094169108']);
+  assert.equal(defIg.source, 'global_default');
+});
+
+test('publishDirectFacebook and publishDirectInstagram fan out across multiple accounts and extract all live URLs', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_multi_meta_'));
+  const imgPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(imgPath, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+
+  const originalFetch = globalThis.fetch;
+  const calledUrls = [];
+
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    calledUrls.push(u);
+    if (u.includes('?fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'derived_tok' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/111111/feed')) {
+      return new Response(JSON.stringify({ id: '111111_101' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/222222/feed')) {
+      return new Response(JSON.stringify({ id: '222222_202' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414111/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_post_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414222/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_post_2' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414111/media')) {
+      return new Response(JSON.stringify({ id: 'c_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/178414222/media')) {
+      return new Response(JSON.stringify({ id: 'c_2' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/ig_post_1?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/MULTI1/' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('/ig_post_2?fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/MULTI2/' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  };
+
+  try {
+    const multiEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+      FACEBOOK_PAGE_ID_ICEBREAKER: '111111,222222',
+      INSTAGRAM_ACCOUNT_ID_ICEBREAKER: '178414111,178414222',
+      AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+    };
+
+    const fbRes = await publishDirectFacebook({
+      brand: { id: 'icebreaker', name: 'Icebreaker' },
+      copy: { shortPost: 'Multi-page FB test.' },
+      media: {},
+      env: multiEnv,
+    });
+    assert.equal(fbRes.success, true);
+    assert.equal(fbRes.accountResults.length, 2);
+
+    const igRes = await publishDirectInstagram({
+      brand: { id: 'icebreaker', name: 'Icebreaker' },
+      copy: { shortPost: 'Multi-account IG test.' },
+      media: { cardPath: imgPath },
+      runId: 'multi_ig_test',
+      env: multiEnv,
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.accountResults.length, 2);
+
+    const liveUrls = extractLiveUrlsFromResults([
+      { ...fbRes, platforms: ['facebook'] },
+      { ...igRes, platforms: ['instagram'] },
+    ]);
+    assert.equal(liveUrls.length, 4);
+    assert.ok(liveUrls.some((u) => u.accountId === '178414111' && u.url.includes('MULTI1')));
+    assert.ok(liveUrls.some((u) => u.accountId === '178414222' && u.url.includes('MULTI2')));
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('INSTAGRAM_ALWAYS_PUBLISH_IDS always includes @sentaient.ai + @sentaient.sai plus app-specific IG account while respecting isolated clients', () => {
+  const igEnv = {
+    INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,178414999999999',
+    AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'true',
+    INSTAGRAM_ACCOUNT_ID_LIQUID: '17841452346572262',
+    AUTOPILOT_BRAND_ACCOUNTS_JSON: JSON.stringify({
+      external_client: {
+        instagramAccountIds: ['178414888888888'],
+        alsoPostToDefault: false,
+      },
+    }),
+  };
+
+  // App with its own IG account -> @sentaient.ai + @sentaient.sai + @liquid_financial
+  const liquid = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'liquid' }, env: igEnv });
+  assert.deepEqual(liquid.targets, ['17841467094169108', '178414999999999', '17841452346572262']);
+  assert.equal(liquid.alsoPostToDefault, true);
+
+  // App without its own IG account -> both global accounts
+  const interstellar = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'interstellar' }, env: igEnv });
+  assert.deepEqual(interstellar.targets, ['17841467094169108', '178414999999999']);
+
+  // External client brand with explicit alsoPostToDefault: false stays isolated
+  const client = resolveBrandPlatformTargets({ platform: 'instagram', brand: { id: 'external_client' }, env: igEnv });
+  assert.deepEqual(client.targets, ['178414888888888']);
+  assert.equal(client.alsoPostToDefault, false);
+
+  const status = detectDirectPublishers({
+    META_PAGE_ACCESS_TOKEN: 'meta_real_token_123456',
+    INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,178414999999999',
+  });
+  assert.equal(status.statuses.instagram.ready, true);
+  assert.ok(status.statuses.instagram.notes.includes('178414999999999'));
+});
+
+test('brand-accounts.json maps all 15 SentAIent brands and fans out IG posts to @sentaient.ai + @sentaient.sai + app account', () => {
+  const cfg = loadBrandAccountsConfig();
+  const expectedBrands = [
+    'sentaient', 'interstellar', 'fantasyquant', 'autopilot', 'lightspeed',
+    'pyramid', 'mindwave', 'icebreaker', 'legaleagle', 'contangoquant',
+    'liquid', 'elevate', 'maya', 'matrix', 'sphinx',
+  ];
+  for (const b of expectedBrands) {
+    assert.ok(Array.isArray(cfg.brands?.[b]?.instagramAccountIds) && cfg.brands[b].instagramAccountIds.length > 0, `Missing IG mapping for ${b}`);
+  }
+
+  const ice = resolveBrandPlatformTargets({
+    platform: 'instagram',
+    brand: { id: 'icebreaker' },
+    env: {},
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(ice.targets, ['17841467094169108', '17841466889608731', '17841441653563229']);
+
+  const ls = resolveBrandPlatformTargets({
+    platform: 'instagram',
+    brand: { id: 'lightspeed' },
+    env: {},
+    useConfigDefaults: true,
+  });
+  assert.deepEqual(ls.targets, ['17841467094169108', '17841466889608731', '17841414449074170', '17841447119034732']);
+});
+
+test('refreshTikTokOAuth2Token rotates and persists TikTok OAuth 2.0 refresh tokens', async () => {
+  const ttEnv = {
+    TIKTOK_CLIENT_KEY: 'tt_client_key_12345',
+    TIKTOK_CLIENT_SECRET: 'tt_client_secret_12345',
+    TIKTOK_REFRESH_TOKEN: 'tt_old_refresh_12345',
+    TIKTOK_POST_MODE: 'direct',
+    TIKTOK_PRIVACY_LEVEL: 'SELF_ONLY',
+  };
+
+  const status = detectDirectPublishers(ttEnv);
+  assert.equal(status.statuses.tiktok.ready, true);
+  assert.equal(status.statuses.tiktok.mode, 'direct_tiktok_oauth2_refresh');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tt_oauth_'));
+  const tmpEnvPath = path.join(tmpDir, '.env');
+  fs.writeFileSync(tmpEnvPath, 'TIKTOK_REFRESH_TOKEN=tt_old_refresh_12345\n', 'utf-8');
+
+  const originalFetch = globalThis.fetch;
+  let capturedBody = null;
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), 'https://open.tiktokapis.com/v2/oauth/token/');
+    capturedBody = init?.body?.toString() || '';
+    return new Response(
+      JSON.stringify({
+        access_token: 'tt_fresh_access_999',
+        refresh_token: 'tt_rotated_refresh_999',
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  };
+
+  try {
+    const res = await refreshTikTokOAuth2Token(ttEnv, { storePath: tmpEnvPath });
+    assert.equal(res.ok, true);
+    assert.equal(res.accessToken, 'tt_fresh_access_999');
+    assert.equal(ttEnv.TIKTOK_REFRESH_TOKEN, 'tt_rotated_refresh_999');
+    assert.ok(capturedBody.includes('client_key=tt_client_key_12345'));
+    assert.ok(capturedBody.includes('grant_type=refresh_token'));
+    assert.ok(fs.readFileSync(tmpEnvPath, 'utf-8').includes('TIKTOK_REFRESH_TOKEN=tt_rotated_refresh_999'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectTikTok supports binary video FILE_UPLOAD and PNG->JPG photo PULL_FROM_URL', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tt_pub_'));
+  const videoPath = path.join(tmpDir, 'clip.mp4');
+  const pngPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(videoPath, Buffer.alloc(1024, 1));
+
+  // Create a valid tiny 8x8 PNG via sharp
+  const { default: sharp } = await import('sharp');
+  await sharp({
+    create: { width: 8, height: 8, channels: 4, background: { r: 0, g: 212, b: 255, alpha: 1 } },
+  }).png().toFile(pngPath);
+
+  const originalFetch = globalThis.fetch;
+  let videoPutRange = null;
+  let photoPayload = null;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u === 'https://open.tiktokapis.com/v2/post/publish/video/init/') {
+      return new Response(
+        JSON.stringify({
+          data: { publish_id: 'v_pub_123', upload_url: 'https://upload.tiktok.example/chunk' },
+          error: { code: 'ok', message: '' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    if (u === 'https://upload.tiktok.example/chunk') {
+      videoPutRange = init?.headers?.['Content-Range'] || null;
+      return new Response('', { status: 201 });
+    }
+    if (u === 'https://open.tiktokapis.com/v2/post/publish/content/init/') {
+      photoPayload = JSON.parse(init?.body || '{}');
+      return new Response(
+        JSON.stringify({
+          data: { publish_id: 'p_pub_456' },
+          error: { code: 'ok', message: '' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  };
+
+  try {
+    const ttEnv = {
+      TIKTOK_ACCESS_TOKEN: 'tt_bearer_token_12345',
+      TIKTOK_POST_MODE: 'direct',
+      TIKTOK_PRIVACY_LEVEL: 'SELF_ONLY',
+      AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/media',
+    };
+
+    const vidRes = await publishDirectTikTok({
+      brand: { id: 'interstellar', name: 'Interstellar' },
+      copy: { videoCaption: 'TikTok video upload test.' },
+      media: { videoPath },
+      env: ttEnv,
+    });
+    assert.equal(vidRes.success, true);
+    assert.equal(vidRes.postId, 'v_pub_123');
+    assert.equal(videoPutRange, 'bytes 0-1023/1024');
+
+    const imgRes = await publishDirectTikTok({
+      brand: { id: 'interstellar', name: 'Interstellar' },
+      copy: { hook: 'Interstellar Launch', shortPost: 'TikTok photo upload test.' },
+      media: { cardPath: pngPath },
+      runId: 'tt_photo_test',
+      env: ttEnv,
+    });
+    assert.equal(imgRes.success, true);
+    assert.equal(imgRes.postId, 'p_pub_456');
+    assert.equal(photoPayload.media_type, 'PHOTO');
+    assert.equal(photoPayload.post_mode, 'DIRECT_POST');
+    assert.ok(photoPayload.source_info.photo_images[0].endsWith('.jpg'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('mergeLedgerEntries deduplicates by runId and preserves richest liveUrls and newest entry', () => {
+  const local = [
+    { runId: 'run_1', publishedAt: '2026-12-20T01:00:00Z', liveUrls: [{ platform: 'facebook', url: 'https://fb/1' }] },
+    { runId: 'run_2', publishedAt: '2026-12-21T01:00:00Z', liveUrls: [{ platform: 'instagram', url: 'https://ig/2' }] },
+  ];
+  const remote = [
+    {
+      runId: 'run_1',
+      publishedAt: '2026-12-20T01:00:00Z',
+      liveUrls: [
+        { platform: 'facebook', url: 'https://fb/1' },
+        { platform: 'linkedin', url: 'https://li/1' },
+      ],
+    },
+    { runId: 'run_3', publishedAt: '2026-12-19T01:00:00Z', liveUrls: [] },
+  ];
+  const merged = mergeLedgerEntries(local, remote);
+  assert.equal(merged.length, 3);
+  assert.deepEqual(merged.map((e) => e.runId), ['run_3', 'run_1', 'run_2']);
+  assert.equal(merged[1].liveUrls.length, 2);
+});
+
+test('creative director eliminates ellipsis truncation, hanging endings, and builds 5-slide carousels', () => {
+  const headline = buildCompactCoverHeadline(
+    'Real-time cybersecurity defense that blocks zero-day exploits before downtime.',
+    'LightSpeed',
+    40
+  );
+  assert.ok(headline.length > 8 && headline.length <= 40);
+  assert.equal(/\.\.\.|…/.test(headline), false);
+
+  const sub = completeSentenceTrim(
+    'Building a profitable DFS lineup is not just about finding the best raw projections. Ownership leverage wins tournaments.',
+    84
+  );
+  assert.equal(/\.\.\.|…/.test(sub), false);
+  assert.match(sub, /[.!?]$/);
+  assert.equal(/\b(about|finding|the|for|with)\.?$/i.test(sub), false);
+
+  const pkg = buildDeterministicCreativePackage({
+    candidate: {
+      title: 'Game theory and roster ownership leverage in DFS',
+      bodyText: 'Building a profitable DFS lineup is not just about finding the best raw projections. It is a masterclass in game theory. Sign up free today to dominate tournaments.',
+    },
+    brandMeta: {
+      id: 'fantasyquant',
+      name: 'Fantasy Quant',
+      webUrl: 'https://sentaient.com/fantasyquant',
+      category: 'Quantitative Sports Analytics',
+      tagline: 'Game-theory & Monte Carlo leverage modeling in your browser.',
+      hashtags: ['#FantasyQuant', '#SportsAnalytics'],
+    },
+  });
+  assert.equal(/\.\.\.|…/.test(pkg.coverHeadline), false);
+  assert.equal(/\.\.\.|…/.test(pkg.subheadline), false);
+  assert.equal(pkg.slides.length, 3);
+  assert.equal(/sign\s*up\s*free/i.test(pkg.captions.instagram), false);
+  assert.equal(/sign\s*up\s*free/i.test(pkg.captions.linkedin), false);
+  assert.ok(pkg.captions.instagram.length > 80);
+  assert.ok(pkg.captions.linkedin.length > 80);
+});
+
+test('selectVisualDirection alternates dark vs light/color polarity, avoids repeating last 5 archetypes, and cycles 6 formats', () => {
+  assert.equal(EDITORIAL_ARCHETYPES.length, 11);
+  assert.deepEqual(POST_FORMATS, [
+    'editorial_carousel',
+    'editorial_poster',
+    'editorial_motion_reel',
+    'product_demo_reel',
+    'data_stat_card',
+    'visual_bento_showcase',
+  ]);
+
+  // After a dark post, must pick non-dark/non-cinema and never repeat recent 3-5 archetypes
+  const d1 = selectVisualDirection({
+    brandId: 'mindwave',
+    ledgerEntries: [
+      { status: 'published', publishedAt: '2026-12-20T01:00:00Z', visualArchetype: 'sculptural_data_poster', colorPolarity: 'dark', postFormat: 'editorial_carousel' },
+      { status: 'published', publishedAt: '2026-12-19T01:00:00Z', visualArchetype: 'monolith_hardware_frame', colorPolarity: 'dark', postFormat: 'editorial_motion_reel' },
+      { status: 'published', publishedAt: '2026-12-18T01:00:00Z', visualArchetype: 'editorial_ivory_magazine', colorPolarity: 'light', postFormat: 'editorial_poster' },
+    ],
+  });
+  assert.notEqual(d1.colorPolarity, 'dark');
+  assert.notEqual(d1.colorPolarity, 'cinema');
+  assert.notEqual(d1.archetypeId, 'sculptural_data_poster');
+  assert.notEqual(d1.archetypeId, 'monolith_hardware_frame');
+  assert.notEqual(d1.archetypeId, 'editorial_ivory_magazine');
+  assert.notEqual(d1.postFormat, 'editorial_carousel');
+  assert.notEqual(d1.postFormat, 'editorial_motion_reel');
+  assert.notEqual(d1.postFormat, 'editorial_poster');
+
+  const d2 = selectVisualDirection({
+    brandId: 'fantasyquant',
+    ledgerEntries: [
+      { status: 'published', publishedAt: '2026-12-21T01:00:00Z', visualArchetype: d1.archetypeId, colorPolarity: d1.colorPolarity, postFormat: d1.postFormat },
+      { status: 'published', publishedAt: '2026-12-20T01:00:00Z', visualArchetype: 'sculptural_data_poster', colorPolarity: 'dark', postFormat: 'editorial_carousel' },
+      { status: 'published', publishedAt: '2026-12-19T01:00:00Z', visualArchetype: 'monolith_hardware_frame', colorPolarity: 'dark', postFormat: 'editorial_motion_reel' },
+    ],
+  });
+  assert.notEqual(d2.postFormat, d1.postFormat);
+  assert.notEqual(d2.archetypeId, d1.archetypeId);
+
+  const dUcb = selectVisualDirection({
+    brandId: 'autopilot',
+    ledgerEntries: [],
+    optimizationPolicy: {
+      formats: {
+        editorial_carousel: { ucbScore: 1.0 },
+        visual_bento_showcase: { ucbScore: 2.9 },
+      },
+      archetypes: {
+        comparison_vs_card: { ucbScore: 2.8 },
+        bento_feature_grid: { ucbScore: 2.7 },
+        editorial_ivory_magazine: { ucbScore: 0.5 },
+      },
+    },
+  });
+  assert.equal(dUcb.postFormat, 'visual_bento_showcase');
+  assert.equal(dUcb.archetypeId, 'bento_feature_grid');
+});
+
+test('publishDirectInstagram supports native CAROUSEL multi-slide posts and FB attached_media carousels', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ig-carousel-test-'));
+  const s1 = path.join(tmpDir, 's1.png');
+  const s2 = path.join(tmpDir, 's2.png');
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  fs.writeFileSync(s1, tinyPng);
+  fs.writeFileSync(s2, tinyPng);
+
+  const calls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    calls.push({ url: u, body: opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : opts.body });
+    if (u.includes('/storage/v1/object/')) {
+      return new Response(JSON.stringify({ Key: 'ok' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_pub_carousel_1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/media')) {
+      const b = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : {};
+      return new Response(JSON.stringify({ id: b.media_type === 'CAROUSEL' ? 'parent_123' : `child_${calls.length}` }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/CAROUSEL1/' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('fields=access_token')) {
+      return new Response(JSON.stringify({ access_token: 'page_tok_real_123456' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/photos')) {
+      return new Response(JSON.stringify({ id: `fb_photo_${calls.length}` }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (u.includes('/feed')) {
+      return new Response(JSON.stringify({ id: '215095011697482_carousel_99' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const igEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_token_1234567890',
+      INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+      INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108',
+      AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'false',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://example-proj.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+      FACEBOOK_PAGE_ID: '215095011697482',
+    };
+    const igRes = await publishDirectInstagram({
+      brand: { id: 'client_isolated' },
+      copy: { videoCaption: 'Swipe through 5 slides.' },
+      media: { formatId: 'editorial_carousel', cardPath: s1, carouselPaths: [s1, s2] },
+      runId: 'test_car_1',
+      env: igEnv,
+    });
+    assert.equal(igRes.success, true);
+    assert.equal(igRes.postUrl, 'https://www.instagram.com/p/CAROUSEL1/');
+    assert.equal(igRes.response.mediaKind, 'CAROUSEL');
+    assert.equal(igRes.response.slideCount, 2);
+    const parentCall = calls.find((c) => c.body?.media_type === 'CAROUSEL');
+    assert.ok(parentCall, 'Expected parent CAROUSEL container call');
+    assert.equal(parentCall.body.children.split(',').length, 2);
+
+    const fbRes = await publishDirectFacebook({
+      brand: { id: 'client_isolated' },
+      copy: { shortPost: 'FB multi-photo carousel.' },
+      media: { formatId: 'editorial_carousel', cardPath: s1, carouselPaths: [s1, s2] },
+      env: igEnv,
+    });
+    assert.equal(fbRes.success, true);
+    assert.equal(fbRes.response.endpointType, 'carousel_feed');
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runVisualQualityGate rejects truncated ellipsis headlines and accepts crisp complete copy', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-trunc-test-'));
+  // Build a bright high-contrast PNG (> 15KB so file size gate passes)
+  const validPng = path.join(tmpDir, 'bright.png');
+  const sharpMod = (await import('sharp')).default;
+  await sharpMod({
+    create: { width: 1080, height: 1350, channels: 4, background: { r: 245, g: 241, b: 232, alpha: 1 } },
+  })
+    .composite([{
+      input: Buffer.from('<svg width="1080" height="1350" xmlns="http://www.w3.org/2000/svg"><rect x="120" y="300" width="840" height="750" rx="40" fill="#0B0E14"/><circle cx="540" cy="675" r="240" fill="#059669"/></svg>'),
+      top: 0,
+      left: 0,
+    }])
+    .png()
+    .toFile(validPng);
+
+  try {
+    const bad = await runVisualQualityGate({
+      imagePaths: [validPng],
+      brand: { id: 'lightspeed', name: 'LightSpeed' },
+      copy: { hook: 'Real-time cybersecurity defense that blocks zero-day...', subline: 'Your infrastructure is leaking data.' },
+      outDir: tmpDir,
+      geminiApiKey: null,
+    });
+    assert.equal(bad.passed, false);
+    assert.equal(bad.checks.noTruncatedCopy, false);
+
+    const good = await runVisualQualityGate({
+      imagePaths: [validPng],
+      brand: { id: 'lightspeed', name: 'LightSpeed' },
+      copy: { hook: 'Block Zero-Day Exploits First', subline: 'Autonomous runtime defense stops breaches before downtime.' },
+      outDir: tmpDir,
+      geminiApiKey: null,
+    });
+    assert.equal(good.passed, true);
+    assert.equal(good.checks.noTruncatedCopy, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
+test('resolveCandidatePlatforms pairs FB/IG, gates dry LinkedIn memos, and supports hourly cadence', () => {
+  const req = ['instagram', 'facebook', 'linkedin', 'telegram'];
+
+  // TikTok/IG item -> pairs IG + FB + telegram, does NOT force onto LinkedIn
+  const igNative = resolveCandidatePlatforms({
+    candidate: { brandId: 'mindwave', platform: 'tiktok,instagram', type: 'video', score: 95, title: '40Hz Focus', bodyText: 'Calm attention in minutes.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'mindwave' },
+  });
+  assert.equal(igNative.includes('instagram'), true);
+  assert.equal(igNative.includes('facebook'), true);
+  assert.equal(igNative.includes('telegram'), true);
+  assert.equal(igNative.includes('linkedin'), false);
+
+  // LinkedIn + Facebook -> pairs BOTH IG + FB + LinkedIn
+  const liFb = resolveCandidatePlatforms({
+    candidate: { brandId: 'sentaient', platform: 'linkedin,facebook', type: 'social', score: 92, title: 'Unified AI Suite', bodyText: 'All apps in your browser.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'sentaient' },
+  });
+  assert.deepEqual([...liFb].sort(), ['facebook', 'instagram', 'linkedin', 'telegram']);
+
+  // LinkedIn + Twitter product/visual item -> also routes to IG + FB since every app has an IG account
+  const liSuitable = resolveCandidatePlatforms({
+    candidate: { brandId: 'fantasyquant', platform: 'linkedin,twitter', type: 'social', score: 99, title: 'Game Theory in DFS', bodyText: 'Ownership leverage beats raw projections.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'fantasyquant' },
+  });
+  assert.equal(liSuitable.includes('linkedin'), true);
+  assert.equal(liSuitable.includes('instagram'), true);
+  assert.equal(liSuitable.includes('facebook'), true);
+  assert.equal(isSuitableForVisualSocial({ candidate: { brandId: 'fantasyquant', score: 99, title: 'Game Theory in DFS', bodyText: 'Ownership leverage beats projections.' }, brandMeta: { id: 'fantasyquant' } }), true);
+
+  // Dry B2B corporate compliance memo -> LinkedIn only (+ telegram), NOT IG/FB
+  const liDryMemo = resolveCandidatePlatforms({
+    candidate: { brandId: 'legaleagle', platform: 'linkedin,twitter', type: 'social', score: 90, title: 'Quarterly SEC Filing & Board Resolution', bodyText: 'Updated procurement policy and SOC 2 audit memo for enterprise counsel.' },
+    requestedPlatforms: req,
+    brandMeta: { id: 'legaleagle' },
+  });
+  assert.equal(liDryMemo.includes('linkedin'), true);
+  assert.equal(liDryMemo.includes('instagram'), false);
+  assert.equal(liDryMemo.includes('facebook'), false);
+
+  // Hourly safety cap allows 50m elapsed and 24 prior posts in 24h
+  const now = new Date('2026-12-21T18:00:00Z');
+  const hourlyOk = checkRateLimitSafety({
+    ledgerEntries: Array.from({ length: 24 }, (_, i) => ({
+      dryRun: false,
+      status: 'published',
+      publishedAt: new Date(now.getTime() - (50 + i * 55) * 60000).toISOString(),
+    })),
+    now,
+    maxPer24h: 25,
+    minCooldownMinutes: 45,
+  });
+  assert.equal(hourlyOk.allowed, true);
+});
+
+test('validateBrandContentIntegrity blocks cross-brand contamination for Elevate, Icebreaker, and PyRAmid', () => {
+  // Elevate MUST reject MindWave dopamine/circadian/neuroscience posts and suggest mindwave
+  const badElevate1 = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Dopamine equilibrium and high-velocity execution',
+    bodyText: 'Stop trading your long-term cognitive bandwidth for cheap dopamine hits.',
+  });
+  assert.equal(badElevate1.valid, false);
+  assert.equal(badElevate1.suggestedBrand, 'mindwave');
+
+  const badElevate2 = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Circadian alignment and cognitive stamina',
+    bodyText: 'Using circadian acoustic rhythms to optimize deep cognitive output.',
+  });
+  assert.equal(badElevate2.valid, false);
+
+  // Elevate MUST accept real snowboarding/mountain content
+  const goodElevate = validateBrandContentIntegrity({
+    brandId: 'elevate',
+    title: 'Snowboard simulation gaming and realistic mountain physics',
+    bodyText: 'Carve backcountry powder lines with realistic alpine physics and GPS vertical drop stats.',
+  });
+  assert.equal(goodElevate.valid, true);
+
+  // Icebreaker MUST reject cold-email SDR spam and accept IRL social discovery
+  const badIce = validateBrandContentIntegrity({
+    brandId: 'icebreaker',
+    title: 'Domain warm-up and inbox deliverability optimization',
+    bodyText: 'Autonomous SDR agents driving cold leads into high-ticket enterprise contracts.',
+  });
+  assert.equal(badIce.valid, false);
+  const goodIce = validateBrandContentIntegrity({
+    brandId: 'icebreaker',
+    title: 'Real-world location-based social networking',
+    bodyText: 'Meet people at coffee shops and networking events without awkwardness.',
+  });
+  assert.equal(goodIce.valid, true);
+
+  // PyRAmid MUST reject ancient Egyptian sacred geometry
+  const badPyr = validateBrandContentIntegrity({
+    brandId: 'pyramid',
+    title: 'Harmonic proportions and the golden ratio in sacred architecture',
+    bodyText: 'Exploring ancient Egyptian temple geometry across Giza.',
+  });
+  assert.equal(badPyr.valid, false);
+  const goodPyr = validateBrandContentIntegrity({
+    brandId: 'pyramid',
+    title: 'Autonomous business opportunity discovery and validation',
+    bodyText: 'AI ops brain turning market data into high-margin business ventures.',
+  });
+  assert.equal(goodPyr.valid, true);
+
+  // selectTopLibraryCandidates must quarantine contaminated Elevate dopamine item automatically
+  const picks = selectTopLibraryCandidates({
+    rawItems: [
+      { id: 'bad_el', brand_name: 'Elevate', title: 'Dopamine equilibrium and high-velocity execution', overall_score: 96, content: 'Dopamine hits drain your cognitive bandwidth every morning.' },
+      { id: 'good_el', brand_name: 'Elevate', title: 'Snowboard simulation gaming and realistic mountain physics', overall_score: 91, content: 'When simulation gaming matches real alpine mountain physics, carving powder feels unreal.' },
+    ],
+    ledgerEntries: [],
+    minScore: 80,
+    brandFilter: 'elevate',
+    limit: 5,
+  });
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].libraryId, 'good_el');
+});
+
+test('schedule-config enforces safe 60m default + 5am-11pm / 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
+  const defaultSlots = computeScheduledSlotMinutes(DEFAULT_SCHEDULE_CONFIG);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.daytimeWindow.intervalMinutes, 60);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.maxPostsPer24h, 18);
+  assert.equal(defaultSlots.length, 20); // 19 daytime (05:00..23:00 hourly) + 1 overnight (02:00)
+
+  const cfg30 = {
+    ...DEFAULT_SCHEDULE_CONFIG,
+    daytimeWindow: { ...DEFAULT_SCHEDULE_CONFIG.daytimeWindow, intervalMinutes: 30 },
+  };
+  const slots = computeScheduledSlotMinutes(cfg30);
+  assert.equal(slots.length, 38); // 37 daytime (05:00..23:00 inclusive) + 1 overnight (02:00)
+
+  // Winter PST (UTC-8): 2026-12-21 (30m schedule has no daytime :15/:45 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T17:15:00Z') }).allowed, true);  // 09:15 PST (no daytime :15 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T17:45:00Z') }).allowed, true);  // 09:45 PST (no daytime :45 dead zone)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-21T22:32:00Z') }).allowed, true);  // 14:32 PST (jitter within 15m)
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T07:00:00Z') }).allowed, true);  // 23:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
+  assert.equal(evaluateScheduleGate({ config: cfg30, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+
+  // Default safe hourly (60m) schedule allows delayed daytime GH Actions cron ticks and blocks overnight non-2am slots
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T13:00:00Z') }).allowed, true);  // 05:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T17:27:00Z') }).allowed, true);  // 09:27 PST (delayed cron tick inside daytime window)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-21T22:38:00Z') }).allowed, true);  // 14:38 PST (delayed cron tick inside daytime window)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T07:30:00Z') }).allowed, false); // 23:30 PST (strictly blocked outside window)
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T09:00:00Z') }).allowed, false); // 01:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:00:00Z') }).allowed, true);  // 02:00 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T10:30:00Z') }).allowed, false); // 02:30 PST
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-12-22T12:30:00Z') }).allowed, false); // 04:30 PST
+
+  // Regression guard: library-publisher.mjs must never reference undefined `scheduleConfig`
+  const libPubSrc = fs.readFileSync(
+    new URL('../src/library-publisher.mjs', import.meta.url),
+    'utf8'
+  );
+  assert.equal(/\bscheduleConfig\b/.test(libPubSrc), false, 'library-publisher.mjs must use scheduleCfg, never undefined scheduleConfig');
+
+  // Summer PDT (UTC-7): 2026-07-15
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T12:00:00Z') }).allowed, true);  // 05:00 PDT
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T09:00:00Z') }).allowed, true);  // 02:00 PDT
+  assert.equal(evaluateScheduleGate({ config: DEFAULT_SCHEDULE_CONFIG, now: new Date('2026-07-15T08:00:00Z') }).allowed, false); // 01:00 PDT
+
+  // pausedUntil blocks even during active slot
+  const pausedCfg = { ...DEFAULT_SCHEDULE_CONFIG, pausedUntil: '2026-12-22T00:00:00Z' };
+  assert.equal(evaluateScheduleGate({ config: pausedCfg, now: new Date('2026-12-21T20:00:00Z') }).allowed, false);
+});
+
+test('contentMix config normalizes defaults and clamps bounds safely', () => {
+  const def = normalizeScheduleConfig({});
+  assert.equal(def.contentMix.mode, 'hybrid');
+  assert.equal(def.contentMix.newContentEveryNPosts, 3);
+  assert.equal(def.contentMix.lowestTierThreshold, 80);
+  assert.equal(def.contentMix.lowestTierFloor, 70);
+  assert.equal(def.contentMix.allowLowestTier, false);
+  assert.equal(def.contentMix.notifyBeforeLowestTier, true);
+  assert.equal(def.contentMix.lowestTierNotifiedAt, null);
+
+  const clamped = normalizeScheduleConfig({
+    contentMix: {
+      mode: 'invalid_mode',
+      newContentEveryNPosts: 99,
+      lowestTierThreshold: 78,
+      lowestTierFloor: 90,
+      allowLowestTier: true,
+      notifyBeforeLowestTier: false,
+      lowestTierNotifiedAt: '2026-12-22T01:00:00.000Z',
+    },
+  });
+  assert.equal(clamped.contentMix.mode, 'hybrid');
+  assert.equal(clamped.contentMix.newContentEveryNPosts, 10);
+  assert.equal(clamped.contentMix.lowestTierThreshold, 78);
+  assert.equal(clamped.contentMix.lowestTierFloor, 77);
+  assert.equal(clamped.contentMix.allowLowestTier, true);
+  assert.equal(clamped.contentMix.notifyBeforeLowestTier, false);
+  assert.equal(clamped.contentMix.lowestTierNotifiedAt, '2026-12-22T01:00:00.000Z');
+});
+
+test('shouldGenerateFreshPost enforces hybrid cadence (Library -> Library -> New), mode toggles, and overrides', () => {
+  const mk = (origin, idx) => ({
+    status: 'published',
+    dryRun: false,
+    contentOrigin: origin,
+    publishedAt: new Date(Date.UTC(2026, 11, 21, idx, 0, 0)).toISOString(),
+  });
+  const mix = { mode: 'hybrid', newContentEveryNPosts: 3 };
+
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2)], contentMix: mix }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3), mk('library_archive', 4)], contentMix: mix }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [mk('library_archive', 1), mk('library_archive', 2), mk('fresh_generated', 3), mk('library_archive', 4), mk('library_archive', 5)], contentMix: mix }), true);
+
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'library_only', newContentEveryNPosts: 2 } }), false);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'new_only', newContentEveryNPosts: 5 } }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'library_only' }, sourceOverride: 'new' }), true);
+  assert.equal(shouldGenerateFreshPost({ ledgerEntries: [], contentMix: { mode: 'new_only' }, sourceOverride: 'library' }), false);
+});
+
+test('partitionLibraryCandidatesByTier drains 90-100% then 80-89% and separates 70-79% lowest tier', () => {
+  const rawItems = [
+    { id: 'c74', brand_name: 'MindWave', title: 'Binaural alpha calm for evenings', overall_score: 74, content: 'Calm evening binaural beats support restful sleep and steady nervous system recovery.' },
+    { id: 'c88', brand_name: 'Fantasy Quant', title: 'DFS ownership leverage modeling', overall_score: 88, content: 'Monte Carlo simulations reveal winning fantasy football tournament roster leverage.' },
+    { id: 'c96', brand_name: 'Elevate', title: 'Alpine snowboarding edge control physics', overall_score: 96, content: 'Realistic 3D snowboarding physics make carving steep mountain powder lines feel authentic.' },
+    { id: 'c82', brand_name: 'Legal Eagle', title: 'Clause-by-clause indemnification review', overall_score: 82, content: 'Automated contract redlining flags risky indemnification clauses in commercial agreements.' },
+    { id: 'c91', brand_name: 'Icebreaker', title: 'Real-world coffee shop social discovery', overall_score: 91, content: 'Meet people at local coffee shops and networking events without awkwardness or endless swiping.' },
+    { id: 'c79', brand_name: 'Sphinx', title: 'Zero-trust perimeter threat alerts', overall_score: 79, content: 'Real-time threat intelligence shields smart home perimeters and API keys before impact.' },
+    { id: 'cbad', brand_name: 'Elevate', title: 'Dopamine equilibrium cognitive bandwidth', overall_score: 99, content: 'Stop trading your cognitive bandwidth for cheap dopamine hits every morning.' },
+  ];
+
+  const parted = partitionLibraryCandidatesByTier({
+    rawItems,
+    ledgerEntries: [],
+    lowestTierThreshold: 80,
+    lowestTierFloor: 70,
+  });
+
+  assert.deepEqual(parted.tierS.map((c) => c.libraryId), ['c96', 'c91']);
+  assert.deepEqual(parted.tierA.map((c) => c.libraryId), ['c88', 'c82']);
+  assert.deepEqual(parted.tierLowest.map((c) => c.libraryId), ['c79', 'c74']);
+  assert.deepEqual(parted.autoEligible.map((c) => c.libraryId), ['c96', 'c91', 'c88', 'c82']);
+  assert.deepEqual(parted.counts, { tier90Plus: 2, tier80To89: 2, tier70To79: 2 });
+});
+
+test('notifyLowestTierReached dispatches alert to configured Telegram and webhook channels', async () => {
+  const calls = [];
+  const mockFetch = async (url, init) => {
+    calls.push({ url: String(url), body: init?.body ? String(init.body) : '' });
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+
+  const res = await notifyLowestTierReached({
+    lowestTierCount: 23,
+    topSamples: [{ score: 79, brandName: 'Sphinx', title: 'Threat alert precision' }],
+    threshold: 80,
+    floor: 70,
+    env: {
+      TELEGRAM_BOT_TOKEN: '123456:TEST_TOKEN',
+      TELEGRAM_CHAT_ID: '1475885654',
+      SLACK_WEBHOOK_URL: 'https://hooks.slack.com/test/abc',
+    },
+    fetchImpl: mockFetch,
+  });
+
+  assert.deepEqual(res.notifiedChannels.sort(), ['slack', 'telegram']);
+  assert.equal(calls.length, 2);
+  assert.ok(res.message.includes('23 posts remain in the lowest tier (70–79%)'));
+  assert.ok(res.message.includes('Sphinx: Threat alert precision'));
+});
+
+test('generateFreshBrandCandidate passes validateBrandContentIntegrity for ALL 15 brands and rotates evenly', async () => {
+  const allBrands = Object.keys(BRAND_INTEGRITY_RULES);
+  assert.equal(allBrands.length, 15);
+
+  for (const brandId of allBrands) {
+    const cand = await generateFreshBrandCandidate({
+      brandId,
+      brandMeta: {
+        id: brandId,
+        name: BRAND_INTEGRITY_RULES[brandId].name,
+        webUrl: `https://sentaient.com/${brandId}`,
+      },
+      ledgerEntries: [],
+      skipLlm: true,
+    });
+    assert.equal(cand.contentOrigin, 'fresh_generated');
+    assert.equal(cand.grade, 'NEW');
+    const check = validateBrandContentIntegrity({
+      brandId,
+      title: cand.title,
+      bodyText: cand.bodyText,
+    });
+    assert.equal(check.valid, true, `Fresh candidate failed integrity for ${brandId}: ${check.reason}`);
+  }
+
+  const next = pickNextFreshBrand({
+    ledgerEntries: [
+      { brandId: 'elevate', contentOrigin: 'fresh_generated', status: 'published', publishedAt: '2026-12-21T10:00:00Z' },
+    ],
+    avoidBrandId: 'elevate',
+    brandIds: ['elevate', 'mindwave', 'icebreaker'],
+  });
+  assert.equal(next, 'mindwave');
+});
+
+test('normalizeInstagramPlacements and schedule-config support post, story, reel, Trial Reels, and all combinations', () => {
+  assert.deepEqual(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramPlacements, ['post', 'story', 'reel']);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramStoryFormat, 'image');
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.enabled, true);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.graduationStrategy, 'SS_PERFORMANCE');
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.platformRules.instagramTrialReels.trialRatioPercent, 60);
+  assert.deepEqual(normalizeInstagramPlacements('post,story,reel'), ['post', 'story', 'reel']);
+  assert.deepEqual(normalizeInstagramPlacements(['story', 'STORY', 'invalid']), ['story']);
+  assert.deepEqual(normalizeInstagramPlacements(['reel', 'story']), ['reel', 'story']);
+  assert.deepEqual(normalizeInstagramPlacements([]), ['post', 'story', 'reel']);
+
+  const cfg = normalizeScheduleConfig({
+    platformRules: {
+      instagramPlacements: ['post', 'story', 'reel'],
+      instagramStoryFormat: 'video',
+      instagramTrialReels: { enabled: true, graduationStrategy: 'MANUAL', trialRatioPercent: 80 },
+    },
+  });
+  assert.deepEqual(cfg.platformRules.instagramPlacements, ['post', 'story', 'reel']);
+  assert.equal(cfg.platformRules.instagramStoryFormat, 'video');
+  assert.equal(cfg.platformRules.instagramTrialReels.graduationStrategy, 'MANUAL');
+  assert.equal(cfg.platformRules.instagramTrialReels.trialRatioPercent, 80);
+});
+
+test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+Story+Reel) across multiple IG accounts', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_multi_'));
+  const cardPath = path.join(tmpDir, 'card.jpg');
+  const storyPath = path.join(tmpDir, 'story.jpg');
+  const videoPath = path.join(tmpDir, 'reel.mp4');
+  fs.writeFileSync(cardPath, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+  fs.writeFileSync(storyPath, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]));
+  fs.writeFileSync(videoPath, Buffer.from('fake-mp4-bytes'));
+
+  const originalFetch = globalThis.fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => originalSetTimeout(fn, 0);
+
+  const calls = [];
+  let seq = 1;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    const bodyStr = init?.body instanceof URLSearchParams ? init.body.toString() : String(init?.body || '');
+    calls.push({ url: u, method: init?.method || 'GET', body: bodyStr });
+
+    if (u.includes('/storage/v1/object/')) {
+      return new Response(JSON.stringify({ Key: 'ok' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/media') && init?.method === 'POST') {
+      return new Response(JSON.stringify({ id: `cont_${seq++}` }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('fields=status_code')) {
+      return new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.endsWith('/media_publish') && init?.method === 'POST') {
+      const id = `pub_${seq++}`;
+      return new Response(JSON.stringify({ id }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (u.includes('fields=permalink')) {
+      const idMatch = u.match(/v21\.0\/([^?]+)/);
+      return new Response(JSON.stringify({ permalink: `https://www.instagram.com/p/${idMatch?.[1] || 'x'}/` }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`Unexpected fetch URL in IG multi-placement test: ${u}`);
+  };
+
+  try {
+    const baseEnv = {
+      META_PAGE_ACCESS_TOKEN: 'meta_real_test_token_123456',
+      INSTAGRAM_ACCOUNT_ID: '178414000000001,178414000000002',
+      INSTAGRAM_ALWAYS_PUBLISH_IDS: '178414000000001,178414000000002',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://real-test.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+    };
+
+    // 1) Story-only: zero caption parameter allowed on STORIES
+    calls.length = 0;
+    const storyOnly = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'Caption should NOT appear on stories' },
+      media: { cardPath, storyPath, instagramPlacements: ['story'] },
+      runId: 'story_only_test',
+      env: baseEnv,
+    });
+    assert.equal(storyOnly.success, true);
+    assert.deepEqual(storyOnly.placementsPublished, ['story']);
+    assert.equal(storyOnly.accountResults.length, 2);
+    const storyContainers = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=STORIES'));
+    assert.equal(storyContainers.length, 2);
+    for (const sc of storyContainers) {
+      assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
+    }
+
+    // 2) All 3 (post + reel + story) across 2 IG accounts = 6 publishes; Reel sets share_to_feed=false
+    calls.length = 0;
+    const allThree = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      runId: 'all3_test',
+      env: baseEnv,
+    });
+    assert.equal(allThree.success, true);
+    assert.deepEqual(allThree.placementsPublished.sort(), ['post', 'reel', 'story']);
+    assert.equal(allThree.accountResults.length, 6);
+    const reelWithPost = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(reelWithPost.length, 2);
+    assert.ok(reelWithPost.every((r) => r.body.includes('share_to_feed=false')));
+
+    const liveUrls = extractLiveUrlsFromResults([{ ...allThree, platforms: ['instagram'] }]);
+    assert.equal(liveUrls.length, 6);
+    assert.deepEqual([...new Set(liveUrls.map((u) => u.placement))].sort(), ['post', 'reel', 'story']);
+
+    // 3) Story + Reel (no Feed Post): Reel sets share_to_feed=true so Reel still appears in Feed
+    calls.length = 0;
+    const storyReel = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { videoCaption: 'Story + Reel caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['story', 'reel'] },
+      runId: 'story_reel_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(storyReel.success, true);
+    assert.deepEqual(storyReel.placementsPublished.sort(), ['reel', 'story']);
+    const reelNoPost = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(reelNoPost.length, 1);
+    assert.ok(reelNoPost[0].body.includes('share_to_feed=true'));
+
+    // 4) reelShareToFeedMode overrides default clean-grid rule
+    calls.length = 0;
+    const alwaysFeed = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'Post caption', videoCaption: 'Reel caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share' },
+      runId: 'reel_always_feed_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(alwaysFeed.success, true);
+    const reelAlways = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.ok(reelAlways[0].body.includes('share_to_feed=true'));
+
+    calls.length = 0;
+    const reelsOnlyTab = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { videoCaption: 'Reel tab only' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['reel'], reelShareToFeedMode: 'reels_tab_only' },
+      runId: 'reel_tab_only_test',
+      env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
+    });
+    assert.equal(reelsOnlyTab.success, true);
+    const reelTabOnly = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.ok(reelTabOnly[0].body.includes('share_to_feed=false'));
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.setTimeout = originalSetTimeout;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('creativeControls and publishingControls normalize cleanly and drive visual direction & captions live', async () => {
+  const cfg = normalizeScheduleConfig({
+    creativeControls: {
+      enabledArchetypes: ['editorial_ivory_magazine', 'swiss_color_flood'],
+      defaultPostFormat: 'editorial_poster',
+      antiRepeatWindow: 12,
+      carouselSlideCount: 2,
+      creativityTemperature: 2.0,
+      maxHashtags: 2,
+      emojiPolicy: 'none',
+      ctaStyle: 'question_prompt',
+      voicePersona: 'Charon',
+      aiCreativeDirector: false,
+      visualQaMinScore: 105,
+    },
+    publishingControls: {
+      approvalMode: 'require_approval_new_only',
+      publisherTransport: 'direct_only',
+      crosspostDefaultIgAccounts: false,
+      reelShareToFeedMode: 'reels_tab_only',
+      alertChannels: ['telegram', 'invalid_chan'],
+    },
+  });
+
+  assert.deepEqual(cfg.creativeControls.enabledArchetypes, ['editorial_ivory_magazine', 'swiss_color_flood']);
+  assert.equal(cfg.creativeControls.antiRepeatWindow, 5);
+  assert.equal(cfg.creativeControls.carouselSlideCount, 3);
+  assert.equal(cfg.creativeControls.creativityTemperature, 0.9);
+  assert.equal(cfg.creativeControls.maxHashtags, 2);
+  assert.equal(cfg.creativeControls.visualQaMinScore, 98);
+  assert.equal(cfg.creativeControls.voicePersona, 'Charon');
+  assert.equal(cfg.publishingControls.approvalMode, 'require_approval_new_only');
+  assert.equal(cfg.publishingControls.publisherTransport, 'direct_only');
+  assert.equal(cfg.publishingControls.crosspostDefaultIgAccounts, false);
+  assert.equal(cfg.publishingControls.reelShareToFeedMode, 'reels_tab_only');
+  assert.deepEqual(cfg.publishingControls.alertChannels, ['telegram']);
+
+  const dir = selectVisualDirection({
+    ledgerEntries: [],
+    brandId: 'sphinx',
+    enabledArchetypes: ['swiss_color_flood'],
+    alternateLightDarkPolarity: false,
+  });
+  assert.equal(dir.archetypeId, 'swiss_color_flood');
+
+  const pkg = await directCreativePackage({
+    candidate: { title: 'Alpine carving physics in the browser', bodyText: 'Realistic 3D snowboarding physics down steep mountain slopes.' },
+    brandMeta: { id: 'elevate', name: 'Elevate', webUrl: 'https://sentaient.com/elevate', hashtags: ['#Elevate', '#Snowboarding', '#Alpine', '#Gaming', '#SentAIent'] },
+    creativeControls: { aiCreativeDirector: false, maxHashtags: 2 },
+    env: { GEMINI_API_KEY: 'should_not_be_used' },
+  });
+  assert.equal(pkg.source, 'deterministic_editorial');
+  const igTags = pkg.captions.instagram.match(/#[A-Za-z0-9_]+/g) || [];
+  assert.ok(igTags.length <= 2, `Expected <=2 hashtags, got ${igTags.length}`);
+});
+
+test('brand-creative-dna enforces full-bleed key-art archetypes across gaming/visual brands and blocks PDF/text slides', async () => {
+  const dnaRoot = loadBrandCreativeDna();
+  const brandKeys = Object.keys(dnaRoot.brands || {});
+  assert.equal(brandKeys.length, 15, `Expected all 15 SentAIent brands in brand-creative-dna.json, got ${brandKeys.length}`);
+
+  const bannedPdfArchetypes = ['bold_manifesto_quote', 'swiss_color_flood', 'editorial_ivory_magazine', 'sculptural_data_poster'];
+  const visualFirstBrands = ['elevate', 'interstellar', 'icebreaker', 'mindwave', 'maya'];
+
+  for (const bId of visualFirstBrands) {
+    const dna = loadBrandCreativeDna(bId);
+    assert.equal(dna.requireFullBleedVisual, true, `${bId} must require full-bleed visual`);
+    for (const banned of bannedPdfArchetypes) {
+      assert.ok(dna.bannedArchetypes.includes(banned), `${bId} must ban ${banned}`);
+      const forced = selectVisualDirection({
+        ledgerEntries: [],
+        brandId: bId,
+        archetypeOverride: banned,
+        enabledArchetypes: [banned],
+      });
+      assert.notEqual(forced.archetypeId, banned, `${bId} must never resolve to banned archetype ${banned}`);
+    }
+  }
+
+  const elevateMeta = {
+    id: 'elevate',
+    name: 'Elevate',
+    webUrl: 'https://sentaient.com/elevate',
+    heroAsset: 'public/elevate_action_hero.jpg',
+    heroGallery: [
+      'public/elevate_action_hero.jpg',
+      'public/elevate_survival_storm.jpg',
+      'public/elevate_cliff_drop.jpg',
+    ],
+    logoAsset: 'public/elevate_logo_final.png',
+    accentHex: '#38BDF8',
+    category: 'Backcountry Snowboarding Survival Game',
+    tagline: 'Carve Alaskan spines, drop 400ft granite cliffs & survive alpine whiteouts.',
+  };
+
+  for (const archId of ['cinematic_action_poster', 'game_hud_keyart', 'editorial_magazine_cover']) {
+    const html = buildEditorialCoverHtml({
+      width: 1080,
+      height: 1350,
+      archetypeId: archId,
+      creative: {
+        eyebrow: 'BACKCOUNTRY SURVIVAL',
+        coverHeadline: 'Drop the Alaskan Spine',
+        accentPhrase: 'Alaskan Spine',
+        subheadline: '400ft sheer cliff drops and whiteout carving physics live in browser.',
+        shortDomain: 'sentaient.com/elevate',
+        heroStat: { value: '416FT', label: 'CLIFF DROP' },
+      },
+      brandMeta: elevateMeta,
+      issueNumber: '01',
+    });
+    assert.ok(html.includes('<img src="/public/elevate_'), `${archId} must embed full-bleed Elevate key-art image`);
+  }
+
+  // Ensure Elevate rotates across full-bleed visual archetypes (including split diptych & bento),
+  // bans text-only/PDF boxes, removes forced editorial_poster hijack, and caps carousels at 4
+  const elevateDna = loadBrandCreativeDna('elevate');
+  assert.deepEqual(elevateDna.allowedArchetypes, [
+    'cinematic_action_poster',
+    'game_hud_keyart',
+    'editorial_magazine_cover',
+    'split_editorial_diptych',
+    'bento_feature_grid',
+  ]);
+  assert.ok(elevateDna.bannedArchetypes.includes('bold_manifesto_quote'));
+  assert.ok(elevateDna.bannedArchetypes.includes('monolith_hardware_frame'));
+  assert.equal(elevateDna.defaultFormat, undefined);
+  assert.equal(elevateDna.maxCarouselSlides, 4);
+
+  const elevateDir = selectVisualDirection({ ledgerEntries: [], brandId: 'elevate', formatOverride: 'auto' });
+  assert.ok(POST_FORMATS.includes(elevateDir.postFormat));
+  assert.ok(elevateDna.allowedArchetypes.includes(elevateDir.archetypeId));
+
+  const elevatePkg = buildDeterministicCreativePackage({
+    candidate: { title: 'Drop off 400ft Alaskan cliffs', bodyText: 'Carve steep Alaskan spines and survive whiteouts.' },
+    brandMeta: elevateMeta,
+  });
+  assert.equal(elevatePkg.slides[0].headline, 'Razor Alaskan spines');
+  assert.ok(!/old playbook/i.test(JSON.stringify(elevatePkg.slides)));
+
+  // Ensure visual QA hard-fails if banned PDF archetype slips into a visual-first brand
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_dna_qa_'));
+  try {
+    const qaBlocked = await runVisualQualityGate({
+      imagePaths: [path.join(REPO_ROOT, 'public', 'elevate_action_hero.jpg')],
+      brand: elevateMeta,
+      copy: { hook: 'Drop the Alaskan Spine' },
+      archetypeId: 'bold_manifesto_quote',
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaBlocked.passed, false);
+    assert.ok(qaBlocked.blockingIssues.some((msg) => /banned/i.test(msg)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
+test('cmo-guardrails blocks cryptic acronyms (0ms/Oms, telemetry, robotic jargon), auto-heals drafts, and enforces prominent brand lockups across all 15 brands', async () => {
+  const dnaRoot = loadBrandCreativeDna();
+  const brandIds = Object.keys(dnaRoot.brands || {});
+  assert.equal(brandIds.length, 15);
+
+  // Every single one of the 15 brands MUST have a plain-English appDescriptor, hooks, 3 featureBenefits, and pass CMO audit
+  for (const id of brandIds) {
+    const dna = loadBrandCreativeDna(id);
+    assert.ok(dna.appDescriptor && dna.appDescriptor.length >= 8, `${id} missing appDescriptor`);
+    assert.ok(Array.isArray(dna.plainEnglishHooks) && dna.plainEnglishHooks.length >= 2, `${id} missing plainEnglishHooks`);
+    assert.ok(Array.isArray(dna.featureBenefits) && dna.featureBenefits.length === 3, `${id} must have 3 featureBenefits`);
+    const audit = auditCmoCreativePackage({
+      brandId: id,
+      brandName: dna.name,
+      dna,
+      creative: {
+        coverHeadline: dna.plainEnglishHooks[0],
+        subheadline: `${dna.featureBenefits[0]}.`,
+        heroStat: dna.hudMetrics?.[0] || { value: '24/7 LIVE', label: 'READY NOW' },
+        appDescriptor: dna.appDescriptor,
+        featureBenefits: dna.featureBenefits,
+      },
+    });
+    assert.equal(audit.passed, true, `${id} failed CMO audit: ${audit.violations.join('; ')}`);
+  }
+
+  // Bad Sphinx "Oms" / "telemetry" post MUST fail CMO audit hard
+  const badSphinxAudit = auditCmoCreativePackage({
+    brandId: 'sphinx',
+    brandName: 'Sphinx',
+    dna: loadBrandCreativeDna('sphinx'),
+    creative: {
+      coverHeadline: 'Outrun the shockwave',
+      subheadline: 'Triangulate seismic telemetry before the ground even shifts.',
+      heroStat: { value: '0ms', label: 'TRUE ZERO LAG' },
+      appDescriptor: '',
+      featureBenefits: [],
+    },
+  });
+  assert.equal(badSphinxAudit.passed, false);
+  assert.equal(badSphinxAudit.checks.noCrypticJargon, false);
+  assert.equal(badSphinxAudit.checks.hasFeatureBenefits, false);
+
+  // Bad Elevate robotic jargon MUST fail CMO audit hard
+  const badElevateAudit = auditCmoCreativePackage({
+    brandId: 'elevate',
+    brandName: 'Elevate',
+    dna: loadBrandCreativeDna('elevate'),
+    creative: {
+      coverHeadline: 'Mastering high consequence lines in technical alpine terrain',
+      subheadline: 'Technical alpine terrain execution.',
+      heroStat: { value: '416FT', label: 'CLIFF DROP' },
+      appDescriptor: '3D Snowboarding Survival Game',
+      featureBenefits: ['One benefit only'],
+    },
+  });
+  assert.equal(badElevateAudit.passed, false);
+  assert.equal(badElevateAudit.checks.noCrypticJargon, false);
+
+  // enforceCmoGuardrails MUST auto-heal offending jargon into crisp plain-English hooks + 3 featureBenefits
+  const healedSphinx = enforceCmoGuardrails({
+    brandMeta: { id: 'sphinx', name: 'Sphinx', category: 'Real-Time Disaster Alerts' },
+    dna: loadBrandCreativeDna('sphinx'),
+    creative: {
+      coverHeadline: 'OMS zero lag alert',
+      subheadline: 'Triangulate seismic telemetry before sirens.',
+      heroStat: { value: '0ms', label: 'ZERO LAG' },
+      featureBenefits: [],
+    },
+  });
+  assert.equal(healedSphinx.audit.passed, true);
+  assert.ok(!/\b(0ms|oms|telemetry|triangulat)/i.test(JSON.stringify(healedSphinx.creative)));
+  assert.equal(healedSphinx.creative.featureBenefits.length, 3);
+
+  // Rendered HTML for sculptural_data_poster & cinematic_action_poster MUST include >=96px logo, >=42px brand name, descriptor & benefits
+  const sphinxHtml = buildEditorialCoverHtml({
+    width: 1080,
+    height: 1350,
+    archetypeId: 'sculptural_data_poster',
+    creative: healedSphinx.creative,
+    brandMeta: {
+      id: 'sphinx',
+      name: 'Sphinx',
+      webUrl: 'https://sentaient.com/sphinx',
+      heroAsset: 'public/autopilot_command_center.jpg',
+      logoAsset: 'public/sphinx_logo_final.png',
+    },
+  });
+  assert.ok(sphinxHtml.includes('width:114px;height:114px'), 'Sphinx logo chip must be >=114px');
+  assert.ok(sphinxHtml.includes('font-size:58px'), 'Sphinx brand name must be >=58px');
+  assert.ok(sphinxHtml.includes('font-size:28px'), 'Sphinx website URL must be >=28px');
+  assert.ok(sphinxHtml.includes('font-size:20px;font-weight:800'), 'Sphinx CTA pill must be >=20px bold');
+  assert.ok(!sphinxHtml.includes('backdrop-filter'), 'Must not include backdrop-filter (causes Chromium --disable-gpu tile artifact)');
+  assert.ok(sphinxHtml.includes('REAL-TIME DISASTER &amp; SAFETY ALERTS'), 'Sphinx appDescriptor must render');
+  assert.ok(sphinxHtml.includes(healedSphinx.creative.featureBenefits[0].replace(/&/g, '&amp;')), 'Sphinx featureBenefits must render on visual');
+  assert.ok(!/>Oms</i.test(sphinxHtml) && !/>0ms</i.test(sphinxHtml), 'Must never render cryptic Oms/0ms headline');
+
+  // visual-qa hard-fails if cryptic jargon slips into creative object
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_cmo_qa_'));
+  try {
+    const qaFail = await runVisualQualityGate({
+      imagePaths: [path.join(REPO_ROOT, 'public', 'autopilot_command_center.jpg')],
+      brand: { id: 'sphinx', name: 'Sphinx' },
+      copy: { hook: 'Outrun the shockwave' },
+      creative: {
+        coverHeadline: 'OMS zero lag',
+        subheadline: 'Triangulate seismic telemetry.',
+        heroStat: { value: '0ms', label: 'ZERO LAG' },
+        featureBenefits: [],
+      },
+      outDir: tmpDir,
+      geminiApiKey: '',
+    });
+    assert.equal(qaFail.passed, false);
+    assert.ok(qaFail.blockingIssues.some((m) => /CMO Guardrail/i.test(m)));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('platform-rate-limits hard-clamps caps, enforces 24h/cooldown/same-brand ceilings, filters per-IG account placements, and diversifies LinkedIn copy', async () => {
+  // 1. Absolute hard caps cannot be exceeded by user config
+  const clamped = normalizePlatformSafeLimits({
+    linkedin: { maxPer24h: 99, minCooldownMinutes: 5 },
+    facebook: { maxPer24h: 99 },
+    instagramCentral: { maxTotalPer24h: 100, maxFeedPer24h: 50 },
+    instagramPerAccount: { maxTotalPer24h: 50, maxFeedPer24h: 25 },
+    x: { maxPer24h: 40 },
+    tiktok: { maxPer24h: 30 },
+    youtube: { maxPer24h: 12 },
+  });
+  assert.equal(clamped.linkedin.maxPer24h, HARD_PLATFORM_CEILINGS.linkedin.absoluteHardMax);
+  assert.equal(clamped.linkedin.minCooldownMinutes, 60);
+  assert.equal(clamped.facebook.maxPer24h, HARD_PLATFORM_CEILINGS.facebook.absoluteHardMax);
+  assert.equal(clamped.instagramCentral.maxTotalPer24h, HARD_PLATFORM_CEILINGS.instagramCentral.absoluteHardMaxTotal);
+  assert.equal(clamped.instagramPerAccount.maxTotalPer24h, HARD_PLATFORM_CEILINGS.instagramPerAccount.absoluteHardMaxTotal);
+  assert.equal(clamped.x.maxPer24h, HARD_PLATFORM_CEILINGS.x.absoluteHardMax);
+  assert.equal(clamped.tiktok.maxPer24h, HARD_PLATFORM_CEILINGS.tiktok.absoluteHardMax);
+  assert.equal(clamped.youtube.maxPer24h, HARD_PLATFORM_CEILINGS.youtube.absoluteHardMax);
+
+  // 2. Per-platform & per-IG-account enforcement
+  const now = new Date('2026-12-23T06:00:00Z');
+  const hAgo = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const sampleLedger = [
+    {
+      runId: 'r1',
+      status: 'published',
+      brandId: 'elevate',
+      publishedAt: hAgo(2),
+      platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+      liveUrls: [
+        { platform: 'linkedin', postId: 'li1' },
+        { platform: 'facebook', postId: 'fb1' },
+        { platform: 'telegram', postId: 'tg1' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p1' },
+        { platform: 'instagram', accountId: '17841466889608731', placement: 'post', postId: 'p2' },
+      ],
+    },
+    {
+      runId: 'r2',
+      status: 'published',
+      brandId: 'sphinx',
+      publishedAt: hAgo(7),
+      platforms: ['instagram', 'facebook', 'linkedin'],
+      liveUrls: [
+        { platform: 'linkedin', postId: 'li2' },
+        { platform: 'facebook', postId: 'fb2' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p3' },
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'story', postId: 's1' },
+      ],
+    },
+    {
+      runId: 'r3',
+      status: 'published',
+      brandId: 'mindwave',
+      publishedAt: hAgo(11),
+      platforms: ['instagram'],
+      liveUrls: [
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p4' },
+      ],
+    },
+    {
+      runId: 'r4',
+      status: 'published',
+      brandId: 'legaleagle',
+      publishedAt: hAgo(16),
+      platforms: ['instagram'],
+      liveUrls: [
+        { platform: 'instagram', accountId: '17841467094169108', placement: 'post', postId: 'p5' },
+      ],
+    },
+  ];
+
+  const check = filterTargetsBySafeCeilings({
+    platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+    brandId: 'fantasyquant',
+    instagramTargets: ['17841467094169108', '17841466889608731', '17841499999999999'],
+    instagramPlacements: ['post', 'story'],
+    ledgerEntries: sampleLedger,
+    now,
+  });
+
+  // LinkedIn is at 2/2 in 24h -> MUST be blocked
+  assert.equal(check.allowedPlatforms.includes('linkedin'), false);
+  // Central IG @9108 is at 4/4 Feed posts -> Feed blocked, Story STILL allowed
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841467094169108'], ['story']);
+  // Central IG @8731 is at 1/4 Feed & 2h < 3h feed cooldown -> Feed blocked, Story allowed
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841466889608731'], ['story']);
+  // Untouched app IG @9999 -> BOTH post + story allowed!
+  assert.deepEqual(check.allowedInstagramAccountPlacements['17841499999999999'], ['post', 'story']);
+  assert.equal(check.allowedPlatforms.includes('instagram'), true);
+  assert.equal(check.allowedPlatforms.includes('facebook'), true);
+  assert.equal(check.allowedPlatforms.includes('telegram'), true);
+
+  // Same-brand LinkedIn 48h cooldown check (even when 24h count is 0)
+  const sameBrandCheck = filterTargetsBySafeCeilings({
+    platforms: ['linkedin'],
+    brandId: 'elevate',
+    ledgerEntries: [{
+      runId: 'old_li',
+      status: 'published',
+      brandId: 'elevate',
+      publishedAt: hAgo(30),
+      platforms: ['linkedin'],
+      liveUrls: [{ platform: 'linkedin', postId: 'li_old' }],
+    }],
+    now,
+  });
+  assert.equal(sameBrandCheck.allowedPlatforms.includes('linkedin'), false);
+  assert.ok(sameBrandCheck.blockedPlatforms[0].reason.includes('same-brand cooldown'));
+
+  // 3. LinkedIn narrative variety: across 12 titles, NOT all use "Before:" / "Old way:"
+  const titles = [
+    'Alpha Launch Update',
+    'Beta Signal Breakdown',
+    'Gamma Workflow Notes',
+    'Delta Strategy Guide',
+    'Epsilon Speed Gains',
+    'Zeta Field Report',
+    'Eta Playbook Release',
+    'Theta Market Read',
+  ];
+  const liPosts = titles.map((t) =>
+    buildDeterministicCreativePackage({
+      candidate: { title: t, bodyText: 'Focus on crisp outcomes and real browser speed for everyday users.' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx', webUrl: 'https://sentaient.com/sphinx' },
+    }).captions.linkedin
+  );
+  const beforeCount = liPosts.filter((p) => /^Before:/m.test(p)).length;
+  const bulletCount = liPosts.filter((p) => /^• /m.test(p)).length;
+  const hotTakeCount = liPosts.filter((p) => /^Hot take:/m.test(p)).length;
+  assert.ok(beforeCount < liPosts.length, 'LinkedIn must not repeat Before/After template on every post');
+  assert.ok(bulletCount >= 1 && hotTakeCount >= 1, `Expected varied LinkedIn styles, got before=${beforeCount}, bullet=${bulletCount}, hotTake=${hotTakeCount}`);
+
+  // 4. publishDirectInstagram respects media.allowedInstagramAccountPlacements
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ig_ceil_'));
+  const cardPath = path.join(tmpDir, 'card.png');
+  fs.writeFileSync(cardPath, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  const igCalls = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    igCalls.push(String(url));
+    if (String(url).includes('/media_publish')) {
+      return new Response(JSON.stringify({ id: 'ig_pub_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (String(url).includes('fields=permalink')) {
+      return new Response(JSON.stringify({ permalink: 'https://instagram.com/p/test' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ id: 'container_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const res = await publishDirectInstagram({
+      brand: { id: 'fantasyquant', name: 'Fantasy Quant' },
+      copy: { shortPost: 'Test IG ceiling filter' },
+      media: {
+        cardPath,
+        instagramPlacements: ['post', 'story'],
+        allowedInstagramAccountPlacements: {
+          '17841499999999999': ['post'],
+        },
+      },
+      runId: 'ceil_test',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'real_meta_token_1234567890',
+        INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108,17841466889608731',
+        INSTAGRAM_ACCOUNT_ID: '17841499999999999',
+        SUPABASE_URL: 'https://dummy.supabase.co',
+      },
+    });
+    assert.ok(igCalls.every((u) => !u.includes('17841467094169108') && !u.includes('17841466889608731')), 'Capped central IG accounts must be skipped');
+    assert.ok(res.accountResults.length <= 1);
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('editorial-studio enforces WCAG contrast, blocks polluted legacy hero assets, and fixes MindWave dangling/duplicate slide copy', () => {
+  // 1. Every brand darkAccent achieves >= 7.0:1 contrast on #050A14, and pickAccessibleTextColor achieves >= 7.0:1
+  for (const [brandId, pal] of Object.entries(BRAND_EDITORIAL_PALETTES)) {
+    const darkRatio = computeContrastRatio(pal.darkAccent, '#050A14');
+    assert.ok(darkRatio >= 7.0, `${brandId} darkAccent ${pal.darkAccent} contrast on #050A14 is ${darkRatio} (< 7.0)`);
+    const ctaText = pickAccessibleTextColor(pal.darkAccent);
+    const ctaRatio = computeContrastRatio(pal.darkAccent, ctaText);
+    assert.ok(ctaRatio >= 7.0, `${brandId} CTA text ${ctaText} on ${pal.darkAccent} is ${ctaRatio} (< 7.0)`);
+  }
+
+  // 2. Polluted legacy assets are blocked even if injected via brandProfile/brandMeta
+  const pollutedProfile = {
+    assets: {
+      heroAsset: 'public/mirror_lake_hero.jpg',
+      approvedGallery: ['public/mirror_lake_hero.jpg', 'public/ocean_hero.jpg', 'public/hero_slide_mindwave.jpg'],
+    },
+  };
+  const mwCreative = buildDeterministicCreativePackage({
+    candidate: {
+      title: 'Calibrate deep focus with synchronized binaural brainwave acoustics',
+      bodyText: 'MindWave blends precision binaural beats and soothing visual waves in one calm studio. Quiet racing thoughts fast without noisy playlists.',
+    },
+    brandMeta: {
+      id: 'mindwave',
+      name: 'MindWave',
+      webUrl: 'https://sentaient.com/mindwave',
+      heroAsset: 'public/mirror_lake_hero.jpg',
+      tagline: 'Focus, calm & deep-sleep soundscapes in your browser.',
+    },
+    brandProfile: pollutedProfile,
+  });
+
+  // Dangling modifiers must never terminate the headline
+  const lastWord = mwCreative.coverHeadline.split(/\s+/).pop().toLowerCase().replace(/[^a-z]/g, '');
+  assert.ok(!['binaural', 'synchronized', 'acoustic'].includes(lastWord), `Headline ended on dangling modifier: "${mwCreative.coverHeadline}"`);
+
+  // Slide 2 body, Slide 4 body, and Slide 4 takeaway must not repeat verbatim
+  assert.notEqual(mwCreative.slides[0].body, mwCreative.slides[2].body, 'Slide 2 and Slide 4 bodies must differ');
+  assert.notEqual(mwCreative.slides[0].body, mwCreative.slides[2].takeaway, 'Slide 2 body and Slide 4 takeaway must differ');
+
+  // Rendered cover & carousel endcard must never reference any banned polluted asset
+  const coverHtml = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    creative: mwCreative,
+    brandMeta: { id: 'mindwave', name: 'MindWave', webUrl: 'https://sentaient.com/mindwave' },
+    brandProfile: pollutedProfile,
+  });
+  const endcardHtml = buildCarouselSlideHtml({
+    archetypeId: 'monolith_hardware_frame',
+    slideKind: 'endcard',
+    slideNumber: 5,
+    totalSlides: 5,
+    creative: mwCreative,
+    brandMeta: { id: 'mindwave', name: 'MindWave', webUrl: 'https://sentaient.com/mindwave', tagline: 'Focus, calm & deep-sleep soundscapes.' },
+    brandProfile: pollutedProfile,
+  });
+  for (const bannedFile of BANNED_POLLUTED_HERO_ASSETS) {
+    assert.ok(!coverHtml.includes(bannedFile), `Cover HTML leaked banned asset: ${bannedFile}`);
+    assert.ok(!endcardHtml.includes(bannedFile), `Endcard HTML leaked banned asset: ${bannedFile}`);
+  }
+  assert.ok(endcardHtml.includes('color:#F8FAFC'), 'Endcard subtext must render crisp #F8FAFC on dark backgrounds');
+  assert.ok(
+    coverHtml.includes('mindwave_focus_keyart.jpg') ||
+      coverHtml.includes('mindwave_calm_sanctuary.jpg') ||
+      coverHtml.includes('mindwave_sleep_waves.jpg') ||
+      coverHtml.includes('/public/app-media/mindwave/'),
+    'Expected clean MindWave key art or connected app-media capture on cover'
+  );
+
+  // Brand Creative DNA config itself must contain zero banned assets
+  const dnaRaw = fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8');
+  for (const bannedFile of BANNED_POLLUTED_HERO_ASSETS) {
+    assert.ok(!dnaRaw.includes(bannedFile), `brand-creative-dna.json still references banned asset: ${bannedFile}`);
+  }
+});
+
+test('visual-art-generator builds zero-text per-post prompts, parses Gemini image responses, and all 15 brands have unique multi-image rotating galleries', async () => {
+  // 1. Prompt builder creates distinct zero-text prompts per post & slide
+  const p1 = buildVisualArtPrompt({
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    creative: { coverHeadline: 'Know Seconds Before Sirens Sound', subheadline: 'Live storm and quake alerts.' },
+    slideIndex: 0,
+    totalVariants: 2,
+    seed: 'run_a',
+  });
+  const p2 = buildVisualArtPrompt({
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    creative: { coverHeadline: 'Protect Your Home Perimeter Live', subheadline: 'Instant safety notifications.' },
+    slideIndex: 0,
+    totalVariants: 2,
+    seed: 'run_b',
+  });
+  assert.notEqual(p1, p2, 'Two posts for the same brand must generate distinct visual art prompts');
+  assert.match(p1, /ZERO text/i);
+  assert.match(p1, /ZERO logos/i);
+
+  // 2. generatePostVisualArt parses mocked Gemini image response & saves normalized JPEG
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_visart_'));
+  const fakePng = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGP4z8BAEmIY1TCqYQQHAQBTQwEP5F236AAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  // Pad valid PNG dimensions? Sharp handles any valid PNG — create a 64x64 PNG dynamically via sharp
+  const sharp = (await import('sharp')).default;
+  const noisy = Buffer.alloc(240 * 320 * 3);
+  for (let i = 0; i < noisy.length; i += 1) noisy[i] = (i * 37 + (i >>> 3) * 17) & 255;
+  const realSampleBuf = await sharp(noisy, { raw: { width: 240, height: 320, channels: 3 } }).png().toBuffer();
+
+  try {
+    const okRes = await generatePostVisualArt({
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      creative: { coverHeadline: 'Storm Warnings Before Sirens' },
+      postFormat: 'editorial_poster',
+      outDir: tmpDir,
+      runId: 'mock_ok',
+      env: { GEMINI_API_KEY: 'test_gemini_key_123456' },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ inlineData: { mimeType: 'image/png', data: realSampleBuf.toString('base64') } }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ),
+    });
+    assert.equal(okRes.source, 'ai_bespoke');
+    assert.equal(okRes.paths.length, 1);
+    assert.ok(fs.existsSync(okRes.paths[0]));
+
+    // Disabled / missing key falls back gracefully
+    const offRes = await generatePostVisualArt({
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      creative: { coverHeadline: 'Storm Warnings Before Sirens' },
+      outDir: tmpDir,
+      creativeControls: { autoGenerateBackgrounds: false },
+      env: { GEMINI_API_KEY: 'test_gemini_key_123456' },
+    });
+    assert.equal(offRes.source, 'gallery_rotated');
+    assert.equal(offRes.paths.length, 0);
+
+    // 3. buildEditorialCoverHtml & buildCarouselSlideHtml serve /dynamic/0 when dynamicHeroPaths passed
+    const dynCover = buildEditorialCoverHtml({
+      archetypeId: 'monolith_hardware_frame',
+      creative: { coverHeadline: 'Test Dynamic Backdrop', shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      dynamicHeroPaths: okRes.paths,
+    });
+    const dynSlide = buildCarouselSlideHtml({
+      archetypeId: 'cinematic_action_poster',
+      slideKind: 'endcard',
+      creative: { coverHeadline: 'Test Dynamic Backdrop', shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+      dynamicHeroPaths: okRes.paths,
+    });
+    assert.ok(dynCover.includes('/dynamic/0'), 'Cover must use dynamic bespoke backdrop when supplied');
+    assert.ok(dynSlide.includes('/dynamic/0'), 'Carousel slide must use dynamic bespoke backdrop when supplied');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    void fakePng;
+  }
+
+  // 4. Static gallery automatically rotates across consecutive posts for EVERY archetype
+  const sphinxCover1 = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    issueNumber: '01',
+    creative: { coverHeadline: 'Storm Alert Alpha', shortDomain: 'sentaient.com/sphinx' },
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+  });
+  const sphinxCover2 = buildEditorialCoverHtml({
+    archetypeId: 'monolith_hardware_frame',
+    issueNumber: '02',
+    creative: { coverHeadline: 'Home Shield Beta', shortDomain: 'sentaient.com/sphinx' },
+    brandMeta: { id: 'sphinx', name: 'Sphinx' },
+  });
+  const extractImg = (html) => (html.match(/<img src="(\/public\/(?:sphinx_|app-media\/sphinx\/)[^"]+)"/) || [])[1];
+  const img1 = extractImg(sphinxCover1);
+  const img2 = extractImg(sphinxCover2);
+  assert.ok(img1 && img2, 'Expected valid hero image URLs on both Sphinx covers');
+
+  // Check across issues 01..06 that BOTH Sphinx gallery images get used (no stuck index 0!)
+  const seenSphinx = new Set();
+  for (let n = 1; n <= 6; n += 1) {
+    const h = buildEditorialCoverHtml({
+      archetypeId: 'monolith_hardware_frame',
+      issueNumber: String(n).padStart(2, '0'),
+      creative: { coverHeadline: `Alert Check ${n}`, shortDomain: 'sentaient.com/sphinx' },
+      brandMeta: { id: 'sphinx', name: 'Sphinx' },
+    });
+    seenSphinx.add(extractImg(h));
+  }
+  assert.ok(seenSphinx.size >= 2, `Expected Sphinx cover to rotate across >=2 backdrops, saw: ${[...seenSphinx]}`);
+
+  // 5. ALL 15 brands in brand-creative-dna.json have >= 2 clean existing images and UNIQUE heroGallery[0]
+  const dnaFull = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'autopilot/publisher/config/brand-creative-dna.json'), 'utf-8')
+  );
+  const primarySet = new Set();
+  for (const [id, b] of Object.entries(dnaFull.brands)) {
+    const gal = b.heroGallery || [];
+    assert.ok(gal.length >= 2, `Brand ${id} should have >= 2 rotating backdrops, got ${gal.length}`);
+    for (const rel of gal) {
+      assert.ok(fs.existsSync(path.join(REPO_ROOT, rel)), `Missing gallery file for ${id}: ${rel}`);
+      assert.ok(!BANNED_POLLUTED_HERO_ASSETS.has(path.basename(rel)), `Banned asset in ${id}: ${rel}`);
+    }
+    assert.ok(!primarySet.has(gal[0]), `Duplicate primary heroGallery[0] across brands: ${id} -> ${gal[0]}`);
+    primarySet.add(gal[0]);
+  }
+});
+
+test('connected 15-app media registry & smart selector cover all apps without repetition', () => {
+  const EXPECTED_BRANDS = [
+    'sentaient',
+    'sphinx',
+    'contangoquant',
+    'liquid',
+    'pyramid',
+    'autopilot',
+    'maya',
+    'matrix',
+    'lightspeed',
+    'legaleagle',
+    'mindwave',
+    'elevate',
+    'icebreaker',
+    'interstellar',
+    'fantasyquant',
+  ];
+
+  const registry = loadAppMediaRegistry({ forceReload: true });
+  assert.ok(registry?.brands, 'Expected app-media-registry.json to load with brands map');
+
+  for (const id of EXPECTED_BRANDS) {
+    const entry = registry.brands[id];
+    assert.ok(entry, `Missing registry entry for ${id}`);
+    assert.equal(entry.hasWorld3d, true, `${id} must have hasWorld3d=true`);
+    assert.equal(entry.hasDemoImages, true, `${id} must have hasDemoImages=true`);
+    assert.equal(entry.hasDemoVideo, true, `${id} must have hasDemoVideo=true`);
+    for (const asset of entry.assets || []) {
+      const fullPath = path.join(REPO_ROOT, asset.path);
+      assert.ok(fs.existsSync(fullPath), `Missing captured media asset on disk for ${id}: ${asset.path}`);
+    }
+  }
+
+  const demoPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'monolith_hardware_frame',
+    slideIndex: 0,
+    slideKind: 'cover',
+    headline: 'Inside the live dashboard demo UI',
+    usedPaths: new Set(),
+  });
+  assert.equal(demoPick.type, 'app_demo_ui', `Expected app_demo_ui for demo cover, got ${demoPick.type}`);
+
+  const used = new Set();
+  const fullBleedPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'cinematic_action_poster',
+    slideIndex: 2,
+    slideKind: 'contrast',
+    headline: 'Explore the 3D world universe',
+    usedPaths: used,
+  });
+  assert.equal(fullBleedPick.type, 'editorial_keyart', `Full-bleed archetypes must ONLY pick clean editorial_keyart, got ${fullBleedPick.type}`);
+  assert.ok(!/world\.jpg|demo_0\d\.jpg/i.test(fullBleedPick.path), 'Full-bleed archetypes must never pick world.jpg or demo screenshots');
+  assert.ok(used.has(fullBleedPick.path), 'Selector must record chosen path in usedPaths');
+
+  const secondPick = selectBestBackgroundForSlide({
+    brandId: 'sphinx',
+    archetypeId: 'cinematic_action_poster',
+    slideIndex: 2,
+    slideKind: 'contrast',
+    headline: 'Explore the 3D world universe',
+    usedPaths: used,
+  });
+  assert.notEqual(secondPick.path, fullBleedPick.path, 'Selector must avoid repeating paths already in usedPaths');
+
+  const pool = getBrandMediaPool('autopilot');
+  assert.ok(pool.world3d.length >= 1, 'Expected AutoPilot world3d asset');
+  assert.ok(pool.appDemoUi.length >= 1, 'Expected AutoPilot appDemoUi asset');
+
+  const demoVideoPath = getBrandDemoVideoPath('autopilot');
+  assert.ok(demoVideoPath && demoVideoPath.endsWith('.mp4') && fs.existsSync(demoVideoPath), 'Expected existing demo.mp4 for AutoPilot');
+});
+
+test('brand profile manager enforces exact char limits, official API syncs, and read-only copy kits', async () => {
+  const {
+    SOCIAL_PROFILE_CAPABILITIES,
+    buildBrandProfileKit,
+    syncTelegramProfile,
+    syncFacebookPagePicture,
+    syncBlueskyProfile,
+  } = await import('../src/profile-manager.mjs');
+
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.telegram.apiMode, 'direct_api');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.bluesky.apiMode, 'direct_api');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.facebook.canEditAvatar, true);
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.facebook.canEditBio, false);
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.instagram.apiMode, 'copy_kit');
+  assert.equal(SOCIAL_PROFILE_CAPABILITIES.tiktok.bioMaxChars, 80);
+
+  const kit = buildBrandProfileKit({
+    id: 'sphinx',
+    name: 'Sphinx',
+    category: 'Real Estate & Geospatial Intelligence',
+    webUrl: 'https://sentaient.com/sphinx',
+    approvedFacts: ['Instant parcel intel, severe weather radar, and site risk analysis built for real-world operators across every US county.'],
+    assets: { logoAsset: 'public/sphinx_logo_final.png' },
+  }, { handles: ['@sphinx_defense'] });
+
+  assert.ok(kit.bios.instagram.length <= 150);
+  assert.ok(kit.bios.tiktok.length <= 80);
+  assert.ok(kit.bios.x.length <= 160);
+  assert.ok(kit.bios.telegram.length <= 255);
+  assert.equal(kit.logoPath, '/sphinx_logo_final.png');
+
+  const tgCalls = [];
+  const fakeFetch = async (url, opts) => {
+    tgCalls.push({ url, method: opts?.method || 'GET' });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, accessJwt: 'jwt', did: 'did:plc:123', blob: { ref: 'b' }, value: {} }),
+    };
+  };
+
+  const tgRes = await syncTelegramProfile({ chatId: '@test', title: 'Sphinx', bio: 'Hello', botToken: 'tok123', fetchImpl: fakeFetch });
+  assert.equal(tgRes.ok, true);
+  assert.ok(tgCalls.some((c) => c.url.includes('setChatDescription')));
+  assert.ok(tgCalls.some((c) => c.url.includes('setChatTitle')));
+
+  const fbRes = await syncFacebookPagePicture({ pageId: '123', pageAccessToken: 'tok', logoUrl: 'https://sentaient.com/sphinx_logo_final.png', fetchImpl: fakeFetch });
+  assert.equal(fbRes.ok, true);
+  assert.deepEqual(fbRes.updatedFields, ['avatar']);
+
+  const bsRes = await syncBlueskyProfile({ handle: 'sentaient.bsky.social', appPassword: 'pw', displayName: 'Sphinx', bio: 'Bio', fetchImpl: fakeFetch });
+  assert.equal(bsRes.ok, true);
+  assert.deepEqual(bsRes.updatedFields, ['title', 'bio']);
+});
+
+test('markLibraryItemPublishedInSupabase, direct Meta metrics, and enriched calibrateProjections work cleanly', async () => {
+  const { markLibraryItemPublishedInSupabase } = await import('../src/library-publisher.mjs');
+  const { fetchDirectMetaMetricsForEntry, calibrateProjections } = await import('../src/performance-eval.mjs');
+
+  const calls = [];
+  const fakeSbFetch = async (url, opts) => {
+    calls.push({ url, method: opts?.method || 'GET', body: opts?.body ? JSON.parse(opts.body) : null });
+    if (opts?.method === 'PATCH') return { ok: true, status: 204, text: async () => '' };
+    return { ok: true, status: 200, json: async () => [{ id: 'ap_123', status: 'ready_to_publish', details: { scores: { overall: 94 } } }] };
+  };
+  const wb = await markLibraryItemPublishedInSupabase({
+    libraryId: 'ap_123',
+    runId: 'lib_sphinx_1',
+    status: 'published',
+    platforms: ['instagram', 'facebook'],
+    liveUrls: [{ platform: 'facebook', url: 'https://fb.com/1', postId: '111_222' }],
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_test' },
+    fetchImpl: fakeSbFetch,
+  });
+  assert.equal(wb.ok, true);
+  assert.equal(wb.mode, 'updated');
+  const patchCall = calls.find((c) => c.method === 'PATCH');
+  assert.equal(patchCall.body.status, 'published');
+  assert.equal(patchCall.body.details.publishCategory, 'posted');
+  assert.equal(patchCall.body.details.postedRunId, 'lib_sphinx_1');
+
+  const freshCalls = [];
+  const fakeFreshFetch = async (url, opts) => {
+    freshCalls.push({ url, method: opts?.method || 'GET', body: opts?.body ? JSON.parse(opts.body) : null });
+    if (url.includes('order=content_number.desc')) {
+      return { ok: true, status: 200, json: async () => [{ content_number: 1126 }] };
+    }
+    if (opts?.method === 'POST') return { ok: true, status: 201, text: async () => '' };
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  const wbFresh = await markLibraryItemPublishedInSupabase({
+    libraryId: 'fresh_test_1',
+    runId: 'lib_elevate_fresh_1',
+    brandName: 'Elevate',
+    title: 'Fresh Elevate Post',
+    status: 'published',
+    platforms: ['instagram'],
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_test' },
+    fetchImpl: fakeFreshFetch,
+  });
+  assert.equal(wbFresh.ok, true);
+  assert.equal(wbFresh.mode, 'inserted');
+  const postCall = freshCalls.find((c) => c.method === 'POST');
+  assert.equal(postCall.body.content_number, 1127);
+  assert.equal(postCall.body.details.publishCategory, 'posted');
+
+  const fakeMetaFetch = async (url) => {
+    if (url.includes('180000001?fields=')) return { ok: true, json: async () => ({ like_count: 12, comments_count: 3 }) };
+    if (url.includes('180000001/insights')) return { ok: true, json: async () => ({ data: [{ name: 'views', values: [{ value: 400 }] }, { name: 'reach', values: [{ value: 320 }] }, { name: 'saved', values: [{ value: 5 }] }] }) };
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+  const metrics = await fetchDirectMetaMetricsForEntry(
+    { liveUrls: [{ platform: 'instagram', postId: '180000001' }] },
+    { META_PAGE_ACCESS_TOKEN: 'meta_tok' },
+    fakeMetaFetch
+  );
+  assert.equal(metrics.views, 400);
+  assert.equal(metrics.reach, 320);
+  assert.equal(metrics.likes, 12);
+  assert.equal(metrics.engagements, 20);
+
+  const cal = calibrateProjections({
+    publishedEntries: [
+      {
+        runId: 'r1',
+        brandId: 'sphinx',
+        brandName: 'Sphinx',
+        title: 'Test Post',
+        visualArchetype: 'cinematic_action_poster',
+        libraryScore: 95,
+        qaScore: 94,
+        platforms: ['instagram'],
+        liveUrls: [{ platform: 'instagram', postId: '180000001' }],
+        actualMetrics: metrics,
+      },
+    ],
+  });
+  assert.equal(cal.totals.views, 400);
+  assert.equal(cal.totals.engagements, 20);
+  assert.equal(cal.brandLeaderboard[0].brandId, 'sphinx');
+  assert.equal(cal.archetypePerformance[0].archetype, 'cinematic_action_poster');
+  assert.equal(cal.topPerformingPosts[0].views, 400);
+});
+
+test('all 15 brands have >=3 clean zero-text editorialKeyart assets, zero banned polluted paths, and anti-repeat recentBackgroundPaths', async () => {
+  const { loadAppMediaRegistry, getBrandMediaPool, selectBestBackgroundForSlide, BANNED_BASENAMES } = await import('../src/app-media-selector.mjs');
+  const registry = loadAppMediaRegistry({ forceReload: true });
+  const brands = Object.keys(registry.brands || {});
+  assert.ok(brands.length >= 15, `Expected >=15 brands, got ${brands.length}`);
+
+  for (const bId of brands) {
+    const pool = getBrandMediaPool(bId);
+    assert.ok(pool.editorialKeyart.length >= 3, `${bId} needs >=3 clean editorialKeyart assets, found ${pool.editorialKeyart.length}`);
+    for (const item of pool.editorialKeyart) {
+      const base = path.basename(item.path).toLowerCase();
+      assert.equal(BANNED_BASENAMES.has(base), false, `${bId} references banned asset ${base}`);
+      assert.equal(fs.existsSync(path.join(REPO_ROOT, item.path)), true, `${bId} missing file on disk: ${item.path}`);
+    }
+  }
+
+  const recent = new Set(getBrandMediaPool('legaleagle').editorialKeyart.slice(0, 2).map((a) => a.path));
+  const pick = selectBestBackgroundForSlide({
+    brandId: 'legaleagle',
+    archetypeId: 'editorial_magazine_cover',
+    slideIndex: 0,
+    slideKind: 'cover',
+    headline: 'Stop Missing Contract Deadlines',
+    recentBackgroundPaths: recent,
+    usedPaths: new Set(),
+  });
+  assert.equal(recent.has(pick.path), false, 'Selector must avoid repeating recentBackgroundPaths across runs');
+});
+
+test('native IG Story layouts, comparison_vs_card headers, and carousel contrast slide maximize readability', async () => {
+  const { STORY_LAYOUTS, buildNativeStoryHtml, buildEditorialCoverHtml, buildCarouselSlideHtml } = await import('../src/editorial-studio.mjs');
+  assert.equal(STORY_LAYOUTS.length, 4);
+
+  const brandMeta = { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot', logoAsset: 'public/autopilot_logo_final.png' };
+  const creative = {
+    coverHeadline: 'Turn One Idea Into 15 Posts',
+    subheadline: 'Plan, design, publish, and learn autonomously across every social channel.',
+    shortDomain: 'sentaient.com/autopilot',
+    heroStat: { value: '6x', label: 'FORMAT DIVERSITY' },
+    slides: [
+      { kind: 'cover', headline: 'Turn One Idea Into 15 Posts' },
+      { kind: 'contrast', oldWay: 'Hours spent tweaking identical templates every morning.', newWay: 'AutoPilot rotates 11 visual layouts and learns what converts.' },
+    ],
+  };
+
+  for (const layout of STORY_LAYOUTS) {
+    const { html } = buildNativeStoryHtml({ layout, creative, brandMeta });
+    assert.ok(html.includes('padding:210px 64px 235px'), `${layout} must respect IG 9:16 safe padding`);
+    assert.ok(html.includes('width:108px;height:108px'), `${layout} must render prominent 108px brand logo`);
+    assert.ok(html.includes('font-size:58px'), `${layout} must render prominent 58px brand name`);
+    if (layout === 'story_vs_split') {
+      assert.ok(html.includes('THE OLD WAY'), 'story_vs_split must show THE OLD WAY pill');
+      assert.ok(html.includes('WITH AUTOPILOT'), 'story_vs_split must show WITH AUTOPILOT pill');
+    }
+  }
+
+  const vsCoverHtml = buildEditorialCoverHtml({ archetypeId: 'comparison_vs_card', creative, brandMeta });
+  assert.ok(vsCoverHtml.includes('THE OLD WAY') && vsCoverHtml.includes('background:#DC2626'), 'comparison_vs_card must use high-contrast crimson THE OLD WAY pill');
+  assert.ok(vsCoverHtml.includes('WITH AUTOPILOT'), 'comparison_vs_card must use prominent WITH [BRAND] pill');
+
+  const slideHtml = buildCarouselSlideHtml({ slideKind: 'contrast', slideData: creative.slides[1], slideNumber: 2, totalSlides: 5, creative, brandMeta, archetypeId: 'editorial_ivory_magazine' });
+  assert.ok(slideHtml.includes('THE OLD WAY') && slideHtml.includes('WITH AUTOPILOT'), 'Carousel contrast slide must prominently label THE OLD WAY & WITH [BRAND]');
+});
+
+test('publishDirectInstagram sends trial_params for Trial Reels and falls back cleanly on ineligible account', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_trial_reel_'));
+  const mp4Path = path.join(tmpDir, 'reel.mp4');
+  fs.writeFileSync(mp4Path, Buffer.alloc(512, 1));
+  const seenParams = [];
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/storage/v1/object/')) return new Response(JSON.stringify({ Key: 'ok' }), { status: 200 });
+    if (u.includes('/media_publish')) return new Response(JSON.stringify({ id: 'ig_pub_trial_1' }), { status: 200 });
+    if (u.includes('/media')) {
+      const b = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body.entries()) : {};
+      seenParams.push(b);
+      if (b.trial_params) {
+        return new Response(JSON.stringify({ error: { message: 'Account not eligible for trial_params' } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ id: 'fallback_container_1' }), { status: 200 });
+    }
+    if (u.includes('fields=status_code')) return new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200 });
+    if (u.includes('fields=permalink')) return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/reel/TEST/' }), { status: 200 });
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  try {
+    const res = await publishDirectInstagram({
+      brand: { id: 'client_trial' },
+      copy: { videoCaption: 'Trial reel test' },
+      media: {
+        formatId: 'editorial_motion_reel',
+        videoPath: mp4Path,
+        instagramPlacements: ['reel'],
+        useTrialReel: true,
+        trialGraduationStrategy: 'SS_PERFORMANCE',
+      },
+      runId: 'trial_test_1',
+      env: {
+        META_PAGE_ACCESS_TOKEN: 'meta_real_token_1234567890',
+        INSTAGRAM_ACCOUNT_ID: '17841467094169108',
+        INSTAGRAM_ALWAYS_PUBLISH_IDS: '17841467094169108',
+        AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'false',
+        NEXT_PUBLIC_SUPABASE_URL: 'https://example-proj.supabase.co',
+        SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
+      },
+    });
+    assert.equal(res.success, true);
+    assert.equal(seenParams.length, 2, 'Should attempt trial_params first then fall back once');
+    assert.ok(seenParams[0].trial_params.includes('SS_PERFORMANCE'));
+    assert.equal(seenParams[1].trial_params, undefined);
+    assert.equal(res.accountResults[0].isTrialReel, false, 'Fallback reel should accurately record isTrialReel=false');
+  } finally {
+    globalThis.fetch = origFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('media-type-aware IG Insights v22.0, conversion attribution, and computeAutonomousOptimizationPolicy work end-to-end', async () => {
+  const { fetchDirectMetaMetricsForEntry, summarizeConversions, computeAutonomousOptimizationPolicy } = await import('../src/performance-eval.mjs');
+  const requestedUrls = [];
+  const fakeFetch = async (url) => {
+    const u = String(url);
+    requestedUrls.push(u);
+    if (u.includes('story_123?fields=')) {
+      return { ok: true, json: async () => ({ media_type: 'IMAGE', media_product_type: 'STORY', like_count: 0, comments_count: 0 }) };
+    }
+    if (u.includes('story_123/insights?metric=views,reach,replies')) {
+      return { ok: false, status: 400, json: async () => ({}) };
+    }
+    if (u.includes('story_123/insights?metric=views&')) {
+      return { ok: true, json: async () => ({ data: [{ name: 'views', values: [{ value: 180 }] }] }) };
+    }
+    if (u.includes('story_123/insights?metric=reach&')) {
+      return { ok: true, json: async () => ({ data: [{ name: 'reach', values: [{ value: 140 }] }] }) };
+    }
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+
+  const storyMetrics = await fetchDirectMetaMetricsForEntry(
+    { liveUrls: [{ platform: 'instagram', postId: 'story_123', placement: 'story' }] },
+    { META_PAGE_ACCESS_TOKEN: 'tok' },
+    fakeFetch
+  );
+  assert.equal(storyMetrics.views, 180);
+  assert.equal(storyMetrics.reach, 140);
+  assert.ok(requestedUrls.some((u) => u.includes('metric=views,reach,replies')), 'STORY must query views,reach,replies (never saved/shares)');
+
+  const conv = [
+    { event_type: 'purchase', created_at: '2026-12-23T17:15:00Z', payload: { brand: 'autopilot', utm_content: 'product_demo_reel_comparison_vs_card_costly_mistake', amount_cents: 4900 } },
+    { event_type: 'signup_conversion', created_at: '2026-12-23T17:45:00Z', payload: { brand: 'autopilot', utm_content: 'product_demo_reel_comparison_vs_card_costly_mistake' } },
+  ];
+  const convSummary = summarizeConversions(conv);
+  assert.equal(convSummary.totalConversions, 2);
+  assert.equal(convSummary.totalRevenueCents, 4900);
+  assert.equal(convSummary.byFormat.product_demo_reel.count, 2);
+  assert.equal(convSummary.byArchetype.comparison_vs_card.count, 2);
+  assert.equal(convSummary.byHookStyle.costly_mistake.count, 2);
+
+  const policy = computeAutonomousOptimizationPolicy({
+    publishedEntries: [
+      { brandId: 'autopilot', postFormat: 'product_demo_reel', visualArchetype: 'comparison_vs_card', hookStyle: 'costly_mistake', isTrialReel: true, publishHourPT: 9, actualMetrics: { views: 2400, engagements: 180, engagementRate: 7.5, saves: 40, shares: 22 } },
+      { brandId: 'sentaient', postFormat: 'editorial_poster', visualArchetype: 'editorial_ivory_magazine', hookStyle: 'curiosity_gap', isTrialReel: false, publishHourPT: 14, actualMetrics: { views: 450, engagements: 12, engagementRate: 2.7, saves: 2, shares: 1 } },
+    ],
+    conversions: conv,
+    platformSummary: [{ platform: 'instagram', completed: 2, views: 2850, engagements: 192 }],
+  });
+  assert.equal(policy.topFormat.id, 'product_demo_reel');
+  assert.equal(policy.topArchetype.id, 'comparison_vs_card');
+  assert.equal(policy.topHookStyle.id, 'costly_mistake');
+  assert.equal(policy.exploreEveryNPosts, 4);
+  assert.ok(policy.autoPromptDirectives.length >= 3);
+});
+
+test('creative director selects UCB1 hookStyle and encodes granular utm_content attribution', () => {
+  const pkg = buildDeterministicCreativePackage({
+    candidate: { title: 'Stop repeating identical templates', bodyText: 'Rotate 11 visual layouts and track every conversion.' },
+    brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot', category: 'Autonomous Social Growth', tagline: 'Plan, design, and publish autonomously.' },
+    postFormat: 'product_demo_reel',
+    archetypeId: 'comparison_vs_card',
+    optimizationPolicy: {
+      hookStyles: {
+        costly_mistake: { ucbScore: 2.4 },
+        pattern_interrupt: { ucbScore: 0.9 },
+      },
+    },
+  });
+  assert.equal(pkg.hookStyle, 'costly_mistake');
+  assert.equal(pkg.attributionAngle, 'product_demo_reel_comparison_vs_card_costly_mistake');
+  assert.ok(pkg.captions.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+});
+
+test('renderEditorialStory defaults to native full-height Story engine unless reuseReelFrame=true, and loadRemoteJsonState is exported', async () => {
+  const { renderEditorialStory } = await import('../src/editorial-studio.mjs');
+  const { loadRemoteJsonState } = await import('../src/library-publisher.mjs');
+  assert.equal(typeof loadRemoteJsonState, 'function');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_story_reuse_'));
+  const fakeReelPng = path.join(tmpDir, 'reel_frame.png');
+  const { default: sharp } = await import('sharp');
+  await sharp({ create: { width: 1080, height: 1920, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } } })
+    .png()
+    .toFile(fakeReelPng);
+
+  try {
+    const reused = await renderEditorialStory({
+      brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot' },
+      creative: { coverHeadline: 'Test Story' },
+      outDir: tmpDir,
+      source9x16PngPath: fakeReelPng,
+      reuseReelFrame: true,
+    });
+    assert.equal(reused.reusedFrame, true);
+    assert.equal(reused.storyLayout, 'reel_frame');
+    assert.equal(fs.existsSync(reused.storyPath), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('schedule-config focuses content exclusively on the 8 core priority brands', async () => {
+  const { loadScheduleConfigLocal } = await import('../src/schedule-config.mjs');
+  const { partitionLibraryCandidatesByTier } = await import('../src/library-publisher.mjs');
+  const { pickNextFreshBrand } = await import('../src/fresh-content-generator.mjs');
+
+  const cfg = loadScheduleConfigLocal();
+  const focusBrands = [
+    'icebreaker',
+    'mindwave',
+    'autopilot',
+    'maya',
+    'sphinx',
+    'interstellar',
+    'legaleagle',
+    'sentaient',
+  ];
+  const pausedBrands = [
+    'elevate',
+    'fantasyquant',
+    'lightspeed',
+    'pyramid',
+    'liquid',
+    'matrix',
+    'contangoquant',
+  ];
+
+  assert.deepEqual([...(cfg.brandBlacklist || [])].sort(), [...pausedBrands].sort());
+
+  const rawItems = [
+    ...focusBrands.map((b, i) => ({
+      id: `focus_${i}`,
+      brand_name: b === 'legaleagle' ? 'Legal Eagle' : b,
+      title: `Priority update about ${b} workflow automation and product launch`,
+      overall_score: 95 - i,
+      content: `Real user benefit from ${b} designed to deliver immediate value and clarity right in the browser.`,
+    })),
+    ...pausedBrands.map((b, i) => ({
+      id: `paused_${i}`,
+      brand_name: b,
+      title: `Paused brand update for ${b} security snowboarding finance`,
+      overall_score: 99,
+      content: `Should be paused ${b} item that must never enter the eligible queue when blacklisted.`,
+    })),
+  ];
+
+  const inv = partitionLibraryCandidatesByTier({
+    rawItems,
+    ledgerEntries: [],
+    enforceBrandIntegrity: false,
+    brandBlacklist: cfg.brandBlacklist,
+  });
+  const eligibleBrands = inv.autoEligible.map((c) => c.brandId);
+  assert.deepEqual([...eligibleBrands].sort(), [...focusBrands].sort());
+  for (const pb of pausedBrands) {
+    assert.equal(eligibleBrands.includes(pb), false, `Paused brand ${pb} must not appear in eligible queue`);
+  }
+
+  const nextFresh = pickNextFreshBrand({
+    ledgerEntries: [],
+    brandBlacklist: cfg.brandBlacklist,
+    brandIds: [...focusBrands, ...pausedBrands],
+  });
+  assert.ok(focusBrands.includes(nextFresh), `pickNextFreshBrand picked non-focus brand: ${nextFresh}`);
+  assert.equal(pausedBrands.includes(nextFresh), false);
+});
+
+test('Contango Quant resolves to clean zero-text CQ mark and remaps legacy text-baked logos', async () => {
+  const { resolveLibraryBrandMeta } = await import('../src/library-publisher.mjs');
+  const { buildEditorialCoverHtml } = await import('../src/editorial-studio.mjs');
+  const { buildBrandProfileKit } = await import('../src/profile-manager.mjs');
+
+  const meta = resolveLibraryBrandMeta('Contango Quant');
+  assert.equal(meta.logoAsset, 'public/assets/images/contango_quant_logo_new.png');
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, meta.logoAsset)), true);
+
+  const html = buildEditorialCoverHtml({
+    archetypeId: 'swiss_color_flood',
+    creative: { coverHeadline: 'Read the Curve First', subheadline: 'Live futures curve intelligence.' },
+    brandMeta: { ...meta, logoAsset: 'public/contango_quant_logo.png' },
+  });
+  assert.ok(html.includes('/public/assets/images/contango_quant_logo_new.png'), 'Legacy logo must remap to clean CQ mark');
+  assert.equal(html.includes('/public/contango_quant_logo.png'), false, 'Text-baked legacy Contango logo must never render');
+
+  const kit = buildBrandProfileKit({
+    id: 'contangoquant',
+    name: 'Contango Quant',
+    assets: { logoAsset: 'public/contango_quant_logo.png' },
+  });
+  assert.equal(kit.logoAsset, 'public/assets/images/contango_quant_logo_new.png');
 });

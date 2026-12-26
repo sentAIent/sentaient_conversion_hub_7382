@@ -2,6 +2,7 @@ import React, { useRef, useMemo, useEffect, useState } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Html, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import { isSafePerformanceMode } from '../../../utils/devicePerformance';
 
 // ============================================================================
 // CAPTIVATING 3D MATHEMATICAL HORN/DIPOLE TOROIDAL FIELD
@@ -20,16 +21,100 @@ import * as THREE from 'three';
 const _coreVC = new THREE.Vector3();
 const _coreVR = new THREE.Vector3();
 const _coreVB = new THREE.Vector3();
+const _logoMvMat = new THREE.Matrix4();
+const _logoView = new THREE.Vector3();
+const _logoNdc = new THREE.Vector3();
+
+const DEFAULT_ECOSYSTEM_LOGO_URLS = [
+  '/cloveh2o_logo.png',
+  '/mindwave-ring-logo.png',
+  '/icebreaker_logo.png',
+  '/interstellar_logo_final.png',
+  '/elevate_logo_final.png',
+  '/fantasyquant_wizard_bright.png',
+  '/sphinx_logo_final.png',
+  '/maya_logo_final.png',
+  '/legal_eagle_logo.png',
+  '/lightspeed_logo_gold.png',
+  '/liquid_logo_gold.png',
+  '/assets/images/contango_quant_logo_new.png',
+  '/pyramid_logo_final.png',
+  '/matrix_logo_bright.png',
+  '/autopilot_logo.png',
+];
+
+const LOGO_ATLAS_VERTEX_SHADER = `
+  attribute float aLogoIndex;
+  uniform float uSize;
+  uniform float uPixelRatio;
+  uniform float uViewportHeight;
+  varying float vLogoIndex;
+  void main() {
+    vLogoIndex = aLogoIndex;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    float rawSize = (uSize * uPixelRatio) * ((uViewportHeight * 0.5) / max(1.0, -mvPosition.z));
+    gl_PointSize = clamp(rawSize, 2.0, 96.0 * uPixelRatio);
+  }
+`;
+
+const LOGO_ATLAS_FRAGMENT_SHADER = `
+  uniform sampler2D uAtlas;
+  uniform float uOpacity;
+  varying float vLogoIndex;
+  void main() {
+    float idx = floor(vLogoIndex + 0.5);
+    float col = mod(idx, 4.0);
+    float row = floor(idx / 4.0);
+    float pad = 0.012;
+    vec2 innerUv = pad + gl_PointCoord * (1.0 - 2.0 * pad);
+    vec2 atlasUv = vec2((col + innerUv.x) * 0.25, (row + innerUv.y) * 0.25);
+    vec4 texColor = texture2D(uAtlas, atlasUv);
+    if (texColor.a < 0.08) discard;
+    gl_FragColor = vec4(texColor.rgb, texColor.a * uOpacity);
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
+ * Builds a single-draw-call point-sprite ShaderMaterial sampling from the 4x4 logo texture atlas.
+ */
+function createLogoAtlasMaterial(atlasTex, size, opacity) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uAtlas: { value: atlasTex },
+      uSize: { value: size },
+      uPixelRatio: { value: 1 },
+      uViewportHeight: { value: 900 },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: LOGO_ATLAS_VERTEX_SHADER,
+    fragmentShader: LOGO_ATLAS_FRAGMENT_SHADER,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    toneMapped: false,
+  });
+}
 
 export default function ToroidalSentaientCore({
   visible = true,
   dynamicRadius = 300,
   itemScale = 1.0,
+  corePosition = [0, 0, 0],
   appPositions = [],
+  logoUrls = DEFAULT_ECOSYSTEM_LOGO_URLS,
   hoveredWorld = null,
   onClick,
+  onEmblemHover,
   shouldShowRef,
-  canvasRectRef
+  canvasRectRef,
+  showEmblem = true,
+  showLotus = true,
+  showTagline = true,
+  showSynapses = true,
+  particleSizeScale = 1.0,
+  maskOwnerId = 'hub',
 }) {
   const coreGroupRef = useRef();
   const tiltedGroupRef = useRef();
@@ -37,17 +122,20 @@ export default function ToroidalSentaientCore({
   const spiralsGroupRef = useRef();
   const counterSpiralsGroupRef = useRef();
   const cycloneRef = useRef();
-  const circlePhotonsRef = useRef();
-  const diamondPhotonsRef = useRef();
-  const circleParticlesRef = useRef();
-  const diamondParticlesRef = useRef();
+  const orbitalLogosRef = useRef();
+  const fluxLogosRef = useRef();
   const emblemRef = useRef();
   const emblemMeshRef = useRef();
   const taglineRef = useRef();
   const taglineTextRef = useRef();
   const lotusRef = useRef();
+  const lotusMeshRef = useRef();
   const lotusScaleRef = useRef(1);
+  const fluxFrameAccRef = useRef(0);
+  const lastMaskProjectMsRef = useRef(0);
   const [lotusHovered, setLotusHovered] = useState(false);
+
+  const isLowMemDevice = useMemo(() => isSafePerformanceMode(), []);
 
   useEffect(() => {
     return () => {
@@ -59,6 +147,59 @@ export default function ToroidalSentaientCore({
 
   // Load official high-res sentAIent emblem and Maya lotus with crisp mobile filtering
   const { gl, size, camera } = useThree();
+  const internalCanvasRectRef = useRef({
+    left: 0,
+    top: 0,
+    width: size?.width || 1280,
+    height: size?.height || 900,
+  });
+
+  useEffect(() => {
+    if (canvasRectRef || typeof window === 'undefined') return undefined;
+    const syncRect = () => {
+      if (gl?.domElement) {
+        const r = gl.domElement.getBoundingClientRect();
+        internalCanvasRectRef.current = {
+          left: r.left,
+          top: r.top,
+          width: r.width || size?.width || window.innerWidth || 1280,
+          height: r.height || size?.height || window.innerHeight || 900,
+        };
+      } else {
+        internalCanvasRectRef.current = {
+          left: 0,
+          top: 0,
+          width: size?.width || 1280,
+          height: size?.height || 900,
+        };
+      }
+    };
+    const onVis = () => {
+      if (!document.hidden) syncRect();
+    };
+    syncRect();
+    window.addEventListener('resize', syncRect);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('resize', syncRect);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [canvasRectRef, gl, size?.width, size?.height]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const clearIfOwned = () => {
+      const tMasks = window.__sentaientTintState?.toroidalLogoMasks;
+      if (tMasks && tMasks.ownerId === maskOwnerId) {
+        tMasks.count = 0;
+      }
+    };
+    if (!visible) {
+      clearIfOwned();
+    }
+    return clearIfOwned;
+  }, [visible, maskOwnerId]);
+
   const logoTex = useLoader(THREE.TextureLoader, '/sentaient_logo_final.png');
   const lotusTex = useLoader(THREE.TextureLoader, '/maya_logo_final.png');
   logoTex.colorSpace = THREE.SRGBColorSpace;
@@ -75,11 +216,17 @@ export default function ToroidalSentaientCore({
     }
   }, [logoTex, lotusTex, gl]);
 
-  // Soft holographic backing glow texture + crisp circle & diamond particle sprites
-  const { glowTex, circleSpriteTex, diamondSpriteTex } = useMemo(() => {
-    if (typeof document === 'undefined') {
-      return { glowTex: null, circleSpriteTex: null, diamondSpriteTex: null };
-    }
+  // Soft holographic backing glow texture + 4x4 aspect-preserving logo atlas for toroidal particles
+  const activeLogoUrls = useMemo(
+    () =>
+      Array.isArray(logoUrls) && logoUrls.length > 0
+        ? logoUrls.slice(0, 15)
+        : DEFAULT_ECOSYSTEM_LOGO_URLS,
+    [logoUrls]
+  );
+
+  const glowTex = useMemo(() => {
+    if (typeof document === 'undefined') return null;
 
     const gCanvas = document.createElement('canvas');
     gCanvas.width = 128;
@@ -94,60 +241,103 @@ export default function ToroidalSentaientCore({
     gCtx.fillStyle = grad;
     gCtx.fillRect(0, 0, 128, 128);
 
-    // Luminous circle sprite
-    const cCanvas = document.createElement('canvas');
-    cCanvas.width = 128;
-    cCanvas.height = 128;
-    const cCtx = cCanvas.getContext('2d');
-    const cBloom = cCtx.createRadialGradient(64, 64, 0, 64, 64, 58);
-    cBloom.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    cBloom.addColorStop(0.45, 'rgba(255, 255, 255, 0.96)');
-    cBloom.addColorStop(0.70, 'rgba(255, 255, 255, 0.45)');
-    cBloom.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    cCtx.fillStyle = cBloom;
-    cCtx.beginPath();
-    cCtx.arc(64, 64, 58, 0, Math.PI * 2);
-    cCtx.fill();
-
-    // Crisp faceted diamond sprite with soft radial aura
-    const dCanvas = document.createElement('canvas');
-    dCanvas.width = 128;
-    dCanvas.height = 128;
-    const dCtx = dCanvas.getContext('2d');
-    const dAura = dCtx.createRadialGradient(64, 64, 0, 64, 64, 60);
-    dAura.addColorStop(0.0, 'rgba(255, 255, 255, 0.9)');
-    dAura.addColorStop(0.55, 'rgba(255, 255, 255, 0.25)');
-    dAura.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    dCtx.fillStyle = dAura;
-    dCtx.fillRect(0, 0, 128, 128);
-
-    dCtx.beginPath();
-    dCtx.moveTo(64, 10);
-    dCtx.lineTo(118, 64);
-    dCtx.lineTo(64, 118);
-    dCtx.lineTo(10, 64);
-    dCtx.closePath();
-    const dFill = dCtx.createRadialGradient(64, 64, 0, 64, 64, 54);
-    dFill.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    dFill.addColorStop(0.65, 'rgba(255, 255, 255, 0.92)');
-    dFill.addColorStop(1.0, 'rgba(255, 255, 255, 0.55)');
-    dCtx.fillStyle = dFill;
-    dCtx.fill();
-
-    return {
-      glowTex: new THREE.CanvasTexture(gCanvas),
-      circleSpriteTex: new THREE.CanvasTexture(cCanvas),
-      diamondSpriteTex: new THREE.CanvasTexture(dCanvas),
-    };
+    return new THREE.CanvasTexture(gCanvas);
   }, []);
 
   useEffect(() => {
     return () => {
       glowTex?.dispose?.();
-      circleSpriteTex?.dispose?.();
-      diamondSpriteTex?.dispose?.();
     };
-  }, [glowTex, circleSpriteTex, diamondSpriteTex]);
+  }, [glowTex]);
+
+  const logoAtlasTex = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    return tex;
+  }, []);
+
+  useEffect(() => {
+    if (!logoAtlasTex || typeof document === 'undefined') return undefined;
+    let cancelled = false;
+    const canvas = logoAtlasTex.image;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    ctx.clearRect(0, 0, 512, 512);
+    const cellSize = 128;
+    const innerPad = Math.round(cellSize * 0.06);
+    const maxDraw = cellSize - innerPad * 2;
+
+    activeLogoUrls.forEach((url, idx) => {
+      if (idx >= 16) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (cancelled) return;
+        const col = idx % 4;
+        const row = Math.floor(idx / 4);
+        const natW = img.naturalWidth || maxDraw;
+        const natH = img.naturalHeight || maxDraw;
+        const aspect = natW / (natH || 1);
+        let drawW = maxDraw;
+        let drawH = maxDraw;
+        if (aspect >= 1) {
+          drawH = maxDraw / aspect;
+        } else {
+          drawW = maxDraw * aspect;
+        }
+        const cellX = col * cellSize;
+        const cellY = row * cellSize;
+        const drawX = cellX + (cellSize - drawW) * 0.5;
+        const drawY = cellY + (cellSize - drawH) * 0.5;
+        ctx.clearRect(cellX, cellY, cellSize, cellSize);
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        logoAtlasTex.needsUpdate = true;
+      };
+      img.src = url;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [logoAtlasTex, activeLogoUrls]);
+
+  useEffect(() => {
+    return () => {
+      logoAtlasTex?.dispose?.();
+    };
+  }, [logoAtlasTex]);
+
+  const { orbitalLogoMaterial, fluxLogoMaterial } = useMemo(() => {
+    return {
+      orbitalLogoMaterial: createLogoAtlasMaterial(logoAtlasTex, 11.0 * particleSizeScale, 0.98),
+      fluxLogoMaterial: createLogoAtlasMaterial(logoAtlasTex, 9.5 * particleSizeScale, 0.94),
+    };
+  }, [logoAtlasTex, particleSizeScale]);
+
+  useEffect(() => {
+    const pixelRatio = gl?.getPixelRatio ? gl.getPixelRatio() : 1;
+    const viewportHeight = size?.height || 900;
+    for (const mat of [orbitalLogoMaterial, fluxLogoMaterial]) {
+      mat.uniforms.uPixelRatio.value = pixelRatio;
+      mat.uniforms.uViewportHeight.value = viewportHeight;
+    }
+  }, [gl, size?.height, orbitalLogoMaterial, fluxLogoMaterial]);
+
+  useEffect(() => {
+    return () => {
+      orbitalLogoMaterial.dispose();
+      fluxLogoMaterial.dispose();
+    };
+  }, [orbitalLogoMaterial, fluxLogoMaterial]);
 
   // --------------------------------------------------------------------------
   // 1. HORN / DIPOLE TORUS PARAMETRIC SCALING
@@ -161,7 +351,7 @@ export default function ToroidalSentaientCore({
   const emblemBaseY = maxOuterR * 0.70 + 15;
   const taglineBaseY = -(maxOuterR * 0.62 + 6);
   const lotusBaseY = 0;
-  const lotusZ = maxOuterR + 12;
+  const lotusZ = 0;
   const torusTilt = 0.20;
   const torusMaxY = R0 * Math.sin(torusTilt) + Math.hypot(r0 * Math.sin(torusTilt), H0 * Math.cos(torusTilt));
 
@@ -360,48 +550,34 @@ export default function ToroidalSentaientCore({
   }, [R0, r0, H0]);
 
   // --------------------------------------------------------------------------
-  // 6. CIRCULATING PLASMA FLUX PARTICLES (140 Circles + 140 Diamonds)
+  // 6. CIRCULATING PLASMA FLUX LOGOS (19 copies each of all 15 ecosystem logos)
   // --------------------------------------------------------------------------
-  const { circleParticles, diamondParticles } = useMemo(() => {
-    const buildShapeGroup = (count) => {
-      const pData = [];
-      const positions = new Float32Array(count * 3);
-      const colors = new Float32Array(count * 3);
+  const fluxLogos = useMemo(() => {
+    const logoCount = activeLogoUrls.length;
+    const perLogo = isLowMemDevice ? 12 : 19;
+    const count = logoCount * perLogo;
+    const pData = [];
+    const positions = new Float32Array(count * 3);
+    const logoIndices = new Float32Array(count);
 
-      const cCyan = new THREE.Color('#00ffff');
-      const cWhite = new THREE.Color('#ffffff');
-      const cGold = new THREE.Color('#ffbb33');
-      const cBlue = new THREE.Color('#0088ff');
+    for (let i = 0; i < count; i++) {
+      const u = (Math.random() * 2 - 1) * Math.PI;
+      const v = Math.random() * Math.PI * 2;
+      const speed = 0.55 + Math.random() * 0.65;
+      const spiralOffset = (Math.random() - 0.5) * 1.5;
 
-      for (let i = 0; i < count; i++) {
-        const u = (Math.random() * 2 - 1) * Math.PI;
-        const v = Math.random() * Math.PI * 2;
-        const speed = 0.55 + Math.random() * 0.65;
-        const spiralOffset = (Math.random() - 0.5) * 1.5;
+      pData.push({ u, v, speed, spiralOffset });
 
-        pData.push({ u, v, speed, spiralOffset });
+      const r = R0 + r0 * Math.cos(u);
+      const z = H0 * Math.sin(u);
+      positions[i * 3] = r * Math.cos(v);
+      positions[i * 3 + 1] = r * Math.sin(v);
+      positions[i * 3 + 2] = z;
+      logoIndices[i] = i % logoCount;
+    }
 
-        const r = R0 + r0 * Math.cos(u);
-        const z = H0 * Math.sin(u);
-        positions[i * 3] = r * Math.cos(v);
-        positions[i * 3 + 1] = r * Math.sin(v);
-        positions[i * 3 + 2] = z;
-
-        const pick = Math.random();
-        const col = pick < 0.50 ? cCyan : (pick < 0.75 ? cBlue : (pick < 0.90 ? cGold : cWhite));
-        colors[i * 3] = col.r;
-        colors[i * 3 + 1] = col.g;
-        colors[i * 3 + 2] = col.b;
-      }
-
-      return { count, data: pData, initPositions: positions, colors };
-    };
-
-    return {
-      circleParticles: buildShapeGroup(140),
-      diamondParticles: buildShapeGroup(140),
-    };
-  }, [R0, r0, H0]);
+    return { count, data: pData, initPositions: positions, logoIndices };
+  }, [R0, r0, H0, activeLogoUrls, isLowMemDevice]);
 
   // --------------------------------------------------------------------------
   // 7. MEMOIZED SYNAPSE BEAMS (Connecting Core to Perimeter Apps)
@@ -507,39 +683,25 @@ export default function ToroidalSentaientCore({
   }, [H0, neckR]);
 
   // --------------------------------------------------------------------------
-  // 7C. ORBITAL ACCELERATOR PHOTONS (7 Diamonds + 7 Circles)
+  // 7C. ORBITAL ACCELERATOR LOGOS (1 each of all 15 ecosystem logos)
   // --------------------------------------------------------------------------
-  const { diamondPhotons, circlePhotons } = useMemo(() => {
-    const total = 14;
-    const cGold = new THREE.Color('#ffee44');
-    const cCyan = new THREE.Color('#00ffff');
+  const orbitalLogos = useMemo(() => {
+    const count = activeLogoUrls.length;
+    const angles = [];
+    const pos = new Float32Array(count * 3);
+    const logoIndices = new Float32Array(count);
 
-    const buildPhotonGroup = (parity) => {
-      const angles = [];
-      for (let i = 0; i < total; i++) {
-        if (i % 2 === parity) angles.push((i / total) * Math.PI * 2);
-      }
-      const count = angles.length;
-      const pos = new Float32Array(count * 3);
-      const col = new Float32Array(count * 3);
-      const baseColor = parity === 0 ? cGold : cCyan;
-      for (let idx = 0; idx < count; idx++) {
-        const a = angles[idx];
-        pos[idx * 3] = maxOuterR * Math.cos(a);
-        pos[idx * 3 + 1] = maxOuterR * Math.sin(a);
-        pos[idx * 3 + 2] = 0;
-        col[idx * 3] = baseColor.r;
-        col[idx * 3 + 1] = baseColor.g;
-        col[idx * 3 + 2] = baseColor.b;
-      }
-      return { count, angles, initPositions: pos, colors: col };
-    };
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      angles.push(a);
+      pos[i * 3] = maxOuterR * Math.cos(a);
+      pos[i * 3 + 1] = maxOuterR * Math.sin(a);
+      pos[i * 3 + 2] = 0;
+      logoIndices[i] = i;
+    }
 
-    return {
-      diamondPhotons: buildPhotonGroup(0),
-      circlePhotons: buildPhotonGroup(1),
-    };
-  }, [maxOuterR]);
+    return { count, angles, initPositions: pos, logoIndices };
+  }, [maxOuterR, activeLogoUrls]);
 
   // --------------------------------------------------------------------------
   // 8. 60-120FPS ZERO-ALLOCATION KINETIC ANIMATION LOOP
@@ -572,7 +734,7 @@ export default function ToroidalSentaientCore({
       counterSpiralsGroupRef.current.rotation.z = -t * 0.55;
     }
 
-    // High-speed orbital photons (circles + diamonds) racing around the equatorial ring
+    // High-speed orbital ecosystem logos racing around the equatorial ring
     const updatePhotons = (pointsObj, angles, count) => {
       if (!pointsObj) return;
       const pArr = pointsObj.geometry.attributes.position.array;
@@ -584,8 +746,7 @@ export default function ToroidalSentaientCore({
       }
       pointsObj.geometry.attributes.position.needsUpdate = true;
     };
-    updatePhotons(diamondPhotonsRef.current, diamondPhotons.angles, diamondPhotons.count);
-    updatePhotons(circlePhotonsRef.current, circlePhotons.angles, circlePhotons.count);
+    updatePhotons(orbitalLogosRef.current, orbitalLogos.angles, orbitalLogos.count);
 
     // Upright emblem floating above the toroidal field
     if (emblemRef.current) {
@@ -605,8 +766,8 @@ export default function ToroidalSentaientCore({
       lotusRef.current.scale.setScalar(lotusScaleRef.current);
     }
 
-    // Fluid circulation of plasma flux particles (circles + diamonds) through the vortex funnel
-    const updatePlasmaFlux = (pointsObj, group) => {
+    // Fluid circulation of plasma flux ecosystem logos through the vortex funnel
+    const updatePlasmaFlux = (pointsObj, group, stepDelta = delta) => {
       if (!pointsObj) return;
       const posAttr = pointsObj.geometry.attributes.position;
       const arr = posAttr.array;
@@ -614,7 +775,7 @@ export default function ToroidalSentaientCore({
       for (let i = 0; i < group.count; i++) {
         const p = group.data[i];
         const accelFactor = 1.0 + 1.8 * Math.pow((1.0 - Math.cos(p.u)) * 0.5, 2);
-        p.u += delta * p.speed * 0.9 * accelFactor;
+        p.u += stepDelta * p.speed * 0.9 * accelFactor;
 
         if (p.u > Math.PI) p.u -= Math.PI * 2;
 
@@ -628,22 +789,142 @@ export default function ToroidalSentaientCore({
       }
       posAttr.needsUpdate = true;
     };
-    updatePlasmaFlux(circleParticlesRef.current, circleParticles);
-    updatePlasmaFlux(diamondParticlesRef.current, diamondParticles);
+    if (isLowMemDevice) {
+      fluxFrameAccRef.current += delta;
+      if (fluxFrameAccRef.current >= 0.042) {
+        const stepDt = Math.min(fluxFrameAccRef.current, 0.1);
+        fluxFrameAccRef.current = 0;
+        updatePlasmaFlux(fluxLogosRef.current, fluxLogos, stepDt);
+      }
+    } else {
+      updatePlasmaFlux(fluxLogosRef.current, fluxLogos, delta);
+    }
 
     const tintState = typeof window !== 'undefined' ? window.__sentaientTintState : null;
+    const isShowing = shouldShowRef ? Boolean(shouldShowRef.current) : Boolean(visible);
+    const activeRect = canvasRectRef?.current || internalCanvasRectRef.current || {
+      left: 0,
+      top: 0,
+      width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+      height: typeof window !== 'undefined' ? window.innerHeight : 900,
+    };
+
+    if (isShowing && tintState?.active) {
+      const tMasks = tintState.toroidalLogoMasks || (
+        tintState.toroidalLogoMasks = { ownerId: null, count: 0, items: [], updatedAt: 0 }
+      );
+      const isHubEllipticalCovered = maskOwnerId === 'hub' && Boolean(shouldShowRef?.current);
+      const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+      if (isHubEllipticalCovered) {
+        tMasks.ownerId = maskOwnerId;
+        tMasks.count = 0;
+        tMasks.updatedAt = nowPerf;
+      } else {
+        lastMaskProjectMsRef.current = nowPerf;
+        const items = tMasks.items || (tMasks.items = []);
+        const pixelRatio = gl?.getPixelRatio ? gl.getPixelRatio() : 1;
+        const viewportHeight = size?.height || activeRect.height || 900;
+        let outIdx = 0;
+
+      const appendPointsSprites = (pointsObj) => {
+        if (!pointsObj || !pointsObj.visible) return;
+        const posAttr = pointsObj.geometry?.attributes?.position;
+        const idxAttr = pointsObj.geometry?.attributes?.aLogoIndex;
+        const uSize = pointsObj.material?.uniforms?.uSize?.value;
+        if (!posAttr || !idxAttr || !Number.isFinite(uSize)) return;
+        const posArr = posAttr.array;
+        const idxArr = idxAttr.array;
+        const spriteCount = posAttr.count;
+        const minCssSize = 2.0 / Math.max(1, pixelRatio);
+
+        pointsObj.updateWorldMatrix(true, false);
+        _logoMvMat.multiplyMatrices(camera.matrixWorldInverse, pointsObj.matrixWorld);
+
+        for (let i = 0; i < spriteCount; i += 1) {
+          _logoView.set(posArr[i * 3], posArr[i * 3 + 1], posArr[i * 3 + 2]).applyMatrix4(_logoMvMat);
+          if (_logoView.z >= -0.5) continue;
+          _logoNdc.copy(_logoView).applyMatrix4(camera.projectionMatrix);
+          if (
+            _logoNdc.z < -1 ||
+            _logoNdc.z > 1 ||
+            _logoNdc.x < -1.15 ||
+            _logoNdc.x > 1.15 ||
+            _logoNdc.y < -1.15 ||
+            _logoNdc.y > 1.15
+          ) {
+            continue;
+          }
+          const cx = activeRect.left + (_logoNdc.x + 1) * 0.5 * activeRect.width;
+          const cy = activeRect.top + (1 - _logoNdc.y) * 0.5 * activeRect.height;
+          if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+          const rawCssSize = uSize * ((viewportHeight * 0.5) / Math.max(1.0, -_logoView.z));
+          const cssSize = Math.max(minCssSize, Math.min(96.0, rawCssSize));
+          const logoUrl = activeLogoUrls[Math.round(idxArr[i])];
+          if (!logoUrl) continue;
+
+          let slot = items[outIdx];
+          if (!slot) {
+            slot = { cx: 0, cy: 0, size: 0, logoUrl: '', padScale: 0.96 };
+            items[outIdx] = slot;
+          }
+          slot.cx = cx;
+          slot.cy = cy;
+          slot.size = cssSize;
+          slot.logoUrl = logoUrl;
+          slot.padScale = 0.96;
+          outIdx += 1;
+        }
+      };
+
+      appendPointsSprites(orbitalLogosRef.current);
+      appendPointsSprites(fluxLogosRef.current);
+
+      if (showLotus && lotusMeshRef.current) {
+        lotusMeshRef.current.updateWorldMatrix(true, false);
+        const lMat = lotusMeshRef.current.matrixWorld;
+        _coreVC.set(0, 0, 0).applyMatrix4(lMat).project(camera);
+        if (_coreVC.z >= -1 && _coreVC.z <= 1) {
+          _coreVR.set(0.5, 0, 0).applyMatrix4(lMat).project(camera);
+          _coreVB.set(0, -0.5, 0).applyMatrix4(lMat).project(camera);
+          const cx = activeRect.left + (_coreVC.x + 1) * 0.5 * activeRect.width;
+          const cy = activeRect.top + (1 - _coreVC.y) * 0.5 * activeRect.height;
+          const rxPx = activeRect.left + (_coreVR.x + 1) * 0.5 * activeRect.width;
+          const ryPx = activeRect.top + (1 - _coreVR.y) * 0.5 * activeRect.height;
+          const bxPx = activeRect.left + (_coreVB.x + 1) * 0.5 * activeRect.width;
+          const byPx = activeRect.top + (1 - _coreVB.y) * 0.5 * activeRect.height;
+          const widthPx = Math.hypot(rxPx - cx, ryPx - cy) * 2;
+          const heightPx = Math.hypot(bxPx - cx, byPx - cy) * 2;
+          const lotusSize = Math.max(widthPx, heightPx);
+          if (Number.isFinite(cx) && Number.isFinite(cy) && Number.isFinite(lotusSize) && lotusSize > 1.5) {
+            let slot = items[outIdx];
+            if (!slot) {
+              slot = { cx: 0, cy: 0, size: 0, logoUrl: '', padScale: 1.04 };
+              items[outIdx] = slot;
+            }
+            slot.cx = cx;
+            slot.cy = cy;
+            slot.size = lotusSize;
+            slot.logoUrl = '/maya_logo_final.png';
+            slot.padScale = 1.04;
+            outIdx += 1;
+          }
+        }
+      }
+
+        tMasks.ownerId = maskOwnerId;
+        tMasks.count = outIdx;
+        tMasks.updatedAt = nowPerf;
+      }
+    }
+
     if (
       shouldShowRef?.current &&
       tintState?.active &&
       tintState.coreCutouts
     ) {
       const cutouts = tintState.coreCutouts;
-      const rect = canvasRectRef?.current || {
-        left: 0,
-        top: 0,
-        width: window.innerWidth,
-        height: window.innerHeight,
-      };
+      const rect = activeRect;
 
       if (coreGroupRef.current) {
         coreGroupRef.current.updateWorldMatrix(true, false);
@@ -660,7 +941,15 @@ export default function ToroidalSentaientCore({
         const ry = Math.abs(cy - topPx);
 
         const tEntry = cutouts.torus || (cutouts.torus = { cx: 0, cy: 0, rx: 0, ry: 0, visible: false });
-        const validTorus = Number.isFinite(cx) && Number.isFinite(cy) && rx > 4 && ry > 4;
+        const validTorus =
+          _coreVC.z >= -1 &&
+          _coreVC.z <= 1 &&
+          Number.isFinite(cx) &&
+          Number.isFinite(cy) &&
+          rx > 4 &&
+          ry > 4 &&
+          rx < rect.width * 2.2 &&
+          ry < rect.height * 2.2;
         tEntry.visible = validTorus;
         if (validTorus) {
           tEntry.cx = cx;
@@ -688,9 +977,19 @@ export default function ToroidalSentaientCore({
         const b = (ry - cy) * 2;
         const c = (bx - cx) * 2;
         const d = (by - cy) * 2;
+        const lenAB = Math.hypot(a, b);
+        const lenCD = Math.hypot(c, d);
 
         const eEntry = cutouts.emblem || (cutouts.emblem = { a: 0, b: 0, c: 0, d: 0, cx: 0, cy: 0, logoUrl: '/sentaient_logo_final.png', visible: false });
-        const validEmblem = Math.hypot(a, b) >= 0.75 && Math.hypot(c, d) >= 0.75 && Number.isFinite(a) && Number.isFinite(d);
+        const validEmblem =
+          _coreVC.z >= -1 &&
+          _coreVC.z <= 1 &&
+          lenAB >= 0.75 &&
+          lenCD >= 0.75 &&
+          lenAB < rect.width * 2.2 &&
+          lenCD < rect.height * 2.2 &&
+          Number.isFinite(a) &&
+          Number.isFinite(d);
         eEntry.visible = validEmblem;
         if (validEmblem) {
           eEntry.a = a;
@@ -722,7 +1021,15 @@ export default function ToroidalSentaientCore({
         const height = Math.abs(cy - topPx) * 2;
 
         const tagEntry = cutouts.tagline || (cutouts.tagline = { cx: 0, cy: 0, width: 0, height: 0, visible: false });
-        const validTag = Number.isFinite(cx) && Number.isFinite(cy) && width > 10 && height > 4;
+        const validTag =
+          _coreVC.z >= -1 &&
+          _coreVC.z <= 1 &&
+          Number.isFinite(cx) &&
+          Number.isFinite(cy) &&
+          width > 10 &&
+          height > 4 &&
+          width < rect.width * 2.2 &&
+          height < rect.height * 1.2;
         tagEntry.visible = validTag;
         if (validTag) {
           tagEntry.cx = cx;
@@ -745,7 +1052,15 @@ export default function ToroidalSentaientCore({
         const height = Math.abs(cy - topPx) * 2;
 
         const tagEntry = cutouts.tagline || (cutouts.tagline = { cx: 0, cy: 0, width: 0, height: 0, visible: false });
-        const validTag = Number.isFinite(cx) && Number.isFinite(cy) && width > 10 && height > 4;
+        const validTag =
+          _coreVC.z >= -1 &&
+          _coreVC.z <= 1 &&
+          Number.isFinite(cx) &&
+          Number.isFinite(cy) &&
+          width > 10 &&
+          height > 4 &&
+          width < rect.width * 2.2 &&
+          height < rect.height * 1.2;
         tagEntry.visible = validTag;
         if (validTag) {
           tagEntry.cx = cx;
@@ -764,7 +1079,7 @@ export default function ToroidalSentaientCore({
   // Match visual size of MayaLauncherButton lotus (w-9 h-9 / sm:w-10 sm:h-10 => 36px / 40px)
   const targetLotusPx = (size?.width || 1280) >= 640 ? 40 : 36;
   const fovDeg = camera?.fov || 55;
-  const lotusDist = Math.max(200, 10 - (-500 + 30 + lotusZ * itemScale));
+  const lotusDist = Math.max(200, 10 - (-500 + (corePosition?.[2] || 0) + lotusZ * itemScale));
   const visibleHAtLotus = 2 * Math.tan((fovDeg * Math.PI) / 360) * lotusDist;
   const lotusH =
     ((targetLotusPx / Math.max(320, size?.height || 900)) * visibleHAtLotus) /
@@ -772,11 +1087,12 @@ export default function ToroidalSentaientCore({
   const lotusW = lotusH * (599 / 490);
 
   return (
-    <group ref={coreGroupRef} position={[0, -18, 30]} scale={itemScale}>
+    <group ref={coreGroupRef} position={corePosition} scale={itemScale}>
 
       {/* ------------------------------------------------------------------ */}
       {/* A. SENTAIENT LOGO (Floating gracefully ABOVE the Toroidal Field)   */}
       {/* ------------------------------------------------------------------ */}
+      {showEmblem && (
       <group
         ref={emblemRef}
         position={[0, emblemBaseY, 20]}
@@ -816,7 +1132,11 @@ export default function ToroidalSentaientCore({
           position={[0, 0, 0]}
           scale={[emblemW, emblemH, 1]}
           onClick={onClick}
-          onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+            onEmblemHover?.();
+          }}
           onPointerOut={(e) => { e.stopPropagation(); document.body.style.cursor = 'auto'; }}
         >
           <planeGeometry args={[1, 1]} />
@@ -829,10 +1149,12 @@ export default function ToroidalSentaientCore({
           />
         </mesh>
       </group>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* A2. MAYA LOTUS (Centered inside the heart of the Toroidal Field)   */}
       {/* ------------------------------------------------------------------ */}
+      {showLotus && (
       <group
         ref={lotusRef}
         position={[0, lotusBaseY, lotusZ]}
@@ -882,6 +1204,7 @@ export default function ToroidalSentaientCore({
           </>
         )}
         <mesh
+          ref={lotusMeshRef}
           position={[0, 0, 0]}
           renderOrder={12}
           scale={[lotusW, lotusH, 1]}
@@ -993,10 +1316,12 @@ export default function ToroidalSentaientCore({
           </Html>
         )}
       </group>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* A3. SENTAIENT TAGLINE (Floating gracefully BELOW Toroidal Field)   */}
       {/* ------------------------------------------------------------------ */}
+      {showTagline && (
       <group
         ref={taglineRef}
         position={[0, taglineBaseY, 20]}
@@ -1036,6 +1361,7 @@ export default function ToroidalSentaientCore({
           Autonomous AI App Ecosystem
         </Text>
       </group>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* B. VOLUMETRIC DIRECTIONAL POINT LIGHTS FOR 3D CURVATURE HIGHLIGHTS */}
@@ -1098,6 +1424,7 @@ export default function ToroidalSentaientCore({
               transparent
               opacity={0.95}
               blending={THREE.AdditiveBlending}
+              depthWrite={false}
             />
           </mesh>
           <mesh position={[0, 0, 0]}>
@@ -1107,6 +1434,7 @@ export default function ToroidalSentaientCore({
               transparent
               opacity={0.80}
               blending={THREE.AdditiveBlending}
+              depthWrite={false}
             />
           </mesh>
 
@@ -1156,61 +1484,26 @@ export default function ToroidalSentaientCore({
               transparent
               opacity={0.55}
               blending={THREE.AdditiveBlending}
+              depthWrite={false}
             />
           </mesh>
 
-          {/* High-Velocity Orbital Photons: Alternating Diamonds & Circles */}
-          <points ref={diamondPhotonsRef}>
-            <bufferGeometry>
+          {/* High-Velocity Orbital Accelerator Logos: 1 each of all 15 Ecosystem Logos */}
+          <points ref={orbitalLogosRef} material={orbitalLogoMaterial}>
+            <bufferGeometry key={orbitalLogos.count}>
               <bufferAttribute
                 attach="attributes-position"
-                count={diamondPhotons.count}
-                array={diamondPhotons.initPositions}
+                count={orbitalLogos.count}
+                array={orbitalLogos.initPositions}
                 itemSize={3}
               />
               <bufferAttribute
-                attach="attributes-color"
-                count={diamondPhotons.count}
-                array={diamondPhotons.colors}
-                itemSize={3}
+                attach="attributes-aLogoIndex"
+                count={orbitalLogos.count}
+                array={orbitalLogos.logoIndices}
+                itemSize={1}
               />
             </bufferGeometry>
-            <pointsMaterial
-              map={diamondSpriteTex}
-              size={11.5}
-              vertexColors
-              transparent
-              alphaTest={0.02}
-              opacity={0.98}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </points>
-          <points ref={circlePhotonsRef}>
-            <bufferGeometry>
-              <bufferAttribute
-                attach="attributes-position"
-                count={circlePhotons.count}
-                array={circlePhotons.initPositions}
-                itemSize={3}
-              />
-              <bufferAttribute
-                attach="attributes-color"
-                count={circlePhotons.count}
-                array={circlePhotons.colors}
-                itemSize={3}
-              />
-            </bufferGeometry>
-            <pointsMaterial
-              map={circleSpriteTex}
-              size={10.5}
-              vertexColors
-              transparent
-              alphaTest={0.02}
-              opacity={0.98}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
           </points>
         </group>
 
@@ -1238,78 +1531,41 @@ export default function ToroidalSentaientCore({
           </lineSegments>
         </group>
 
-        {/* 4. Circulating Plasma Flux Particles (Circles + Diamonds) */}
-        <points ref={circleParticlesRef}>
-          <bufferGeometry>
+        {/* 4. Circulating Plasma Flux Logos (19 each of all 15 Ecosystem Logos) */}
+        <points ref={fluxLogosRef} material={fluxLogoMaterial}>
+          <bufferGeometry key={fluxLogos.count}>
             <bufferAttribute
               attach="attributes-position"
-              count={circleParticles.count}
-              array={circleParticles.initPositions}
+              count={fluxLogos.count}
+              array={fluxLogos.initPositions}
               itemSize={3}
             />
             <bufferAttribute
-              attach="attributes-color"
-              count={circleParticles.count}
-              array={circleParticles.colors}
-              itemSize={3}
+              attach="attributes-aLogoIndex"
+              count={fluxLogos.count}
+              array={fluxLogos.logoIndices}
+              itemSize={1}
             />
           </bufferGeometry>
-          <pointsMaterial
-            map={circleSpriteTex}
-            size={9.2}
-            vertexColors
-            transparent
-            alphaTest={0.02}
-            opacity={0.94}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            sizeAttenuation
-          />
-        </points>
-        <points ref={diamondParticlesRef}>
-          <bufferGeometry>
-            <bufferAttribute
-              attach="attributes-position"
-              count={diamondParticles.count}
-              array={diamondParticles.initPositions}
-              itemSize={3}
-            />
-            <bufferAttribute
-              attach="attributes-color"
-              count={diamondParticles.count}
-              array={diamondParticles.colors}
-              itemSize={3}
-            />
-          </bufferGeometry>
-          <pointsMaterial
-            map={diamondSpriteTex}
-            size={9.8}
-            vertexColors
-            transparent
-            alphaTest={0.02}
-            opacity={0.94}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-            sizeAttenuation
-          />
         </points>
       </group>
 
       {/* ------------------------------------------------------------------ */}
       {/* D. CENTRAL CORE SINGULARITY (Luminous spark in the vortex throat)  */}
       {/* ------------------------------------------------------------------ */}
-      <group position={[0, 0, 15]}>
+      <group position={[0, 0, -2.5]} renderOrder={8}>
         {/* Core Singularity White Spark */}
         <mesh scale={0.166}>
           <sphereGeometry args={[25, 12, 12]} />
-          <meshBasicMaterial color="#ffffff" />
+          <meshBasicMaterial color="#ffffff" depthWrite={false} />
         </mesh>
       </group>
 
       {/* ------------------------------------------------------------------ */}
       {/* E. MEMOIZED SYNAPSE BEAMS (Linking Core to Perimeter Apps)         */}
       {/* ------------------------------------------------------------------ */}
-      <group position={[0, 18, -40]} renderOrder={5}>
+      {showSynapses && appPositions.length > 0 && (
+      <group position={[0, 0, 0]} renderOrder={5}>
         <lineSegments geometry={synapseGeometry}>
           <lineBasicMaterial
             color="#0088ff"
@@ -1320,6 +1576,7 @@ export default function ToroidalSentaientCore({
           />
         </lineSegments>
       </group>
+      )}
     </group>
   );
 }

@@ -95,6 +95,7 @@ describe('sentAIent Website, Maya Studio & Embeddable Chatbot 1:1 Parity', () =>
       }
       expect(siteAv!.gender).toBe(mayaAv.gender);
       expect(siteAv!.defaultVoice).toBe(mayaAv.defaultVoice);
+      expect((siteAv as any).thumbnailUrl).toBe(mayaAv.thumbnailUrl);
     }
   });
 

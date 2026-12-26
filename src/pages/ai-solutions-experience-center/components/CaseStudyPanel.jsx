@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Icon from '../../../components/AppIcon';
 import Image from '../../../components/AppImage';
 import Button from '../../../components/ui/Button';
+import { openMayaConcierge } from '../../../services/mayaEngine';
 
 const CaseStudyPanel = ({ solution }) => {
   const [activeCase, setActiveCase] = useState(0);
@@ -223,12 +224,16 @@ const CaseStudyPanel = ({ solution }) => {
                 variant="default"
                 size="sm"
                 fullWidth
-                iconName="Users"
+                iconName="MessageCircle"
                 iconPosition="left"
                 className="bg-foreground text-conversion hover:bg-foreground/90 border-foreground"
-                onClick={() => window.open('https://sentaient.setmore.com/brian?step=time-slot&products=ab1e4953-92d5-442d-b53b-cf759334c2b4&type=service&staff=429be748-e76f-45c9-9e76-760cf1210fb7&staffSelected=false', '_blank')}
+                onClick={() =>
+                  openMayaConcierge({
+                    prompt: `Show me how a deployment like ${currentCase?.company || 'this case study'} would work for my business, including pricing and timeline.`,
+                  })
+                }
               >
-                Connect with Similar Clients
+                Ask Maya How This Fits My Team
               </Button>
             </div>
           </div>

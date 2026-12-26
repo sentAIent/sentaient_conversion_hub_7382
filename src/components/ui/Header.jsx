@@ -22,18 +22,16 @@ const Header = () => {
       : 'bg-transparent'
       }`}>
       <div className="w-full">
-        <div className="flex items-center justify-between h-11 sm:h-14 md:h-16 px-2.5 sm:px-6 lg:px-8">
-          {/* Logo */}
+        <div className="flex items-center justify-end gap-3 sm:gap-4 h-11 sm:h-14 md:h-16 px-2.5 sm:px-6 lg:px-8">
+          {/* Logo relocated next to Menu dropdown so top-left is clear for vertical command stack */}
           <Link
             to="/"
-            className="flex items-center space-x-2 sm:space-x-3 transition-transform duration-300"
+            className="flex items-center transition-transform duration-300 shrink-0"
           >
             <div className="relative">
               <div className="flex items-center justify-center">
-                <div className="flex items-center justify-center">
-                  <img src={logo} alt="sentAIent" width="160" height="40" fetchpriority="high" data-tint-exempt="header-logo" className="h-10 sm:h-16 md:h-24 w-auto object-contain opacity-90" />
-                </div>
-                <div className="absolute -top-1 -right-1 w-2 h-2 bg-[#60A9FF] shadow-[0_0_8px_#60A9FF] rounded-full animate-pulse"></div>
+                <img src={logo} alt="sentAIent" width="160" height="40" fetchpriority="high" data-tint-exempt="header-logo" className="h-10 sm:h-16 md:h-24 w-auto object-contain opacity-95" />
+                <div className="absolute -top-0.5 -right-1 w-2 h-2 bg-[#60A9FF] shadow-[0_0_8px_#60A9FF] rounded-full animate-pulse"></div>
               </div>
             </div>
           </Link>

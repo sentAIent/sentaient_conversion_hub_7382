@@ -80,7 +80,7 @@ export async function probeAudioDuration(audioPath, fallbackSec = 14) {
 async function tryGeminiNeuralTts({ spokenText, voiceName, voiceStylePrompt, language, outWavPath, apiKey }) {
   if (!apiKey) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 65000);
+  const timer = setTimeout(() => controller.abort('gemini_tts_timeout'), 18000);
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
       apiKey

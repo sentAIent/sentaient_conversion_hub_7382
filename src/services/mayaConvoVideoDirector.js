@@ -24,6 +24,7 @@ import {
   triggerBlobDownload,
 } from './mayaClipStudio';
 import { MAYA_AVATAR_PRESETS, getMayaAvatarPreset } from './mayaEngine';
+import { getAuthHeaders } from '../utils/authToken';
 
 export { VIDEO_DESIGN_AESTHETICS, getVideoAestheticById };
 
@@ -733,14 +734,16 @@ export async function publishVideoToSocialPlatforms({
   let serverResults = null;
   if (typeof fetch === 'function') {
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      const headers = authToken
+        ? { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` }
+        : await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/social-publish', {
         method: 'POST',
         headers,
         body: JSON.stringify({
           platforms: uniquePlatforms,
           title: updatedProject.title,
+          brandName: updatedProject.brandName || '',
           shareUrl,
           aestheticId: updatedProject.aestheticId,
           aspectRatio: updatedProject.aspectRatio,

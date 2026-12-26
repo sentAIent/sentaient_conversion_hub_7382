@@ -21,7 +21,13 @@ function ensureBucket(map, key) {
 export async function computePerformanceWeights({
   logsDir = path.join(PUBLISHER_ROOT, 'logs'),
   supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL,
-  supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY,
+  supabaseKey =
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY,
   uploadPostApiKey = process.env.UPLOAD_POST_API_KEY,
   profileUser = process.env.UPLOAD_POST_USER || null,
 } = {}) {

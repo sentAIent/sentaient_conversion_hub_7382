@@ -4,6 +4,7 @@ import Icon from '../components/AppIcon';
 import Button from '../components/ui/Button';
 import { STRIPE_PRODUCTS } from '../config/stripe';
 import { fetchLiveCatalog, startStripeCheckout } from '../services/checkoutClient';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 // 7 Credit Pack Tiers + Nirvana Pilot
 const creditPacks = [
@@ -73,6 +74,8 @@ const CreditStore = ({ isOpen, onClose }) => {
     const [activeTab, setActiveTab] = useState('credits'); // 'credits' | 'proPilot' | 'aiCompanion'
     const [liveCatalog, setLiveCatalog] = useState(STRIPE_PRODUCTS);
     const [storeError, setStoreError] = useState(null);
+
+    useModalOverlaySync(isOpen);
 
     useEffect(() => {
         if (isOpen) {
@@ -174,7 +177,7 @@ const CreditStore = ({ isOpen, onClose }) => {
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose?.();
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+            className={`fixed inset-0 z-50 flex items-center justify-center ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
         >
             <div
                 onClick={(e) => e.stopPropagation()}

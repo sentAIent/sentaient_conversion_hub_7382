@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import NukeDataButton from './NukeDataButton';
 import { Purchases } from '@revenuecat/purchases-capacitor';
 import { notify } from '../utils/notify';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 const SettingsModal = ({ isOpen, onClose }) => {
     const { currentUser, logout } = useAuth();
@@ -13,6 +14,8 @@ const SettingsModal = ({ isOpen, onClose }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [isRestoring, setIsRestoring] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+
+    useModalOverlaySync(isOpen);
 
     if (!isOpen || typeof document === 'undefined') return null;
 
@@ -60,7 +63,7 @@ const SettingsModal = ({ isOpen, onClose }) => {
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose?.();
             }}
-            className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+            className={`fixed inset-0 z-[999999] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-4 transition-colors duration-200`}
         >
             <div
                 onClick={(e) => e.stopPropagation()}

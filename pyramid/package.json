@@ -6,7 +6,7 @@
   "description": "Pyramid Apex Operations Brain & Enterprise AI Executive Suite",
   "main": "frontend/src/main.jsx",
   "scripts": {
-    "dev": "vite",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1024' vite",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint frontend/src --ext .js,.jsx",

@@ -29,21 +29,26 @@ export function computeMayaLayoutMetrics({
   const availW = Math.max(260, safeW - outerPadding * 2);
   const availH = Math.max(300, safeH - outerPadding * 2);
 
+  const effectiveWidthHint = Number.isFinite(customModalWidth)
+    ? Math.min(availW, Math.round(customModalWidth))
+    : availW;
   const useSplitLayout =
-    (Boolean(expanded) && safeW >= 820 && safeH >= 420) ||
-    (safeW >= 720 && safeH < 600);
+    safeW >= 640 &&
+    (Boolean(expanded) ||
+      !Number.isFinite(customModalWidth) ||
+      effectiveWidthHint >= 520);
 
   let defaultModalWidth;
   if (useSplitLayout) {
     const preferred = expanded
-      ? Math.round(Math.min(980, safeW * 0.78))
-      : Math.round(Math.min(820, safeW * 0.84));
-    defaultModalWidth = Math.min(availW, Math.max(preferred, Math.min(availW, 680)));
+      ? Math.round(availW * 0.96)
+      : Math.round(Math.min(860, Math.max(660, safeW * 0.58)));
+    defaultModalWidth = Math.min(availW, Math.max(preferred, Math.min(availW, 620)));
   } else {
     defaultModalWidth = Math.min(availW, expanded ? 560 : 448);
   }
 
-  const minModalWidth = useSplitLayout ? Math.min(availW, 560) : Math.min(availW, 340);
+  const minModalWidth = useSplitLayout ? Math.min(availW, 540) : Math.min(availW, 340);
   const modalWidth = Number.isFinite(customModalWidth)
     ? clamp(Math.round(customModalWidth), minModalWidth, availW)
     : defaultModalWidth;
@@ -52,8 +57,10 @@ export function computeMayaLayoutMetrics({
 
   let stageWidth;
   if (useSplitLayout) {
-    const maxStageW = Math.max(240, modalWidth - 280);
-    const defaultStageW = clamp(Math.round(defaultModalWidth * 0.46), 260, 460);
+    const chatMinW = expanded ? 320 : 280;
+    const maxStageW = Math.max(240, modalWidth - chatMinW);
+    const ratio = expanded ? 0.56 : 0.52;
+    const defaultStageW = clamp(Math.round(defaultModalWidth * ratio), 260, maxStageW);
     if (Number.isFinite(customStageWidth)) {
       stageWidth = clamp(Math.round(customStageWidth), 220, maxStageW);
     } else if (Number.isFinite(customModalWidth)) {
@@ -65,7 +72,7 @@ export function computeMayaLayoutMetrics({
     stageWidth = modalWidth;
   }
 
-  const hideStageForTinyHeight = !useSplitLayout && Boolean(hasActivePanel) && modalHeight < 430;
+  const hideStageForTinyHeight = !useSplitLayout && Boolean(hasActivePanel) && modalHeight < 340;
 
   let stageHeight;
   if (useSplitLayout) {
@@ -73,11 +80,11 @@ export function computeMayaLayoutMetrics({
   } else if (hideStageForTinyHeight) {
     stageHeight = 0;
   } else if (hasActivePanel) {
-    stageHeight = clamp(Math.round(modalHeight * 0.28), 110, 260);
+    stageHeight = clamp(Math.round(modalHeight * 0.30), 130, 220);
   } else {
     const chatReserve = safeH < 700 ? 400 : 480;
     const desiredStageH = Math.max(
-      Math.round(modalHeight * (expanded ? 0.38 : 0.34)),
+      Math.round(modalHeight * (expanded ? 0.44 : 0.40)),
       modalHeight - chatReserve
     );
     const maxStageH = Math.max(200, modalHeight - (safeH < 700 ? 380 : 450));

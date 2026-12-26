@@ -11,7 +11,9 @@ import {
   getQuantLedgerStore,
   recordPreKickoffRefreshLog,
   rerunPreGameVerification,
+  runWeeklyAutopilotCycle,
 } from '@/lib/quant/quantLedgerStore';
+import { resolveCurrentNflWeek } from '@/lib/quant/autonomousWeeklyEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +27,7 @@ export async function GET(request: Request) {
     rawWindow === 'warmups' ? 'warmups' : 'inactives';
   const nowIso = searchParams.get('nowIso') || undefined;
 
+  const activeCalendar = resolveCurrentNflWeek(nowIso);
   // Execute live sync + 5-pass verification + reconciliation
   const verificationResult = await rerunPreGameVerification({
     liveSync: true,
@@ -33,6 +36,12 @@ export async function GET(request: Request) {
   });
   const verificationReport = verificationResult.verificationReport;
   const store = getQuantLedgerStore();
+  const autopilotResult = await runWeeklyAutopilotCycle({
+    mode: 'pre_kickoff',
+    nowIso,
+    liveSync: true,
+    dryRun: false,
+  });
 
   const evaluatedWindows = evaluatePreKickoffWindows(store.schedule, nowIso);
   const dueGames = getGamesDueForPreKickoffRefresh(
@@ -56,8 +65,8 @@ export async function GET(request: Request) {
     injuriesAudited: totalInjuriesAudited,
     notes:
       windowType === 'inactives'
-        ? `T-90m to T-60m Official Inactive Lists check executed across ${dueGames.length} due game(s) (${store.schedule.length} total Week 14 slate games).`
-        : `T-30m to T-5m Warmups & Last-Minute Scratches check executed across ${dueGames.length} due game(s) (${store.schedule.length} total Week 14 slate games).`,
+        ? `T-90m to T-60m Official Inactive Lists check executed for ${activeCalendar.season} ${activeCalendar.displayWeekLabel} across ${dueGames.length} due game(s) (${store.schedule.length} tracked baseline games).`
+        : `T-30m to T-5m Warmups & Last-Minute Scratches check executed for ${activeCalendar.season} ${activeCalendar.displayWeekLabel} across ${dueGames.length} due game(s) (${store.schedule.length} tracked baseline games).`,
   };
   recordPreKickoffRefreshLog(logEntry);
 
@@ -172,6 +181,8 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     status: 'refreshed',
+    activeCalendar,
+    autopilotRun: autopilotResult.run,
     windowType,
     logEntry,
     publishGate: verificationReport.publishGate,

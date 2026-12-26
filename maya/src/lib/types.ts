@@ -155,6 +155,7 @@ export type MayaSettings = {
   favorites?: FavoriteProfile[];
   enableEmotionTracking?: boolean;
   saveConversationHistory?: boolean;
+  saveVoiceTranscripts?: boolean;
   sophisticationLevel?: 'child' | 'beginner' | 'standard' | 'advanced' | 'expert';
   showWatermarkForTiers?: MayaUserTier[];
   activeWorkflowMode?: AgentWorkflowMode;

@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -50,6 +50,10 @@ const WormholeElevate = ({ position, rotation = [Math.PI / 2, 0, 0], length = 24
     tex.repeat.set(6, 16);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    iceTexture?.dispose();
+  }, [iceTexture]);
 
   // Swirling 3D snow particles filling the ice cave
   const snowPositions = useMemo(() => {

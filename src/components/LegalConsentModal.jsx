@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { secureStorage } from '../utils/storage';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 export default function LegalConsentModal() {
   const [showModal, setShowModal] = useState(false);
+
+  useModalOverlaySync(showModal);
 
   useEffect(() => {
     async function checkConsent() {
@@ -22,7 +25,7 @@ export default function LegalConsentModal() {
   if (!showModal) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className={`fixed inset-0 z-[9999] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-4 transition-colors duration-200`}>
       <div className="bg-gray-900 border border-gray-700 rounded-xl max-w-lg w-full p-6 shadow-2xl text-white">
         <h2 className="text-2xl font-bold mb-4 text-emerald-400">Terms & Privacy</h2>
         <p className="text-gray-300 mb-4 leading-relaxed">

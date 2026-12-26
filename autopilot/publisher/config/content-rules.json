@@ -188,13 +188,13 @@
     {
       "id": "rule_mindwave_non_medical",
       "name": "MindWave Non-Medical Wellness Guardrail",
-      "description": "Ensures MindWave & Elevate avoid unapproved medical cure/diagnosis claims while highlighting acoustic focus and stress relief.",
+      "description": "Ensures MindWave avoids unapproved medical cure/diagnosis claims while highlighting acoustic focus and stress relief.",
       "category": "hard_block",
       "severity": "high",
       "enabled": true,
       "priority": 88,
       "conditions": [
-        { "variable": "brand", "operator": "in", "value": ["mindwave", "elevate"] }
+        { "variable": "brand", "operator": "in", "value": ["mindwave"] }
       ],
       "actions": {
         "promptInstruction": "Focus on binaural acoustics, focus rituals, and calm state transitions — avoid claiming to cure, treat, or diagnose medical conditions.",
@@ -388,11 +388,12 @@
       },
       "assets": {
         "logoAsset": "public/sentaient_logo_final.png",
-        "heroAsset": "public/human_centered_apps_hero.jpg",
+        "heroAsset": "public/sentaient_cobalt_prism_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/human_centered_apps_hero.jpg",
-          "public/connect_elevate_hero.jpg",
-          "public/autopilot_command_center.jpg"
+          "public/sentaient_cobalt_prism_keyart.jpg",
+          "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+          "public/autopilot-bg/sentaient/alabaster_iridescent_spheres.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -431,10 +432,12 @@
       },
       "assets": {
         "logoAsset": "public/fantasyquant_logo_final.png",
-        "heroAsset": "public/fantasy_quant_stadium.jpg",
+        "heroAsset": "public/fantasyquant_tunnel_lights_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/fantasy_quant_stadium.jpg",
-          "public/fantasy_quant_scoreboard.jpg"
+          "public/fantasyquant_tunnel_lights_keyart.jpg",
+          "public/autopilot-bg/fantasyquant/golden_turf_macro.jpg",
+          "public/autopilot-bg/fantasyquant/twilight_arena_towers.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -469,11 +472,12 @@
       },
       "assets": {
         "logoAsset": "public/mindwave-lotus-clean.png",
-        "heroAsset": "public/hero_slide_mindwave.jpg",
+        "heroAsset": "public/mindwave_focus_keyart.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/hero_slide_mindwave.jpg",
-          "public/ocean_hero.jpg",
-          "public/mirror_lake_hero.jpg"
+          "public/mindwave_focus_keyart.jpg",
+          "public/mindwave_calm_sanctuary.jpg",
+          "public/mindwave_sleep_waves.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -508,11 +512,11 @@
       },
       "assets": {
         "logoAsset": "public/icebreaker_logo.png",
-        "heroAsset": "public/hero_slide_icebreaker.jpg",
+        "heroAsset": "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
         "approvedGallery": [
-          "public/hero_slide_icebreaker.jpg",
-          "public/icebreaker_feed_mockup.jpg",
-          "public/icebreaker_map_mockup.jpg"
+          "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+          "public/autopilot-bg/icebreaker/twilight_rooftop_bokeh.jpg",
+          "public/autopilot-bg/icebreaker/morning_park_walkway.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -547,8 +551,13 @@
       },
       "assets": {
         "logoAsset": "public/maya_logo_final.png",
-        "heroAsset": "public/emotional_ai_hero.jpg",
-        "approvedGallery": ["public/emotional_ai_hero.jpg", "public/hologram_child.jpg"]
+        "heroAsset": "public/autopilot-bg/maya/studio_prism.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": [
+          "public/autopilot-bg/maya/studio_prism.jpg",
+          "public/autopilot-bg/maya/silk_light_ribbon.jpg",
+          "public/autopilot-bg/maya/warm_atelier_glow.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": [
@@ -582,10 +591,12 @@
       },
       "assets": {
         "logoAsset": "public/legal_eagle_logo.png",
-        "heroAsset": "public/legal_eagle_courtroom_bg.jpg",
+        "heroAsset": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+        "autoGenerateBackgrounds": true,
         "approvedGallery": [
-          "public/legal_eagle_courtroom_bg.jpg",
-          "public/hero_slide_legaleagle.jpg"
+          "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+          "public/autopilot-bg/legaleagle/mahogany_brass_study.jpg",
+          "public/autopilot-bg/legaleagle/obsidian_glass_scales.jpg"
         ]
       },
       "verifiedOffers": [],
@@ -620,8 +631,13 @@
       },
       "assets": {
         "logoAsset": "public/lightspeed_logo_final.png",
-        "heroAsset": "public/hologram_f35.jpg",
-        "approvedGallery": ["public/hologram_f35.jpg", "public/autopilot_command_center.jpg"]
+        "heroAsset": "public/lightspeed_quantum_amber_keyart.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": [
+          "public/lightspeed_quantum_amber_keyart.jpg",
+          "public/autopilot-bg/lightspeed/titanium_aerospace_wing.jpg",
+          "public/autopilot-bg/lightspeed/amber_horizon_beam.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Autonomous cloud runtime inspection and zero-day containment telemetry."],
@@ -653,8 +669,13 @@
       },
       "assets": {
         "logoAsset": "public/interstellar_logo_final.png",
-        "heroAsset": "public/hero_slide_interstellar.jpg",
-        "approvedGallery": ["public/hero_slide_interstellar.jpg", "public/deep_space_bg.png"]
+        "heroAsset": "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+        "approvedGallery": [
+          "public/autopilot-bg/interstellar/orbital_horizon.jpg",
+          "public/autopilot-bg/interstellar/solar_sail_glint.jpg",
+          "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
+          "public/deep_space_bg.png"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Instant WebGL 3D space command & simulation directly in modern browsers."],
@@ -686,8 +707,13 @@
       },
       "assets": {
         "logoAsset": "public/sphinx_logo_final.png",
-        "heroAsset": "public/autopilot_command_center.jpg",
-        "approvedGallery": ["public/autopilot_command_center.jpg", "public/hologram_f35.jpg"]
+        "heroAsset": "public/sphinx_storm_radar_keyart.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": [
+          "public/sphinx_storm_radar_keyart.jpg",
+          "public/sphinx_perimeter_night_keyart.jpg",
+          "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg"
+        ]
       },
       "verifiedOffers": [],
       "approvedFacts": ["Aggregates global anomaly telemetry into actionable risk signals."],
@@ -695,6 +721,45 @@
       "forbiddenClaims": ["sign up free", "guaranteed prevention"],
       "voiceGuidelines": "Analytical, high-trust intelligence briefing style.",
       "hashtags": ["#Sphinx", "#ThreatIntel", "#RiskOps", "#SentAIent"],
+      "approvalPolicy": {
+        "approvalMode": "always",
+        "approverName": "Brian Leonard",
+        "preferredChannels": ["app", "email"],
+        "email": "",
+        "phone": ""
+      }
+    },
+    "elevate": {
+      "id": "elevate",
+      "name": "Elevate",
+      "clientType": "internal",
+      "riskTier": "low",
+      "audienceSegment": "consumer",
+      "webUrl": "https://sentaient.com/elevate",
+      "category": "3D Snowboarding & Alpine Action",
+      "theme": {
+        "accentHex": "#38BDF8",
+        "bgHex": "#050914",
+        "footerStyle": "editorial_glass",
+        "badgeText": "3D SNOWBOARDING & ALPINE ACTION"
+      },
+      "assets": {
+        "logoAsset": "public/elevate_logo_final.png",
+        "heroAsset": "public/elevate_action_hero.jpg",
+        "autoGenerateBackgrounds": true,
+        "approvedGallery": [
+          "public/elevate_action_hero.jpg",
+          "public/elevate_survival_storm.jpg",
+          "public/elevate_cliff_drop.jpg",
+          "public/autopilot-bg/elevate/bluebird_powder_crest.jpg"
+        ]
+      },
+      "verifiedOffers": [],
+      "approvedFacts": ["3D snowboarding physics, alpine mountain telemetry, GPS vertical drop tracking, and action sports edits."],
+      "approvedCtas": ["RIDE ELEVATE • SENTAIENT.COM"],
+      "forbiddenClaims": ["sign up free", "dopamine", "binaural beats", "circadian rhythm", "cognitive stamina"],
+      "voiceGuidelines": "Bold, exhilarating alpine & snowboarding energy grounded in mountain physics.",
+      "hashtags": ["#ElevateSnowboarding", "#Snowboarding", "#AlpineGaming", "#SentAIent"],
       "approvalPolicy": {
         "approvalMode": "always",
         "approverName": "Brian Leonard",

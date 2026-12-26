@@ -6,9 +6,11 @@ import GlobalToastHost from "./components/ui/GlobalToastHost";
 import GlobalCustomCursor from "./components/ui/GlobalCustomCursor";
 import { applyLocaleAndDirection } from "./utils/i18n";
 import { registerForPushNotifications } from "./services/pushNotifications";
+import { applySafeModeDocumentClass } from "./utils/devicePerformance";
 
 function App() {
   useEffect(() => {
+    applySafeModeDocumentClass();
     applyLocaleAndDirection();
     if (Capacitor.isNativePlatform()) {
       registerForPushNotifications().catch(() => {});

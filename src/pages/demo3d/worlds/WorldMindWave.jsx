@@ -40,6 +40,7 @@ const waterFragmentShader = `
   varying vec3 vPosition;
   uniform float uTime;
   uniform float uScrollProgress;
+  uniform float uWorldFade;
   
   void main() {
     vec2 center = vec2(0.5, 0.5);
@@ -64,8 +65,12 @@ const waterFragmentShader = `
       discard; // The physical hole
     }
     
-    // Fade out edges into the hole
+    // Fade out edges into the center sinkhole and outer circular basin perimeter
     float holeAlpha = smoothstep(80.0, 180.0, distFromCenter);
+    float outerFade = 1.0 - smoothstep(560.0, 700.0, distFromCenter);
+    if (outerFade <= 0.005) {
+      discard;
+    }
     
     vec3 color = mix(baseColor, highlightColor, intensity);
     
@@ -73,19 +78,20 @@ const waterFragmentShader = `
     float rimGlow = smoothstep(150.0, 80.0, distFromCenter);
     color += highlightColor * rimGlow * 1.5;
     
-    gl_FragColor = vec4(color, holeAlpha);
+    gl_FragColor = vec4(color, holeAlpha * outerFade * uWorldFade);
   }
 `;
 
 const skyFragmentShader = `
   varying vec2 vUv;
+  uniform float uOpacity;
   void main() {
     vec3 topColor = vec3(0.1, 0.3, 0.5); // Brighter vibrant blue instead of dark black/blue
     vec3 bottomColor = vec3(0.376, 0.663, 1.0); // Bright MindWave blue horizon
     
     // Gradient sky
     vec3 color = mix(bottomColor, topColor, vUv.y);
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(color, uOpacity);
   }
 `;
 
@@ -128,6 +134,7 @@ const HologramText = ({ position, visible }) => {
 const WorldMindWave = ({ position, visible }) => {
   const scroll = useScroll();
   const waterMaterialRef = useRef();
+  const skyMaterialRef = useRef();
   const logoRef = useRef();
   const sunRef = useRef();
   const [logoTex, setLogoTex] = useState(null);
@@ -137,7 +144,7 @@ const WorldMindWave = ({ position, visible }) => {
   
   useEffect(() => {
     window.mindwaveLocked = false;
-    new THREE.TextureLoader().load(`/mindwave-lotus-clean.png?v=${Date.now()}`, (tex) => {
+    new THREE.TextureLoader().load('/mindwave-lotus-clean.png', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
       setLogoTex(tex);
@@ -154,7 +161,11 @@ const WorldMindWave = ({ position, visible }) => {
   
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
-    uScrollProgress: { value: 0 }
+    uScrollProgress: { value: 0 },
+    uWorldFade: { value: 1.0 }
+  }), []);
+  const skyUniforms = useMemo(() => ({
+    uOpacity: { value: 1.0 }
   }), []);
 
   useFrame((state, delta) => {
@@ -163,7 +174,7 @@ const WorldMindWave = ({ position, visible }) => {
     const p = scroll.offset;
     
     // Trigger text lock in MindWave
-    if (!textLockRef.current.triggered && p >= 0.075) {
+    if (!window._isTransitActive && !textLockRef.current.triggered && p >= 0.075) {
       textLockRef.current.triggered = true;
       setTextLocked(true);
       window.mindwaveLocked = true;
@@ -187,10 +198,15 @@ const WorldMindWave = ({ position, visible }) => {
     }
     
     const time = state.clock.elapsedTime;
+    const worldFade = THREE.MathUtils.smoothstep(-state.camera.position.z, 510, 740);
+    if (skyMaterialRef.current) {
+      skyMaterialRef.current.uniforms.uOpacity.value = worldFade;
+    }
     
     // Update shader time
     if (waterMaterialRef.current) {
       waterMaterialRef.current.uniforms.uTime.value = time;
+      waterMaterialRef.current.uniforms.uWorldFade.value = worldFade;
       
       // Maintain full cymatic standing waves while viewing MindWave
       const distToCenter = Math.abs(state.camera.position.z - centerZ);
@@ -224,18 +240,21 @@ const WorldMindWave = ({ position, visible }) => {
     <group visible={visible} position={position}>
       {/* Sky / Horizon Dome */}
       <mesh rotation={[0, 0, 0]} position={[0, 0, 0]}>
-        <cylinderGeometry args={[800, 800, 4000, 64, 1, true]} />
+        <cylinderGeometry args={[680, 680, 4000, 64, 1, true]} />
         <shaderMaterial
+          ref={skyMaterialRef}
           vertexShader="varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"
           fragmentShader={skyFragmentShader}
+          uniforms={skyUniforms}
           side={THREE.BackSide}
+          transparent={true}
           depthWrite={false}
         />
       </mesh>
 
-      {/* Cymatic Lake Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, 0]}>
-        <planeGeometry args={[2000, 4000, 128, 128]} />
+      {/* Cymatic Lake Floor - Contained cleanly behind Toroidal Field */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, -230]}>
+        <planeGeometry args={[1600, 1400, 128, 128]} />
         <shaderMaterial
           ref={waterMaterialRef}
           vertexShader={waterVertexShader}

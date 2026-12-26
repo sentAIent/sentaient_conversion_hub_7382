@@ -5,12 +5,15 @@ import Icon from '../AppIcon';
 import { supabase } from '../../config/supabase';
 import { getOfferings, makePurchase } from '../../services/revenuecat';
 import { notify } from '../../utils/notify';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 // Initialize Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || 'pk_test_placeholder');
 
 export const SoftPaywall = ({ isVisible, onClose, featureName = "Advanced AI Computation", requiredCredits = 10, userCredits = 0 }) => {
   const [loading, setLoading] = useState(false);
+
+  useModalOverlaySync(isVisible);
 
   const handleUpgrade = async () => {
     setLoading(true);
@@ -68,7 +71,7 @@ export const SoftPaywall = ({ isVisible, onClose, featureName = "Advanced AI Com
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-md z-40"
+            className={`fixed inset-0 ${MODAL_BACKDROP_CLASS} z-40 transition-colors duration-200`}
             onClick={onClose}
           />
           <div className="fixed inset-0 flex items-center justify-center z-50 p-4 pointer-events-none">

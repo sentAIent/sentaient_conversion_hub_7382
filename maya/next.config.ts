@@ -9,6 +9,9 @@ const configuredBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '/maya';
 
 const nextConfig: NextConfig = {
   /* config options here */
+  experimental: {
+    webpackMemoryOptimizations: true,
+  },
   ...(configuredBasePath ? { basePath: configuredBasePath } : {}),
   output: isStandaloneServer ? 'standalone' : 'export',
   reactStrictMode: false,
@@ -46,10 +49,14 @@ const nextConfig: NextConfig = {
 
 import { withSentryConfig } from '@sentry/nextjs';
 
-export default withSentryConfig(withPWA(nextConfig), {
-  silent: true,
-  org: "maya",
-  project: "maya-studio",
-  widenClientFileUpload: true,
-  disableLogger: true,
-});
+const isProd = process.env.NODE_ENV === 'production';
+
+export default isProd
+  ? withSentryConfig(withPWA(nextConfig), {
+      silent: true,
+      org: "maya",
+      project: "maya-studio",
+      widenClientFileUpload: true,
+      disableLogger: true,
+    })
+  : withPWA(nextConfig);

@@ -7,6 +7,42 @@ import { loadUserPreferences, USER_PREFS_EVENT } from '../../../services/userPre
 
 export const RING_BASE_SPIN_SPEED = 0.65;
 
+export function computeHubRingLayout(width, height) {
+  const safeW = width || 1280;
+  const safeH = height || 900;
+  const aspect = safeW / safeH;
+  const canonicalDistance = 510;
+  const canonicalFov = 75;
+  const visibleH = 2 * Math.tan(((canonicalFov * Math.PI) / 180) / 2) * canonicalDistance;
+  const visibleW = visibleH * aspect;
+
+  // Screen edge safety padding - generous clearance for top header (80px) and bottom launcher (60px)
+  const safePadTop = 60;
+  const safePadBottom = 80;
+  const safePadX = 50;
+  const maxRadiusY = (visibleH - (safePadTop + safePadBottom)) / 2;
+  const maxRadiusX = (visibleW / 2) - safePadX;
+
+  const minRadius = safeW < 430 ? 108 : 135;
+  const dynamicRadius = Math.max(minRadius, Math.min(maxRadiusX * 0.85, maxRadiusY * 0.88));
+  const itemScale = Math.max(0.55, Math.min(1.00, dynamicRadius / 225));
+  const hubCenterY = (safePadBottom - safePadTop) / 2;
+  const ringBandWidth = 50 * itemScale;
+  const ringInnerR = Math.max(10, dynamicRadius - ringBandWidth);
+  const ringOuterR = dynamicRadius + ringBandWidth;
+
+  return {
+    visibleW,
+    visibleH,
+    dynamicRadius,
+    itemScale,
+    hubCenterY,
+    ringBandWidth,
+    ringInnerR,
+    ringOuterR,
+  };
+}
+
 export function computeLogoWavePhaseOffset(idx, total) {
   if (!total || total <= 0) return 0;
   // Logos sit at angle = (idx / total) * 2pi + pi/2, which steps CCW as idx increases.
@@ -42,7 +78,7 @@ const LogoMesh = ({ url, scaleX, scaleY, logoMeshRef }) => {
   }, [texture, gl]);
 
   return (
-    <mesh ref={logoMeshRef} scale={[70 * scaleX, 70 * scaleY, 1]} position={[0, 0, 2]} renderOrder={100}>
+    <mesh ref={logoMeshRef} scale={[70 * scaleX, 70 * scaleY, 1]} position={[0, 0, 0]} renderOrder={100}>
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial map={texture} transparent={true} alphaTest={0.05} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
@@ -256,7 +292,7 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
   return (
     <group position={position}>
       {/* Camera-Facing Pronounced Holographic Glow Aura (Remains behind logo throughout 360° spin) */}
-      <group ref={glowGroupRef} position={[0, 0, -2]} renderOrder={20}>
+      <group ref={glowGroupRef} position={[0, 0, 0]} renderOrder={20}>
         {glowTexture && (
           <>
             {/* Layer 1: Core Backlight (Brand tinted) */}
@@ -301,7 +337,7 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
         )}
       </group>
 
-      <group ref={meshRef} onClick={handleClick} position={[0, 0, 2]}>
+      <group ref={meshRef} onClick={handleClick} position={[0, 0, 0]}>
         {/* Holographic Mini World Preview Diorama */}
         <group
           onPointerOver={(e) => { e.stopPropagation(); onHoverStart(); document.body.style.cursor = 'pointer'; }}
@@ -311,7 +347,7 @@ const MiniWorld = ({ position, name, color, ringColor, startP, targetP, endP, sc
           {renderIcon()}
           
           {/* Tight non-overlapping flat hit disc so adjacent logos on the ring never steal hover/click */}
-          <mesh position={[0, 0, 1]} onClick={handleClick}>
+          <mesh position={[0, 0, 0]} onClick={handleClick}>
             <circleGeometry args={[36 * itemScale, 24]} />
             <meshBasicMaterial colorWrite={false} depthWrite={false} side={THREE.DoubleSide} />
           </mesh>
@@ -558,7 +594,7 @@ export default function MiniWorldsHub({ visible = true }) {
   const [hoveredWorld, setHoveredWorld] = useState(null);
   const hoverTimeoutRef = useRef(null);
   const initialPrefs = useMemo(() => loadUserPreferences(), []);
-  const normalizeRingDir = (val) => (val === 'ccw' || val === 'paused' ? val : 'cw');
+  const normalizeRingDir = (val) => (val === 'cw' || val === 'ccw' || val === 'paused' ? val : 'paused');
   const ringDirRef = useRef(normalizeRingDir(initialPrefs.ringRotationDirection));
   const reducedMotionRef = useRef(Boolean(initialPrefs.reducedMotion));
   const spinPhaseRef = useRef(0);
@@ -603,35 +639,22 @@ export default function MiniWorldsHub({ visible = true }) {
     () => worlds.filter((w) => w.logoUrl).map((w) => ({ name: w.name, logoUrl: w.logoUrl })),
     [worlds]
   );
+  const ringLogoUrls = useMemo(() => ringLogos.map((l) => l.logoUrl), [ringLogos]);
   const shouldShowRef = useRef(visible);
   const canvasRectRef = useRef({ left: 0, top: 0, width: size.width || 1280, height: size.height || 900 });
 
-  // Canonical Hub camera frustum viewport at Z = -500 (home camera at Z = 10, FOV = 75)
+  // Canonical Hub camera frustum viewport at Z = 610 (home camera at Z = 1120, FOV = 75, canonical distance 510)
   // Computing directly from screen aspect and canonical distance guarantees rock-solid stability
   // and completely prevents the ring from stretching out when returning to the main page.
-  const aspect = size.width / (size.height || 1);
-  const canonicalDistance = 510;
-  const canonicalFov = 75;
-  const visibleH = 2 * Math.tan(((canonicalFov * Math.PI) / 180) / 2) * canonicalDistance;
-  const visibleW = visibleH * aspect;
-
-  // Screen edge safety padding - generous clearance for top header (80px) and bottom launcher (60px)
-  const safePadTop = 60;
-  const safePadBottom = 80;
-  const safePadX = 50;
-  const maxRadiusY = (visibleH - (safePadTop + safePadBottom)) / 2;
-  const maxRadiusX = (visibleW / 2) - safePadX;
-
-  const minRadius = (size.width || 1280) < 430 ? 108 : 135;
-  const dynamicRadius = Math.max(minRadius, Math.min(maxRadiusX * 0.85, maxRadiusY * 0.88));
-  const itemScale = Math.max(0.55, Math.min(1.00, dynamicRadius / 225));
-
-  // Center ring vertically in safe zone between header and bottom launcher
-  const hubCenterY = (safePadBottom - safePadTop) / 2;
-
-  const ringBandWidth = 50 * itemScale;
-  const ringInnerR = Math.max(10, dynamicRadius - ringBandWidth);
-  const ringOuterR = dynamicRadius + ringBandWidth;
+  const {
+    visibleW,
+    visibleH,
+    dynamicRadius,
+    itemScale,
+    hubCenterY,
+    ringInnerR,
+    ringOuterR,
+  } = computeHubRingLayout(size.width, size.height);
 
   const publishRingMask = (isMaskVisible) => {
     if (typeof window === 'undefined') return;
@@ -648,6 +671,9 @@ export default function MiniWorldsHub({ visible = true }) {
   useEffect(() => {
     shouldShowRef.current = visible;
     publishRingMask(visible);
+    if (!visible) {
+      setHoveredWorld(null);
+    }
   }, [visible, ringLogos]);
 
   useEffect(() => {
@@ -704,7 +730,7 @@ export default function MiniWorldsHub({ visible = true }) {
 
   useFrame((_, delta) => {
     const p = (window._isTransitActive && window._warpProgress !== undefined) ? window._warpProgress : (scroll ? scroll.offset : 0);
-    const shouldShow = visible && p < 0.025;
+    const shouldShow = visible && p < 0.023;
     shouldShowRef.current = shouldShow;
     publishRingMask(shouldShow);
     if (shouldShow) {
@@ -725,8 +751,6 @@ export default function MiniWorldsHub({ visible = true }) {
     }
   });
 
-  if (!visible) return null;
-
   const numWorlds = worlds.length;
 
   const appPositions = worlds.map((w, idx) => {
@@ -742,7 +766,7 @@ export default function MiniWorldsHub({ visible = true }) {
 
   return (
     // Group centered dynamically in available safe vertical space below header
-    <group ref={groupRef} position={[0, hubCenterY, -500]}>
+    <group ref={groupRef} visible={visible} position={[0, hubCenterY, 610]}>
       <pointLight position={[0, 0, 100]} intensity={2} color="#ffffff" />
 
       {/* Central SentAIent Toroidal Field Core */}
@@ -751,9 +775,11 @@ export default function MiniWorldsHub({ visible = true }) {
         dynamicRadius={dynamicRadius}
         itemScale={itemScale}
         appPositions={appPositions}
+        logoUrls={ringLogoUrls}
         hoveredWorld={hoveredWorld}
         shouldShowRef={shouldShowRef}
         canvasRectRef={canvasRectRef}
+        maskOwnerId="hub"
         onClick={() => {
           let targetIdx = window.STATIONS ? window.STATIONS.findIndex(s => s.id === 'sentaient' || s.name.toLowerCase() === 'sentaient') : -1;
           if (targetIdx === -1 && window.STATIONS) {
@@ -768,10 +794,10 @@ export default function MiniWorldsHub({ visible = true }) {
         }}
       />
       
-      {/* Darker Holographic Contrast Ring Behind Ring of Logos */}
-      <group position={[0, 0, -8]}>
+      {/* Darker Holographic Contrast Ring Behind Ring of Logos (coplanar at z=0 for exact alignment) */}
+      <group position={[0, 0, 0]}>
         {/* Soft Ambient Cyan/Navy Bloom */}
-        <mesh position={[0, 0, -0.5]}>
+        <mesh position={[0, 0, 0]} renderOrder={1}>
           <ringGeometry args={[ringInnerR - 6, ringOuterR + 6, 128]} />
           <meshBasicMaterial
             color="#002244"
@@ -784,7 +810,7 @@ export default function MiniWorldsHub({ visible = true }) {
         </mesh>
 
         {/* Primary Dark Obsidian Contrast Band */}
-        <mesh position={[0, 0, 0]}>
+        <mesh position={[0, 0, 0]} renderOrder={2}>
           <ringGeometry args={[ringInnerR, ringOuterR, 128]} />
           <meshBasicMaterial
             color="#030712"
@@ -795,8 +821,21 @@ export default function MiniWorldsHub({ visible = true }) {
           />
         </mesh>
 
+        {/* Subtle Central Orbit Track Wire */}
+        <mesh position={[0, 0, 0]} renderOrder={3}>
+          <ringGeometry args={[dynamicRadius - 0.6, dynamicRadius + 0.6, 128]} />
+          <meshBasicMaterial
+            color="#ffffff"
+            transparent={true}
+            opacity={0.16}
+            side={THREE.DoubleSide}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+
         {/* Outer Cyan Cyber Laser Rim */}
-        <mesh position={[0, 0, 0.2]}>
+        <mesh position={[0, 0, 0]} renderOrder={4}>
           <ringGeometry args={[ringOuterR - 1.2, ringOuterR + 1.2, 128]} />
           <meshBasicMaterial
             color="#00e5ff"
@@ -809,25 +848,12 @@ export default function MiniWorldsHub({ visible = true }) {
         </mesh>
 
         {/* Inner Electric Blue Cyber Laser Rim */}
-        <mesh position={[0, 0, 0.2]}>
+        <mesh position={[0, 0, 0]} renderOrder={4}>
           <ringGeometry args={[ringInnerR - 1.2, ringInnerR + 1.2, 128]} />
           <meshBasicMaterial
             color="#0088ff"
             transparent={true}
             opacity={0.5}
-            side={THREE.DoubleSide}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </mesh>
-
-        {/* Subtle Central Orbit Track Wire */}
-        <mesh position={[0, 0, 0.1]}>
-          <ringGeometry args={[dynamicRadius - 0.6, dynamicRadius + 0.6, 128]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            transparent={true}
-            opacity={0.16}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
             depthWrite={false}

@@ -78,6 +78,12 @@ const ALLOWED_PROCEDURAL_AVATAR_URLS = new Set([
   'procedural://neural-orb',
   'procedural://quantum-chronos',
   'procedural://sovereign-monolith',
+  'procedural://lumi-bot',
+  'procedural://orion-automaton',
+  'procedural://kitsune-spirit',
+  'procedural://sylph-flora',
+  'procedural://nova-celestial',
+  'procedural://draco-hatchling',
 ]);
 
 export function sanitizeAvatarUrl(rawUrl: unknown, fallback = DEFAULT_AVATAR_FALLBACK): string {

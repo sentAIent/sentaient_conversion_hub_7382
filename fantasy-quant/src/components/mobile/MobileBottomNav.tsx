@@ -3,13 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  Trophy, 
-  AlertOctagon, 
-  Download, 
-  Activity, 
-  BookOpen, 
-  Search 
+import {
+  FileSpreadsheet,
+  BarChart3,
+  Brain,
+  Trophy,
+  LayoutGrid,
+  Search,
 } from 'lucide-react';
 
 interface NavItem {
@@ -23,14 +23,15 @@ export function MobileBottomNav() {
   const pathname = usePathname();
 
   const navItems: NavItem[] = [
-    { label: 'DFS Hub', href: '/dfs', icon: Trophy },
-    { label: 'War Room', href: '/inactive-war-room', icon: AlertOctagon, badge: 'LIVE' },
-    { label: 'Integrations', href: '/integrations', icon: Download },
-    { label: 'Quant Lab', href: '/copula-modeling', icon: Activity },
-    { label: 'Dictionary', href: '/dictionary', icon: BookOpen },
+    { label: 'Ledger', href: '/quant-ledger', icon: FileSpreadsheet, badge: 'LIVE' },
+    { label: 'Analytics', href: '/football-analytics', icon: BarChart3 },
+    { label: 'Matchups', href: '/player-matchup-intel', icon: Brain },
+    { label: 'DFS', href: '/dfs', icon: Trophy },
+    { label: 'Explore', href: '/explore', icon: LayoutGrid },
   ];
 
   const handleOpenSearch = () => {
+    window.dispatchEvent(new CustomEvent('fq:open-command-palette'));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
   };
 
@@ -70,7 +71,7 @@ export function MobileBottomNav() {
           type="button"
           onClick={handleOpenSearch}
           className="flex flex-col items-center justify-center py-1.5 px-2 text-slate-400 hover:text-emerald-400 transition-all active:scale-90"
-          title="Search (Cmd + K)"
+          title="Search All Views (Cmd + K)"
         >
           <Search className="w-5 h-5" />
           <span className="text-[10px] mt-1 font-mono">⌘K</span>

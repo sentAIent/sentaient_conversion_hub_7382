@@ -105,13 +105,13 @@
     "zod": "^4.4.3"
   },
   "scripts": {
-    "start": "vite",
-    "dev": "vite",
-    "matrix:dev": "cd matrix && vite --port 5175",
+    "start": "NODE_OPTIONS='--max-old-space-size=1536' vite",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1536' vite",
+    "matrix:dev": "cd matrix && NODE_OPTIONS='--max-old-space-size=1024' vite --port 5175",
     "matrix:server": "node matrix/server/index.mjs",
     "matrix:build": "cd matrix && vite build",
     "build": "node ./scripts/netlify-build.js",
-    "build:vite": "NODE_OPTIONS=\"--max-old-space-size=8192\" vite build && node ./scripts/sync-embed-entry.mjs",
+    "build:vite": "NODE_OPTIONS='--max-old-space-size=4096' vite build && node ./scripts/sync-embed-entry.mjs",
     "serve": "vite preview",
     "format:check": "prettier --check \"src/**/*.{js,jsx,css,md}\"",
     "format:fix": "prettier --write \"src/**/*.{js,jsx,css,md}\"",

@@ -421,10 +421,12 @@ async function verifyBearerAuth(event) {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
   );
+  const DEMO_REVIEW_EMAILS = new Set(['review-demo@sentaient.com']);
   const allowSentaientDomainAdmin = process.env.ADMIN_ALLOW_DOMAIN !== 'false';
   const isSentaientStaffEmail = (em) =>
     Boolean(
       em &&
+        !DEMO_REVIEW_EMAILS.has(em) &&
         (adminEmails.has(em) ||
           (allowSentaientDomainAdmin &&
             (em.endsWith('@sentaient.com') || em.endsWith('@sentaient.ai'))))
@@ -451,11 +453,16 @@ async function verifyBearerAuth(event) {
         const user = await res.json();
         const email = String(user?.email || '').toLowerCase();
         const roleClaim = String(user?.app_metadata?.role || user?.role || '').toLowerCase();
+        const isPreviewAccount =
+          DEMO_REVIEW_EMAILS.has(email) ||
+          user?.app_metadata?.preview_only === true ||
+          user?.app_metadata?.ai_processing_disabled === true;
         const isAdmin =
-          roleClaim === 'admin' ||
-          roleClaim === 'service_role' ||
-          isSentaientStaffEmail(email);
-        return { authenticated: true, uid: user?.id || null, email, isAdmin, provider: 'supabase' };
+          !isPreviewAccount &&
+          (roleClaim === 'admin' ||
+            roleClaim === 'service_role' ||
+            isSentaientStaffEmail(email));
+        return { authenticated: true, uid: user?.id || null, email, isAdmin, previewOnly: isPreviewAccount, provider: 'supabase' };
       }
     } catch {
       // Fall through to Firebase check
@@ -483,8 +490,9 @@ async function verifyBearerAuth(event) {
         const fbUser = payload?.users?.[0];
         if (fbUser?.localId) {
           const email = String(fbUser.email || '').toLowerCase();
-          const isAdmin = isSentaientStaffEmail(email);
-          return { authenticated: true, uid: fbUser.localId, email, isAdmin, provider: 'firebase' };
+          const isPreviewAccount = DEMO_REVIEW_EMAILS.has(email);
+          const isAdmin = !isPreviewAccount && isSentaientStaffEmail(email);
+          return { authenticated: true, uid: fbUser.localId, email, isAdmin, previewOnly: isPreviewAccount, provider: 'firebase' };
         }
       }
     } catch {

@@ -142,6 +142,125 @@ function measureSkeletonDimensions(root: any, bones: Record<string, any>) {
     neckLen,
     armRightSign,
     hasRightWrist: Boolean(pRFore && pRHand),
+    boxMaxY: !box.isEmpty() ? box.max.y : totalH,
+  };
+}
+
+export interface HeadAnatomyMeasurements {
+  crownY: number;
+  crownShift: number;
+  hatBaseY: number;
+  hasEyeBones: boolean;
+  eyeY: number;
+  eyeCenterZ: number;
+  eyeHalfSpacing: number;
+  eyeFrontZ: number;
+  noseZ: number;
+  mouthY: number;
+  earX: number;
+  earY: number;
+  earZ: number;
+}
+
+function findFacialBone(root: any, regex: RegExp): any {
+  let found: any = null;
+  if (!root || !root.traverse) return null;
+  root.traverse((obj: any) => {
+    if (found) return;
+    const name = typeof obj.name === 'string' ? obj.name : '';
+    if (name && regex.test(name)) {
+      found = obj;
+    }
+  });
+  return found;
+}
+
+export function measureHeadAnatomy(
+  root: any,
+  bones: Record<string, any>,
+  headAnchor: THREE.Group | null,
+  dim: ReturnType<typeof measureSkeletonDimensions>,
+  options: WardrobeRenderOptions = {}
+): HeadAnatomyMeasurements {
+  const hr = dim?.headR || 0.104;
+  root?.updateMatrixWorld?.(true);
+  headAnchor?.updateWorldMatrix?.(true, false);
+
+  const pHead = getWorldPos(bones?.head);
+  const toHeadLocal = (worldPos: THREE.Vector3 | null): THREE.Vector3 | null => {
+    if (!worldPos) return null;
+    if (headAnchor?.worldToLocal) {
+      return headAnchor.worldToLocal(worldPos.clone());
+    }
+    return pHead ? worldPos.clone().sub(pHead) : worldPos.clone();
+  };
+
+  let rawCrownY =
+    pHead && Number.isFinite(dim?.boxMaxY)
+      ? THREE.MathUtils.clamp(dim.boxMaxY - pHead.y, hr * 1.45, hr * 2.45)
+      : hr * 1.85;
+  if (bones?.head?.userData) {
+    if (!Number.isFinite(bones.head.userData.__restCrownY)) {
+      bones.head.userData.__restCrownY = rawCrownY;
+    } else {
+      rawCrownY = bones.head.userData.__restCrownY;
+    }
+  }
+  const crownY = rawCrownY;
+
+  const leftEyeBone =
+    options.vrm?.humanoid?.getNormalizedBoneNode?.('leftEye') ||
+    findFacialBone(root, /^(?:bip01[_ ]*l[_ ]*eye|mixamorig:?lefteye|lefteye|j_adj_l_faceeye|l_eye|eye_l)$/i);
+  const rightEyeBone =
+    options.vrm?.humanoid?.getNormalizedBoneNode?.('rightEye') ||
+    findFacialBone(root, /^(?:bip01[_ ]*r[_ ]*eye|mixamorig:?righteye|righteye|j_adj_r_faceeye|r_eye|eye_r)$/i);
+  const browBone = findFacialBone(root, /^(?:bip01[_ ]*mmiddleeyebrow|middleeyebrow)$/i);
+  const noseBone = findFacialBone(root, /^(?:bip01[_ ]*mnose|nose)$/i);
+  const jawBone = findFacialBone(root, /^(?:bip01[_ ]*mjaw|jaw)$/i);
+
+  const lEyeLocal = toHeadLocal(getWorldPos(leftEyeBone));
+  const rEyeLocal = toHeadLocal(getWorldPos(rightEyeBone));
+  const browLocal = toHeadLocal(getWorldPos(browBone));
+  const noseLocal = toHeadLocal(getWorldPos(noseBone));
+  const jawLocal = toHeadLocal(getWorldPos(jawBone));
+
+  const hasEyeBones = Boolean(lEyeLocal && rEyeLocal);
+  const eyeY = hasEyeBones ? (lEyeLocal!.y + rEyeLocal!.y) * 0.5 : crownY * 0.46;
+  const eyeCenterZ = hasEyeBones ? (lEyeLocal!.z + rEyeLocal!.z) * 0.5 : hr * 0.62;
+  const eyeHalfSpacing = hasEyeBones
+    ? THREE.MathUtils.clamp(Math.abs(lEyeLocal!.x - rEyeLocal!.x) * 0.5, 0.024, 0.040)
+    : hr * 0.30;
+
+  let eyeFrontZ: number;
+  if (browLocal) {
+    eyeFrontZ = THREE.MathUtils.clamp(Math.max(eyeCenterZ + 0.028, browLocal.z + 0.008), 0.088, 0.132);
+  } else if (hasEyeBones) {
+    eyeFrontZ = THREE.MathUtils.clamp(Math.max(eyeCenterZ + 0.036, hr * 0.90), 0.082, 0.125);
+  } else {
+    eyeFrontZ = hr * 0.96;
+  }
+
+  const mouthY = jawLocal ? jawLocal.y : eyeY - 0.056;
+  const earX = THREE.MathUtils.clamp(eyeHalfSpacing * 2.56, 0.068, 0.086);
+  const earY = eyeY - THREE.MathUtils.clamp(crownY * 0.155, 0.024, 0.035);
+  const earZ = THREE.MathUtils.clamp(eyeCenterZ - 0.072, -0.022, 0.018);
+  const hatBaseY = crownY - hr * 0.68;
+  const crownShift = THREE.MathUtils.clamp(crownY - hr * 1.48, -0.02, 0.10);
+
+  return {
+    crownY,
+    crownShift,
+    hatBaseY,
+    hasEyeBones,
+    eyeY,
+    eyeCenterZ,
+    eyeHalfSpacing,
+    eyeFrontZ,
+    noseZ: noseLocal ? noseLocal.z : eyeFrontZ + 0.012,
+    mouthY,
+    earX,
+    earY,
+    earZ,
   };
 }
 
@@ -529,9 +648,14 @@ export function applyAvatarWardrobe3D(
   const accCol = p.accentColor || '#06b6d4';
   const accSet = new Set(p.accessories || []);
 
+  const anatomy = headA ? measureHeadAnatomy(root, bones, headA, dim, options) : null;
+  const crownShift = anatomy ? anatomy.crownShift : 0;
+
   // 1. Sculpted 3D Hairstyle
   if (headA && p.hairStyle && p.hairStyle !== 'default') {
     add3DHairStyle(headA, p.hairStyle, hairCol, hr, p.accessories);
+    const addedHair = headA.getObjectByName(`hair_${p.hairStyle}`);
+    if (addedHair) addedHair.position.y += crownShift;
   }
 
   // 2. Sculpted 3D Outerwear & Tops
@@ -545,7 +669,12 @@ export function applyAvatarWardrobe3D(
   }
 
   // 4. All Headwear, Helmets, Masks, Eyewear & Facial Hair
-  if (headA) {
+  if (headA && anatomy) {
+    const hatGroup = new THREE.Group();
+    hatGroup.name = 'acc_headwear';
+    hatGroup.position.y = crownShift;
+    headA.add(hatGroup);
+
     // Hats & Helmets
     if (accSet.has('top_hat')) {
       const m = makeMat('#0f172a', { roughness: 0.35 });
@@ -555,7 +684,7 @@ export function applyAvatarWardrobe3D(
       crown.position.set(0, hr * 1.78, 0);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.95, hr * 0.94, 0.025, 28), makeMat('#b91c1c'));
       band.position.set(0, hr * 1.24, 0);
-      headA.add(brim, crown, band);
+      hatGroup.add(brim, crown, band);
     }
     if (accSet.has('fedora_hat')) {
       const m = makeMat('#1f2937', { roughness: 0.78 });
@@ -565,7 +694,7 @@ export function applyAvatarWardrobe3D(
       crown.position.set(0, hr * 1.44, 0);
       const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.96, hr * 0.98, 0.024, 24), makeMat('#0f172a'));
       ribbon.position.set(0, hr * 1.15, 0);
-      headA.add(brim, crown, ribbon);
+      hatGroup.add(brim, crown, ribbon);
     }
     if (accSet.has('beanie_hat') || accSet.has('santa_hat')) {
       const isSanta = accSet.has('santa_hat');
@@ -579,11 +708,11 @@ export function applyAvatarWardrobe3D(
       const cuff = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.08, 0.026, 10, 28), isSanta ? makeMat('#f8fafc') : m);
       cuff.rotation.x = Math.PI / 2;
       cuff.position.set(0, hr * 0.78, -hr * 0.06);
-      headA.add(dome, cuff);
+      hatGroup.add(dome, cuff);
       if (isSanta) {
         const pom = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), makeMat('#f8fafc'));
         pom.position.set(0, hr * 2.75, -hr * 0.38);
-        headA.add(pom);
+        hatGroup.add(pom);
       }
     }
     if (accSet.has('baseball_cap') || accSet.has('backwards_cap')) {
@@ -596,7 +725,7 @@ export function applyAvatarWardrobe3D(
       brim.rotation.y = backwards ? Math.PI : 0;
       const patch = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.028, 0.01), makeMat(accCol));
       patch.position.set(0, hr * 1.06, backwards ? -hr * 1.08 : hr * 1.08);
-      headA.add(crown, brim, patch);
+      hatGroup.add(crown, brim, patch);
     }
     if (accSet.has('bucket_hat') || accSet.has('straw_sun_hat') || accSet.has('boonie_hat') || accSet.has('cowboy_hat')) {
       const isStraw = accSet.has('straw_sun_hat');
@@ -610,14 +739,14 @@ export function applyAvatarWardrobe3D(
       crown.position.set(0, hr * 1.35, 0);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.06, hr * 1.07, 0.024, 22), makeMat(isStraw ? '#f43f5e' : '#1c1917'));
       band.position.set(0, hr * 1.06, 0);
-      headA.add(brim, crown, band);
+      hatGroup.add(brim, crown, band);
     }
     if (accSet.has('beret_hat')) {
       const m = makeMat('#7f1d1d', { roughness: 0.85 });
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.32, hr * 1.1, 0.055, 22), m);
       disc.position.set(hr * 0.16, hr * 1.05, -0.02);
       disc.rotation.z = -0.25;
-      headA.add(disc);
+      hatGroup.add(disc);
     }
     if (accSet.has('fur_trapper_hat')) {
       const m = makeMat(mainCol, { roughness: 0.8 });
@@ -625,11 +754,11 @@ export function applyAvatarWardrobe3D(
       const dome = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.18, 20, 14), m);
       dome.scale.set(1.05, 0.88, 1.08);
       dome.position.set(0, hr * 0.85, -0.01);
-      headA.add(dome);
+      hatGroup.add(dome);
       [-1, 1].forEach((side) => {
         const flap = new THREE.Mesh(new THREE.BoxGeometry(0.036, hr * 1.35, hr * 0.65), furMat);
         flap.position.set(side * hr * 1.16, hr * 0.18, 0);
-        headA.add(flap);
+        hatGroup.add(flap);
       });
     }
     if (accSet.has('snow_helmet') || accSet.has('skate_helmet') || accSet.has('aero_bike_helmet') || accSet.has('safety_hard_hat')) {
@@ -643,11 +772,11 @@ export function applyAvatarWardrobe3D(
       );
       shell.scale.set(1.01, isBike ? 0.9 : 0.96, isBike ? 1.2 : 1.04);
       shell.position.set(0, hr * 0.80, isBike ? -hr * 0.16 : -hr * 0.04);
-      headA.add(shell);
+      hatGroup.add(shell);
       if (isHard) {
         const bill = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.22, 0.014, hr * 0.62), shellMat);
         bill.position.set(0, hr * 0.74, hr * 1.06);
-        headA.add(bill);
+        hatGroup.add(bill);
       } else {
         const stripe = new THREE.Mesh(
           new THREE.TorusGeometry(hr * 1.11, 0.012, 8, 28, Math.PI * 0.85),
@@ -656,7 +785,7 @@ export function applyAvatarWardrobe3D(
         stripe.rotation.y = Math.PI / 2;
         stripe.rotation.z = Math.PI * 0.08;
         stripe.position.set(0, hr * 0.80, -hr * 0.04);
-        headA.add(stripe);
+        hatGroup.add(stripe);
       }
     }
     if (accSet.has('football_helmet')) {
@@ -670,7 +799,7 @@ export function applyAvatarWardrobe3D(
       const barBot = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.02, 0.01, 8, 22, Math.PI * 0.82), cageMat);
       barBot.rotation.x = Math.PI / 2;
       barBot.position.set(0, -hr * 0.14, hr * 0.22);
-      headA.add(shell, barTop, barBot);
+      hatGroup.add(shell, barTop, barBot);
     }
     if (accSet.has('space_helmet')) {
       const shellMat = makeMat('#f8fafc', { roughness: 0.18, metalness: 0.35 });
@@ -680,7 +809,7 @@ export function applyAvatarWardrobe3D(
       const visor = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.46, 24, 18, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.22, Math.PI * 0.45), goldVisor);
       visor.rotation.y = Math.PI / 2;
       visor.position.set(0, hr * 0.4, hr * 0.16);
-      headA.add(dome, visor);
+      hatGroup.add(dome, visor);
     }
     if (accSet.has('chef_toque')) {
       const m = makeMat('#ffffff', { roughness: 0.7 });
@@ -689,7 +818,7 @@ export function applyAvatarWardrobe3D(
       const puff = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.24, 20, 16), m);
       puff.scale.set(1, 0.78, 1);
       puff.position.set(0, hr * 1.98, 0);
-      headA.add(band, puff);
+      hatGroup.add(band, puff);
     }
     if (accSet.has('royal_crown') || accSet.has('tiara')) {
       const isCrown = accSet.has('royal_crown');
@@ -697,13 +826,13 @@ export function applyAvatarWardrobe3D(
       const ring = new THREE.Mesh(new THREE.TorusGeometry(hr * (isCrown ? 1.0 : 0.92), 0.012, 10, 32), m);
       ring.rotation.x = Math.PI / 2;
       ring.position.set(0, hr * 0.96, 0.01);
-      headA.add(ring);
+      hatGroup.add(ring);
       const spikes = isCrown ? 6 : 5;
       for (let i = 0; i < spikes; i++) {
         const ang = isCrown ? (i / spikes) * Math.PI * 2 : -Math.PI * 0.35 + (i / (spikes - 1)) * Math.PI * 0.7;
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.016, isCrown ? 0.06 : 0.04, 6), m);
         cone.position.set(Math.sin(ang) * hr * 0.96, hr * 1.18, Math.cos(ang) * hr * 0.96);
-        headA.add(cone);
+        hatGroup.add(cone);
       }
     }
     if (accSet.has('wizard_hat') || accSet.has('viking_helmet') || accSet.has('pirate_hat')) {
@@ -712,19 +841,19 @@ export function applyAvatarWardrobe3D(
       if (isViking) {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.18, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), m);
         dome.position.set(0, hr * 0.75, 0);
-        headA.add(dome);
+        hatGroup.add(dome);
         [-1, 1].forEach((side) => {
           const horn = new THREE.Mesh(new THREE.ConeGeometry(0.025, hr * 1.1, 10), makeMat('#fef3c7'));
           horn.position.set(side * hr * 1.15, hr * 1.18, 0);
           horn.rotation.z = -side * 0.85;
-          headA.add(horn);
+          hatGroup.add(horn);
         });
       } else {
         const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.7, hr * 1.7, 0.012, 24), m);
         brim.position.set(0, hr * 0.98, 0);
         const cone = new THREE.Mesh(new THREE.ConeGeometry(hr * 1.0, accSet.has('wizard_hat') ? hr * 2.5 : hr * 1.1, 20), m);
         cone.position.set(0, hr * (accSet.has('wizard_hat') ? 2.15 : 1.5), 0);
-        headA.add(brim, cone);
+        hatGroup.add(brim, cone);
       }
     }
     if (accSet.has('flower_crown')) {
@@ -733,7 +862,7 @@ export function applyAvatarWardrobe3D(
         const ang = (i / 9) * Math.PI * 2;
         const blossom = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), makeMat(cols[i % cols.length], { roughness: 0.5 }));
         blossom.position.set(Math.sin(ang) * hr * 1.08, hr * 0.85, Math.cos(ang) * hr * 1.08);
-        headA.add(blossom);
+        hatGroup.add(blossom);
       }
     }
 
@@ -754,21 +883,21 @@ export function applyAvatarWardrobe3D(
         }
       );
       const frameMat = makeMat('#0f172a', { roughness: 0.45 });
-      const shieldY = isSki ? hr * 0.88 : hr * 0.25;
-      const shieldZ = isSki ? hr * 0.92 : isVR ? hr * 1.05 : hr * 1.0;
+      const shieldY = isSki ? anatomy.crownY - 0.035 : anatomy.eyeY;
+      const shieldZ = anatomy.eyeFrontZ + (isVR ? 0.014 : 0.004);
       const shield = new THREE.Mesh(
-        new THREE.BoxGeometry(hr * (isSki ? 1.38 : 1.72), hr * (isVR ? 0.68 : isSki ? 0.34 : 0.46), hr * (isVR ? 0.52 : 0.14)),
+        new THREE.BoxGeometry(hr * (isSki ? 1.38 : 1.56), hr * (isVR ? 0.62 : isSki ? 0.34 : 0.42), hr * (isVR ? 0.48 : 0.12)),
         lensMat
       );
       shield.position.set(0, shieldY, shieldZ);
       if (isSki) shield.rotation.x = -0.22;
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(hr * (isSki ? 1.13 : 1.06), 0.012, 8, 28), frameMat);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(anatomy.earX + 0.008, 0.010, 8, 28), frameMat);
       strap.rotation.x = Math.PI / 2;
-      strap.position.set(0, shieldY, -hr * 0.03);
+      strap.position.set(0, shieldY, anatomy.earZ);
       headA.add(shield, strap);
       if (isSnorkel) {
         const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, hr * 2.2, 10), makeMat('#facc15'));
-        tube.position.set(hr * 1.15, hr * 0.75, hr * 0.2);
+        tube.position.set(anatomy.earX + 0.025, anatomy.eyeY + hr * 0.55, anatomy.earZ + 0.02);
         headA.add(tube);
       }
     }
@@ -776,39 +905,69 @@ export function applyAvatarWardrobe3D(
       const isDark = accSet.has('aviator_shades') || accSet.has('matrix_sunglasses');
       const isAmber = accSet.has('retro_round_shades');
       const isBrass = accSet.has('steampunk_goggles');
-      const rimMat = makeMat(isBrass || accSet.has('monocle') ? '#d97706' : '#0f172a', { metalness: 0.85, roughness: 0.2 });
+      const isPlainGlasses = accSet.has('glasses');
+      const rimMat = makeMat(isBrass || accSet.has('monocle') ? '#d97706' : '#18181b', { metalness: 0.88, roughness: 0.18 });
       const glassMat = makeMat(
         isDark ? '#020617' : isAmber ? '#f59e0b' : isBrass ? '#10b981' : '#e0f2fe',
-        { metalness: isDark ? 0.9 : 0.2, roughness: 0.1, transparent: true, opacity: isDark ? 0.92 : 0.45 }
+        { metalness: isDark ? 0.9 : 0.15, roughness: 0.08, transparent: true, opacity: isDark ? 0.9 : isPlainGlasses ? 0.28 : 0.45 }
       );
+      const eyewearGrp = new THREE.Group();
+      eyewearGrp.name = 'acc_eyewear';
+      eyewearGrp.userData.eyeY = anatomy.eyeY;
+      eyewearGrp.userData.mouthY = anatomy.mouthY;
+
+      const lensCenterX = anatomy.eyeHalfSpacing * 1.04;
+      const lensR = accSet.has('matrix_sunglasses')
+        ? THREE.MathUtils.clamp(anatomy.eyeHalfSpacing * 0.62, 0.016, 0.020)
+        : THREE.MathUtils.clamp(anatomy.eyeHalfSpacing * 0.72, 0.018, 0.023);
+      const rimTube = isPlainGlasses ? 0.0024 : 0.0032;
+
       const sides = accSet.has('monocle') ? [1] : [-1, 1];
       sides.forEach((side) => {
-        const lensR = accSet.has('matrix_sunglasses') ? hr * 0.24 : hr * 0.3;
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(lensR, 0.005, 8, 24), rimMat);
-        rim.position.set(side * hr * 0.38, hr * 0.22, hr * 0.98);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(lensR, 20), glassMat);
-        lens.position.set(side * hr * 0.38, hr * 0.22, hr * 0.98);
-        headA.add(rim, lens);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(lensR, rimTube, 10, 28), rimMat);
+        rim.name = side > 0 ? 'acc_glasses_rim_L' : 'acc_glasses_rim_R';
+        rim.position.set(side * lensCenterX, anatomy.eyeY, anatomy.eyeFrontZ);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(lensR * 0.96, 24), glassMat);
+        lens.name = side > 0 ? 'acc_glasses_lens_L' : 'acc_glasses_lens_R';
+        lens.position.set(side * lensCenterX, anatomy.eyeY, anatomy.eyeFrontZ - 0.001);
+        eyewearGrp.add(rim, lens);
+
+        if (!accSet.has('monocle')) {
+          const start = new THREE.Vector3(side * (lensCenterX + lensR), anatomy.eyeY + 0.002, anatomy.eyeFrontZ);
+          const end = new THREE.Vector3(side * (anatomy.earX + 0.003), anatomy.earY + 0.026, anatomy.earZ);
+          const dir = end.clone().sub(start);
+          const armLen = dir.length();
+          if (armLen > 0.01) {
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0014, armLen, 8), rimMat);
+            arm.name = side > 0 ? 'acc_glasses_temple_L' : 'acc_glasses_temple_R';
+            arm.position.copy(start).add(end).multiplyScalar(0.5);
+            arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            eyewearGrp.add(arm);
+          }
+        }
       });
       if (!accSet.has('monocle')) {
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.3, 0.006, 0.008), rimMat);
-        bridge.position.set(0, hr * 0.24, hr * 0.98);
-        headA.add(bridge);
+        const bridgeSpan = Math.max(0.008, (lensCenterX - lensR) * 2 + 0.004);
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(bridgeSpan, 0.0032, 0.0036), rimMat);
+        bridge.name = 'acc_glasses_bridge';
+        bridge.position.set(0, anatomy.eyeY + 0.003, anatomy.eyeFrontZ);
+        eyewearGrp.add(bridge);
       }
+      headA.add(eyewearGrp);
     }
     if (accSet.has('tennis_visor') || accSet.has('golf_visor')) {
       const m = makeMat(accSet.has('golf_visor') ? '#ffffff' : mainCol, { roughness: 0.6 });
       const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.06, 0.022, 8, 26), m);
       band.rotation.x = Math.PI / 2;
-      band.position.set(0, hr * 0.68, 0);
+      band.position.set(0, anatomy.hatBaseY, anatomy.earZ);
       const bill = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.15, hr * 1.15, 0.01, 18, 1, false, -Math.PI * 0.42, Math.PI * 0.84), m);
-      bill.position.set(0, hr * 0.66, hr * 0.56);
+      bill.position.set(0, anatomy.hatBaseY - 0.002, anatomy.eyeFrontZ - 0.035);
       headA.add(band, bill);
     }
     if (accSet.has('sweat_headband')) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.07, 0.02, 8, 28), makeMat(accCol, { roughness: 0.9 }));
+      const band = new THREE.Mesh(new THREE.TorusGeometry(anatomy.earX + 0.012, 0.018, 8, 28), makeMat(accCol, { roughness: 0.9 }));
       band.rotation.x = Math.PI / 2;
-      band.position.set(0, hr * 0.65, 0);
+      band.position.set(0, anatomy.hatBaseY, anatomy.earZ);
       headA.add(band);
     }
 
@@ -817,16 +976,16 @@ export function applyAvatarWardrobe3D(
       const isUpper = accSet.has('masquerade_mask');
       const m = makeMat(accSet.has('oni_mask') ? '#991b1b' : '#0f172a', { roughness: 0.4, metalness: 0.4 });
       const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(hr * 1.35, hr * (isUpper ? 0.52 : 0.72), hr * 0.46),
+        new THREE.BoxGeometry(hr * 1.25, hr * (isUpper ? 0.46 : 0.62), hr * 0.42),
         m
       );
-      plate.position.set(0, hr * (isUpper ? 0.25 : -0.32), hr * 0.84);
+      plate.position.set(0, isUpper ? anatomy.eyeY : anatomy.mouthY, anatomy.eyeFrontZ - 0.012);
       headA.add(plate);
       if (accSet.has('gas_mask')) {
         [-1, 1].forEach((side) => {
-          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12), makeMat('#334155'));
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.045, 12), makeMat('#334155'));
           can.rotation.x = Math.PI / 2;
-          can.position.set(side * hr * 0.52, -hr * 0.35, hr * 1.06);
+          can.position.set(side * hr * 0.48, anatomy.mouthY - 0.004, anatomy.eyeFrontZ + 0.008);
           headA.add(can);
         });
       }
@@ -850,32 +1009,34 @@ export function applyAvatarWardrobe3D(
     if (fStyle !== 'none') {
       const fCol = p.facialHairColor || hairCol;
       const fMat = makeMat(fCol, { roughness: 0.88 });
+      const mY = anatomy.mouthY;
+      const fZ = anatomy.eyeFrontZ;
       if (fStyle === 'full_beard' || fStyle === 'rugged_beard') {
-        const drop = fStyle === 'rugged_beard' ? 0.075 : 0.044;
-        const jaw = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.78, fStyle === 'rugged_beard' ? 0.036 : 0.025, 10, 26, Math.PI * 0.9), fMat);
+        const drop = fStyle === 'rugged_beard' ? 0.068 : 0.040;
+        const jaw = new THREE.Mesh(new THREE.TorusGeometry(anatomy.earX * 0.88, fStyle === 'rugged_beard' ? 0.032 : 0.022, 10, 26, Math.PI * 0.9), fMat);
         jaw.rotation.x = Math.PI / 2 + 0.35;
-        jaw.position.set(0, -hr * 0.42, hr * 0.45);
+        jaw.position.set(0, mY - 0.015, anatomy.earZ + 0.04);
         const chin = new THREE.Mesh(new THREE.SphereGeometry(drop, 14, 14), fMat);
-        chin.position.set(0, -hr * 0.66, hr * 0.86);
-        const stache = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.62, 0.015, 0.02), fMat);
-        stache.position.set(0, -hr * 0.18, hr * 0.96);
+        chin.position.set(0, mY - 0.036, fZ - 0.012);
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.56, 0.014, 0.018), fMat);
+        stache.position.set(0, mY + 0.012, fZ - 0.004);
         headA.add(jaw, chin, stache);
       } else if (fStyle === 'stubble' || fStyle === 'chinstrap') {
-        const jaw = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.76, 0.012, 8, 24, Math.PI * 0.85), fMat);
+        const jaw = new THREE.Mesh(new THREE.TorusGeometry(anatomy.earX * 0.86, 0.011, 8, 24, Math.PI * 0.85), fMat);
         jaw.rotation.x = Math.PI / 2 + 0.35;
-        jaw.position.set(0, -hr * 0.44, hr * 0.44);
+        jaw.position.set(0, mY - 0.016, anatomy.earZ + 0.038);
         headA.add(jaw);
       } else if (fStyle === 'goatee') {
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.055, 12), fMat);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.048, 12), fMat);
         tuft.rotation.x = Math.PI;
-        tuft.position.set(0, -hr * 0.65, hr * 0.9);
-        const stache = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.48, 0.012, 0.018), fMat);
-        stache.position.set(0, -hr * 0.18, hr * 0.96);
+        tuft.position.set(0, mY - 0.032, fZ - 0.008);
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.44, 0.011, 0.016), fMat);
+        stache.position.set(0, mY + 0.012, fZ - 0.004);
         headA.add(tuft, stache);
       } else if (fStyle === 'mustache') {
         [-1, 1].forEach((side) => {
-          const wing = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 8, 14, Math.PI * 0.6), fMat);
-          wing.position.set(side * 0.022, -hr * 0.18, hr * 0.96);
+          const wing = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0055, 8, 14, Math.PI * 0.6), fMat);
+          wing.position.set(side * 0.018, mY + 0.012, fZ - 0.003);
           wing.rotation.z = side * 0.45;
           headA.add(wing);
         });
@@ -885,26 +1046,36 @@ export function applyAvatarWardrobe3D(
     // Earrings & Ear Adornments
     if (accSet.has('silver_hoops') || accSet.has('gold_hoops')) {
       const m = makeMat(accSet.has('gold_hoops') ? '#f59e0b' : '#e2e8f0', { metalness: 0.95, roughness: 0.12 });
+      const earGrp = new THREE.Group();
+      earGrp.name = 'acc_earrings';
+      earGrp.userData.earX = anatomy.earX;
+      earGrp.userData.earY = anatomy.earY;
       [-1, 1].forEach((side) => {
-        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 10, 20), m);
-        hoop.position.set(side * hr * 0.98, 0.01, 0);
-        headA.add(hoop);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.0022, 10, 22), m);
+        hoop.name = side > 0 ? 'acc_hoop_L' : 'acc_hoop_R';
+        hoop.rotation.y = Math.PI / 2;
+        hoop.position.set(side * anatomy.earX, anatomy.earY - 0.006, anatomy.earZ);
+        earGrp.add(hoop);
       });
+      headA.add(earGrp);
     }
     if (accSet.has('diamond_studs') || accSet.has('cyber_studs') || accSet.has('crystal_dangle')) {
       const col = accSet.has('cyber_studs') ? '#06b6d4' : accSet.has('crystal_dangle') ? '#10b981' : '#e0f2fe';
       const m = makeMat(col, { emissive: col, emissiveIntensity: 0.9 });
+      const studGrp = new THREE.Group();
+      studGrp.name = 'acc_ear_studs';
       [-1, 1].forEach((side) => {
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.008, 0), m);
-        gem.position.set(side * hr * 0.98, 0.01, 0);
-        headA.add(gem);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0045, 0), m);
+        gem.position.set(side * anatomy.earX, anatomy.earY, anatomy.earZ + 0.002);
+        studGrp.add(gem);
       });
+      headA.add(studGrp);
     }
     if (accSet.has('elf_ears')) {
       const m = makeMat(p.skinTone || '#fed7aa', { roughness: 0.6 });
       [-1, 1].forEach((side) => {
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.055, 8), m);
-        tip.position.set(side * hr * 1.05, hr * 0.42, -0.02);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.052, 8), m);
+        tip.position.set(side * (anatomy.earX + 0.006), anatomy.earY + 0.022, anatomy.earZ - 0.008);
         tip.rotation.z = -side * 0.65;
         headA.add(tip);
       });
@@ -914,34 +1085,39 @@ export function applyAvatarWardrobe3D(
     if (accSet.has('studio_headphones') || accSet.has('ear_muffs') || accSet.has('pilot_headset')) {
       const bandCol = accSet.has('ear_muffs') ? accCol : '#1e293b';
       const padMat = makeMat(bandCol, { roughness: 0.4 });
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.08, 0.014, 10, 28, Math.PI), padMat);
-      arc.position.set(0, hr * 0.35, 0);
+      const arcR = anatomy.earX + 0.018;
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(arcR, 0.012, 10, 28, Math.PI), padMat);
+      arc.position.set(0, anatomy.earY + 0.022, anatomy.earZ);
+      const liftY = anatomy.crownY + 0.015 - (anatomy.earY + 0.022 + arcR);
+      if (Math.abs(liftY) > 0.005) {
+        arc.scale.y = Math.max(0.85, (anatomy.crownY + 0.015 - (anatomy.earY + 0.022)) / arcR);
+      }
       headA.add(arc);
       [-1, 1].forEach((side) => {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.028, 16), padMat);
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.024, 16), padMat);
         cup.rotation.z = Math.PI / 2;
-        cup.position.set(side * hr * 1.08, hr * 0.12, 0);
+        cup.position.set(side * (anatomy.earX + 0.012), anatomy.earY + 0.018, anatomy.earZ);
         headA.add(cup);
       });
       if (accSet.has('pilot_headset')) {
-        const boom = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, hr * 0.9), makeMat('#0f172a'));
-        boom.position.set(hr * 0.72, -hr * 0.14, hr * 0.55);
-        boom.rotation.y = -0.5;
+        const boom = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.007, anatomy.eyeFrontZ * 0.85), makeMat('#0f172a'));
+        boom.position.set(anatomy.earX * 0.82, anatomy.mouthY + 0.005, anatomy.earZ + anatomy.eyeFrontZ * 0.45);
+        boom.rotation.y = -0.45;
         headA.add(boom);
       }
     }
     if (accSet.has('angelic_halo') || accSet.has('laurel_wreath')) {
       const m = makeMat('#fbbf24', { emissive: '#f59e0b', emissiveIntensity: 1.2, metalness: 0.7 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.05, 0.014, 12, 32), m);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(hr * 1.0, 0.012, 12, 32), m);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, hr * (accSet.has('angelic_halo') ? 1.85 : 0.95), 0);
+      ring.position.set(0, accSet.has('angelic_halo') ? anatomy.crownY + 0.065 : anatomy.hatBaseY + 0.015, anatomy.earZ);
       headA.add(ring);
     }
     if (accSet.has('cat_ears')) {
       const m = makeMat(accCol, { emissive: accCol, emissiveIntensity: 0.9 });
       [-1, 1].forEach((side) => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 4), m);
-        ear.position.set(side * hr * 0.72, hr * 1.32, 0);
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.072, 4), m);
+        ear.position.set(side * anatomy.earX * 0.78, anatomy.crownY - 0.005, anatomy.earZ + 0.005);
         ear.rotation.z = -side * 0.25;
         headA.add(ear);
       });

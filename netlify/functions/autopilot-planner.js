@@ -187,6 +187,8 @@ exports.handler = async (event) => {
         headers: secHeaders,
         body: JSON.stringify({
           ok: true,
+          isAdmin: Boolean(preAuth.isAdmin),
+          demoMode: !preAuth.isAdmin,
           supabaseConnected: false,
           channelsReady,
           plans: [],
@@ -203,26 +205,43 @@ exports.handler = async (event) => {
     const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes] = await Promise.all([
       sbFetch(cfg, 'autopilot_content_plans?select=*&order=created_at.desc&limit=12'),
       sbFetch(cfg, 'autopilot_checkin_prompts?select=*&order=created_at.desc&limit=10'),
-      sbFetch(cfg, 'autopilot_notification_prefs?id=eq.owner_default&select=*&limit=1'),
+      preAuth.isAdmin
+        ? sbFetch(cfg, 'autopilot_notification_prefs?id=eq.owner_default&select=*&limit=1')
+        : Promise.resolve({ data: [] }),
       sbFetch(cfg, 'autopilot_content?select=id,timestamp,brand_name,title,platform,status,overall_score,details&order=created_at.desc&limit=80'),
       sbFetch(cfg, 'autopilot_content_rules?select=*&order=priority.desc&limit=100'),
       sbFetch(cfg, 'autopilot_brand_profiles?select=*&order=id.asc&limit=50'),
       sbFetch(cfg, 'autopilot_approval_queue?select=*&order=created_at.desc&limit=40'),
     ]);
 
+    const sanitizeBrandProfileForDemo = (bp) => {
+      if (preAuth.isAdmin || !bp || typeof bp !== 'object') return bp;
+      const approvalPolicy = bp.approval_policy && typeof bp.approval_policy === 'object'
+        ? { ...bp.approval_policy, email: '', phone: '' }
+        : bp.approval_policy;
+      return {
+        ...bp,
+        approval_policy: approvalPolicy,
+      };
+    };
+
+    const rawBrands = Array.isArray(brandsRes.data) ? brandsRes.data : [];
+
     return {
       statusCode: 200,
       headers: secHeaders,
       body: JSON.stringify({
         ok: true,
+        isAdmin: Boolean(preAuth.isAdmin),
+        demoMode: !preAuth.isAdmin,
         supabaseConnected: true,
         channelsReady,
         plans: Array.isArray(plansRes.data) ? plansRes.data : [],
         checkins: Array.isArray(checkinsRes.data) ? checkinsRes.data : [],
-        prefs: Array.isArray(prefsRes.data) ? prefsRes.data[0] || null : null,
+        prefs: preAuth.isAdmin && Array.isArray(prefsRes.data) ? prefsRes.data[0] || null : null,
         remoteRuns: Array.isArray(runsRes.data) ? runsRes.data : [],
         rules: Array.isArray(rulesRes.data) ? rulesRes.data : [],
-        brandProfiles: Array.isArray(brandsRes.data) ? brandsRes.data : [],
+        brandProfiles: rawBrands.map(sanitizeBrandProfileForDemo),
         approvalQueue: Array.isArray(approvalsRes.data) ? approvalsRes.data : [],
       }),
     };
@@ -239,6 +258,61 @@ exports.handler = async (event) => {
 
   const body = parsed.data || {};
   const action = String(body.action || '').trim();
+
+  // Hard server-side Preview / No-AI guard for Google Play & App Store demo reviewers
+  // and unsubscribed preview users (lets them explore the full UI with zero AI/LLM processing or live external sends).
+  const isPreviewHeader = String(event.headers?.['x-autopilot-preview-mode'] || event.headers?.['X-Autopilot-Preview-Mode'] || '').toLowerCase() === 'true';
+  const isDemoUser =
+    preAuth.authenticated &&
+    (String(preAuth.email || '').toLowerCase() === 'review-demo@sentaient.com' ||
+      preAuth.user?.app_metadata?.ai_processing_disabled === true ||
+      preAuth.user?.app_metadata?.preview_only === true);
+  const READ_ONLY_ACTIONS = new Set(['get_schedule_config', 'get_brand_profile_kits', 'list_content_library']);
+  if ((isPreviewHeader || isDemoUser) && !READ_ONLY_ACTIONS.has(action)) {
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        previewOnly: true,
+        aiBlocked: true,
+        action,
+        message:
+          'Preview Mode: Explore the full Autopilot Studio interface freely. Upgrade to an active subscription to unlock AI/LLM processing and live publishing.',
+      }),
+    };
+  }
+
+  // Hard server-side Admin-Only gate for all SentAIent mutating, routing, discovery & publishing actions
+  const ADMIN_ONLY_ACTIONS = new Set([
+    'save_plan',
+    'save_prefs',
+    'send_checkin_prompt',
+    'dismiss_checkin',
+    'save_rules',
+    'save_brand_profile',
+    'decide_approval',
+    'discover_meta_accounts',
+    'save_brand_accounts',
+    'save_schedule_config',
+    'trigger_publish_now',
+    'save_brand_profile_kit',
+    'sync_social_profile',
+    'update_content_item_meta',
+    'run_analytics_sync',
+  ]);
+  if (ADMIN_ONLY_ACTIONS.has(action) && !preAuth.isAdmin) {
+    return {
+      statusCode: 403,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: false,
+        adminRequired: true,
+        action,
+        error: 'Admin access required to control SentAIent AutoPilot settings, content creation, and publishing.',
+      }),
+    };
+  }
 
   if (action === 'save_plan') {
     const horizon = VALID_HORIZONS.has(body.horizon) ? body.horizon : 'week';
@@ -538,6 +612,1143 @@ exports.handler = async (event) => {
       persisted = res.ok;
     }
     return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted, id: itemId, status: decision }) };
+  }
+
+  if (action === 'discover_meta_accounts') {
+    const metaToken = (
+      process.env.META_PAGE_ACCESS_TOKEN ||
+      process.env.FACEBOOK_PAGE_ACCESS_TOKEN ||
+      process.env.META_ACCESS_TOKEN ||
+      ''
+    ).trim();
+    const graphVersion = 'v21.0';
+
+    if (!metaToken) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          live: false,
+          graphVersion,
+          pages: [],
+          instagramAccounts: [],
+          hint: 'META_PAGE_ACCESS_TOKEN is not set in Netlify env vars. Showing synced snapshot — run `npm --prefix autopilot/publisher run meta:accounts -- --sync` locally to refresh.',
+        }),
+      };
+    }
+
+    const pages = [];
+    const igMap = new Map();
+    const warnings = [];
+
+    try {
+      const pRes = await fetch(
+        `https://graph.facebook.com/${graphVersion}/me/accounts?fields=id,name,instagram_business_account{id,username,name}&limit=100&access_token=${encodeURIComponent(metaToken)}`
+      );
+      const pData = await pRes.json().catch(() => null);
+      if (pRes.ok && Array.isArray(pData?.data)) {
+        for (const p of pData.data) {
+          const ig = p.instagram_business_account || null;
+          pages.push({
+            id: String(p.id),
+            name: String(p.name || p.id),
+            linkedInstagramId: ig?.id ? String(ig.id) : null,
+            linkedInstagramUsername: ig?.username ? String(ig.username) : null,
+          });
+          if (ig?.id) {
+            igMap.set(String(ig.id), {
+              id: String(ig.id),
+              username: ig.username ? String(ig.username) : null,
+              name: ig.name ? String(ig.name) : null,
+              source: 'page_link',
+              verified: true,
+            });
+          }
+        }
+      } else {
+        warnings.push(pData?.error?.message || `Pages query HTTP ${pRes.status}`);
+      }
+    } catch (err) {
+      warnings.push(`Pages query error: ${err.message}`);
+    }
+
+    try {
+      const aRes = await fetch(
+        `https://graph.facebook.com/${graphVersion}/me/assigned_instagram_accounts?fields=id,username,name&limit=100&access_token=${encodeURIComponent(metaToken)}`
+      );
+      const aData = await aRes.json().catch(() => null);
+      if (aRes.ok && Array.isArray(aData?.data)) {
+        for (const ig of aData.data) {
+          const id = String(ig.id);
+          const prev = igMap.get(id);
+          igMap.set(id, {
+            id,
+            username: ig.username ? String(ig.username) : (prev?.username || null),
+            name: ig.name ? String(ig.name) : (prev?.name || null),
+            source: prev ? `${prev.source}+assigned` : 'assigned',
+            verified: true,
+          });
+        }
+      } else if (aData?.error?.message) {
+        warnings.push(aData.error.message);
+      }
+    } catch (err) {
+      warnings.push(`Assigned IG query error: ${err.message}`);
+    }
+
+    const instagramAccounts = [...igMap.values()].sort((a, b) =>
+      String(a.username || a.id).localeCompare(String(b.username || b.id))
+    );
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        live: true,
+        generatedAt: new Date().toISOString(),
+        graphVersion,
+        pages,
+        instagramAccounts,
+        warnings,
+      }),
+    };
+  }
+
+  if (action === 'save_brand_accounts') {
+    const raw = body.config;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return {
+        statusCode: 400,
+        headers: secHeaders,
+        body: JSON.stringify({ ok: false, error: 'Invalid brand accounts config object.' }),
+      };
+    }
+
+    const cleanIdList = (list) =>
+      [...new Set((Array.isArray(list) ? list : String(list || '').split(',')).map((s) => sanitizePromptInput(String(s || ''), 120).trim()).filter(Boolean))].slice(0, 50);
+
+    const g = raw.globalDefaults && typeof raw.globalDefaults === 'object' ? raw.globalDefaults : {};
+    const sanitizedGlobal = {
+      facebookPageIds: cleanIdList(g.facebookPageIds),
+      instagramAlwaysPublishIds: cleanIdList(g.instagramAlwaysPublishIds),
+      instagramAlwaysCrosspost: g.instagramAlwaysCrosspost !== false,
+    };
+
+    const sanitizedBrands = {};
+    const brandsIn = raw.brands && typeof raw.brands === 'object' && !Array.isArray(raw.brands) ? raw.brands : {};
+    for (const [k, v] of Object.entries(brandsIn).slice(0, 100)) {
+      const slug = sanitizePromptInput(String(k || ''), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (!slug || !v || typeof v !== 'object') continue;
+      sanitizedBrands[slug] = {
+        instagramAccountIds: cleanIdList(v.instagramAccountIds),
+        handles: cleanIdList(v.handles),
+        ...(cleanIdList(v.facebookPageIds).length > 0 ? { facebookPageIds: cleanIdList(v.facebookPageIds) } : {}),
+        ...(v.linkedinAuthorUrn ? { linkedinAuthorUrn: sanitizePromptInput(String(v.linkedinAuthorUrn), 120).trim() } : {}),
+        ...(cleanIdList(v.telegramChatIds).length > 0 ? { telegramChatIds: cleanIdList(v.telegramChatIds) } : {}),
+        ...(typeof v.alsoPostToDefault === 'boolean' ? { alsoPostToDefault: v.alsoPostToDefault } : {}),
+      };
+    }
+
+    const normalized = {
+      version: sanitizePromptInput(String(raw.version || '1.0.0'), 24),
+      updatedAt: new Date().toISOString(),
+      globalDefaults: sanitizedGlobal,
+      brands: sanitizedBrands,
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    let persisted = false;
+    let storageError = null;
+
+    if (sbUrl && sbKey && !isPlaceholder) {
+      const headers = {
+        apikey: sbKey,
+        Authorization: `Bearer ${sbKey}`,
+      };
+      const payload = JSON.stringify(normalized, null, 2);
+      try {
+        let putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-accounts.json`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'x-upsert': 'true',
+          },
+          body: payload,
+        });
+        if (putRes.status === 404 || putRes.status === 400) {
+          // Ensure private bucket exists then retry once
+          await fetch(`${sbUrl}/storage/v1/bucket`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: 'autopilot-secrets', name: 'autopilot-secrets', public: false }),
+          }).catch(() => null);
+          putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-accounts.json`, {
+            method: 'POST',
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+              'x-upsert': 'true',
+            },
+            body: payload,
+          });
+        }
+        persisted = putRes.ok;
+        if (!putRes.ok) {
+          const errTxt = await putRes.text().catch(() => '');
+          storageError = `Supabase Storage HTTP ${putRes.status}${errTxt ? `: ${errTxt.slice(0, 180)}` : ''}`;
+        }
+      } catch (err) {
+        storageError = err.message;
+      }
+    }
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        persisted,
+        storage: persisted ? 'supabase:autopilot-secrets/brand-accounts.json' : 'local_only',
+        ...(storageError ? { warning: storageError } : {}),
+        config: normalized,
+      }),
+    };
+  }
+
+  if (action === 'get_schedule_config') {
+    const defaultCfg = {
+      version: '1.0.0',
+      enabled: true,
+      timezone: 'America/Los_Angeles',
+      daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 60 },
+      overnightSlots: ['02:00'],
+      activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      slotToleranceMinutes: 14,
+      maxPostsPer24h: 18,
+      minCooldownMinutes: 50,
+      platformSafeLimits: {
+        linkedin: { maxPer24h: 2, absoluteHardMax: 3, minCooldownMinutes: 360, sameBrandCooldownHours: 48 },
+        facebook: { maxPer24h: 6, absoluteHardMax: 10, minCooldownMinutes: 120, sameBrandCooldownHours: 12 },
+        instagramCentral: { maxFeedPer24h: 4, maxStoriesPer24h: 8, maxReelsPer24h: 2, maxTotalPer24h: 12, absoluteHardMaxTotal: 20, minFeedCooldownMinutes: 180 },
+        instagramPerAccount: { maxFeedPer24h: 2, maxStoriesPer24h: 4, maxReelsPer24h: 1, maxTotalPer24h: 6, absoluteHardMaxTotal: 10, minFeedCooldownMinutes: 240 },
+        x: { maxPer24h: 10, absoluteHardMax: 15, minCooldownMinutes: 90 },
+        tiktok: { maxPer24h: 3, absoluteHardMax: 6, minCooldownMinutes: 240 },
+        youtube: { maxPer24h: 3, absoluteHardMax: 5, minCooldownMinutes: 360 },
+        bluesky: { maxPer24h: 12, absoluteHardMax: 20, minCooldownMinutes: 60 },
+        telegram: { maxPer24h: 24, absoluteHardMax: 48, minCooldownMinutes: 30 },
+      },
+      minQualityScore: 80,
+      platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
+      platformRules: {
+        pairFacebookAndInstagram: true,
+        linkedinOnlyUnlessVisualSuitable: true,
+        enforceBrandIntegrityGate: true,
+        instagramPlacements: ['post', 'story'],
+        instagramStoryFormat: 'image',
+      },
+      contentMix: {
+        mode: 'hybrid',
+        newContentEveryNPosts: 3,
+        tierOrder: 'highest_first',
+        lowestTierThreshold: 80,
+        lowestTierFloor: 70,
+        allowLowestTier: false,
+        notifyBeforeLowestTier: true,
+        lowestTierNotifiedAt: null,
+      },
+      creativeControls: {
+        enabledArchetypes: [
+          'cinematic_action_poster',
+          'game_hud_keyart',
+          'editorial_magazine_cover',
+          'editorial_ivory_magazine',
+          'swiss_color_flood',
+          'sculptural_data_poster',
+          'split_editorial_diptych',
+          'monolith_hardware_frame',
+          'bold_manifesto_quote',
+        ],
+        defaultPostFormat: 'auto',
+        antiRepeatWindow: 3,
+        alternateLightDarkPolarity: true,
+        carouselSlideCount: 5,
+        includeReelVoiceover: true,
+        voicePersona: 'Aoede',
+        aiCreativeDirector: true,
+        creativityTemperature: 0.45,
+        maxHashtags: 4,
+        emojiPolicy: 'minimal',
+        ctaStyle: 'brand_url',
+        stripUnverifiedFreeClaims: true,
+        appendUtmTracking: true,
+        visualQaMinScore: 88,
+        autoRetryOnQaFail: true,
+      },
+      publishingControls: {
+        approvalMode: 'auto_publish',
+        publisherTransport: 'direct_first',
+        crosspostDefaultIgAccounts: true,
+        reelShareToFeedMode: 'auto_clean_grid',
+        autoRespondComments: true,
+        autoRunPerformanceEval: true,
+        alertChannels: ['telegram', 'email', 'sms'],
+      },
+      brandBlacklist: [],
+      pausedUntil: null,
+    };
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    if (sbUrl && sbKey && !isPlaceholder) {
+      try {
+        const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (res.ok) {
+          const remote = await res.json().catch(() => null);
+          if (remote && typeof remote === 'object') {
+            return {
+              statusCode: 200,
+              headers: secHeaders,
+              body: JSON.stringify({
+                ok: true,
+                readOnly: !preAuth.isAdmin,
+                source: 'supabase',
+                config: {
+                  ...defaultCfg,
+                  ...remote,
+                  daytimeWindow: { ...defaultCfg.daytimeWindow, ...(remote.daytimeWindow || {}) },
+                  platformRules: { ...defaultCfg.platformRules, ...(remote.platformRules || {}) },
+                  contentMix: { ...defaultCfg.contentMix, ...(remote.contentMix || {}) },
+                  creativeControls: { ...defaultCfg.creativeControls, ...(remote.creativeControls || {}) },
+                  publishingControls: { ...defaultCfg.publishingControls, ...(remote.publishingControls || {}) },
+                },
+              }),
+            };
+          }
+        }
+      } catch {
+        // Fallback to default config
+      }
+    }
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: true, readOnly: !preAuth.isAdmin, source: 'default', config: defaultCfg }),
+    };
+  }
+
+  if (action === 'save_schedule_config') {
+    const raw = body.config;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return {
+        statusCode: 400,
+        headers: secHeaders,
+        body: JSON.stringify({ ok: false, error: 'Invalid schedule config object.' }),
+      };
+    }
+
+    const clamp = (v, min, max, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fb;
+    };
+    const timeRe = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    const validDays = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+    const validPlatforms = new Set(['instagram', 'facebook', 'linkedin', 'telegram', 'tiktok', 'x', 'bluesky', 'youtube']);
+
+    let timezone = sanitizePromptInput(String(raw.timezone || 'America/Los_Angeles'), 64).trim();
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+    } catch {
+      timezone = 'America/Los_Angeles';
+    }
+
+    const dw = raw.daytimeWindow && typeof raw.daytimeWindow === 'object' ? raw.daytimeWindow : {};
+    const pr = raw.platformRules && typeof raw.platformRules === 'object' ? raw.platformRules : {};
+    const validIgPlacements = new Set(['post', 'story', 'reel']);
+    const igPlacementsRaw = Array.isArray(pr.instagramPlacements)
+      ? pr.instagramPlacements
+      : typeof pr.instagramPlacements === 'string'
+      ? pr.instagramPlacements.split(/[,;\s]+/)
+      : [];
+    const igPlacements = [...new Set(igPlacementsRaw.map((p) => String(p || '').toLowerCase().trim()).filter((p) => validIgPlacements.has(p)))];
+    const igStoryFormat = String(pr.instagramStoryFormat || '').toLowerCase() === 'video' ? 'video' : 'image';
+    const cm = raw.contentMix && typeof raw.contentMix === 'object' ? raw.contentMix : {};
+    const validMixModes = new Set(['hybrid', 'library_only', 'new_only']);
+    const mixMode = validMixModes.has(String(cm.mode || '').toLowerCase().trim())
+      ? String(cm.mode).toLowerCase().trim()
+      : 'hybrid';
+    const lowestTierThreshold = clamp(cm.lowestTierThreshold, 75, 95, 80);
+    const lowestTierFloor = clamp(cm.lowestTierFloor, 60, lowestTierThreshold - 1, Math.min(70, lowestTierThreshold - 1));
+    let lowestTierNotifiedAt = null;
+    if (cm.lowestTierNotifiedAt) {
+      const nDt = new Date(cm.lowestTierNotifiedAt);
+      if (!Number.isNaN(nDt.getTime())) lowestTierNotifiedAt = nDt.toISOString();
+    }
+    const overnightSlots = [...new Set((Array.isArray(raw.overnightSlots) ? raw.overnightSlots : ['02:00']).map((s) => String(s || '').trim()).filter((s) => timeRe.test(s)))].sort().slice(0, 24);
+    const activeDays = [...new Set((Array.isArray(raw.activeDays) ? raw.activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']).map((d) => String(d || '').toLowerCase().slice(0, 3)).filter((d) => validDays.has(d)))];
+    const platforms = [...new Set((Array.isArray(raw.platforms) ? raw.platforms : ['instagram', 'facebook', 'linkedin', 'telegram']).map((p) => String(p || '').toLowerCase().trim()).filter((p) => validPlatforms.has(p)))];
+    const brandBlacklist = [...new Set((Array.isArray(raw.brandBlacklist) ? raw.brandBlacklist : []).map((b) => sanitizePromptInput(String(b || ''), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '')).filter(Boolean))].slice(0, 50);
+
+    let pausedUntil = null;
+    if (raw.pausedUntil) {
+      const dt = new Date(raw.pausedUntil);
+      if (!Number.isNaN(dt.getTime())) pausedUntil = dt.toISOString();
+    }
+
+    const normalized = {
+      version: '1.0.0',
+      updatedAt: new Date().toISOString(),
+      enabled: raw.enabled !== false,
+      timezone,
+      daytimeWindow: {
+        enabled: dw.enabled !== false,
+        startHour: clamp(dw.startHour, 0, 23, 5),
+        startMinute: clamp(dw.startMinute, 0, 59, 0),
+        endHour: clamp(dw.endHour, 0, 23, 23),
+        endMinute: clamp(dw.endMinute, 0, 59, 0),
+        intervalMinutes: clamp(dw.intervalMinutes, 15, 360, 60),
+      },
+      overnightSlots,
+      activeDays: activeDays.length > 0 ? activeDays : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+      slotToleranceMinutes: clamp(raw.slotToleranceMinutes, 5, 29, 14),
+      maxPostsPer24h: clamp(raw.maxPostsPer24h, 1, 24, 18),
+      minCooldownMinutes: clamp(raw.minCooldownMinutes, 20, 240, 50),
+      platformSafeLimits: (() => {
+        const pl = raw.platformSafeLimits && typeof raw.platformSafeLimits === 'object' ? raw.platformSafeLimits : {};
+        const li = pl.linkedin || {};
+        const fb = pl.facebook || {};
+        const igC = pl.instagramCentral || {};
+        const igA = pl.instagramPerAccount || {};
+        const x = pl.x || {};
+        const tt = pl.tiktok || {};
+        const yt = pl.youtube || {};
+        const bs = pl.bluesky || {};
+        const tg = pl.telegram || {};
+        const igCTotal = clamp(igC.maxTotalPer24h, 1, 20, 12);
+        const igATotal = clamp(igA.maxTotalPer24h, 1, 10, 6);
+        return {
+          linkedin: { maxPer24h: clamp(li.maxPer24h, 0, 3, 2), absoluteHardMax: 3, minCooldownMinutes: clamp(li.minCooldownMinutes, 60, 1440, 360), sameBrandCooldownHours: clamp(li.sameBrandCooldownHours, 12, 168, 48) },
+          facebook: { maxPer24h: clamp(fb.maxPer24h, 0, 10, 6), absoluteHardMax: 10, minCooldownMinutes: clamp(fb.minCooldownMinutes, 30, 720, 120), sameBrandCooldownHours: clamp(fb.sameBrandCooldownHours, 4, 72, 12) },
+          instagramCentral: { maxFeedPer24h: clamp(igC.maxFeedPer24h, 0, igCTotal, 4), maxStoriesPer24h: clamp(igC.maxStoriesPer24h, 0, igCTotal, 8), maxReelsPer24h: clamp(igC.maxReelsPer24h, 0, igCTotal, 2), maxTotalPer24h: igCTotal, absoluteHardMaxTotal: 20, minFeedCooldownMinutes: clamp(igC.minFeedCooldownMinutes, 60, 720, 180) },
+          instagramPerAccount: { maxFeedPer24h: clamp(igA.maxFeedPer24h, 0, igATotal, 2), maxStoriesPer24h: clamp(igA.maxStoriesPer24h, 0, igATotal, 4), maxReelsPer24h: clamp(igA.maxReelsPer24h, 0, igATotal, 1), maxTotalPer24h: igATotal, absoluteHardMaxTotal: 10, minFeedCooldownMinutes: clamp(igA.minFeedCooldownMinutes, 60, 720, 240) },
+          x: { maxPer24h: clamp(x.maxPer24h, 0, 15, 10), absoluteHardMax: 15, minCooldownMinutes: clamp(x.minCooldownMinutes, 30, 720, 90) },
+          tiktok: { maxPer24h: clamp(tt.maxPer24h, 0, 6, 3), absoluteHardMax: 6, minCooldownMinutes: clamp(tt.minCooldownMinutes, 60, 1440, 240) },
+          youtube: { maxPer24h: clamp(yt.maxPer24h, 0, 5, 3), absoluteHardMax: 5, minCooldownMinutes: clamp(yt.minCooldownMinutes, 60, 1440, 360) },
+          bluesky: { maxPer24h: clamp(bs.maxPer24h, 0, 20, 12), absoluteHardMax: 20, minCooldownMinutes: clamp(bs.minCooldownMinutes, 15, 720, 60) },
+          telegram: { maxPer24h: clamp(tg.maxPer24h, 0, 48, 24), absoluteHardMax: 48, minCooldownMinutes: clamp(tg.minCooldownMinutes, 5, 240, 30) },
+        };
+      })(),
+      minQualityScore: clamp(raw.minQualityScore, 70, 99, 80),
+      platforms: platforms.length > 0 ? platforms : ['instagram', 'facebook', 'linkedin', 'telegram'],
+      platformRules: {
+        pairFacebookAndInstagram: pr.pairFacebookAndInstagram !== false,
+        linkedinOnlyUnlessVisualSuitable: pr.linkedinOnlyUnlessVisualSuitable !== false,
+        enforceBrandIntegrityGate: pr.enforceBrandIntegrityGate !== false,
+        instagramPlacements: igPlacements.length > 0 ? igPlacements : ['post', 'story'],
+        instagramStoryFormat: igStoryFormat,
+      },
+      contentMix: {
+        mode: mixMode,
+        newContentEveryNPosts: clamp(cm.newContentEveryNPosts, 2, 10, 3),
+        tierOrder: 'highest_first',
+        lowestTierThreshold,
+        lowestTierFloor,
+        allowLowestTier: cm.allowLowestTier === true,
+        notifyBeforeLowestTier: cm.notifyBeforeLowestTier !== false,
+        lowestTierNotifiedAt,
+      },
+      creativeControls: (() => {
+        const cc = raw.creativeControls && typeof raw.creativeControls === 'object' ? raw.creativeControls : {};
+        const validArch = [
+          'cinematic_action_poster',
+          'game_hud_keyart',
+          'editorial_magazine_cover',
+          'editorial_ivory_magazine',
+          'swiss_color_flood',
+          'sculptural_data_poster',
+          'split_editorial_diptych',
+          'monolith_hardware_frame',
+          'bold_manifesto_quote',
+        ];
+        const archSet = new Set(validArch);
+        const enabledArchetypes = [...new Set((Array.isArray(cc.enabledArchetypes) ? cc.enabledArchetypes : validArch).map((a) => String(a || '').toLowerCase()).filter((a) => archSet.has(a)))];
+        const validFmt = new Set(['auto', 'editorial_carousel', 'editorial_poster', 'editorial_motion_reel']);
+        const validVoices = new Set(['Aoede', 'Charon', 'Fenrir', 'Kore', 'Puck', 'Leda']);
+        const validEmoji = new Set(['none', 'minimal', 'expressive']);
+        const validCta = new Set(['brand_url', 'question_prompt', 'save_and_share', 'subtle']);
+        const tNum = Number(cc.creativityTemperature);
+        return {
+          enabledArchetypes: enabledArchetypes.length > 0 ? enabledArchetypes : validArch,
+          defaultPostFormat: validFmt.has(String(cc.defaultPostFormat || '')) ? String(cc.defaultPostFormat) : 'auto',
+          antiRepeatWindow: clamp(cc.antiRepeatWindow, 1, 5, 3),
+          alternateLightDarkPolarity: cc.alternateLightDarkPolarity !== false,
+          carouselSlideCount: clamp(cc.carouselSlideCount, 3, 5, 5),
+          includeReelVoiceover: cc.includeReelVoiceover !== false,
+          voicePersona: validVoices.has(String(cc.voicePersona || '')) ? String(cc.voicePersona) : 'Aoede',
+          aiCreativeDirector: cc.aiCreativeDirector !== false,
+          autoGenerateBackgrounds: cc.autoGenerateBackgrounds !== false,
+          creativityTemperature: Number.isFinite(tNum) ? Math.max(0.1, Math.min(0.9, Math.round(tNum * 20) / 20)) : 0.45,
+          maxHashtags: clamp(cc.maxHashtags, 0, 10, 4),
+          emojiPolicy: validEmoji.has(String(cc.emojiPolicy || '')) ? String(cc.emojiPolicy) : 'minimal',
+          ctaStyle: validCta.has(String(cc.ctaStyle || '')) ? String(cc.ctaStyle) : 'brand_url',
+          stripUnverifiedFreeClaims: cc.stripUnverifiedFreeClaims !== false,
+          appendUtmTracking: cc.appendUtmTracking !== false,
+          visualQaMinScore: clamp(cc.visualQaMinScore, 70, 98, 88),
+          autoRetryOnQaFail: cc.autoRetryOnQaFail !== false,
+        };
+      })(),
+      publishingControls: (() => {
+        const pc = raw.publishingControls && typeof raw.publishingControls === 'object' ? raw.publishingControls : {};
+        const validApproval = new Set(['auto_publish', 'require_approval_all', 'require_approval_new_only', 'dry_run_only']);
+        const validTransport = new Set(['direct_first', 'direct_only', 'upload_post_only']);
+        const validReelMode = new Set(['auto_clean_grid', 'always_share', 'reels_tab_only']);
+        const validAlerts = new Set(['telegram', 'email', 'sms', 'slack', 'discord', 'in_app']);
+        const alertChannels = [...new Set((Array.isArray(pc.alertChannels) ? pc.alertChannels : ['telegram', 'email', 'sms']).map((c) => String(c || '').toLowerCase()).filter((c) => validAlerts.has(c)))];
+        return {
+          approvalMode: validApproval.has(String(pc.approvalMode || '')) ? String(pc.approvalMode) : 'auto_publish',
+          publisherTransport: validTransport.has(String(pc.publisherTransport || '')) ? String(pc.publisherTransport) : 'direct_first',
+          crosspostDefaultIgAccounts: pc.crosspostDefaultIgAccounts !== false,
+          reelShareToFeedMode: validReelMode.has(String(pc.reelShareToFeedMode || '')) ? String(pc.reelShareToFeedMode) : 'auto_clean_grid',
+          autoRespondComments: pc.autoRespondComments !== false,
+          autoRunPerformanceEval: pc.autoRunPerformanceEval !== false,
+          alertChannels: alertChannels.length > 0 ? alertChannels : ['telegram', 'email', 'sms'],
+        };
+      })(),
+      brandBlacklist,
+      pausedUntil,
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+    let persisted = false;
+    let storageError = null;
+
+    if (sbUrl && sbKey && !isPlaceholder) {
+      const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      const payload = JSON.stringify(normalized, null, 2);
+      try {
+        let putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+          body: payload,
+        });
+        if (putRes.status === 404 || putRes.status === 400) {
+          await fetch(`${sbUrl}/storage/v1/bucket`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: 'autopilot-secrets', name: 'autopilot-secrets', public: false }),
+          }).catch(() => null);
+          putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+            body: payload,
+          });
+        }
+        persisted = putRes.ok;
+        if (!putRes.ok) {
+          const errTxt = await putRes.text().catch(() => '');
+          storageError = `Supabase Storage HTTP ${putRes.status}${errTxt ? `: ${errTxt.slice(0, 180)}` : ''}`;
+        }
+      } catch (err) {
+        storageError = err.message;
+      }
+    }
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        persisted,
+        storage: persisted ? 'supabase:autopilot-secrets/schedule-config.json' : 'local_only',
+        ...(storageError ? { warning: storageError } : {}),
+        config: normalized,
+      }),
+    };
+  }
+
+  if (action === 'trigger_publish_now') {
+    const validSrc = new Set(['auto', 'library', 'new']);
+    const source = validSrc.has(String(body.source || '').toLowerCase()) ? String(body.source).toLowerCase() : 'auto';
+    const validPl = new Set(['post', 'story', 'reel']);
+    const igList = (Array.isArray(body.igPlacements) ? body.igPlacements : String(body.igPlacements || 'auto').split(/[,;\s]+/))
+      .map((p) => String(p || '').toLowerCase().trim())
+      .filter((p) => validPl.has(p));
+    const igPlacements = igList.length > 0 ? [...new Set(igList)].join(',') : 'auto';
+    const minScore = String(Math.max(70, Math.min(99, Number(body.minScore) || 80)));
+    const validPlatforms = new Set(['instagram', 'facebook', 'linkedin', 'telegram', 'tiktok', 'x', 'bluesky', 'youtube']);
+    const platList = (Array.isArray(body.platforms) ? body.platforms : String(body.platforms || 'instagram,facebook,linkedin,telegram').split(/[,;\s]+/))
+      .map((p) => String(p || '').toLowerCase().trim())
+      .filter((p) => validPlatforms.has(p));
+    const platforms = platList.length > 0 ? [...new Set(platList)].join(',') : 'instagram,facebook,linkedin,telegram';
+    const dryRun = Boolean(body.dryRun);
+
+    const cliCommand = `node autopilot/publisher/src/library-publisher.mjs --source ${source}${igPlacements !== 'auto' ? ` --ig-placements ${igPlacements}` : ''} --min-score ${minScore} --platforms ${platforms}${dryRun ? ' --dry-run' : ' --approved --ignore-schedule'}`;
+    const ghToken = (process.env.GITHUB_DISPATCH_TOKEN || process.env.GITHUB_TOKEN || '').trim();
+
+    if (!ghToken) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: 'Add GITHUB_DISPATCH_TOKEN (fine-grained PAT with Actions: Read & Write) in Netlify env vars to dispatch GitHub Actions directly from the app.',
+        }),
+      };
+    }
+
+    try {
+      const ghRes = await fetch(
+        'https://api.github.com/repos/sentAIent/sentaient_conversion_hub_7382/actions/workflows/autopilot-library-eval.yml/dispatches',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ghToken}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+            'User-Agent': 'SentAIent-Autopilot-App/1.0',
+          },
+          body: JSON.stringify({
+            ref: 'main',
+            inputs: {
+              mode: 'publish_and_eval',
+              min_score: minScore,
+              platforms,
+              source,
+              ig_placements: igPlacements,
+              dry_run: dryRun,
+            },
+          }),
+        }
+      );
+      if (ghRes.ok || ghRes.status === 204) {
+        return {
+          statusCode: 200,
+          headers: secHeaders,
+          body: JSON.stringify({
+            ok: true,
+            triggered: true,
+            workflowUrl: 'https://github.com/sentAIent/sentaient_conversion_hub_7382/actions/workflows/autopilot-library-eval.yml',
+            source,
+            igPlacements,
+            dryRun,
+          }),
+        };
+      }
+      const errTxt = await ghRes.text().catch(() => '');
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: `GitHub dispatch returned HTTP ${ghRes.status}${errTxt ? `: ${errTxt.slice(0, 140)}` : ''}.`,
+        }),
+      };
+    } catch (err) {
+      return {
+        statusCode: 200,
+        headers: secHeaders,
+        body: JSON.stringify({
+          ok: true,
+          triggered: false,
+          cliCommand,
+          hint: `GitHub dispatch error: ${err.message}`,
+        }),
+      };
+    }
+  }
+
+  if (action === 'get_brand_profile_kits') {
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    let kits = {};
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      try {
+        const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (res.ok) {
+          const parsedKits = await res.json().catch(() => null);
+          if (parsedKits && typeof parsedKits === 'object') kits = parsedKits.kits || parsedKits;
+        }
+      } catch {
+        // Optional remote storage
+      }
+    }
+    const apiReadiness = {
+      telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+      bluesky: Boolean(process.env.BLUESKY_HANDLE && process.env.BLUESKY_APP_PASSWORD),
+      facebook: Boolean(process.env.FACEBOOK_PAGE_ID && process.env.META_PAGE_ACCESS_TOKEN),
+      youtube: Boolean(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET && process.env.YOUTUBE_REFRESH_TOKEN),
+      instagram: false,
+      linkedin: false,
+      x: false,
+      tiktok: false,
+    };
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: true, kits, apiReadiness }),
+    };
+  }
+
+  if (action === 'save_brand_profile_kit') {
+    const brandId = String(body.brandId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const kit = body.kit && typeof body.kit === 'object' ? body.kit : null;
+    if (!brandId || !kit) {
+      return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'brandId and kit are required.' }) };
+    }
+    const maxLengths = { telegram: 255, bluesky: 256, facebook: 101, youtube: 1000, instagram: 150, linkedin: 220, x: 160, tiktok: 80 };
+    const cleanBios = {};
+    for (const [plat, max] of Object.entries(maxLengths)) {
+      if (kit.bios && typeof kit.bios[plat] === 'string') {
+        cleanBios[plat] = kit.bios[plat].slice(0, max);
+      }
+    }
+    const normalizedKit = {
+      brandId,
+      displayName: sanitizePromptInput(String(kit.displayName || brandId), 80),
+      category: sanitizePromptInput(String(kit.category || ''), 80),
+      webUrl: /^https?:\/\//i.test(String(kit.webUrl || '')) ? String(kit.webUrl).trim().slice(0, 240) : 'https://sentaient.com',
+      logoPath: sanitizePromptInput(String(kit.logoPath || '/sentaient_logo_final.png'), 240),
+      bios: cleanBios,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    let persisted = false;
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      let allKits = {};
+      try {
+        const gRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, { headers });
+        if (gRes.ok) {
+          const gJson = await gRes.json().catch(() => null);
+          if (gJson && typeof gJson === 'object') allKits = gJson.kits || gJson;
+        }
+      } catch {}
+      allKits[brandId] = normalizedKit;
+      const putRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/brand-profile-kits.json`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify({ updatedAt: new Date().toISOString(), kits: allKits }, null, 2),
+      }).catch(() => null);
+      persisted = Boolean(putRes && putRes.ok);
+    }
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted, kit: normalizedKit }) };
+  }
+
+  if (action === 'sync_social_profile') {
+    const kit = body.kit && typeof body.kit === 'object' ? body.kit : {};
+    const requested = Array.isArray(body.platforms) ? body.platforms : ['telegram', 'facebook', 'bluesky', 'youtube'];
+    const logoPublicUrl = kit.logoPath
+      ? (String(kit.logoPath).startsWith('http') ? kit.logoPath : `https://sentaient.com/${String(kit.logoPath).replace(/^\/+/, '')}`)
+      : 'https://sentaient.com/sentaient_logo_final.png';
+    const results = [];
+
+    for (const rawPlat of requested) {
+      const plat = String(rawPlat || '').toLowerCase();
+      if (plat === 'telegram') {
+        if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) {
+          results.push({ ok: false, platform: 'telegram', status: 'not_configured', updatedFields: [], detail: 'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing.' });
+          continue;
+        }
+        const base = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
+        const updatedFields = [];
+        const errors = [];
+        if (kit.bios?.telegram) {
+          const r = await fetch(`${base}/setChatDescription`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, description: String(kit.bios.telegram).slice(0, 255) }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.ok !== false) updatedFields.push('bio'); else errors.push(j.description || `HTTP ${r.status}`);
+        }
+        if (kit.displayName) {
+          const r = await fetch(`${base}/setChatTitle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: process.env.TELEGRAM_CHAT_ID, title: String(kit.displayName).slice(0, 128) }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.ok !== false) updatedFields.push('title'); else errors.push(j.description || `HTTP ${r.status}`);
+        }
+        results.push({
+          ok: updatedFields.length > 0 && errors.length === 0,
+          platform: 'telegram',
+          status: updatedFields.length > 0 ? (errors.length === 0 ? 'synced' : 'partial') : 'error',
+          updatedFields,
+          detail: errors.length ? errors.join('; ') : `Updated ${updatedFields.join(', ')}.`,
+        });
+      } else if (plat === 'facebook') {
+        if (!process.env.FACEBOOK_PAGE_ID || !process.env.META_PAGE_ACCESS_TOKEN) {
+          results.push({ ok: false, platform: 'facebook', status: 'not_configured', updatedFields: [], detail: 'FACEBOOK_PAGE_ID or META_PAGE_ACCESS_TOKEN missing.' });
+          continue;
+        }
+        const params = new URLSearchParams({ picture: logoPublicUrl, access_token: process.env.META_PAGE_ACCESS_TOKEN });
+        const r = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(process.env.FACEBOOK_PAGE_ID)}/picture?${params.toString()}`, { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        results.push({
+          ok: r.ok && !j.error,
+          platform: 'facebook',
+          status: r.ok && !j.error ? 'synced' : 'error',
+          updatedFields: r.ok && !j.error ? ['avatar'] : [],
+          detail: r.ok && !j.error ? 'Updated Facebook Page picture via Graph API.' : (j?.error?.message || `HTTP ${r.status}`),
+        });
+      } else if (plat === 'bluesky') {
+        if (!process.env.BLUESKY_HANDLE || !process.env.BLUESKY_APP_PASSWORD) {
+          results.push({ ok: false, platform: 'bluesky', status: 'not_configured', updatedFields: [], detail: 'BLUESKY_HANDLE or BLUESKY_APP_PASSWORD missing.' });
+          continue;
+        }
+        const sRes = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: process.env.BLUESKY_HANDLE, password: process.env.BLUESKY_APP_PASSWORD }),
+        });
+        const sess = await sRes.json().catch(() => ({}));
+        if (!sRes.ok || !sess.accessJwt) {
+          results.push({ ok: false, platform: 'bluesky', status: 'error', updatedFields: [], detail: sess.message || `HTTP ${sRes.status}` });
+          continue;
+        }
+        const gRes = await fetch(`https://bsky.social/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(sess.did)}&collection=app.bsky.actor.profile&rkey=self`, {
+          headers: { Authorization: `Bearer ${sess.accessJwt}` },
+        });
+        const existing = gRes.ok ? ((await gRes.json().catch(() => ({})))?.value || {}) : {};
+        const nextRec = {
+          $type: 'app.bsky.actor.profile',
+          ...existing,
+          ...(kit.displayName ? { displayName: String(kit.displayName).slice(0, 64) } : {}),
+          ...(kit.bios?.bluesky ? { description: String(kit.bios.bluesky).slice(0, 256) } : {}),
+        };
+        const pRes = await fetch('https://bsky.social/xrpc/com.atproto.repo.putRecord', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sess.accessJwt}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repo: sess.did, collection: 'app.bsky.actor.profile', rkey: 'self', record: nextRec }),
+        });
+        const pJson = await pRes.json().catch(() => ({}));
+        results.push({
+          ok: pRes.ok && !pJson.error,
+          platform: 'bluesky',
+          status: pRes.ok && !pJson.error ? 'synced' : 'error',
+          updatedFields: pRes.ok && !pJson.error ? ['title', 'bio'] : [],
+          detail: pRes.ok && !pJson.error ? `Updated profile on @${process.env.BLUESKY_HANDLE}.` : (pJson.message || `HTTP ${pRes.status}`),
+        });
+      } else if (plat === 'youtube') {
+        if (!process.env.YOUTUBE_CLIENT_ID || !process.env.YOUTUBE_CLIENT_SECRET || !process.env.YOUTUBE_REFRESH_TOKEN) {
+          results.push({ ok: false, platform: 'youtube', status: 'not_configured', updatedFields: [], detail: 'YouTube OAuth credentials missing.' });
+          continue;
+        }
+        const tRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: process.env.YOUTUBE_CLIENT_ID,
+            client_secret: process.env.YOUTUBE_CLIENT_SECRET,
+            refresh_token: process.env.YOUTUBE_REFRESH_TOKEN,
+            grant_type: 'refresh_token',
+          }),
+        });
+        const tok = await tRes.json().catch(() => ({}));
+        if (!tRes.ok || !tok.access_token) {
+          results.push({ ok: false, platform: 'youtube', status: 'error', updatedFields: [], detail: tok.error_description || `Token HTTP ${tRes.status}` });
+          continue;
+        }
+        const cRes = await fetch('https://www.googleapis.com/youtube/v3/channels?part=id,brandingSettings&mine=true', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        const ch = (await cRes.json().catch(() => ({})))?.items?.[0];
+        if (!ch?.id) {
+          results.push({ ok: false, platform: 'youtube', status: 'error', updatedFields: [], detail: 'Unable to resolve YouTube channel ID.' });
+          continue;
+        }
+        const uRes = await fetch('https://www.googleapis.com/youtube/v3/channels?part=brandingSettings', {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: ch.id, brandingSettings: { channel: { ...(ch.brandingSettings?.channel || {}), description: String(kit.bios?.youtube || '').slice(0, 1000) } } }),
+        });
+        const uJson = await uRes.json().catch(() => ({}));
+        results.push({
+          ok: uRes.ok && !uJson.error,
+          platform: 'youtube',
+          status: uRes.ok && !uJson.error ? 'synced' : 'error',
+          updatedFields: uRes.ok && !uJson.error ? ['bio'] : [],
+          detail: uRes.ok && !uJson.error ? 'Updated YouTube channel description.' : (uJson?.error?.message || `HTTP ${uRes.status}`),
+        });
+      } else {
+        results.push({
+          ok: false,
+          platform: plat,
+          status: 'manual_copy_kit',
+          updatedFields: [],
+          detail: `${plat} official API is read-only for bio/avatar — use the 1-click Copy Kit.`,
+        });
+      }
+    }
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, results }) };
+  }
+
+  if (action === 'list_content_library') {
+    if (!cfg.enabled) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, items: [], summary: { total: 0, posted: 0, queuedS: 0, queuedA: 0, holdLowest: 0, archived: 0, byBrand: {} } }) };
+    }
+    const statusFilter = String(body.status || 'all').toLowerCase();
+    const tierFilter = String(body.tier || 'all').toLowerCase();
+    const brandFilter = String(body.brand || 'all').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const search = String(body.search || '').trim().toLowerCase();
+    const sortBy = String(body.sortBy || 'score_desc').toLowerCase();
+
+    let rows = [];
+    for (let from = 0; from < 2000; from += 1000) {
+      const r = await sbFetch(
+        cfg,
+        `autopilot_content?select=id,timestamp,type,title,brand_name,app_name,platform,status,overall_score,score_grade,category,views,impressions,engagement_rate,shares,variance_percent,calibration_status,learning_takeaway,website_url,details,created_at&order=overall_score.desc,id.asc&limit=1000&offset=${from}`
+      );
+      if (!Array.isArray(r.data) || r.data.length === 0) break;
+      rows.push(...r.data);
+      if (r.data.length < 1000) break;
+    }
+
+    // Load ledger from Supabase Storage to merge any posted items not yet written back
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const ledgerById = new Map();
+    const ledgerByKey = new Map();
+    const normBrand = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normTitle = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (sbUrl && sbKey && !/dummy\.supabase\.co/i.test(sbUrl)) {
+      try {
+        const lRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, {
+          headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        });
+        if (lRes.ok) {
+          const lJson = await lRes.json().catch(() => ({}));
+          for (const e of lJson.entries || []) {
+            if (!e || e.dryRun || (e.status !== 'published' && e.status !== 'partial')) continue;
+            if (e.libraryId) ledgerById.set(e.libraryId, e);
+            if (e.brandName && e.title) ledgerByKey.set(`${normBrand(e.brandName)}::${normTitle(e.title)}`, e);
+          }
+        }
+      } catch {}
+    }
+
+    const summary = { total: 0, posted: 0, queuedS: 0, queuedA: 0, holdLowest: 0, archived: 0, byBrand: {} };
+    const enriched = rows.map((row) => {
+      const bName = row.brand_name || row.app_name || 'SentAIent';
+      const bKey = normBrand(bName);
+      const tKey = `${bKey}::${normTitle(row.title)}`;
+      const ledgerHit = ledgerById.get(row.id) || ledgerByKey.get(tKey) || null;
+      const details = row.details && typeof row.details === 'object' ? row.details : {};
+      const rawStatus = String(row.status || '').toLowerCase();
+      const score = Number(row.overall_score || 0);
+      const isPosted =
+        rawStatus === 'published' ||
+        rawStatus === 'partial' ||
+        details.publishCategory === 'posted' ||
+        Boolean(details.postedRunId) ||
+        Boolean(ledgerHit);
+      const isArchived = rawStatus === 'archived';
+      const publishStatus = isArchived
+        ? 'archived'
+        : isPosted
+        ? 'posted'
+        : score >= 80
+        ? 'queued'
+        : score >= 70
+        ? 'hold_lowest_tier'
+        : 'low_priority';
+      const ratingTier = score >= 90 ? '90-100' : score >= 80 ? '80-89' : score >= 70 ? '70-79' : '<70';
+
+      summary.total += 1;
+      if (!summary.byBrand[bKey]) summary.byBrand[bKey] = { brandId: bKey, brandName: bName, total: 0, posted: 0, queued: 0 };
+      summary.byBrand[bKey].total += 1;
+      if (isPosted) {
+        summary.posted += 1;
+        summary.byBrand[bKey].posted += 1;
+      } else if (isArchived) {
+        summary.archived += 1;
+      } else if (score >= 90) {
+        summary.queuedS += 1;
+        summary.byBrand[bKey].queued += 1;
+      } else if (score >= 80) {
+        summary.queuedA += 1;
+        summary.byBrand[bKey].queued += 1;
+      } else if (score >= 70) {
+        summary.holdLowest += 1;
+      }
+
+      return {
+        id: row.id,
+        title: row.title,
+        brandId: bKey,
+        brandName: bName,
+        type: row.type || 'social',
+        category: row.category || '',
+        platform: row.platform || '',
+        score,
+        grade: row.score_grade || (score >= 90 ? 'S' : score >= 80 ? 'A' : score >= 70 ? 'B' : 'C'),
+        ratingTier,
+        publishStatus,
+        rawStatus: row.status,
+        publishedAt: details.publishedAt || ledgerHit?.publishedAt || null,
+        postedPlatforms: details.postedPlatforms || ledgerHit?.platforms || [],
+        liveUrls: details.liveUrls || ledgerHit?.liveUrls || [],
+        visualArchetype: details.visualArchetype || ledgerHit?.visualArchetype || null,
+        tags: Array.isArray(details.tags) ? details.tags : [],
+        views: Number(row.views || ledgerHit?.actualMetrics?.views || 0),
+        impressions: Number(row.impressions || ledgerHit?.actualMetrics?.impressions || 0),
+        engagementRate: Number(row.engagement_rate || ledgerHit?.actualMetrics?.engagementRate || 0),
+        shares: Number(row.shares || ledgerHit?.actualMetrics?.shares || 0),
+        variancePercent: row.variance_percent ?? null,
+        timestamp: row.timestamp || row.created_at || null,
+      };
+    });
+
+    const filtered = enriched.filter((it) => {
+      if (statusFilter === 'posted' && it.publishStatus !== 'posted') return false;
+      if (statusFilter === 'queued' && it.publishStatus !== 'queued' && it.publishStatus !== 'hold_lowest_tier') return false;
+      if (statusFilter === 'archived' && it.publishStatus !== 'archived') return false;
+      if (tierFilter !== 'all' && it.ratingTier !== tierFilter) return false;
+      if (brandFilter && brandFilter !== 'all' && it.brandId !== brandFilter) return false;
+      if (search && !`${it.title} ${it.brandName} ${it.category} ${(it.tags || []).join(' ')}`.toLowerCase().includes(search)) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'recent_posted') return String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''));
+      if (sortBy === 'views_desc') return b.views - a.views || b.score - a.score;
+      if (sortBy === 'newest') return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+      return b.score - a.score;
+    });
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        totalFiltered: filtered.length,
+        items: filtered.slice(0, 200),
+        summary,
+      }),
+    };
+  }
+
+  if (action === 'update_content_item_meta') {
+    const id = String(body.id || '').trim();
+    if (!id) return { statusCode: 400, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'id is required.' }) };
+    const existingRes = await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(id)}&select=id,status,category,details&limit=1`);
+    const existing = Array.isArray(existingRes.data) ? existingRes.data[0] : null;
+    if (!existing) return { statusCode: 404, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Content item not found.' }) };
+
+    const validStatuses = new Set(['ready_to_publish', 'published', 'partial', 'archived']);
+    const nextStatus = body.status && validStatuses.has(String(body.status)) ? String(body.status) : existing.status;
+    const nextCategory = typeof body.category === 'string' ? sanitizePromptInput(body.category, 60) : existing.category;
+    const nextDetails = { ...(existing.details && typeof existing.details === 'object' ? existing.details : {}) };
+    if (Array.isArray(body.tags)) {
+      nextDetails.tags = body.tags.map((t) => sanitizePromptInput(String(t || ''), 32)).filter(Boolean).slice(0, 10);
+    }
+    if (nextStatus === 'published') {
+      nextDetails.publishCategory = 'posted';
+      if (!nextDetails.publishedAt) nextDetails.publishedAt = new Date().toISOString();
+    } else if (nextStatus === 'ready_to_publish') {
+      nextDetails.publishCategory = 'queued';
+      delete nextDetails.postedRunId;
+    } else if (nextStatus === 'archived') {
+      nextDetails.publishCategory = 'archived';
+    }
+
+    const patchRes = await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: nextStatus, category: nextCategory, details: nextDetails }),
+    });
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: patchRes.ok, id, status: nextStatus, category: nextCategory, tags: nextDetails.tags || [] }) };
+  }
+
+  if (action === 'run_analytics_sync') {
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const token = (process.env.META_PAGE_ACCESS_TOKEN || '').trim();
+    if (!sbUrl || !sbKey) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Supabase service credentials not configured.' }) };
+    }
+    const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+    const lRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, { headers }).catch(() => null);
+    const ledger = lRes && lRes.ok ? await lRes.json().catch(() => ({ entries: [] })) : { entries: [] };
+    const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+    let syncedCount = 0;
+
+    if (token) {
+      for (const e of entries.slice(-20)) {
+        const metaLinks = (e.liveUrls || []).filter((l) => l?.postId && (l.platform === 'instagram' || l.platform === 'facebook') && !/^ci\d+_|^demo_|^dry_/i.test(String(l.postId)));
+        let views = 0; let impressions = 0; let reach = 0; let likes = 0; let comments = 0; let shares = 0; let saves = 0; let hits = 0;
+        for (const l of metaLinks) {
+          if (l.platform === 'instagram') {
+            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=like_count,comments_count&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (f && f.ok) { const d = await f.json().catch(() => ({})); likes += Number(d.like_count || 0); comments += Number(d.comments_count || 0); hits += 1; }
+            const ins = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}/insights?metric=views,reach,saved,shares&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (ins && ins.ok) {
+              const idata = await ins.json().catch(() => ({}));
+              for (const m of idata.data || []) {
+                const v = Number(m?.values?.[0]?.value ?? m?.total_value?.value ?? 0);
+                if (m.name === 'views') { views += v; impressions += v; }
+                else if (m.name === 'reach') reach += v;
+                else if (m.name === 'saved') saves += v;
+                else if (m.name === 'shares') shares += v;
+              }
+              hits += 1;
+            }
+          } else if (l.platform === 'facebook') {
+            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            if (f && f.ok) {
+              const d = await f.json().catch(() => ({}));
+              likes += Number(d?.likes?.summary?.total_count || 0);
+              comments += Number(d?.comments?.summary?.total_count || 0);
+              shares += Number(d?.shares?.count || 0);
+              hits += 1;
+            }
+          }
+        }
+        if (hits > 0) {
+          const engagements = likes + comments + shares + saves;
+          const denom = Math.max(reach, impressions, views);
+          e.actualMetrics = {
+            views, impressions, reach, likes, comments, shares, saves, engagements,
+            engagementRate: denom > 0 ? Math.round((engagements / denom) * 10000) / 100 : 0,
+            syncedAt: new Date().toISOString(),
+          };
+          e.evaluatedAt = e.actualMetrics.syncedAt;
+          syncedCount += 1;
+          const targetId = e.libraryId && !String(e.libraryId).startsWith('fresh_') ? e.libraryId : e.runId;
+          if (targetId) {
+            await sbFetch(cfg, `autopilot_content?id=eq.${encodeURIComponent(targetId)}`, {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: JSON.stringify({ views, impressions, shares, engagement_rate: e.actualMetrics.engagementRate, actual_views: views }),
+            });
+          }
+        }
+      }
+      await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/library-publish-ledger.json`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify(ledger, null, 2),
+      }).catch(() => null);
+    }
+
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, syncedCount, metaConfigured: Boolean(token), entriesCount: entries.length }) };
   }
 
   return {

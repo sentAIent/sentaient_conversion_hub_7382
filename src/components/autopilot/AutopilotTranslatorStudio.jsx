@@ -13,6 +13,7 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import { getAuthHeaders } from '../../utils/authToken';
 
 const LANGUAGES = [
   { code: 'en', label: 'English', region: 'global', rtl: false },
@@ -161,9 +162,10 @@ export default function AutopilotTranslatorStudio() {
         });
       }
 
+      const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           inputType,
           text: inputType === 'text' ? sourceText : '',

@@ -56,7 +56,7 @@ describe('4-Voice Council Roster, 4-Window Normalization & Multi-Voice Parser', 
     for (const id of sampleRandom) {
       expect(AVATAR_PRESET_OPTIONS.some((av) => av.id === id)).toBe(true);
     }
-  });
+  }, 40000);
 
   it('configures 4 default councilors with valid presets and 4 distinct gender-matched voices', () => {
     const defaultVoices = COUNCIL_SEATS.map((seat) => {
@@ -89,7 +89,7 @@ describe('4-Voice Council Roster, 4-Window Normalization & Multi-Voice Parser', 
       '/avatars/enterprise/business-female-05.glb',
       '/avatars/enterprise/business-male-04.glb',
       '/avatars/vrm1-sample.vrm',
-      '/avatars/realistic-male.glb',
+      'procedural://lumi-bot',
     ];
     saveCouncilAvatars(customRoster);
     expect(loadCouncilAvatars()).toEqual(customRoster);

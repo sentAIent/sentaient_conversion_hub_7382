@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -61,6 +61,10 @@ const WormholeAutopilot = ({
     tex.repeat.set(4, 18);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    vectorTexture?.dispose();
+  }, [vectorTexture]);
 
   useFrame((state) => {
     if (!visible) return;

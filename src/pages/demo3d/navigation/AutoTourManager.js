@@ -3,8 +3,18 @@
 // Guides users sequentially through all 16 worlds and their connecting wormholes
 // with configurable pause durations, live countdowns, and instant manual forward progression.
 
-import { STATIONS, goToStation } from './WaypointNavigator';
+import {
+  STATIONS,
+  TOROIDAL_SHOWCASE_P,
+  flyToToroidalShowcase,
+  flyFromToroidalToMindWave,
+  flyToSentaientToroidal,
+  flyBackToSentaientWide,
+  goToStation,
+} from './WaypointNavigator';
 import { clearActiveWorldPause } from './WorldPauseManager';
+import { getOrCreateAbAssignment } from '../../../services/abExperiments';
+import analytics from '../../../services/ComprehensiveAnalytics';
 
 const STORAGE_KEY = 'sentient_tour_seconds';
 const DEFAULT_SECONDS = 8;
@@ -16,15 +26,24 @@ class AutoTourEngine {
     this.isActive = false;
     this.isPaused = false;
     this.isTransit = false;
+    this.isToroidalShowcase = false;
+    this.isSentaientToroidalShowcase = false;
+    this.assignedPauseSeconds = getOrCreateAbAssignment().autoTourPauseSeconds || DEFAULT_SECONDS;
     this.seconds = this.loadSavedSeconds();
     this.remainingSeconds = this.seconds;
     this.currentStationIndex = 0;
     this.timerId = null;
     this.subscribers = new Set();
+    this._tourRunStartTs = null;
+    this._tourWorldsVisited = new Set();
+    this._tourManualSkips = 0;
+    this._tourManualPrevs = 0;
+    this._tourPauseCount = 0;
   }
 
   loadSavedSeconds() {
-    if (typeof window === 'undefined') return DEFAULT_SECONDS;
+    const abPause = this.assignedPauseSeconds || getOrCreateAbAssignment().autoTourPauseSeconds || DEFAULT_SECONDS;
+    if (typeof window === 'undefined') return abPause;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -36,7 +55,7 @@ class AutoTourEngine {
     } catch (e) {
       // Fallback
     }
-    return DEFAULT_SECONDS;
+    return abPause;
   }
 
   saveSeconds(val) {
@@ -53,6 +72,8 @@ class AutoTourEngine {
       isActive: this.isActive,
       isPaused: this.isPaused,
       isTransit: this.isTransit,
+      isToroidalShowcase: this.isToroidalShowcase,
+      isSentaientToroidalShowcase: this.isSentaientToroidalShowcase,
       seconds: this.seconds,
       remainingSeconds: this.remainingSeconds,
       currentStationIndex: this.currentStationIndex,
@@ -81,10 +102,19 @@ class AutoTourEngine {
   }
 
   setSeconds(sec) {
+    const prevSec = this.seconds;
     const clamped = Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, Math.round(sec)));
     const diff = clamped - this.seconds;
     this.seconds = clamped;
     this.saveSeconds(clamped);
+    if (clamped !== prevSec) {
+      analytics.trackExperimentOverride('autoTourPauseSeconds', prevSec, clamped);
+      analytics.trackAutoTourEvent('auto_tour_seconds_changed', {
+        fromSeconds: prevSec,
+        toSeconds: clamped,
+        assignedPauseSeconds: this.assignedPauseSeconds,
+      });
+    }
     if (this.isActive && !this.isTransit) {
       this.remainingSeconds = Math.max(1, Math.min(clamped, this.remainingSeconds + diff));
       if (typeof this.remainingMs === 'number') {
@@ -105,6 +135,11 @@ class AutoTourEngine {
     this.clearTimer();
     this.isActive = true;
     this.isPaused = false;
+    this._tourRunStartTs = Date.now();
+    this._tourWorldsVisited = new Set();
+    this._tourManualSkips = 0;
+    this._tourManualPrevs = 0;
+    this._tourPauseCount = 0;
     
     // Determine start station
     let startIdx = 1;
@@ -114,14 +149,41 @@ class AutoTourEngine {
       startIdx = window._currentStationIndex;
     }
 
-    this.currentStationIndex = startIdx;
-    this.remainingSeconds = this.seconds;
-    this.notify();
+    analytics.trackAutoTourEvent('auto_tour_started', {
+      pauseSeconds: this.seconds,
+      assignedPauseSeconds: this.assignedPauseSeconds,
+      startIndex: startIdx,
+    });
 
     // Check distance to target station
     const curP = (window._isTransitActive && window._warpProgress !== undefined)
       ? window._warpProgress 
       : (window._currentProgress !== undefined ? window._currentProgress : 0);
+
+    // First auto-tour stop when launching from Home Hub: slow zoom directly in front of the Toroidal Field
+    if (startIdx === 1 && curP < 0.012) {
+      this.isToroidalShowcase = true;
+      this.isTransit = true;
+      this.currentStationIndex = 0;
+      this.remainingSeconds = this.seconds;
+      this.notify();
+
+      flyToToroidalShowcase(() => {
+        if (!this.isActive) return;
+        this.isTransit = false;
+        this.currentStationIndex = 0;
+        this.remainingSeconds = this.seconds;
+        this.notify();
+        this.startCountdown();
+      });
+      return;
+    }
+
+    this.isToroidalShowcase = false;
+    this.isSentaientToroidalShowcase = false;
+    this.currentStationIndex = startIdx;
+    this.remainingSeconds = this.seconds;
+    this.notify();
 
     const targetStation = STATIONS[startIdx];
     if (Math.abs(curP - targetStation.p) > 0.015) {
@@ -131,18 +193,41 @@ class AutoTourEngine {
     }
   }
 
-  stopTour() {
+  stopTour(completed = false) {
+    const wasActive = this.isActive;
+    const isCompleted = completed === true;
+    if (wasActive && !isCompleted) {
+      analytics.trackAutoTourEvent('auto_tour_stopped', {
+        pauseSeconds: this.seconds,
+        assignedPauseSeconds: this.assignedPauseSeconds,
+        worldsViewed: this._tourWorldsVisited.size,
+        elapsedSeconds: this._tourRunStartTs ? Math.round((Date.now() - this._tourRunStartTs) / 1000) : 0,
+        manualSkips: this._tourManualSkips,
+        manualPrevs: this._tourManualPrevs,
+        pauses: this._tourPauseCount,
+      });
+    }
+    this._tourRunStartTs = null;
     this.clearTimer();
     this.isActive = false;
     this.isPaused = false;
     this.isTransit = false;
+    this.isToroidalShowcase = false;
+    this.isSentaientToroidalShowcase = false;
     this.notify();
   }
 
   togglePause() {
     if (!this.isActive) return;
     this.isPaused = !this.isPaused;
-    if (!this.isPaused) {
+    if (this.isPaused) {
+      this._tourPauseCount += 1;
+      analytics.trackAutoTourEvent('auto_tour_paused', {
+        pauseSeconds: this.seconds,
+        assignedPauseSeconds: this.assignedPauseSeconds,
+        stationIndex: this.currentStationIndex,
+      });
+    } else {
       this.lastTickTs = Date.now();
     }
     this.notify();
@@ -157,6 +242,7 @@ class AutoTourEngine {
 
   flyToStation(stationIndex) {
     this.clearTimer();
+    this.isSentaientToroidalShowcase = false;
     this.isTransit = true;
     this.currentStationIndex = stationIndex;
     this.remainingSeconds = this.seconds;
@@ -166,6 +252,7 @@ class AutoTourEngine {
     goToStation(stationIndex, null, () => {
       this.isTransit = false;
       this.currentStationIndex = stationIndex;
+      this._tourWorldsVisited.add(stationIndex);
       this.remainingSeconds = this.seconds;
       this.notify();
 
@@ -219,18 +306,73 @@ class AutoTourEngine {
 
       if (this.remainingMs <= 0) {
         this.clearTimer();
-        this.nextWorld();
+        this.nextWorld(true);
       }
     }, 200);
   }
 
-  nextWorld() {
+  nextWorld(isAuto = false) {
+    const isAutoAdvance = isAuto === true;
     this.clearTimer();
     clearActiveWorldPause();
+
+    if (this.isActive && !isAutoAdvance) {
+      this._tourManualSkips += 1;
+      analytics.trackAutoTourEvent('auto_tour_manual_skip', {
+        pauseSeconds: this.seconds,
+        assignedPauseSeconds: this.assignedPauseSeconds,
+        remainingSeconds: this.remainingSeconds,
+        stationIndex: this.currentStationIndex,
+      });
+    }
+
+    if (this.isActive && this.isToroidalShowcase) {
+      this.isToroidalShowcase = false;
+      this.isTransit = true;
+      this.currentStationIndex = 1;
+      this.remainingSeconds = this.seconds;
+      this.notify();
+
+      flyFromToroidalToMindWave(() => {
+        if (!this.isActive) return;
+        this.isTransit = false;
+        this.currentStationIndex = 1;
+        this.remainingSeconds = this.seconds;
+        this.notify();
+        this.startCountdown();
+      });
+      return;
+    }
+
+    if (this.isActive && this.isSentaientToroidalShowcase) {
+      this.isSentaientToroidalShowcase = false;
+      this.isTransit = true;
+      this.notify();
+      goToStation(0, 1400, () => {
+        analytics.trackAutoTourEvent('auto_tour_completed', {
+          pauseSeconds: this.seconds,
+          assignedPauseSeconds: this.assignedPauseSeconds,
+          worldsViewed: this._tourWorldsVisited.size,
+          elapsedSeconds: this._tourRunStartTs ? Math.round((Date.now() - this._tourRunStartTs) / 1000) : 0,
+          manualSkips: this._tourManualSkips,
+          manualPrevs: this._tourManualPrevs,
+          pauses: this._tourPauseCount,
+        });
+        this.stopTour(true);
+        window._currentStationIndex = 0;
+        window._snapCamera = true;
+      });
+      return;
+    }
 
     if (!this.isActive) {
       // If tour was not active, start it and advance to next world
       const currentIdx = window._currentStationIndex || 0;
+      const curP = window._currentProgress ?? 0;
+      if (currentIdx === STATIONS.length - 1 && curP < 0.986) {
+        flyToSentaientToroidal();
+        return;
+      }
       const nextIdx = currentIdx < STATIONS.length - 1 ? currentIdx + 1 : 1;
       this.startTour(nextIdx);
       return;
@@ -241,13 +383,16 @@ class AutoTourEngine {
       // Fly to next world
       this.flyToStation(nextIdx);
     } else {
-      // Tour completed all 16 worlds! Return to Hub
+      // Zoom into SentAIent's Toroidal Field close-up stop before returning to Home Hub
+      this.isSentaientToroidalShowcase = true;
       this.isTransit = true;
       this.notify();
-      goToStation(0, 1400, () => {
-        this.stopTour();
-        window._currentStationIndex = 0;
-        window._snapCamera = true;
+      flyToSentaientToroidal(() => {
+        if (!this.isActive) return;
+        this.isTransit = false;
+        this.remainingSeconds = this.seconds;
+        this.notify();
+        this.startCountdown();
       });
     }
   }
@@ -255,6 +400,41 @@ class AutoTourEngine {
   prevWorld() {
     this.clearTimer();
     clearActiveWorldPause();
+
+    if (this.isActive) {
+      this._tourManualPrevs += 1;
+      analytics.trackAutoTourEvent('auto_tour_manual_prev', {
+        pauseSeconds: this.seconds,
+        assignedPauseSeconds: this.assignedPauseSeconds,
+        stationIndex: this.currentStationIndex,
+      });
+    }
+
+    if (this.isActive && this.isToroidalShowcase) {
+      this.isToroidalShowcase = false;
+      this.isTransit = true;
+      this.notify();
+      goToStation(0, 1400, () => {
+        this.stopTour();
+        window._currentStationIndex = 0;
+        window._snapCamera = true;
+      });
+      return;
+    }
+
+    if (this.isActive && this.isSentaientToroidalShowcase) {
+      this.isSentaientToroidalShowcase = false;
+      this.isTransit = true;
+      this.notify();
+      flyBackToSentaientWide(() => {
+        if (!this.isActive) return;
+        this.isTransit = false;
+        this.remainingSeconds = this.seconds;
+        this.notify();
+        this.startCountdown();
+      });
+      return;
+    }
 
     if (!this.isActive) {
       const currentIdx = window._currentStationIndex || 0;

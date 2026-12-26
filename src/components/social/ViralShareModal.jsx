@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePassport } from '../../context/PassportContext';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 export const ViralShareModal = ({ isOpen, onClose, agentName = "Autonomous Quant Sentinel", computeCreditsBonus = 500 }) => {
   const { passport, signInPassport } = usePassport();
@@ -11,6 +12,8 @@ export const ViralShareModal = ({ isOpen, onClose, agentName = "Autonomous Quant
   const [authError, setAuthError] = useState('');
   const [activating, setActivating] = useState(false);
   const noticeTimerRef = useRef(null);
+
+  useModalOverlaySync(isOpen);
 
   const referralCode = passport?.isAuthenticated && passport?.referralCode ? passport.referralCode : null;
   const shareUrl = referralCode ? `https://sentaient.com?ref=${referralCode}` : '';
@@ -122,7 +125,7 @@ export const ViralShareModal = ({ isOpen, onClose, agentName = "Autonomous Quant
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose?.();
         }}
-        className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+        className={`fixed inset-0 z-[999999] flex items-center justify-center p-4 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
       >
         <motion.div
           onClick={(e) => e.stopPropagation()}

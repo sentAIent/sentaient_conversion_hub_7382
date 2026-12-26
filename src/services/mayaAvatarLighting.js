@@ -9,7 +9,7 @@ import {
  * producing natural eye catchlights, sculpted skin roll-off, and garment sheen.
  */
 export function createStudioEnvironmentTexture(gl, presetId = 'studio') {
-  if (!gl) return null;
+  if (!gl || gl.getContext?.()?.isContextLost?.()) return null;
   const preset = AVATAR_STAGE_LIGHTING_PRESETS[normalizeLightingPresetId(presetId)];
   const pmrem = new THREE.PMREMGenerator(gl);
   pmrem.compileEquirectangularShader();
@@ -38,6 +38,10 @@ export function createStudioEnvironmentTexture(gl, presetId = 'studio') {
   let envRT = null;
   try {
     envRT = pmrem.fromScene(envScene, 0.035);
+    envRT.texture.userData = {
+      ...(envRT.texture.userData || {}),
+      __pmremRenderTarget: envRT,
+    };
     return envRT.texture;
   } catch {
     return null;

@@ -16,6 +16,7 @@ import {
 import { ECOSYSTEM_APPS } from '../../services/ecosystemBridge';
 import analytics from '../../services/ComprehensiveAnalytics';
 import { notify } from '../../utils/notify';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 const SUPPORT_EMAIL = 'support@sentaient.com';
 
@@ -75,6 +76,8 @@ export default function ContactModal({ isOpen, onClose }) {
   const [copiedFullMsg, setCopiedFullMsg] = useState(false);
   const [showCardProviders, setShowCardProviders] = useState(false);
   const [showConfirmProviders, setShowConfirmProviders] = useState(false);
+
+  useModalOverlaySync(isOpen);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -214,7 +217,7 @@ export default function ContactModal({ isOpen, onClose }) {
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6 animate-fadeIn"
+      className={`fixed inset-0 z-[130] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-3 sm:p-6 animate-fadeIn transition-colors duration-200`}
     >
       <div
         role="dialog"

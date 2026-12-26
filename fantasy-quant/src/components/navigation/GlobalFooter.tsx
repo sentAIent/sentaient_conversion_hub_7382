@@ -11,6 +11,18 @@ export default function GlobalFooter() {
     <footer className="border-t border-slate-900 bg-slate-950/90 text-slate-400 px-6 py-8 pb-24 md:pb-8 font-sans">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs">
         <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 font-mono">
+          <Link href="/explore" className="text-cyan-400 hover:text-cyan-300 transition-colors font-semibold">
+            All Views Directory
+          </Link>
+          <Link href="/quant-ledger" className="hover:text-white transition-colors">
+            Quant Ledger
+          </Link>
+          <Link href="/football-analytics" className="hover:text-white transition-colors">
+            Football Analytics
+          </Link>
+          <Link href="/player-matchup-intel" className="hover:text-white transition-colors">
+            Matchup Intel
+          </Link>
           <Link href="/privacy" className="hover:text-white transition-colors">
             {t.privacyPolicy}
           </Link>

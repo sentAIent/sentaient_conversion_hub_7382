@@ -3,6 +3,7 @@
 [build]
   command = "echo \"Deploying prebuilt dist...\""
   publish = "dist"
+  ignore = "test -n \"$CACHED_COMMIT_REF\" && git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- dist/ netlify/ netlify.toml"
 
 [build.environment]
   SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
@@ -211,6 +212,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/mi-amor"
+  to = "/.netlify/functions/mi-amor-api"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya-speech"
   to = "/.netlify/functions/maya-speech"
   status = 200
@@ -393,6 +400,13 @@
     Cross-Origin-Resource-Policy = "cross-origin"
     Cache-Control = "public, max-age=300, must-revalidate"
 
+[[headers]]
+  for = "/mindwave-embed.js"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cross-Origin-Resource-Policy = "cross-origin"
+    Cache-Control = "public, max-age=300, must-revalidate"
+
 # Item 41: Caching & SWR Headers
 [[headers]]
   for = "/assets/*"
@@ -435,4 +449,8 @@
 
 [[edge_functions]]
   path = "/sphinx/sphinx-embed.js"
+  function = "concierge-cors"
+
+[[edge_functions]]
+  path = "/mindwave-embed.js"
   function = "concierge-cors"

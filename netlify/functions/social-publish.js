@@ -27,6 +27,9 @@ const ALLOWED_PLATFORMS = new Set([
   'telegram',
 ]);
 
+const SENTAIENT_INTERNAL_BRAND_RE =
+  /sentaient|sphinx|contango|liquid|pyramid|autopilot|maya|matrix|lightspeed|legaleagle|legal|mindwave|elevate|icebreaker|interstellar|fantasyquant|fantasy/i;
+
 function isSafeHttpUrl(url) {
   const s = String(url || '').trim();
   return /^https?:\/\//i.test(s) && s.length <= 2000;
@@ -214,6 +217,19 @@ exports.handler = async (event) => {
   }
 
   const title = sanitizePromptInput(String(body.title || 'Maya AI Video Recap'), 140);
+  const brandName = sanitizePromptInput(String(body.brandName || ''), 80);
+  const brandKey = brandName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!preAuth.isAdmin && brandKey && SENTAIENT_INTERNAL_BRAND_RE.test(brandKey)) {
+    return {
+      statusCode: 403,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: false,
+        adminRequired: true,
+        error: 'Admin access required to publish for SentAIent brands.',
+      }),
+    };
+  }
   const shareUrl = isSafeHttpUrl(body.shareUrl) ? String(body.shareUrl).trim() : 'https://sentaient.com';
   const aestheticId = sanitizePromptInput(String(body.aestheticId || 'cyber_keynote'), 40);
   const aspectRatio = ['9:16', '16:9', '1:1'].includes(body.aspectRatio) ? body.aspectRatio : '16:9';
@@ -223,14 +239,17 @@ exports.handler = async (event) => {
   const results = [];
   for (const platformId of requestedPlatforms) {
     const caption = sanitizePromptInput(String(rawCaptions[platformId] || title), 4000);
-    const direct = await tryDirectPublish(platformId, {
-      title,
-      caption,
-      shareUrl,
-      aestheticId,
-      aspectRatio,
-      visualSummary,
-    });
+    // Only SentAIent admins may invoke server-side direct social API tokens
+    const direct = preAuth.isAdmin
+      ? await tryDirectPublish(platformId, {
+          title,
+          caption,
+          shareUrl,
+          aestheticId,
+          aspectRatio,
+          visualSummary,
+        })
+      : null;
     results.push({
       platformId,
       status: direct?.status || (platformId === 'icebreaker' ? 'icebreaker_ready' : 'composer_handoff'),

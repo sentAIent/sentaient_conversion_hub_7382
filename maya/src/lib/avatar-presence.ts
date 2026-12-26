@@ -388,3 +388,488 @@ export class AvatarPresenceEngine {
     };
   }
 }
+
+export type AvatarBodyPoseId =
+  | 'relaxed_natural'
+  | 'executive_confident'
+  | 'warm_welcome'
+  | 'thoughtful_listen'
+  | 'arms_crossed'
+  | 'hands_on_hips'
+  | 'open_presenter'
+  | 'casual_lean'
+  | 'at_ease'
+  | 'friendly_wave'
+  | 'gracious_bow'
+  | 'celebration';
+
+export interface AvatarArmPoseSpec {
+  flexionRad: number;
+  abductionRad: number;
+  axialTwistRad: number;
+  elbowFlexionRad: number;
+}
+
+export interface AvatarBodyPoseOption {
+  id: AvatarBodyPoseId;
+  label: string;
+  shortLabel: string;
+  icon: string;
+  description: string;
+  leftArm: AvatarArmPoseSpec;
+  rightArm: AvatarArmPoseSpec;
+  spineYawRad: number;
+  spineRollRad: number;
+  spinePitchRad: number;
+  headYawRad: number;
+  headPitchRad: number;
+  headRollRad: number;
+}
+
+export const AVATAR_BODY_POSES: AvatarBodyPoseOption[] = [
+  {
+    id: 'relaxed_natural',
+    label: 'Relaxed Natural',
+    shortLabel: 'Relaxed',
+    icon: '🧍',
+    description: 'Easy everyday stance with natural elbow bend and subtle contrapposto.',
+    leftArm: { flexionRad: 0.07, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.24 },
+    rightArm: { flexionRad: 0.09, abductionRad: 0.09, axialTwistRad: -0.14, elbowFlexionRad: 0.34 },
+    spineYawRad: 0.032,
+    spineRollRad: 0.018,
+    spinePitchRad: 0.015,
+    headYawRad: 0.025,
+    headPitchRad: -0.012,
+    headRollRad: 0.018,
+  },
+  {
+    id: 'executive_confident',
+    label: 'Executive Confident',
+    shortLabel: 'Executive',
+    icon: '💼',
+    description: 'Upright composed posture with open shoulders and steady poise.',
+    leftArm: { flexionRad: 0.05, abductionRad: 0.12, axialTwistRad: 0.08, elbowFlexionRad: 0.28 },
+    rightArm: { flexionRad: 0.06, abductionRad: 0.12, axialTwistRad: -0.08, elbowFlexionRad: 0.28 },
+    spineYawRad: -0.015,
+    spineRollRad: 0,
+    spinePitchRad: -0.025,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0,
+  },
+  {
+    id: 'warm_welcome',
+    label: 'Warm Welcome',
+    shortLabel: 'Welcome',
+    icon: '🤗',
+    description: 'Open inviting forearms angled forward for friendly greetings.',
+    leftArm: { flexionRad: 0.24, abductionRad: 0.22, axialTwistRad: 0.24, elbowFlexionRad: 0.68 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.24, axialTwistRad: -0.26, elbowFlexionRad: 0.74 },
+    spineYawRad: 0.02,
+    spineRollRad: 0.01,
+    spinePitchRad: 0.03,
+    headYawRad: 0.02,
+    headPitchRad: 0.02,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'thoughtful_listen',
+    label: 'Thoughtful Listen',
+    shortLabel: 'Listening',
+    icon: '🤔',
+    description: 'Attentive lean with one hand raised thoughtfully near chin.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.09, axialTwistRad: 0.12, elbowFlexionRad: 0.36 },
+    rightArm: { flexionRad: 0.88, abductionRad: -0.1, axialTwistRad: -0.32, elbowFlexionRad: 1.88 },
+    spineYawRad: 0.04,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.03,
+    headYawRad: 0.08,
+    headPitchRad: -0.04,
+    headRollRad: 0.06,
+  },
+  {
+    id: 'arms_crossed',
+    label: 'Arms Crossed',
+    shortLabel: 'Crossed',
+    icon: '🙅',
+    description: 'Balanced folded-arm stance clamped cleanly outside the torso.',
+    leftArm: { flexionRad: 0.38, abductionRad: 0.06, axialTwistRad: 0.55, elbowFlexionRad: 1.56 },
+    rightArm: { flexionRad: 0.44, abductionRad: 0.06, axialTwistRad: -0.58, elbowFlexionRad: 1.62 },
+    spineYawRad: -0.04,
+    spineRollRad: 0.015,
+    spinePitchRad: -0.015,
+    headYawRad: 0.04,
+    headPitchRad: -0.01,
+    headRollRad: -0.02,
+  },
+  {
+    id: 'hands_on_hips',
+    label: 'Hands on Hips',
+    shortLabel: 'On Hips',
+    icon: '🦸',
+    description: 'Grounded confident stance with elbows flared outward.',
+    leftArm: { flexionRad: 0.1, abductionRad: 0.52, axialTwistRad: -0.32, elbowFlexionRad: 1.38 },
+    rightArm: { flexionRad: 0.1, abductionRad: 0.52, axialTwistRad: 0.32, elbowFlexionRad: 1.38 },
+    spineYawRad: 0.02,
+    spineRollRad: 0.01,
+    spinePitchRad: -0.02,
+    headYawRad: -0.02,
+    headPitchRad: -0.02,
+    headRollRad: 0.015,
+  },
+  {
+    id: 'open_presenter',
+    label: 'Open Presenter',
+    shortLabel: 'Presenter',
+    icon: '🎤',
+    description: 'Engaging spokesperson posture ready for demos and storytelling.',
+    leftArm: { flexionRad: 0.22, abductionRad: 0.18, axialTwistRad: 0.18, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.34, abductionRad: 0.28, axialTwistRad: -0.26, elbowFlexionRad: 1.06 },
+    spineYawRad: 0.05,
+    spineRollRad: 0.015,
+    spinePitchRad: 0.01,
+    headYawRad: -0.03,
+    headPitchRad: 0.0,
+    headRollRad: 0.02,
+  },
+  {
+    id: 'casual_lean',
+    label: 'Casual Lean',
+    shortLabel: 'Casual',
+    icon: '😌',
+    description: 'Asymmetrical everyday lean with one relaxed forearm forward.',
+    leftArm: { flexionRad: 0.04, abductionRad: 0.08, axialTwistRad: 0.1, elbowFlexionRad: 0.18 },
+    rightArm: { flexionRad: 0.18, abductionRad: 0.16, axialTwistRad: -0.2, elbowFlexionRad: 0.58 },
+    spineYawRad: 0.065,
+    spineRollRad: 0.035,
+    spinePitchRad: 0.02,
+    headYawRad: -0.05,
+    headPitchRad: 0.01,
+    headRollRad: -0.035,
+  },
+  {
+    id: 'at_ease',
+    label: 'At Ease',
+    shortLabel: 'At Ease',
+    icon: '🙏',
+    description: 'Poised forearms resting comfortably together in front of waist.',
+    leftArm: { flexionRad: 0.28, abductionRad: 0.04, axialTwistRad: 0.36, elbowFlexionRad: 0.82 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.04, axialTwistRad: -0.36, elbowFlexionRad: 0.84 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.01,
+    headYawRad: 0,
+    headPitchRad: 0.01,
+    headRollRad: 0.015,
+  },
+  {
+    id: 'friendly_wave',
+    label: 'Friendly Wave',
+    shortLabel: 'Wave',
+    icon: '👋',
+    description: 'Upbeat greeting pose with right hand raised warmly.',
+    leftArm: { flexionRad: 0.06, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.24 },
+    rightArm: { flexionRad: 0.68, abductionRad: 1.24, axialTwistRad: 0.42, elbowFlexionRad: 1.46 },
+    spineYawRad: -0.04,
+    spineRollRad: -0.02,
+    spinePitchRad: 0.01,
+    headYawRad: 0.04,
+    headPitchRad: 0.0,
+    headRollRad: 0.04,
+  },
+  {
+    id: 'gracious_bow',
+    label: 'Gracious Bow',
+    shortLabel: 'Bow',
+    icon: '🙇',
+    description: 'Warm respectful acknowledgment bow with hands centered.',
+    leftArm: { flexionRad: 0.6, abductionRad: -0.14, axialTwistRad: 0.26, elbowFlexionRad: 1.48 },
+    rightArm: { flexionRad: 0.6, abductionRad: -0.14, axialTwistRad: -0.26, elbowFlexionRad: 1.48 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.14,
+    headYawRad: 0,
+    headPitchRad: 0.14,
+    headRollRad: 0,
+  },
+  {
+    id: 'celebration',
+    label: 'Celebration',
+    shortLabel: 'Celebrate',
+    icon: '🎉',
+    description: 'Energetic celebratory arms lifted within safe anatomical limits.',
+    leftArm: { flexionRad: 0.56, abductionRad: 1.22, axialTwistRad: -0.35, elbowFlexionRad: 0.92 },
+    rightArm: { flexionRad: 0.56, abductionRad: 1.22, axialTwistRad: 0.35, elbowFlexionRad: 0.92 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: -0.05,
+    headYawRad: 0,
+    headPitchRad: -0.06,
+    headRollRad: 0,
+  },
+];
+
+export type MiAmorGestureId =
+  | AvatarBodyPoseId
+  | 'blow_kiss'
+  | 'heart_hands'
+  | 'shy_fidget'
+  | 'open_hug'
+  | 'champagne_toast'
+  | 'slow_sway'
+  | 'flirty_lean'
+  | 'hand_on_heart'
+  | 'stargaze'
+  | 'applause'
+  | 'hair_tuck'
+  | 'serenade_bow';
+
+export interface MiAmorGestureOption extends Omit<AvatarBodyPoseOption, 'id'> {
+  id: MiAmorGestureId;
+  tier: 'free' | 'standard' | 'premium';
+  goldPrice: number;
+  cashPrice: number;
+}
+
+export const MI_AMOR_ROMANTIC_GESTURES: MiAmorGestureOption[] = [
+  {
+    id: 'blow_kiss',
+    label: 'Blow Kiss',
+    shortLabel: 'Blow Kiss',
+    icon: '😘',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Right hand raised gracefully near lips to blow a warm kiss.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.3 },
+    rightArm: { flexionRad: 1.02, abductionRad: 0.14, axialTwistRad: -0.28, elbowFlexionRad: 1.62 },
+    spineYawRad: -0.04,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.04,
+    headYawRad: 0.04,
+    headPitchRad: -0.03,
+    headRollRad: 0.08,
+  },
+  {
+    id: 'heart_hands',
+    label: 'Heart Hands',
+    shortLabel: 'Heart',
+    icon: '🫶',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Both hands framed together in front of chest in a warm heart gesture.',
+    leftArm: { flexionRad: 0.54, abductionRad: 0.12, axialTwistRad: 0.42, elbowFlexionRad: 1.44 },
+    rightArm: { flexionRad: 0.54, abductionRad: 0.12, axialTwistRad: -0.42, elbowFlexionRad: 1.44 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.03,
+    headYawRad: 0,
+    headPitchRad: 0.02,
+    headRollRad: 0.04,
+  },
+  {
+    id: 'shy_fidget',
+    label: 'Shy Fidget',
+    shortLabel: 'Shy',
+    icon: '🙈',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Sweet bashful lean with hands softly tucked near collarbone.',
+    leftArm: { flexionRad: 0.36, abductionRad: 0.06, axialTwistRad: 0.38, elbowFlexionRad: 1.18 },
+    rightArm: { flexionRad: 0.42, abductionRad: 0.04, axialTwistRad: -0.42, elbowFlexionRad: 1.24 },
+    spineYawRad: 0.07,
+    spineRollRad: 0.035,
+    spinePitchRad: 0.06,
+    headYawRad: -0.1,
+    headPitchRad: 0.08,
+    headRollRad: 0.09,
+  },
+  {
+    id: 'open_hug',
+    label: 'Open Hug',
+    shortLabel: 'Hug',
+    icon: '🫂',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Wide welcoming arms open for an affectionate virtual embrace.',
+    leftArm: { flexionRad: 0.62, abductionRad: 0.68, axialTwistRad: 0.24, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.62, abductionRad: 0.68, axialTwistRad: -0.24, elbowFlexionRad: 0.88 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.05,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0.05,
+  },
+  {
+    id: 'champagne_toast',
+    label: 'Champagne Toast',
+    shortLabel: 'Toast',
+    icon: '🥂',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Right arm raised in an inviting celebratory toast.',
+    leftArm: { flexionRad: 0.14, abductionRad: 0.12, axialTwistRad: 0.16, elbowFlexionRad: 0.48 },
+    rightArm: { flexionRad: 0.78, abductionRad: 0.24, axialTwistRad: -0.18, elbowFlexionRad: 1.18 },
+    spineYawRad: -0.05,
+    spineRollRad: -0.02,
+    spinePitchRad: -0.02,
+    headYawRad: 0.04,
+    headPitchRad: -0.04,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'slow_sway',
+    label: 'Slow Sway',
+    shortLabel: 'Sway',
+    icon: '💃',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Gentle dance-floor tilt with poised lifted forearms.',
+    leftArm: { flexionRad: 0.34, abductionRad: 0.32, axialTwistRad: 0.2, elbowFlexionRad: 0.94 },
+    rightArm: { flexionRad: 0.44, abductionRad: 0.42, axialTwistRad: -0.22, elbowFlexionRad: 1.06 },
+    spineYawRad: 0.09,
+    spineRollRad: 0.05,
+    spinePitchRad: -0.02,
+    headYawRad: -0.06,
+    headPitchRad: -0.02,
+    headRollRad: 0.07,
+  },
+  {
+    id: 'flirty_lean',
+    label: 'Flirty Lean',
+    shortLabel: 'Flirty',
+    icon: '😏',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Confident asymmetrical lean with one hip grounded and playful tilt.',
+    leftArm: { flexionRad: 0.12, abductionRad: 0.44, axialTwistRad: -0.28, elbowFlexionRad: 1.3 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.18, axialTwistRad: -0.24, elbowFlexionRad: 0.72 },
+    spineYawRad: 0.08,
+    spineRollRad: 0.04,
+    spinePitchRad: 0.04,
+    headYawRad: -0.08,
+    headPitchRad: 0.02,
+    headRollRad: -0.08,
+  },
+  {
+    id: 'hand_on_heart',
+    label: 'Hand on Heart',
+    shortLabel: 'Devotion',
+    icon: '💖',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Sincere affectionate pose with right hand resting over the heart.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.26 },
+    rightArm: { flexionRad: 0.52, abductionRad: 0.04, axialTwistRad: -0.48, elbowFlexionRad: 1.54 },
+    spineYawRad: 0.03,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.03,
+    headYawRad: 0.02,
+    headPitchRad: 0.04,
+    headRollRad: 0.05,
+  },
+  {
+    id: 'stargaze',
+    label: 'Stargaze',
+    shortLabel: 'Stargaze',
+    icon: '🌌',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Dreamy upward gaze with soft relaxed chest posture.',
+    leftArm: { flexionRad: 0.16, abductionRad: 0.16, axialTwistRad: 0.18, elbowFlexionRad: 0.44 },
+    rightArm: { flexionRad: 0.18, abductionRad: 0.16, axialTwistRad: -0.18, elbowFlexionRad: 0.48 },
+    spineYawRad: -0.03,
+    spineRollRad: -0.02,
+    spinePitchRad: -0.08,
+    headYawRad: 0.08,
+    headPitchRad: -0.24,
+    headRollRad: 0.06,
+  },
+  {
+    id: 'applause',
+    label: 'Warm Applause',
+    shortLabel: 'Applause',
+    icon: '👏',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Joyful supportive hands gathered in front of chest.',
+    leftArm: { flexionRad: 0.46, abductionRad: 0.12, axialTwistRad: 0.34, elbowFlexionRad: 1.24 },
+    rightArm: { flexionRad: 0.46, abductionRad: 0.12, axialTwistRad: -0.34, elbowFlexionRad: 1.24 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.02,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'hair_tuck',
+    label: 'Hair Tuck',
+    shortLabel: 'Hair Tuck',
+    icon: '✨',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Subtle charming gesture raising right hand softly near temple.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.08, axialTwistRad: 0.12, elbowFlexionRad: 0.28 },
+    rightArm: { flexionRad: 0.96, abductionRad: 0.36, axialTwistRad: -0.22, elbowFlexionRad: 1.72 },
+    spineYawRad: 0.04,
+    spineRollRad: 0.025,
+    spinePitchRad: 0.01,
+    headYawRad: -0.06,
+    headPitchRad: 0.02,
+    headRollRad: 0.08,
+  },
+  {
+    id: 'serenade_bow',
+    label: 'Serenade Bow',
+    shortLabel: 'Serenade',
+    icon: '🌹',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Classic romantic bow with one hand extended and the other over torso.',
+    leftArm: { flexionRad: 0.34, abductionRad: 0.28, axialTwistRad: 0.26, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.56, abductionRad: 0.08, axialTwistRad: -0.42, elbowFlexionRad: 1.48 },
+    spineYawRad: 0.05,
+    spineRollRad: 0,
+    spinePitchRad: 0.18,
+    headYawRad: 0,
+    headPitchRad: 0.1,
+    headRollRad: 0.04,
+  },
+];
+
+export const MI_AMOR_GESTURES: MiAmorGestureOption[] = [
+  ...AVATAR_BODY_POSES.map((pose, idx) => ({
+    ...pose,
+    tier: (idx < 10 ? 'free' : 'standard') as 'free' | 'standard',
+    goldPrice: idx < 10 ? 0 : 100,
+    cashPrice: 0,
+  })),
+  ...MI_AMOR_ROMANTIC_GESTURES,
+];
+
+const ALL_BODY_POSES = [...AVATAR_BODY_POSES, ...MI_AMOR_ROMANTIC_GESTURES];
+
+export function normalizeBodyPoseId(poseId?: string | null): MiAmorGestureId {
+  const key = String(poseId || '').trim().toLowerCase();
+  return ALL_BODY_POSES.some((p) => p.id === key) ? (key as MiAmorGestureId) : 'relaxed_natural';
+}
+
+export function getAvatarBodyPose(
+  poseId?: string | null
+): Omit<AvatarBodyPoseOption, 'id'> & { id: MiAmorGestureId } {
+  const id = normalizeBodyPoseId(poseId);
+  return ALL_BODY_POSES.find((p) => p.id === id) || AVATAR_BODY_POSES[0];
+}

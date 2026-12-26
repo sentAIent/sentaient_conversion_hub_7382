@@ -3,6 +3,7 @@ import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 import Input from '../../../components/ui/Input';
 import Select from '../../../components/ui/Select';
+import { openMayaConcierge } from '../../../services/mayaEngine';
 
 const ROICalculator = () => {
   const [inputs, setInputs] = useState({
@@ -293,10 +294,15 @@ const ROICalculator = () => {
               <Button
                 variant="outline"
                 fullWidth
-                iconName="Calendar"
+                iconName="Sparkles"
                 iconPosition="left"
+                onClick={() =>
+                  openMayaConcierge({
+                    prompt: `I just calculated an estimated $${results?.annualSavings?.toLocaleString() || '0'}/yr in savings (${results?.roi || 0}% ROI, ${results?.paybackPeriod || 0} month payback). Which sentAIent plan fits best and how do I start?`,
+                  })
+                }
               >
-                Schedule ROI Review
+                Review ROI &amp; Plans with Maya
               </Button>
             </>
           ) : (

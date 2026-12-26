@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "globalDefaults": {
+    "facebookPageIds": ["215095011697482"],
+    "instagramAlwaysPublishIds": [
+      "17841467094169108",
+      "17841466889608731"
+    ],
+    "instagramAlwaysCrosspost": true
+  },
+  "brands": {
+    "sentaient": { "instagramAccountIds": ["17841467094169108", "17841466889608731"], "handles": ["@sentaient.ai", "@sentaient.sai"] },
+    "interstellar": { "instagramAccountIds": ["17841409511908367"], "handles": ["@interstellargame"] },
+    "fantasyquant": { "instagramAccountIds": ["17841410611739830"], "handles": ["@mostvaluablequant"] },
+    "autopilot": { "instagramAccountIds": ["17841414269373720"], "handles": ["@flyautopilotai"] },
+    "lightspeed": { "instagramAccountIds": ["17841414449074170", "17841447119034732"], "handles": ["@lightspeed_ai", "@lightspeedsecurity"] },
+    "pyramid": { "instagramAccountIds": ["17841438761175597"], "handles": ["@pyramid_ops"] },
+    "mindwave": { "instagramAccountIds": ["17841441184680710"], "handles": ["@mindwave_frequencies"] },
+    "icebreaker": { "instagramAccountIds": ["17841441653563229"], "handles": ["@realicebreaker"] },
+    "legaleagle": { "instagramAccountIds": ["17841444238790825"], "handles": ["@legal_eagle_ai"] },
+    "contangoquant": { "instagramAccountIds": ["17841448596806932"], "handles": ["@contangoquantai"] },
+    "liquid": { "instagramAccountIds": ["17841452346572262"], "handles": ["@liquid_financial"] },
+    "elevate": { "instagramAccountIds": ["17841464917744496"], "handles": ["@elevate_snowboarding"] },
+    "maya": { "instagramAccountIds": ["17841468610651617"], "handles": ["@maya_the_avatar"] },
+    "matrix": { "instagramAccountIds": ["17841471897005100"], "handles": ["@the_matrix_agent"] },
+    "sphinx": { "instagramAccountIds": ["17841480917335692"], "handles": ["@sphinx_defense"] }
+  }
+}

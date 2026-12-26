@@ -1,5 +1,53 @@
 {
   "compilerOptions": {
     "baseUrl": "./src"
-  }
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "public",
+    ".git",
+    ".netlify",
+    "android",
+    "ios",
+    "maya",
+    "icebreaker",
+    "fantasy-quant",
+    "fantasy-quant-mobile",
+    "autopilot",
+    "autopilot-mobile",
+    "sphinx",
+    "lightspeed",
+    "legaleagle",
+    "matrix",
+    "pyramid",
+    "interstellar",
+    "interstellar-server",
+    "finance_app",
+    "snowboarders-paradise",
+    "archive",
+    "lim_clone",
+    "backups_perfect",
+    "public_html_backup",
+    "react_backup",
+    "binaural-assets",
+    "binaural-beats",
+    "imgly_bg_removal",
+    "functions",
+    "server",
+    "src-tauri",
+    "venv_bg",
+    ".venv_solvent",
+    "cv_env",
+    "hf_env",
+    "logo_env",
+    "onnx_env",
+    "testenv",
+    "scratch",
+    ".agent",
+    ".agents"
+  ]
 }

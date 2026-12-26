@@ -48,6 +48,18 @@ describe('Advanced App & Embedded Chatbot Security Shield', () => {
     expect(sanitizeAvatarUrl('procedural://neural-orb')).toBe('procedural://neural-orb');
     expect(widgetSecGuard.sanitizeAvatarUrl('procedural://sovereign-monolith')).toBe('procedural://sovereign-monolith');
     expect(widgetSecGuard.sanitizeAvatarUrl('procedural://neural-orb')).toBe('procedural://neural-orb');
+    for (const id of [
+      'procedural://lumi-bot',
+      'procedural://orion-automaton',
+      'procedural://kitsune-spirit',
+      'procedural://sylph-flora',
+      'procedural://nova-celestial',
+      'procedural://draco-hatchling',
+      'procedural://quantum-chronos',
+    ]) {
+      expect(sanitizeAvatarUrl(id)).toBe(id);
+      expect(widgetSecGuard.sanitizeAvatarUrl(id)).toBe(id);
+    }
   });
 
   it('enforces Domain Lock origin allowlists cleanly without subdomain suffix spoofing', () => {

@@ -43,6 +43,8 @@ import {
   Flag,
   Share2,
   Image as ImageIcon,
+  LayoutGrid,
+  ChevronDown,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { type Message, type AgentWorkflowMode, type ResponseStyleMode, RESPONSE_STYLES } from "@/lib/types";
@@ -326,6 +328,27 @@ const ChatPanel = ({
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editingTitleText, setEditingTitleText] = useState("");
   const [allConversations, setAllConversations] = useState<StoredConversation[]>([]);
+  const [chatTextSize, setChatTextSize] = useState<'xs' | 'sm' | 'md'>(() => {
+    if (typeof window === 'undefined') return 'sm';
+    try {
+      const saved = localStorage.getItem('maya_chat_text_size_v1');
+      if (saved === 'xs' || saved === 'sm' || saved === 'md') return saved;
+    } catch {}
+    return 'sm';
+  });
+  const [showAppsMenu, setShowAppsMenu] = useState(false);
+  const [showWorkflowMenu, setShowWorkflowMenu] = useState(false);
+  const [showStyleMenu, setShowStyleMenu] = useState(false);
+  const [openReframeIdx, setOpenReframeIdx] = useState<number | null>(null);
+
+  const updateChatTextSize = (size: 'xs' | 'sm' | 'md') => {
+    setChatTextSize(size);
+    try {
+      localStorage.setItem('maya_chat_text_size_v1', size);
+    } catch {}
+  };
+  const chatTextSizeClass =
+    chatTextSize === 'xs' ? 'text-[12px]' : chatTextSize === 'md' ? 'text-[15px]' : 'text-[13px]';
 
   const refreshConversations = React.useCallback(() => {
     setAllConversations(getStoredConversations());
@@ -813,6 +836,28 @@ const ChatPanel = ({
           <Database className="w-3.5 h-3.5" />
           Memory
         </button>
+        {activeTab === 'chat' && conversation.length > 0 && (
+          <div className="flex items-center border-l border-cyan-400/20">
+            <button
+              type="button"
+              onClick={() => (onOpenExportModal ? onOpenExportModal() : exportTranscript())}
+              title="Export conversation (Video, Audio, Transcript)"
+              className="px-2.5 py-3 text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors"
+              aria-label="Export conversation"
+            >
+              <Film className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={clearConversation}
+              title="Clear current chat"
+              className="px-2.5 py-3 text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
+              aria-label="Clear chat"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <button
           onClick={() => {
             if (onNewConversation) {
@@ -902,13 +947,15 @@ const ChatPanel = ({
                       : undefined;
                     if (!parsed) {
                       return (
-                        <RichMessageContent
-                          text={msg.content}
-                          attachments={msg.attachments}
-                          imageDataUri={msg.imageDataUri}
-                          isLightTheme={false}
-                          onClipVisual={handleClipTurn}
-                        />
+                        <div className={chatTextSizeClass}>
+                          <RichMessageContent
+                            text={msg.content}
+                            attachments={msg.attachments}
+                            imageDataUri={msg.imageDataUri}
+                            isLightTheme={false}
+                            onClipVisual={handleClipTurn}
+                          />
+                        </div>
                       );
                     }
 
@@ -1009,12 +1056,25 @@ const ChatPanel = ({
                     );
                   })()}
                   
-                  <div className={cn("flex items-center justify-between gap-3 mt-2 pt-1 border-t text-[10px] select-none font-mono", msg.role === "user" ? "border-white/10 text-cyan-100/75" : "border-cyan-400/10 text-slate-400/80")}>
-                    <div className="flex items-center gap-1">
+                  <div className={cn("relative flex items-center justify-between gap-2 mt-2 pt-1.5 border-t text-[10px] select-none font-mono", msg.role === "user" ? "border-white/10 text-cyan-100/75" : "border-cyan-400/10 text-slate-400/80")}>
+                    <div className="flex items-center gap-1 shrink-0">
                       <Clock className="w-2.5 h-2.5 opacity-60" />
                       <span>{formatMessageTimestamp(msg.timestamp)}</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 flex-wrap justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMessage(msg.content, idx)}
+                        className={cn(
+                          "flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:bg-white/15 active:scale-95",
+                          copiedIndex === idx ? "text-emerald-400 font-semibold" : "opacity-75 hover:opacity-100"
+                        )}
+                        title="Copy message to clipboard"
+                      >
+                        {copiedIndex === idx ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                        <span className="hidden sm:inline">{copiedIndex === idx ? "Copied" : "Copy"}</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => handleShareMessage(msg.content)}
@@ -1022,7 +1082,6 @@ const ChatPanel = ({
                         title="Share advice to social media or messaging apps"
                       >
                         <Share2 className="w-2.5 h-2.5" />
-                        <span>Share</span>
                       </button>
 
                       {onOpenContentStudio && (
@@ -1036,114 +1095,93 @@ const ChatPanel = ({
                           title="Auto-edit this exchange & visuals into a social video"
                         >
                           <Film className="w-2.5 h-2.5" />
-                          <span>Video</span>
                         </button>
                       )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleCopyMessage(msg.content, idx)}
-                        className={cn(
-                          "flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:bg-white/15 active:scale-95",
-                          copiedIndex === idx ? "text-emerald-400 font-semibold" : "opacity-75 hover:opacity-100"
-                        )}
-                        title="Copy message to clipboard"
-                      >
-                        {copiedIndex === idx ? (
-                          <>
-                            <Check className="w-2.5 h-2.5 text-emerald-400" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-2.5 h-2.5" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
 
                       {msg.role === "assistant" && (
-                        <button
-                          type="button"
-                          onClick={() => handleReportMessage(msg.content, idx)}
-                          className={cn(
-                            "flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:bg-red-500/20 active:scale-95",
-                            reportedIndex === idx ? "text-amber-400 font-medium" : "opacity-60 hover:opacity-100 hover:text-red-300"
-                          )}
-                          title="Report inappropriate or harmful response for review"
-                        >
-                          <Flag className="w-2.5 h-2.5" />
-                          <span>{reportedIndex === idx ? "Reported" : "Report"}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {msg.role === "assistant" && (
-                    <div className="flex items-center gap-1.5 mt-2 pt-1.5 border-t border-cyan-400/10 text-[10px] font-mono text-slate-400 flex-wrap">
-                      <span className="text-slate-500">Re-frame:</span>
-                      {RESPONSE_STYLES.filter((s) => s.id !== 'all').map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveResponseStyle(s.id);
-                            interceptSendMessage(`Please give me the "${s.label}" version of your previous reply.`, undefined, undefined, s.id);
-                          }}
-                          className="px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-200 border border-slate-700/50 flex items-center gap-1 transition-colors"
-                          title={`Switch upfront to ${s.label} and re-frame reply`}
-                        >
-                          <span>{s.icon}</span>
-                          <span>{s.label.split(' ')[0]}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {msg.role === "assistant" && (
-                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-cyan-400/10 justify-end">
-                      {msg.trace_id && (
                         <>
-                          <button 
-                            onClick={() => submitFeedback(msg.trace_id!, 1, 'up')}
-                            disabled={!!feedbackSubmitted[msg.trace_id!]}
-                            className={cn("p-1 rounded hover:bg-cyan-500/20 transition-colors", feedbackSubmitted[msg.trace_id!] === 'up' ? "text-emerald-400" : "text-slate-500")}
-                            aria-label="Helpful response"
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() => setOpenReframeIdx(openReframeIdx === idx ? null : idx)}
+                              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-800/70 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-200 border border-white/10 transition-colors"
+                              title="Re-frame this reply in another style"
+                            >
+                              <span>Re-frame</span>
+                              <ChevronDown className="w-2.5 h-2.5" />
+                            </button>
+                            {openReframeIdx === idx && (
+                              <div className="absolute right-0 bottom-full mb-1.5 z-30 w-36 rounded-xl border border-cyan-400/35 bg-slate-950/95 p-1 shadow-2xl backdrop-blur-xl space-y-0.5">
+                                {RESPONSE_STYLES.filter((s) => s.id !== 'all').map((s) => (
+                                  <button
+                                    key={s.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenReframeIdx(null);
+                                      setActiveResponseStyle(s.id);
+                                      interceptSendMessage(`Please give me the "${s.label}" version of your previous reply.`, undefined, undefined, s.id);
+                                    }}
+                                    className="w-full px-2 py-1 rounded-lg text-left text-[11px] text-slate-200 hover:bg-cyan-500/20 flex items-center gap-1.5"
+                                  >
+                                    <span>{s.icon}</span>
+                                    <span>{s.label.split(' ')[0]}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {msg.trace_id && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => submitFeedback(msg.trace_id!, 1, 'up')}
+                                disabled={!!feedbackSubmitted[msg.trace_id!]}
+                                className={cn("p-1 rounded hover:bg-cyan-500/20 transition-colors", feedbackSubmitted[msg.trace_id!] === 'up' ? "text-emerald-400" : "text-slate-500")}
+                                aria-label="Helpful response"
+                              >
+                                <ThumbsUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => submitFeedback(msg.trace_id!, 0, 'down')}
+                                disabled={!!feedbackSubmitted[msg.trace_id!]}
+                                className={cn("p-1 rounded hover:bg-cyan-500/20 transition-colors", feedbackSubmitted[msg.trace_id!] === 'down' ? "text-rose-400" : "text-slate-500")}
+                                aria-label="Unhelpful response"
+                              >
+                                <ThumbsDown className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              handleReportMessage(msg.content, idx);
+                              await submitAiContentReport({
+                                messageId: msg.trace_id || `msg_${idx}`,
+                                reason: 'inappropriate_or_nsfw',
+                                excerpt: msg.content,
+                              });
+                              toast({
+                                title: 'AI Content Reported',
+                                description: 'Thank you. This response has been flagged for safety review.',
+                              });
+                            }}
+                            className={cn(
+                              "flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:bg-rose-500/20 active:scale-95",
+                              reportedIndex === idx ? "text-amber-400 font-medium" : "text-slate-500 hover:text-rose-300"
+                            )}
+                            title="Report AI Content"
+                            aria-label="Report AI Content"
                           >
-                            <ThumbsUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button 
-                            onClick={() => submitFeedback(msg.trace_id!, 0, 'down')}
-                            disabled={!!feedbackSubmitted[msg.trace_id!]}
-                            className={cn("p-1 rounded hover:bg-cyan-500/20 transition-colors", feedbackSubmitted[msg.trace_id!] === 'down' ? "text-rose-400" : "text-slate-500")}
-                            aria-label="Unhelpful response"
-                          >
-                            <ThumbsDown className="w-3.5 h-3.5" />
+                            <Flag className="w-2.5 h-2.5" />
+                            {reportedIndex === idx && <span>Reported</span>}
                           </button>
                         </>
                       )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await submitAiContentReport({
-                            messageId: msg.trace_id || `msg_${idx}`,
-                            reason: 'inappropriate_or_nsfw',
-                            excerpt: msg.content,
-                          });
-                          toast({
-                            title: 'AI Content Reported',
-                            description: 'Thank you. This response has been flagged for safety review.',
-                          });
-                        }}
-                        className="p-1 rounded hover:bg-rose-500/20 text-slate-500 hover:text-rose-300 transition-colors flex items-center gap-1 text-[10px]"
-                        title="Report AI Content"
-                        aria-label="Report AI Content"
-                      >
-                        <Flag className="w-3 h-3" />
-                        <span>Report</span>
-                      </button>
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -1226,303 +1264,258 @@ const ChatPanel = ({
               </div>
             )}
 
-            {/* Voice chats recording option & WebCam toggle */}
-            <div className="flex items-center justify-between mb-3 px-1">
-              <label className="text-[11px] text-cyan-300/80 hover:text-cyan-300 flex items-center gap-2 cursor-pointer select-none font-mono">
-                <input
-                  type="checkbox"
-                  checked={recordVoiceChats}
-                  onChange={(e) => setRecordVoiceChats?.(e.target.checked)}
-                  className="rounded border-cyan-400/30 text-cyan-500 focus:ring-cyan-400 bg-slate-900 w-3.5 h-3.5"
-                />
-                Save voice transcripts to chat history
-              </label>
-
-              <div className="flex items-center gap-3">
-                {onEngageBlindSpot && (
-                  <button
-                    onClick={onEngageBlindSpot}
-                    title="Engage Blind Spot Analyst Mode"
-                    className="text-[11px] text-purple-400 hover:text-purple-300 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    <Brain className="w-3 h-3 text-purple-400" />
-                    Blind Spot
-                  </button>
-                )}
-                {onEngageDebateMode && (
-                  <button
-                    onClick={onEngageDebateMode}
-                    title="Engage Multi-Agent Debate"
-                    className="text-[11px] text-indigo-300 hover:text-indigo-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    <Users className="w-3 h-3 text-indigo-400" />
-                    Debate 🗣️
-                  </button>
-                )}
-                {onProactiveCheckIn && (
-                  <button
-                    onClick={onProactiveCheckIn}
-                    title="Trigger Proactive Morning Check-In"
-                    className="text-[11px] text-amber-300 hover:text-amber-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    <Sun className="w-3 h-3 text-amber-400" />
-                    Check-In ☀️
-                  </button>
-                )}
-                {onOpenRoleplay && (
-                  <button
-                    onClick={onOpenRoleplay}
-                    title="Open Executive Roleplay Rehearsal Sandbox"
-                    className="text-[11px] text-amber-400 hover:text-amber-300 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    <Target className="w-3 h-3 text-amber-400" />
-                    Rehearse 🎯
-                  </button>
-                )}
-                {onOpenTheatre && (
-                  <button
-                    onClick={onOpenTheatre}
-                    title="Open Multi-Character Script & Audiobook Theatre"
-                    className="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    <Film className="w-3 h-3 text-cyan-400" />
-                    Theatre 🎭
-                  </button>
-                )}
-                {onOpenPanel && (
-                  <button
-                    onClick={onOpenPanel}
-                    title="Open Multi-Avatar Simultaneous Panel (Shark Tank)"
-                    className="text-[11px] text-purple-300 hover:text-purple-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🦈 3D Panel
-                  </button>
-                )}
-                {onOpenVocalCoach && (
-                  <button
-                    onClick={onOpenVocalCoach}
-                    title="Toggle Real-Time Vocal Coach HUD"
-                    className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🎙️ Vocal
-                  </button>
-                )}
-                {onOpenVisionMirror && (
-                  <button
-                    onClick={onOpenVisionMirror}
-                    title="Open Bi-Directional Vision & Emotion Mirror"
-                    className="text-[11px] text-emerald-300 hover:text-emerald-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    👁️ Vision
-                  </button>
-                )}
-                {onOpenPodcast && (
-                  <button
-                    onClick={onOpenPodcast}
-                    title="Open Morning Executive Podcast Studio"
-                    className="text-[11px] text-amber-300 hover:text-amber-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    📻 Podcast
-                  </button>
-                )}
-                {onOpenImmersion && (
-                  <button
-                    onClick={onOpenImmersion}
-                    title="Open Dual-Language Immersion & Pronunciation"
-                    className="text-[11px] text-blue-300 hover:text-blue-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🌐 Language
-                  </button>
-                )}
-                {onOpenViralReel && (
-                  <button
-                    onClick={onOpenViralReel}
-                    title="1-Click Viral Reel & TikTok Generator"
-                    className="text-[11px] text-pink-300 hover:text-pink-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    📱 Reel
-                  </button>
-                )}
-                {onOpenWhiteboard && (
-                  <button
-                    onClick={onOpenWhiteboard}
-                    title="Open Collaborative 3D Whiteboard & Mindmapping"
-                    className="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🎨 Whiteboard
-                  </button>
-                )}
-                {onOpenConcierge && (
-                  <button
-                    onClick={onOpenConcierge}
-                    title="Open 3D Web Concierge Widget Generator"
-                    className="text-[11px] text-indigo-300 hover:text-indigo-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🌐 Concierge
-                  </button>
-                )}
-                {onOpenVTuber && (
-                  <button
-                    onClick={onOpenVTuber}
-                    title="Open VTuber Live Streamer & Multi-Platform Social Publisher"
-                    className="text-[11px] text-rose-300 hover:text-rose-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    📡 VTuber
-                  </button>
-                )}
-                {onOpenMeetingCopilot && (
-                  <button
-                    onClick={onOpenMeetingCopilot}
-                    title="Open Real-Time Meeting Co-Pilot, Stealth Teleprompter & Notes"
-                    className="text-[11px] text-cyan-300 hover:text-cyan-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🛡️ Meeting
-                  </button>
-                )}
-                {onOpenDigitalTwin && (
-                  <button
-                    onClick={onOpenDigitalTwin}
-                    title="Open 1-Click Digital Twin (Voice & Likeness Clone)"
-                    className="text-[11px] text-purple-300 hover:text-purple-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🧬 Twin
-                  </button>
-                )}
-                {onOpenCrisisSimulator && (
-                  <button
-                    onClick={onOpenCrisisSimulator}
-                    title="Open High-Stakes Crisis & Negotiation Simulator"
-                    className="text-[11px] text-amber-300 hover:text-amber-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🔥 Crisis
-                  </button>
-                )}
-                {onOpenSocraticTutor && (
-                  <button
-                    onClick={onOpenSocraticTutor}
-                    title="Open Interactive Socratic Tutor & Holographic Study Partner"
-                    className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🧠 Tutor
-                  </button>
-                )}
-                {onOpenDesktopVision && (
-                  <button
-                    onClick={onOpenDesktopVision}
-                    title="Open Voice-Controlled Hands-Free Desktop Vision OS"
-                    className="text-[11px] text-sky-300 hover:text-sky-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    💻 Vision OS
-                  </button>
-                )}
-                {onOpenBreathwork && (
-                  <button
-                    onClick={onOpenBreathwork}
-                    title="Open Biometric Somatic Breathwork Companion"
-                    className="text-[11px] text-emerald-300 hover:text-emerald-200 flex items-center gap-1 font-mono font-semibold"
-                  >
-                    🫁 Breathwork
-                  </button>
-                )}
-              </div>
-            </div>
-
             {/* Active Roleplay Session Banner */}
             {activeRoleplayScenario && (
-              <div className="mb-3 p-3 bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-950 border border-amber-400/40 rounded-2xl flex items-center justify-between gap-3 text-xs shadow-lg shadow-amber-500/10">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xl">{activeRoleplayScenario.icon}</span>
-                  <div>
-                    <span className="font-bold text-amber-300 block">
-                      Active Rehearsal: {activeRoleplayScenario.title}
+              <div className="mb-2.5 p-2.5 bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-950 border border-amber-400/40 rounded-xl flex items-center justify-between gap-2 text-xs shadow-lg shadow-amber-500/10">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-lg shrink-0">{activeRoleplayScenario.icon}</span>
+                  <div className="min-w-0">
+                    <span className="font-bold text-amber-300 block truncate">
+                      {activeRoleplayScenario.title}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      Counterpart: {activeRoleplayScenario.opponentPersona.name} ({activeRoleplayScenario.opponentPersona.role})
+                    <span className="text-[10px] text-slate-400 font-mono truncate block">
+                      {activeRoleplayScenario.opponentPersona.name} ({activeRoleplayScenario.opponentPersona.role})
                     </span>
                   </div>
                 </div>
-
                 <button
                   type="button"
                   onClick={onEndRoleplaySession}
-                  className="px-3 py-1.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 shrink-0"
+                  className="px-2.5 py-1 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-[11px] rounded-lg shadow-md transition-all active:scale-95 shrink-0"
                 >
-                  End &amp; Get Scorecard 📊
+                  End &amp; Score
                 </button>
               </div>
             )}
 
-            {/* Agentic Workflow Modes Toolbar */}
-            <div className="mb-3 px-0.5">
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-mono text-cyan-300 font-semibold uppercase tracking-wider">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Agentic Workflow</span>
-                </div>
-                <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                  {WORKFLOW_MODES.find((m) => m.id === activeWorkflowMode)?.desc || ''}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-                {WORKFLOW_MODES.map((mode) => {
-                  const isActive = activeWorkflowMode === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveWorkflowMode(mode.id);
-                      }}
-                      className={cn(
-                        "flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap",
-                        isActive
-                          ? "bg-gradient-to-r from-cyan-500/30 to-teal-500/30 border border-cyan-400/60 text-cyan-200 shadow-sm shadow-cyan-500/20"
-                          : "bg-slate-900/60 border border-slate-700/40 text-slate-400 hover:text-slate-200 hover:border-slate-600/60"
-                      )}
-                      title={mode.desc}
-                    >
-                      <span>{mode.icon}</span>
-                      <span>{mode.label}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Row 1: Compact Mode, Style, Text Size & Categorized Apps Launcher */}
+            <div className="relative flex items-center justify-between gap-1.5 mb-2 flex-wrap">
+              {(showAppsMenu || showWorkflowMenu || showStyleMenu) && (
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => {
+                    setShowAppsMenu(false);
+                    setShowWorkflowMenu(false);
+                    setShowStyleMenu(false);
+                  }}
+                  aria-hidden="true"
+                />
+              )}
 
-            {/* Upfront Response Style Selector */}
-            <div className="mb-3 px-0.5">
-              <div className="flex items-center justify-between mb-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-mono text-cyan-300 font-semibold uppercase tracking-wider">
-                  <MessageSquare className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Response Style</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {/* Workflow Mode Popover */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="maya-chat-workflow-btn"
+                    onClick={() => {
+                      setShowWorkflowMenu((v) => !v);
+                      setShowStyleMenu(false);
+                      setShowAppsMenu(false);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-cyan-400/25 text-[11px] font-medium text-cyan-200 transition cursor-pointer"
+                    title="Choose Agentic Workflow"
+                  >
+                    <span>{WORKFLOW_MODES.find((m) => m.id === activeWorkflowMode)?.icon || '✨'}</span>
+                    <span className="max-w-[92px] truncate">{WORKFLOW_MODES.find((m) => m.id === activeWorkflowMode)?.label || 'Mode'}</span>
+                    <ChevronDown className="w-3 h-3 opacity-70" />
+                  </button>
+                  {showWorkflowMenu && (
+                    <div className="absolute left-0 bottom-full mb-2 z-30 w-60 rounded-2xl border border-cyan-400/35 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-xl space-y-0.5 max-h-64 overflow-y-auto">
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-cyan-300/75 font-bold">
+                        Agentic Workflow
+                      </div>
+                      {WORKFLOW_MODES.map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveWorkflowMode(mode.id);
+                            setShowWorkflowMenu(false);
+                          }}
+                          className={cn(
+                            "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-start gap-2 transition cursor-pointer",
+                            activeWorkflowMode === mode.id
+                              ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/40"
+                              : "text-slate-300 hover:bg-slate-800/80"
+                          )}
+                        >
+                          <span className="shrink-0 mt-0.5">{mode.icon}</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold leading-tight">{mode.label}</div>
+                            <div className="text-[10px] text-slate-400 leading-snug">{mode.desc}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                  {RESPONSE_STYLES.find((s) => s.id === activeResponseStyle)?.shortDesc || ''}
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {RESPONSE_STYLES.map((style) => {
-                  const isActive = activeResponseStyle === style.id;
-                  return (
-                    <button
-                      key={style.id}
-                      type="button"
-                      onClick={() => setActiveResponseStyle(style.id)}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg text-xs font-medium transition-all text-center",
-                        isActive
-                          ? "bg-gradient-to-r from-cyan-500/30 to-teal-500/30 border border-cyan-400/60 text-cyan-200 shadow-sm shadow-cyan-500/20 font-semibold"
-                          : "bg-slate-900/60 border border-slate-700/40 text-slate-400 hover:text-slate-200 hover:border-slate-600/60"
-                      )}
-                      title={style.description}
+
+                {/* Response Style Popover */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="maya-chat-style-btn"
+                    onClick={() => {
+                      setShowStyleMenu((v) => !v);
+                      setShowWorkflowMenu(false);
+                      setShowAppsMenu(false);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-white/15 text-[11px] font-medium text-slate-200 transition cursor-pointer"
+                    title="Choose Response Style"
+                  >
+                    <span>{RESPONSE_STYLES.find((s) => s.id === activeResponseStyle)?.icon || '💬'}</span>
+                    <span>{RESPONSE_STYLES.find((s) => s.id === activeResponseStyle)?.label.split(' ')[0] || 'Style'}</span>
+                    <ChevronDown className="w-3 h-3 opacity-70" />
+                  </button>
+                  {showStyleMenu && (
+                    <div className="absolute left-0 bottom-full mb-2 z-30 w-52 rounded-2xl border border-cyan-400/35 bg-slate-950/95 p-1.5 shadow-2xl backdrop-blur-xl space-y-0.5">
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-cyan-300/75 font-bold">
+                        Response Style
+                      </div>
+                      {RESPONSE_STYLES.map((style) => (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveResponseStyle(style.id);
+                            setShowStyleMenu(false);
+                          }}
+                          className={cn(
+                            "w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center gap-2 transition cursor-pointer",
+                            activeResponseStyle === style.id
+                              ? "bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 font-semibold"
+                              : "text-slate-300 hover:bg-slate-800/80"
+                          )}
+                        >
+                          <span>{style.icon}</span>
+                          <span>{style.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Apps & Modes Categorized Launcher */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="maya-chat-apps-btn"
+                    onClick={() => {
+                      setShowAppsMenu((v) => !v);
+                      setShowWorkflowMenu(false);
+                      setShowStyleMenu(false);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer",
+                      showAppsMenu
+                        ? "bg-cyan-500 text-slate-950 border-cyan-300"
+                        : "bg-slate-900/85 hover:bg-slate-800 border-white/15 text-slate-200"
+                    )}
+                    title="Open specialized modes, coaching & studio tools"
+                  >
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>Apps</span>
+                  </button>
+                  {showAppsMenu && (
+                    <div
+                      data-testid="maya-chat-apps-popover"
+                      className="absolute left-0 sm:left-auto sm:right-0 bottom-full mb-2 z-30 w-72 max-w-[90vw] max-h-80 overflow-y-auto rounded-2xl border border-cyan-400/35 bg-slate-950/95 p-3 shadow-2xl backdrop-blur-xl space-y-3"
                     >
-                      <span>{style.icon}</span>
-                      <span className="truncate">{style.label.split(' ')[0]}</span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse ml-0.5" />}
-                    </button>
-                  );
-                })}
+                      {[
+                        {
+                          title: 'Coaching & Growth',
+                          items: [
+                            onEngageBlindSpot && { label: 'Blind Spot', icon: '👁️', onClick: onEngageBlindSpot },
+                            onProactiveCheckIn && { label: 'Check-In', icon: '☀️', onClick: onProactiveCheckIn },
+                            onOpenRoleplay && { label: 'Rehearse', icon: '🎯', onClick: onOpenRoleplay },
+                            onOpenCrisisSimulator && { label: 'Crisis Sim', icon: '🔥', onClick: onOpenCrisisSimulator },
+                            onOpenSocraticTutor && { label: 'Tutor', icon: '🧠', onClick: onOpenSocraticTutor },
+                            onOpenBreathwork && { label: 'Breathwork', icon: '🫁', onClick: onOpenBreathwork },
+                          ].filter(Boolean) as { label: string; icon: string; onClick: () => void }[],
+                        },
+                        {
+                          title: 'Media & Creation',
+                          items: [
+                            onOpenTheatre && { label: 'Theatre', icon: '🎭', onClick: onOpenTheatre },
+                            onOpenPodcast && { label: 'Podcast', icon: '📻', onClick: onOpenPodcast },
+                            onOpenViralReel && { label: 'Viral Reel', icon: '📱', onClick: onOpenViralReel },
+                            onOpenVTuber && { label: 'VTuber', icon: '📡', onClick: onOpenVTuber },
+                          ].filter(Boolean) as { label: string; icon: string; onClick: () => void }[],
+                        },
+                        {
+                          title: 'Live & Multi-Agent',
+                          items: [
+                            onEngageDebateMode && { label: 'Debate', icon: '🗣️', onClick: onEngageDebateMode },
+                            onOpenPanel && { label: '3D Panel', icon: '🦈', onClick: onOpenPanel },
+                            onOpenVocalCoach && { label: 'Vocal Coach', icon: '🎙️', onClick: onOpenVocalCoach },
+                            onOpenVisionMirror && { label: 'Vision Mirror', icon: '🪞', onClick: onOpenVisionMirror },
+                            onOpenImmersion && { label: 'Language', icon: '🌐', onClick: onOpenImmersion },
+                          ].filter(Boolean) as { label: string; icon: string; onClick: () => void }[],
+                        },
+                        {
+                          title: 'Workspace & Tools',
+                          items: [
+                            onOpenWhiteboard && { label: 'Whiteboard', icon: '🎨', onClick: onOpenWhiteboard },
+                            onOpenMeetingCopilot && { label: 'Meeting', icon: '🛡️', onClick: onOpenMeetingCopilot },
+                            onOpenConcierge && { label: 'Web Widget', icon: '🌐', onClick: onOpenConcierge },
+                            onOpenDigitalTwin && { label: 'Digital Twin', icon: '🧬', onClick: onOpenDigitalTwin },
+                            onOpenDesktopVision && { label: 'Vision OS', icon: '💻', onClick: onOpenDesktopVision },
+                          ].filter(Boolean) as { label: string; icon: string; onClick: () => void }[],
+                        },
+                      ]
+                        .filter((g) => g.items.length > 0)
+                        .map((group) => (
+                          <div key={group.title} className="space-y-1.5">
+                            <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-300/75 font-bold px-1">
+                              {group.title}
+                            </div>
+                            <div className="grid grid-cols-2 gap-1">
+                              {group.items.map((item) => (
+                                <button
+                                  key={item.label}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAppsMenu(false);
+                                    item.onClick();
+                                  }}
+                                  className="px-2 py-1.5 rounded-xl bg-slate-900/90 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 text-left text-[11px] font-medium text-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+                                >
+                                  <span>{item.icon}</span>
+                                  <span className="truncate">{item.label}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Persisted Chat Text Size Switcher (S / M / L) */}
+              <div
+                data-testid="maya-chat-text-size-control"
+                role="group"
+                aria-label="Chat Text Size"
+                className="inline-flex items-center rounded-lg bg-slate-900/85 border border-white/10 p-0.5 text-[10px] font-mono"
+              >
+                {(['xs', 'sm', 'md'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => updateChatTextSize(sz)}
+                    title={`Chat text size: ${sz === 'xs' ? 'Compact' : sz === 'sm' ? 'Standard' : 'Large'}`}
+                    className={cn(
+                      "px-1.5 py-0.5 rounded transition cursor-pointer",
+                      chatTextSize === sz
+                        ? "bg-cyan-500/30 text-cyan-200 font-bold"
+                        : "text-slate-400 hover:text-white"
+                    )}
+                  >
+                    {sz === 'xs' ? 'S' : sz === 'sm' ? 'M' : 'L'}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1560,25 +1553,27 @@ const ChatPanel = ({
               </div>
             )}
 
-            <div className="flex gap-2 mb-3">
+            {/* Row 2: Unified Multimodal Input Capsule */}
+            <div className="flex items-center gap-1.5 bg-slate-900/85 border border-cyan-400/30 rounded-2xl p-1.5 focus-within:border-cyan-400 focus-within:shadow-lg focus-within:shadow-cyan-500/15 transition-all">
               <button
+                type="button"
                 onClick={isCameraActive ? stopCamera : startCamera}
                 title={isCameraActive ? "Turn Off WebCam" : "Enable WebCam Vision"}
                 className={cn(
-                  "p-2 rounded-xl border transition-all duration-300 flex items-center justify-center shrink-0",
+                  "p-1.5 rounded-xl transition-all flex items-center justify-center shrink-0 cursor-pointer",
                   isCameraActive
-                    ? "bg-rose-500/20 border-rose-400/40 text-rose-300"
-                    : "bg-slate-900/80 border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/20"
+                    ? "bg-rose-500/20 text-rose-300"
+                    : "text-slate-400 hover:text-cyan-300 hover:bg-white/5"
                 )}
               >
-                {isCameraActive ? <VideoOff className="w-5 h-5 text-rose-400" /> : <Video className="w-5 h-5 text-cyan-400" />}
+                {isCameraActive ? <VideoOff className="w-4 h-4 text-rose-400" /> : <Video className="w-4 h-4" />}
               </button>
 
               <label
                 title="Upload or drop screenshot of message/email"
-                className="p-2 rounded-xl border bg-slate-900/80 border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/20 transition-all duration-300 flex items-center justify-center cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-cyan-300 hover:bg-white/5 transition-all flex items-center justify-center cursor-pointer shrink-0"
               >
-                <ImageIcon className="w-5 h-5 text-cyan-400" />
+                <ImageIcon className="w-4 h-4" />
                 <input
                   type="file"
                   accept="image/*"
@@ -1622,12 +1617,12 @@ const ChatPanel = ({
                 }}
                 placeholder={
                   activeResponseStyle === 'professional'
-                    ? "Ask what to say (Professional & Direct selected)..."
+                    ? "Message Maya (Professional)..."
                     : activeResponseStyle === 'warm'
-                    ? "Ask what to say (Warm & Collaborative selected)..."
+                    ? "Message Maya (Warm)..."
                     : activeResponseStyle === 'concise'
-                    ? "Ask what to say (Concise & Minimal selected)..."
-                    : "Ask how to reply, paste a message, or explore ideas..."
+                    ? "Message Maya (Concise)..."
+                    : "Message Maya..."
                 }
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !isProcessing) {
@@ -1660,76 +1655,55 @@ const ChatPanel = ({
                   }
                 }}
                 disabled={isProcessing}
-                className="flex-1 bg-slate-900/80 border border-cyan-400/30 rounded-xl px-4 py-2 text-white placeholder-cyan-300/30 focus:outline-none focus:border-cyan-400 focus:shadow-lg focus:shadow-cyan-500/20 transition-all duration-300 disabled:opacity-50 text-sm"
+                className={cn(
+                  "flex-1 min-w-0 bg-transparent px-1.5 py-1 text-white placeholder-slate-400 focus:outline-none disabled:opacity-50",
+                  chatTextSizeClass
+                )}
               />
-              <button
-                type="button"
-                onClick={() => interceptSendMessage()}
-                disabled={isProcessing || !message.trim()}
-                className="bg-gradient-to-br from-cyan-500 to-teal-600 hover:from-cyan-400 hover:to-teal-500 text-white p-2 rounded-xl transition-all duration-300 shadow-lg shadow-cyan-500/30 hover:shadow-xl hover:shadow-cyan-500/40 disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Send message"
-              >
-                <Send className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex gap-2">
+
               <button
                 type="button"
                 onClick={toggleListening}
                 disabled={isProcessing}
                 className={cn(
-                  "flex-1 text-white py-3 rounded-xl flex items-center justify-center gap-2 transition-all duration-300 font-medium disabled:opacity-50 disabled:cursor-not-allowed text-sm",
+                  "rounded-xl flex items-center justify-center gap-1.5 transition-all font-medium disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer",
                   isTranscribing
-                    ? "bg-amber-500/20 border border-amber-400/40 text-amber-300"
+                    ? "px-2.5 py-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs"
                     : isListening
-                    ? "bg-gradient-to-r from-rose-500 via-pink-600 to-rose-600 shadow-xl shadow-rose-500/40 ring-2 ring-rose-400/50"
-                    : "bg-cyan-500/20 hover:bg-cyan-500/40 border border-cyan-400/30 shadow-lg shadow-cyan-500/20"
+                    ? "px-2.5 py-1.5 bg-gradient-to-r from-rose-500 to-pink-600 text-white text-xs shadow-lg shadow-rose-500/30"
+                    : "p-1.5 text-cyan-300 hover:bg-cyan-500/15"
                 )}
-                title={isListening ? "Click to finish and send voice message" : "Click to speak with microphone"}
+                title={isListening ? "Finish and send voice message" : "Voice Input (Push-to-Talk)"}
+                aria-label={isListening ? "Stop listening and send" : "Start voice input"}
               >
                 {isTranscribing ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-                    <span>Transcribing audio...</span>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
+                    <span className="hidden sm:inline">…</span>
                   </>
                 ) : isListening ? (
                   <>
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
-                    </span>
-                    <Mic className="w-4 h-4" />
-                    <span>Listening... (Click to Send)</span>
+                    <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                    <Mic className="w-3.5 h-3.5" />
                     <span
-                      className="ml-1 inline-block h-2 bg-white/90 rounded-full transition-all duration-75"
-                      style={{ width: `${Math.max(4, Math.round(micLevel * 28))}px` }}
+                      className="inline-block h-1.5 bg-white/90 rounded-full transition-all duration-75"
+                      style={{ width: `${Math.max(4, Math.round(micLevel * 22))}px` }}
                     />
                   </>
                 ) : (
-                  <>
-                    <Mic className="w-4 h-4" />
-                    <span>Voice Input</span>
-                  </>
+                  <Mic className="w-4 h-4" />
                 )}
               </button>
-              {conversation.length > 0 && (
-                <>
-                  <button
-                    onClick={() => (onOpenExportModal ? onOpenExportModal() : exportTranscript())}
-                    title="Export whole or parts of conversation (Video, Audio, Transcript)"
-                    className="px-3 py-3 bg-cyan-500/10 border border-cyan-400/30 hover:bg-cyan-500/20 text-cyan-300 rounded-xl transition-all duration-300 text-sm font-medium flex items-center gap-1.5"
-                  >
-                    <Film className="w-4 h-4" />
-                    Export
-                  </button>
-                  <button
-                    onClick={clearConversation}
-                    className="px-4 py-3 bg-slate-800 border border-slate-700 hover:bg-slate-700 text-cyan-300 rounded-xl transition-all duration-300 text-sm font-medium"
-                  >
-                    Clear
-                  </button>
-                </>
-              )}
+
+              <button
+                type="button"
+                onClick={() => interceptSendMessage()}
+                disabled={isProcessing || !message.trim()}
+                className="bg-gradient-to-br from-cyan-500 to-teal-600 hover:from-cyan-400 hover:to-teal-500 text-white p-1.5 rounded-xl transition-all shadow-md shadow-cyan-500/25 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+                aria-label="Send message"
+              >
+                <Send className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </>

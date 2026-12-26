@@ -13,34 +13,69 @@ export default function LandingPage() {
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-600/20 rounded-full blur-[120px]" />
       </div>
 
-      <div className="relative z-10 max-w-7xl mx-auto px-6 py-12 lg:py-24">
+      <div className="relative z-10 max-w-7xl mx-auto px-6 py-8 lg:py-16">
         
-        {/* Navigation */}
-        <nav aria-label="Primary Navigation" className="flex items-center justify-between mb-24">
-          <div className="flex items-center gap-2.5 text-2xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
-            <img
-              src="/globe.svg"
-              alt="FantasyQuant Telemetry Emblem"
-              width={28}
-              height={28}
-              fetchPriority="high"
-              decoding="async"
-              className="w-7 h-7"
-            />
-            <span>FantasyQuant.</span>
-          </div>
-          <div className="flex gap-4 items-center">
-            <Link href="/login" className="text-sm font-medium text-gray-400 hover:text-white transition-colors">
-              Sign In
-            </Link>
-            <Link href="/login" className="text-sm font-medium bg-white text-black px-5 py-2.5 rounded-full hover:bg-gray-200 transition-colors">
-              Get Started
-            </Link>
-          </div>
-        </nav>
-
         {/* Localized Hero Section */}
         <LandingHeroClient />
+
+        {/* Quick-Launch Hub Bar */}
+        <section aria-label="Quick Launch Dashboards" className="mb-16">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <h2 className="text-sm font-mono uppercase tracking-wider text-cyan-400">
+              Jump Into Any Core Terminal
+            </h2>
+            <Link
+              href="/explore"
+              className="text-xs font-mono text-gray-300 hover:text-cyan-300 transition-colors"
+            >
+              Browse All 115+ Views →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Link
+              href="/quant-ledger"
+              className="group rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-cyan-500/50 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-white group-hover:text-cyan-300">Quant Bet &amp; Fantasy Ledger</div>
+              <p className="text-xs text-gray-400 mt-1">All Week 15 game lines, 48+ props &amp; 5-format fantasy projections with rankings</p>
+            </Link>
+            <Link
+              href="/football-analytics"
+              className="group rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-cyan-500/50 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-white group-hover:text-cyan-300">Advanced Football Analytics</div>
+              <p className="text-xs text-gray-400 mt-1">YAC/YACOE, RB Yards After Contact, O-Line YBC &amp; QB WR/TE/RB CPOE splits</p>
+            </Link>
+            <Link
+              href="/player-matchup-intel"
+              className="group rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-cyan-500/50 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-white group-hover:text-cyan-300">Nth-Degree Matchup Intel</div>
+              <p className="text-xs text-gray-400 mt-1">DC scheme, coverage shells, trench matchups &amp; Maya interactive dossiers</p>
+            </Link>
+            <Link
+              href="/dfs"
+              className="group rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-purple-500/50 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-white group-hover:text-purple-300">DFS &amp; Draft Workspace</div>
+              <p className="text-xs text-gray-400 mt-1">Multi-entry lineup builder, season-long Draft Mode &amp; Scenario Engine</p>
+            </Link>
+            <Link
+              href="/live-odds-terminal"
+              className="group rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-emerald-500/50 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-white group-hover:text-emerald-300">Live Odds Bloomberg Terminal</div>
+              <p className="text-xs text-gray-400 mt-1">Real-time SSE odds, sharp steam alerts, RLM &amp; Student-t Copula SGP pricer</p>
+            </Link>
+            <Link
+              href="/explore"
+              className="group rounded-2xl bg-gradient-to-br from-cyan-950/60 to-indigo-950/60 border border-cyan-500/30 hover:border-cyan-400 p-4 transition-all"
+            >
+              <div className="text-sm font-bold text-cyan-300 group-hover:text-white">All Views Directory →</div>
+              <p className="text-xs text-gray-300 mt-1">Explore every scouting model, league tool, simulator &amp; telemetry screen</p>
+            </Link>
+          </div>
+        </section>
 
         {/* Bento Grid Features */}
         <section id="features" className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-32">
@@ -103,20 +138,14 @@ export default function LandingPage() {
 
         <InteractiveTrustSimulator />
 
-        {/* App Store Compliance Footer */}
-        <footer className="mt-32 pt-8 border-t border-gray-900 text-center space-y-4">
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-gray-400 font-mono">
-            <Link href="/privacy" className="hover:text-white">Privacy Policy</Link>
-            <Link href="/terms" className="hover:text-white">Terms of Service &amp; EULA</Link>
-            <Link href="/account-deletion" className="hover:text-white">Account Deletion &amp; Data Export</Link>
-            <Link href="/dictionary" className="hover:text-white">Quant Dictionary</Link>
-          </div>
+        {/* App Store Compliance Disclaimer */}
+        <section className="mt-24 pt-8 border-t border-gray-900 text-center space-y-4">
           <p className="text-sm text-gray-500 max-w-3xl mx-auto leading-relaxed">
             <strong className="text-gray-400">Disclaimer:</strong> FantasyQuant is a simulated paper-trading platform designed for educational and entertainment purposes only. 
             No real money is wagered on this platform, and no real prizes are awarded based on the outcome of any simulated bets or contests. 
             This application is strictly an analytics and simulation tool, not a real-money gambling or daily fantasy sports (DFS) operator.
           </p>
-        </footer>
+        </section>
 
       </div>
     </div>

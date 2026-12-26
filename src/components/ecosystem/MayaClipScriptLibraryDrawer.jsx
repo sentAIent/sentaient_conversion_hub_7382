@@ -27,6 +27,7 @@ import {
   saveLibraryTonePreferences,
   searchScriptLibrary,
 } from '../../services/clipStudioLibrary';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 export default function MayaClipScriptLibraryDrawer({
   isOpen,
@@ -42,6 +43,8 @@ export default function MayaClipScriptLibraryDrawer({
   const [categoryId, setCategoryId] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [channelFilter, setChannelFilter] = useState('all');
+
+  useModalOverlaySync(!embedded && isOpen);
   const [mergeVars, setMergeVars] = useState({
     ...DEFAULT_MERGE_VARS,
     ...initialMergeVars,
@@ -590,7 +593,7 @@ export default function MayaClipScriptLibraryDrawer({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[170] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-md"
+      className={`fixed inset-0 z-[170] flex items-center justify-center p-2 sm:p-4 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
     >
       <div className="w-full max-w-4xl">{innerContent}</div>
     </div>

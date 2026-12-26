@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { MessageSquarePlus, Star, X, Check, ThumbsUp, Sparkles, Gift, Copy } from 'lucide-react';
+import { MessageSquarePlus, Star, X, Check, ThumbsUp, Sparkles, Gift, Copy, Palette, Layers, LayoutGrid } from 'lucide-react';
 import analytics from '../../services/ComprehensiveAnalytics';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
+import { PAGE_TINT_SWATCHES, RAINBOW_SWATCH_BG } from '../../services/userPreferences';
+import { ECOSYSTEM_APPS } from '../../services/ecosystemBridge';
 
 const CONSUMER_REWARD_OPTIONS = [
   { id: 'interstellar', appName: 'Interstellar', offer: 'Free Credits' },
@@ -22,6 +25,42 @@ const RATING_LABELS = {
   5: 'Exceptional!',
 };
 
+const TINT_SWATCH_LABELS = {
+  '#60A9FF': 'sentAIent Blue',
+  '#A855F7': 'Electric Purple',
+  '#D8B4FE': 'Soft Lavender',
+  '#00E5FF': 'Cyber Cyan',
+  '#10B981': 'Emerald',
+  '#FF5E1A': 'Solar Orange',
+  '#FB7185': 'Coral Rose',
+  '#FFD700': 'Pure Gold',
+};
+
+const TINT_VOTE_OPTIONS = [
+  { id: 'rainbow', label: 'Rainbow', swatch: RAINBOW_SWATCH_BG, isRainbow: true },
+  ...PAGE_TINT_SWATCHES.map((hex) => ({
+    id: hex,
+    label: TINT_SWATCH_LABELS[hex] || hex,
+    swatch: hex,
+    isRainbow: false,
+  })),
+];
+
+const BACKGROUND_VOTE_OPTIONS = [
+  { id: 'warp', label: 'Warp', color: '#FBBF24' },
+  { id: 'vortex', label: 'Vortex', color: '#00E5FF' },
+  { id: 'nebula', label: 'Nebula', color: '#C084FC' },
+  { id: 'prism', label: 'Prism', color: '#34D399' },
+  { id: 'plasma', label: 'Plasma', color: '#FB7185' },
+  { id: 'void', label: 'Void', color: '#64748B' },
+];
+
+const APP_VOTE_OPTIONS = ECOSYSTEM_APPS.map((app) => ({
+  id: app.id,
+  label: app.name,
+  color: app.color || '#60A9FF',
+}));
+
 export default function FeedbackModal({ currentApp, currentWorld, triggerClassName, buttonClassName, compact = false, enableAutoPrompt = true, externalOpen = false, onExternalClose, hideTrigger = false }) {
   const [isOpen, setIsOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -36,6 +75,12 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
   const [copiedCode, setCopiedCode] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [hasAutoPrompted, setHasAutoPrompted] = useState(false);
+  const [favoriteVotes, setFavoriteVotes] = useState(() => analytics.getFavoriteVotes());
+  const [justVotedCategory, setJustVotedCategory] = useState(null);
+  const [customTintHex, setCustomTintHex] = useState('#60A9FF');
+  const voteToastTimerRef = useRef(null);
+
+  useModalOverlaySync(isOpen);
 
   const resetAndClose = () => {
     setIsOpen(false);
@@ -64,6 +109,38 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
       setIsOpen(true);
     }
   }, [externalOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const saved = analytics.getFavoriteVotes();
+    setFavoriteVotes(saved);
+    const savedTint = saved?.tintColor?.value;
+    if (typeof savedTint === 'string' && /^#[0-9a-fA-F]{6}$/.test(savedTint) && !PAGE_TINT_SWATCHES.includes(savedTint.toUpperCase())) {
+      setCustomTintHex(savedTint.toUpperCase());
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (voteToastTimerRef.current) clearTimeout(voteToastTimerRef.current);
+    };
+  }, []);
+
+  const handleCastVote = (category, value, label) => {
+    const res = analytics.submitFavoriteVote({
+      category,
+      value,
+      label,
+      appName: currentApp || (typeof window !== 'undefined' ? window.location.pathname : 'Global'),
+      worldName: currentWorld || analytics.currentWorld || 'General',
+    });
+    if (res?.success && res.votes) {
+      setFavoriteVotes(res.votes);
+      setJustVotedCategory(category);
+      if (voteToastTimerRef.current) clearTimeout(voteToastTimerRef.current);
+      voteToastTimerRef.current = setTimeout(() => setJustVotedCategory(null), 1600);
+    }
+  };
 
   const handleCopyCode = async (code) => {
     if (!code) return;
@@ -157,6 +234,7 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
       email: trimmedEmail,
       preferredReward: trimmedEmail ? selectedReward : null,
       rewardCode: issuedCode,
+      favoriteVotes,
     });
 
     setIsSubmitting(false);
@@ -235,7 +313,7 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
               else closeModal();
             }
           }}
-          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn"
+          className={`fixed inset-0 z-[130] flex items-center justify-center p-4 ${MODAL_BACKDROP_CLASS} animate-fadeIn transition-colors duration-200`}
         >
           <style>{`
             @keyframes feedbackGlowSpin {
@@ -268,7 +346,7 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
             }
           `}</style>
           <div 
-            className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl shadow-cyan-950/40 text-white"
+            className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl p-5 sm:p-6 shadow-2xl shadow-cyan-950/40 text-white"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
@@ -408,6 +486,166 @@ export default function FeedbackModal({ currentApp, currentWorld, triggerClassNa
                       ) : (
                         <span className="text-slate-400">Tap a star to rate your experience</span>
                       )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Votes: 1-Tap Individual Submission */}
+                <div className="rounded-xl bg-slate-950/75 border border-slate-800/90 p-3 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-cyan-300 uppercase tracking-wider">
+                      Quick Votes
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Tap any option to vote instantly
+                    </span>
+                  </div>
+
+                  {/* Favorite Tint Color */}
+                  <div className="rounded-lg bg-slate-900/70 border border-slate-800/80 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <Palette className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        <span>Favorite Tint Color</span>
+                      </span>
+                      {favoriteVotes.tintColor ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                          <Check className="w-3 h-3 shrink-0" />
+                          <span>{justVotedCategory === 'tintColor' ? 'Voted!' : favoriteVotes.tintColor.label}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500">Tap to vote</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {TINT_VOTE_OPTIONS.map((opt) => {
+                        const isSelected = favoriteVotes.tintColor?.value === opt.id;
+                        return (
+                          <button
+                            type="button"
+                            key={opt.id}
+                            onClick={() => handleCastVote('tintColor', opt.id, opt.label)}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] transition-all cursor-pointer active:scale-95 ${
+                              isSelected
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-sm shadow-emerald-500/20'
+                                : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-cyan-500/60 hover:text-white'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/25 shrink-0"
+                              style={opt.isRainbow ? { background: opt.swatch } : { backgroundColor: opt.swatch }}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                      <div
+                        className={`inline-flex items-center gap-1 pl-1 pr-1.5 py-0.5 rounded-full border transition-all ${
+                          favoriteVotes.tintColor?.value && !TINT_VOTE_OPTIONS.some((o) => o.id === favoriteVotes.tintColor.value)
+                            ? 'bg-emerald-500/20 border-emerald-400'
+                            : 'bg-slate-900/90 border-slate-700/80'
+                        }`}
+                      >
+                        <input
+                          type="color"
+                          value={customTintHex}
+                          onChange={(e) => setCustomTintHex(e.target.value.toUpperCase())}
+                          aria-label="Choose custom tint color to vote"
+                          className="w-5 h-5 rounded-full bg-transparent border-0 p-0 cursor-pointer"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleCastVote('tintColor', customTintHex, customTintHex)}
+                          className="text-[10px] font-semibold text-cyan-300 hover:text-cyan-200 px-1 py-0.5 cursor-pointer"
+                        >
+                          Vote
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Favorite Background */}
+                  <div className="rounded-lg bg-slate-900/70 border border-slate-800/80 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <Layers className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                        <span>Favorite Background</span>
+                      </span>
+                      {favoriteVotes.background ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                          <Check className="w-3 h-3 shrink-0" />
+                          <span>{justVotedCategory === 'background' ? 'Voted!' : favoriteVotes.background.label}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500">Tap to vote</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {BACKGROUND_VOTE_OPTIONS.map((opt) => {
+                        const isSelected = favoriteVotes.background?.value === opt.id;
+                        return (
+                          <button
+                            type="button"
+                            key={opt.id}
+                            onClick={() => handleCastVote('background', opt.id, opt.label)}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] transition-all cursor-pointer active:scale-95 ${
+                              isSelected
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-sm shadow-emerald-500/20'
+                                : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-violet-400/60 hover:text-white'
+                            }`}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: opt.color }}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Favorite sentAIent App */}
+                  <div className="rounded-lg bg-slate-900/70 border border-slate-800/80 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <LayoutGrid className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>Favorite sentAIent App</span>
+                      </span>
+                      {favoriteVotes.app ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300">
+                          <Check className="w-3 h-3 shrink-0" />
+                          <span>{justVotedCategory === 'app' ? 'Voted!' : favoriteVotes.app.label}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500">Tap to vote</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {APP_VOTE_OPTIONS.map((opt) => {
+                        const isSelected = favoriteVotes.app?.value === opt.id;
+                        return (
+                          <button
+                            type="button"
+                            key={opt.id}
+                            onClick={() => handleCastVote('app', opt.id, opt.label)}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] transition-all cursor-pointer active:scale-95 ${
+                              isSelected
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-sm shadow-emerald-500/20'
+                                : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:border-emerald-400/60 hover:text-white'
+                            }`}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: opt.color }}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

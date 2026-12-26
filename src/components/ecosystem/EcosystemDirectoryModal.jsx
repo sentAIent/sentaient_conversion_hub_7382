@@ -8,6 +8,7 @@ import {
 } from '../../services/ecosystemBridge';
 import { triggerMayaAppBriefing } from '../../services/mayaEngine';
 import { usePassport } from '../../context/PassportContext';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../../hooks/useModalOverlaySync';
 
 const AUDIENCE_STYLES = {
   hub: {
@@ -42,6 +43,8 @@ export default function EcosystemDirectoryModal({ isOpen, onClose, onOpenSandbox
   const [audienceFilter, setAudienceFilter] = useState('all');
   const [telemetry, setTelemetry] = useState(null);
   const { getAppLaunchUrl } = usePassport();
+
+  useModalOverlaySync(isOpen);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -202,7 +205,7 @@ export default function EcosystemDirectoryModal({ isOpen, onClose, onOpenSandbox
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[115] flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6"
+      className={`fixed inset-0 z-[115] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-3 sm:p-6 transition-colors duration-200`}
     >
       <div
         onClick={(e) => e.stopPropagation()}

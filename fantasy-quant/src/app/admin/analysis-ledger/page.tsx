@@ -9,6 +9,8 @@ import {
   getAdminAnalysisLedgerState,
   getDiscrepancyReports,
   getWeek15MultiModelState,
+  getWeeklyAutopilotStatus,
+  getWeeklyDiagnosticReports,
 } from '@/lib/quant/quantLedgerStore';
 import { AdminAnalysisLedgerConsole } from '@/components/admin/AdminAnalysisLedgerConsole';
 
@@ -83,6 +85,8 @@ export default async function AdminAnalysisLedgerPage() {
   );
   const discrepancyReports = getDiscrepancyReports({ isAdmin: true });
   const week15State = getWeek15MultiModelState();
+  const autopilotStatus = getWeeklyAutopilotStatus();
+  const weeklyDiagnostics = getWeeklyDiagnosticReports();
 
   return (
     <AdminAnalysisLedgerConsole
@@ -90,6 +94,8 @@ export default async function AdminAnalysisLedgerPage() {
       defensiveSystems={defensiveSystems}
       initialDiscrepancyReports={discrepancyReports}
       initialWeek15State={week15State}
+      initialAutopilotStatus={autopilotStatus}
+      initialWeeklyDiagnostics={weeklyDiagnostics}
     />
   );
 }

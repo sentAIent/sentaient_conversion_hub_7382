@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { notify } from '../utils/notify';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 const NukeDataButton = () => {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [isNuking, setIsNuking] = useState(false);
+
+    useModalOverlaySync(confirmOpen);
 
     useEffect(() => {
         if (!confirmOpen) return undefined;
@@ -74,7 +77,7 @@ const NukeDataButton = () => {
                     onClick={(e) => {
                         if (e.target === e.currentTarget && !isNuking) setConfirmOpen(false);
                     }}
-                    className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+                    className={`fixed inset-0 z-[999999] flex items-center justify-center p-4 ${MODAL_BACKDROP_CLASS} transition-colors duration-200`}
                 >
                     <div
                         role="dialog"

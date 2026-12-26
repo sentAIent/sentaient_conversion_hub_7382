@@ -17,6 +17,7 @@ import {
 } from './clipStudioLibrary';
 import { enrichClipWithCatalogMeta, saveEnrichedClipToInbox } from './mayaClipCatalogDirector';
 import { remixVideoProject } from './mayaConvoVideoDirector';
+import { getAuthHeaders } from '../utils/authToken';
 
 export const AUTOPILOT_SYNC_CHANNEL = 'sentaient_autopilot_sync';
 
@@ -307,8 +308,9 @@ export async function dispatchToAutopilotEngine({
   let serverReceipt = null;
   if (typeof fetch === 'function') {
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      const headers = authToken
+        ? { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` }
+        : await getAuthHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/autopilot-dispatch', {
         method: 'POST',
         headers,

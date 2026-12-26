@@ -50,6 +50,9 @@ from .enterprise_suite import (
     MonteCarloPlanner,
     BoardBriefingGenerator,
 )
+from .external_integrations import ExternalIntegrationHub, ConnectorSpec
+from .business_reports import BusinessIntelligenceEngine
+from .maya_ops_brain import MayaOperationsBrain
 
 __all__ = [
     "VentureType",
@@ -107,4 +110,8 @@ __all__ = [
     "AcquisitionFlywheel",
     "ServiceBundle",
     "ReferralLink",
+    "ExternalIntegrationHub",
+    "ConnectorSpec",
+    "BusinessIntelligenceEngine",
+    "MayaOperationsBrain",
 ]

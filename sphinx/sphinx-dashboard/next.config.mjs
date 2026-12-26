@@ -9,6 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   outputFileTracingRoot: __dirname,
+  experimental: {
+    webpackMemoryOptimizations: true,
+  },
   transpilePackages: ['react-map-gl', 'maplibre-gl'],
   ...(isExport ? {
     output: 'export',

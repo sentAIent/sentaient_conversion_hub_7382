@@ -2,6 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { RankingsControlBar } from '@/components/common/RankingsControlBar';
+import { ColumnRankToggle, RankBadge } from '@/components/common/RankBadge';
+import { useDataPointRankings } from '@/hooks/useDataPointRankings';
+import {
+  computeDatasetRankingLookup,
+  type MetricRankResult,
+  type RankingCategoryId,
+} from '@/lib/quant/dataPointRankingEngine';
 import type {
   PublicWeek15PlayerRow,
   PublicWeek15Slate,
@@ -141,8 +149,117 @@ export function Week15MultiModelBoard({
   const [gameFilter, setGameFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [fantasyFormat, setFantasyFormat] = useState<FantasyFormatKey>('ppr');
+  const rankings = useDataPointRankings();
 
   const showAdminInternals = Boolean(isAdmin && state);
+
+  const activeFormatMetricId = useMemo(() => {
+    switch (fantasyFormat) {
+      case 'halfPpr':
+        return 'fant_halfPpr';
+      case 'std':
+        return 'fant_std';
+      case 'tep':
+        return 'fant_tep';
+      case 'sixPtPassTd':
+        return 'fant_pass6';
+      case 'ppr':
+      default:
+        return 'fant_ppr';
+    }
+  }, [fantasyFormat]);
+
+  const displayedMetricIds = useMemo(() => {
+    if (subTab === 'games') {
+      return ['bet_vegasSpread', 'bet_vegasTotal', 'bet_kellyUnits'];
+    }
+    return ['bet_bookLine', 'bet_modelProj', activeFormatMetricId, 'fant_dkSalary', 'fant_fdSalary'];
+  }, [subTab, activeFormatMetricId]);
+
+  const primaryCategories = useMemo<RankingCategoryId[]>(() => {
+    if (subTab === 'games') return ['betting_props'];
+    return ['fantasy_scoring', 'betting_props'];
+  }, [subTab]);
+
+  const w15RankLookup = useMemo(() => {
+    const gamesSource =
+      showAdminInternals && state
+        ? state.gameComparisons.map((g) => ({
+            gameId: g.gameId,
+            vegasSpread: Math.abs(g.vegasSpreadHome),
+            vegasTotal: g.vegasTotal,
+            kelly: g.v3TotalGameKelly,
+          }))
+        : (publicSlate?.games || []).map((g) => ({
+            gameId: g.gameId,
+            vegasSpread: Math.abs(g.vegasSpreadHome),
+            vegasTotal: g.vegasTotal,
+            kelly: g.spreadKelly + g.totalKelly + g.mlKelly,
+          }));
+
+    const rawG = computeDatasetRankingLookup(gamesSource, [
+      { metricId: 'bet_vegasSpread', accessor: (g) => g.vegasSpread },
+      { metricId: 'bet_vegasTotal', accessor: (g) => g.vegasTotal },
+      { metricId: 'bet_kellyUnits', accessor: (g) => g.kelly },
+    ]);
+    const gameMap: Record<string, Record<string, MetricRankResult | null>> = {};
+    gamesSource.forEach((g, idx) => {
+      gameMap[g.gameId] = {
+        bet_vegasSpread: rawG.bet_vegasSpread?.[idx] ?? null,
+        bet_vegasTotal: rawG.bet_vegasTotal?.[idx] ?? null,
+        bet_kellyUnits: rawG.bet_kellyUnits?.[idx] ?? null,
+      };
+    });
+
+    const playersSource =
+      showAdminInternals && state
+        ? state.playerComparisons.map((p) => ({
+            key: `${p.gameId}_${p.playerName}`,
+            bookLine: p.bookLine,
+            modelProj: p.v3PropMedian,
+            ppr: p.v3PprProj,
+            halfPpr: p.halfPprProj,
+            std: p.stdProj,
+            tep: p.tepProj,
+            pass6: p.sixPtPassTdProj,
+            dkSalary: p.dkSalary,
+            fdSalary: p.fdSalary,
+          }))
+        : (publicSlate?.players || []).map((p) => ({
+            key: `${p.gameId}_${p.playerName}`,
+            bookLine: p.bookLine,
+            modelProj: p.projectedProp,
+            ppr: p.pprProj,
+            halfPpr: p.halfPprProj,
+            std: p.stdProj,
+            tep: p.tepProj,
+            pass6: p.sixPtPassTdProj,
+            dkSalary: p.dkSalary,
+            fdSalary: p.fdSalary,
+          }));
+
+    const rawP = computeDatasetRankingLookup(playersSource, [
+      { metricId: 'bet_bookLine', accessor: (p) => p.bookLine },
+      { metricId: 'bet_modelProj', accessor: (p) => p.modelProj },
+      { metricId: 'fant_ppr', accessor: (p) => p.ppr },
+      { metricId: 'fant_halfPpr', accessor: (p) => p.halfPpr },
+      { metricId: 'fant_std', accessor: (p) => p.std },
+      { metricId: 'fant_tep', accessor: (p) => p.tep },
+      { metricId: 'fant_pass6', accessor: (p) => p.pass6 },
+      { metricId: 'fant_dkSalary', accessor: (p) => p.dkSalary },
+      { metricId: 'fant_fdSalary', accessor: (p) => p.fdSalary },
+    ]);
+    const playerMap: Record<string, Record<string, MetricRankResult | null>> = {};
+    playersSource.forEach((p, idx) => {
+      const entry: Record<string, MetricRankResult | null> = {};
+      for (const mId of Object.keys(rawP)) {
+        entry[mId] = rawP[mId]?.[idx] ?? null;
+      }
+      playerMap[p.key] = entry;
+    });
+
+    return { gameMap, playerMap };
+  }, [showAdminInternals, state, publicSlate]);
 
   const filteredAdminGames = useMemo(() => {
     if (!showAdminInternals || !state) return [];
@@ -312,6 +429,13 @@ export function Week15MultiModelBoard({
           </div>
         </section>
 
+        <RankingsControlBar
+          rankings={rankings}
+          displayedMetricIds={displayedMetricIds}
+          primaryCategories={primaryCategories}
+          contextLabel="Week 15 Slate"
+        />
+
         {subTab === 'games' && (
           <section className="space-y-3">
             {filteredPublicGames.map((g) => (
@@ -346,8 +470,11 @@ export function Week15MultiModelBoard({
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs font-mono bg-slate-950/60 border border-slate-800/80 rounded-xl p-3">
                   <div>
                     <div className="text-[10px] text-slate-400">Vegas Line / Total</div>
-                    <div className="text-white font-bold mt-0.5">
-                      {formatSpread(g.vegasSpreadHome)} · {g.vegasTotal.toFixed(1)}
+                    <div className="text-white font-bold mt-0.5 flex items-center gap-1 flex-wrap">
+                      <span>{formatSpread(g.vegasSpreadHome)}</span>
+                      <RankBadge info={w15RankLookup.gameMap[g.gameId]?.bet_vegasSpread} mode={rankings.getMetricMode('bet_vegasSpread')} compact />
+                      <span>· {g.vegasTotal.toFixed(1)}</span>
+                      <RankBadge info={w15RankLookup.gameMap[g.gameId]?.bet_vegasTotal} mode={rankings.getMetricMode('bet_vegasTotal')} compact />
                     </div>
                   </div>
                   <div>
@@ -446,10 +573,22 @@ export function Week15MultiModelBoard({
                   <thead>
                     <tr className="bg-slate-950/80 border-b border-slate-800 text-slate-400 text-[10px] uppercase">
                       <th className="py-2.5 px-3">Player</th>
-                      <th className="py-2.5 px-2">Market / Line</th>
-                      <th className="py-2.5 px-2">Projection &amp; Play</th>
-                      <th className="py-2.5 px-2">Fantasy ({activeFormatLabel})</th>
-                      <th className="py-2.5 px-2">DK / FD Salary</th>
+                      <th className="py-2.5 px-2">
+                        Market / Line
+                        <ColumnRankToggle metricId="bet_bookLine" mode={rankings.getMetricMode('bet_bookLine')} onCycle={rankings.cycleMetricMode} />
+                      </th>
+                      <th className="py-2.5 px-2">
+                        Projection &amp; Play
+                        <ColumnRankToggle metricId="bet_modelProj" mode={rankings.getMetricMode('bet_modelProj')} onCycle={rankings.cycleMetricMode} />
+                      </th>
+                      <th className="py-2.5 px-2">
+                        Fantasy ({activeFormatLabel})
+                        <ColumnRankToggle metricId={activeFormatMetricId} mode={rankings.getMetricMode(activeFormatMetricId)} onCycle={rankings.cycleMetricMode} />
+                      </th>
+                      <th className="py-2.5 px-2">
+                        DK / FD Salary
+                        <ColumnRankToggle metricId="fant_dkSalary" mode={rankings.getMetricMode('fant_dkSalary')} onCycle={rankings.cycleMetricMode} />
+                      </th>
                       <th className="py-2.5 px-3 text-right">Matchup Intel</th>
                     </tr>
                   </thead>
@@ -474,31 +613,40 @@ export function Week15MultiModelBoard({
                         </td>
                         <td className="py-2.5 px-2">
                           <div className="text-slate-300">{p.propMarket}</div>
-                          <div className="text-white font-bold">{p.bookLine.toFixed(1)}</div>
+                          <div className="text-white font-bold inline-flex items-center gap-1">
+                            <span>{p.bookLine.toFixed(1)}</span>
+                            <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.bet_bookLine} mode={rankings.getMetricMode('bet_bookLine')} compact />
+                          </div>
                         </td>
                         <td className="py-2.5 px-2">
-                          <div className="text-cyan-300 font-bold">
-                            {p.projectedProp.toFixed(1)}
+                          <div className="text-cyan-300 font-bold inline-flex items-center gap-1 flex-wrap">
+                            <span>{p.projectedProp.toFixed(1)}</span>
                             {p.propKelly > 0 && (
-                              <span className="ml-1 text-[10px] text-emerald-300">
+                              <span className="text-[10px] text-emerald-300">
                                 (+{p.propEdgePct.toFixed(1)}%)
                               </span>
                             )}
+                            <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.bet_modelProj} mode={rankings.getMetricMode('bet_modelProj')} compact />
                           </div>
                           <div className="mt-0.5">{formatPickPill(p.propPick, p.propKelly)}</div>
                         </td>
                         <td className="py-2.5 px-2">
-                          <div className="text-emerald-300 font-bold">
-                            {getPlayerFormatValue(p, fantasyFormat).toFixed(1)} pts
+                          <div className="text-emerald-300 font-bold inline-flex items-center gap-1">
+                            <span>{getPlayerFormatValue(p, fantasyFormat).toFixed(1)} pts</span>
+                            <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.[activeFormatMetricId]} mode={rankings.getMetricMode(activeFormatMetricId)} compact />
                           </div>
                           <div className="text-[10px] text-slate-400">
                             PPR {p.pprProj.toFixed(1)} · Half {p.halfPprProj.toFixed(1)} · Std {p.stdProj.toFixed(1)}
                           </div>
                         </td>
                         <td className="py-2.5 px-2 text-slate-300">
-                          <div>DK ${p.dkSalary.toLocaleString()}</div>
-                          <div className="text-[10px] text-slate-400">
-                            FD ${p.fdSalary.toLocaleString()}
+                          <div className="inline-flex items-center gap-1">
+                            <span>DK ${p.dkSalary.toLocaleString()}</span>
+                            <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.fant_dkSalary} mode={rankings.getMetricMode('fant_dkSalary')} compact />
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                            <span>FD ${p.fdSalary.toLocaleString()}</span>
+                            <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.fant_fdSalary} mode={rankings.getMetricMode('fant_fdSalary')} compact />
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -645,6 +793,13 @@ export function Week15MultiModelBoard({
           );
         })}
       </section>
+
+      <RankingsControlBar
+        rankings={rankings}
+        displayedMetricIds={displayedMetricIds}
+        primaryCategories={primaryCategories}
+        contextLabel="Week 15 Admin Matrix"
+      />
 
       {/* Sub-Tabs & Day-Slot Filters */}
       <section className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/75 border border-slate-800 rounded-2xl p-3">
@@ -880,12 +1035,24 @@ export function Week15MultiModelBoard({
                 <thead>
                   <tr className="bg-slate-950/80 border-b border-slate-800 text-slate-400 text-[10px] uppercase">
                     <th className="py-2.5 px-3">Player</th>
-                    <th className="py-2.5 px-2">Market / Line</th>
+                    <th className="py-2.5 px-2">
+                      Market / Line
+                      <ColumnRankToggle metricId="bet_bookLine" mode={rankings.getMetricMode('bet_bookLine')} onCycle={rankings.cycleMetricMode} />
+                    </th>
                     <th className="py-2.5 px-2">V1 Mean &amp; Pick</th>
                     <th className="py-2.5 px-2">V2 Mean &amp; Pick</th>
-                    <th className="py-2.5 px-2">V3 Median &amp; Pick</th>
-                    <th className="py-2.5 px-2">V3 {activeFormatLabel} &amp; V1/V2/V3 PPR</th>
-                    <th className="py-2.5 px-2">DK / FD</th>
+                    <th className="py-2.5 px-2">
+                      V3 Median &amp; Pick
+                      <ColumnRankToggle metricId="bet_modelProj" mode={rankings.getMetricMode('bet_modelProj')} onCycle={rankings.cycleMetricMode} />
+                    </th>
+                    <th className="py-2.5 px-2">
+                      V3 {activeFormatLabel} &amp; V1/V2/V3 PPR
+                      <ColumnRankToggle metricId={activeFormatMetricId} mode={rankings.getMetricMode(activeFormatMetricId)} onCycle={rankings.cycleMetricMode} />
+                    </th>
+                    <th className="py-2.5 px-2">
+                      DK / FD
+                      <ColumnRankToggle metricId="fant_dkSalary" mode={rankings.getMetricMode('fant_dkSalary')} onCycle={rankings.cycleMetricMode} />
+                    </th>
                     <th className="py-2.5 px-2">V3 Adjustments</th>
                     <th className="py-2.5 px-3 text-right">Matchup Intel</th>
                   </tr>
@@ -911,7 +1078,10 @@ export function Week15MultiModelBoard({
                       </td>
                       <td className="py-2.5 px-2">
                         <div className="text-slate-300">{p.propMarket}</div>
-                        <div className="text-white font-bold">{p.bookLine.toFixed(1)}</div>
+                        <div className="text-white font-bold inline-flex items-center gap-1">
+                          <span>{p.bookLine.toFixed(1)}</span>
+                          <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.bet_bookLine} mode={rankings.getMetricMode('bet_bookLine')} compact />
+                        </div>
                       </td>
                       <td className="py-2.5 px-2">
                         <div className="text-rose-200">{p.v1PropMean.toFixed(1)}</div>
@@ -922,18 +1092,20 @@ export function Week15MultiModelBoard({
                         <div className="mt-0.5">{formatPickPill(p.v2PropPick, p.v2PropKelly)}</div>
                       </td>
                       <td className="py-2.5 px-2 bg-emerald-950/15">
-                        <div className="text-emerald-300 font-bold">
-                          {p.v3PropMedian.toFixed(1)}{' '}
+                        <div className="text-emerald-300 font-bold inline-flex items-center gap-1 flex-wrap">
+                          <span>{p.v3PropMedian.toFixed(1)}</span>
                           <span className="text-[10px] text-slate-400">
                             ({p.v3PropEdgePct >= 0 ? '+' : ''}
                             {p.v3PropEdgePct.toFixed(1)}%)
                           </span>
+                          <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.bet_modelProj} mode={rankings.getMetricMode('bet_modelProj')} compact />
                         </div>
                         <div className="mt-0.5">{formatPickPill(p.v3PropPick, p.v3PropKelly)}</div>
                       </td>
                       <td className="py-2.5 px-2">
-                        <div className="text-emerald-300 font-bold">
-                          {getPlayerFormatValue(p, fantasyFormat).toFixed(1)} ({activeFormatLabel})
+                        <div className="text-emerald-300 font-bold inline-flex items-center gap-1">
+                          <span>{getPlayerFormatValue(p, fantasyFormat).toFixed(1)} ({activeFormatLabel})</span>
+                          <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.[activeFormatMetricId]} mode={rankings.getMetricMode(activeFormatMetricId)} compact />
                         </div>
                         <div className="flex items-center gap-1 text-[10px]">
                           <span className="text-rose-300">{p.v1PprProj.toFixed(1)}</span>
@@ -948,8 +1120,14 @@ export function Week15MultiModelBoard({
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-[10px] text-slate-300">
-                        <div>${(p.dkSalary / 1000).toFixed(1)}k</div>
-                        <div className="text-slate-400">${(p.fdSalary / 1000).toFixed(1)}k</div>
+                        <div className="inline-flex items-center gap-1">
+                          <span>${(p.dkSalary / 1000).toFixed(1)}k</span>
+                          <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.fant_dkSalary} mode={rankings.getMetricMode('fant_dkSalary')} compact />
+                        </div>
+                        <div className="text-slate-400 flex items-center gap-1">
+                          <span>${(p.fdSalary / 1000).toFixed(1)}k</span>
+                          <RankBadge info={w15RankLookup.playerMap[`${p.gameId}_${p.playerName}`]?.fant_fdSalary} mode={rankings.getMetricMode('fant_fdSalary')} compact />
+                        </div>
                       </td>
                       <td className="py-2.5 px-2">
                         <div className="flex flex-wrap gap-1 max-w-[230px]">

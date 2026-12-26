@@ -1,7 +1,5 @@
-// Real LLM parsing using Gemini (or rich fallback)
+// Real LLM parsing routed securely through server-side Gemini (/api/maya-agent)
 export async function parseScenePrompt(prompt) {
-  const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-  
   const fallbackLogic = (p) => {
     const lowerPrompt = p.toLowerCase();
     const result = {
@@ -25,20 +23,15 @@ export async function parseScenePrompt(prompt) {
     return result;
   };
 
-  if (!apiKey) {
-    return new Promise(resolve => setTimeout(() => resolve(fallbackLogic(prompt)), 1000));
-  }
-
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    const response = await fetch('/api/maya-agent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: `You are an absolute specialist in cultural synesthesia, emotional mapping, and audiovisual design. Your job is to translate ANY user input (a word, a sentence, a book title like "Dune", a film like "The Matrix", a myth like "Icarus", or an abstract emotion) into a perfect, immersive audio-visual simulation.
+        responseStyle: 'concise',
+        message: `You are an absolute specialist in cultural synesthesia, emotional mapping, and audiovisual design. Your job is to translate ANY user input (a word, a sentence, a book title like "Dune", a film like "The Matrix", a myth like "Icarus", or an abstract emotion) into a perfect, immersive audio-visual simulation.
 
-Analyze the cultural vibe, time period, and emotional weight of the prompt. Then output a JSON object matching this exact schema:
+Analyze the cultural vibe, time period, and emotional weight of the prompt. Then output ONLY a valid JSON object (no markdown fences) matching this exact schema:
 {
   "location": "string (the geographical or fictional setting)",
   "speed": "slow" | "fast",
@@ -47,16 +40,17 @@ Analyze the cultural vibe, time period, and emotional weight of the prompt. Then
   "audioParams": { "wind": float 0-1, "birds": float 0-1, "water": float 0-1, "traffic": float 0-1, "rain": float 0-1 },
   "musicGenerationPrompt": "string (A highly detailed, 1-2 sentence prompt to feed into an AI Music Generator to create the perfect background song for this input. Include instruments, tempo, genre, and emotional tone matching the user's exact input)"
 }
-Return ONLY valid JSON without markdown formatting.
 User Input: "${prompt}"`
-          }]
-        }]
       })
     });
 
-    const data = await response.json();
-    const jsonStr = data.candidates[0].content.parts[0].text.replace(/```json/g, '').replace(/```/g, '').trim();
-    return JSON.parse(jsonStr);
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.ok || typeof data?.reply !== 'string') {
+      return fallbackLogic(prompt);
+    }
+    const jsonStr = data.reply.replace(/```json/g, '').replace(/```/g, '').trim();
+    const match = jsonStr.match(/\{[\s\S]*\}/);
+    return JSON.parse(match ? match[0] : jsonStr);
   } catch (error) {
     console.error("LLM parsing failed, falling back to local heuristic", error);
     return fallbackLogic(prompt);

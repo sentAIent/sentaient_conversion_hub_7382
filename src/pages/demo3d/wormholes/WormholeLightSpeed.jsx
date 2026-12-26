@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -44,6 +44,10 @@ const WormholeLightSpeed = ({ position, rotation = [Math.PI / 2, 0, 0], length =
     tex.repeat.set(4, 20);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    fiberTexture?.dispose();
+  }, [fiberTexture]);
 
   useFrame((state) => {
     if (!visible) return;

@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireAdminSession } from '@/lib/security/adminAuth';
 import { getServiceSupabase } from '@/lib/supabase/serviceClient';
-import { getQuantLedgerStore, rerunPreGameVerification } from '@/lib/quant/quantLedgerStore';
+import {
+  getQuantLedgerStore,
+  rerunPreGameVerification,
+  runWeeklyAutopilotCycle,
+} from '@/lib/quant/quantLedgerStore';
+import { resolveCurrentNflWeek } from '@/lib/quant/autonomousWeeklyEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +14,7 @@ export async function GET(request: Request) {
   const auth = await requireAdminSession(request);
   if (!auth.ok) return auth.response;
 
+  const activeCalendar = resolveCurrentNflWeek();
   // Enforce 5-Pass Pre-Game Quintuple-Check Gate BEFORE formulating or persisting slate
   const verificationResult = await rerunPreGameVerification({
     liveSync: true,
@@ -20,8 +26,9 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         status: 'blocked_by_quintuple_check',
-        season: 2026,
-        week: 14,
+        season: activeCalendar.season,
+        week: activeCalendar.week,
+        activeCalendar,
         publishGate: verificationReport.publishGate,
         blockingReasons: verificationReport.blockingReasons,
         verificationReport,
@@ -29,6 +36,13 @@ export async function GET(request: Request) {
       { status: 409 }
     );
   }
+
+  // Run dynamic autonomous formulation for the active NFL week + upcoming rollover week
+  const autopilotResult = await runWeeklyAutopilotCycle({
+    mode: 'formulate',
+    liveSync: true,
+    dryRun: false,
+  });
 
   const store = getQuantLedgerStore();
   const espnEventsFound = verificationResult.liveFeedTelemetry.espnEventsFound;
@@ -126,8 +140,11 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     status: 'formulated',
-    season: 2026,
-    week: 14,
+    season: activeCalendar.season,
+    week: activeCalendar.week,
+    activeCalendar,
+    autopilotRun: autopilotResult.run,
+    autonomousSlates: autopilotResult.status.autonomousSlates,
     publishGate: verificationReport.publishGate,
     verifiedReadyCount: verificationReport.verifiedReadyCount,
     warningMonitorCount: verificationReport.warningMonitorCount,

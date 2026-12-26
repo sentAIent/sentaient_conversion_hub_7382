@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -48,6 +48,10 @@ const WormholeWaterslide = ({ position, rotation, length = 7800, visible = true 
     tex.repeat.set(4, 22);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    texture?.dispose();
+  }, [texture]);
 
   return (
     <group position={position} rotation={rotation} visible={visible}>

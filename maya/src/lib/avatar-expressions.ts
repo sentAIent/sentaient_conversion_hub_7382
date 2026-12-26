@@ -37,12 +37,78 @@ export const AVATAR_FACIAL_EXPRESSIONS: AvatarExpressionOption[] = [
   { id: 'playful', emoji: '😜', label: 'Playful', badgeColor: 'text-orange-400 border-orange-400/30 bg-orange-400/5' },
 ];
 
-const VALID_EXPRESSION_IDS = new Set<string>(AVATAR_FACIAL_EXPRESSIONS.map((e) => e.id));
+export type MiAmorExtraExpressionId =
+  | 'flirty'
+  | 'blushing'
+  | 'dreamy'
+  | 'smirk'
+  | 'curious'
+  | 'relieved'
+  | 'proud'
+  | 'shy'
+  | 'starstruck'
+  | 'adore'
+  | 'smitten'
+  | 'cheeks_puffed'
+  | 'giggle'
+  | 'serene'
+  | 'mischievous'
+  | 'butterflies'
+  | 'melt'
+  | 'soulful_gaze';
 
-export function normalizeExpressionId(emotion?: string | null): AvatarExpressionId {
+export type MiAmorExpressionId = AvatarExpressionId | MiAmorExtraExpressionId;
+
+export interface MiAmorExpressionOption {
+  id: MiAmorExpressionId;
+  emoji: string;
+  label: string;
+  badgeColor: string;
+  tier: 'standard' | 'premium';
+  goldPrice: number;
+  cashPrice: number;
+}
+
+export const MI_AMOR_EXTRA_EXPRESSIONS: MiAmorExpressionOption[] = [
+  { id: 'flirty', emoji: '😏', label: 'Flirty', badgeColor: 'text-rose-300 border-rose-400/30 bg-rose-500/10', tier: 'standard', goldPrice: 0, cashPrice: 0 },
+  { id: 'blushing', emoji: '🥰', label: 'Blushing', badgeColor: 'text-pink-300 border-pink-400/30 bg-pink-500/10', tier: 'standard', goldPrice: 0, cashPrice: 0 },
+  { id: 'dreamy', emoji: '😌', label: 'Dreamy', badgeColor: 'text-fuchsia-300 border-fuchsia-400/30 bg-fuchsia-500/10', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'smirk', emoji: '😎', label: 'Smirk', badgeColor: 'text-amber-300 border-amber-400/30 bg-amber-500/10', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'curious', emoji: '🧐', label: 'Curious', badgeColor: 'text-sky-300 border-sky-400/30 bg-sky-500/10', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'relieved', emoji: '😮‍💨', label: 'Relieved', badgeColor: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'proud', emoji: '🥹', label: 'Proud', badgeColor: 'text-yellow-300 border-yellow-400/30 bg-yellow-500/10', tier: 'standard', goldPrice: 100, cashPrice: 0 },
+  { id: 'shy', emoji: '🙈', label: 'Shy', badgeColor: 'text-rose-200 border-rose-300/30 bg-rose-400/10', tier: 'standard', goldPrice: 100, cashPrice: 0 },
+  { id: 'starstruck', emoji: '🤩', label: 'Starstruck', badgeColor: 'text-amber-200 border-amber-300/40 bg-amber-500/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'adore', emoji: '😍', label: 'Adore', badgeColor: 'text-rose-200 border-rose-400/40 bg-rose-500/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'smitten', emoji: '💘', label: 'Smitten', badgeColor: 'text-pink-200 border-pink-400/40 bg-pink-500/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'cheeks_puffed', emoji: '😚', label: 'Pouty Cute', badgeColor: 'text-fuchsia-200 border-fuchsia-400/40 bg-fuchsia-500/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'giggle', emoji: '🤭', label: 'Giggle', badgeColor: 'text-rose-200 border-rose-300/40 bg-rose-400/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'serene', emoji: '🕊️', label: 'Serene', badgeColor: 'text-amber-100 border-amber-200/40 bg-amber-300/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'mischievous', emoji: '😈', label: 'Mischievous', badgeColor: 'text-purple-200 border-purple-400/40 bg-purple-500/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'butterflies', emoji: '🦋', label: 'Butterflies', badgeColor: 'text-pink-200 border-pink-300/40 bg-pink-400/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'melt', emoji: '🫠', label: 'Melt', badgeColor: 'text-orange-200 border-orange-300/40 bg-orange-400/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'soulful_gaze', emoji: '✨', label: 'Soulful Gaze', badgeColor: 'text-yellow-100 border-yellow-300/40 bg-yellow-400/15', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+];
+
+export const MI_AMOR_EXPRESSIONS: MiAmorExpressionOption[] = [
+  ...AVATAR_FACIAL_EXPRESSIONS.map((e) => ({
+    ...e,
+    tier: 'standard' as const,
+    goldPrice: 0,
+    cashPrice: 0,
+  })),
+  ...MI_AMOR_EXTRA_EXPRESSIONS,
+];
+
+const VALID_EXPRESSION_IDS = new Set<string>([
+  ...AVATAR_FACIAL_EXPRESSIONS.map((e) => e.id),
+  ...MI_AMOR_EXTRA_EXPRESSIONS.map((e) => e.id),
+]);
+
+export function normalizeExpressionId(emotion?: string | null): MiAmorExpressionId {
   const key = String(emotion || '').trim().toLowerCase();
   if (key === 'talking' || !key) return 'neutral';
-  if (VALID_EXPRESSION_IDS.has(key)) return key as AvatarExpressionId;
+  if (VALID_EXPRESSION_IDS.has(key)) return key as MiAmorExpressionId;
   return 'neutral';
 }
 
@@ -70,6 +136,9 @@ export interface GlbExpressionFrameOptions {
   smileStrength?: number;
   time?: number;
   lerpAlpha?: number;
+  dt?: number;
+  immediateBoost?: boolean;
+  expressionIntensity?: number;
   lipSync?: VisemeWeights | null;
   lipSyncIntensity?: LipSyncIntensity;
   lipSyncScale?: number;
@@ -231,7 +300,7 @@ const ARKIT_CAMEL_MANAGED_KEYS = [
 ] as const;
 
 function buildRocketboxTargets(
-  expr: AvatarExpressionId,
+  expr: MiAmorExpressionId,
   { isSpeaking, talkValue, smileStrength }: { isSpeaking: boolean; talkValue: number; smileStrength: number }
 ): Record<string, number> {
   const t: Record<string, number> = {};
@@ -326,6 +395,156 @@ function buildRocketboxTargets(
       t.AK_25_JawOpen = 0.32;
       t.AK_04_BrowOuterUpLeft = 0.34;
       break;
+    case 'flirty':
+      t.AK_44_MouthSmileLeft = 0.54;
+      t.AK_45_MouthSmileRight = 0.24;
+      t.AK_04_BrowOuterUpLeft = 0.36;
+      t.AK_01_BrowDownRight = 0.18;
+      t.AK_19_EyeSquintLeft = 0.22;
+      t.AK_20_EyeSquintRight = 0.28;
+      break;
+    case 'blushing':
+      t.AK_44_MouthSmileLeft = 0.62;
+      t.AK_45_MouthSmileRight = 0.62;
+      t.AK_07_CheekSquintLeft = 0.42;
+      t.AK_08_CheekSquintRight = 0.42;
+      t.AK_03_BrowInnerUp = 0.28;
+      t.AK_19_EyeSquintLeft = 0.18;
+      t.AK_20_EyeSquintRight = 0.18;
+      break;
+    case 'dreamy':
+      t.AK_44_MouthSmileLeft = 0.38;
+      t.AK_45_MouthSmileRight = 0.38;
+      t.AK_03_BrowInnerUp = 0.22;
+      t.AK_19_EyeSquintLeft = 0.3;
+      t.AK_20_EyeSquintRight = 0.3;
+      break;
+    case 'smirk':
+      t.AK_44_MouthSmileLeft = 0.68;
+      t.AK_45_MouthSmileRight = 0.12;
+      t.AK_04_BrowOuterUpLeft = 0.24;
+      t.AK_02_BrowDownRight = 0.2;
+      t.AK_07_CheekSquintLeft = 0.24;
+      break;
+    case 'curious':
+      t.AK_04_BrowOuterUpLeft = 0.58;
+      t.AK_02_BrowDownRight = 0.3;
+      t.AK_03_BrowInnerUp = 0.24;
+      t.AK_32_MouthFunnel = 0.18;
+      t.AK_44_MouthSmileLeft = 0.18;
+      t.AK_45_MouthSmileRight = 0.18;
+      break;
+    case 'relieved':
+      t.AK_44_MouthSmileLeft = 0.4;
+      t.AK_45_MouthSmileRight = 0.4;
+      t.AK_03_BrowInnerUp = 0.16;
+      t.AK_19_EyeSquintLeft = 0.24;
+      t.AK_20_EyeSquintRight = 0.24;
+      t.AK_32_MouthFunnel = 0.2;
+      break;
+    case 'proud':
+      t.AK_44_MouthSmileLeft = 0.58;
+      t.AK_45_MouthSmileRight = 0.58;
+      t.AK_07_CheekSquintLeft = 0.28;
+      t.AK_08_CheekSquintRight = 0.28;
+      t.AK_04_BrowOuterUpLeft = 0.18;
+      t.AK_05_BrowOuterUpRight = 0.18;
+      break;
+    case 'shy':
+      t.AK_44_MouthSmileLeft = 0.32;
+      t.AK_45_MouthSmileRight = 0.32;
+      t.AK_03_BrowInnerUp = 0.38;
+      t.AK_36_MouthPressLeft = 0.24;
+      t.AK_37_MouthPressRight = 0.24;
+      t.AK_07_CheekSquintLeft = 0.2;
+      t.AK_08_CheekSquintRight = 0.2;
+      break;
+    case 'starstruck':
+      t.AK_44_MouthSmileLeft = 0.82;
+      t.AK_45_MouthSmileRight = 0.82;
+      t.AK_21_EyeWideLeft = 0.62;
+      t.AK_22_EyeWideRight = 0.62;
+      t.AK_03_BrowInnerUp = 0.54;
+      t.AK_04_BrowOuterUpLeft = 0.48;
+      t.AK_05_BrowOuterUpRight = 0.48;
+      t.AK_25_JawOpen = 0.26;
+      break;
+    case 'adore':
+      t.AK_44_MouthSmileLeft = 0.68;
+      t.AK_45_MouthSmileRight = 0.68;
+      t.AK_07_CheekSquintLeft = 0.48;
+      t.AK_08_CheekSquintRight = 0.48;
+      t.AK_03_BrowInnerUp = 0.42;
+      t.AK_19_EyeSquintLeft = 0.22;
+      t.AK_20_EyeSquintRight = 0.22;
+      break;
+    case 'smitten':
+      t.AK_44_MouthSmileLeft = 0.72;
+      t.AK_45_MouthSmileRight = 0.72;
+      t.AK_07_CheekSquintLeft = 0.5;
+      t.AK_08_CheekSquintRight = 0.5;
+      t.AK_38_MouthPucker = 0.22;
+      t.AK_03_BrowInnerUp = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t.AK_06_CheekPuff = 0.85;
+      t.AK_38_MouthPucker = 0.52;
+      t.AK_01_BrowDownLeft = 0.16;
+      t.AK_02_BrowDownRight = 0.16;
+      break;
+    case 'giggle':
+      t.AK_44_MouthSmileLeft = 0.74;
+      t.AK_45_MouthSmileRight = 0.74;
+      t.AK_07_CheekSquintLeft = 0.52;
+      t.AK_08_CheekSquintRight = 0.52;
+      t.AK_19_EyeSquintLeft = 0.42;
+      t.AK_20_EyeSquintRight = 0.42;
+      t.AK_36_MouthPressLeft = 0.18;
+      t.AK_37_MouthPressRight = 0.18;
+      break;
+    case 'serene':
+      t.AK_44_MouthSmileLeft = 0.34;
+      t.AK_45_MouthSmileRight = 0.34;
+      t.AK_19_EyeSquintLeft = 0.28;
+      t.AK_20_EyeSquintRight = 0.28;
+      t.AK_07_CheekSquintLeft = 0.18;
+      t.AK_08_CheekSquintRight = 0.18;
+      break;
+    case 'mischievous':
+      t.AK_44_MouthSmileLeft = 0.72;
+      t.AK_45_MouthSmileRight = 0.42;
+      t.AK_01_BrowDownLeft = 0.44;
+      t.AK_02_BrowDownRight = 0.34;
+      t.AK_19_EyeSquintLeft = 0.3;
+      t.AK_20_EyeSquintRight = 0.3;
+      break;
+    case 'butterflies':
+      t.AK_44_MouthSmileLeft = 0.56;
+      t.AK_45_MouthSmileRight = 0.56;
+      t.AK_03_BrowInnerUp = 0.46;
+      t.AK_21_EyeWideLeft = 0.24;
+      t.AK_22_EyeWideRight = 0.24;
+      t.AK_07_CheekSquintLeft = 0.34;
+      t.AK_08_CheekSquintRight = 0.34;
+      break;
+    case 'melt':
+      t.AK_44_MouthSmileLeft = 0.64;
+      t.AK_45_MouthSmileRight = 0.64;
+      t.AK_03_BrowInnerUp = 0.34;
+      t.AK_19_EyeSquintLeft = 0.36;
+      t.AK_20_EyeSquintRight = 0.36;
+      t.AK_07_CheekSquintLeft = 0.4;
+      t.AK_08_CheekSquintRight = 0.4;
+      break;
+    case 'soulful_gaze':
+      t.AK_44_MouthSmileLeft = 0.3;
+      t.AK_45_MouthSmileRight = 0.3;
+      t.AK_03_BrowInnerUp = 0.36;
+      t.AK_07_CheekSquintLeft = 0.18;
+      t.AK_08_CheekSquintRight = 0.18;
+      t.AK_21_EyeWideLeft = 0.22;
+      t.AK_22_EyeWideRight = 0.22;
+      break;
     case 'neutral':
     default:
       t.AK_44_MouthSmileLeft = baseSmile;
@@ -341,7 +560,7 @@ function buildRocketboxTargets(
 }
 
 function buildValidTargets(
-  expr: AvatarExpressionId,
+  expr: MiAmorExpressionId,
   { isSpeaking, talkValue, smileStrength }: { isSpeaking: boolean; talkValue: number; smileStrength: number }
 ): Record<string, number> {
   const t: Record<string, number> = {};
@@ -428,6 +647,137 @@ function buildValidTargets(
       t['OutMiddle_tg_h'] = 0.85;
       t['h_expressions.LbrowUp_h'] = 0.34;
       break;
+    case 'flirty':
+      t['h_expressions.LsmileClose_h'] = 0.52;
+      t['h_expressions.RsmileClose_h'] = 0.24;
+      t['h_expressions.LbrowUp_h'] = 0.36;
+      t['h_expressions.RbrowDown_h'] = 0.16;
+      t['h_expressions.Lsquint_h'] = 0.22;
+      t['h_expressions.Rsquint_h'] = 0.28;
+      break;
+    case 'blushing':
+      t['h_expressions.LsmileClose_h'] = 0.58;
+      t['h_expressions.RsmileClose_h'] = 0.58;
+      t['h_expressions.Lsquint_h'] = 0.36;
+      t['h_expressions.Rsquint_h'] = 0.36;
+      t['h_expressions.LbrowUp_h'] = 0.24;
+      t['h_expressions.RbrowUp_h'] = 0.24;
+      break;
+    case 'dreamy':
+      t['h_expressions.LsmileClose_h'] = 0.38;
+      t['h_expressions.RsmileClose_h'] = 0.38;
+      t['h_expressions.Lsquint_h'] = 0.32;
+      t['h_expressions.Rsquint_h'] = 0.32;
+      t['h_expressions.LbrowUp_h'] = 0.18;
+      t['h_expressions.RbrowUp_h'] = 0.18;
+      break;
+    case 'smirk':
+      t['h_expressions.LsmileClose_h'] = 0.66;
+      t['h_expressions.RsmileClose_h'] = 0.12;
+      t['h_expressions.LbrowUp_h'] = 0.26;
+      t['h_expressions.RbrowDown_h'] = 0.18;
+      break;
+    case 'curious':
+      t['h_expressions.LbrowUp_h'] = 0.56;
+      t['h_expressions.RbrowDown_h'] = 0.28;
+      t['h_expressions.LeyeOpen_h'] = 0.28;
+      t['h_expressions.LsmileClose_h'] = 0.18;
+      t['h_expressions.RsmileClose_h'] = 0.18;
+      break;
+    case 'relieved':
+      t['h_expressions.LsmileClose_h'] = 0.4;
+      t['h_expressions.RsmileClose_h'] = 0.4;
+      t['h_expressions.Lsquint_h'] = 0.22;
+      t['h_expressions.Rsquint_h'] = 0.22;
+      break;
+    case 'proud':
+      t['h_expressions.LsmileClose_h'] = 0.56;
+      t['h_expressions.RsmileClose_h'] = 0.56;
+      t['h_expressions.Lsquint_h'] = 0.26;
+      t['h_expressions.Rsquint_h'] = 0.26;
+      t['h_expressions.LLbrowUp_h'] = 0.18;
+      t['h_expressions.RRbrowUp_h'] = 0.18;
+      break;
+    case 'shy':
+      t['h_expressions.LsmileClose_h'] = 0.3;
+      t['h_expressions.RsmileClose_h'] = 0.3;
+      t['h_expressions.Lpityful_h'] = 0.26;
+      t['h_expressions.Rpityful_h'] = 0.26;
+      t['h_expressions.Lsquint_h'] = 0.18;
+      t['h_expressions.Rsquint_h'] = 0.18;
+      break;
+    case 'starstruck':
+      t['h_expressions.LsmileOpen_h'] = 0.72;
+      t['h_expressions.RsmileOpen_h'] = 0.72;
+      t['h_expressions.LeyeOpen_h'] = 0.58;
+      t['h_expressions.ReyeOpen_h'] = 0.58;
+      t['h_expressions.LbrowUp_h'] = 0.54;
+      t['h_expressions.RbrowUp_h'] = 0.54;
+      break;
+    case 'adore':
+      t['h_expressions.LsmileClose_h'] = 0.64;
+      t['h_expressions.RsmileClose_h'] = 0.64;
+      t['h_expressions.Lsquint_h'] = 0.42;
+      t['h_expressions.Rsquint_h'] = 0.42;
+      t['h_expressions.LbrowUp_h'] = 0.36;
+      t['h_expressions.RbrowUp_h'] = 0.36;
+      break;
+    case 'smitten':
+      t['h_expressions.LsmileClose_h'] = 0.68;
+      t['h_expressions.RsmileClose_h'] = 0.68;
+      t['h_expressions.Kiss_h'] = 0.22;
+      t['h_expressions.Lsquint_h'] = 0.36;
+      t['h_expressions.Rsquint_h'] = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t['h_expressions.Kiss_h'] = 0.62;
+      t['h_expressions.LbrowDown_h'] = 0.18;
+      t['h_expressions.RbrowDown_h'] = 0.18;
+      break;
+    case 'giggle':
+      t['h_expressions.LsmileClose_h'] = 0.7;
+      t['h_expressions.RsmileClose_h'] = 0.7;
+      t['h_expressions.Lsquint_h'] = 0.48;
+      t['h_expressions.Rsquint_h'] = 0.48;
+      break;
+    case 'serene':
+      t['h_expressions.LsmileClose_h'] = 0.32;
+      t['h_expressions.RsmileClose_h'] = 0.32;
+      t['h_expressions.Lsquint_h'] = 0.26;
+      t['h_expressions.Rsquint_h'] = 0.26;
+      break;
+    case 'mischievous':
+      t['h_expressions.LsmileClose_h'] = 0.68;
+      t['h_expressions.RsmileClose_h'] = 0.4;
+      t['h_expressions.LbrowDown_h'] = 0.42;
+      t['h_expressions.RbrowDown_h'] = 0.34;
+      t['h_expressions.Lsquint_h'] = 0.28;
+      t['h_expressions.Rsquint_h'] = 0.28;
+      break;
+    case 'butterflies':
+      t['h_expressions.LsmileClose_h'] = 0.54;
+      t['h_expressions.RsmileClose_h'] = 0.54;
+      t['h_expressions.LbrowUp_h'] = 0.42;
+      t['h_expressions.RbrowUp_h'] = 0.42;
+      t['h_expressions.LeyeOpen_h'] = 0.22;
+      t['h_expressions.ReyeOpen_h'] = 0.22;
+      break;
+    case 'melt':
+      t['h_expressions.LsmileClose_h'] = 0.6;
+      t['h_expressions.RsmileClose_h'] = 0.6;
+      t['h_expressions.Lsquint_h'] = 0.38;
+      t['h_expressions.Rsquint_h'] = 0.38;
+      t['h_expressions.Lpityful_h'] = 0.22;
+      t['h_expressions.Rpityful_h'] = 0.22;
+      break;
+    case 'soulful_gaze':
+      t['h_expressions.LsmileClose_h'] = 0.28;
+      t['h_expressions.RsmileClose_h'] = 0.28;
+      t['h_expressions.LbrowUp_h'] = 0.32;
+      t['h_expressions.RbrowUp_h'] = 0.32;
+      t['h_expressions.LeyeOpen_h'] = 0.24;
+      t['h_expressions.ReyeOpen_h'] = 0.24;
+      break;
     case 'neutral':
     default:
       t['h_expressions.RsmileClose_h'] = baseSmile;
@@ -440,7 +790,7 @@ function buildValidTargets(
 }
 
 function buildArkitCamelTargets(
-  expr: AvatarExpressionId,
+  expr: MiAmorExpressionId,
   { isSpeaking, talkValue, smileStrength }: { isSpeaking: boolean; talkValue: number; smileStrength: number }
 ): Record<string, number> {
   const t: Record<string, number> = {};
@@ -529,6 +879,137 @@ function buildArkitCamelTargets(
       t.jawOpen = 0.34;
       t.browOuterUpLeft = 0.35;
       break;
+    case 'flirty':
+      t.mouthSmile = 0.44;
+      t.mouthSmileLeft = 0.6;
+      t.mouthSmileRight = 0.24;
+      t.browOuterUpLeft = 0.36;
+      t.browDownRight = 0.18;
+      t.eyeSquintLeft = 0.2;
+      t.eyeSquintRight = 0.28;
+      break;
+    case 'blushing':
+      t.mouthSmile = 0.66;
+      t.mouthSmileLeft = 0.62;
+      t.mouthSmileRight = 0.62;
+      t.cheekSquintLeft = 0.42;
+      t.cheekSquintRight = 0.42;
+      t.browInnerUp = 0.26;
+      break;
+    case 'dreamy':
+      t.mouthSmile = 0.42;
+      t.mouthSmileLeft = 0.38;
+      t.mouthSmileRight = 0.38;
+      t.eyeSquintLeft = 0.3;
+      t.eyeSquintRight = 0.3;
+      t.browInnerUp = 0.2;
+      break;
+    case 'smirk':
+      t.mouthSmile = 0.42;
+      t.mouthSmileLeft = 0.72;
+      t.mouthSmileRight = 0.12;
+      t.browOuterUpLeft = 0.24;
+      t.browDownRight = 0.2;
+      break;
+    case 'curious':
+      t.browOuterUpLeft = 0.58;
+      t.browDownRight = 0.3;
+      t.mouthFunnel = 0.2;
+      t.mouthSmile = 0.2;
+      break;
+    case 'relieved':
+      t.mouthSmile = 0.44;
+      t.eyeSquintLeft = 0.24;
+      t.eyeSquintRight = 0.24;
+      t.mouthFunnel = 0.18;
+      break;
+    case 'proud':
+      t.mouthSmile = 0.64;
+      t.mouthSmileLeft = 0.6;
+      t.mouthSmileRight = 0.6;
+      t.cheekSquintLeft = 0.28;
+      t.cheekSquintRight = 0.28;
+      t.browOuterUpLeft = 0.18;
+      t.browOuterUpRight = 0.18;
+      break;
+    case 'shy':
+      t.mouthSmile = 0.34;
+      t.browInnerUp = 0.38;
+      t.cheekSquintLeft = 0.22;
+      t.cheekSquintRight = 0.22;
+      break;
+    case 'starstruck':
+      t.mouthSmile = 0.88;
+      t.mouthSmileLeft = 0.84;
+      t.mouthSmileRight = 0.84;
+      t.eyeWideLeft = 0.62;
+      t.eyeWideRight = 0.62;
+      t.browInnerUp = 0.54;
+      t.jawOpen = 0.28;
+      break;
+    case 'adore':
+      t.mouthSmile = 0.74;
+      t.mouthSmileLeft = 0.7;
+      t.mouthSmileRight = 0.7;
+      t.cheekSquintLeft = 0.48;
+      t.cheekSquintRight = 0.48;
+      t.browInnerUp = 0.4;
+      break;
+    case 'smitten':
+      t.mouthSmile = 0.78;
+      t.cheekSquintLeft = 0.5;
+      t.cheekSquintRight = 0.5;
+      t.mouthPucker = 0.22;
+      t.browInnerUp = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t.cheekPuff = 0.88;
+      t.mouthPucker = 0.54;
+      t.browDownLeft = 0.16;
+      t.browDownRight = 0.16;
+      break;
+    case 'giggle':
+      t.mouthSmile = 0.78;
+      t.cheekSquintLeft = 0.52;
+      t.cheekSquintRight = 0.52;
+      t.eyeSquintLeft = 0.42;
+      t.eyeSquintRight = 0.42;
+      break;
+    case 'serene':
+      t.mouthSmile = 0.36;
+      t.eyeSquintLeft = 0.28;
+      t.eyeSquintRight = 0.28;
+      break;
+    case 'mischievous':
+      t.mouthSmileLeft = 0.74;
+      t.mouthSmileRight = 0.42;
+      t.browDownLeft = 0.44;
+      t.browDownRight = 0.34;
+      t.eyeSquintLeft = 0.3;
+      t.eyeSquintRight = 0.3;
+      break;
+    case 'butterflies':
+      t.mouthSmile = 0.6;
+      t.browInnerUp = 0.46;
+      t.eyeWideLeft = 0.24;
+      t.eyeWideRight = 0.24;
+      t.cheekSquintLeft = 0.34;
+      t.cheekSquintRight = 0.34;
+      break;
+    case 'melt':
+      t.mouthSmile = 0.68;
+      t.browInnerUp = 0.34;
+      t.eyeSquintLeft = 0.36;
+      t.eyeSquintRight = 0.36;
+      t.cheekSquintLeft = 0.4;
+      t.cheekSquintRight = 0.4;
+      break;
+    case 'soulful_gaze':
+      t.mouthSmile = 0.32;
+      t.browInnerUp = 0.36;
+      t.eyeWideLeft = 0.22;
+      t.eyeWideRight = 0.22;
+      break;
     case 'neutral':
     default:
       t.mouthSmile = baseSmile;
@@ -561,9 +1042,11 @@ export function applyFacialExpressionToGlbMesh(
   const blinkVal = options.blinkVal || 0;
   const smileStrength = options.smileStrength ?? 0.3;
   const t = options.time ?? 0;
-  const alpha = options.lerpAlpha ?? 0.22;
-  const visemeAlpha = alpha >= 1 ? 1 : lip ? Math.max(alpha, 0.46) : 0.35;
-  const visemeCloseAlpha = alpha >= 1 ? 1 : 0.72;
+  const dt = Number.isFinite(options.dt) && (options.dt as number) > 0 ? Math.min(options.dt as number, 0.05) : 0;
+  const rawAlpha = options.lerpAlpha ?? (dt > 0 ? 1 - Math.exp(-22 * dt) : 0.42);
+  const alpha = options.immediateBoost ? Math.max(rawAlpha, 0.62) : rawAlpha;
+  const visemeAlpha = alpha >= 1 ? 1 : lip ? Math.max(alpha, 0.5) : 0.4;
+  const visemeCloseAlpha = alpha >= 1 ? 1 : 0.76;
   const lipScale = Number.isFinite(options.lipSyncScale)
     ? Math.max(0.4, Math.min(1.35, options.lipSyncScale as number))
     : getLipSyncIntensityScale(options.lipSyncIntensity);
@@ -899,7 +1382,9 @@ export function applyFacialExpressionToVrm(
   const t = options.time ?? 0;
   const gWeight = options.gestureWeight ?? 0;
   const activeGesture = options.activeGesture ?? null;
-  const alpha = options.lerpAlpha ?? 0.16;
+  const dt = Number.isFinite(options.dt) && (options.dt as number) > 0 ? Math.min(options.dt as number, 0.05) : 0;
+  const rawAlpha = options.lerpAlpha ?? (dt > 0 ? 1 - Math.exp(-22 * dt) : 0.42);
+  const alpha = options.immediateBoost ? Math.max(rawAlpha, 0.62) : rawAlpha;
 
   let targetHappy = smileStrength;
   let targetSurprised = 0;
@@ -958,6 +1443,82 @@ export function applyFacialExpressionToVrm(
       targetHappy = 0.72;
       targetSurprised = 0.28;
       targetAa = 0.26;
+      break;
+    case 'flirty':
+      targetHappy = 0.6;
+      targetRelaxed = 0.42;
+      break;
+    case 'blushing':
+      targetHappy = 0.76;
+      targetRelaxed = 0.34;
+      break;
+    case 'dreamy':
+      targetRelaxed = 0.78;
+      targetHappy = 0.36;
+      break;
+    case 'smirk':
+      targetHappy = 0.52;
+      targetAngry = 0.12;
+      break;
+    case 'curious':
+      targetSurprised = 0.46;
+      targetRelaxed = 0.22;
+      break;
+    case 'relieved':
+      targetRelaxed = 0.74;
+      targetHappy = 0.48;
+      break;
+    case 'proud':
+      targetHappy = 0.72;
+      targetRelaxed = 0.32;
+      break;
+    case 'shy':
+      targetRelaxed = 0.58;
+      targetHappy = 0.34;
+      targetSad = 0.12;
+      break;
+    case 'starstruck':
+      targetHappy = 0.92;
+      targetSurprised = 0.64;
+      targetOh = 0.22;
+      break;
+    case 'adore':
+      targetHappy = 0.84;
+      targetRelaxed = 0.46;
+      break;
+    case 'smitten':
+      targetHappy = 0.86;
+      targetRelaxed = 0.4;
+      targetOu = 0.24;
+      break;
+    case 'cheeks_puffed':
+      targetOu = 0.66;
+      targetRelaxed = 0.32;
+      break;
+    case 'giggle':
+      targetHappy = 0.88;
+      targetIh = 0.26;
+      break;
+    case 'serene':
+      targetRelaxed = 0.9;
+      targetHappy = 0.34;
+      break;
+    case 'mischievous':
+      targetHappy = 0.62;
+      targetAngry = 0.28;
+      break;
+    case 'butterflies':
+      targetHappy = 0.68;
+      targetSurprised = 0.38;
+      break;
+    case 'melt':
+      targetHappy = 0.78;
+      targetRelaxed = 0.62;
+      break;
+    case 'soulful_gaze':
+      targetRelaxed = 0.56;
+      targetSurprised = 0.22;
+      targetHappy = 0.3;
       break;
     case 'neutral':
     default:

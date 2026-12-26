@@ -19,8 +19,8 @@ export default function AppShell() {
 
   return (
     <div className="min-h-screen bg-[#070809] text-white font-sans">
-      {/* ── Global Header ── */}
-      <header className="border-b border-white/[0.06] px-6 py-3.5 flex items-center justify-between sticky top-0 z-50 bg-[#070809]/95 backdrop-blur-xl">
+      {/* ── Workspace Mode Toolbar (docks below global top navbar) ── */}
+      <div className="border-b border-white/[0.06] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-14 z-40 bg-[#070809]/95 backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-xs font-black">
             FQ
@@ -68,15 +68,24 @@ export default function AppShell() {
           </button>
         </div>
         
-        <div className="hidden lg:flex items-center gap-6">
-          <Link href="/odds" className="text-gray-400 hover:text-white text-sm font-semibold flex items-center gap-2 transition-colors">
-            <Target size={16} /> Vegas Odds
+        <div className="hidden xl:flex items-center gap-5">
+          <Link href="/quant-ledger" className="text-gray-400 hover:text-cyan-300 text-xs font-semibold transition-colors">
+            Quant Ledger
           </Link>
-          <Link href="/social" className="text-gray-400 hover:text-white text-sm font-semibold flex items-center gap-2 transition-colors">
-            <Trophy size={16} /> Social Action
+          <Link href="/football-analytics" className="text-gray-400 hover:text-cyan-300 text-xs font-semibold transition-colors">
+            Football Analytics
           </Link>
-          <Link href="/profile" className="text-gray-400 hover:text-white text-sm font-semibold flex items-center gap-2 transition-colors">
-            <User size={16} /> My Bankroll
+          <Link href="/odds" className="text-gray-400 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <Target size={14} /> Vegas Odds
+          </Link>
+          <Link href="/social" className="text-gray-400 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <Trophy size={14} /> Social Action
+          </Link>
+          <Link href="/profile" className="text-gray-400 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <User size={14} /> Bankroll
+          </Link>
+          <Link href="/explore" className="text-cyan-400 hover:text-cyan-300 text-xs font-semibold transition-colors">
+            All Views
           </Link>
         </div>
 
@@ -91,9 +100,9 @@ export default function AppShell() {
             <div className={`w-1.5 h-1.5 rounded-full animate-pulse ${mode === 'draft' ? 'bg-blue-400' : mode === 'dfs' ? 'bg-purple-400' : 'bg-emerald-400'}`} />
             {mode === 'draft' ? 'Season Long' : mode === 'dfs' ? 'GPP Optimizer' : 'Quant Analysis'}
           </div>
-          <button className="px-4 py-2 text-sm font-medium rounded-lg border border-white/10 text-gray-400 hover:text-white hover:border-white/20 transition-all">
+          <Link href="/login" className="px-4 py-2 text-sm font-medium rounded-lg border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all">
             Log In
-          </button>
+          </Link>
           
           <div className="relative group">
             <button className={`px-4 py-2 text-sm font-bold rounded-lg transition-all flex items-center gap-2 ${
@@ -117,7 +126,7 @@ export default function AppShell() {
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ── Mode-specific content ── */}
       <div className="transition-all duration-300">

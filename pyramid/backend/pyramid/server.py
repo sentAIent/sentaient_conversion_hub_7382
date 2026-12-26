@@ -53,6 +53,9 @@ class PyramidApiRouter:
             PolicyApprovalEngine,
         )
         from .policy_radar import SelfEvolvingPolicyRadar
+        from .external_integrations import ExternalIntegrationHub
+        from .business_reports import BusinessIntelligenceEngine
+        from .maya_ops_brain import MayaOperationsBrain
         self.orchestrator = DaemonOrchestrator()
         self.finance_bridge = FinanceAppBridge()
         self.flywheel = AcquisitionFlywheel()
@@ -63,6 +66,27 @@ class PyramidApiRouter:
         self.monte_carlo = MonteCarloPlanner()
         self.board_generator = BoardBriefingGenerator()
         self.policy_radar = SelfEvolvingPolicyRadar()
+        self.integrations_hub = ExternalIntegrationHub(policy_engine=self.policy_engine)
+        self.reports_engine = BusinessIntelligenceEngine(
+            coordinator=self.coordinator,
+            finance_bridge=self.finance_bridge,
+            orchestrator=self.orchestrator,
+            integrations_hub=self.integrations_hub,
+            policy_engine=self.policy_engine,
+            dispute_vault=self.dispute_vault,
+            policy_radar=self.policy_radar,
+        )
+        self.maya_brain = MayaOperationsBrain(
+            coordinator=self.coordinator,
+            app_mesh=self.coordinator.app_mesh,
+            reports_engine=self.reports_engine,
+            integrations_hub=self.integrations_hub,
+            dag_orchestrator=self.dag_orchestrator,
+            policy_engine=self.policy_engine,
+            board_generator=self.board_generator,
+            monte_carlo=self.monte_carlo,
+            anomaly_detector=self.anomaly_detector,
+        )
         self.mobile_apple_tokens: Dict[str, Dict[str, Any]] = {}
         self.mobile_google_tokens: Dict[str, Dict[str, Any]] = {}
         self.user_sessions: Dict[str, Dict[str, Any]] = {}
@@ -528,6 +552,82 @@ class PyramidApiRouter:
             tel = self.coordinator.export_telemetry_json()
             return 200, {"success": True, "board_deck": self.board_generator.generate(pl, tel)}
 
+        # 25. Multi-App Chaining & Single-App Diagnostics across All 14 Apps
+        elif path == "/api/mesh/chain" and method == "POST":
+            goal = body.get("goal", "Cross-portfolio executive execution")
+            app_ids = body.get("app_ids")
+            payload = body.get("payload", {})
+            budget_cents = int(float(body.get("budget_dollars", 250.0)) * 100)
+            res = self.coordinator.app_mesh.chain_apps(
+                goal=goal,
+                app_ids=app_ids,
+                payload=payload,
+                budget_cents=budget_cents,
+            )
+            return 200, res
+
+        elif path == "/api/mesh/app" and method in ("GET", "POST"):
+            app_id = body.get("app_id", "pyramid")
+            diag = self.coordinator.app_mesh.get_app_diagnostics(app_id)
+            return (200 if diag.get("found") else 404), {"success": diag.get("found", False), "diagnostics": diag}
+
+        # 26. Full Business, 14-App, Traffic, Page & Feature Intelligence Reports
+        elif path == "/api/reports/telemetry/ingest" and method == "POST":
+            res = self.reports_engine.ingest_telemetry_snapshot(body)
+            return 200, res
+
+        elif path == "/api/reports/business" and method == "GET":
+            return 200, {"success": True, **self.reports_engine.generate_full_business_report()}
+
+        elif path == "/api/reports/app" and method in ("GET", "POST"):
+            app_id = body.get("app_id", "pyramid")
+            deep = self.reports_engine.generate_app_deep_dive(app_id)
+            return (200 if deep.get("found") else 404), {"success": deep.get("found", False), **deep}
+
+        elif path == "/api/reports/traffic" and method == "GET":
+            return 200, {"success": True, **self.reports_engine.generate_traffic_and_feature_report()}
+
+        elif path == "/api/reports/export" and method == "POST":
+            rep = self.reports_engine.export_report(
+                report_type=body.get("report_type", "business"),
+                fmt=body.get("format", "markdown"),
+                app_id=body.get("app_id"),
+            )
+            return 200, {"success": True, **rep}
+
+        # 27. External Enterprise Business API Integration Hub (11 Domains, 30+ Connectors)
+        elif path == "/api/integrations/catalog" and method == "GET":
+            return 200, {"success": True, **self.integrations_hub.get_catalog()}
+
+        elif path == "/api/integrations/execute" and method == "POST":
+            res = self.integrations_hub.execute(
+                connector_id=body.get("connector_id", ""),
+                operation=body.get("operation", ""),
+                params=body.get("params") or {},
+                credentials=body.get("credentials") or {},
+                approved=bool(body.get("approved", False)),
+                requested_by=body.get("requested_by", "Pyramid_Admin"),
+            )
+            status_code = 400 if res.get("status") in ("blocked_ssrf", "error") and not res.get("ok") else 200
+            return status_code, res
+
+        elif path == "/api/integrations/audit" and method == "GET":
+            limit = int(body.get("limit", 50))
+            return 200, {"success": True, "audit_log": self.integrations_hub.get_audit_log(limit=limit)}
+
+        # 28. Embedded Maya Executive Assistant & Cross-App Command Chatbot
+        elif path in ("/api/maya/chat", "/api/maya/orchestrate") and method == "POST":
+            res = self.maya_brain.handle_message(
+                message=body.get("message", ""),
+                context=body.get("context") or {},
+                approved=bool(body.get("approved", False)),
+                connector_override=body.get("connector_override"),
+            )
+            return 200, res
+
+        elif path == "/api/maya/history" and method == "GET":
+            return 200, {"success": True, "history": self.maya_brain.get_history()}
+
         return 404, {"error": f"Endpoint '{path}' not found."}
 
     def _sync_telemetry_files(self) -> None:
@@ -558,7 +658,8 @@ def create_pyramid_http_handler(router: PyramidApiRouter):
 
         def do_GET(self):
             parsed = urlparse(self.path)
-            status, resp = router.handle_request("GET", parsed.path, {})
+            query_params = {k: v[0] if len(v) == 1 else v for k, v in parse_qs(parsed.query).items()}
+            status, resp = router.handle_request("GET", parsed.path, query_params)
             self._set_headers(status)
             self.wfile.write(json.dumps(resp).encode())
 

@@ -190,6 +190,7 @@ test('E2E Flow 6: Zero Broken Internal Navigation Links', async () => {
     '../src/components/navigation/CategorizedMegaNavbar.tsx',
     '../src/components/navigation/CommandPalette.tsx',
     '../src/components/navigation/GlobalFooter.tsx',
+    '../src/lib/navigation/navigationCatalog.ts',
     '../src/components/onboarding/ProductTourModal.tsx',
     '../src/app/integrations/page.tsx',
     '../src/app/admin/gameday-simulator/page.tsx',
@@ -1097,4 +1098,162 @@ test('E2E Flow 24: Nth-Degree Player Matchup Intelligence (Admin/Premium/Enterpr
   );
   assert.ok(navTxt.includes('/player-matchup-intel'), 'CategorizedMegaNavbar must link to /player-matchup-intel');
   assert.ok(cmdTxt.includes('/player-matchup-intel'), 'CommandPalette must index /player-matchup-intel');
+});
+
+test('E2E Flow 25: Optional Percentile & Absolute Rankings System (Individual / Category / Displayed / Global Scopes)', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/dataPointRankingEngine.ts',
+    'src/hooks/useDataPointRankings.ts',
+    'src/components/common/RankBadge.tsx',
+    'src/components/common/RankingsControlBar.tsx',
+    'tests/datapoint-rankings.test.mjs',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing ranking artifact: ${rel}`);
+  }
+
+  const hookTxt = fs.readFileSync(
+    path.join(rootDir, 'src/hooks/useDataPointRankings.ts'),
+    'utf8'
+  );
+  assert.ok(
+    hookTxt.includes('cycleMetricMode') &&
+      hookTxt.includes('setCategoryMode') &&
+      hookTxt.includes('setDisplayedMode') &&
+      hookTxt.includes('setAllMode'),
+    'useDataPointRankings must support individual, category, displayed, and global-all scopes'
+  );
+
+  for (const wiredRel of [
+    'src/app/football-analytics/page.tsx',
+    'src/components/quant-ledger/Week15MultiModelBoard.tsx',
+    'src/components/quant-ledger/FantasyScoringBoard.tsx',
+    'src/components/quant-ledger/PlayerPropsBoard.tsx',
+    'src/components/quant-ledger/GameLinesBoard.tsx',
+    'src/components/matchup-intel/PlayerMatchupIntelWorkbench.tsx',
+  ]) {
+    const txt = fs.readFileSync(path.join(rootDir, wiredRel), 'utf8');
+    assert.ok(
+      txt.includes('RankingsControlBar') && txt.includes('RankBadge'),
+      `${wiredRel} must wire RankingsControlBar and RankBadge`
+    );
+  }
+});
+
+test('E2E Flow 26: Global Navigation Shell, 100% Route Directory (/explore), Mobile Nav & Supreme Admin Nav Isolation', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/navigation/navigationCatalog.ts',
+    'src/app/api/admin/session/route.ts',
+    'src/hooks/useAdminNavigation.ts',
+    'src/components/navigation/ExploreDirectoryClient.tsx',
+    'src/app/explore/page.tsx',
+    'tests/navigation-coverage.test.mjs',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing navigation unification artifact: ${rel}`);
+  }
+
+  const layoutTxt = fs.readFileSync(path.join(rootDir, 'src/app/layout.tsx'), 'utf8');
+  assert.ok(
+    layoutTxt.includes('CategorizedMegaNavbar') && layoutTxt.includes('<CategorizedMegaNavbar />'),
+    'Root layout must render CategorizedMegaNavbar globally'
+  );
+
+  const mobileTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/mobile/MobileBottomNav.tsx'),
+    'utf8'
+  );
+  for (const mobileRoute of ['/quant-ledger', '/football-analytics', '/player-matchup-intel', '/dfs', '/explore']) {
+    assert.ok(mobileTxt.includes(mobileRoute), `MobileBottomNav must link to ${mobileRoute}`);
+  }
+  assert.ok(
+    mobileTxt.includes('fq:open-command-palette'),
+    'MobileBottomNav must dispatch fq:open-command-palette for ⌘K launcher'
+  );
+
+  const appShellTxt = fs.readFileSync(path.join(rootDir, 'src/components/AppShell.tsx'), 'utf8');
+  assert.ok(
+    appShellTxt.includes('top-14') && appShellTxt.includes('href="/login"') && appShellTxt.includes('href="/explore"'),
+    'AppShell must dock below global navbar and link to /login and /explore'
+  );
+});
+
+test('E2E Flow 27: Week 15 Live 15/16 Settlement & Fully Autonomous Weekly NFL Pipeline', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const storeTxt = fs.readFileSync(
+    path.join(rootDir, 'src/lib/quant/quantLedgerStore.ts'),
+    'utf8'
+  );
+  assert.ok(
+    storeTxt.includes('applyVerifiedWeek15CompletedScores') &&
+      storeTxt.includes('runWeeklyAutopilotCycle') &&
+      storeTxt.includes('getWeeklyAutopilotStatus'),
+    'quantLedgerStore must settle completed Week 15 games and expose autonomous weekly cycle helpers'
+  );
+
+  const apiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/cron/weekly-autopilot/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    apiTxt.includes('requireAdminSession') && apiTxt.includes('runWeeklyAutopilotCycle'),
+    '/api/cron/weekly-autopilot must require admin/cron authentication and invoke runWeeklyAutopilotCycle'
+  );
+
+  const adminConsoleTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/admin/AdminAnalysisLedgerConsole.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    adminConsoleTxt.includes('Autonomous Weekly NFL Autopilot') &&
+      adminConsoleTxt.includes('/api/cron/weekly-autopilot'),
+    'AdminAnalysisLedgerConsole must provide Supreme Admin Autonomous Weekly Autopilot controls'
+  );
+});
+
+test('E2E Flow 28: Automated Weekly Model Diagnostics, Shadow Weight Proposals & Admin Audit Tab', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
+
+  const requiredFiles = [
+    'src/lib/quant/weeklyModelDiagnosticEngine.ts',
+    'supabase/migrations/20261221000002_weekly_model_diagnostics.sql',
+    'tests/weekly-model-diagnostics.test.mjs',
+  ];
+  for (const rel of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(rootDir, rel)), `Missing weekly diagnostic artifact: ${rel}`);
+  }
+
+  const adminConsoleTxt = fs.readFileSync(
+    path.join(rootDir, 'src/components/admin/AdminAnalysisLedgerConsole.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    adminConsoleTxt.includes("id: 'diagnostics'") &&
+      adminConsoleTxt.includes('Weekly Model Diagnostics & Updates') &&
+      adminConsoleTxt.includes('Re-Run Weekly Diagnostic & Update Shadow'),
+    'AdminAnalysisLedgerConsole must expose Supreme Admin Weekly Model Diagnostics tab'
+  );
+
+  const autopilotApiTxt = fs.readFileSync(
+    path.join(rootDir, 'src/app/api/cron/weekly-autopilot/route.ts'),
+    'utf8'
+  );
+  assert.ok(
+    autopilotApiTxt.includes("mode === 'diagnostics'") &&
+      autopilotApiTxt.includes('generateAndRecordWeeklyDiagnostic'),
+    '/api/cron/weekly-autopilot must support standalone diagnostics mode'
+  );
 });

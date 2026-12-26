@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { Text, Float } from '@react-three/drei';
 import * as THREE from 'three';
@@ -181,6 +181,10 @@ export default function WorldMatrix({ position, visible }) {
     }
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    atlasTexture?.dispose();
+  }, [atlasTexture]);
 
   // Expansive multi-tier code curtains filling the entire screen horizontally
   const codeCurtains = useMemo(() => [

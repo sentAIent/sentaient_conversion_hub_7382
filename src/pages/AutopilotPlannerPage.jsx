@@ -13,11 +13,16 @@ import {
   Flame,
   Globe,
   Layers,
+  Library,
   Loader2,
+  Lock,
   Palette,
+  Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  UserCheck,
 } from 'lucide-react';
 import Header from '../components/ui/Header';
 import AutopilotCalendarView from '../components/autopilot/AutopilotCalendarView';
@@ -25,13 +30,22 @@ import AutopilotNotificationPanel from '../components/autopilot/AutopilotNotific
 import AutopilotCheckinBanner from '../components/autopilot/AutopilotCheckinBanner';
 import AutopilotRulesManager from '../components/autopilot/AutopilotRulesManager';
 import AutopilotBrandStudio from '../components/autopilot/AutopilotBrandStudio';
+import AutopilotAccountsRouting from '../components/autopilot/AutopilotAccountsRouting';
+import AutopilotScheduleSettings from '../components/autopilot/AutopilotScheduleSettings';
 import AutopilotResultsLab from '../components/autopilot/AutopilotResultsLab';
 import AutopilotTranslatorStudio from '../components/autopilot/AutopilotTranslatorStudio';
+import AutopilotContentLibrary from '../components/autopilot/AutopilotContentLibrary';
+import AutopilotProfileManager from '../components/autopilot/AutopilotProfileManager';
 import {
   buildClientHorizonSchedule,
   loadPlannerState,
   saveAutopilotPlan,
 } from '../services/autopilotPlannerApi';
+import {
+  loadClientPlans,
+  saveClientPlanLocal,
+  useAutopilotAccess,
+} from '../utils/autopilotAccess';
 
 function TrailingFocusCard({ title, badge, summary }) {
   if (!summary) return null;
@@ -108,16 +122,28 @@ function TrailingFocusCard({ title, badge, summary }) {
 }
 
 export default function AutopilotPlannerPage() {
+  const { isAdmin, isInternalBrand } = useAutopilotAccess();
   const [searchParams] = useSearchParams();
   const initialHorizon = searchParams.get('horizon');
   const checkinParam = searchParams.get('checkin');
+  const isPreviewParam =
+    searchParams.get('preview') === '1' ||
+    searchParams.get('preview') === 'true' ||
+    searchParams.get('mobile_app') === 'android';
   const initialTab = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState(() =>
-    ['planner', 'calendar', 'results', 'rules', 'brands', 'translator', 'notifications'].includes(initialTab)
+    ['planner', 'library', 'calendar', 'results', 'rules', 'brands', 'profiles', 'accounts', 'settings', 'translator', 'notifications'].includes(initialTab)
       ? initialTab
       : 'planner'
   );
+  const [createClientSignal, setCreateClientSignal] = useState(0);
+  const [workspaceScope, setWorkspaceScope] = useState('sentaient');
+  const [clientPlans, setClientPlans] = useState(() => loadClientPlans());
+  const openCreateMyBrand = () => {
+    setActiveTab('brands');
+    setCreateClientSignal((n) => n + 1);
+  };
   const [loading, setLoading] = useState(true);
   const [snapshot, setSnapshot] = useState(null);
   const [evalReport, setEvalReport] = useState(null);
@@ -187,7 +213,32 @@ export default function AutopilotPlannerPage() {
     };
   }, [initialHorizon]);
 
-  const recommendations = snapshot?.recommendations || [];
+  const customBrands = useMemo(
+    () => Object.values(rulesConfig.brandProfiles || {}).filter((b) => !isInternalBrand(b)),
+    [rulesConfig.brandProfiles, isInternalBrand]
+  );
+
+  const clientRecommendations = useMemo(
+    () =>
+      customBrands.map((b, i) => ({
+        id: `client_rec_${b.id}_${i}`,
+        brandId: b.id,
+        brandName: b.name,
+        formatId: 'editorial_carousel',
+        formatLabel: 'Custom Brand Spotlight',
+        avatarId: 'maya',
+        avatarName: 'Maya',
+        angleId: 'brand_launch',
+        suggestedHook: b.approvedFacts?.[0] || `${b.name} — spotlight your offer & verified story.`,
+        platforms: ['instagram', 'facebook', 'linkedin'],
+        potentialScore: 92,
+        reasons: ['Your custom brand workspace', 'Saved locally & ready to customize'],
+      })),
+    [customBrands]
+  );
+
+  const isClientPlannerActive = !isAdmin && workspaceScope === 'client' && customBrands.length > 0;
+  const recommendations = isClientPlannerActive ? clientRecommendations : (snapshot?.recommendations || []);
 
   const selectedOptions = useMemo(() => {
     const chosen = recommendations.filter((r) => selectedOptionIds.includes(r.id));
@@ -216,14 +267,31 @@ export default function AutopilotPlannerPage() {
 
   const handleSavePlan = async () => {
     if (!draftSchedule.slots.length) return;
-    setSavingPlan(true);
-    setPlanStatusMsg(null);
     const labelMap = {
       day: 'Next Day (24h)',
       week: 'Next Week (7d)',
       month: 'Next Month (30d)',
       custom: `Custom (${customDays}d)`,
     };
+    if (!isAdmin) {
+      if (!isClientPlannerActive) {
+        setPlanStatusMsg('Admin access required to lock SentAIent content plans. Create your own brand to build a personal plan.');
+        return;
+      }
+      const saved = saveClientPlanLocal({
+        horizon,
+        days_count: draftSchedule.daysCount,
+        title: `My Brand ${labelMap[horizon]} Plan • ${selectedOptions.length} Track(s)`,
+        status: 'draft_client',
+        selected_options: selectedOptions,
+        schedule_slots: draftSchedule.slots,
+      });
+      setClientPlans((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+      setPlanStatusMsg(`Saved your custom brand plan "${saved.title}" (${draftSchedule.slots.length} slots).`);
+      return;
+    }
+    setSavingPlan(true);
+    setPlanStatusMsg(null);
     const res = await saveAutopilotPlan({
       horizon,
       daysCount: draftSchedule.daysCount,
@@ -238,6 +306,8 @@ export default function AutopilotPlannerPage() {
       setPlanStatusMsg(
         `Approved & saved ${res.plan.title} (${draftSchedule.slots.length} scheduled slots).`
       );
+    } else if (res.adminRequired) {
+      setPlanStatusMsg(res.error || 'Admin access required to save SentAIent plans.');
     }
   };
 
@@ -285,14 +355,76 @@ export default function AutopilotPlannerPage() {
 
         <AutopilotCheckinBanner />
 
+        {/* Role & Workspace Access Banner */}
+        {!isAdmin ? (
+          <div
+            data-testid="autopilot-demo-mode-banner"
+            className="rounded-2xl bg-gradient-to-r from-amber-950/75 via-slate-900/95 to-indigo-950/80 border border-amber-400/45 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-xl"
+          >
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono uppercase font-bold text-amber-300 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" /> Demo Mode — SentAIent Controls Locked (Admin Only)
+              </div>
+              <p className="text-xs text-slate-200 max-w-3xl">
+                You&apos;re viewing SentAIent&apos;s ecosystem &amp; 15 apps as read-only demo data. Create your own brand workspace to upload assets, build your content library, add custom rules, and plan your own posts.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="autopilot-create-my-brand-btn"
+                onClick={openCreateMyBrand}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold hover:brightness-110 cursor-pointer"
+              >
+                + Create My Brand &amp; Library
+              </button>
+              <Link
+                to="/login"
+                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-cyan-400/60 text-xs font-bold text-slate-200"
+              >
+                Admin Sign In
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-[11px] font-mono font-bold text-emerald-200">
+            <ShieldCheck className="w-3.5 h-3.5" /> Admin Mode • Full SentAIent Control
+          </div>
+        )}
+
+        {isPreviewParam && (
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900/95 to-cyan-950/80 border border-indigo-400/45 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-[11px] font-mono uppercase font-bold text-indigo-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4" /> Interactive Preview Mode • Zero AI / LLM Processing
+              </div>
+              <p className="text-xs text-slate-300">
+                Explore the full Autopilot Studio planner, calendar, rules, placements, and schedule interface freely. Live AI/LLM generation and external social publishing require an active subscription.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <Link to="/autopilot/privacy" className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 hover:border-cyan-400/50">
+                Privacy
+              </Link>
+              <Link to="/account-deletion" className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 hover:border-rose-400/50">
+                Delete Account
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Command Dashboard Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-2">
           {[
             { id: 'planner', label: 'Planner & Focus', icon: Flame },
+            { id: 'library', label: 'Content Library', icon: Library },
             { id: 'calendar', label: 'Historical Calendar', icon: Calendar },
-            { id: 'results', label: 'Posts, Evals & Approvals', icon: BarChart3 },
+            { id: 'results', label: 'Analytics, Evals & Approvals', icon: BarChart3 },
             { id: 'rules', label: 'Rules & Conditions', icon: ShieldCheck },
             { id: 'brands', label: 'Theme, Logos & Brand Data', icon: Palette },
+            { id: 'profiles', label: 'Social Profiles', icon: UserCheck },
+            { id: 'accounts', label: 'Accounts & Routing', icon: Share2 },
+            { id: 'settings', label: 'Schedule & Settings', icon: SlidersHorizontal },
             { id: 'translator', label: 'Translate & Dub (24 Langs)', icon: Globe },
             { id: 'notifications', label: 'Email / SMS / Push', icon: Bell },
           ].map((tab) => {
@@ -333,11 +465,29 @@ export default function AutopilotPlannerPage() {
             <section className="rounded-2xl bg-slate-900/90 border border-cyan-500/30 p-4 sm:p-5 space-y-5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-mono text-amber-300 uppercase">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-amber-300 uppercase">
                     <Flame className="w-4 h-4" /> 1. Choose Plan Length &amp; Top Ranked Content Options
+                    {!isAdmin && customBrands.length > 0 && (
+                      <span className="inline-flex items-center gap-1 ml-2">
+                        <button
+                          type="button"
+                          onClick={() => setWorkspaceScope('sentaient')}
+                          className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer ${workspaceScope !== 'client' ? 'bg-amber-500/20 border-amber-400 text-amber-100' : 'bg-slate-950 border-slate-700 text-slate-400'}`}
+                        >
+                          SentAIent Demo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWorkspaceScope('client')}
+                          className={`px-2 py-0.5 rounded text-[10px] border cursor-pointer ${workspaceScope === 'client' ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100' : 'bg-slate-950 border-slate-700 text-slate-400'}`}
+                        >
+                          My Brand Planner ({customBrands.length})
+                        </button>
+                      </span>
+                    )}
                   </div>
                   <h2 className="text-lg font-extrabold text-white mt-0.5">
-                    Pre-Determined Highest-Potential Next Content
+                    {isClientPlannerActive ? 'My Custom Brand Content Plan' : 'Pre-Determined Highest-Potential Next Content'}
                   </h2>
                 </div>
 
@@ -400,6 +550,11 @@ export default function AutopilotPlannerPage() {
                               #{idx + 1}
                             </span>
                             <span className="text-sm font-extrabold text-white">{rec.brandName}</span>
+                            {!isAdmin && !isClientPlannerActive && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] font-mono uppercase text-amber-200">
+                                DEMO
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-mono font-bold text-emerald-300">
@@ -454,15 +609,31 @@ export default function AutopilotPlannerPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {!isAdmin && !isClientPlannerActive && (
+                      <button
+                        type="button"
+                        onClick={openCreateMyBrand}
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 border border-emerald-400/50 text-emerald-200 text-xs font-bold hover:bg-emerald-500/10 cursor-pointer"
+                      >
+                        + Plan for My Own Brand
+                      </button>
+                    )}
                     <button
                       type="button"
+                      data-testid="autopilot-approve-plan-btn"
                       onClick={handleSavePlan}
-                      disabled={savingPlan || !draftSchedule.slots.length}
-                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 hover:brightness-110 transition cursor-pointer disabled:opacity-60 shadow-lg"
+                      disabled={(!isAdmin && !isClientPlannerActive) || savingPlan || !draftSchedule.slots.length}
+                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 hover:brightness-110 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
                     >
-                      <Sparkles className="w-4 h-4" />
-                      {savingPlan ? 'Saving Plan...' : 'Approve & Lock Content Plan'}
-                      <ArrowRight className="w-4 h-4" />
+                      {!isAdmin && !isClientPlannerActive ? <Lock className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                      {savingPlan
+                        ? 'Saving Plan...'
+                        : !isAdmin && !isClientPlannerActive
+                        ? 'Admin Only — SentAIent Plan Locked'
+                        : isClientPlannerActive
+                        ? 'Save My Brand Plan (Local)'
+                        : 'Approve & Lock Content Plan'}
+                      {(isAdmin || isClientPlannerActive) && <ArrowRight className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
@@ -544,6 +715,18 @@ export default function AutopilotPlannerPage() {
               </>
             )}
 
+            {activeTab === 'library' && (
+              <AutopilotContentLibrary isAdmin={isAdmin} />
+            )}
+
+            {activeTab === 'profiles' && (
+              <AutopilotProfileManager
+                brandProfiles={rulesConfig.brandProfiles || {}}
+                isAdmin={isAdmin}
+                onCreateMyBrand={openCreateMyBrand}
+              />
+            )}
+
             {activeTab === 'calendar' && (
               <AutopilotCalendarView
                 calendar={snapshot?.calendar}
@@ -560,9 +743,10 @@ export default function AutopilotPlannerPage() {
               <AutopilotResultsLab
                 snapshot={snapshot}
                 evalReport={evalReport}
-                savedPlans={savedPlans}
+                savedPlans={isClientPlannerActive ? clientPlans : savedPlans}
                 approvalQueue={approvalQueue}
                 onRefreshApprovalQueue={refreshState}
+                isAdmin={isAdmin}
               />
             )}
 
@@ -572,6 +756,8 @@ export default function AutopilotPlannerPage() {
                 variableDefinitions={rulesConfig.variableDefinitions || []}
                 suggestionTemplates={rulesConfig.suggestionTemplates || []}
                 brandProfiles={rulesConfig.brandProfiles || {}}
+                isAdmin={isAdmin}
+                onCreateMyBrand={openCreateMyBrand}
                 onUpdateRules={(nextRules) =>
                   setRulesConfig((prev) => ({ ...prev, rules: nextRules }))
                 }
@@ -581,6 +767,8 @@ export default function AutopilotPlannerPage() {
             {activeTab === 'brands' && (
               <AutopilotBrandStudio
                 brandProfiles={rulesConfig.brandProfiles || {}}
+                isAdmin={isAdmin}
+                createClientSignal={createClientSignal}
                 onSaveBrandProfile={(updated) =>
                   setRulesConfig((prev) => ({
                     ...prev,
@@ -588,6 +776,14 @@ export default function AutopilotPlannerPage() {
                   }))
                 }
               />
+            )}
+
+            {activeTab === 'accounts' && (
+              <AutopilotAccountsRouting isAdmin={isAdmin} onCreateMyBrand={openCreateMyBrand} />
+            )}
+
+            {activeTab === 'settings' && (
+              <AutopilotScheduleSettings isAdmin={isAdmin} onCreateMyBrand={openCreateMyBrand} />
             )}
 
             {activeTab === 'translator' && <AutopilotTranslatorStudio />}
@@ -599,6 +795,7 @@ export default function AutopilotPlannerPage() {
                 channelsReady={channelsReady}
                 topRecommendations={recommendations.slice(0, 3)}
                 trailingSummary={snapshot?.trailing7d?.focusSummary || ''}
+                isAdmin={isAdmin}
               />
             )}
           </>

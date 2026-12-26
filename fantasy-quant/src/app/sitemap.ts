@@ -5,6 +5,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const routes = [
     '',
+    '/explore',
+    '/dfs',
     '/dictionary',
     '/integrations',
     '/inactive-war-room',
@@ -27,9 +29,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/trench-warfare',
     '/funnel-defense',
     '/football-analytics',
-    '/admin/reconciliation',
-    '/admin/gameday-simulator',
-    '/admin/store-assets',
     '/pricing',
     '/developer',
     '/audio-briefing',

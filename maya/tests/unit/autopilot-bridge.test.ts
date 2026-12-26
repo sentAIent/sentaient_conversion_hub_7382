@@ -116,11 +116,29 @@ describe('Bidirectional Maya ↔ Autopilot Bridge & Dispatch Gateway', () => {
     });
     expect(badRes.statusCode).toBe(400);
 
+    const internalBlockedRes = await autopilotDispatchHandler.handler({
+      httpMethod: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        campaignTitle: 'Q4 SentAIent Blitz',
+        brandName: 'sentAIent',
+        dripPresetId: 'b2b_authority_funnel',
+        platforms: ['icebreaker', 'linkedin'],
+        variants: [{ title: 'Variant A', aspectRatio: '9:16' }],
+        scheduleSteps: [{ stepNumber: 1, dayOffset: 0, channel: 'social_video' }],
+        utmBaseUrl: 'https://sentaient.com/clip?c=1',
+      }),
+    });
+    expect(internalBlockedRes.statusCode).toBe(403);
+    const internalBlockedBody = JSON.parse(internalBlockedRes.body);
+    expect(internalBlockedBody.adminRequired).toBe(true);
+
     const postRes = await autopilotDispatchHandler.handler({
       httpMethod: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         campaignTitle: 'Q4 Treasury Blitz',
+        brandName: 'Acme Studio',
         dripPresetId: 'b2b_authority_funnel',
         platforms: ['icebreaker', 'linkedin'],
         variants: [{ title: 'Variant A', aspectRatio: '9:16' }],

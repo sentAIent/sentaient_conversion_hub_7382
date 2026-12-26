@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { initRevenueCat, getOfferings, makePurchase } from '../services/revenuecat';
 import { notify } from '../utils/notify';
+import { MODAL_BACKDROP_CLASS, useModalOverlaySync } from '../hooks/useModalOverlaySync';
 
 const StoreModal = ({ isOpen, onClose }) => {
     const [packages, setPackages] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    useModalOverlaySync(isOpen);
 
     useEffect(() => {
         const loadStore = async () => {
@@ -39,7 +42,7 @@ const StoreModal = ({ isOpen, onClose }) => {
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose?.();
             }}
-            className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+            className={`fixed inset-0 z-[999999] flex items-center justify-center ${MODAL_BACKDROP_CLASS} p-4 transition-colors duration-200`}
         >
             <div
                 onClick={(e) => e.stopPropagation()}

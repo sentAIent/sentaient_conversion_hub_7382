@@ -2,7 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
+import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
+import { loadBrandCreativeDna } from './editorial-studio.mjs';
+import { auditCmoCreativePackage } from './cmo-guardrails.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -53,7 +56,27 @@ export async function extractVideoKeyframes({
   return keyframePaths;
 }
 
-function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
+const HANGING_TAIL_RE = /\b(about|finding|the|for|with|and|or|to|of|in|on|at|from|into|that|this)\s*$/i;
+
+async function auditThumbnailContrast(imgPath) {
+  try {
+    const stats = await sharp(imgPath).stats();
+    const channels = (stats.channels || []).slice(0, 3);
+    if (channels.length === 0) return { murky: false, mean: 128, stdev: 50 };
+    const mean = channels.reduce((s, c) => s + (c.mean || 0), 0) / channels.length;
+    const stdev = channels.reduce((s, c) => s + (c.stdev || 0), 0) / channels.length;
+    // Flag pitch-dark muddy low-contrast thumbnails (mean < 22 & stdev < 24)
+    return {
+      murky: mean < 22 && stdev < 24,
+      mean: Math.round(mean * 10) / 10,
+      stdev: Math.round(stdev * 10) / 10,
+    };
+  } catch {
+    return { murky: false, mean: 128, stdev: 50 };
+  }
+}
+
+async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   const blockingIssues = [];
   const notes = [];
   const validFiles = keyframePaths.filter((p) => fs.existsSync(p) && fs.statSync(p).size > 15000);
@@ -61,15 +84,37 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     blockingIssues.push('No non-empty visual frames available for QA audit');
   }
 
-  const copyBlob = [copy?.hook, copy?.subline, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
+  const hookText = String(copy?.hook || '').trim();
+  const sublineText = String(copy?.subline || '').trim();
+  const hasEllipsisTruncation = /\.\.\.|…/.test(hookText) || /\.\.\.|…/.test(sublineText);
+  const hasHangingSubline =
+    sublineText.length > 35 &&
+    !/[.!?]$/.test(sublineText) &&
+    HANGING_TAIL_RE.test(sublineText);
+
+  const contrastResults = await Promise.all(validFiles.map((fp) => auditThumbnailContrast(fp)));
+  const murkyIdx = contrastResults.findIndex((c) => c.murky);
+  const contrastStats = murkyIdx >= 0 ? contrastResults[murkyIdx] : (contrastResults[0] || { murky: false, mean: 0, stdev: 0 });
+
+  const copyBlob = [hookText, sublineText, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
   const checks = {
     noBoxyCutout: true,
     noGarbledText: true,
-    noTruncatedCopy: !/\.\.\.$/.test(String(copy?.hook || '').trim()),
+    noTruncatedCopy: !hasEllipsisTruncation && !hasHangingSubline,
     noFakeCtaButton: true,
     noDebugLabels: true,
-    lightingAndPolish: validFiles.length === keyframePaths.length,
+    lightingAndPolish: validFiles.length === keyframePaths.length && !contrastStats.murky,
   };
+
+  if (hasEllipsisTruncation) {
+    blockingIssues.push('Headline or subheadline contains ellipsis truncation (... or …).');
+  }
+  if (hasHangingSubline) {
+    blockingIssues.push('Subheadline appears cut off mid-sentence with a trailing hanging word.');
+  }
+  if (contrastStats.murky) {
+    blockingIssues.push(`Slide ${murkyIdx >= 0 ? murkyIdx + 1 : 1} is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
+  }
 
   for (const rule of FORBIDDEN_UI_PATTERNS) {
     if (rule.regex.test(copyBlob)) {
@@ -78,12 +123,8 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     }
   }
 
-  if (!checks.noTruncatedCopy) {
-    notes.push('Hook ends with ellipsis; consider shortening for complete headline impact.');
-  }
-
   const passedCount = Object.values(checks).filter(Boolean).length;
-  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 92;
+  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 94;
 
   return {
     score,
@@ -91,6 +132,7 @@ function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     blockingIssues,
     notes,
     checks,
+    contrastStats,
   };
 }
 
@@ -109,14 +151,18 @@ Context notes:
 
 Evaluate:
 1. noBoxyCutout: No hard opaque square box around any 3D presenter or avatar, and presenter eyes/head are cleanly framed with headroom (not clipped at the top).
-2. noGarbledText: Zero unreadable/gibberish AI-rendered phone mockup text.
-3. noTruncatedCopy: Main headlines, titles, and proof cards are complete, legible, not overlapping subtitles, and not cut off mid-sentence with ellipsis or container clipping.
+2. noGarbledText: Zero unreadable/gibberish text or confusing acronym-looking metrics (e.g. "0ms" looking like "Oms").
+3. noTruncatedCopy: Main headlines, titles, and benefit cards are complete, legible, not overlapping, and not cut off mid-sentence.
 4. noFakeCtaButton: No tacky bright cyan fake clickable pill button saying "SIGN UP FREE".
 5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
-6. lightingAndPolish: Clean studio lighting, high contrast, modern layout hierarchy.
+6. prominentBrandLockup: Brand logo AND app name are large, unmistakably legible even on a small phone grid thumbnail, accompanied by a plain-English descriptor of what the app does.
+7. clearFeaturesAndBenefits: Clear hook backed up by a concrete value proposition, metric, comparison, or crisp benefit visible on the creative (minimalist editorial posters, magazine covers, quote cards, comparison cards, and bento grids do NOT need bulky stacked checkmark boxes).
+8. highColorContrast: Every headline, subtext, label, pill, and footer across ALL slides has crisp, effortlessly readable contrast against its background (never dark text on dark backgrounds).
+9. noBakedBackgroundText: Zero unrelated baked-in background text (such as "Future of Data", "Lorem ipsum", clipped UI screenshots, or garbled AI letters) bleeding behind slide typography.
+10. lightingAndPolish: Clean studio lighting, high contrast, modern agency layout hierarchy.
 
 Return ONLY valid JSON:
-{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"lightingAndPolish":true}}`,
+{"score":0,"passed":true,"blockingIssues":[],"notes":[],"checks":{"noBoxyCutout":true,"noGarbledText":true,"noTruncatedCopy":true,"noFakeCtaButton":true,"noDebugLabels":true,"highColorContrast":true,"noBakedBackgroundText":true,"lightingAndPolish":true}}`,
       },
     ];
 
@@ -125,7 +171,7 @@ Return ONLY valid JSON:
       parts.push({ inlineData: { mimeType: 'image/png', data: b64 } });
     }
 
-    for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
+    for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash']) {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
         apiKey
       )}`;
@@ -164,6 +210,8 @@ export async function runVisualQualityGate({
   durationSec = 15,
   brand,
   copy = {},
+  creative = null,
+  archetypeId = null,
   outDir = null,
   minScore = 90,
   geminiApiKey = process.env.GEMINI_API_KEY,
@@ -174,7 +222,35 @@ export async function runVisualQualityGate({
   const extracted = videoPath ? await extractVideoKeyframes({ videoPath, durationSec, outDir: safeOut }) : [];
   const keyframePaths = extracted.length > 0 ? extracted : imagePaths.filter((p) => p && fs.existsSync(p));
 
-  const deterministic = runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const deterministic = await runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const dna = loadBrandCreativeDna(brand?.id);
+  if (
+    dna?.requireFullBleedVisual &&
+    archetypeId &&
+    (dna.bannedArchetypes || []).includes(String(archetypeId).toLowerCase())
+  ) {
+    deterministic.blockingIssues.push(
+      `Archetype "${archetypeId}" is banned for visual-first brand "${brand?.name || dna.name}". Use a full-bleed key-art archetype.`
+    );
+    deterministic.checks.lightingAndPolish = false;
+    deterministic.score = Math.min(deterministic.score, 45);
+    deterministic.passed = false;
+  }
+  if (creative) {
+    const cmo = auditCmoCreativePackage({
+      brandId: brand?.id || dna?.id,
+      brandName: brand?.name || dna?.name,
+      creative,
+      dna,
+    });
+    deterministic.checks.cmoCasualClarity = cmo.checks.noCrypticJargon;
+    deterministic.checks.clearFeaturesAndBenefits = cmo.checks.hasFeatureBenefits;
+    if (!cmo.passed) {
+      deterministic.blockingIssues.push(...cmo.violations.map((v) => `CMO Guardrail: ${v}`));
+      deterministic.score = Math.min(deterministic.score, 55);
+      deterministic.passed = false;
+    }
+  }
   const vision = await runGeminiVisionAudit({ keyframePaths, brand, apiKey: geminiApiKey });
 
   let mode = 'deterministic_offline';
@@ -185,7 +261,9 @@ export async function runVisualQualityGate({
 
   if (vision) {
     mode = 'gemini_vision';
-    finalScore = Math.max(0, Math.min(100, Math.round(Number(vision.score))));
+    const rawVisionScore = Number(vision.score);
+    const normalizedVisionScore = rawVisionScore > 0 && rawVisionScore <= 10 ? rawVisionScore * 10 : rawVisionScore;
+    finalScore = Math.max(0, Math.min(100, Math.round(normalizedVisionScore)));
     checks = { ...checks, ...(vision.checks || {}) };
     blockingIssues = Array.from(
       new Set([...(deterministic.blockingIssues || []), ...((vision.blockingIssues || []).filter(Boolean))])

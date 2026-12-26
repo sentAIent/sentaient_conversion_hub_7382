@@ -2,9 +2,9 @@ name: Autopilot Paced Library Drip & Performance Eval
 
 on:
   schedule:
-    # Paced 3x/day drip (spaced 8h apart: 11pm, 7am, 3pm PT = 7, 15, 23 UTC) -> 66 items over ~22 days (~3.1 weeks)
-    - cron: '0 7,15,23 * * *'
-    # Recurring performance eval & projection calibration 2h after publish slots
+    # Every 15 min cron tick (resilient to GH Actions cron delays); library-publisher.mjs enforces live Settings schedule & 20m cooldown (default: 5:00am-11:00pm PT every 30m + 2:00am PT overnight)
+    - cron: '*/15 * * * *'
+    # Recurring performance eval & projection calibration 3x/day
     - cron: '0 9,17,1 * * *'
   workflow_dispatch:
     inputs:
@@ -17,23 +17,43 @@ on:
           - publish_and_eval
           - eval_only
       min_score:
-        description: 'Minimum library quality score (80+ = all 66 A/S-grade pieces; S-grade 90+ always publish first)'
+        description: 'Minimum library quality score (80+ = all 181 unique A/S-grade pieces; S-grade 90+ always publish first)'
         required: true
         default: '80'
         type: string
       platforms:
         description: 'Comma-separated safe live platforms'
         required: true
-        default: 'instagram,facebook,linkedin'
+        default: 'instagram,facebook,linkedin,telegram'
         type: string
+      source:
+        description: 'Content source override (auto obeys hybrid mix in Settings)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - library
+          - new
+      ig_placements:
+        description: 'Instagram placements override (post, story, reel, or any combo)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - post,story
+          - post,story,reel
+          - story,reel
+          - post,reel
+          - post
+          - story
+          - reel
       dry_run:
         description: 'Dry run without posting live'
         required: true
         default: false
         type: boolean
-
-permissions:
-  contents: write
 
 concurrency:
   group: autopilot-library-eval
@@ -41,62 +61,107 @@ concurrency:
 
 jobs:
   library_drip:
-    if: github.event.schedule == '0 7,15,23 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish_and_eval')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: autopilot/publisher/package-lock.json
-      - run: npm install --prefix autopilot/publisher
+      - name: Restore Durable Publish Ledger Cache (Zero-Repeat Failsafe)
+        uses: actions/cache/restore@v4
+        with:
+          path: autopilot/publisher/data/library-publish-ledger.json
+          key: autopilot-ledger-v1-${{ github.run_id }}
+          restore-keys: |
+            autopilot-ledger-v1-
+      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
       - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
         env:
           CI: 'true'
           AUTOPILOT_PUBLISHER_MODE: direct_first
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+          LINKEDIN_USE_PERSONAL: ${{ secrets.LINKEDIN_USE_PERSONAL }}
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_ALWAYS_PUBLISH_IDS: ${{ secrets.INSTAGRAM_ALWAYS_PUBLISH_IDS }}
+          AUTOPILOT_INSTAGRAM_ALWAYS_CROSSPOST_DEFAULTS: 'true'
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_KEY_SECRET: ${{ secrets.X_API_KEY_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_POST_MODE: ${{ secrets.TIKTOK_POST_MODE }}
+          TIKTOK_PRIVACY_LEVEL: ${{ secrets.TIKTOK_PRIVACY_LEVEL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           AUTOPILOT_MEDIA_BUCKET: ${{ secrets.AUTOPILOT_MEDIA_BUCKET }}
+          AUTOPILOT_BRAND_ACCOUNTS_JSON: ${{ secrets.AUTOPILOT_BRAND_ACCOUNTS_JSON }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
           AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
           AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          ARGS="--limit 1 --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin' }} --approved"
+          if [ -z "${SUPABASE_SECRET_KEY}" ] && [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::warning::SUPABASE_SECRET_KEY is not set in GitHub Actions Secrets — relying on actions/cache failsafe for ledger persistence."
+          fi
+          ARGS="--limit 1 --approved"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
+          fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="${ARGS} --dry-run"
           fi
           node autopilot/publisher/src/library-publisher.mjs ${ARGS}
-      - name: Persist Updated Deduplication Ledger & Snapshot
-        if: inputs.dry_run != true
-        run: |
-          git config user.name "SentAIent Autopilot Bot"
-          git config user.email "autopilot@sentaient.com"
-          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json public/data/autopilot-planner-snapshot.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(autopilot): persist library publish ledger [skip ci]"
-            git pull --rebase origin main || true
-            git push origin HEAD:main || true
-          fi
+      - name: Save Durable Publish Ledger Cache (Zero-Repeat Failsafe)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: autopilot/publisher/data/library-publish-ledger.json
+          key: autopilot-ledger-v1-${{ github.run_id }}
+      - name: Archive Publish Ledger Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autopilot-ledger-${{ github.run_number }}
+          path: |
+            autopilot/publisher/data/
+            public/data/autopilot-eval-report.json
+          retention-days: 14
+          if-no-files-found: ignore
 
   recurring_eval:
     runs-on: ubuntu-latest
@@ -106,28 +171,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: autopilot/publisher/package-lock.json
-      - run: npm install --prefix autopilot/publisher
+      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
       - name: Run Performance Eval & Projection Calibration
         env:
           CI: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node autopilot/publisher/src/performance-eval.mjs
-      - name: Persist Updated Eval Report
-        run: |
-          git config user.name "SentAIent Autopilot Bot"
-          git config user.email "autopilot@sentaient.com"
-          git add autopilot/publisher/data/ public/data/autopilot-eval-report.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(autopilot): update performance eval report [skip ci]"
-            git pull --rebase origin main || true
-            git push origin HEAD:main || true
-          fi
       - name: Archive Eval Report Artifact
         if: always()
         uses: actions/upload-artifact@v4

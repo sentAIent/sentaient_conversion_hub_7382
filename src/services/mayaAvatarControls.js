@@ -6,6 +6,482 @@
 
 import * as THREE from 'three';
 
+export const AVATAR_BODY_POSES = [
+  {
+    id: 'relaxed_natural',
+    label: 'Relaxed Natural',
+    shortLabel: 'Relaxed',
+    icon: '🧍',
+    description: 'Easy everyday stance with natural elbow bend and subtle contrapposto.',
+    leftArm: { flexionRad: 0.07, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.24 },
+    rightArm: { flexionRad: 0.09, abductionRad: 0.09, axialTwistRad: -0.14, elbowFlexionRad: 0.34 },
+    spineYawRad: 0.032,
+    spineRollRad: 0.018,
+    spinePitchRad: 0.015,
+    headYawRad: 0.025,
+    headPitchRad: -0.012,
+    headRollRad: 0.018,
+  },
+  {
+    id: 'executive_confident',
+    label: 'Executive Confident',
+    shortLabel: 'Executive',
+    icon: '💼',
+    description: 'Upright composed posture with open shoulders and steady poise.',
+    leftArm: { flexionRad: 0.05, abductionRad: 0.12, axialTwistRad: 0.08, elbowFlexionRad: 0.28 },
+    rightArm: { flexionRad: 0.06, abductionRad: 0.12, axialTwistRad: -0.08, elbowFlexionRad: 0.28 },
+    spineYawRad: -0.015,
+    spineRollRad: 0,
+    spinePitchRad: -0.025,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0,
+  },
+  {
+    id: 'warm_welcome',
+    label: 'Warm Welcome',
+    shortLabel: 'Welcome',
+    icon: '🤗',
+    description: 'Open inviting forearms angled forward for friendly greetings.',
+    leftArm: { flexionRad: 0.24, abductionRad: 0.22, axialTwistRad: 0.24, elbowFlexionRad: 0.68 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.24, axialTwistRad: -0.26, elbowFlexionRad: 0.74 },
+    spineYawRad: 0.02,
+    spineRollRad: 0.01,
+    spinePitchRad: 0.03,
+    headYawRad: 0.02,
+    headPitchRad: 0.02,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'thoughtful_listen',
+    label: 'Thoughtful Listen',
+    shortLabel: 'Listening',
+    icon: '🤔',
+    description: 'Attentive lean with one hand raised thoughtfully near chin.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.09, axialTwistRad: 0.12, elbowFlexionRad: 0.36 },
+    rightArm: { flexionRad: 0.88, abductionRad: -0.1, axialTwistRad: -0.32, elbowFlexionRad: 1.88 },
+    spineYawRad: 0.04,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.03,
+    headYawRad: 0.08,
+    headPitchRad: -0.04,
+    headRollRad: 0.06,
+  },
+  {
+    id: 'arms_crossed',
+    label: 'Arms Crossed',
+    shortLabel: 'Crossed',
+    icon: '🙅',
+    description: 'Balanced folded-arm stance clamped cleanly outside the torso.',
+    leftArm: { flexionRad: 0.38, abductionRad: 0.06, axialTwistRad: 0.55, elbowFlexionRad: 1.56 },
+    rightArm: { flexionRad: 0.44, abductionRad: 0.06, axialTwistRad: -0.58, elbowFlexionRad: 1.62 },
+    spineYawRad: -0.04,
+    spineRollRad: 0.015,
+    spinePitchRad: -0.015,
+    headYawRad: 0.04,
+    headPitchRad: -0.01,
+    headRollRad: -0.02,
+  },
+  {
+    id: 'hands_on_hips',
+    label: 'Hands on Hips',
+    shortLabel: 'On Hips',
+    icon: '🦸',
+    description: 'Grounded confident stance with elbows flared outward.',
+    leftArm: { flexionRad: 0.1, abductionRad: 0.52, axialTwistRad: -0.32, elbowFlexionRad: 1.38 },
+    rightArm: { flexionRad: 0.1, abductionRad: 0.52, axialTwistRad: 0.32, elbowFlexionRad: 1.38 },
+    spineYawRad: 0.02,
+    spineRollRad: 0.01,
+    spinePitchRad: -0.02,
+    headYawRad: -0.02,
+    headPitchRad: -0.02,
+    headRollRad: 0.015,
+  },
+  {
+    id: 'open_presenter',
+    label: 'Open Presenter',
+    shortLabel: 'Presenter',
+    icon: '🎤',
+    description: 'Engaging spokesperson posture ready for demos and storytelling.',
+    leftArm: { flexionRad: 0.22, abductionRad: 0.18, axialTwistRad: 0.18, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.34, abductionRad: 0.28, axialTwistRad: -0.26, elbowFlexionRad: 1.06 },
+    spineYawRad: 0.05,
+    spineRollRad: 0.015,
+    spinePitchRad: 0.01,
+    headYawRad: -0.03,
+    headPitchRad: 0.0,
+    headRollRad: 0.02,
+  },
+  {
+    id: 'casual_lean',
+    label: 'Casual Lean',
+    shortLabel: 'Casual',
+    icon: '😌',
+    description: 'Asymmetrical everyday lean with one relaxed forearm forward.',
+    leftArm: { flexionRad: 0.04, abductionRad: 0.08, axialTwistRad: 0.1, elbowFlexionRad: 0.18 },
+    rightArm: { flexionRad: 0.18, abductionRad: 0.16, axialTwistRad: -0.2, elbowFlexionRad: 0.58 },
+    spineYawRad: 0.065,
+    spineRollRad: 0.035,
+    spinePitchRad: 0.02,
+    headYawRad: -0.05,
+    headPitchRad: 0.01,
+    headRollRad: -0.035,
+  },
+  {
+    id: 'at_ease',
+    label: 'At Ease',
+    shortLabel: 'At Ease',
+    icon: '🙏',
+    description: 'Poised forearms resting comfortably together in front of waist.',
+    leftArm: { flexionRad: 0.28, abductionRad: 0.04, axialTwistRad: 0.36, elbowFlexionRad: 0.82 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.04, axialTwistRad: -0.36, elbowFlexionRad: 0.84 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.01,
+    headYawRad: 0,
+    headPitchRad: 0.01,
+    headRollRad: 0.015,
+  },
+  {
+    id: 'friendly_wave',
+    label: 'Friendly Wave',
+    shortLabel: 'Wave',
+    icon: '👋',
+    description: 'Upbeat greeting pose with right hand raised warmly.',
+    leftArm: { flexionRad: 0.06, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.24 },
+    rightArm: { flexionRad: 0.68, abductionRad: 1.24, axialTwistRad: 0.42, elbowFlexionRad: 1.46 },
+    spineYawRad: -0.04,
+    spineRollRad: -0.02,
+    spinePitchRad: 0.01,
+    headYawRad: 0.04,
+    headPitchRad: 0.0,
+    headRollRad: 0.04,
+  },
+  {
+    id: 'gracious_bow',
+    label: 'Gracious Bow',
+    shortLabel: 'Bow',
+    icon: '🙇',
+    description: 'Warm respectful acknowledgment bow with hands centered.',
+    leftArm: { flexionRad: 0.6, abductionRad: -0.14, axialTwistRad: 0.26, elbowFlexionRad: 1.48 },
+    rightArm: { flexionRad: 0.6, abductionRad: -0.14, axialTwistRad: -0.26, elbowFlexionRad: 1.48 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.14,
+    headYawRad: 0,
+    headPitchRad: 0.14,
+    headRollRad: 0,
+  },
+  {
+    id: 'celebration',
+    label: 'Celebration',
+    shortLabel: 'Celebrate',
+    icon: '🎉',
+    description: 'Energetic celebratory arms lifted within safe anatomical limits.',
+    leftArm: { flexionRad: 0.56, abductionRad: 1.22, axialTwistRad: -0.35, elbowFlexionRad: 0.92 },
+    rightArm: { flexionRad: 0.56, abductionRad: 1.22, axialTwistRad: 0.35, elbowFlexionRad: 0.92 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: -0.05,
+    headYawRad: 0,
+    headPitchRad: -0.06,
+    headRollRad: 0,
+  },
+];
+
+export const MI_AMOR_ROMANTIC_GESTURES = [
+  {
+    id: 'blow_kiss',
+    label: 'Blow Kiss',
+    shortLabel: 'Blow Kiss',
+    icon: '😘',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Right hand raised gracefully near lips to blow a warm kiss.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.3 },
+    rightArm: { flexionRad: 1.02, abductionRad: 0.14, axialTwistRad: -0.28, elbowFlexionRad: 1.62 },
+    spineYawRad: -0.04,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.04,
+    headYawRad: 0.04,
+    headPitchRad: -0.03,
+    headRollRad: 0.08,
+  },
+  {
+    id: 'heart_hands',
+    label: 'Heart Hands',
+    shortLabel: 'Heart',
+    icon: '🫶',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Both hands framed together in front of chest in a warm heart gesture.',
+    leftArm: { flexionRad: 0.54, abductionRad: 0.12, axialTwistRad: 0.42, elbowFlexionRad: 1.44 },
+    rightArm: { flexionRad: 0.54, abductionRad: 0.12, axialTwistRad: -0.42, elbowFlexionRad: 1.44 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.03,
+    headYawRad: 0,
+    headPitchRad: 0.02,
+    headRollRad: 0.04,
+  },
+  {
+    id: 'shy_fidget',
+    label: 'Shy Fidget',
+    shortLabel: 'Shy',
+    icon: '🙈',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Sweet bashful lean with hands softly tucked near collarbone.',
+    leftArm: { flexionRad: 0.36, abductionRad: 0.06, axialTwistRad: 0.38, elbowFlexionRad: 1.18 },
+    rightArm: { flexionRad: 0.42, abductionRad: 0.04, axialTwistRad: -0.42, elbowFlexionRad: 1.24 },
+    spineYawRad: 0.07,
+    spineRollRad: 0.035,
+    spinePitchRad: 0.06,
+    headYawRad: -0.1,
+    headPitchRad: 0.08,
+    headRollRad: 0.09,
+  },
+  {
+    id: 'open_hug',
+    label: 'Open Hug',
+    shortLabel: 'Hug',
+    icon: '🫂',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Wide welcoming arms open for an affectionate virtual embrace.',
+    leftArm: { flexionRad: 0.62, abductionRad: 0.68, axialTwistRad: 0.24, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.62, abductionRad: 0.68, axialTwistRad: -0.24, elbowFlexionRad: 0.88 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.05,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0.05,
+  },
+  {
+    id: 'champagne_toast',
+    label: 'Champagne Toast',
+    shortLabel: 'Toast',
+    icon: '🥂',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Right arm raised in an inviting celebratory toast.',
+    leftArm: { flexionRad: 0.14, abductionRad: 0.12, axialTwistRad: 0.16, elbowFlexionRad: 0.48 },
+    rightArm: { flexionRad: 0.78, abductionRad: 0.24, axialTwistRad: -0.18, elbowFlexionRad: 1.18 },
+    spineYawRad: -0.05,
+    spineRollRad: -0.02,
+    spinePitchRad: -0.02,
+    headYawRad: 0.04,
+    headPitchRad: -0.04,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'slow_sway',
+    label: 'Slow Sway',
+    shortLabel: 'Sway',
+    icon: '💃',
+    tier: 'standard',
+    goldPrice: 100,
+    cashPrice: 0,
+    description: 'Gentle dance-floor tilt with poised lifted forearms.',
+    leftArm: { flexionRad: 0.34, abductionRad: 0.32, axialTwistRad: 0.2, elbowFlexionRad: 0.94 },
+    rightArm: { flexionRad: 0.44, abductionRad: 0.42, axialTwistRad: -0.22, elbowFlexionRad: 1.06 },
+    spineYawRad: 0.09,
+    spineRollRad: 0.05,
+    spinePitchRad: -0.02,
+    headYawRad: -0.06,
+    headPitchRad: -0.02,
+    headRollRad: 0.07,
+  },
+  {
+    id: 'flirty_lean',
+    label: 'Flirty Lean',
+    shortLabel: 'Flirty',
+    icon: '😏',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Confident asymmetrical lean with one hip grounded and playful tilt.',
+    leftArm: { flexionRad: 0.12, abductionRad: 0.44, axialTwistRad: -0.28, elbowFlexionRad: 1.3 },
+    rightArm: { flexionRad: 0.28, abductionRad: 0.18, axialTwistRad: -0.24, elbowFlexionRad: 0.72 },
+    spineYawRad: 0.08,
+    spineRollRad: 0.04,
+    spinePitchRad: 0.04,
+    headYawRad: -0.08,
+    headPitchRad: 0.02,
+    headRollRad: -0.08,
+  },
+  {
+    id: 'hand_on_heart',
+    label: 'Hand on Heart',
+    shortLabel: 'Devotion',
+    icon: '💖',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Sincere affectionate pose with right hand resting over the heart.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.1, axialTwistRad: 0.12, elbowFlexionRad: 0.26 },
+    rightArm: { flexionRad: 0.52, abductionRad: 0.04, axialTwistRad: -0.48, elbowFlexionRad: 1.54 },
+    spineYawRad: 0.03,
+    spineRollRad: 0.02,
+    spinePitchRad: 0.03,
+    headYawRad: 0.02,
+    headPitchRad: 0.04,
+    headRollRad: 0.05,
+  },
+  {
+    id: 'stargaze',
+    label: 'Stargaze',
+    shortLabel: 'Stargaze',
+    icon: '🌌',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Dreamy upward gaze with soft relaxed chest posture.',
+    leftArm: { flexionRad: 0.16, abductionRad: 0.16, axialTwistRad: 0.18, elbowFlexionRad: 0.44 },
+    rightArm: { flexionRad: 0.18, abductionRad: 0.16, axialTwistRad: -0.18, elbowFlexionRad: 0.48 },
+    spineYawRad: -0.03,
+    spineRollRad: -0.02,
+    spinePitchRad: -0.08,
+    headYawRad: 0.08,
+    headPitchRad: -0.24,
+    headRollRad: 0.06,
+  },
+  {
+    id: 'applause',
+    label: 'Warm Applause',
+    shortLabel: 'Applause',
+    icon: '👏',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Joyful supportive hands gathered in front of chest.',
+    leftArm: { flexionRad: 0.46, abductionRad: 0.12, axialTwistRad: 0.34, elbowFlexionRad: 1.24 },
+    rightArm: { flexionRad: 0.46, abductionRad: 0.12, axialTwistRad: -0.34, elbowFlexionRad: 1.24 },
+    spineYawRad: 0,
+    spineRollRad: 0,
+    spinePitchRad: 0.02,
+    headYawRad: 0,
+    headPitchRad: -0.02,
+    headRollRad: 0.03,
+  },
+  {
+    id: 'hair_tuck',
+    label: 'Hair Tuck',
+    shortLabel: 'Hair Tuck',
+    icon: '✨',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Subtle charming gesture raising right hand softly near temple.',
+    leftArm: { flexionRad: 0.08, abductionRad: 0.08, axialTwistRad: 0.12, elbowFlexionRad: 0.28 },
+    rightArm: { flexionRad: 0.96, abductionRad: 0.36, axialTwistRad: -0.22, elbowFlexionRad: 1.72 },
+    spineYawRad: 0.04,
+    spineRollRad: 0.025,
+    spinePitchRad: 0.01,
+    headYawRad: -0.06,
+    headPitchRad: 0.02,
+    headRollRad: 0.08,
+  },
+  {
+    id: 'serenade_bow',
+    label: 'Serenade Bow',
+    shortLabel: 'Serenade',
+    icon: '🌹',
+    tier: 'premium',
+    goldPrice: 0,
+    cashPrice: 1.99,
+    description: 'Classic romantic bow with one hand extended and the other over torso.',
+    leftArm: { flexionRad: 0.34, abductionRad: 0.28, axialTwistRad: 0.26, elbowFlexionRad: 0.88 },
+    rightArm: { flexionRad: 0.56, abductionRad: 0.08, axialTwistRad: -0.42, elbowFlexionRad: 1.48 },
+    spineYawRad: 0.05,
+    spineRollRad: 0,
+    spinePitchRad: 0.18,
+    headYawRad: 0,
+    headPitchRad: 0.1,
+    headRollRad: 0.04,
+  },
+];
+
+export const MI_AMOR_GESTURES = [
+  ...AVATAR_BODY_POSES.map((pose, idx) => ({
+    ...pose,
+    tier: idx < 10 ? 'free' : 'standard',
+    goldPrice: idx < 10 ? 0 : 100,
+    cashPrice: 0,
+  })),
+  ...MI_AMOR_ROMANTIC_GESTURES,
+];
+
+const BODY_POSE_MAP = new Map([
+  ...AVATAR_BODY_POSES.map((p) => [p.id, p]),
+  ...MI_AMOR_ROMANTIC_GESTURES.map((p) => [p.id, p]),
+]);
+
+export function normalizeBodyPoseId(poseId) {
+  const key = String(poseId || '').trim().toLowerCase();
+  return BODY_POSE_MAP.has(key) ? key : 'relaxed_natural';
+}
+
+export function getAvatarBodyPose(poseId) {
+  return BODY_POSE_MAP.get(normalizeBodyPoseId(poseId)) || AVATAR_BODY_POSES[0];
+}
+
+export function serializeManualPoseSnapshot(manualLimbPosesMap, manualHeadPose) {
+  const limbs = {};
+  if (manualLimbPosesMap && typeof manualLimbPosesMap.forEach === 'function') {
+    manualLimbPosesMap.forEach((pose, chainId) => {
+      if (pose?.upper && pose?.lower) {
+        limbs[chainId] = {
+          upper: [pose.upper.x, pose.upper.y, pose.upper.z, pose.upper.w],
+          lower: [pose.lower.x, pose.lower.y, pose.lower.z, pose.lower.w],
+        };
+      }
+    });
+  }
+  const head = manualHeadPose
+    ? {
+        yawRad: Number(manualHeadPose.yawRad) || 0,
+        pitchRad: Number(manualHeadPose.pitchRad) || 0,
+        rollRad: Number(manualHeadPose.rollRad) || 0,
+      }
+    : null;
+  if (Object.keys(limbs).length === 0 && !head) return null;
+  return { limbs, head };
+}
+
+export function deserializeManualPoseSnapshot(snapshot) {
+  const limbMap = new Map();
+  if (snapshot?.limbs && typeof snapshot.limbs === 'object') {
+    for (const [chainId, pose] of Object.entries(snapshot.limbs)) {
+      if (
+        Array.isArray(pose?.upper) &&
+        pose.upper.length === 4 &&
+        Array.isArray(pose?.lower) &&
+        pose.lower.length === 4
+      ) {
+        limbMap.set(chainId, {
+          upper: new THREE.Quaternion(pose.upper[0], pose.upper[1], pose.upper[2], pose.upper[3]).normalize(),
+          lower: new THREE.Quaternion(pose.lower[0], pose.lower[1], pose.lower[2], pose.lower[3]).normalize(),
+        });
+      }
+    }
+  }
+  const head = snapshot?.head && Number.isFinite(Number(snapshot.head.yawRad))
+    ? {
+        yawRad: Number(snapshot.head.yawRad) || 0,
+        pitchRad: Number(snapshot.head.pitchRad) || 0,
+        rollRad: Number(snapshot.head.rollRad) || 0,
+      }
+    : null;
+  return { limbMap, head };
+}
+
 export const AVATAR_FACIAL_EXPRESSIONS = [
   { id: 'neutral', emoji: '😐', label: 'Neutral' },
   { id: 'happy', emoji: '😊', label: 'Happy' },
@@ -21,7 +497,43 @@ export const AVATAR_FACIAL_EXPRESSIONS = [
   { id: 'playful', emoji: '😜', label: 'Playful' },
 ];
 
-const VALID_EXPRESSION_IDS = new Set(AVATAR_FACIAL_EXPRESSIONS.map((e) => e.id));
+export const MI_AMOR_EXTRA_EXPRESSIONS = [
+  // 8 additional standard expressions (12 core + 8 = 20 standard)
+  { id: 'flirty', emoji: '😏', label: 'Flirty', tier: 'standard', goldPrice: 0, cashPrice: 0 },
+  { id: 'blushing', emoji: '🥰', label: 'Blushing', tier: 'standard', goldPrice: 0, cashPrice: 0 },
+  { id: 'dreamy', emoji: '😌', label: 'Dreamy', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'smirk', emoji: '😎', label: 'Smirk', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'curious', emoji: '🧐', label: 'Curious', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'relieved', emoji: '😮‍💨', label: 'Relieved', tier: 'standard', goldPrice: 80, cashPrice: 0 },
+  { id: 'proud', emoji: '🥹', label: 'Proud', tier: 'standard', goldPrice: 100, cashPrice: 0 },
+  { id: 'shy', emoji: '🙈', label: 'Shy', tier: 'standard', goldPrice: 100, cashPrice: 0 },
+  // 10 premium expressions ($2.49 Cash each)
+  { id: 'starstruck', emoji: '🤩', label: 'Starstruck', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'adore', emoji: '😍', label: 'Adore', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'smitten', emoji: '💘', label: 'Smitten', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'cheeks_puffed', emoji: '😚', label: 'Pouty Cute', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'giggle', emoji: '🤭', label: 'Giggle', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'serene', emoji: '🕊️', label: 'Serene', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'mischievous', emoji: '😈', label: 'Mischievous', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'butterflies', emoji: '🦋', label: 'Butterflies', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'melt', emoji: '🫠', label: 'Melt', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+  { id: 'soulful_gaze', emoji: '✨', label: 'Soulful Gaze', tier: 'premium', goldPrice: 0, cashPrice: 2.49 },
+];
+
+export const MI_AMOR_EXPRESSIONS = [
+  ...AVATAR_FACIAL_EXPRESSIONS.map((e) => ({
+    ...e,
+    tier: 'standard',
+    goldPrice: 0,
+    cashPrice: 0,
+  })),
+  ...MI_AMOR_EXTRA_EXPRESSIONS,
+];
+
+const VALID_EXPRESSION_IDS = new Set([
+  ...AVATAR_FACIAL_EXPRESSIONS.map((e) => e.id),
+  ...MI_AMOR_EXTRA_EXPRESSIONS.map((e) => e.id),
+]);
 
 export function normalizeExpressionId(emotion) {
   const key = String(emotion || '').trim().toLowerCase();
@@ -255,6 +767,156 @@ function buildRocketboxTargets(expr, { isSpeaking, talkValue, smileStrength }) {
       t.AK_25_JawOpen = 0.32;
       t.AK_04_BrowOuterUpLeft = 0.34;
       break;
+    case 'flirty':
+      t.AK_44_MouthSmileLeft = 0.54;
+      t.AK_45_MouthSmileRight = 0.24;
+      t.AK_04_BrowOuterUpLeft = 0.36;
+      t.AK_01_BrowDownRight = 0.18;
+      t.AK_19_EyeSquintLeft = 0.22;
+      t.AK_20_EyeSquintRight = 0.28;
+      break;
+    case 'blushing':
+      t.AK_44_MouthSmileLeft = 0.62;
+      t.AK_45_MouthSmileRight = 0.62;
+      t.AK_07_CheekSquintLeft = 0.42;
+      t.AK_08_CheekSquintRight = 0.42;
+      t.AK_03_BrowInnerUp = 0.28;
+      t.AK_19_EyeSquintLeft = 0.18;
+      t.AK_20_EyeSquintRight = 0.18;
+      break;
+    case 'dreamy':
+      t.AK_44_MouthSmileLeft = 0.38;
+      t.AK_45_MouthSmileRight = 0.38;
+      t.AK_03_BrowInnerUp = 0.22;
+      t.AK_19_EyeSquintLeft = 0.3;
+      t.AK_20_EyeSquintRight = 0.3;
+      break;
+    case 'smirk':
+      t.AK_44_MouthSmileLeft = 0.68;
+      t.AK_45_MouthSmileRight = 0.12;
+      t.AK_04_BrowOuterUpLeft = 0.24;
+      t.AK_02_BrowDownRight = 0.2;
+      t.AK_07_CheekSquintLeft = 0.24;
+      break;
+    case 'curious':
+      t.AK_04_BrowOuterUpLeft = 0.58;
+      t.AK_02_BrowDownRight = 0.3;
+      t.AK_03_BrowInnerUp = 0.24;
+      t.AK_32_MouthFunnel = 0.18;
+      t.AK_44_MouthSmileLeft = 0.18;
+      t.AK_45_MouthSmileRight = 0.18;
+      break;
+    case 'relieved':
+      t.AK_44_MouthSmileLeft = 0.4;
+      t.AK_45_MouthSmileRight = 0.4;
+      t.AK_03_BrowInnerUp = 0.16;
+      t.AK_19_EyeSquintLeft = 0.24;
+      t.AK_20_EyeSquintRight = 0.24;
+      t.AK_32_MouthFunnel = 0.2;
+      break;
+    case 'proud':
+      t.AK_44_MouthSmileLeft = 0.58;
+      t.AK_45_MouthSmileRight = 0.58;
+      t.AK_07_CheekSquintLeft = 0.28;
+      t.AK_08_CheekSquintRight = 0.28;
+      t.AK_04_BrowOuterUpLeft = 0.18;
+      t.AK_05_BrowOuterUpRight = 0.18;
+      break;
+    case 'shy':
+      t.AK_44_MouthSmileLeft = 0.32;
+      t.AK_45_MouthSmileRight = 0.32;
+      t.AK_03_BrowInnerUp = 0.38;
+      t.AK_36_MouthPressLeft = 0.24;
+      t.AK_37_MouthPressRight = 0.24;
+      t.AK_07_CheekSquintLeft = 0.2;
+      t.AK_08_CheekSquintRight = 0.2;
+      break;
+    case 'starstruck':
+      t.AK_44_MouthSmileLeft = 0.82;
+      t.AK_45_MouthSmileRight = 0.82;
+      t.AK_21_EyeWideLeft = 0.62;
+      t.AK_22_EyeWideRight = 0.62;
+      t.AK_03_BrowInnerUp = 0.54;
+      t.AK_04_BrowOuterUpLeft = 0.48;
+      t.AK_05_BrowOuterUpRight = 0.48;
+      t.AK_25_JawOpen = 0.26;
+      break;
+    case 'adore':
+      t.AK_44_MouthSmileLeft = 0.68;
+      t.AK_45_MouthSmileRight = 0.68;
+      t.AK_07_CheekSquintLeft = 0.48;
+      t.AK_08_CheekSquintRight = 0.48;
+      t.AK_03_BrowInnerUp = 0.42;
+      t.AK_19_EyeSquintLeft = 0.22;
+      t.AK_20_EyeSquintRight = 0.22;
+      break;
+    case 'smitten':
+      t.AK_44_MouthSmileLeft = 0.72;
+      t.AK_45_MouthSmileRight = 0.72;
+      t.AK_07_CheekSquintLeft = 0.5;
+      t.AK_08_CheekSquintRight = 0.5;
+      t.AK_38_MouthPucker = 0.22;
+      t.AK_03_BrowInnerUp = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t.AK_06_CheekPuff = 0.85;
+      t.AK_38_MouthPucker = 0.52;
+      t.AK_01_BrowDownLeft = 0.16;
+      t.AK_02_BrowDownRight = 0.16;
+      break;
+    case 'giggle':
+      t.AK_44_MouthSmileLeft = 0.74;
+      t.AK_45_MouthSmileRight = 0.74;
+      t.AK_07_CheekSquintLeft = 0.52;
+      t.AK_08_CheekSquintRight = 0.52;
+      t.AK_19_EyeSquintLeft = 0.42;
+      t.AK_20_EyeSquintRight = 0.42;
+      t.AK_36_MouthPressLeft = 0.18;
+      t.AK_37_MouthPressRight = 0.18;
+      break;
+    case 'serene':
+      t.AK_44_MouthSmileLeft = 0.34;
+      t.AK_45_MouthSmileRight = 0.34;
+      t.AK_19_EyeSquintLeft = 0.28;
+      t.AK_20_EyeSquintRight = 0.28;
+      t.AK_07_CheekSquintLeft = 0.18;
+      t.AK_08_CheekSquintRight = 0.18;
+      break;
+    case 'mischievous':
+      t.AK_44_MouthSmileLeft = 0.72;
+      t.AK_45_MouthSmileRight = 0.42;
+      t.AK_01_BrowDownLeft = 0.44;
+      t.AK_02_BrowDownRight = 0.34;
+      t.AK_19_EyeSquintLeft = 0.3;
+      t.AK_20_EyeSquintRight = 0.3;
+      break;
+    case 'butterflies':
+      t.AK_44_MouthSmileLeft = 0.56;
+      t.AK_45_MouthSmileRight = 0.56;
+      t.AK_03_BrowInnerUp = 0.46;
+      t.AK_21_EyeWideLeft = 0.24;
+      t.AK_22_EyeWideRight = 0.24;
+      t.AK_07_CheekSquintLeft = 0.34;
+      t.AK_08_CheekSquintRight = 0.34;
+      break;
+    case 'melt':
+      t.AK_44_MouthSmileLeft = 0.64;
+      t.AK_45_MouthSmileRight = 0.64;
+      t.AK_03_BrowInnerUp = 0.34;
+      t.AK_19_EyeSquintLeft = 0.36;
+      t.AK_20_EyeSquintRight = 0.36;
+      t.AK_07_CheekSquintLeft = 0.4;
+      t.AK_08_CheekSquintRight = 0.4;
+      break;
+    case 'soulful_gaze':
+      t.AK_44_MouthSmileLeft = 0.3;
+      t.AK_45_MouthSmileRight = 0.3;
+      t.AK_03_BrowInnerUp = 0.36;
+      t.AK_07_CheekSquintLeft = 0.18;
+      t.AK_08_CheekSquintRight = 0.18;
+      t.AK_21_EyeWideLeft = 0.22;
+      t.AK_22_EyeWideRight = 0.22;
+      break;
     case 'neutral':
     default:
       t.AK_44_MouthSmileLeft = baseSmile;
@@ -354,6 +1016,137 @@ function buildValidTargets(expr, { isSpeaking, talkValue, smileStrength }) {
       t['OutMiddle_tg_h'] = 0.85;
       t['h_expressions.LbrowUp_h'] = 0.34;
       break;
+    case 'flirty':
+      t['h_expressions.LsmileClose_h'] = 0.52;
+      t['h_expressions.RsmileClose_h'] = 0.24;
+      t['h_expressions.LbrowUp_h'] = 0.36;
+      t['h_expressions.RbrowDown_h'] = 0.16;
+      t['h_expressions.Lsquint_h'] = 0.22;
+      t['h_expressions.Rsquint_h'] = 0.28;
+      break;
+    case 'blushing':
+      t['h_expressions.LsmileClose_h'] = 0.58;
+      t['h_expressions.RsmileClose_h'] = 0.58;
+      t['h_expressions.Lsquint_h'] = 0.36;
+      t['h_expressions.Rsquint_h'] = 0.36;
+      t['h_expressions.LbrowUp_h'] = 0.24;
+      t['h_expressions.RbrowUp_h'] = 0.24;
+      break;
+    case 'dreamy':
+      t['h_expressions.LsmileClose_h'] = 0.38;
+      t['h_expressions.RsmileClose_h'] = 0.38;
+      t['h_expressions.Lsquint_h'] = 0.32;
+      t['h_expressions.Rsquint_h'] = 0.32;
+      t['h_expressions.LbrowUp_h'] = 0.18;
+      t['h_expressions.RbrowUp_h'] = 0.18;
+      break;
+    case 'smirk':
+      t['h_expressions.LsmileClose_h'] = 0.66;
+      t['h_expressions.RsmileClose_h'] = 0.12;
+      t['h_expressions.LbrowUp_h'] = 0.26;
+      t['h_expressions.RbrowDown_h'] = 0.18;
+      break;
+    case 'curious':
+      t['h_expressions.LbrowUp_h'] = 0.56;
+      t['h_expressions.RbrowDown_h'] = 0.28;
+      t['h_expressions.LeyeOpen_h'] = 0.28;
+      t['h_expressions.LsmileClose_h'] = 0.18;
+      t['h_expressions.RsmileClose_h'] = 0.18;
+      break;
+    case 'relieved':
+      t['h_expressions.LsmileClose_h'] = 0.4;
+      t['h_expressions.RsmileClose_h'] = 0.4;
+      t['h_expressions.Lsquint_h'] = 0.22;
+      t['h_expressions.Rsquint_h'] = 0.22;
+      break;
+    case 'proud':
+      t['h_expressions.LsmileClose_h'] = 0.56;
+      t['h_expressions.RsmileClose_h'] = 0.56;
+      t['h_expressions.Lsquint_h'] = 0.26;
+      t['h_expressions.Rsquint_h'] = 0.26;
+      t['h_expressions.LLbrowUp_h'] = 0.18;
+      t['h_expressions.RRbrowUp_h'] = 0.18;
+      break;
+    case 'shy':
+      t['h_expressions.LsmileClose_h'] = 0.3;
+      t['h_expressions.RsmileClose_h'] = 0.3;
+      t['h_expressions.Lpityful_h'] = 0.26;
+      t['h_expressions.Rpityful_h'] = 0.26;
+      t['h_expressions.Lsquint_h'] = 0.18;
+      t['h_expressions.Rsquint_h'] = 0.18;
+      break;
+    case 'starstruck':
+      t['h_expressions.LsmileOpen_h'] = 0.72;
+      t['h_expressions.RsmileOpen_h'] = 0.72;
+      t['h_expressions.LeyeOpen_h'] = 0.58;
+      t['h_expressions.ReyeOpen_h'] = 0.58;
+      t['h_expressions.LbrowUp_h'] = 0.54;
+      t['h_expressions.RbrowUp_h'] = 0.54;
+      break;
+    case 'adore':
+      t['h_expressions.LsmileClose_h'] = 0.64;
+      t['h_expressions.RsmileClose_h'] = 0.64;
+      t['h_expressions.Lsquint_h'] = 0.42;
+      t['h_expressions.Rsquint_h'] = 0.42;
+      t['h_expressions.LbrowUp_h'] = 0.36;
+      t['h_expressions.RbrowUp_h'] = 0.36;
+      break;
+    case 'smitten':
+      t['h_expressions.LsmileClose_h'] = 0.68;
+      t['h_expressions.RsmileClose_h'] = 0.68;
+      t['h_expressions.Kiss_h'] = 0.22;
+      t['h_expressions.Lsquint_h'] = 0.36;
+      t['h_expressions.Rsquint_h'] = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t['h_expressions.Kiss_h'] = 0.62;
+      t['h_expressions.LbrowDown_h'] = 0.18;
+      t['h_expressions.RbrowDown_h'] = 0.18;
+      break;
+    case 'giggle':
+      t['h_expressions.LsmileClose_h'] = 0.7;
+      t['h_expressions.RsmileClose_h'] = 0.7;
+      t['h_expressions.Lsquint_h'] = 0.48;
+      t['h_expressions.Rsquint_h'] = 0.48;
+      break;
+    case 'serene':
+      t['h_expressions.LsmileClose_h'] = 0.32;
+      t['h_expressions.RsmileClose_h'] = 0.32;
+      t['h_expressions.Lsquint_h'] = 0.26;
+      t['h_expressions.Rsquint_h'] = 0.26;
+      break;
+    case 'mischievous':
+      t['h_expressions.LsmileClose_h'] = 0.68;
+      t['h_expressions.RsmileClose_h'] = 0.4;
+      t['h_expressions.LbrowDown_h'] = 0.42;
+      t['h_expressions.RbrowDown_h'] = 0.34;
+      t['h_expressions.Lsquint_h'] = 0.28;
+      t['h_expressions.Rsquint_h'] = 0.28;
+      break;
+    case 'butterflies':
+      t['h_expressions.LsmileClose_h'] = 0.54;
+      t['h_expressions.RsmileClose_h'] = 0.54;
+      t['h_expressions.LbrowUp_h'] = 0.42;
+      t['h_expressions.RbrowUp_h'] = 0.42;
+      t['h_expressions.LeyeOpen_h'] = 0.22;
+      t['h_expressions.ReyeOpen_h'] = 0.22;
+      break;
+    case 'melt':
+      t['h_expressions.LsmileClose_h'] = 0.6;
+      t['h_expressions.RsmileClose_h'] = 0.6;
+      t['h_expressions.Lsquint_h'] = 0.38;
+      t['h_expressions.Rsquint_h'] = 0.38;
+      t['h_expressions.Lpityful_h'] = 0.22;
+      t['h_expressions.Rpityful_h'] = 0.22;
+      break;
+    case 'soulful_gaze':
+      t['h_expressions.LsmileClose_h'] = 0.28;
+      t['h_expressions.RsmileClose_h'] = 0.28;
+      t['h_expressions.LbrowUp_h'] = 0.32;
+      t['h_expressions.RbrowUp_h'] = 0.32;
+      t['h_expressions.LeyeOpen_h'] = 0.24;
+      t['h_expressions.ReyeOpen_h'] = 0.24;
+      break;
     case 'neutral':
     default:
       t['h_expressions.RsmileClose_h'] = baseSmile;
@@ -452,6 +1245,137 @@ function buildArkitCamelTargets(expr, { isSpeaking, talkValue, smileStrength }) 
       t.jawOpen = 0.34;
       t.browOuterUpLeft = 0.35;
       break;
+    case 'flirty':
+      t.mouthSmile = 0.44;
+      t.mouthSmileLeft = 0.6;
+      t.mouthSmileRight = 0.24;
+      t.browOuterUpLeft = 0.36;
+      t.browDownRight = 0.18;
+      t.eyeSquintLeft = 0.2;
+      t.eyeSquintRight = 0.28;
+      break;
+    case 'blushing':
+      t.mouthSmile = 0.66;
+      t.mouthSmileLeft = 0.62;
+      t.mouthSmileRight = 0.62;
+      t.cheekSquintLeft = 0.42;
+      t.cheekSquintRight = 0.42;
+      t.browInnerUp = 0.26;
+      break;
+    case 'dreamy':
+      t.mouthSmile = 0.42;
+      t.mouthSmileLeft = 0.38;
+      t.mouthSmileRight = 0.38;
+      t.eyeSquintLeft = 0.3;
+      t.eyeSquintRight = 0.3;
+      t.browInnerUp = 0.2;
+      break;
+    case 'smirk':
+      t.mouthSmile = 0.42;
+      t.mouthSmileLeft = 0.72;
+      t.mouthSmileRight = 0.12;
+      t.browOuterUpLeft = 0.24;
+      t.browDownRight = 0.2;
+      break;
+    case 'curious':
+      t.browOuterUpLeft = 0.58;
+      t.browDownRight = 0.3;
+      t.mouthFunnel = 0.2;
+      t.mouthSmile = 0.2;
+      break;
+    case 'relieved':
+      t.mouthSmile = 0.44;
+      t.eyeSquintLeft = 0.24;
+      t.eyeSquintRight = 0.24;
+      t.mouthFunnel = 0.18;
+      break;
+    case 'proud':
+      t.mouthSmile = 0.64;
+      t.mouthSmileLeft = 0.6;
+      t.mouthSmileRight = 0.6;
+      t.cheekSquintLeft = 0.28;
+      t.cheekSquintRight = 0.28;
+      t.browOuterUpLeft = 0.18;
+      t.browOuterUpRight = 0.18;
+      break;
+    case 'shy':
+      t.mouthSmile = 0.34;
+      t.browInnerUp = 0.38;
+      t.cheekSquintLeft = 0.22;
+      t.cheekSquintRight = 0.22;
+      break;
+    case 'starstruck':
+      t.mouthSmile = 0.88;
+      t.mouthSmileLeft = 0.84;
+      t.mouthSmileRight = 0.84;
+      t.eyeWideLeft = 0.62;
+      t.eyeWideRight = 0.62;
+      t.browInnerUp = 0.54;
+      t.jawOpen = 0.28;
+      break;
+    case 'adore':
+      t.mouthSmile = 0.74;
+      t.mouthSmileLeft = 0.7;
+      t.mouthSmileRight = 0.7;
+      t.cheekSquintLeft = 0.48;
+      t.cheekSquintRight = 0.48;
+      t.browInnerUp = 0.4;
+      break;
+    case 'smitten':
+      t.mouthSmile = 0.78;
+      t.cheekSquintLeft = 0.5;
+      t.cheekSquintRight = 0.5;
+      t.mouthPucker = 0.22;
+      t.browInnerUp = 0.36;
+      break;
+    case 'cheeks_puffed':
+      t.cheekPuff = 0.88;
+      t.mouthPucker = 0.54;
+      t.browDownLeft = 0.16;
+      t.browDownRight = 0.16;
+      break;
+    case 'giggle':
+      t.mouthSmile = 0.78;
+      t.cheekSquintLeft = 0.52;
+      t.cheekSquintRight = 0.52;
+      t.eyeSquintLeft = 0.42;
+      t.eyeSquintRight = 0.42;
+      break;
+    case 'serene':
+      t.mouthSmile = 0.36;
+      t.eyeSquintLeft = 0.28;
+      t.eyeSquintRight = 0.28;
+      break;
+    case 'mischievous':
+      t.mouthSmileLeft = 0.74;
+      t.mouthSmileRight = 0.42;
+      t.browDownLeft = 0.44;
+      t.browDownRight = 0.34;
+      t.eyeSquintLeft = 0.3;
+      t.eyeSquintRight = 0.3;
+      break;
+    case 'butterflies':
+      t.mouthSmile = 0.6;
+      t.browInnerUp = 0.46;
+      t.eyeWideLeft = 0.24;
+      t.eyeWideRight = 0.24;
+      t.cheekSquintLeft = 0.34;
+      t.cheekSquintRight = 0.34;
+      break;
+    case 'melt':
+      t.mouthSmile = 0.68;
+      t.browInnerUp = 0.34;
+      t.eyeSquintLeft = 0.36;
+      t.eyeSquintRight = 0.36;
+      t.cheekSquintLeft = 0.4;
+      t.cheekSquintRight = 0.4;
+      break;
+    case 'soulful_gaze':
+      t.mouthSmile = 0.32;
+      t.browInnerUp = 0.36;
+      t.eyeWideLeft = 0.22;
+      t.eyeWideRight = 0.22;
+      break;
     case 'neutral':
     default:
       t.mouthSmile = baseSmile;
@@ -476,9 +1400,23 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
   const blinkVal = options.blinkVal || 0;
   const smileStrength = options.smileStrength ?? 0.3;
   const t = options.time ?? 0;
-  const alpha = options.lerpAlpha ?? 0.22;
-  const visemeAlpha = alpha >= 1 ? 1 : lip ? Math.max(alpha, 0.46) : 0.35;
-  const visemeCloseAlpha = alpha >= 1 ? 1 : 0.72;
+  const dt = Number.isFinite(options.dt) && options.dt > 0 ? Math.min(options.dt, 0.05) : 0;
+  const rawAlpha =
+    options.lerpAlpha ?? (dt > 0 ? 1 - Math.exp(-22 * dt) : 0.42);
+  const alpha = options.immediateBoost ? Math.max(rawAlpha, 0.62) : rawAlpha;
+  const exprIntensity = Number.isFinite(options.expressionIntensity)
+    ? Math.max(0.5, Math.min(1.35, options.expressionIntensity))
+    : 1.0;
+  const scaleTargets = (obj) => {
+    if (exprIntensity === 1.0) return obj;
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = typeof v === 'number' ? Math.min(1.0, v * exprIntensity) : v;
+    }
+    return out;
+  };
+  const visemeAlpha = alpha >= 1 ? 1 : lip ? Math.max(alpha, 0.5) : 0.4;
+  const visemeCloseAlpha = alpha >= 1 ? 1 : 0.76;
   const lipScale = Number.isFinite(options.lipSyncScale)
     ? Math.max(0.4, Math.min(1.35, options.lipSyncScale))
     : getLipSyncIntensityScale(options.lipSyncIntensity);
@@ -514,11 +1452,11 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
   }
 
   if (dict.jawOpen !== undefined || dict.viseme_aa !== undefined || dict.mouthSmile !== undefined) {
-    const targets = buildArkitCamelTargets(expr, {
+    const targets = scaleTargets(buildArkitCamelTargets(expr, {
       isSpeaking: lip ? false : isSpeaking,
       talkValue,
       smileStrength,
-    });
+    }));
     if (vocalBrowBoost > 0 && expr !== 'angry' && expr !== 'disgusted' && expr !== 'sad') {
       targets.browInnerUp = Math.min(0.85, (targets.browInnerUp ?? 0) + vocalBrowBoost);
       targets.browOuterUpLeft = Math.min(0.75, (targets.browOuterUpLeft ?? 0) + vocalBrowBoost * 0.65);
@@ -599,11 +1537,11 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
   }
 
   if (dict.AK_25_JawOpen !== undefined || dict.AA_VI_10_aa !== undefined) {
-    const rbTargets = buildRocketboxTargets(expr, {
+    const rbTargets = scaleTargets(buildRocketboxTargets(expr, {
       isSpeaking: lip ? false : isSpeaking,
       talkValue,
       smileStrength,
-    });
+    }));
     if (vocalBrowBoost > 0 && expr !== 'angry' && expr !== 'disgusted' && expr !== 'sad') {
       rbTargets.AK_03_BrowInnerUp = Math.min(0.82, (rbTargets.AK_03_BrowInnerUp ?? 0) + vocalBrowBoost);
       rbTargets.AK_04_BrowOuterUpLeft = Math.min(0.72, (rbTargets.AK_04_BrowOuterUpLeft ?? 0) + vocalBrowBoost * 0.65);
@@ -693,7 +1631,7 @@ export function applyFacialExpressionToGlbMesh(mesh, rawEmotion, options = {}) {
     dict.OutMiddle_tg_h !== undefined ||
     dict['h_teeth.OutMiddle_tg_h'] !== undefined
   ) {
-    const vTargets = buildValidTargets(expr, { isSpeaking, talkValue, smileStrength });
+    const vTargets = scaleTargets(buildValidTargets(expr, { isSpeaking, talkValue, smileStrength }));
     if (vocalBrowBoost > 0 && expr !== 'angry' && expr !== 'disgusted' && expr !== 'sad') {
       vTargets['h_expressions.LbrowUp_h'] = Math.min(0.78, (vTargets['h_expressions.LbrowUp_h'] ?? 0) + vocalBrowBoost * 0.9);
       vTargets['h_expressions.RbrowUp_h'] = Math.min(0.78, (vTargets['h_expressions.RbrowUp_h'] ?? 0) + vocalBrowBoost * 0.9);
@@ -798,7 +1736,13 @@ export function applyFacialExpressionToVrm(vrm, rawEmotion, options = {}) {
   const blinkVal = options.blinkVal || 0;
   const smileStrength = options.smileStrength ?? 0.3;
   const t = options.time ?? 0;
-  const alpha = options.lerpAlpha ?? 0.16;
+  const dt = Number.isFinite(options.dt) && options.dt > 0 ? Math.min(options.dt, 0.05) : 0;
+  const rawAlpha =
+    options.lerpAlpha ?? (dt > 0 ? 1 - Math.exp(-22 * dt) : 0.42);
+  const alpha = options.immediateBoost ? Math.max(rawAlpha, 0.62) : rawAlpha;
+  const exprIntensity = Number.isFinite(options.expressionIntensity)
+    ? Math.max(0.5, Math.min(1.35, options.expressionIntensity))
+    : 1.0;
 
   let targetHappy = smileStrength;
   let targetSurprised = 0;
@@ -858,6 +1802,82 @@ export function applyFacialExpressionToVrm(vrm, rawEmotion, options = {}) {
       targetSurprised = 0.28;
       targetAa = 0.26;
       break;
+    case 'flirty':
+      targetHappy = 0.6;
+      targetRelaxed = 0.42;
+      break;
+    case 'blushing':
+      targetHappy = 0.76;
+      targetRelaxed = 0.34;
+      break;
+    case 'dreamy':
+      targetRelaxed = 0.78;
+      targetHappy = 0.36;
+      break;
+    case 'smirk':
+      targetHappy = 0.52;
+      targetAngry = 0.12;
+      break;
+    case 'curious':
+      targetSurprised = 0.46;
+      targetRelaxed = 0.22;
+      break;
+    case 'relieved':
+      targetRelaxed = 0.74;
+      targetHappy = 0.48;
+      break;
+    case 'proud':
+      targetHappy = 0.72;
+      targetRelaxed = 0.32;
+      break;
+    case 'shy':
+      targetRelaxed = 0.58;
+      targetHappy = 0.34;
+      targetSad = 0.12;
+      break;
+    case 'starstruck':
+      targetHappy = 0.92;
+      targetSurprised = 0.64;
+      targetOh = 0.22;
+      break;
+    case 'adore':
+      targetHappy = 0.84;
+      targetRelaxed = 0.46;
+      break;
+    case 'smitten':
+      targetHappy = 0.86;
+      targetRelaxed = 0.4;
+      targetOu = 0.24;
+      break;
+    case 'cheeks_puffed':
+      targetOu = 0.66;
+      targetRelaxed = 0.32;
+      break;
+    case 'giggle':
+      targetHappy = 0.88;
+      targetIh = 0.26;
+      break;
+    case 'serene':
+      targetRelaxed = 0.9;
+      targetHappy = 0.34;
+      break;
+    case 'mischievous':
+      targetHappy = 0.62;
+      targetAngry = 0.28;
+      break;
+    case 'butterflies':
+      targetHappy = 0.68;
+      targetSurprised = 0.38;
+      break;
+    case 'melt':
+      targetHappy = 0.78;
+      targetRelaxed = 0.62;
+      break;
+    case 'soulful_gaze':
+      targetRelaxed = 0.56;
+      targetSurprised = 0.22;
+      targetHappy = 0.3;
+      break;
     case 'neutral':
     default:
       targetHappy = smileStrength;
@@ -865,6 +1885,13 @@ export function applyFacialExpressionToVrm(vrm, rawEmotion, options = {}) {
       break;
   }
 
+  if (exprIntensity !== 1.0) {
+    targetHappy = Math.min(1, targetHappy * exprIntensity);
+    targetSurprised = Math.min(1, targetSurprised * exprIntensity);
+    targetRelaxed = Math.min(1, targetRelaxed * exprIntensity);
+    targetSad = Math.min(1, targetSad * exprIntensity);
+    targetAngry = Math.min(1, targetAngry * exprIntensity);
+  }
   const vrmBrowBoost = Math.max(0, Math.min(0.45, options.vocalBrowBoost ?? 0));
   const vrmCheekWarmth = Math.max(0, Math.min(0.45, options.cheekWarmth ?? 0));
   if (expr !== 'angry' && expr !== 'disgusted' && expr !== 'sad') {

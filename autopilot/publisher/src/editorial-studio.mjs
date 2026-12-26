@@ -1,0 +1,2627 @@
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import sharp from 'sharp';
+import ffmpegStatic from 'ffmpeg-static';
+import { REPO_ROOT } from './env.mjs';
+import { findChromeExecutable } from './avatar-3d-renderer.mjs';
+import { synthesizeSpeechSegment } from './maya-voice.mjs';
+import { getBrandDemoVideoPath, selectBestBackgroundForSlide } from './app-media-selector.mjs';
+
+const execFileAsync = promisify(execFile);
+
+const MIME_MAP = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
+
+export const POST_FORMATS = [
+  'editorial_carousel',
+  'editorial_poster',
+  'editorial_motion_reel',
+  'product_demo_reel',
+  'data_stat_card',
+  'visual_bento_showcase',
+];
+
+export const EDITORIAL_ARCHETYPES = [
+  {
+    id: 'cinematic_action_poster',
+    label: 'Cinematic Action Poster',
+    polarity: 'cinema',
+    fullBleedPhoto: true,
+    description: '100% full-bleed key-art poster with atmospheric scrim, monumental display headline, and minimalist hairline footer.',
+  },
+  {
+    id: 'game_hud_keyart',
+    label: 'Game HUD Key Art',
+    polarity: 'dark',
+    fullBleedPhoto: true,
+    description: 'Full-bleed AAA game box-art composition with crisp corner reticles, top stat HUD chips, and visceral tagline.',
+  },
+  {
+    id: 'editorial_magazine_cover',
+    label: 'Editorial Magazine Cover',
+    polarity: 'cinema',
+    fullBleedPhoto: true,
+    description: 'Glossy feature-magazine cover (Wired / Wallpaper*) with giant serif masthead layered over clean full-bleed photography.',
+  },
+  {
+    id: 'editorial_ivory_magazine',
+    label: 'Editorial Ivory Magazine',
+    polarity: 'light',
+    fullBleedPhoto: false,
+    description: 'Warm fine-art paper stock, oversized serif headline, asymmetric 2-column photo & typographic stat spread.',
+  },
+  {
+    id: 'swiss_color_flood',
+    label: 'Swiss Color Flood',
+    polarity: 'color',
+    fullBleedPhoto: false,
+    description: 'Full-bleed saturated brand pigment canvas, architectural Swiss grid, monumental headline, sharp colophon.',
+  },
+  {
+    id: 'sculptural_data_poster',
+    label: 'Sculptural Data Poster',
+    polarity: 'dark',
+    fullBleedPhoto: false,
+    description: 'Obsidian studio backdrop with monumental 168px hero stat anchor over subtle procedural vector art.',
+  },
+  {
+    id: 'split_editorial_diptych',
+    label: 'Split Editorial Diptych',
+    polarity: 'hybrid',
+    fullBleedPhoto: true,
+    description: 'Vivid full-bleed key art above, razor-clean solid alabaster editorial spread below.',
+  },
+  {
+    id: 'monolith_hardware_frame',
+    label: 'Monolith Hardware Frame',
+    polarity: 'dark',
+    fullBleedPhoto: true,
+    description: 'Architectural midnight studio with sleek floating browser bezel framing real inside-app demo UI.',
+  },
+  {
+    id: 'bold_manifesto_quote',
+    label: 'Bold Manifesto Quote',
+    polarity: 'light',
+    fullBleedPhoto: false,
+    description: 'Warm chalk pull-quote poster with oversized serif quotation mark, highlighter ribbon, and generous whitespace.',
+  },
+  {
+    id: 'comparison_vs_card',
+    label: 'Comparison VS Card',
+    polarity: 'light',
+    fullBleedPhoto: false,
+    description: 'High-contrast two-panel comparison contrasting the painful old way against the clean new outcome.',
+  },
+  {
+    id: 'bento_feature_grid',
+    label: 'Bento Feature Grid',
+    polarity: 'hybrid',
+    fullBleedPhoto: false,
+    description: 'Apple/Linear-style 4-tile bento layout pairing hero photo, brand tile, giant metric, and crisp takeaway.',
+  },
+];
+
+const FULL_BLEED_SLIDE_ARCHETYPES = new Set([
+  'cinematic_action_poster',
+  'game_hud_keyart',
+  'editorial_magazine_cover',
+]);
+
+let cachedBrandCreativeDna = null;
+export function loadBrandCreativeDna(brandId = null) {
+  if (!cachedBrandCreativeDna) {
+    try {
+      const dnaPath = path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'brand-creative-dna.json');
+      if (fs.existsSync(dnaPath)) {
+        cachedBrandCreativeDna = JSON.parse(fs.readFileSync(dnaPath, 'utf-8'));
+      } else {
+        cachedBrandCreativeDna = { defaults: {}, brands: {} };
+      }
+    } catch {
+      cachedBrandCreativeDna = { defaults: {}, brands: {} };
+    }
+  }
+  if (!brandId) return cachedBrandCreativeDna;
+  const key = String(brandId || 'sentaient').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const defaults = cachedBrandCreativeDna?.defaults || {};
+  const specific = cachedBrandCreativeDna?.brands?.[key] || {};
+  return {
+    ...defaults,
+    ...specific,
+    id: key,
+    bannedArchetypes: Array.isArray(specific.bannedArchetypes) ? specific.bannedArchetypes : (defaults.bannedArchetypes || []),
+    allowedArchetypes: Array.isArray(specific.allowedArchetypes) && specific.allowedArchetypes.length > 0
+      ? specific.allowedArchetypes
+      : (defaults.allowedArchetypes || EDITORIAL_ARCHETYPES.map((a) => a.id)),
+  };
+}
+
+// Permanent blocklist of legacy hero images that contain baked-in text, Lorem Ipsum, UI bezels, or AI gibberish
+export const BANNED_POLLUTED_HERO_ASSETS = new Set([
+  'mirror_lake_hero.jpg',
+  'ocean_hero.jpg',
+  'ocean_hero_backup.jpg',
+  'hero_slide_mindwave.jpg',
+  'hero_slide_legaleagle.jpg',
+  'hero_slide_autopilot.jpg',
+  'hero_apps_montage.jpg',
+  'fantasy_quant_scoreboard.jpg',
+  'connect_elevate_hero.jpg',
+  'autopilot_bg.jpg',
+  'matrix_katakana_atlas.png',
+  'matrix_katakana_atlas_v2.png',
+  'hologram_child.jpg',
+  'hologram_f35.jpg',
+  'emotional_ai_hero.jpg',
+  'hero_slide_icebreaker.jpg',
+  'hero_slide_interstellar.jpg',
+  'legal_eagle_courtroom_bg.jpg',
+  'human_centered_apps_hero.jpg',
+  'fantasy_quant_stadium.jpg',
+  'contango_quantum_core.jpg',
+  'autopilot_command_center.jpg',
+  'icebreaker_feed_mockup.jpg',
+  'icebreaker_map_mockup.jpg',
+  'icebreaker_merchant_mockup.jpg',
+]);
+
+function isPollutedHeroAsset(relPath) {
+  const base = path.basename(String(relPath || '')).toLowerCase();
+  return !base || BANNED_POLLUTED_HERO_ASSETS.has(base);
+}
+
+// Curated high-fashion pigment palettes per brand for rich, unmistakable profile grid diversity
+// All darkAccent values are calibrated for >= 7.0:1 WCAG contrast on #050A14 / #0B1222
+export const BRAND_EDITORIAL_PALETTES = {
+  fantasyquant: { floodBg: '#047857', floodInk: '#FFFFFF', floodAccent: '#D9F99D', paperAccent: '#047857', darkAccent: '#6EE7B7' },
+  lightspeed: { floodBg: '#D97706', floodInk: '#0A0D14', floodAccent: '#FEF3C7', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  mindwave: { floodBg: '#5B21B6', floodInk: '#FFFFFF', floodAccent: '#EDE9FE', paperAccent: '#5B21B6', darkAccent: '#D8B4FE' },
+  interstellar: { floodBg: '#0369A1', floodInk: '#FFFFFF', floodAccent: '#E0F2FE', paperAccent: '#0369A1', darkAccent: '#7DD3FC' },
+  legaleagle: { floodBg: '#92400E', floodInk: '#FFFFFF', floodAccent: '#FEF3C7', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  icebreaker: { floodBg: '#BE123C', floodInk: '#FFFFFF', floodAccent: '#FFE4E6', paperAccent: '#9F1239', darkAccent: '#FDA4AF' },
+  sphinx: { floodBg: '#0F766E', floodInk: '#FFFFFF', floodAccent: '#CCFBF1', paperAccent: '#0F766E', darkAccent: '#5EEAD4' },
+  elevate: { floodBg: '#1D4ED8', floodInk: '#FFFFFF', floodAccent: '#DBEAFE', paperAccent: '#1D4ED8', darkAccent: '#7DD3FC' },
+  maya: { floodBg: '#A21CAF', floodInk: '#FFFFFF', floodAccent: '#FAE8FF', paperAccent: '#86198F', darkAccent: '#F0ABFC' },
+  autopilot: { floodBg: '#047857', floodInk: '#FFFFFF', floodAccent: '#D1FAE5', paperAccent: '#047857', darkAccent: '#6EE7B7' },
+  liquid: { floodBg: '#0E7490', floodInk: '#FFFFFF', floodAccent: '#CFFAFE', paperAccent: '#0E7490', darkAccent: '#67E8F9' },
+  contangoquant: { floodBg: '#B45309', floodInk: '#FFFFFF', floodAccent: '#FEF08A', paperAccent: '#92400E', darkAccent: '#FCD34D' },
+  matrix: { floodBg: '#065F46', floodInk: '#FFFFFF', floodAccent: '#A7F3D0', paperAccent: '#065F46', darkAccent: '#34D399' },
+  pyramid: { floodBg: '#C2410C', floodInk: '#FFFFFF', floodAccent: '#FFEDD5', paperAccent: '#9A3412', darkAccent: '#FDBA74' },
+  sentaient: { floodBg: '#1E40AF', floodInk: '#FFFFFF', floodAccent: '#DBEAFE', paperAccent: '#1E40AF', darkAccent: '#7DD3FC' },
+};
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function relativeLuminance(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return 0.5;
+  const toLinear = (v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+export function computeContrastRatio(hex1, hex2) {
+  const l1 = relativeLuminance(hex1);
+  const l2 = relativeLuminance(hex2);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+export function pickAccessibleTextColor(bgHex, darkHex = '#050A14', lightHex = '#FFFFFF') {
+  return computeContrastRatio(bgHex, darkHex) >= computeContrastRatio(bgHex, lightHex) ? darkHex : lightHex;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getBrandPalette(brandId, fallbackHex = '#0284C7') {
+  return (
+    BRAND_EDITORIAL_PALETTES[String(brandId || 'sentaient').toLowerCase()] || {
+      floodBg: fallbackHex,
+      floodInk: '#FFFFFF',
+      floodAccent: '#E0F2FE',
+      paperAccent: fallbackHex,
+      darkAccent: fallbackHex,
+    }
+  );
+}
+
+/**
+ * Grid-Aware Anti-Repeat Rhythm selector:
+ * - Never repeats any visualArchetype from the last 3 published posts.
+ * - Never places 2 dark-polarity posts back-to-back on the Instagram grid.
+ * - Cycles formats evenly: editorial_carousel -> editorial_poster -> editorial_motion_reel.
+ */
+export function selectVisualDirection({
+  ledgerEntries = [],
+  brandId = 'sentaient',
+  formatOverride = 'auto',
+  archetypeOverride = 'auto',
+  enabledArchetypes = null,
+  antiRepeatWindow = 5,
+  alternateLightDarkPolarity = true,
+  optimizationPolicy = null,
+} = {}) {
+  const published = (ledgerEntries || [])
+    .filter((e) => !e.dryRun && (e.status === 'published' || e.status === 'partial'))
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+
+  const windowSize = Math.max(1, Math.min(6, Math.round(Number(antiRepeatWindow) || 5)));
+  const recent = published.slice(0, windowSize);
+  const recentArchetypes = new Set(recent.map((e) => e.visualArchetype).filter(Boolean));
+  const lastArchetype = published[0]?.visualArchetype || null;
+  const recentFormats = new Set(published.slice(0, 4).map((e) => e.postFormat).filter(Boolean));
+  const lastPolarity = published[0]?.colorPolarity || 'dark';
+  const lastFormat = published[0]?.postFormat || null;
+  const lastWasDarkish = lastPolarity === 'dark' || lastPolarity === 'cinema';
+  const isExploreSlot = published.length % 4 === 3;
+
+  const pickWithUcb = (candidates, scoreMap, keyFn, fallbackIdx) => {
+    if (!candidates || candidates.length === 0) return null;
+    if (isExploreSlot || !scoreMap || typeof scoreMap !== 'object') {
+      return candidates[fallbackIdx % candidates.length];
+    }
+    let best = null;
+    let bestScore = -Infinity;
+    for (const item of candidates) {
+      const entry = scoreMap[keyFn(item)];
+      const rawUcb = entry?.ucbScore ?? entry?.ucb;
+      if (entry && Number.isFinite(Number(rawUcb))) {
+        const s = Number(rawUcb);
+        if (s > bestScore) {
+          bestScore = s;
+          best = item;
+        }
+      }
+    }
+    return best || candidates[fallbackIdx % candidates.length];
+  };
+
+  const dna = loadBrandCreativeDna(brandId);
+  const bannedSet = new Set((dna.bannedArchetypes || []).map((x) => String(x).toLowerCase()));
+  const dnaAllowedSet = new Set((dna.allowedArchetypes || []).map((x) => String(x).toLowerCase()));
+
+  const allowedSet =
+    Array.isArray(enabledArchetypes) && enabledArchetypes.length > 0
+      ? new Set(enabledArchetypes.map((x) => String(x).toLowerCase()))
+      : null;
+
+  let archetypePool = EDITORIAL_ARCHETYPES.filter((a) => !bannedSet.has(a.id) && dnaAllowedSet.has(a.id));
+  if (archetypePool.length === 0) {
+    archetypePool = EDITORIAL_ARCHETYPES.filter((a) => !bannedSet.has(a.id));
+  }
+  if (allowedSet) {
+    const intersected = archetypePool.filter((a) => allowedSet.has(a.id));
+    if (intersected.length > 0) archetypePool = intersected;
+  }
+  const activeArchetypes = archetypePool.length > 0 ? archetypePool : EDITORIAL_ARCHETYPES;
+
+  // Format selection across all 6 diverse formats
+  const normalizedFormatOverride = String(formatOverride || 'auto').toLowerCase();
+  const formatAliases = {
+    carousel: 'editorial_carousel',
+    editorial_carousel: 'editorial_carousel',
+    poster: 'editorial_poster',
+    card: 'editorial_poster',
+    editorial_poster: 'editorial_poster',
+    reel: 'editorial_motion_reel',
+    video: 'editorial_motion_reel',
+    editorial_motion_reel: 'editorial_motion_reel',
+    demo_reel: 'product_demo_reel',
+    product_demo_reel: 'product_demo_reel',
+    stat: 'data_stat_card',
+    data_stat_card: 'data_stat_card',
+    comparison: 'data_stat_card',
+    bento: 'visual_bento_showcase',
+    visual_bento_showcase: 'visual_bento_showcase',
+  };
+
+  let postFormat = formatAliases[normalizedFormatOverride] || null;
+  if (!postFormat) {
+    // Rotate cleanly across all 6 formats without letting any brand hijack repetition
+    const eligibleFormats = POST_FORMATS.filter((f) => {
+      if (f === 'data_stat_card' && dna.requireFullBleedVisual && !dnaAllowedSet.has('comparison_vs_card') && !dnaAllowedSet.has('sculptural_data_poster')) {
+        return false;
+      }
+      if (f === 'visual_bento_showcase' && !dnaAllowedSet.has('bento_feature_grid')) {
+        return false;
+      }
+      return f !== lastFormat && !recentFormats.has(f);
+    });
+    const fallbackFormats = POST_FORMATS.filter((f) => f !== lastFormat);
+    const fmtPool = eligibleFormats.length > 0 ? eligibleFormats : fallbackFormats;
+    const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
+    postFormat = pickWithUcb(fmtPool, optimizationPolicy?.formats, (f) => f, Math.max(0, idx + 1) + published.length);
+  }
+
+  // Explicit archetype override (only if not banned by Brand Creative DNA)
+  const explicitArch = EDITORIAL_ARCHETYPES.find((a) => a.id === archetypeOverride);
+  if (explicitArch && !bannedSet.has(explicitArch.id)) {
+    return {
+      postFormat,
+      archetypeId: explicitArch.id,
+      archetypeLabel: explicitArch.label,
+      colorPolarity: explicitArch.polarity,
+      palette: getBrandPalette(brandId),
+      fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+    };
+  }
+
+  // Pair dedicated card formats with their signature archetypes
+  let formatArchetypeHint = null;
+  if (postFormat === 'data_stat_card') {
+    formatArchetypeHint = ['comparison_vs_card', 'sculptural_data_poster'];
+  } else if (postFormat === 'visual_bento_showcase') {
+    formatArchetypeHint = ['bento_feature_grid'];
+  }
+
+  const brandHash = [...String(brandId || 'sentaient')].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+  if (formatArchetypeHint) {
+    const hinted = activeArchetypes.filter((a) => formatArchetypeHint.includes(a.id));
+    if (hinted.length > 0) {
+      const freshHint = hinted.filter((a) => a.id !== lastArchetype && !recentArchetypes.has(a.id));
+      const poolHint = freshHint.length > 0 ? freshHint : hinted;
+      const chosen = poolHint[(published.length + brandHash) % poolHint.length];
+      return {
+        postFormat,
+        archetypeId: chosen.id,
+        archetypeLabel: chosen.label,
+        colorPolarity: chosen.polarity,
+        palette: getBrandPalette(brandId),
+        fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+      };
+    }
+  }
+
+  const nonRepeat = activeArchetypes.filter((a) => a.id !== lastArchetype && !recentArchetypes.has(a.id));
+  const baseEligible =
+    nonRepeat.length > 0
+      ? nonRepeat
+      : activeArchetypes.filter((a) => a.id !== lastArchetype).length > 0
+      ? activeArchetypes.filter((a) => a.id !== lastArchetype)
+      : activeArchetypes;
+
+  const polarityMatched = alternateLightDarkPolarity
+    ? lastWasDarkish
+      ? baseEligible.filter((a) => a.polarity === 'light' || a.polarity === 'color' || a.polarity === 'hybrid')
+      : baseEligible.filter((a) => a.polarity === 'dark' || a.polarity === 'cinema' || a.polarity === 'color')
+    : baseEligible;
+
+  const pool = polarityMatched.length > 0 ? polarityMatched : baseEligible;
+  const chosen = pickWithUcb(pool, optimizationPolicy?.archetypes, (a) => a.id, published.length + brandHash);
+
+  return {
+    postFormat,
+    archetypeId: chosen.id,
+    archetypeLabel: chosen.label,
+    colorPolarity: chosen.polarity,
+    palette: getBrandPalette(brandId),
+    fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+  };
+}
+
+/**
+ * Formats a cover headline while highlighting the exact accentPhrase with italic/marker/color HTML.
+ */
+function renderAccentedHeadline(headline, accentPhrase, mode = 'italic', accentColor = '#0284C7', highlightBg = null) {
+  const safeH = String(headline || '');
+  const safeA = String(accentPhrase || '').trim();
+  if (!safeA) return escapeHtml(safeH);
+
+  const lowerH = safeH.toLowerCase();
+  const idx = lowerH.indexOf(safeA.toLowerCase());
+  if (idx === -1) return escapeHtml(safeH);
+
+  const before = escapeHtml(safeH.slice(0, idx));
+  const match = escapeHtml(safeH.slice(idx, idx + safeA.length));
+  const after = escapeHtml(safeH.slice(idx + safeA.length));
+
+  if (mode === 'highlight') {
+    const bg = highlightBg || `${accentColor}26`;
+    return `${before}<span style="background:${bg};color:${accentColor};padding:0 12px;border-radius:10px;display:inline;box-decoration-break:clone;-webkit-box-decoration-break:clone;">${match}</span>${after}`;
+  }
+  if (mode === 'underline') {
+    return `${before}<span style="border-bottom:7px solid ${accentColor};padding-bottom:3px;">${match}</span>${after}`;
+  }
+  return `${before}<em style="font-family:'Instrument Serif','Iowan Old Style','Georgia',serif;font-style:italic;font-weight:400;color:${accentColor};letter-spacing:-0.01em;font-size:1.12em;">${match}</em>${after}`;
+}
+
+/**
+ * Domain-specific procedural geometric vector artwork for sculptural data posters.
+ */
+function buildProceduralBrandArtSvg(brandId, accentColor) {
+  const id = String(brandId || 'sentaient').toLowerCase();
+  if (id === 'interstellar' || id === 'maya' || id === 'sentaient') {
+    return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.55">
+      <circle cx="400" cy="250" r="210" fill="none" stroke="${accentColor}" stroke-width="1.2" stroke-opacity="0.35"/>
+      <ellipse cx="400" cy="250" rx="310" ry="110" transform="rotate(-18 400 250)" fill="none" stroke="${accentColor}" stroke-width="1.6" stroke-opacity="0.65"/>
+      <ellipse cx="400" cy="250" rx="260" ry="84" transform="rotate(24 400 250)" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.28"/>
+      <circle cx="678" cy="186" r="10" fill="${accentColor}"/>
+      <circle cx="195" cy="162" r="6" fill="#FFFFFF" fill-opacity="0.85"/>
+      <circle cx="400" cy="250" r="68" fill="none" stroke="${accentColor}" stroke-width="1" stroke-dasharray="5 7" stroke-opacity="0.5"/>
+    </svg>`;
+  }
+  if (id === 'lightspeed' || id === 'sphinx') {
+    return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.55">
+      <circle cx="400" cy="250" r="200" fill="none" stroke="${accentColor}" stroke-width="1.2" stroke-opacity="0.32"/>
+      <circle cx="400" cy="250" r="135" fill="none" stroke="${accentColor}" stroke-width="1.2" stroke-opacity="0.45"/>
+      <circle cx="400" cy="250" r="70" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.35"/>
+      <line x1="150" y1="250" x2="650" y2="250" stroke="${accentColor}" stroke-width="1" stroke-opacity="0.3"/>
+      <line x1="400" y1="30" x2="400" y2="470" stroke="${accentColor}" stroke-width="1" stroke-opacity="0.3"/>
+      <path d="M400 250 L570 140 A205 205 0 0 1 605 250 Z" fill="${accentColor}" fill-opacity="0.14"/>
+      <circle cx="515" cy="192" r="7" fill="${accentColor}"/>
+    </svg>`;
+  }
+  if (id === 'elevate') {
+    return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.6">
+      <polygon points="80,410 260,150 385,295 510,115 720,410" fill="${accentColor}" fill-opacity="0.14" stroke="${accentColor}" stroke-width="2.4" stroke-linejoin="round"/>
+      <polyline points="180,266 260,150 340,245" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.6"/>
+      <polyline points="435,220 510,115 595,235" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.65"/>
+      <path d="M120 385 Q240 315 360 350 T620 295 T760 270" fill="none" stroke="${accentColor}" stroke-width="1.4" stroke-dasharray="6 8" stroke-opacity="0.55"/>
+    </svg>`;
+  }
+  if (id === 'mindwave') {
+    return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.6">
+      <path d="M0 250 Q100 110 200 250 T400 250 T600 250 T800 250" fill="none" stroke="${accentColor}" stroke-width="2.4" stroke-opacity="0.72"/>
+      <path d="M0 250 Q100 165 200 250 T400 250 T600 250 T800 250" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.4"/>
+      <path d="M0 250 Q100 355 200 250 T400 250 T600 250 T800 250" fill="none" stroke="${accentColor}" stroke-width="1.5" stroke-opacity="0.42"/>
+      <path d="M0 250 Q100 60 200 250 T400 250 T600 250 T800 250" fill="none" stroke="${accentColor}" stroke-width="0.9" stroke-opacity="0.25"/>
+    </svg>`;
+  }
+  // Quantitative / legal / matrix structural curve
+  return `<svg viewBox="0 0 800 500" width="800" height="500" xmlns="http://www.w3.org/2000/svg" style="opacity:0.55">
+    <line x1="80" y1="380" x2="720" y2="380" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <line x1="80" y1="290" x2="720" y2="290" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="4 8"/>
+    <line x1="80" y1="200" x2="720" y2="200" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="4 8"/>
+    <line x1="80" y1="110" x2="720" y2="110" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" stroke-dasharray="4 8"/>
+    <path d="M80 365 C200 350 260 250 380 235 C490 220 560 135 720 100" fill="none" stroke="${accentColor}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M80 365 C200 350 260 250 380 235 C490 220 560 135 720 100 L720 380 L80 380 Z" fill="${accentColor}" fill-opacity="0.12"/>
+    <circle cx="380" cy="235" r="7" fill="#FFFFFF"/>
+    <circle cx="720" cy="100" r="9" fill="${accentColor}"/>
+  </svg>`;
+}
+
+function getBaseFontHead() {
+  return `<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />`;
+}
+
+function getSharedStyles(width, height) {
+  return `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: ${width}px;
+    height: ${height}px;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    font-family: 'Plus Jakarta Sans', 'Avenir Next', 'SF Pro Display', 'Helvetica Neue', sans-serif;
+  }
+  .serif { font-family: 'Instrument Serif', 'Iowan Old Style', 'Georgia', serif; }
+  .grotesk { font-family: 'Space Grotesk', 'Avenir Next', 'Helvetica Neue', sans-serif; text-wrap: balance; }
+  .mono { font-family: 'JetBrains Mono', 'Menlo', 'SF Mono', monospace; }
+  .grain {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: radial-gradient(rgba(0,0,0,0.45) 0.7px, transparent 0.7px);
+    background-size: 4px 4px;
+  }
+  .swipe-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .logo-chip-light {
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+    background: #0D111A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    box-shadow: 0 12px 30px rgba(10, 14, 24, 0.14);
+  }
+  .logo-chip-dark {
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+  .logo-chip img, .logo-chip-light img, .logo-chip-dark img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+`;
+}
+
+function computeRotationSeed(issueNumber = '01', headline = '') {
+  const num = parseInt(String(issueNumber || '0'), 10);
+  const base = Number.isFinite(num) ? num : 0;
+  let h = 2166136261;
+  const str = String(headline || '');
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs((base + (h >>> 0)) % 997);
+}
+
+function resolveHeroSelection(
+  brandMeta,
+  brandProfile,
+  slideIndex = 0,
+  {
+    dynamicHeroPaths = [],
+    rotationSeed = 0,
+    archetypeId = 'cinematic_action_poster',
+    slideKind = 'cover',
+    headline = '',
+    subheadline = '',
+    topicText = '',
+    usedPaths = null,
+    recentBackgroundPaths = null,
+  } = {}
+) {
+  const validDynamic = Array.isArray(dynamicHeroPaths)
+    ? dynamicHeroPaths.filter((p) => p && fs.existsSync(p))
+    : [];
+  const isInteriorProofBeat = slideIndex >= 1 && (slideKind === 'shift' || slideKind === 'contrast' || slideKind === 'edge');
+  if (validDynamic.length > 0 && !isInteriorProofBeat) {
+    const dIdx = Math.abs(Math.round(Number(slideIndex) || 0)) % validDynamic.length;
+    return { publicUrl: `/dynamic/${dIdx}`, path: validDynamic[dIdx] };
+  }
+
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const picked = selectBestBackgroundForSlide({
+    brandId: brandMeta?.id,
+    brandMeta,
+    brandDna: dna,
+    brandProfile,
+    archetypeId,
+    slideIndex,
+    slideKind,
+    headline,
+    subheadline,
+    topicText,
+    rotationSeed,
+    usedPaths: usedPaths || new Set(),
+    recentBackgroundPaths: recentBackgroundPaths || new Set(),
+  });
+  return { publicUrl: picked.publicUrl, path: picked.path };
+}
+
+function getHeroUrl(brandMeta, brandProfile, slideIndex = 0, opts = {}) {
+  return resolveHeroSelection(brandMeta, brandProfile, slideIndex, opts).publicUrl;
+}
+
+const LEGACY_TEXT_LOGO_REMAP = {
+  'contango_quant_logo.png': 'assets/images/contango_quant_logo_new.png',
+  'contango_logo.png': 'assets/images/contango_quant_logo_new.png',
+};
+
+function getLogoUrl(brandMeta, brandProfile) {
+  const rel = brandProfile?.assets?.logoAsset || brandMeta?.logoAsset || 'public/sentaient_logo_final.png';
+  let cleanRel = String(rel).replace(/^public\//, '').replace(/^\/+/, '');
+  const baseName = path.basename(cleanRel).toLowerCase();
+  if (LEGACY_TEXT_LOGO_REMAP[baseName]) {
+    cleanRel = LEGACY_TEXT_LOGO_REMAP[baseName];
+  }
+  return `/public/${cleanRel}`;
+}
+
+function getHeadlineFontSize(headline, basePx, compactPx, widePx = null) {
+  const len = String(headline || '').length;
+  if (len <= 20 && widePx) return widePx;
+  if (len <= 26) return basePx;
+  if (len <= 34) return Math.round((basePx + compactPx) / 2);
+  return compactPx;
+}
+
+/**
+ * Builds crisp HTML for any of the 6 radically distinct editorial cover archetypes.
+ * Primary headline & visual centerpiece always stay squarely inside the IG 1:1 & 3:4 grid safe zones.
+ */
+function renderBrandHeroLockup({
+  logoUrl,
+  brandName,
+  appDescriptor,
+  accentColor,
+  textColor = '#FFFFFF',
+  chipBg = 'rgba(6,11,24,0.92)',
+  chipBorder = null,
+  logoSize = 114,
+  nameSize = 58,
+}) {
+  const safeBorder = chipBorder || `2.5px solid ${accentColor}`;
+  const safeDesc = escapeHtml(String(appDescriptor || '').toUpperCase().slice(0, 44));
+  return `
+    <div style="display:flex;align-items:center;gap:20px;min-width:0;">
+      <div style="width:${logoSize}px;height:${logoSize}px;border-radius:26px;background:${chipBg};border:${safeBorder};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;box-shadow:0 18px 38px rgba(0,0,0,0.38);">
+        <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;display:block;" alt="" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+        <div class="grotesk" style="font-size:${nameSize}px;line-height:0.94;font-weight:700;letter-spacing:-0.03em;color:${textColor};text-shadow:0 4px 18px rgba(0,0,0,0.36);">${brandName}</div>
+        ${safeDesc ? `<div class="mono" style="font-size:20px;line-height:1.18;font-weight:700;letter-spacing:0.08em;color:${accentColor};">${safeDesc}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+function renderBillboardFooter({ shortDomain, ctaVerb, domainColor, accentColor, ctaTextColor = null, borderColor = 'rgba(255,255,255,0.28)', ctaBg = null }) {
+  const btnBg = ctaBg || accentColor;
+  const safeCtaText = ctaTextColor || pickAccessibleTextColor(btnBg);
+  const isLightDomain = domainColor && /^#f|^#e|#fff/i.test(String(domainColor).trim());
+  const domainShadow = isLightDomain ? 'text-shadow:0 2px 12px rgba(0,0,0,0.55);' : '';
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:18px;border-top:2px solid ${borderColor};padding-top:18px;">
+      <div class="mono" style="font-size:28px;font-weight:700;letter-spacing:-0.01em;color:${domainColor};${domainShadow}">${shortDomain}</div>
+      <div class="mono" style="font-size:20px;font-weight:800;letter-spacing:0.12em;color:${safeCtaText};background:${btnBg};padding:16px 32px;border-radius:999px;flex-shrink:0;box-shadow:0 14px 32px rgba(0,0,0,0.34);">
+        ${ctaVerb}
+      </div>
+    </div>`;
+}
+
+function renderTopStatChip({ label, value, accentColor, chipBg = 'rgba(4,9,20,0.88)' }) {
+  return `
+    <div style="padding:12px 20px;border-radius:14px;background:${chipBg};border:2px solid ${accentColor}AA;text-align:right;flex-shrink:0;">
+      <div class="mono" style="font-size:14px;line-height:1.1;letter-spacing:0.14em;color:${accentColor};font-weight:700;">${escapeHtml(label)}</div>
+      <div class="grotesk" style="font-size:26px;line-height:1.15;font-weight:700;color:#FFFFFF;margin-top:2px;">${escapeHtml(value)}</div>
+    </div>`;
+}
+
+function renderFeatureBenefitsBlock({
+  benefits = [],
+  accentColor = '#38BDF8',
+  variant = 'glass', // 'glass' | 'light' | 'color'
+  textColor = '#F8FAFC',
+  isVerticalReel = false,
+  compact = false,
+}) {
+  const items = (Array.isArray(benefits) ? benefits : []).filter(Boolean).slice(0, compact ? 2 : 3);
+  if (items.length === 0) return '';
+  const fSize = compact ? (isVerticalReel ? 25 : 23) : (isVerticalReel ? 26 : 24);
+  const pad = compact ? '13px 20px' : '14px 20px';
+  const gap = compact ? '10px' : '12px';
+
+  const rowsHtml = items
+    .map((line) => {
+      const boxStyle =
+        variant === 'light'
+          ? `background:#FFFFFF;border:1.5px solid rgba(11,14,20,0.14);border-left:5px solid ${accentColor};color:#0B0E14;`
+          : variant === 'color'
+          ? `background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.32);border-left:5px solid ${accentColor};color:${textColor};`
+          : `background:rgba(4,9,20,0.92);border:1.5px solid rgba(255,255,255,0.28);border-left:5px solid ${accentColor};color:#FFFFFF;`;
+      const checkBg = variant === 'light' ? `${accentColor}1E` : `${accentColor}30`;
+      const checkFg = variant === 'light' ? accentColor : '#FFFFFF';
+      return `
+        <div style="${boxStyle}border-radius:16px;padding:${pad};display:flex;align-items:center;gap:14px;box-shadow:0 10px 24px rgba(0,0,0,0.18);">
+          <span style="width:28px;height:28px;border-radius:999px;background:${checkBg};border:1.5px solid ${accentColor};color:${checkFg};display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;flex-shrink:0;">✓</span>
+          <span style="font-size:${fSize}px;line-height:1.22;font-weight:600;letter-spacing:-0.01em;">${escapeHtml(line)}</span>
+        </div>`;
+    })
+    .join('');
+
+  return `<div style="display:flex;flex-direction:column;gap:${gap};">${rowsHtml}</div>`;
+}
+
+export function buildEditorialCoverHtml({
+  width = 1080,
+  height = 1350,
+  archetypeId = 'editorial_ivory_magazine',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  isCarouselCover = false,
+  totalSlides = 5,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  usedPaths = null,
+  recentBackgroundPaths = null,
+  onSelectHero = null,
+}) {
+  const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
+  const rotationSeed = computeRotationSeed(issueNumber, headline);
+  const heroCtx = {
+    dynamicHeroPaths,
+    rotationSeed,
+    archetypeId,
+    slideKind: 'cover',
+    headline,
+    subheadline: creative?.subheadline || '',
+    topicText: creative?.eyebrow || creative?.topic || '',
+    usedPaths,
+    recentBackgroundPaths,
+  };
+  const heroSelection = resolveHeroSelection(brandMeta, brandProfile, 0, heroCtx);
+  const heroUrl = heroSelection.publicUrl;
+  if (typeof onSelectHero === 'function' && heroSelection.path) {
+    onSelectHero(heroSelection.path);
+  }
+  const logoUrl = getLogoUrl(brandMeta, brandProfile);
+  const eyebrow = escapeHtml(creative?.eyebrow || 'SENTAIENT EDITION');
+  const accentPhrase = String(creative?.accentPhrase || '');
+  const subline = escapeHtml(creative?.subheadline || dna?.featureBenefits?.[0] || brandMeta?.tagline || '');
+  const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
+  const appDescriptor = String(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App');
+  const featureBenefits =
+    Array.isArray(creative?.featureBenefits) && creative.featureBenefits.length >= 2
+      ? creative.featureBenefits
+      : Array.isArray(dna?.featureBenefits)
+      ? dna.featureBenefits
+      : [];
+  const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
+  const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'EXPLORE LIVE');
+  const heroStat = creative?.heroStat || { value: '24/7 LIVE', label: 'READY NOW' };
+  const contrastPair = creative?.slides?.[1] || {};
+  const oldWayText = escapeHtml(contrastPair.oldWay || 'Slow manual workarounds and fragmented tools holding back momentum.');
+  const newWayText = escapeHtml(contrastPair.newWay || featureBenefits[0] || subline);
+  const isVerticalReel = height / width >= 1.5;
+  const padX = isVerticalReel ? 70 : 66;
+  const safeTop = isVerticalReel ? 148 : 62;
+  const safeBottom = isVerticalReel ? 168 : 60;
+
+  let bodyHtml = '';
+
+  if (archetypeId === 'cinematic_action_poster') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 104 : 92, isVerticalReel ? 72 : 66, isVerticalReel ? 114 : 102);
+    const primaryMetric = Array.isArray(dna?.hudMetrics) && dna.hudMetrics[0]
+      ? dna.hudMetrics[0]
+      : { label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' };
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#030712;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.08) saturate(1.16);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.72) 0%, rgba(2,6,18,0.08) 28%, rgba(2,6,18,0.06) 52%, rgba(2,6,18,0.82) 76%, rgba(2,6,18,0.96) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 100,
+              nameSize: isVerticalReel ? 56 : 52,
+            })}
+            ${isCarouselCover
+              ? `<div class="swipe-pill" style="background:#FFFFFF;color:#060B16;flex-shrink:0;">01/0${totalSlides} →</div>`
+              : renderTopStatChip({ label: primaryMetric.label, value: primaryMetric.value, accentColor: palette.darkAccent })}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.92;font-weight:700;letter-spacing:-0.04em;color:#FFFFFF;text-shadow:0 16px 46px rgba(0,0,0,0.82);">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 32 : 28}px;line-height:1.34;color:#F1F5F9;font-weight:500;max-width:90%;text-shadow:0 4px 16px rgba(0,0,0,0.8);">
+              ${subline}
+            </p>
+            <div style="display:flex;align-items:center;justify-content:space-between;border-top:1.5px solid rgba(255,255,255,0.34);padding-top:18px;">
+              <span class="mono" style="font-size:24px;font-weight:700;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,0.6);">${shortDomain}</span>
+              <span class="mono" style="font-size:19px;font-weight:800;letter-spacing:0.14em;color:${palette.darkAccent};">${ctaVerb} →</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  } else if (archetypeId === 'game_hud_keyart') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 96 : 86, isVerticalReel ? 68 : 62, isVerticalReel ? 104 : 94);
+    const metrics = Array.isArray(dna?.hudMetrics) && dna.hudMetrics.length >= 1
+      ? dna.hudMetrics.slice(0, isVerticalReel ? 2 : 1)
+      : [{ label: heroStat.label || 'LIVE NOW', value: heroStat.value || '24/7' }];
+    const metricsHtml = metrics
+      .map((m) => renderTopStatChip({ label: m.label, value: m.value, accentColor: palette.darkAccent, chipBg: 'rgba(3,8,18,0.86)' }))
+      .join('');
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#020611;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;filter:contrast(1.1) saturate(1.12);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.74) 0%, rgba(2,6,18,0.10) 28%, rgba(2,6,18,0.06) 52%, rgba(2,6,18,0.84) 76%, rgba(2,6,18,0.97) 100%);"></div>
+        <div style="position:absolute;top:${safeTop - 16}px;left:${padX - 18}px;width:44px;height:44px;border-top:3px solid ${palette.darkAccent};border-left:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;top:${safeTop - 16}px;right:${padX - 18}px;width:44px;height:44px;border-top:3px solid ${palette.darkAccent};border-right:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 16}px;left:${padX - 18}px;width:44px;height:44px;border-bottom:3px solid ${palette.darkAccent};border-left:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:absolute;bottom:${safeBottom - 16}px;right:${padX - 18}px;width:44px;height:44px;border-bottom:3px solid ${palette.darkAccent};border-right:3px solid ${palette.darkAccent};opacity:0.9;"></div>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 100,
+              nameSize: isVerticalReel ? 56 : 52,
+            })}
+            <div style="display:flex;gap:10px;flex-shrink:0;">
+              ${isCarouselCover
+                ? `<div class="swipe-pill" style="background:${palette.darkAccent};color:#030812;font-size:16px;">01/0${totalSlides} →</div>`
+                : metricsHtml}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div style="width:68px;height:4px;background:${palette.darkAccent};border-radius:99px;"></div>
+              <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.18em;color:${palette.darkAccent};">${eyebrow}</span>
+            </div>
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.93;font-weight:700;letter-spacing:-0.03em;text-transform:uppercase;color:#FFFFFF;text-shadow:0 12px 42px rgba(0,0,0,0.85);">
+              ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 30 : 27}px;line-height:1.34;color:#E2E8F0;font-weight:500;max-width:90%;text-shadow:0 4px 16px rgba(0,0,0,0.85);">
+              ${subline}
+            </p>
+            ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+          </div>
+        </div>
+      </div>`;
+  } else if (archetypeId === 'editorial_magazine_cover') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 96 : 86);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#050811;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;filter:contrast(1.06) saturate(1.14);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,7,15,0.78) 0%, rgba(4,7,15,0.06) 30%, rgba(4,7,15,0.06) 54%, rgba(4,7,15,0.84) 76%, rgba(4,7,15,0.97) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.5);padding-bottom:10px;">
+              <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.14em;color:${palette.darkAccent};">${escapeHtml(appDescriptor.toUpperCase())}</span>
+              <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:#FFFFFF;">ISSUE № ${issueNumber}</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:22px;">
+              <div style="width:104px;height:104px;border-radius:24px;background:rgba(4,9,20,0.9);border:2px solid ${palette.darkAccent};display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;">
+                <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+              </div>
+              <div class="serif" style="font-size:${isVerticalReel ? 138 : 128}px;line-height:0.84;font-weight:400;letter-spacing:-0.025em;color:#FFFFFF;text-shadow:0 12px 38px rgba(0,0,0,0.55);">
+                ${brandName}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:16px;border-left:6px solid ${palette.darkAccent};padding-left:26px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.035em;color:#FFFFFF;text-shadow:0 12px 34px rgba(0,0,0,0.8);">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 30 : 26}px;line-height:1.34;color:#F1F5F9;font-weight:500;max-width:92%;text-shadow:0 4px 16px rgba(0,0,0,0.82);">${subline}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-top:6px;">
+              <span class="mono" style="font-size:24px;font-weight:700;color:${palette.darkAccent};">${shortDomain}</span>
+              ${isCarouselCover
+                ? `<span class="swipe-pill" style="background:#FFFFFF;color:#050811;font-size:15px;">SWIPE 01/0${totalSlides} →</span>`
+                : `<span class="mono" style="font-size:18px;font-weight:800;letter-spacing:0.12em;color:#FFFFFF;">${ctaVerb} →</span>`}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  } else if (archetypeId === 'swiss_color_flood') {
+    const fg = palette.floodInk;
+    const isDarkFg = fg.toLowerCase().startsWith('#0');
+    const ruleColor = isDarkFg ? 'rgba(10,13,20,0.2)' : 'rgba(255,255,255,0.26)';
+    const accentLine = isDarkFg ? '#0A0D14' : palette.floodAccent;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 108 : 96, isVerticalReel ? 74 : 68, isVerticalReel ? 118 : 106);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:${palette.floodBg};color:${fg};padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:absolute;inset:0;background-image:linear-gradient(to right, ${ruleColor} 1px, transparent 1px),linear-gradient(to bottom, ${ruleColor} 1px, transparent 1px);background-size:${width / 4}px ${height / 5}px;opacity:0.42;pointer-events:none;"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2.5px solid ${fg};padding-bottom:20px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: accentLine,
+            textColor: fg,
+            chipBg: '#0B0E14',
+            chipBorder: `2px solid ${isDarkFg ? 'rgba(11,14,20,0.45)' : 'rgba(255,255,255,0.5)'}`,
+            logoSize: 96,
+            nameSize: isVerticalReel ? 54 : 50,
+          })}
+          <span class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.14em;color:${fg};flex-shrink:0;">${isCarouselCover ? `01/0${totalSlides} →` : `№ ${issueNumber}`}</span>
+        </div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+          <div class="mono" style="font-size:18px;font-weight:700;letter-spacing:0.2em;color:${accentLine};">${eyebrow}</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.93;font-weight:700;letter-spacing:-0.042em;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'underline', accentLine)}
+          </div>
+          <div style="width:120px;height:6px;background:${accentLine};"></div>
+          <p style="font-size:${isVerticalReel ? 33 : 30}px;line-height:1.38;font-weight:500;max-width:88%;opacity:0.95;">${subline}</p>
+        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: fg,
+          accentColor: isDarkFg ? '#0B0E14' : '#FFFFFF',
+          ctaTextColor: isDarkFg ? '#FFFFFF' : '#0B0E14',
+          borderColor: fg,
+        })}
+      </div>`;
+  } else if (archetypeId === 'sculptural_data_poster') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 70 : 62, isVerticalReel ? 54 : 48, isVerticalReel ? 78 : 70);
+    const metricVal = escapeHtml(heroStat.value || '24/7');
+    const metricLen = String(heroStat.value || '24/7').length;
+    const statPx = metricLen <= 5 ? (isVerticalReel ? 200 : 182) : metricLen <= 8 ? (isVerticalReel ? 156 : 140) : (isVerticalReel ? 116 : 104);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#050A14;color:#F8FAFC;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:saturate(0.95) brightness(0.45);" alt="" />
+        <div style="position:absolute;inset:0;background:radial-gradient(ellipse 85% 65% at 50% 44%, ${palette.darkAccent}28 0%, rgba(4,9,20,0.88) 72%, rgba(4,9,20,0.97) 100%);"></div>
+        <div style="position:absolute;top:18%;right:-60px;opacity:0.35;pointer-events:none;">
+          ${buildProceduralBrandArtSvg(brandMeta?.id, palette.darkAccent)}
+        </div>
+        <div style="position:relative;width:100%;height:100%;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(255,255,255,0.22);padding-bottom:20px;gap:16px;">
+            ${renderBrandHeroLockup({
+              logoUrl,
+              brandName,
+              appDescriptor,
+              accentColor: palette.darkAccent,
+              logoSize: 114,
+              nameSize: 58,
+            })}
+            <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.18em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : eyebrow}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:22px;margin:auto 0;">
+            <div class="mono" style="font-size:20px;font-weight:700;letter-spacing:0.22em;color:${palette.darkAccent};">${escapeHtml(heroStat.label || 'LIVE METRIC')}</div>
+            <div class="grotesk" style="font-size:${statPx}px;line-height:0.86;font-weight:700;letter-spacing:-0.05em;color:#FFFFFF;text-shadow:0 18px 60px ${palette.darkAccent}44;">
+              ${metricVal}
+            </div>
+            <div style="width:110px;height:5px;background:${palette.darkAccent};border-radius:99px;"></div>
+            <div class="grotesk" style="font-size:${hSize}px;line-height:1.0;font-weight:700;letter-spacing:-0.03em;color:#F8FAFC;max-width:94%;">
+              ${escapeHtml(headline)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 29 : 26}px;line-height:1.38;color:#CBD5E1;max-width:90%;">${subline}</p>
+            ${featureBenefits[0] ? `<div style="display:flex;align-items:center;gap:12px;border-left:4px solid ${palette.darkAccent};padding:6px 0 6px 16px;font-size:${isVerticalReel ? 24 : 22}px;line-height:1.25;font-weight:600;color:#F8FAFC;max-width:90%;">${escapeHtml(featureBenefits[0])}</div>` : ''}
+          </div>
+          ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+        </div>
+      </div>`;
+  } else if (archetypeId === 'split_editorial_diptych') {
+    const imgH = isVerticalReel ? Math.round(height * 0.50) : Math.round(height * 0.52);
+    const panelH = height - imgH;
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 78 : 70, isVerticalReel ? 58 : 54, isVerticalReel ? 86 : 78);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#FAF8F3;color:#0E121B;display:flex;flex-direction:column;">
+        <div style="position:relative;width:100%;height:${imgH}px;overflow:hidden;">
+          <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.05);" alt="" />
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(8,10,16,0.38) 0%, transparent 45%, rgba(8,10,16,0.28) 100%);"></div>
+          <div style="position:absolute;top:${isVerticalReel ? 116 : 42}px;left:${padX}px;right:${padX}px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="swipe-pill" style="background:rgba(10,14,22,0.86);color:#FFFFFF;border:1px solid rgba(255,255,255,0.28);font-size:15px;">${escapeHtml(appDescriptor.toUpperCase())}</span>
+            ${isCarouselCover ? `<span class="swipe-pill" style="background:#FFFFFF;color:#0E121B;">01/0${totalSlides} →</span>` : ''}
+          </div>
+          <div style="position:absolute;bottom:0;left:0;right:0;height:10px;background:${palette.floodBg};"></div>
+        </div>
+        <div style="position:relative;height:${panelH}px;padding:34px ${padX}px ${isVerticalReel ? 124 : 44}px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 88,
+            nameSize: 46,
+          })}
+          <div style="display:flex;flex-direction:column;gap:16px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.035em;color:#0B0E14;">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
+            </div>
+            <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.38;color:#334155;font-weight:500;max-width:94%;">${subline}</p>
+          </div>
+          ${renderBillboardFooter({
+            shortDomain,
+            ctaVerb,
+            domainColor: '#0B0E14',
+            accentColor: palette.paperAccent,
+            ctaTextColor: '#FFFFFF',
+            borderColor: '#D5CEC0',
+          })}
+        </div>
+      </div>`;
+  } else if (archetypeId === 'monolith_hardware_frame') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 74 : 66, isVerticalReel ? 56 : 50, isVerticalReel ? 82 : 74);
+    const frameH = isVerticalReel ? 640 : 460;
+    const pills = featureBenefits.slice(0, 2).map((b) =>
+      `<span style="padding:10px 18px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid ${palette.darkAccent}66;color:#E2E8F0;font-size:18px;font-weight:600;">${escapeHtml(b)}</span>`
+    ).join('');
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#090F1D;color:#F8FAFC;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:absolute;top:0;left:0;right:0;height:620px;background:radial-gradient(ellipse 80% 70% at 50% -10%, ${palette.darkAccent}32 0%, transparent 72%);pointer-events:none;"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.darkAccent,
+            logoSize: 96,
+            nameSize: 50,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : 'LIVE APP'}</span>
+        </div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:20px;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.03em;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'underline', palette.darkAccent)}
+          </div>
+          <div style="padding:10px;border-radius:28px;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.18);box-shadow:0 32px 72px rgba(0,0,0,0.5);">
+            <div style="display:flex;align-items:center;gap:8px;padding:6px 14px 12px;">
+              <span style="width:11px;height:11px;border-radius:99px;background:#EF4444;"></span>
+              <span style="width:11px;height:11px;border-radius:99px;background:#F59E0B;"></span>
+              <span style="width:11px;height:11px;border-radius:99px;background:#10B981;"></span>
+              <span class="mono" style="margin-left:10px;font-size:13px;color:#94A3B8;">${shortDomain}</span>
+            </div>
+            <div style="width:100%;height:${frameH}px;border-radius:18px;overflow:hidden;background:#05070E;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;object-position:center 16%;transform:scale(1.14);transform-origin:center 16%;" alt="" />
+            </div>
+          </div>
+          ${pills ? `<div style="display:flex;flex-wrap:wrap;gap:10px;">${pills}</div>` : ''}
+        </div>
+        ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+      </div>`;
+  } else if (archetypeId === 'bold_manifesto_quote') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 96 : 86, isVerticalReel ? 68 : 62, isVerticalReel ? 104 : 94);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#EFECE4;color:#111318;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:16px;background:${palette.floodBg};"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111318;padding-bottom:20px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#111318',
+            chipBg: '#0B0E14',
+            chipBorder: '2px solid #111318',
+            logoSize: 96,
+            nameSize: 50,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:#334155;">${isCarouselCover ? `01/0${totalSlides} →` : `ISSUE ${issueNumber}`}</span>
+        </div>
+        <div style="position:relative;margin:auto 0;display:flex;flex-direction:column;gap:22px;padding:12px 0;">
+          <div class="serif" style="font-size:210px;line-height:0.6;color:${palette.paperAccent};opacity:0.9;margin-left:-10px;">“</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.038em;color:#111318;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'highlight', palette.paperAccent, `${palette.paperAccent}26`)}
+          </div>
+          <div style="width:110px;height:5px;background:#111318;margin-top:8px;"></div>
+          <p class="serif" style="font-size:${isVerticalReel ? 40 : 36}px;line-height:1.26;font-style:italic;color:#1E293B;max-width:92%;">${subline}</p>
+        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#111318',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#111318',
+        })}
+      </div>`;
+  } else if (archetypeId === 'comparison_vs_card') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 70 : 62, isVerticalReel ? 52 : 48, isVerticalReel ? 78 : 70);
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F4F1EA;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0B0E14;padding-bottom:18px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 92,
+            nameSize: 48,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};">VS COMPARISON</span>
+        </div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:22px;margin:auto 0;">
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.96;font-weight:700;letter-spacing:-0.032em;color:#0B0E14;">
+            ${escapeHtml(headline)}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="border-radius:26px;background:#EAE5DA;border:2px solid #C8BFB0;border-left:10px solid #DC2626;padding:${isVerticalReel ? '42px 38px' : '34px 32px'};display:flex;flex-direction:column;gap:18px;">
+              <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#DC2626;color:#FFFFFF;padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 32 : 28}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(220,38,38,0.28);">✕  THE OLD WAY</div>
+              <div class="grotesk" style="font-size:${isVerticalReel ? 42 : 36}px;line-height:1.18;font-weight:600;color:#111827;">${oldWayText}</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;margin:-28px 0;z-index:2;">
+              <span class="mono" style="background:#0B0E14;color:#FFFFFF;font-size:22px;font-weight:800;padding:12px 28px;border-radius:999px;border:5px solid #F4F1EA;letter-spacing:0.16em;">VS</span>
+            </div>
+            <div style="border-radius:26px;background:${palette.floodBg};color:${palette.floodInk};padding:${isVerticalReel ? '46px 38px' : '38px 32px'};display:flex;flex-direction:column;gap:18px;box-shadow:0 26px 54px ${palette.floodBg}44;">
+              <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#FFFFFF;color:${palette.floodBg};padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 34 : 30}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(0,0,0,0.22);">✓  WITH ${brandName.toUpperCase()}</div>
+              <div class="grotesk" style="font-size:${isVerticalReel ? 44 : 39}px;line-height:1.14;font-weight:700;">${newWayText}</div>
+            </div>
+          </div>
+        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#0B0E14',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#0B0E14',
+        })}
+      </div>`;
+  } else if (archetypeId === 'bento_feature_grid') {
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 66 : 56, isVerticalReel ? 50 : 44, isVerticalReel ? 72 : 62);
+    const topRowH = isVerticalReel ? 690 : 490;
+    const midRowH = isVerticalReel ? 420 : 290;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#0C111C;color:#F8FAFC;padding:${safeTop - 10}px 52px ${safeBottom - 10}px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.darkAccent,
+            logoSize: 88,
+            nameSize: 48,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">${isCarouselCover ? `01/0${totalSlides} →` : eyebrow}</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:18px;height:${topRowH}px;">
+          <div style="border-radius:30px;overflow:hidden;position:relative;border:1.5px solid rgba(255,255,255,0.16);">
+            <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.14) contrast(1.06);" alt="" />
+          </div>
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div style="flex:1;border-radius:30px;background:${palette.floodBg};color:${palette.floodInk};padding:30px;display:flex;flex-direction:column;justify-content:space-between;">
+              <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.16em;color:${palette.floodAccent};">${escapeHtml(heroStat.label || 'LIVE NOW')}</span>
+              <div class="grotesk" style="font-size:${String(heroStat.value || '').length <= 6 ? 78 : 54}px;line-height:0.9;font-weight:700;letter-spacing:-0.04em;">${escapeHtml(heroStat.value || '24/7')}</div>
+            </div>
+            <div style="flex:1;border-radius:30px;background:#F6F2E9;color:#0B0E14;padding:28px;display:flex;flex-direction:column;justify-content:center;gap:10px;">
+              <span class="mono" style="font-size:14px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};">BUILT FOR</span>
+              <div class="grotesk" style="font-size:28px;line-height:1.18;font-weight:700;">${escapeHtml(appDescriptor)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:18px;height:${midRowH}px;">
+          <div style="border-radius:30px;background:#151C2C;border:1.5px solid rgba(255,255,255,0.14);padding:34px;display:flex;flex-direction:column;justify-content:center;gap:14px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.98;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;">
+              ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.darkAccent)}
+            </div>
+          </div>
+          <div style="border-radius:30px;background:rgba(255,255,255,0.06);border:1.5px solid ${palette.darkAccent}55;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:10px;">
+            <span class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.16em;color:${palette.darkAccent};">WHY IT MATTERS</span>
+            <p style="font-size:${isVerticalReel ? 25 : 22}px;line-height:1.34;color:#E2E8F0;font-weight:500;">${subline}</p>
+          </div>
+        </div>
+
+        ${renderBillboardFooter({ shortDomain, ctaVerb, domainColor: '#FFFFFF', accentColor: palette.darkAccent })}
+      </div>`;
+  } else {
+    // Editorial Ivory Magazine — Asymmetric 2-column magazine spread (NO checkmark boxes!)
+    const hSize = getHeadlineFontSize(headline, isVerticalReel ? 88 : 78, isVerticalReel ? 64 : 58, isVerticalReel ? 98 : 86);
+    const imgH = isVerticalReel ? 760 : 510;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F6F2E9;color:#0B0E14;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        <div style="position:relative;display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #C8C0B0;padding-bottom:18px;gap:14px;">
+          ${renderBrandHeroLockup({
+            logoUrl,
+            brandName,
+            appDescriptor,
+            accentColor: palette.paperAccent,
+            textColor: '#0B0E14',
+            chipBg: '#0B0E14',
+            chipBorder: '2px solid #0B0E14',
+            logoSize: 94,
+            nameSize: 48,
+          })}
+          <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:#475569;">${isCarouselCover ? `01/0${totalSlides} →` : `ISSUE № ${issueNumber}`}</span>
+        </div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:24px;margin:auto 0;">
+          <div class="serif" style="font-size:${hSize}px;line-height:0.96;font-weight:400;letter-spacing:-0.025em;color:#0B0E14;">
+            ${renderAccentedHeadline(headline, accentPhrase, 'italic', palette.paperAccent)}
+          </div>
+          <div style="display:grid;grid-template-columns:1.38fr 1fr;gap:28px;align-items:stretch;">
+            <div style="height:${imgH}px;border-radius:24px;overflow:hidden;border:1px solid #D5CEC0;">
+              <img src="${heroUrl}" style="width:100%;height:100%;object-fit:cover;filter:saturate(1.08) contrast(1.04);" alt="" />
+            </div>
+            <div style="display:flex;flex-direction:column;justify-content:space-between;border-left:2px solid #D5CEC0;padding-left:24px;">
+              <div>
+                <div class="mono" style="font-size:15px;font-weight:800;letter-spacing:0.16em;color:${palette.paperAccent};margin-bottom:8px;">${escapeHtml(heroStat.label || 'HIGHLIGHT')}</div>
+                <div class="grotesk" style="font-size:${String(heroStat.value || '').length <= 6 ? 68 : 46}px;line-height:0.92;font-weight:700;color:#0B0E14;letter-spacing:-0.04em;">${escapeHtml(heroStat.value || 'LIVE')}</div>
+              </div>
+              <p style="font-size:${isVerticalReel ? 28 : 25}px;line-height:1.4;color:#1E293B;font-weight:500;">${subline}</p>
+              <div class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.14em;color:${palette.paperAccent};">${eyebrow}</div>
+            </div>
+          </div>
+        </div>
+        ${renderBillboardFooter({
+          shortDomain,
+          ctaVerb,
+          domainColor: '#0B0E14',
+          accentColor: palette.paperAccent,
+          ctaTextColor: '#FFFFFF',
+          borderColor: '#C8C0B0',
+        })}
+      </div>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+${getBaseFontHead()}
+<style>${getSharedStyles(width, height)}</style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`;
+}
+
+/**
+ * Builds HTML for carousel interior slides (2, 3, 4) and brand end-card (5)
+ * matching the cover archetype's exact color polarity and design DNA.
+ */
+export function buildCarouselSlideHtml({
+  width = 1080,
+  height = 1350,
+  archetypeId,
+  slideKind, // 'shift' | 'contrast' | 'edge' | 'endcard'
+  slideData = {},
+  slideNumber = 2,
+  totalSlides = 5,
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  usedPaths = null,
+}) {
+  const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const logoUrl = getLogoUrl(brandMeta, brandProfile);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const isFullBleedPhotoSlide =
+    FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) || Boolean(dna?.requireFullBleedVisual);
+  const rotationSeed = computeRotationSeed(issueNumber, creative?.coverHeadline || '');
+  const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 4 : slideNumber - 1, {
+    dynamicHeroPaths,
+    rotationSeed,
+    archetypeId,
+    slideKind,
+    headline: slideData?.headline || creative?.coverHeadline || '',
+    subheadline: slideData?.body || creative?.subheadline || '',
+    topicText: slideData?.kicker || '',
+    usedPaths,
+  });
+  const isLightTheme =
+    !isFullBleedPhotoSlide &&
+    (archetypeId === 'editorial_ivory_magazine' ||
+      archetypeId === 'bold_manifesto_quote' ||
+      archetypeId === 'split_editorial_diptych');
+  const isColorTheme = !isFullBleedPhotoSlide && archetypeId === 'swiss_color_flood';
+  const isVerticalReel = height / width >= 1.5;
+
+  const bg = isFullBleedPhotoSlide
+    ? '#030712'
+    : isColorTheme
+    ? (slideKind === 'endcard' ? palette.floodBg : '#F8F6F1')
+    : isLightTheme
+    ? (archetypeId === 'bold_manifesto_quote' ? '#EFECE4' : '#F5F1E8')
+    : '#070B14';
+  const ink = isFullBleedPhotoSlide
+    ? '#FFFFFF'
+    : isColorTheme
+    ? (slideKind === 'endcard' ? palette.floodInk : '#0B0E14')
+    : isLightTheme
+    ? '#0B0E14'
+    : '#F8FAFC';
+  const muted = isFullBleedPhotoSlide
+    ? '#E2E8F0'
+    : isColorTheme
+    ? (slideKind === 'endcard' ? '#F8FAFC' : '#334155')
+    : isLightTheme
+    ? '#334155'
+    : '#E2E8F0';
+  const contrastOldWayText = isFullBleedPhotoSlide
+    ? '#F1F5F9'
+    : isColorTheme
+    ? '#1E293B'
+    : isLightTheme
+    ? '#1E293B'
+    : '#F1F5F9';
+  const contrastOldWayLabel = isFullBleedPhotoSlide
+    ? '#CBD5E1'
+    : isColorTheme || isLightTheme
+    ? '#334155'
+    : '#CBD5E1';
+  const endcardSubColor = isFullBleedPhotoSlide
+    ? '#F8FAFC'
+    : isColorTheme
+    ? '#F8FAFC'
+    : isLightTheme
+    ? '#1E293B'
+    : '#F8FAFC';
+  const photoTextShadow = isFullBleedPhotoSlide ? 'text-shadow:0 3px 16px rgba(0,0,0,0.72);' : '';
+  const accent = isFullBleedPhotoSlide
+    ? palette.darkAccent
+    : isColorTheme
+    ? (slideKind === 'endcard' ? palette.floodAccent : palette.paperAccent)
+    : isLightTheme
+    ? palette.paperAccent
+    : palette.darkAccent;
+  const surface = isFullBleedPhotoSlide
+    ? 'rgba(5,10,22,0.88)'
+    : isLightTheme || isColorTheme
+    ? '#FFFFFF'
+    : 'rgba(15,23,42,0.90)';
+  const border = isFullBleedPhotoSlide
+    ? 'rgba(255,255,255,0.28)'
+    : isLightTheme || isColorTheme
+    ? 'rgba(11,14,20,0.16)'
+    : 'rgba(255,255,255,0.22)';
+  const padX = isVerticalReel ? 76 : 78;
+  const safeTop = isVerticalReel ? 168 : 78;
+  const safeBottom = isVerticalReel ? 186 : 74;
+  const brandName = escapeHtml(brandMeta?.name || 'SentAIent');
+  const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
+
+  const headerHtml = `
+    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid ${border};padding-bottom:22px;">
+      <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.16em;color:${accent};">${escapeHtml(slideData.kicker || creative?.eyebrow || 'INSIGHT')}</span>
+      <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.12em;color:${muted};">0${slideNumber} / 0${totalSlides}</span>
+    </div>`;
+
+  const footerHtml = `
+    <div style="display:flex;align-items:center;justify-content:space-between;border-top:1.5px solid ${border};padding-top:22px;">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div class="logo-chip-light" style="width:48px;height:48px;border-radius:12px;background:#0B0E14;"><img src="${logoUrl}" alt="" /></div>
+        <span class="grotesk" style="font-size:22px;font-weight:700;color:${ink};">${brandName}</span>
+      </div>
+      <span class="mono" style="font-size:16px;font-weight:700;color:${muted};">${shortDomain}</span>
+    </div>`;
+
+  let inner = '';
+  if (slideKind === 'shift') {
+    inner = `
+      ${headerHtml}
+      <div style="margin:auto 0;display:flex;flex-direction:column;gap:28px;">
+        <div class="grotesk" style="font-size:${isVerticalReel ? 156 : 140}px;line-height:0.85;font-weight:700;color:${accent};letter-spacing:-0.05em;">01</div>
+        <div class="grotesk" style="font-size:${isVerticalReel ? 74 : 68}px;line-height:1.03;font-weight:700;letter-spacing:-0.03em;color:${ink};">
+          ${escapeHtml(slideData.headline || 'Why the old playbook breaks')}
+        </div>
+        <div style="width:96px;height:5px;background:${accent};border-radius:99px;"></div>
+        <p style="font-size:${isVerticalReel ? 37 : 35}px;line-height:1.45;color:${ink};font-weight:500;max-width:94%;${photoTextShadow}">
+          ${escapeHtml(slideData.body || '')}
+        </p>
+      </div>
+      ${footerHtml}`;
+  } else if (slideKind === 'contrast') {
+    inner = `
+      ${headerHtml}
+      <div style="margin:auto 0;display:flex;flex-direction:column;gap:28px;">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;">
+          <div class="grotesk" style="font-size:${isVerticalReel ? 64 : 58}px;line-height:1.04;font-weight:700;letter-spacing:-0.03em;color:${ink};">
+            ${escapeHtml(slideData.headline || `The ${brandName} difference`)}
+          </div>
+          <span class="grotesk" style="font-size:64px;font-weight:700;color:${accent};opacity:0.9;">02</span>
+        </div>
+
+        <!-- High-contrast Old Way card -->
+        <div style="padding:8px;border-radius:28px;background:rgba(220,38,38,0.22);">
+          <div style="background:${surface};border-left:10px solid #DC2626;border-radius:20px;padding:34px 36px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#DC2626;color:#FFFFFF;padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 32 : 28}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(220,38,38,0.32);">✕  THE OLD WAY</div>
+            <p class="grotesk" style="font-size:${isVerticalReel ? 40 : 35}px;line-height:1.24;color:${contrastOldWayText};font-weight:600;">${escapeHtml(slideData.oldWay || '')}</p>
+          </div>
+        </div>
+
+        <!-- High-contrast New Way card -->
+        <div style="padding:8px;border-radius:28px;background:${accent}44;">
+          <div style="background:${palette.floodBg};color:${palette.floodInk};border-radius:20px;padding:38px 36px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 48px ${palette.floodBg}44;">
+            <div style="display:inline-flex;align-self:flex-start;align-items:center;gap:10px;background:#FFFFFF;color:${palette.floodBg};padding:12px 24px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:${isVerticalReel ? 34 : 30}px;font-weight:800;letter-spacing:0.06em;box-shadow:0 8px 20px rgba(0,0,0,0.25);">✓  WITH ${brandName.toUpperCase()}</div>
+            <p class="grotesk" style="font-size:${isVerticalReel ? 42 : 37}px;line-height:1.2;font-weight:700;">${escapeHtml(slideData.newWay || '')}</p>
+          </div>
+        </div>
+      </div>
+      ${footerHtml}`;
+  } else if (slideKind === 'edge') {
+    inner = `
+      ${headerHtml}
+      <div style="margin:auto 0;display:flex;flex-direction:column;gap:30px;">
+        <div class="grotesk" style="font-size:${isVerticalReel ? 156 : 140}px;line-height:0.85;font-weight:700;color:${accent};letter-spacing:-0.05em;">03</div>
+        <div class="grotesk" style="font-size:${isVerticalReel ? 70 : 64}px;line-height:1.04;font-weight:700;letter-spacing:-0.03em;color:${ink};">
+          ${escapeHtml(slideData.headline || 'What compounds from here')}
+        </div>
+        <p style="font-size:${isVerticalReel ? 35 : 33}px;line-height:1.45;color:${ink};font-weight:500;${photoTextShadow}">
+          ${escapeHtml(slideData.body || '')}
+        </p>
+        <div style="border-left:7px solid ${accent};padding:22px 28px;background:${surface};border-radius:0 18px 18px 0;border-top:1px solid ${border};border-right:1px solid ${border};border-bottom:1px solid ${border};">
+          <div class="mono" style="font-size:14px;font-weight:700;letter-spacing:0.18em;color:${accent};margin-bottom:8px;">KEY TAKEAWAY</div>
+          <p class="grotesk" style="font-size:${isVerticalReel ? 32 : 29}px;line-height:1.32;font-weight:700;color:${ink};">
+            ${escapeHtml(slideData.takeaway || '')}
+          </p>
+        </div>
+      </div>
+      ${footerHtml}`;
+  } else {
+    // Luxury Brand End-Card
+    inner = `
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="mono" style="font-size:17px;font-weight:700;letter-spacing:0.18em;color:${accent};">SAVE FOR LATER</span>
+        <span class="mono" style="font-size:17px;font-weight:700;color:${muted};">0${slideNumber} / 0${totalSlides}</span>
+      </div>
+      <div style="margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:28px;">
+        <div style="width:146px;height:146px;border-radius:36px;background:#0B0E14;border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;padding:22px;box-shadow:0 32px 64px rgba(0,0,0,0.28);">
+          <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+        </div>
+        <div class="grotesk" style="font-size:${isVerticalReel ? 82 : 76}px;line-height:1.0;font-weight:700;letter-spacing:-0.03em;color:${ink};${photoTextShadow}">
+          ${brandName}
+        </div>
+        <p style="font-size:${isVerticalReel ? 32 : 30}px;line-height:1.42;color:${endcardSubColor};font-weight:500;max-width:84%;${photoTextShadow}">
+          ${escapeHtml(brandMeta?.tagline || creative?.subheadline || '')}
+        </p>
+        <div style="width:96px;height:4px;background:${accent};border-radius:99px;"></div>
+        <div class="mono" style="font-size:26px;font-weight:700;letter-spacing:0.04em;color:${isFullBleedPhotoSlide ? '#FFFFFF' : ink};padding:18px 34px;border-radius:999px;border:2.5px solid ${isColorTheme ? palette.floodAccent : accent};background:${isFullBleedPhotoSlide ? 'rgba(5,10,22,0.92)' : (isColorTheme ? 'rgba(0,0,0,0.28)' : surface)};box-shadow:0 16px 36px rgba(0,0,0,0.38);">
+          ${shortDomain}
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <span class="mono" style="font-size:15px;font-weight:700;letter-spacing:0.2em;color:${muted};${photoTextShadow}">PART OF THE SENTAIENT AI ECOSYSTEM</span>
+      </div>`;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+${getBaseFontHead()}
+<style>${getSharedStyles(width, height)}</style>
+</head>
+<body>
+  <div style="position:relative;width:${width}px;height:${height}px;background:${bg};color:${ink};overflow:hidden;">
+    ${isFullBleedPhotoSlide
+      ? `<img src="${slideHeroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.06) saturate(1.12);" alt="" />
+         <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(3,7,18,0.84) 0%, rgba(3,7,18,0.68) 46%, rgba(3,7,18,0.94) 100%);"></div>`
+      : ''}
+    <div style="position:relative;width:${width}px;height:${height}px;padding:${safeTop}px ${padX}px ${safeBottom}px;display:flex;flex-direction:column;justify-content:space-between;">
+      ${(isLightTheme || isColorTheme) && slideKind !== 'endcard' ? '<div class="grain"></div>' : ''}
+      ${inner}
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Starts a temporary static HTTP server exposing REPO_ROOT/public and an in-memory map of HTML routes.
+ */
+async function startLocalRenderServer(htmlRoutes = {}, dynamicHeroPaths = []) {
+  const validDynamic = Array.isArray(dynamicHeroPaths) ? dynamicHeroPaths : [];
+  const server = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const pathname = decodeURIComponent(reqUrl.pathname);
+
+    if (htmlRoutes[pathname]) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(htmlRoutes[pathname]);
+      return;
+    }
+
+    if (pathname.startsWith('/dynamic/')) {
+      const idx = parseInt(pathname.slice('/dynamic/'.length), 10);
+      const dynPath = Number.isInteger(idx) && idx >= 0 && idx < validDynamic.length ? validDynamic[idx] : null;
+      if (dynPath && fs.existsSync(dynPath)) {
+        const ext = path.extname(dynPath).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME_MAP[ext] || 'image/jpeg' });
+        fs.createReadStream(dynPath).pipe(res);
+        return;
+      }
+    }
+
+    if (pathname.startsWith('/public/')) {
+      const safeRel = path.normalize(pathname.slice('/public/'.length)).replace(/^(\.\.(\/|\\|$))+/, '');
+      const fullPath = path.join(REPO_ROOT, 'public', safeRel);
+      if (fullPath.startsWith(path.join(REPO_ROOT, 'public')) && fs.existsSync(fullPath)) {
+        const ext = path.extname(fullPath).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME_MAP[ext] || 'application/octet-stream' });
+        fs.createReadStream(fullPath).pipe(res);
+        return;
+      }
+    }
+
+    res.writeHead(404);
+    res.end('Not found');
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  return { server, port: addr.port };
+}
+
+async function launchEditorialBrowser() {
+  const args = [
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--mute-audio',
+  ];
+
+  // Prefer playwright-core with system Chrome (fast & reliable on macOS and Linux CI)
+  try {
+    const { chromium } = await import('playwright-core');
+    const sysChrome = findChromeExecutable();
+    if (sysChrome) {
+      return {
+        kind: 'playwright',
+        browser: await chromium.launch({ headless: true, executablePath: sysChrome, args, timeout: 30000 }),
+      };
+    }
+  } catch {
+    // Fall through to Puppeteer
+  }
+
+  // Secondary fallback: repo's Puppeteer launcher
+  try {
+    const pup = (await import('puppeteer')).default;
+    try {
+      return {
+        kind: 'puppeteer',
+        browser: await pup.launch({ headless: 'shell', args, timeout: 45000, protocolTimeout: 60000 }),
+      };
+    } catch {
+      const execPath = findChromeExecutable();
+      if (execPath) {
+        return {
+          kind: 'puppeteer',
+          browser: await pup.launch({ headless: 'new', executablePath: execPath, args, timeout: 45000, protocolTimeout: 60000 }),
+        };
+      }
+    }
+  } catch {
+    // Fall through to playwright-core cached shell
+  }
+
+  // Tertiary fallback: playwright-core using cached headless shell or default binary
+  const { chromium } = await import('playwright-core');
+  const home = process.env.HOME || '';
+  const candidates = [
+    path.join(home, 'Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-x64/chrome-headless-shell'),
+    findChromeExecutable(),
+  ].filter((p) => p && fs.existsSync(p));
+
+  const launchOpts = { headless: true, args };
+  if (candidates[0]) launchOpts.executablePath = candidates[0];
+  return {
+    kind: 'playwright',
+    browser: await chromium.launch(launchOpts),
+  };
+}
+
+async function renderHtmlPagesWithChrome(jobs = [], dynamicHeroPaths = []) {
+  const routes = {};
+  jobs.forEach((job, i) => {
+    routes[`/page_${i}.html`] = job.html;
+  });
+
+  const { server, port } = await startLocalRenderServer(routes, dynamicHeroPaths);
+  let browser = null;
+  try {
+    const launched = await launchEditorialBrowser();
+    browser = launched.browser;
+
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      fs.mkdirSync(path.dirname(job.outPath), { recursive: true });
+      const url = `http://127.0.0.1:${port}/page_${i}.html`;
+      const page = await browser.newPage();
+      try {
+        if (launched.kind === 'playwright') {
+          await page.setViewportSize({ width: job.width, height: job.height });
+        } else {
+          await page.setViewport({ width: job.width, height: job.height, deviceScaleFactor: 1 });
+        }
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+        // Give Google Fonts / images up to 2s to settle, never hang if offline
+        await page.evaluate(async () => {
+          const waitFonts = Promise.race([
+            document.fonts ? document.fonts.ready : Promise.resolve(),
+            new Promise((r) => setTimeout(r, 2000)),
+          ]);
+          const waitImgs = Promise.all(
+            Array.from(document.images || []).map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((r) => {
+                    img.addEventListener('load', r, { once: true });
+                    img.addEventListener('error', r, { once: true });
+                    setTimeout(r, 3000);
+                  })
+            )
+          );
+          await Promise.all([waitFonts, waitImgs]);
+        });
+        await page.screenshot({ path: job.outPath, type: 'png' });
+      } finally {
+        await page.close().catch(() => {});
+      }
+
+      if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
+        throw new Error(`Headless browser failed to produce valid PNG: ${job.outPath}`);
+      }
+    }
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+/**
+ * Renders a single 1080x1350 editorial cover poster via Headless Chromium.
+ */
+export async function renderEditorialCover({
+  width = 1080,
+  height = 1350,
+  archetypeId = 'editorial_ivory_magazine',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  isCarouselCover = false,
+  totalSlides = 5,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outPath,
+}) {
+  let backgroundAsset = null;
+  const html = buildEditorialCoverHtml({
+    width,
+    height,
+    archetypeId,
+    creative,
+    brandMeta,
+    brandProfile,
+    isCarouselCover,
+    totalSlides,
+    issueNumber,
+    dynamicHeroPaths,
+    recentBackgroundPaths,
+    onSelectHero: (p) => { backgroundAsset = p; },
+  });
+  await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
+  return { outPath, backgroundAsset };
+}
+
+/**
+ * Renders a complete 3-5 slide cohesive editorial Instagram/LinkedIn carousel.
+ */
+export async function renderEditorialCarousel({
+  archetypeId = 'editorial_ivory_magazine',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  slideCount = 5,
+}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const width = 1080;
+  const height = 1350;
+  const slides = creative?.slides || [];
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const rawTarget = Math.max(3, Math.min(5, Math.round(Number(slideCount) || 5)));
+  const maxForBrand = Number.isFinite(Number(dna?.maxCarouselSlides))
+    ? Math.max(3, Math.min(5, Math.round(Number(dna.maxCarouselSlides))))
+    : 5;
+  const targetCount = Math.min(rawTarget, maxForBrand);
+
+  const slidePaths = [
+    path.join(outDir, 'slide_01_cover.png'),
+    path.join(outDir, 'slide_02_shift.png'),
+    path.join(outDir, 'slide_03_contrast.png'),
+    path.join(outDir, 'slide_04_edge.png'),
+    path.join(outDir, 'slide_05_endcard.png'),
+  ];
+
+  const usedPaths = new Set();
+  let backgroundAsset = null;
+  const jobs = [
+    {
+      width,
+      height,
+      outPath: slidePaths[0],
+      html: buildEditorialCoverHtml({
+        width,
+        height,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: true,
+        totalSlides: targetCount,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
+      }),
+    },
+    {
+      width,
+      height,
+      outPath: slidePaths[1],
+      html: buildCarouselSlideHtml({
+        width,
+        height,
+        archetypeId,
+        slideKind: 'shift',
+        slideData: slides[0] || {},
+        slideNumber: 2,
+        totalSlides: targetCount,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width,
+      height,
+      outPath: slidePaths[2],
+      html: buildCarouselSlideHtml({
+        width,
+        height,
+        archetypeId,
+        slideKind: 'contrast',
+        slideData: slides[1] || {},
+        slideNumber: targetCount === 4 ? 3 : 3,
+        totalSlides: targetCount,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width,
+      height,
+      outPath: slidePaths[3],
+      html: buildCarouselSlideHtml({
+        width,
+        height,
+        archetypeId,
+        slideKind: 'edge',
+        slideData: slides[2] || {},
+        slideNumber: 4,
+        totalSlides: targetCount,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width,
+      height,
+      outPath: slidePaths[4],
+      html: buildCarouselSlideHtml({
+        width,
+        height,
+        archetypeId,
+        slideKind: 'endcard',
+        slideData: {},
+        slideNumber: targetCount,
+        totalSlides: targetCount,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+  ];
+
+  const selectedJobs =
+    targetCount === 3
+      ? [jobs[0], jobs[1], jobs[4]]
+      : targetCount === 4
+      ? [jobs[0], jobs[1], jobs[2], jobs[4]]
+      : jobs;
+  const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
+
+  await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
+  return { coverPath: selectedSlidePaths[0], slidePaths: selectedSlidePaths, backgroundAsset };
+}
+
+/**
+ * Renders a 9:16 kinetic editorial motion Reel (12-16s H.264/AAC MP4 with subtle Ken Burns
+ * motion + smooth xfade transitions + optional neural voiceover) AND a bespoke 4:5 grid cover.
+ */
+export async function renderEditorialMotionReel({
+  archetypeId = 'swiss_color_flood',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  includeVoiceover = true,
+  voiceName = 'Aoede',
+}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const slides = creative?.slides || [];
+
+  const coverPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_reel_cover.png`);
+  const framePaths = [
+    path.join(outDir, 'reel_beat1_hook.png'),
+    path.join(outDir, 'reel_beat2_shift.png'),
+    path.join(outDir, 'reel_beat3_contrast.png'),
+    path.join(outDir, 'reel_beat4_endcard.png'),
+  ];
+
+  const usedPaths = new Set();
+  let backgroundAsset = null;
+  const jobs = [
+    {
+      width: 1080,
+      height: 1350,
+      outPath: coverPath,
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1350,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths: new Set(),
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: framePaths[0],
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: framePaths[1],
+      html: buildCarouselSlideHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        slideKind: 'shift',
+        slideData: slides[0] || {},
+        slideNumber: 2,
+        totalSlides: 4,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: framePaths[2],
+      html: buildCarouselSlideHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        slideKind: 'contrast',
+        slideData: slides[1] || {},
+        slideNumber: 3,
+        totalSlides: 4,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: framePaths[3],
+      html: buildCarouselSlideHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        slideKind: 'endcard',
+        slideData: {},
+        slideNumber: 4,
+        totalSlides: 4,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+        usedPaths,
+      }),
+    },
+  ];
+
+  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+
+  let audioPath = null;
+  let totalDur = 14.0;
+  if (includeVoiceover && creative?.voiceoverScript) {
+    try {
+      const vo = await synthesizeSpeechSegment({
+        text: creative.voiceoverScript,
+        voiceName: String(voiceName || 'Aoede'),
+        outBasePath: path.join(outDir, 'reel_voiceover'),
+        lang: 'en',
+      });
+      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+        audioPath = vo.audioPath;
+        totalDur = Math.max(11, Math.min(20, vo.durationSec + 1.2));
+      }
+    } catch {
+      audioPath = null;
+    }
+  }
+
+  const fade = 0.28;
+  const clipDur = Math.round(((totalDur + fade * 3) / 4) * 100) / 100;
+  const fps = 24;
+  const framesPerClip = Math.round(clipDur * fps);
+  const offset1 = Math.round((clipDur - fade) * 100) / 100;
+  const offset2 = Math.round((clipDur * 2 - fade * 2) * 100) / 100;
+  const offset3 = Math.round((clipDur * 3 - fade * 3) * 100) / 100;
+
+  const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_editorial_reel.mp4`);
+  const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
+  const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+
+  const encodeWithDemo = async () => {
+    const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
+    const filterParts = [
+      `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+    ].join(';');
+
+    const baseInputs = [
+      '-y',
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
+      '-stream_loop', '-1', '-t', String(clipDur), '-i', demoVideoPath,
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
+    ];
+    const commonOut = [
+      '-map', '[vout]',
+      '-map', '4:a:0',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '22',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-shortest',
+      videoPath,
+    ];
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[EditorialReel] Demo xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+        `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+        `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
+  };
+
+  const encodeStaticKenBurns = async () => {
+    const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
+    const filterParts = [
+      `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+      `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+      `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+      `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+      `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+      `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2}[x2]`,
+      `[x2][v3]xfade=transition=smoothup:duration=${fade}:offset=${offset3},format=yuv420p[vout]`,
+    ].join(';');
+
+    const baseInputs = [
+      '-y',
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[0],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[1],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[2],
+      '-loop', '1', '-t', String(clipDur), '-i', framePaths[3],
+      ...(audioPath
+        ? ['-i', audioPath]
+        : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
+    ];
+    const commonOut = [
+      '-map', '[vout]',
+      '-map', '4:a:0',
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '21',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-shortest',
+      videoPath,
+    ];
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[EditorialReel] Static xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v2]`,
+        `[3:v]${streamPrep},trim=duration=${clipDur},setpts=PTS-STARTPTS[v3]`,
+        `[v0][v1][v2][v3]concat=n=4:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
+  };
+
+  let usedAppDemoVideo = false;
+  if (hasDemoVideo) {
+    try {
+      await encodeWithDemo();
+      usedAppDemoVideo = true;
+    } catch (err) {
+      console.warn(`[EditorialReel] Demo video splice failed for ${brandMeta?.id}; falling back to Ken Burns:`, err?.message || err);
+      await encodeStaticKenBurns();
+    }
+  } else {
+    await encodeStaticKenBurns();
+  }
+
+  return {
+    videoPath,
+    coverPath,
+    framePaths,
+    storyBeatPngPath: framePaths[0],
+    durationSec: totalDur,
+    hasVoiceover: Boolean(audioPath),
+    usedAppDemoVideo,
+    backgroundAsset,
+  };
+}
+
+/**
+ * Renders a fast-paced 9:16 Product Demo Reel (2.5s hook cover -> 6s live inside-app demo.mp4 -> 3s CTA endcard).
+ * Gracefully falls back to `renderEditorialMotionReel` when the brand has no `demo.mp4` on disk.
+ */
+export async function renderProductDemoReel({
+  archetypeId = 'cinematic_action_poster',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  includeVoiceover = true,
+  voiceName = 'Aoede',
+}) {
+  const demoVideoPath = getBrandDemoVideoPath(brandMeta?.id);
+  const hasDemoVideo = Boolean(demoVideoPath && fs.existsSync(demoVideoPath) && fs.statSync(demoVideoPath).size > 30000);
+  if (!hasDemoVideo) {
+    return renderEditorialMotionReel({
+      archetypeId,
+      creative,
+      brandMeta,
+      brandProfile,
+      issueNumber,
+      dynamicHeroPaths,
+      recentBackgroundPaths,
+      outDir,
+      includeVoiceover,
+      voiceName,
+    });
+  }
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const coverPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_demo_cover.png`);
+  const hookPngPath = path.join(outDir, 'demo_reel_hook_9x16.png');
+  const endcardPngPath = path.join(outDir, 'demo_reel_endcard_9x16.png');
+  let backgroundAsset = null;
+
+  const jobs = [
+    {
+      width: 1080,
+      height: 1350,
+      outPath: coverPath,
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1350,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        recentBackgroundPaths,
+        onSelectHero: (p) => { backgroundAsset = p; },
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: hookPngPath,
+      html: buildEditorialCoverHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        creative,
+        brandMeta,
+        brandProfile,
+        isCarouselCover: false,
+        issueNumber,
+        dynamicHeroPaths,
+        recentBackgroundPaths,
+      }),
+    },
+    {
+      width: 1080,
+      height: 1920,
+      outPath: endcardPngPath,
+      html: buildCarouselSlideHtml({
+        width: 1080,
+        height: 1920,
+        archetypeId,
+        slideKind: 'endcard',
+        slideData: {},
+        slideNumber: 3,
+        totalSlides: 3,
+        creative,
+        brandMeta,
+        brandProfile,
+        issueNumber,
+        dynamicHeroPaths,
+      }),
+    },
+  ];
+  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+
+  let audioPath = null;
+  if (includeVoiceover && creative?.voiceoverScript) {
+    try {
+      const vo = await synthesizeSpeechSegment({
+        text: creative.voiceoverScript,
+        voiceName: String(voiceName || 'Aoede'),
+        outBasePath: path.join(outDir, 'demo_reel_voiceover'),
+        lang: 'en',
+      });
+      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+        audioPath = vo.audioPath;
+      }
+    } catch {
+      audioPath = null;
+    }
+  }
+
+  const hookDur = 2.5;
+  const demoDur = 6.0;
+  const endDur = 3.0;
+  const totalDur = hookDur + demoDur + endDur;
+  const fade = 0.25;
+  const fps = 24;
+  const hookFrames = Math.round(hookDur * fps);
+  const endFrames = Math.round(endDur * fps);
+  const offset1 = Math.round((hookDur - fade) * 100) / 100;
+  const offset2 = Math.round((hookDur + demoDur - fade * 2) * 100) / 100;
+
+  const videoPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_product_demo_reel.mp4`);
+  const streamPrep = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=${fps},format=yuv420p,settb=1/${fps}`;
+  const filterParts = [
+    `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+    `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+    `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+    `[v0][v1]xfade=transition=smoothleft:duration=${fade}:offset=${offset1}[x1]`,
+    `[x1][v2]xfade=transition=fade:duration=${fade}:offset=${offset2},format=yuv420p[vout]`,
+  ].join(';');
+
+  const baseInputs = [
+    '-y',
+    '-loop', '1', '-t', String(hookDur), '-i', hookPngPath,
+    '-stream_loop', '-1', '-t', String(demoDur), '-i', demoVideoPath,
+    '-loop', '1', '-t', String(endDur), '-i', endcardPngPath,
+    ...(audioPath
+      ? ['-i', audioPath]
+      : ['-f', 'lavfi', '-t', String(totalDur), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100']),
+  ];
+  const commonOut = [
+    '-map', '[vout]',
+    '-map', '3:a:0',
+    '-c:v', 'libx264',
+    '-preset', 'veryfast',
+    '-crf', '22',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    '-b:a', '128k',
+    '-movflags', '+faststart',
+    '-shortest',
+    videoPath,
+  ];
+  try {
+    try {
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', filterParts, ...commonOut], { timeout: 180000 });
+    } catch (xfadeErr) {
+      console.warn(`[ProductDemoReel] xfade failed for ${brandMeta?.id}; retrying with concat fallback:`, xfadeErr?.message || xfadeErr);
+      const concatFilter = [
+        `[0:v]${streamPrep},trim=duration=${hookDur},setpts=PTS-STARTPTS[v0]`,
+        `[1:v]${streamPrep},trim=duration=${demoDur},setpts=PTS-STARTPTS[v1]`,
+        `[2:v]${streamPrep},trim=duration=${endDur},setpts=PTS-STARTPTS[v2]`,
+        `[v0][v1][v2]concat=n=3:v=1:a=0,format=yuv420p[vout]`,
+      ].join(';');
+      await execFileAsync(ffmpegStatic, [...baseInputs, '-filter_complex', concatFilter, ...commonOut], { timeout: 180000 });
+    }
+  } catch (err) {
+    console.warn(`[ProductDemoReel] Demo splice failed for ${brandMeta?.id}, falling back to editorial motion reel:`, err?.message || err);
+    return renderEditorialMotionReel({
+      archetypeId,
+      creative,
+      brandMeta,
+      brandProfile,
+      issueNumber,
+      dynamicHeroPaths,
+      recentBackgroundPaths,
+      outDir,
+      includeVoiceover,
+      voiceName,
+    });
+  }
+
+  return {
+    videoPath,
+    coverPath,
+    framePaths: [hookPngPath, endcardPngPath],
+    storyBeatPngPath: hookPngPath,
+    durationSec: totalDur,
+    hasVoiceover: Boolean(audioPath),
+    usedAppDemoVideo: true,
+    backgroundAsset,
+  };
+}
+
+/**
+ * Dedicated full-height 1080x1920 native Instagram Story layout engine.
+ * Maximizes the 1475px safe vertical canvas with giant mobile-legible type (96–122px headlines,
+ * 40–46px proof cards, 34px interactive CTAs) across 4 distinct rotating layouts.
+ */
+export const STORY_LAYOUTS = [
+  'story_bold_hook_card',
+  'story_vs_split',
+  'story_giant_stat',
+  'story_question_poll',
+];
+
+export function buildNativeStoryHtml({
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  storyLayout = 'auto',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+}) {
+  const width = 1080;
+  const height = 1920;
+  const palette = getBrandPalette(brandMeta?.id, brandMeta?.accentHex);
+  const dna = loadBrandCreativeDna(brandMeta?.id);
+  const headline = String(creative?.coverHeadline || dna?.plainEnglishHooks?.[0] || brandMeta?.name || 'Built for Real Results');
+  const rotationSeed = computeRotationSeed(issueNumber, `${headline}:story`);
+  const chosenLayout = STORY_LAYOUTS.includes(storyLayout)
+    ? storyLayout
+    : STORY_LAYOUTS[rotationSeed % STORY_LAYOUTS.length];
+
+  const heroSelection = resolveHeroSelection(brandMeta, brandProfile, 0, {
+    dynamicHeroPaths,
+    rotationSeed,
+    archetypeId: 'cinematic_action_poster',
+    slideKind: 'cover',
+    headline,
+    subheadline: creative?.subheadline || '',
+    topicText: creative?.eyebrow || '',
+    recentBackgroundPaths,
+  });
+  const heroUrl = heroSelection.publicUrl;
+  const logoUrl = getLogoUrl(brandMeta, brandProfile);
+  const brandName = escapeHtml(brandMeta?.name || dna?.name || 'SentAIent');
+  const appDescriptor = String(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App');
+  const subline = escapeHtml(creative?.subheadline || dna?.featureBenefits?.[0] || brandMeta?.tagline || '');
+  const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
+  const ctaVerb = escapeHtml(dna?.ctaVerbs?.[0] || creative?.closingCta || 'TAP TO EXPLORE');
+  const heroStat = creative?.heroStat || { value: '24/7 LIVE', label: 'READY NOW' };
+  const benefits = (Array.isArray(creative?.featureBenefits) && creative.featureBenefits.length >= 2
+    ? creative.featureBenefits
+    : Array.isArray(dna?.featureBenefits)
+    ? dna.featureBenefits
+    : []
+  ).slice(0, 2);
+  const oldWayText = escapeHtml(creative?.slides?.[1]?.oldWay || 'Slow manual guesswork holding back every decision.');
+  const newWayText = escapeHtml(creative?.slides?.[1]?.newWay || benefits[0] || subline);
+  const hSize = getHeadlineFontSize(headline, 114, 88, 122);
+
+  const safeHeader = (textColor = '#FFFFFF', accentColor = palette.darkAccent, chipBg = 'rgba(4,9,20,0.92)') => `
+    <div style="display:flex;align-items:center;gap:22px;">
+      <div style="width:108px;height:108px;border-radius:28px;background:${chipBg};border:3px solid ${accentColor};display:flex;align-items:center;justify-content:center;padding:10px;flex-shrink:0;box-shadow:0 18px 36px rgba(0,0,0,0.34);">
+        <img src="${logoUrl}" style="max-width:100%;max-height:100%;object-fit:contain;" alt="" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+        <div class="grotesk" style="font-size:58px;line-height:0.94;font-weight:700;letter-spacing:-0.03em;color:${textColor};">${brandName}</div>
+        <div class="mono" style="font-size:22px;font-weight:700;letter-spacing:0.08em;color:${accentColor};">${escapeHtml(appDescriptor.toUpperCase().slice(0, 34))}</div>
+      </div>
+    </div>`;
+
+  const ctaBar = (bg, fg, domainColor = '#FFFFFF') => `
+    <div style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;">
+      <div class="mono" style="width:100%;background:${bg};color:${fg};font-size:34px;font-weight:800;letter-spacing:0.08em;padding:28px 36px;border-radius:999px;box-shadow:0 20px 44px rgba(0,0,0,0.36);">${ctaVerb} →</div>
+      <div class="mono" style="font-size:30px;font-weight:700;color:${domainColor};letter-spacing:0.02em;">${shortDomain}</div>
+    </div>`;
+
+  let bodyHtml = '';
+  if (chosenLayout === 'story_vs_split') {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#F4F1EA;color:#0B0E14;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="grain"></div>
+        ${safeHeader('#0B0E14', palette.paperAccent, '#0B0E14')}
+        <div style="display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+          <div class="grotesk" style="font-size:${getHeadlineFontSize(headline, 86, 68, 94)}px;line-height:0.96;font-weight:700;letter-spacing:-0.035em;color:#0B0E14;">${escapeHtml(headline)}</div>
+          <div style="border-radius:30px;background:#EAE5DA;border:2.5px solid #C8BFB0;border-left:12px solid #DC2626;padding:42px 38px;display:flex;flex-direction:column;gap:20px;">
+            <div style="display:inline-flex;align-self:flex-start;background:#DC2626;color:#FFFFFF;padding:12px 26px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:800;letter-spacing:0.06em;">✕  THE OLD WAY</div>
+            <div class="grotesk" style="font-size:44px;line-height:1.2;font-weight:600;color:#111827;">${oldWayText}</div>
+          </div>
+          <div style="border-radius:30px;background:${palette.floodBg};color:${palette.floodInk};padding:46px 38px;display:flex;flex-direction:column;gap:20px;box-shadow:0 28px 58px ${palette.floodBg}44;">
+            <div style="display:inline-flex;align-self:flex-start;background:#FFFFFF;color:${palette.floodBg};padding:12px 26px;border-radius:14px;font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:800;letter-spacing:0.06em;">✓  WITH ${brandName.toUpperCase()}</div>
+            <div class="grotesk" style="font-size:46px;line-height:1.16;font-weight:700;">${newWayText}</div>
+          </div>
+        </div>
+        ${ctaBar(palette.floodBg, palette.floodInk, '#0B0E14')}
+      </div>`;
+  } else if (chosenLayout === 'story_giant_stat') {
+    const metricVal = escapeHtml(heroStat.value || '24/7');
+    const statSize = String(heroStat.value || '').length <= 6 ? 210 : 148;
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#050A14;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.05) brightness(0.42);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,9,20,0.82) 0%, rgba(4,9,20,0.45) 48%, rgba(4,9,20,0.94) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${safeHeader('#FFFFFF', palette.darkAccent)}
+          <div style="display:flex;flex-direction:column;gap:28px;margin:auto 0;">
+            <div class="mono" style="font-size:28px;font-weight:800;letter-spacing:0.18em;color:${palette.darkAccent};">${escapeHtml(heroStat.label || 'LIVE PROOF')}</div>
+            <div class="grotesk" style="font-size:${statSize}px;line-height:0.86;font-weight:700;letter-spacing:-0.05em;color:#FFFFFF;text-shadow:0 20px 60px ${palette.darkAccent}55;">${metricVal}</div>
+            <div style="width:140px;height:7px;background:${palette.darkAccent};border-radius:99px;"></div>
+            <div class="grotesk" style="font-size:${getHeadlineFontSize(headline, 88, 70, 96)}px;line-height:0.96;font-weight:700;color:#FFFFFF;">${escapeHtml(headline)}</div>
+            <p style="font-size:40px;line-height:1.34;color:#E2E8F0;font-weight:500;">${subline}</p>
+          </div>
+          ${ctaBar(palette.darkAccent, pickAccessibleTextColor(palette.darkAccent), '#FFFFFF')}
+        </div>
+      </div>`;
+  } else if (chosenLayout === 'story_question_poll') {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:${palette.floodBg};color:${palette.floodInk};padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div style="position:absolute;inset:0;background-image:linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);background-size:180px 180px;opacity:0.42;pointer-events:none;"></div>
+        <div style="position:relative;">${safeHeader(palette.floodInk, palette.floodAccent, '#0B0E14')}</div>
+        <div style="position:relative;display:flex;flex-direction:column;gap:34px;margin:auto 0;">
+          <div class="mono" style="display:inline-flex;align-self:flex-start;background:rgba(0,0,0,0.28);padding:12px 24px;border-radius:999px;font-size:24px;font-weight:800;letter-spacing:0.14em;color:${palette.floodAccent};">QUICK QUESTION</div>
+          <div class="grotesk" style="font-size:${hSize}px;line-height:0.95;font-weight:700;letter-spacing:-0.038em;">${escapeHtml(headline)}</div>
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <div style="background:rgba(255,255,255,0.16);border:2px solid rgba(255,255,255,0.42);border-radius:26px;padding:34px 36px;font-size:38px;line-height:1.26;font-weight:700;">A) Keep using slow manual tools</div>
+            <div style="background:#FFFFFF;color:#0B0E14;border-radius:26px;padding:34px 36px;font-size:40px;line-height:1.26;font-weight:800;box-shadow:0 20px 44px rgba(0,0,0,0.24);">B) Switch to ${brandName} →</div>
+          </div>
+          <p style="font-size:36px;line-height:1.34;font-weight:500;opacity:0.95;">${subline}</p>
+        </div>
+        <div style="position:relative;">${ctaBar('#FFFFFF', '#0B0E14', palette.floodInk)}</div>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div style="position:relative;width:${width}px;height:${height}px;background:#030712;color:#FFFFFF;overflow:hidden;">
+        <img src="${heroUrl}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:contrast(1.08) saturate(1.16);" alt="" />
+        <div style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(2,6,18,0.82) 0%, rgba(2,6,18,0.14) 26%, rgba(2,6,18,0.20) 48%, rgba(2,6,18,0.88) 72%, rgba(2,6,18,0.97) 100%);"></div>
+        <div style="position:relative;width:100%;height:100%;padding:210px 64px 235px;display:flex;flex-direction:column;justify-content:space-between;">
+          ${safeHeader('#FFFFFF', palette.darkAccent)}
+          <div style="display:flex;flex-direction:column;gap:28px;">
+            <div class="grotesk" style="font-size:${hSize}px;line-height:0.92;font-weight:700;letter-spacing:-0.04em;color:#FFFFFF;text-shadow:0 16px 46px rgba(0,0,0,0.85);">
+              ${renderAccentedHeadline(headline, String(creative?.accentPhrase || ''), 'italic', palette.darkAccent)}
+            </div>
+            <div style="background:rgba(6,12,24,0.88);border:2px solid ${palette.darkAccent}88;border-radius:28px;padding:34px 36px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 52px rgba(0,0,0,0.45);">
+              <div style="font-size:40px;line-height:1.28;font-weight:600;color:#F8FAFC;">${subline}</div>
+              ${benefits[0] ? `<div style="border-top:1.5px solid rgba(255,255,255,0.22);padding-top:18px;font-size:36px;line-height:1.28;font-weight:700;color:${palette.darkAccent};">✓ ${escapeHtml(benefits[0])}</div>` : ''}
+            </div>
+            ${ctaBar(palette.darkAccent, pickAccessibleTextColor(palette.darkAccent), '#FFFFFF')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  return {
+    layout: chosenLayout,
+    backgroundAsset: heroSelection.path,
+    html: `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+${getBaseFontHead()}
+<style>${getSharedStyles(width, height)}</style>
+</head>
+<body>
+${bodyHtml}
+</body>
+</html>`,
+  };
+}
+
+/**
+ * Renders a crisp 1080x1920 (9:16) JPEG Instagram Story asset.
+ * Uses the dedicated full-height native Story engine (`buildNativeStoryHtml`) by default
+ * so text is massive and effortlessly readable across the entire mobile screen.
+ */
+export async function renderEditorialStory({
+  archetypeId = 'editorial_ivory_magazine',
+  creative,
+  brandMeta,
+  brandProfile = null,
+  issueNumber = '01',
+  storyLayout = 'auto',
+  dynamicHeroPaths = [],
+  recentBackgroundPaths = null,
+  outDir,
+  source9x16PngPath = null,
+  reuseReelFrame = false,
+}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const storyPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.jpg`);
+
+  if (reuseReelFrame && source9x16PngPath && fs.existsSync(source9x16PngPath)) {
+    await sharp(source9x16PngPath)
+      .resize(1080, 1920, { fit: 'cover', position: 'center' })
+      .jpeg({ quality: 92, mozjpeg: true })
+      .toFile(storyPath);
+    return { storyPath, reusedFrame: true, storyLayout: 'reel_frame' };
+  }
+
+  const tmpPngPath = path.join(outDir, `${brandMeta?.id || 'sentaient'}_story_9x16.tmp.png`);
+  let renderedLayout = storyLayout;
+  let backgroundAsset = null;
+  try {
+    const built = buildNativeStoryHtml({
+      creative,
+      brandMeta,
+      brandProfile,
+      issueNumber,
+      storyLayout,
+      dynamicHeroPaths,
+      recentBackgroundPaths,
+    });
+    renderedLayout = built.layout;
+    backgroundAsset = built.backgroundAsset;
+    await renderHtmlPagesWithChrome([{ html: built.html, width: 1080, height: 1920, outPath: tmpPngPath }], dynamicHeroPaths);
+    await sharp(tmpPngPath)
+      .resize(1080, 1920, { fit: 'cover', position: 'center' })
+      .jpeg({ quality: 92, mozjpeg: true })
+      .toFile(storyPath);
+  } finally {
+    try {
+      if (fs.existsSync(tmpPngPath)) fs.unlinkSync(tmpPngPath);
+    } catch {
+      // Non-fatal temp cleanup
+    }
+  }
+
+  return { storyPath, reusedFrame: false, storyLayout: renderedLayout, backgroundAsset };
+}
+
+/**
+ * Composes an Instagram-style multi-column contact sheet so grid aesthetics
+ * can be visually verified in a single glance.
+ */
+export async function renderGridContactSheet({
+  imagePaths = [],
+  cols = 3,
+  tileWidth = 360,
+  tileHeight = 450,
+  gutter = 8,
+  bgColor = '#FFFFFF',
+  outPath,
+}) {
+  const valid = imagePaths.filter((p) => p && fs.existsSync(p));
+  if (valid.length === 0) throw new Error('No valid images for contact sheet.');
+  const rows = Math.ceil(valid.length / cols);
+  const canvasW = cols * tileWidth + (cols + 1) * gutter;
+  const canvasH = rows * tileHeight + (rows + 1) * gutter;
+
+  const composites = [];
+  for (let i = 0; i < valid.length; i += 1) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const buf = await sharp(valid[i])
+      .resize(tileWidth, tileHeight, { fit: 'cover', position: 'center' })
+      .png()
+      .toBuffer();
+    composites.push({
+      input: buf,
+      left: gutter + col * (tileWidth + gutter),
+      top: gutter + row * (tileHeight + gutter),
+    });
+  }
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await sharp({
+    create: { width: canvasW, height: canvasH, channels: 4, background: bgColor },
+  })
+    .composite(composites)
+    .png()
+    .toFile(outPath);
+  return outPath;
+}

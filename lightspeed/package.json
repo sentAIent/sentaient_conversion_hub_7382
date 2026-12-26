@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "vite",
+    "dev": "NODE_OPTIONS='--max-old-space-size=1024' vite",
     "build": "vite build",
     "preview": "vite preview",
     "test:e2e": "wdio run wdio.conf.js"

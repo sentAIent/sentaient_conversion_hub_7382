@@ -1,0 +1,1648 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-23T10:34:21.124Z",
+  "baseUrl": "https://sentaient.com",
+  "totalApps": 15,
+  "brands": {
+    "sentaient": {
+      "brandId": "sentaient",
+      "name": "SentAIent",
+      "worldKey": "sentaient",
+      "stationIndex": 0,
+      "worldUrl": "https://sentaient.com/?world=sentaient",
+      "appUrl": "https://sentaient.com/landing",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.120Z",
+      "assets": [
+        {
+          "path": "public/app-media/sentaient/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "SentAIent 3D World",
+          "tags": [
+            "world_3d",
+            "hub",
+            "ecosystem",
+            "portal",
+            "sentaient"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 457071
+        },
+        {
+          "path": "public/app-media/sentaient/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "SentAIent Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "landing",
+            "ecosystem",
+            "overview",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 188495
+        },
+        {
+          "path": "public/app-media/sentaient/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "SentAIent Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "landing",
+            "ecosystem",
+            "overview",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 135074
+        },
+        {
+          "path": "public/sentaient_cobalt_prism_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "sentaient_cobalt_prism_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 85546
+        },
+        {
+          "path": "public/human_centered_apps_hero.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "human_centered_apps_hero.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 934210
+        },
+        {
+          "path": "public/app-media/sentaient/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "SentAIent Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "landing",
+            "ecosystem",
+            "overview",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 1237458
+        }
+      ]
+    },
+    "sphinx": {
+      "brandId": "sphinx",
+      "name": "Sphinx",
+      "worldKey": "sphinx",
+      "stationIndex": 9,
+      "worldUrl": "https://sentaient.com/?world=sphinx",
+      "appUrl": "https://sentaient.com/sphinx/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.121Z",
+      "assets": [
+        {
+          "path": "public/app-media/sphinx/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Sphinx 3D World",
+          "tags": [
+            "world_3d",
+            "geospatial",
+            "radar",
+            "real-estate"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 69477
+        },
+        {
+          "path": "public/app-media/sphinx/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Sphinx Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "map",
+            "parcel",
+            "intel",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 344029
+        },
+        {
+          "path": "public/app-media/sphinx/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Sphinx Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "map",
+            "parcel",
+            "intel",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 423940
+        },
+        {
+          "path": "public/sphinx_storm_radar_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "sphinx_storm_radar_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 133150
+        },
+        {
+          "path": "public/sphinx_perimeter_night_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "sphinx_perimeter_night_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 237861
+        },
+        {
+          "path": "public/app-media/sphinx/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Sphinx Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "map",
+            "parcel",
+            "intel",
+            "dashboard",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 1790552
+        }
+      ]
+    },
+    "contangoquant": {
+      "brandId": "contangoquant",
+      "name": "Contango Quant",
+      "worldKey": "contango",
+      "stationIndex": 7,
+      "worldUrl": "https://sentaient.com/?world=contango",
+      "appUrl": "https://sentaient.com/contango/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "assets": [
+        {
+          "path": "public/app-media/contangoquant/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Contango Quant 3D World",
+          "tags": [
+            "world_3d",
+            "trading",
+            "quant",
+            "markets"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 60934
+        },
+        {
+          "path": "public/app-media/contangoquant/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Contango Quant Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "desk",
+            "charts",
+            "signals",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 103795
+        },
+        {
+          "path": "public/app-media/contangoquant/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Contango Quant Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "desk",
+            "charts",
+            "signals",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 105676
+        },
+        {
+          "path": "public/contango_quantum_core.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "contango_quantum_core.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 181681
+        },
+        {
+          "path": "public/lightspeed_quantum_amber_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "lightspeed_quantum_amber_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 160192
+        },
+        {
+          "path": "public/app-media/contangoquant/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Contango Quant Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "desk",
+            "charts",
+            "signals",
+            "dashboard",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 718189
+        }
+      ]
+    },
+    "liquid": {
+      "brandId": "liquid",
+      "name": "Liquid",
+      "worldKey": "liquid",
+      "stationIndex": 10,
+      "worldUrl": "https://sentaient.com/?world=liquid",
+      "appUrl": "https://sentaient.com/liquid/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "assets": [
+        {
+          "path": "public/app-media/liquid/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Liquid 3D World",
+          "tags": [
+            "world_3d",
+            "finance",
+            "treasury",
+            "accounting"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 116116
+        },
+        {
+          "path": "public/app-media/liquid/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Liquid Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "ledger",
+            "gaap",
+            "tax",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 91772
+        },
+        {
+          "path": "public/app-media/liquid/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Liquid Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "ledger",
+            "gaap",
+            "tax",
+            "dashboard"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 74952
+        },
+        {
+          "path": "public/liquid_treasury_ocean.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "liquid_treasury_ocean.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 605840
+        },
+        {
+          "path": "public/mindwave_calm_sanctuary.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mindwave_calm_sanctuary.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 536610
+        },
+        {
+          "path": "public/app-media/liquid/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Liquid Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "ledger",
+            "gaap",
+            "tax",
+            "dashboard",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 575904
+        }
+      ]
+    },
+    "pyramid": {
+      "brandId": "pyramid",
+      "name": "PyRAmid",
+      "worldKey": "pyramid",
+      "stationIndex": 12,
+      "worldUrl": "https://sentaient.com/?world=pyramid",
+      "appUrl": "https://sentaient.com/pyramid",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "assets": [
+        {
+          "path": "public/app-media/pyramid/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "PyRAmid 3D World",
+          "tags": [
+            "world_3d",
+            "profit",
+            "venture",
+            "architecture"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 168628
+        },
+        {
+          "path": "public/app-media/pyramid/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "PyRAmid Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "portal",
+            "pricing",
+            "workflow",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 195625
+        },
+        {
+          "path": "public/app-media/pyramid/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "PyRAmid Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "portal",
+            "pricing",
+            "workflow",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 220449
+        },
+        {
+          "path": "public/pyramid_venture_glass_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "pyramid_venture_glass_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 147636
+        },
+        {
+          "path": "public/pyramid_copper_studio_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "pyramid_copper_studio_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 183465
+        },
+        {
+          "path": "public/app-media/pyramid/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "PyRAmid Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "portal",
+            "pricing",
+            "workflow",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 1506021
+        }
+      ]
+    },
+    "autopilot": {
+      "brandId": "autopilot",
+      "name": "AutoPilot",
+      "worldKey": "autopilot",
+      "stationIndex": 5,
+      "worldUrl": "https://sentaient.com/?world=autopilot",
+      "appUrl": "https://sentaient.com/autopilot/studio",
+      "secondaryAppUrl": "https://sentaient.com/autopilot/planner",
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.122Z",
+      "assets": [
+        {
+          "path": "public/app-media/autopilot/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "AutoPilot 3D World",
+          "tags": [
+            "world_3d",
+            "growth",
+            "marketing",
+            "command"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 169558
+        },
+        {
+          "path": "public/app-media/autopilot/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "AutoPilot Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "avatar",
+            "planner",
+            "calendar"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 179037
+        },
+        {
+          "path": "public/app-media/autopilot/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "AutoPilot Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "avatar",
+            "planner",
+            "calendar"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 241004
+        },
+        {
+          "path": "public/autopilot_editorial_studio_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "autopilot_editorial_studio_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 117207
+        },
+        {
+          "path": "public/autopilot_kinetic_light_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "autopilot_kinetic_light_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 123976
+        },
+        {
+          "path": "public/app-media/autopilot/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "AutoPilot Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "avatar",
+            "planner",
+            "calendar",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 1501792
+        }
+      ]
+    },
+    "maya": {
+      "brandId": "maya",
+      "name": "Maya",
+      "worldKey": "maya",
+      "stationIndex": 11,
+      "worldUrl": "https://sentaient.com/?world=maya",
+      "appUrl": "https://sentaient.com/maya/index.html",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "assets": [
+        {
+          "path": "public/app-media/maya/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Maya 3D World",
+          "tags": [
+            "world_3d",
+            "avatar",
+            "voice",
+            "concierge"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 83879
+        },
+        {
+          "path": "public/app-media/maya/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Maya Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "avatar",
+            "companion",
+            "chat",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 73404
+        },
+        {
+          "path": "public/app-media/maya/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Maya Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "avatar",
+            "companion",
+            "chat",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 122891
+        },
+        {
+          "path": "public/emotional_ai_hero.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "emotional_ai_hero.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 990212
+        },
+        {
+          "path": "public/mindwave_sleep_waves.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mindwave_sleep_waves.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 503138
+        },
+        {
+          "path": "public/app-media/maya/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Maya Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "avatar",
+            "companion",
+            "chat",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 704730
+        }
+      ]
+    },
+    "matrix": {
+      "brandId": "matrix",
+      "name": "Matrix",
+      "worldKey": "matrix",
+      "stationIndex": 13,
+      "worldUrl": "https://sentaient.com/?world=matrix",
+      "appUrl": "https://sentaient.com/matrix-chat",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "assets": [
+        {
+          "path": "public/app-media/matrix/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Matrix 3D World",
+          "tags": [
+            "world_3d",
+            "code",
+            "agents",
+            "engineering"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 324489
+        },
+        {
+          "path": "public/app-media/matrix/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Matrix Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "code",
+            "agents",
+            "ide"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 81522
+        },
+        {
+          "path": "public/app-media/matrix/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Matrix Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "code",
+            "agents",
+            "ide"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 96672
+        },
+        {
+          "path": "public/autopilot_command_center.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "autopilot_command_center.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 185539
+        },
+        {
+          "path": "public/autopilot_kinetic_light_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "autopilot_kinetic_light_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 123976
+        },
+        {
+          "path": "public/app-media/matrix/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Matrix Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "studio",
+            "code",
+            "agents",
+            "ide",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 720643
+        }
+      ]
+    },
+    "lightspeed": {
+      "brandId": "lightspeed",
+      "name": "LightSpeed",
+      "worldKey": "lightspeed",
+      "stationIndex": 14,
+      "worldUrl": "https://sentaient.com/?world=lightspeed",
+      "appUrl": "https://sentaient.com/lightspeed/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.123Z",
+      "assets": [
+        {
+          "path": "public/app-media/lightspeed/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "LightSpeed 3D World",
+          "tags": [
+            "world_3d",
+            "edge",
+            "security",
+            "cto"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 131139
+        },
+        {
+          "path": "public/app-media/lightspeed/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "LightSpeed Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "defense",
+            "edge",
+            "dashboard",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 127861
+        },
+        {
+          "path": "public/app-media/lightspeed/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "LightSpeed Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "defense",
+            "edge",
+            "dashboard",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 119123
+        },
+        {
+          "path": "public/lightspeed_quantum_amber_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "lightspeed_quantum_amber_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 160192
+        },
+        {
+          "path": "public/hologram_f35.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "hologram_f35.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 177694
+        },
+        {
+          "path": "public/app-media/lightspeed/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "LightSpeed Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "defense",
+            "edge",
+            "dashboard",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 687400
+        }
+      ]
+    },
+    "legaleagle": {
+      "brandId": "legaleagle",
+      "name": "Legal Eagle",
+      "worldKey": "legal",
+      "stationIndex": 4,
+      "worldUrl": "https://sentaient.com/?world=legal",
+      "appUrl": "https://sentaient.com/legaleagle/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/legaleagle/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Legal Eagle 3D World",
+          "tags": [
+            "world_3d",
+            "legal",
+            "contracts",
+            "law"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 247373
+        },
+        {
+          "path": "public/app-media/legaleagle/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Legal Eagle Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "audit",
+            "contracts",
+            "clauses",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 145593
+        },
+        {
+          "path": "public/app-media/legaleagle/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Legal Eagle Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "audit",
+            "contracts",
+            "clauses",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 145529
+        },
+        {
+          "path": "public/legal_eagle_courtroom_bg.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "legal_eagle_courtroom_bg.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 894905
+        },
+        {
+          "path": "public/pyramid_copper_studio_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "pyramid_copper_studio_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 183465
+        },
+        {
+          "path": "public/app-media/legaleagle/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Legal Eagle Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "audit",
+            "contracts",
+            "clauses",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 1126887
+        }
+      ]
+    },
+    "mindwave": {
+      "brandId": "mindwave",
+      "name": "MindWave",
+      "worldKey": "mindwave",
+      "stationIndex": 1,
+      "worldUrl": "https://sentaient.com/?world=mindwave",
+      "appUrl": "https://sentaient.com/mindwave",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/mindwave/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "MindWave 3D World",
+          "tags": [
+            "world_3d",
+            "wellness",
+            "audio",
+            "cymatics"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 414579
+        },
+        {
+          "path": "public/app-media/mindwave/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "MindWave Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "binaural",
+            "focus",
+            "sleep",
+            "player"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 158516
+        },
+        {
+          "path": "public/app-media/mindwave/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "MindWave Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "binaural",
+            "focus",
+            "sleep",
+            "player"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 73799
+        },
+        {
+          "path": "public/mindwave_focus_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mindwave_focus_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 466695
+        },
+        {
+          "path": "public/mindwave_calm_sanctuary.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mindwave_calm_sanctuary.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 536610
+        },
+        {
+          "path": "public/mindwave_sleep_waves.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "mindwave_sleep_waves.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 503138
+        },
+        {
+          "path": "public/app-media/mindwave/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "MindWave Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "binaural",
+            "focus",
+            "sleep",
+            "player",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 873784
+        }
+      ]
+    },
+    "elevate": {
+      "brandId": "elevate",
+      "name": "Elevate",
+      "worldKey": "elevate",
+      "stationIndex": 8,
+      "worldUrl": "https://sentaient.com/?world=elevate",
+      "appUrl": "https://sentaient.com/?world=elevate",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/elevate/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Elevate 3D World",
+          "tags": [
+            "world_3d",
+            "snowboarding",
+            "alpine",
+            "survival",
+            "game"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 71716
+        },
+        {
+          "path": "public/app-media/elevate/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Elevate Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "snowboarding",
+            "3d",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 69657
+        },
+        {
+          "path": "public/app-media/elevate/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Elevate Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "snowboarding",
+            "3d",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 99041
+        },
+        {
+          "path": "public/elevate_action_hero.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "elevate_action_hero.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 656446
+        },
+        {
+          "path": "public/elevate_survival_storm.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "elevate_survival_storm.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 681075
+        },
+        {
+          "path": "public/elevate_cliff_drop.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "elevate_cliff_drop.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 838808
+        },
+        {
+          "path": "public/app-media/elevate/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Elevate Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "snowboarding",
+            "3d",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 468267
+        }
+      ]
+    },
+    "icebreaker": {
+      "brandId": "icebreaker",
+      "name": "Icebreaker",
+      "worldKey": "icebreaker",
+      "stationIndex": 2,
+      "worldUrl": "https://sentaient.com/?world=icebreaker",
+      "appUrl": "https://sentaient.com/icebreaker/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/icebreaker/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Icebreaker 3D World",
+          "tags": [
+            "world_3d",
+            "social",
+            "irl",
+            "discovery"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 86489
+        },
+        {
+          "path": "public/app-media/icebreaker/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Icebreaker Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "feed",
+            "map",
+            "venue",
+            "mobile"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 278697
+        },
+        {
+          "path": "public/app-media/icebreaker/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Icebreaker Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "feed",
+            "map",
+            "venue",
+            "mobile"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 263145
+        },
+        {
+          "path": "public/hero_slide_icebreaker.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "hero_slide_icebreaker.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 582866
+        },
+        {
+          "path": "public/icebreaker_feed_mockup.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "icebreaker_feed_mockup.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 786830
+        },
+        {
+          "path": "public/icebreaker_map_mockup.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "icebreaker_map_mockup.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 736074
+        },
+        {
+          "path": "public/icebreaker_merchant_mockup.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "icebreaker_merchant_mockup.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 573099
+        },
+        {
+          "path": "public/app-media/icebreaker/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Icebreaker Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "feed",
+            "map",
+            "venue",
+            "mobile",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 799571
+        }
+      ]
+    },
+    "interstellar": {
+      "brandId": "interstellar",
+      "name": "Interstellar",
+      "worldKey": "interstellar",
+      "stationIndex": 3,
+      "worldUrl": "https://sentaient.com/?world=interstellar",
+      "appUrl": "https://sentaient.com/interstellar-game/",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/interstellar/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Interstellar 3D World",
+          "tags": [
+            "world_3d",
+            "space",
+            "orbit",
+            "game"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 69992
+        },
+        {
+          "path": "public/app-media/interstellar/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Interstellar Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "fleet",
+            "webgl",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 54737
+        },
+        {
+          "path": "public/app-media/interstellar/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Interstellar Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "fleet",
+            "webgl",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 54141
+        },
+        {
+          "path": "public/hero_slide_interstellar.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "hero_slide_interstellar.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 875867
+        },
+        {
+          "path": "public/deep_space_bg.png",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "deep_space_bg.png",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 865443
+        },
+        {
+          "path": "public/app-media/interstellar/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Interstellar Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "gameplay",
+            "fleet",
+            "webgl",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 347050
+        }
+      ]
+    },
+    "fantasyquant": {
+      "brandId": "fantasyquant",
+      "name": "Fantasy Quant",
+      "worldKey": "fantasy",
+      "stationIndex": 6,
+      "worldUrl": "https://sentaient.com/?world=fantasy",
+      "appUrl": "https://sentaient.com/fantasyquant",
+      "secondaryAppUrl": null,
+      "connected": true,
+      "hasWorld3d": true,
+      "hasDemoImages": true,
+      "hasDemoVideo": true,
+      "capturedAt": "2026-12-23T10:34:21.124Z",
+      "assets": [
+        {
+          "path": "public/app-media/fantasyquant/world.jpg",
+          "type": "world_3d",
+          "role": "3d_world_showcase",
+          "label": "Fantasy Quant 3D World",
+          "tags": [
+            "world_3d",
+            "sports",
+            "quant",
+            "odds"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 204250
+        },
+        {
+          "path": "public/app-media/fantasyquant/demo_01.jpg",
+          "type": "app_demo_ui",
+          "role": "primary_app_demo",
+          "label": "Fantasy Quant Live Interface",
+          "tags": [
+            "app_demo_ui",
+            "analytics",
+            "scoreboard",
+            "kelly",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 92030
+        },
+        {
+          "path": "public/app-media/fantasyquant/demo_02.jpg",
+          "type": "app_demo_ui",
+          "role": "secondary_app_demo",
+          "label": "Fantasy Quant Interactive View",
+          "tags": [
+            "app_demo_ui",
+            "analytics",
+            "scoreboard",
+            "kelly",
+            "live"
+          ],
+          "width": 1200,
+          "height": 1500,
+          "bytes": 92021
+        },
+        {
+          "path": "public/fantasyquant_tunnel_lights_keyart.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "fantasyquant_tunnel_lights_keyart.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 166668
+        },
+        {
+          "path": "public/fantasy_quant_stadium.jpg",
+          "type": "editorial_keyart",
+          "role": "editorial_hero",
+          "label": "fantasy_quant_stadium.jpg",
+          "tags": [
+            "editorial",
+            "keyart",
+            "brand"
+          ],
+          "bytes": 968796
+        },
+        {
+          "path": "public/app-media/fantasyquant/demo.mp4",
+          "type": "app_demo_video",
+          "role": "in_app_demo_reel_clip",
+          "label": "Fantasy Quant Demo Video",
+          "tags": [
+            "app_demo_ui",
+            "analytics",
+            "scoreboard",
+            "kelly",
+            "live",
+            "video",
+            "reel"
+          ],
+          "width": 1080,
+          "height": 1920,
+          "durationSec": 7,
+          "bytes": 650653
+        }
+      ]
+    }
+  }
+}

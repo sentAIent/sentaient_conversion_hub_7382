@@ -29,6 +29,8 @@ import {
 } from '@/lib/quant/adminComparisonLedgerEngine';
 import type { DiscrepancyReportRecord } from '@/lib/quant/discrepancyResolutionEngine';
 import type { Week15MultiModelState } from '@/lib/quant/week15MultiModelEngine';
+import type { WeeklyAutopilotStatus } from '@/lib/quant/quantLedgerStore';
+import type { WeeklyModelDiagnosticReport } from '@/lib/quant/weeklyModelDiagnosticEngine';
 import { Week15MultiModelBoard } from '@/components/quant-ledger/Week15MultiModelBoard';
 
 interface AdminAnalysisLedgerConsoleProps {
@@ -36,9 +38,11 @@ interface AdminAnalysisLedgerConsoleProps {
   defensiveSystems: DefensiveSystemProfile[];
   initialDiscrepancyReports?: DiscrepancyReportRecord[];
   initialWeek15State?: Week15MultiModelState | null;
+  initialAutopilotStatus?: WeeklyAutopilotStatus | null;
+  initialWeeklyDiagnostics?: WeeklyModelDiagnosticReport[];
 }
 
-type ConsoleTab = 'week15' | 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
+type ConsoleTab = 'week15' | 'diagnostics' | 'takeaways' | 'comparison' | 'defenses' | 'discrepancies';
 
 const SEVERITY_STYLES: Record<TakeawaySeverity, string> = {
   CRITICAL: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
@@ -59,11 +63,20 @@ export function AdminAnalysisLedgerConsole({
   defensiveSystems,
   initialDiscrepancyReports = [],
   initialWeek15State = null,
+  initialAutopilotStatus = null,
+  initialWeeklyDiagnostics = [],
 }: AdminAnalysisLedgerConsoleProps) {
   const [state, setState] = useState<AdminAnalysisLedgerState>(initialState);
   const [week15State, setWeek15State] = useState<Week15MultiModelState | null>(
     initialWeek15State
   );
+  const [autopilotStatus, setAutopilotStatus] = useState<WeeklyAutopilotStatus | null>(
+    initialAutopilotStatus
+  );
+  const [weeklyDiagnostics, setWeeklyDiagnostics] = useState<WeeklyModelDiagnosticReport[]>(
+    initialWeeklyDiagnostics
+  );
+  const [runningAutopilot, setRunningAutopilot] = useState<boolean>(false);
   const [w15GameId, setW15GameId] = useState<string>(
     initialWeek15State?.gameComparisons.find((g) => g.status !== 'FINAL')?.gameId ||
       initialWeek15State?.gameComparisons[0]?.gameId ||
@@ -158,6 +171,39 @@ export function AdminAnalysisLedgerConsole({
       setBannerMsg(err instanceof Error ? err.message : 'Status update failed');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleRunAutopilot(mode: 'post_game' | 'formulate' | 'full' | 'diagnostics') {
+    setRunningAutopilot(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch('/api/cron/weekly-autopilot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, liveSync: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Autopilot run failed');
+      if (json.status) setAutopilotStatus(json.status as WeeklyAutopilotStatus);
+      if (Array.isArray(json.diagnostics)) {
+        setWeeklyDiagnostics(json.diagnostics as WeeklyModelDiagnosticReport[]);
+      }
+      // Reload Week 15 multi-model state if newly graded games changed
+      const w15Res = await fetch('/api/quant-ledger/week15');
+      if (w15Res.ok) {
+        const w15Json = await w15Res.json();
+        if (w15Json.state) setWeek15State(w15Json.state as Week15MultiModelState);
+      }
+      setBannerMsg(
+        json.diagnostic?.executiveSummary ||
+          json.run?.summary ||
+          `Autopilot (${mode}) completed.`
+      );
+    } catch (err) {
+      setBannerMsg(err instanceof Error ? err.message : 'Autopilot run failed');
+    } finally {
+      setRunningAutopilot(false);
     }
   }
 
@@ -381,6 +427,11 @@ export function AdminAnalysisLedgerConsole({
                   },
                 ]
               : []),
+            {
+              id: 'diagnostics' as const,
+              label: `Weekly Model Diagnostics & Updates (${weeklyDiagnostics[0]?.recommendations.length ?? 0})`,
+              icon: TrendingUp,
+            },
             { id: 'takeaways' as const, label: `Running Takeaways Ledger (${state.runningTakeaways.length})`, icon: BookMarked },
             { id: 'comparison' as const, label: 'Week 14 V1 vs V2 Matchup Comparison (15 Games)', icon: GitCompare },
             { id: 'defenses' as const, label: `2026 DC Scheme & Dampener Matrix (${defensiveSystems.length} Teams)`, icon: Shield },
@@ -405,9 +456,244 @@ export function AdminAnalysisLedgerConsole({
           })}
         </nav>
 
+        {/* TAB: Automated Weekly Model Diagnostics & Shadow Updates */}
+        {activeTab === 'diagnostics' && (
+          <div className="space-y-6">
+            {weeklyDiagnostics.length === 0 ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-8 text-center text-sm text-slate-400">
+                No weekly diagnostic report generated yet.
+              </div>
+            ) : (
+              (() => {
+                const diag = weeklyDiagnostics[0];
+                const vb = diag.vegasBenchmark;
+                return (
+                  <div className="space-y-6">
+                    <div className="rounded-2xl border border-indigo-500/35 bg-indigo-950/15 p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-mono uppercase tracking-wider text-indigo-300 font-bold">
+                          Automated Weekly Diagnostic · {diag.season} {diag.displayWeekLabel} · {diag.modelVersion}
+                        </div>
+                        <p className="text-sm text-white font-semibold max-w-4xl">
+                          {diag.executiveSummary}
+                        </p>
+                        <div className="text-xs font-mono text-amber-300">
+                          Guardrail: {diag.governanceGuardrail.verdictLabel} — {diag.governanceGuardrail.reason}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={runningAutopilot}
+                        onClick={() => handleRunAutopilot('diagnostics')}
+                        className="shrink-0 px-4 py-2 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/50 text-white text-xs font-mono font-bold disabled:opacity-50"
+                      >
+                        {runningAutopilot ? 'Running…' : 'Re-Run Weekly Diagnostic & Update Shadow'}
+                      </button>
+                    </div>
+
+                    {/* Model vs Vegas Benchmark Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-1">
+                        <div className="text-[11px] font-mono uppercase text-slate-400">
+                          Spread MAE vs. Vegas Close
+                        </div>
+                        <div className="text-2xl font-black font-mono text-rose-300">
+                          {vb.spreadMaeModel} vs {vb.spreadMaeVegas}
+                        </div>
+                        <div className="text-xs font-mono text-slate-400">
+                          Beat Vegas: {vb.spreadBeatVegasCount}/{vb.gamesGraded} ({vb.spreadBeatVegasPct}%) · Bias {vb.spreadBiasModel}
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/15 p-5 space-y-1">
+                        <div className="text-[11px] font-mono uppercase text-emerald-300">
+                          Total MAE vs. Vegas Close
+                        </div>
+                        <div className="text-2xl font-black font-mono text-emerald-300">
+                          {vb.totalMaeModel} vs {vb.totalMaeVegas}
+                        </div>
+                        <div className="text-xs font-mono text-slate-300">
+                          Beat Vegas: {vb.totalBeatVegasCount}/{vb.gamesGraded} ({vb.totalBeatVegasPct}%) · {vb.highVarianceTotalGames} tail games (12+ pts)
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-cyan-500/35 bg-cyan-950/15 p-5 space-y-1">
+                        <div className="text-[11px] font-mono uppercase text-cyan-300">
+                          Shadow Thresholds Proposed
+                        </div>
+                        <div className="text-xs font-mono text-slate-200 space-y-0.5 pt-1">
+                          <div>Spread Min Edge: {diag.proposedShadowThresholds.spreadMinEdgePct}% · Shrink {diag.proposedShadowThresholds.spreadMarketShrinkage}</div>
+                          <div>Total Min Edge: {diag.proposedShadowThresholds.totalMinEdgePct}% · Tail: {diag.proposedShadowThresholds.totalTailDistribution}</div>
+                          <div>ML Min Edge: {diag.proposedShadowThresholds.mlMinEdgePct}% · Longshot +{diag.proposedShadowThresholds.mlLongshotOddsFloor}</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Per-Market Scorecard Table */}
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 overflow-x-auto">
+                      <table className="w-full text-left text-xs font-mono">
+                        <thead className="bg-slate-950 text-slate-400 uppercase text-[10px]">
+                          <tr>
+                            <th className="p-3">Market</th>
+                            <th className="p-3">V1 W-L / P&amp;L</th>
+                            <th className="p-3">V2 W-L / P&amp;L</th>
+                            <th className="p-3">V3 W-L / P&amp;L</th>
+                            <th className="p-3">V3 ROI</th>
+                            <th className="p-3">V3 Brier</th>
+                            <th className="p-3">Pending</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800">
+                          {diag.marketBreakdown.v3.map((row3, i) => {
+                            const row1 = diag.marketBreakdown.v1[i];
+                            const row2 = diag.marketBreakdown.v2[i];
+                            return (
+                              <tr key={row3.market} className="hover:bg-slate-800/40">
+                                <td className="p-3 font-bold text-white">{row3.market}</td>
+                                <td className="p-3 text-slate-300">
+                                  {row1.wins}-{row1.losses} ({row1.kellyPnl >= 0 ? `+${row1.kellyPnl}` : row1.kellyPnl}u)
+                                </td>
+                                <td className="p-3 text-slate-300">
+                                  {row2.wins}-{row2.losses} ({row2.kellyPnl >= 0 ? `+${row2.kellyPnl}` : row2.kellyPnl}u)
+                                </td>
+                                <td className="p-3 text-cyan-200 font-semibold">
+                                  {row3.wins}-{row3.losses} ({row3.kellyPnl >= 0 ? `+${row3.kellyPnl}` : row3.kellyPnl}u)
+                                </td>
+                                <td className={`p-3 font-bold ${row3.roiPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                  {row3.roiPct}%
+                                </td>
+                                <td className="p-3 text-slate-300">
+                                  {row3.avgBrier !== null ? row3.avgBrier : '—'}
+                                </td>
+                                <td className="p-3 text-amber-300">{row3.pendingBets}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Prioritized Automated Model Update Recommendations */}
+                    <div className="space-y-3">
+                      <h3 className="text-sm font-black text-white uppercase tracking-wider font-mono">
+                        Prioritized Automated Model Updates ({diag.recommendations.length})
+                      </h3>
+                      <div className="grid grid-cols-1 gap-4">
+                        {diag.recommendations.map((rec) => (
+                          <div
+                            key={rec.recommendationId}
+                            className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">
+                                  P{rec.priority}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-mono px-2 py-0.5 rounded border font-bold ${
+                                    rec.severity === 'CRITICAL'
+                                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                                      : rec.severity === 'HIGH'
+                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                        : rec.severity === 'OPPORTUNITY'
+                                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                          : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                                  }`}
+                                >
+                                  {rec.severity}
+                                </span>
+                                <span className="text-sm font-bold text-white">{rec.title}</span>
+                              </div>
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/35">
+                                {rec.governanceStatus}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-300 leading-relaxed">
+                              <strong className="text-slate-200">Evidence:</strong> {rec.rootCauseEvidence}
+                            </p>
+                            <p className="text-xs text-cyan-200 leading-relaxed">
+                              <strong className="text-cyan-300">Proposed Update:</strong> {rec.proposedChange}
+                            </p>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {Object.entries(rec.parameterDelta).map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="text-[10px] font-mono px-2 py-1 rounded bg-slate-950 border border-slate-800 text-emerald-300"
+                                >
+                                  {k}: {String(v)}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-400">
+                              Expected Impact: {rec.expectedImpact}
+                              {rec.affectedGames.length > 0 ? ` · Games: ${rec.affectedGames.join(', ')}` : ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        )}
+
         {/* TAB 0: Supreme Admin Week 15 V1 / V2 / V3 & Grading Console */}
         {activeTab === 'week15' && week15State && (
           <div className="space-y-6">
+            {autopilotStatus && (
+              <section className="rounded-2xl border border-emerald-500/35 bg-emerald-950/15 p-5 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-bold">
+                      Autonomous Weekly NFL Autopilot · {autopilotStatus.calendar.season} {autopilotStatus.calendar.displayWeekLabel}
+                    </div>
+                    <div className="text-sm font-bold text-white">
+                      Week 15 Settlement: {autopilotStatus.week15Progress.gradedGames}/{autopilotStatus.week15Progress.totalGames} FINAL
+                      {autopilotStatus.week15Progress.pendingGames.length > 0
+                        ? ` · Pending: ${autopilotStatus.week15Progress.pendingGames.join(', ')}`
+                        : ' · All 16 Games Settled'}
+                    </div>
+                    <div className="text-xs font-mono text-slate-300">
+                      Next Rollover: {autopilotStatus.calendar.nextWeek ? `Week ${autopilotStatus.calendar.nextWeek}` : 'Season Complete'} (Tue 7:00 AM ET) · {autopilotStatus.scheduleSummary.vercelCronsConfigured} Vercel Crons + GitHub Actions Backup · {autopilotStatus.autonomousSlates.length} Autonomous Slate(s) Cached
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={runningAutopilot}
+                      onClick={() => handleRunAutopilot('post_game')}
+                      className="px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 text-xs font-mono font-bold disabled:opacity-50 transition-colors"
+                    >
+                      {runningAutopilot ? 'Running…' : 'Sync & Grade Live Scores'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={runningAutopilot}
+                      onClick={() => handleRunAutopilot('formulate')}
+                      className="px-3 py-2 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 text-xs font-mono font-bold disabled:opacity-50 transition-colors"
+                    >
+                      Pre-Formulate Next Week
+                    </button>
+                    <button
+                      type="button"
+                      disabled={runningAutopilot}
+                      onClick={() => handleRunAutopilot('full')}
+                      className="px-3 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-200 text-xs font-mono font-bold disabled:opacity-50 transition-colors"
+                    >
+                      Run Full Autopilot Cycle
+                    </button>
+                  </div>
+                </div>
+                {autopilotStatus.recentRuns.length > 0 && (
+                  <div className="text-[11px] font-mono text-slate-400 border-t border-emerald-500/20 pt-2">
+                    Latest Run: {autopilotStatus.recentRuns[0].summary}
+                  </div>
+                )}
+              </section>
+            )}
+
             <form
               onSubmit={handleGradeWeek15Game}
               className="rounded-2xl border border-rose-500/35 bg-slate-900/85 p-5 space-y-4"

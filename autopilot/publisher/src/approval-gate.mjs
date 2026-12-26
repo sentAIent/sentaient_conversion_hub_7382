@@ -116,3 +116,175 @@ export async function notifyPublishWebhook({ runId, brand, format, publishResult
   }
   return { runId, notified: sent };
 }
+
+/**
+ * Sends a one-time approval alert when all >= threshold (default 80%) Autopilot library
+ * posts are drained and only lowest-tier (default 70–79%) posts remain queued.
+ * Holds those posts until the user explicitly toggles Allow Lowest Tier ON in Settings.
+ */
+export async function notifyLowestTierReached({
+  lowestTierCount = 0,
+  topSamples = [],
+  threshold = 80,
+  floor = 70,
+  settingsUrl = 'https://sentaient.com/autopilot/planner',
+  env = process.env,
+  fetchImpl = fetch,
+} = {}) {
+  const tierLabel = `${floor}–${threshold - 1}%`;
+  const sampleLines = (topSamples || [])
+    .slice(0, 3)
+    .map((s) => `• [${s.score}%] ${s.brandName || s.brandId}: ${s.title}`)
+    .join('\n');
+
+  const message = [
+    `⚠️ Autopilot Approval Needed — Lowest Library Tier (${tierLabel})`,
+    '',
+    `All 90–100% (S-tier) and ${threshold}–89% (A-tier) content library posts are now published!`,
+    `${lowestTierCount} posts remain in the lowest tier (${tierLabel}).`,
+    sampleLines ? `\nNext in queue:\n${sampleLines}` : '',
+    '',
+    `Autopilot is HOLDING these ${tierLabel} posts until you approve them.`,
+    `Fresh newly generated posts will continue automatically in Hybrid mode.`,
+    '',
+    `To approve: Open ${settingsUrl} → Schedule & Settings → toggle "Allow Lowest Tier (${tierLabel})" ON and click Save Settings.`,
+  ]
+    .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+    .join('\n');
+
+  const notifiedChannels = [];
+
+  // 1. Telegram (live-verified bot channel)
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    try {
+      const res = await fetchImpl(
+        `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: env.TELEGRAM_CHAT_ID,
+            text: message,
+            disable_web_page_preview: true,
+          }),
+        }
+      );
+      if (res.ok) notifiedChannels.push('telegram');
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // 2. Email (Resend or SendGrid)
+  const emailRecipients = String(env.AUTOPILOT_NOTIFY_EMAIL || env.AUTOPILOT_EMAIL_RECIPIENTS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const subject = `Autopilot Approval Needed: ${lowestTierCount} Lowest-Tier (${tierLabel}) Library Posts Ready`;
+  const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#0f172a;color:#e2e8f0;border-radius:14px;">
+    <h2 style="color:#fbbf24;margin-top:0;">Autopilot Lowest-Tier Approval Needed (${tierLabel})</h2>
+    <p>${message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</p>
+    <p style="margin-top:20px;"><a href="${settingsUrl}" style="display:inline-block;padding:12px 20px;background:#22d3ee;color:#0f172a;font-weight:700;border-radius:10px;text-decoration:none;">Review in Schedule &amp; Settings →</a></p>
+  </div>`;
+
+  if (emailRecipients.length > 0 && env.RESEND_API_KEY) {
+    try {
+      const res = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'SentAIent Autopilot <autopilot@sentaient.com>',
+          to: emailRecipients,
+          subject,
+          html,
+        }),
+      });
+      if (res.ok) notifiedChannels.push('email_resend');
+    } catch {
+      // Non-fatal
+    }
+  } else if (emailRecipients.length > 0 && env.SENDGRID_API_KEY) {
+    try {
+      const res = await fetchImpl('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.SENDGRID_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          personalizations: [{ to: emailRecipients.map((email) => ({ email })) }],
+          from: { email: 'autopilot@sentaient.com', name: 'SentAIent Autopilot' },
+          subject,
+          content: [{ type: 'text/html', value: html }],
+        }),
+      });
+      if (res.ok) notifiedChannels.push('email_sendgrid');
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // 3. SMS (Twilio)
+  if (
+    env.TWILIO_ACCOUNT_SID &&
+    env.TWILIO_AUTH_TOKEN &&
+    env.TWILIO_FROM_NUMBER &&
+    env.AUTOPILOT_NOTIFY_PHONE
+  ) {
+    try {
+      const smsBody = `SentAIent Autopilot: All 80-100% library posts done! ${lowestTierCount} posts left in ${tierLabel} (HELD). Approve in Settings: ${settingsUrl}`;
+      const auth = Buffer.from(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`).toString('base64');
+      const form = new URLSearchParams({
+        From: env.TWILIO_FROM_NUMBER,
+        To: env.AUTOPILOT_NOTIFY_PHONE,
+        Body: smsBody,
+      });
+      const res = await fetchImpl(
+        `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(env.TWILIO_ACCOUNT_SID)}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+        }
+      );
+      if (res.ok) notifiedChannels.push('sms_twilio');
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // 4. Slack / Discord webhooks
+  if (env.SLACK_WEBHOOK_URL) {
+    try {
+      const res = await fetchImpl(env.SLACK_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: message }),
+      });
+      if (res.ok) notifiedChannels.push('slack');
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  if (env.DISCORD_WEBHOOK_URL) {
+    try {
+      const res = await fetchImpl(env.DISCORD_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: message }),
+      });
+      if (res.ok) notifiedChannels.push('discord');
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  return { notifiedChannels, lowestTierCount, message };
+}

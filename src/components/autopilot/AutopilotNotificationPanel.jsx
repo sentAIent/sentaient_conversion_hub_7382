@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, CheckCircle2, Mail, MessageSquare, Send, Smartphone } from 'lucide-react';
+import { Bell, CheckCircle2, Lock, Mail, MessageSquare, Send, Smartphone } from 'lucide-react';
 import {
   saveAutopilotNotificationPrefs,
   triggerProactiveCheckin,
@@ -8,6 +8,7 @@ import {
   getStoredPushToken,
   scheduleAutopilotMobileReminder,
 } from '../../services/pushNotifications';
+import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
 export default function AutopilotNotificationPanel({
   prefs,
@@ -15,7 +16,10 @@ export default function AutopilotNotificationPanel({
   channelsReady = {},
   topRecommendations = [],
   trailingSummary = '',
+  isAdmin: isAdminProp,
 }) {
+  const access = useAutopilotAccess();
+  const isAdmin = isAdminProp ?? access.isAdmin;
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [reminderStatus, setReminderStatus] = useState(null);
@@ -23,6 +27,7 @@ export default function AutopilotNotificationPanel({
   const [deliveryReport, setDeliveryReport] = useState(null);
 
   const handleSave = async () => {
+    if (!isAdmin) return;
     setSaving(true);
     setStatusMessage(null);
     const res = await saveAutopilotNotificationPrefs({
@@ -49,6 +54,7 @@ export default function AutopilotNotificationPanel({
   };
 
   const handleSendCheckinNow = async () => {
+    if (!isAdmin) return;
     setSending(true);
     setDeliveryReport(null);
     const activeChannels = [];
@@ -117,10 +123,11 @@ export default function AutopilotNotificationPanel({
           </span>
           <input
             type="email"
-            value={prefs.email || ''}
+            disabled={!isAdmin}
+            value={isAdmin ? prefs.email || '' : ''}
             onChange={(e) => onChangePrefs({ ...prefs, email: e.target.value })}
-            placeholder="you@sentaient.com"
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+            placeholder={isAdmin ? 'you@sentaient.com' : 'Admin Only (Protected)'}
+            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
           />
         </label>
 
@@ -130,19 +137,21 @@ export default function AutopilotNotificationPanel({
           </span>
           <input
             type="tel"
-            value={prefs.phone || ''}
+            disabled={!isAdmin}
+            value={isAdmin ? prefs.phone || '' : ''}
             onChange={(e) => onChangePrefs({ ...prefs, phone: e.target.value })}
-            placeholder="+14155551234"
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+            placeholder={isAdmin ? '+14155551234' : 'Admin Only (Protected)'}
+            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
           />
         </label>
 
         <label className="space-y-1 text-xs">
           <span className="text-slate-300 font-semibold block">Default Plan Horizon</span>
           <select
+            disabled={!isAdmin}
             value={prefs.defaultHorizon || 'week'}
             onChange={(e) => onChangePrefs({ ...prefs, defaultHorizon: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
           >
             <option value="day">Next Day (24h)</option>
             <option value="week">Next Week (7d)</option>
@@ -153,9 +162,10 @@ export default function AutopilotNotificationPanel({
         <label className="space-y-1 text-xs">
           <span className="text-slate-300 font-semibold block">Check-In Cadence</span>
           <select
+            disabled={!isAdmin}
             value={prefs.cadence || 'daily_morning'}
             onChange={(e) => onChangePrefs({ ...prefs, cadence: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+            className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400 disabled:opacity-55 disabled:cursor-not-allowed"
           >
             <option value="daily_morning">Daily Morning (7:30 AM PT)</option>
             <option value="twice_daily">Twice Daily</option>
@@ -165,6 +175,13 @@ export default function AutopilotNotificationPanel({
         </label>
       </div>
 
+      {!isAdmin && (
+        <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2">
+          <Lock className="w-4 h-4 shrink-0" />
+          <span>SentAIent owner notification settings and proactive dispatches are locked to Admin accounts.</span>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
         {[
           ['emailEnabled', 'Email Prompt'],
@@ -172,9 +189,10 @@ export default function AutopilotNotificationPanel({
           ['mobilePushEnabled', 'Mobile App Push'],
           ['inAppEnabled', 'In-App Check-In Banner'],
         ].map(([key, label]) => (
-          <label key={key} className="inline-flex items-center gap-2 cursor-pointer">
+          <label key={key} className={`inline-flex items-center gap-2 ${isAdmin ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`}>
             <input
               type="checkbox"
+              disabled={!isAdmin}
               checked={Boolean(prefs[key])}
               onChange={(e) => onChangePrefs({ ...prefs, [key]: e.target.checked })}
               className="rounded border-slate-600 bg-slate-950 text-cyan-400 focus:ring-0"
@@ -188,16 +206,18 @@ export default function AutopilotNotificationPanel({
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
-          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+          disabled={!isAdmin || saving}
+          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
         >
-          {saving ? 'Saving...' : 'Save Preferences'}
+          {!isAdmin && <Lock className="w-3.5 h-3.5" />}
+          {saving ? 'Saving...' : isAdmin ? 'Save Preferences' : 'Admin Only — Preferences Locked'}
         </button>
 
         <button
           type="button"
           onClick={handleEnableDeviceReminders}
-          className="px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-200 flex items-center gap-1.5 cursor-pointer"
+          disabled={!isAdmin}
+          className="px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Smartphone className="w-3.5 h-3.5" />
           Enable Mobile / Browser Reminders
@@ -206,11 +226,11 @@ export default function AutopilotNotificationPanel({
         <button
           type="button"
           onClick={handleSendCheckinNow}
-          disabled={sending}
-          className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 hover:brightness-110 cursor-pointer disabled:opacity-60"
+          disabled={!isAdmin || sending}
+          className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 hover:brightness-110 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <Send className="w-3.5 h-3.5" />
-          {sending ? 'Dispatching...' : 'Send Proactive Check-In Now'}
+          {isAdmin ? <Send className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+          {sending ? 'Dispatching...' : isAdmin ? 'Send Proactive Check-In Now' : 'Admin Only — Alerts Locked'}
         </button>
       </div>
 

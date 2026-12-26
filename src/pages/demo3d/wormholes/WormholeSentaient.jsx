@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -61,6 +61,10 @@ const WormholeSentaient = ({
     tex.repeat.set(4, 20);
     return tex;
   }, []);
+
+  useEffect(() => () => {
+    neuralTexture?.dispose();
+  }, [neuralTexture]);
 
   useFrame((state) => {
     if (!visible) return;

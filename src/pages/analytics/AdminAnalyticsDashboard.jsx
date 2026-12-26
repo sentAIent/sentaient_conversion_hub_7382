@@ -5,7 +5,7 @@ import {
 import { 
   Activity, Clock, Globe, Compass, AlertTriangle, MessageSquare, Mail, 
   Send, RefreshCw, CheckCircle2, ChevronRight, UserCheck, ShieldAlert, Cpu,
-  Layers, Sparkles, Play, ExternalLink, Trash2, Loader2, SlidersHorizontal, Copy, Check, RotateCcw, Calendar, Landmark, Plug, Download
+  Layers, Sparkles, Play, ExternalLink, Trash2, Loader2, SlidersHorizontal, Copy, Check, RotateCcw, Calendar, Landmark, Plug, Download, Radio
 } from 'lucide-react';
 import analytics from '../../services/ComprehensiveAnalytics';
 import { MAYA_AVATAR_PRESETS } from '../../services/mayaEngine';
@@ -25,13 +25,25 @@ import {
   MAYA_FEATURE_DEFINITIONS,
   SPECIALIZED_CLIENT_ROLES,
   EXTERNAL_CLIENT_DEFAULT_CONFIG,
+  SENTAIENT_APP_EMBED_PRESETS,
   getSpecializedRoleTemplate,
   loadSentaientSiteConfig,
   saveSentaientSiteConfig,
   resetSentaientSiteConfig,
   buildEmbedPreviewUrl,
   generateClientEmbedSnippet,
+  generateSentaientAppSnippet,
 } from '../../services/mayaWidgetConfig';
+import {
+  getAppLauncherDefaults,
+  getAppLauncherOverride,
+  saveAppLauncherOverride,
+  resetAppLauncherOverride,
+} from '../../services/mayaLauncherConfig';
+import MayaLauncherPlacementControls from '../../components/ecosystem/MayaLauncherPlacementControls';
+import {
+  resolveEmbedSourceLabel,
+} from '../../mindwave/embedAnalytics';
 import {
   ECOSYSTEM_APPS,
   orchestrateMultiAppGoal,
@@ -91,6 +103,11 @@ export default function AdminAnalyticsDashboard() {
     loadWebsiteOrchestrationHistory()
   );
   const [siteMayaConfig, setSiteMayaConfig] = useState(() => loadSentaientSiteConfig());
+  const [selectedEcoApp, setSelectedEcoApp] = useState('sentaient');
+  const [ecoAppLauncher, setEcoAppLauncher] = useState(() =>
+    getAppLauncherOverride('sentaient') || loadSentaientSiteConfig().launcher || getAppLauncherDefaults('sentaient')
+  );
+  const [copiedEcoSnippet, setCopiedEcoSnippet] = useState(false);
   const [clientEmbedDraft, setClientEmbedDraft] = useState(() => EXTERNAL_CLIENT_DEFAULT_CONFIG);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
   const [adminScopeMode, setAdminScopeMode] = useState(() => loadAdminWorkspaceMode());
@@ -148,7 +165,7 @@ export default function AdminAnalyticsDashboard() {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   };
 
-  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions } = data;
+  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions, abExperiments = {}, favoriteVotes = {}, mindwaveEmbed = {} } = data;
 
   // Transform world data for charts
   const worldChartData = Object.entries(worlds)
@@ -290,6 +307,8 @@ export default function AdminAnalyticsDashboard() {
             { id: 'audience', label: 'Audience & Intent', icon: UserCheck },
             { id: 'worlds', label: 'World Dwell Times', icon: Globe },
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
+            { id: 'mindwave_embed', label: 'MindWave Embed', icon: Radio },
+            { id: 'ab_tests', label: 'A/B Experiments', icon: SlidersHorizontal },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
             { id: 'feedback', label: `User Feedback & Voice (${feedback.length})`, icon: MessageSquare },
             { id: 'email', label: 'Daily Analytics Email', icon: Mail },
@@ -476,6 +495,195 @@ export default function AdminAnalyticsDashboard() {
             </div>
           </div>
         )}
+
+        {/* Tab: MindWave Embed Usage & Cross-Site Analytics */}
+        {activeTab === 'mindwave_embed' && (() => {
+          const mw = mindwaveEmbed || {};
+          const byHost = Array.isArray(mw.byHostDomain) ? mw.byHostDomain : [];
+          const byPreset = Array.isArray(mw.byPreset) ? mw.byPreset : [];
+          const byVisual = Array.isArray(mw.byVisual) ? mw.byVisual : [];
+          const bySoundscape = Array.isArray(mw.bySoundscape) ? mw.bySoundscape : [];
+          const byAudioMode = Array.isArray(mw.byAudioMode) ? mw.byAudioMode : [];
+          const byWindow = mw.byWindowMode || { minimized: 0, compact: 0, fullscreen: 0 };
+          const recent = Array.isArray(mw.recentEvents) ? mw.recentEvents : [];
+          const fsRate = mw.totalOpens > 0 ? Math.round(((mw.totalFullscreenOpens || 0) / mw.totalOpens) * 100) : 0;
+
+          const renderRankList = (title, items, accentClass, emptyLabel) => (
+            <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
+              <h4 className={`text-xs font-bold font-mono uppercase tracking-wider ${accentClass}`}>{title}</h4>
+              {items.length > 0 ? (
+                <div className="space-y-2">
+                  {items.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-200 font-medium truncate">{item.label || item.id}</span>
+                      <span className="font-mono text-slate-400 shrink-0">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11px] font-mono text-slate-500">{emptyLabel}</div>
+              )}
+            </div>
+          );
+
+          return (
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-6 shadow-xl space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <Radio className="w-5 h-5 text-cyan-400" />
+                    MindWave Embed Usage & Cross-Site Telemetry
+                  </h3>
+                  <p className="text-xs text-slate-400 font-mono">
+                    Live utilization across sentAIent.com, /embed/mindwave, and every external site loading /mindwave-embed.js
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300">
+                  {mw.totalEvents || 0} tracked events
+                </span>
+              </div>
+
+              {/* 5 KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Impressions / Loads</div>
+                  <div className="text-2xl font-black text-white mt-1">{mw.totalImpressions || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{mw.uniqueSessions || 0} sessions</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Opens / Fullscreen</div>
+                  <div className="text-2xl font-black text-cyan-400 mt-1">{mw.totalOpens || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {mw.totalFullscreenOpens || 0} fullscreen ({fsRate}%)
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Plays / Listen Time</div>
+                  <div className="text-2xl font-black text-emerald-400 mt-1">{mw.totalPlays || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {formatSeconds(mw.totalListenSeconds)} total • Avg {formatSeconds(mw.avgSessionListenSeconds)}
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Active Host Domains</div>
+                  <div className="text-2xl font-black text-indigo-400 mt-1">{mw.uniqueHosts || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {mw.totalMinimizes || 0} minimizes
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Growth Actions</div>
+                  <div className="text-2xl font-black text-purple-400 mt-1">{mw.studioClickthroughs || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    Studio clicks • {mw.snippetCopies || 0} snippet copies
+                  </div>
+                </div>
+              </div>
+
+              {/* Utilization by Host Domain */}
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-cyan-400 font-mono uppercase">Utilization by Host Domain</h4>
+                <div className="overflow-x-auto border border-slate-800 rounded-xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-950/80 text-slate-400 font-mono uppercase text-[10px]">
+                      <tr>
+                        <th className="px-3 py-2.5">Domain</th>
+                        <th className="px-3 py-2.5">Source</th>
+                        <th className="px-3 py-2.5 text-right">Impressions</th>
+                        <th className="px-3 py-2.5 text-right">Opens</th>
+                        <th className="px-3 py-2.5 text-right">Fullscreen</th>
+                        <th className="px-3 py-2.5 text-right">Plays</th>
+                        <th className="px-3 py-2.5 text-right">Listen Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70 bg-slate-950/40">
+                      {byHost.length > 0 ? (
+                        byHost.map((host) => (
+                          <tr key={host.domain} className="hover:bg-slate-800/40">
+                            <td className="px-3 py-2.5 font-mono font-semibold text-white">{host.domain}</td>
+                            <td className="px-3 py-2.5">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-cyan-300 border border-slate-700">
+                                {resolveEmbedSourceLabel(host.embedSource)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-slate-300">{host.impressions}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-slate-300">{host.opens}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-slate-300">{host.fullscreenOpens}</td>
+                            <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-400">{host.plays}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-cyan-300">{formatSeconds(host.listenSeconds)}</td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={7} className="px-4 py-6 text-center text-slate-500 font-mono">
+                            No MindWave embed host activity recorded yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Breakdown Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {renderRankList('Top Presets', byPreset, 'text-cyan-400', 'No preset selections yet.')}
+                {renderRankList('Top Visuals', byVisual, 'text-indigo-400', 'No visual selections yet.')}
+                {renderRankList('Top Soundscapes', bySoundscape, 'text-emerald-400', 'No soundscapes toggled yet.')}
+                {renderRankList('Audio Modes', byAudioMode, 'text-purple-400', 'No audio mode data yet.')}
+                <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-amber-400">Window States</h4>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-slate-300">Minimized (Logo)</span>
+                      <span className="font-mono text-slate-200">{byWindow.minimized || 0}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-300">Compact Window</span>
+                      <span className="font-mono text-slate-200">{byWindow.compact || 0}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-300">Fullscreen</span>
+                      <span className="font-mono text-slate-200">{byWindow.fullscreen || 0}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent Activity Feed */}
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-slate-300 font-mono uppercase">Recent MindWave Embed Events</h4>
+                <div className="max-h-72 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800/70 bg-slate-950/40">
+                  {recent.length > 0 ? (
+                    recent.map((ev, idx) => (
+                      <div key={`${ev.timestamp || idx}-${ev.eventName}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px] font-bold">
+                            {ev.eventName}
+                          </span>
+                          <span className="font-mono text-slate-300 truncate">{ev.hostDomain}</span>
+                          {ev.presetId && <span className="text-slate-500 font-mono text-[10px]">{ev.presetId}</span>}
+                          {ev.visualId && <span className="text-slate-500 font-mono text-[10px]">• {ev.visualId}</span>}
+                          {ev.toMode && <span className="text-amber-300 font-mono text-[10px]">→ {ev.toMode}</span>}
+                          {ev.listenSeconds > 0 && (
+                            <span className="text-emerald-300 font-mono text-[10px]">+{formatSeconds(ev.listenSeconds)}</span>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                          {ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="px-4 py-6 text-center text-xs font-mono text-slate-500">
+                      Interact with MindWave on sentaient.com or any embed host to stream events here.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Tab 4: Broken Features & Errors */}
         {activeTab === 'errors' && (
@@ -978,7 +1186,10 @@ export default function AdminAnalyticsDashboard() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setSiteMayaConfig(resetSentaientSiteConfig())}
+                      onClick={() => {
+                        setSiteMayaConfig(resetSentaientSiteConfig());
+                        setEcoAppLauncher(resetAppLauncherOverride(selectedEcoApp));
+                      }}
                       className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" /> Reset Defaults
@@ -1033,6 +1244,76 @@ export default function AdminAnalyticsDashboard() {
                         </label>
                       );
                     })}
+                  </div>
+
+                  {/* Live 14-App Ecosystem Ask Maya Button Placement & Lotus Minimize */}
+                  <div className="pt-3 border-t border-slate-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <select
+                        data-testid="admin-eco-app-select"
+                        value={selectedEcoApp}
+                        onChange={(e) => {
+                          const nextApp = e.target.value;
+                          setSelectedEcoApp(nextApp);
+                          setEcoAppLauncher(
+                            getAppLauncherOverride(nextApp) ||
+                              (nextApp === 'sentaient' ? siteMayaConfig.launcher : getAppLauncherDefaults(nextApp))
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-950 border border-cyan-500/40 text-cyan-100 text-[11px] font-semibold"
+                      >
+                        {Object.values(SENTAIENT_APP_EMBED_PRESETS).map((p) => (
+                          <option key={p.appId} value={p.appId}>
+                            {p.siteName} ({p.appId})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText?.(
+                            generateSentaientAppSnippet(selectedEcoApp, undefined, ecoAppLauncher)
+                          );
+                          setCopiedEcoSnippet(true);
+                          setTimeout(() => setCopiedEcoSnippet(false), 1800);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedEcoSnippet ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedEcoSnippet ? 'Copied' : 'Copy App Snippet'}
+                      </button>
+                    </div>
+                    <MayaLauncherPlacementControls
+                      value={ecoAppLauncher}
+                      accent="cyan"
+                      onChange={(nextLauncher) => {
+                        setEcoAppLauncher(nextLauncher);
+                        saveAppLauncherOverride(selectedEcoApp, nextLauncher);
+                        if (selectedEcoApp === 'sentaient') {
+                          setSiteMayaConfig(
+                            saveSentaientSiteConfig({
+                              position: nextLauncher.position,
+                              launcher: nextLauncher,
+                            })
+                          );
+                        }
+                      }}
+                      onReset={() => {
+                        const fresh = resetAppLauncherOverride(selectedEcoApp);
+                        setEcoAppLauncher(fresh);
+                        if (selectedEcoApp === 'sentaient') {
+                          setSiteMayaConfig(
+                            saveSentaientSiteConfig({
+                              position: fresh.position,
+                              launcher: fresh,
+                            })
+                          );
+                        }
+                      }}
+                    />
+                    <pre className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono text-cyan-200/80 overflow-x-auto max-h-20 whitespace-pre-wrap">
+                      {generateSentaientAppSnippet(selectedEcoApp, undefined, ecoAppLauncher)}
+                    </pre>
                   </div>
                 </div>
 
@@ -1190,6 +1471,25 @@ export default function AdminAnalyticsDashboard() {
                       );
                     })}
                   </div>
+
+                  <MayaLauncherPlacementControls
+                    value={clientEmbedDraft.launcher}
+                    accent="emerald"
+                    onChange={(nextLauncher) =>
+                      setClientEmbedDraft((prev) => ({
+                        ...prev,
+                        position: nextLauncher.position,
+                        launcher: nextLauncher,
+                      }))
+                    }
+                    onReset={() =>
+                      setClientEmbedDraft((prev) => ({
+                        ...prev,
+                        position: EXTERNAL_CLIENT_DEFAULT_CONFIG.position,
+                        launcher: { ...EXTERNAL_CLIENT_DEFAULT_CONFIG.launcher },
+                      }))
+                    }
+                  />
 
                   <pre className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono text-slate-300 overflow-x-auto max-h-24 whitespace-pre-wrap">
                     {generateClientEmbedSnippet(clientEmbedDraft)}
@@ -1476,6 +1776,293 @@ export default function AdminAnalyticsDashboard() {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Tab: Multivariate A/B Experiments */}
+        {activeTab === 'ab_tests' && (() => {
+          const leaders = abExperiments.leaders || {};
+          const byTint = Array.isArray(abExperiments.byTint) ? abExperiments.byTint : [];
+          const byRing = Array.isArray(abExperiments.byRingRotation) ? abExperiments.byRingRotation : [];
+          const byBgMode = Array.isArray(abExperiments.byBackgroundMode) ? abExperiments.byBackgroundMode : [];
+          const byBgFlow = Array.isArray(abExperiments.byBackgroundFlow) ? abExperiments.byBackgroundFlow : [];
+          const byTourPause = Array.isArray(abExperiments.byAutoTourPause) ? abExperiments.byAutoTourPause : [];
+          const topCombos = Array.isArray(abExperiments.topCombinations) ? abExperiments.topCombinations : [];
+
+          const confidenceBadge = (conf) => {
+            if (conf === 'High') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+            if (conf === 'Medium') return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+            return 'bg-slate-700/40 text-slate-400 border-slate-600/50';
+          };
+
+          const renderFactorTable = (title, subtitle, rows, emptyLabel, isTour = false) => (
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">{title}</h3>
+                  <p className="text-[11px] text-slate-400">{subtitle}</p>
+                </div>
+                <span className="text-[10px] font-mono text-slate-500 uppercase">
+                  {rows.length} active {rows.length === 1 ? 'arm' : 'arms'}
+                </span>
+              </div>
+              {rows.length === 0 ? (
+                <div className="text-xs font-mono text-slate-500 py-4">{emptyLabel}</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-[10px] font-mono uppercase text-slate-400">
+                        <th className="py-2 pr-3">Variant</th>
+                        <th className="py-2 px-2">Sessions</th>
+                        <th className="py-2 px-2">Avg Dwell</th>
+                        <th className="py-2 px-2">Engage</th>
+                        <th className="py-2 px-2">Keep %</th>
+                        <th className="py-2 px-2">CSAT</th>
+                        {isTour && (
+                          <>
+                            <th className="py-2 px-2">Starts</th>
+                            <th className="py-2 px-2">Complete %</th>
+                            <th className="py-2 px-2">Avg Worlds</th>
+                            <th className="py-2 px-2">Skips</th>
+                            <th className="py-2 px-2">Pauses</th>
+                            <th className="py-2 px-2">Adj. Sec</th>
+                          </>
+                        )}
+                        <th className="py-2 pl-2 text-right">Score</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {rows.map((row) => (
+                        <tr key={row.key} className={row.isLeader ? 'bg-cyan-500/5' : ''}>
+                          <td className="py-2 pr-3 font-medium text-white whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span>{row.label}</span>
+                              {row.isLeader && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                                  Leader
+                                </span>
+                              )}
+                              <span className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${confidenceBadge(row.confidence)}`}>
+                                {row.confidence}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2 px-2 font-mono text-slate-300">{row.sessions}</td>
+                          <td className="py-2 px-2 font-mono text-blue-300">{formatSeconds(row.avgSecondsOnSite)}</td>
+                          <td className="py-2 px-2 font-mono text-purple-300">{row.avgEngagementScore}</td>
+                          <td className="py-2 px-2 font-mono text-emerald-300">{row.keepRatePct}%</td>
+                          <td className="py-2 px-2 font-mono text-yellow-300">
+                            {row.avgCsat != null ? `${row.avgCsat}★` : '—'}
+                          </td>
+                          {isTour && (
+                            <>
+                              <td className="py-2 px-2 font-mono text-slate-300">{row.tourStarts || 0}</td>
+                              <td className="py-2 px-2 font-mono text-emerald-300">{row.completionRatePct || 0}%</td>
+                              <td className="py-2 px-2 font-mono text-cyan-300">{row.avgWorldsViewed || 0}</td>
+                              <td className="py-2 px-2 font-mono text-amber-300">{row.manualSkips || 0}</td>
+                              <td className="py-2 px-2 font-mono text-slate-300">{row.pauses || 0}</td>
+                              <td className="py-2 px-2 font-mono text-slate-200">
+                                {row.avgAdjustedSeconds != null ? `${row.avgAdjustedSeconds}s` : '—'}
+                              </td>
+                            </>
+                          )}
+                          <td className="py-2 pl-2 text-right font-mono font-bold text-cyan-300">
+                            {row.compositeScore}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+
+          const renderVoteList = (label, mapObj, accentClass) => {
+            const entries = Object.entries(mapObj || {}).sort((a, b) => b[1] - a[1]);
+            return (
+              <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-2">
+                <div className={`text-xs font-bold uppercase tracking-wider ${accentClass}`}>{label}</div>
+                {entries.length === 0 ? (
+                  <div className="text-[11px] font-mono text-slate-500">No votes recorded yet</div>
+                ) : (
+                  <div className="space-y-1">
+                    {entries.slice(0, 8).map(([name, count]) => (
+                      <div key={name} className="flex items-center justify-between text-xs">
+                        <span className="text-slate-200 truncate pr-2">{name}</span>
+                        <span className="font-mono text-cyan-300 font-semibold">{count}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          };
+
+          return (
+            <div className="space-y-6">
+              {/* Overview Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Experiment Sessions</div>
+                  <div className="text-2xl font-black text-white mt-1">{abExperiments.totalExperimentSessions || 0}</div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">v1 orthogonal split</div>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Combo Space</div>
+                  <div className="text-2xl font-black text-cyan-400 mt-1">330</div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">10 Tint × 3 Ring × 11 BG</div>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Leading Tint</div>
+                  <div className="text-base font-bold text-cyan-300 mt-1.5 truncate">
+                    {leaders.tint?.label || 'Collecting...'}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    {leaders.tint ? `Score ${leaders.tint.compositeScore} • ${leaders.tint.keepRatePct}% kept` : 'No data yet'}
+                  </div>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Leading Ring</div>
+                  <div className="text-base font-bold text-emerald-300 mt-1.5 truncate">
+                    {leaders.ringRotation?.label || 'Collecting...'}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    {leaders.ringRotation ? `Score ${leaders.ringRotation.compositeScore} • ${leaders.ringRotation.keepRatePct}% kept` : 'No data yet'}
+                  </div>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Leading Background</div>
+                  <div className="text-base font-bold text-purple-300 mt-1.5 truncate">
+                    {leaders.backgroundVariant?.label || leaders.backgroundMode?.label || 'Collecting...'}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    {leaders.backgroundMode ? `Mode: ${leaders.backgroundMode.label}` : 'No data yet'}
+                  </div>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Leading Tour Pause</div>
+                  <div className="text-base font-bold text-amber-300 mt-1.5 truncate">
+                    {leaders.autoTourPause?.label || '4s·6s·8s·12s·16s'}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    {leaders.autoTourPause ? `${leaders.autoTourPause.completionRatePct || 0}% complete` : 'No data yet'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-Factor Tables */}
+              {renderFactorTable(
+                'Tint Color Performance',
+                'Off vs Rainbow Cycle (varied start hue) vs all 8 preset swatches',
+                byTint,
+                'Waiting for visitor sessions assigned to tint variants...'
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {renderFactorTable(
+                  'Ring Rotation Performance',
+                  'Paused (fixed) vs Clockwise vs Counterclockwise',
+                  byRing,
+                  'Waiting for visitor sessions assigned to ring rotation variants...'
+                )}
+
+                <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Background Mode & Auto-Cycle Flow</h3>
+                      <p className="text-[11px] text-slate-400">Static vs Auto-Cycle summary across all 6 WebGL backgrounds</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {byBgFlow.map((flow) => (
+                      <div
+                        key={flow.key}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-mono ${
+                          flow.isLeader
+                            ? 'bg-purple-500/15 border-purple-400/50 text-purple-200'
+                            : 'bg-slate-950/70 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        <span className="font-bold">{flow.label}</span>
+                        <span>{flow.sessions} sess</span>
+                        <span className="text-emerald-300">{flow.keepRatePct}% kept</span>
+                        <span className="text-cyan-300">Score {flow.compositeScore}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {byBgMode.length === 0 ? (
+                    <div className="text-xs font-mono text-slate-500 py-3">Waiting for background variant sessions...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[10px] font-mono uppercase text-slate-400">
+                            <th className="py-2 pr-3">Background</th>
+                            <th className="py-2 px-2">Sessions</th>
+                            <th className="py-2 px-2">Avg Dwell</th>
+                            <th className="py-2 px-2">Engage</th>
+                            <th className="py-2 px-2">Keep %</th>
+                            <th className="py-2 pl-2 text-right">Score</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/60">
+                          {byBgMode.map((row) => (
+                            <tr key={row.key} className={row.isLeader ? 'bg-purple-500/5' : ''}>
+                              <td className="py-2 pr-3 font-medium text-white whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span>{row.label}</span>
+                                  {row.isLeader && (
+                                    <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                                      Leader
+                                    </span>
+                                  )}
+                                </span>
+                              </td>
+                              <td className="py-2 px-2 font-mono text-slate-300">{row.sessions}</td>
+                              <td className="py-2 px-2 font-mono text-blue-300">{formatSeconds(row.avgSecondsOnSite)}</td>
+                              <td className="py-2 px-2 font-mono text-purple-300">{row.avgEngagementScore}</td>
+                              <td className="py-2 px-2 font-mono text-emerald-300">{row.keepRatePct}%</td>
+                              <td className="py-2 pl-2 text-right font-mono font-bold text-cyan-300">{row.compositeScore}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {renderFactorTable(
+                'Auto-Tour Pause Length Performance',
+                'A/B test across 4s, 6s, 8s, 12s, and 16s dwell durations between worlds',
+                byTourPause,
+                'Waiting for auto-tour runs across pause-length variants...',
+                true
+              )}
+
+              {/* Top Full Combinations */}
+              {renderFactorTable(
+                'Top Full Combinations (Tint × Ring × Background)',
+                'Highest-scoring exact starting combinations (top 20)',
+                topCombos.slice(0, 15),
+                'Waiting for multi-factor combination data...'
+              )}
+
+              {/* Explicit User Quick Votes */}
+              <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white">Explicit User Quick Votes (Feedback Modal)</h3>
+                  <p className="text-[11px] text-slate-400">Compare stated visitor favorites against behavioral A/B leaders</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {renderVoteList('Favorite Tint Color', favoriteVotes.tintColor, 'text-cyan-400')}
+                  {renderVoteList('Favorite Background', favoriteVotes.background, 'text-violet-400')}
+                  {renderVoteList('Favorite Ecosystem App', favoriteVotes.app, 'text-emerald-400')}
+                </div>
               </div>
             </div>
           );

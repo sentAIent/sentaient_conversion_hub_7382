@@ -53,10 +53,25 @@ import {
   VERIFIED_WEEK14_SUNDAY_ACTUALS,
 } from './adminComparisonLedgerEngine';
 import {
+  applyVerifiedWeek15CompletedScores,
   buildWeek15MultiModelState,
   gradeWeek15MultiModelGame,
   Week15MultiModelState,
 } from './week15MultiModelEngine';
+import {
+  AutonomousWeekSlate,
+  buildWeeklyAutomationScheduleSummary,
+  fetchLiveEspnWeekScoreboard,
+  formulateAutonomousWeekSlate,
+  gradeAutonomousWeekFromEspn,
+  NflCalendarContext,
+  resolveCurrentNflWeek,
+  WeeklyAutopilotRunRecord,
+} from './autonomousWeeklyEngine';
+import {
+  runWeeklyModelDiagnostics,
+  WeeklyModelDiagnosticReport,
+} from './weeklyModelDiagnosticEngine';
 import {
   buildWeek14FantasyProjections,
   buildWeek14FormulatedBets,
@@ -85,6 +100,10 @@ export interface QuantLedgerRuntimeState {
   preKickoffRefreshLogs: PreKickoffRefreshLogEntry[];
   adminComparisonState: AdminAnalysisLedgerState;
   week15MultiModelState: Week15MultiModelState;
+  autonomousWeeklySlates: Record<string, AutonomousWeekSlate>;
+  autopilotRuns: WeeklyAutopilotRunRecord[];
+  weeklyDiagnosticReports: WeeklyModelDiagnosticReport[];
+  activeCalendar: NflCalendarContext;
   discrepancyReports: DiscrepancyReportRecord[];
   userNotifications: UserFollowupNotification[];
   lastUpdatedAt: string;
@@ -171,6 +190,20 @@ function createInitialState(): QuantLedgerRuntimeState {
   applyVerifiedWeek14MnfActual(adminComparisonState);
 
   const week15MultiModelState = buildWeek15MultiModelState();
+  // Settle the 15 verified completed Week 15 games (Dec 17–20); MNF NE @ KC stays SCHEDULED
+  applyVerifiedWeek15CompletedScores(week15MultiModelState);
+
+  const activeCalendar = resolveCurrentNflWeek();
+  const initialWeek15Diagnostic = runWeeklyModelDiagnostics({
+    season: 2026,
+    week: 15,
+    displayWeekLabel: 'Week 15',
+    modelVersion: championModel.version,
+    baseWeights: shadowChallenger.weights,
+    week15State: week15MultiModelState,
+    historicalGradedBets: adminComparisonState.v2Snapshot.scorecard.totalBetsGraded,
+    historicalCompletedGames: adminComparisonState.v2Snapshot.scorecard.gradedGamesCount,
+  });
 
   return {
     schedule,
@@ -189,6 +222,10 @@ function createInitialState(): QuantLedgerRuntimeState {
     preKickoffRefreshLogs,
     adminComparisonState,
     week15MultiModelState,
+    autonomousWeeklySlates: {},
+    autopilotRuns: [],
+    weeklyDiagnosticReports: [initialWeek15Diagnostic],
+    activeCalendar,
     discrepancyReports: [],
     userNotifications: [],
     lastUpdatedAt: new Date().toISOString(),
@@ -726,4 +763,401 @@ export function gradeWeek15GameAcrossModels(input: {
   gradeWeek15MultiModelGame(store.week15MultiModelState, input);
   store.lastUpdatedAt = new Date().toISOString();
   return store.week15MultiModelState;
+}
+
+export interface WeeklyAutopilotStatus {
+  calendar: NflCalendarContext;
+  week15Progress: {
+    gradedGames: number;
+    totalGames: number;
+    pendingGames: string[];
+    v3PnlUnits: number;
+    v3RoiPct: number;
+    v3BrierScore: number | null;
+  };
+  autonomousSlates: Array<{
+    slateKey: string;
+    season: number;
+    week: number;
+    displayWeekLabel: string;
+    source: string;
+    sealedPreGameHash: string;
+    totalGames: number;
+    finalGames: number;
+    activePlaysCount: number;
+    allGamesFinal: boolean;
+    lastSyncedAtIso: string;
+  }>;
+  recentRuns: WeeklyAutopilotRunRecord[];
+  latestDiagnostic: WeeklyModelDiagnosticReport | null;
+  scheduleSummary: ReturnType<typeof buildWeeklyAutomationScheduleSummary>;
+}
+
+export function getWeeklyDiagnosticReports(): WeeklyModelDiagnosticReport[] {
+  const store = getQuantLedgerStore();
+  return store.weeklyDiagnosticReports || [];
+}
+
+export function generateAndRecordWeeklyDiagnostic(options?: {
+  season?: number;
+  week?: number;
+  nowIso?: string;
+  dryRun?: boolean;
+}): {
+  report: WeeklyModelDiagnosticReport;
+  shadowUpdated: boolean;
+  takeawaysAdded: number;
+} {
+  const dryRun = Boolean(options?.dryRun);
+  const store = dryRun ? createEphemeralLedgerSnapshot() : getQuantLedgerStore();
+  if (!store.weeklyDiagnosticReports) store.weeklyDiagnosticReports = [];
+
+  const cal = resolveCurrentNflWeek(options?.nowIso);
+  const season = options?.season ?? cal.season;
+  const week = options?.week ?? cal.week;
+  const slateKey = `${season}_W${week}`;
+
+  const report = runWeeklyModelDiagnostics({
+    season,
+    week,
+    displayWeekLabel: week >= 19 ? `Postseason Week ${week - 18}` : `Week ${week}`,
+    modelVersion: store.championModel.version,
+    baseWeights: store.shadowChallenger.weights,
+    week15State: week === 15 ? store.week15MultiModelState : null,
+    autonomousSlate: store.autonomousWeeklySlates?.[slateKey] || null,
+    historicalGradedBets: store.adminComparisonState.v2Snapshot.scorecard.totalBetsGraded,
+    historicalCompletedGames: store.adminComparisonState.v2Snapshot.scorecard.gradedGamesCount,
+    nowIso: options?.nowIso,
+  });
+
+  // Automatically update shadow challenger weights (NEVER live champion)
+  let shadowUpdated = false;
+  if (!dryRun) {
+    store.shadowChallenger.weights = { ...report.proposedShadowWeights };
+    shadowUpdated = true;
+  }
+
+  // Idempotently log CRITICAL & HIGH diagnostic findings into Admin Running Takeaways
+  let takeawaysAdded = 0;
+  if (!dryRun) {
+    for (const rec of report.recommendations) {
+      if (rec.severity !== 'CRITICAL' && rec.severity !== 'HIGH') continue;
+      const alreadyExists = store.adminComparisonState.runningTakeaways.some(
+        (t) => t.tags?.includes(rec.recommendationId) || t.title === rec.title
+      );
+      if (alreadyExists) continue;
+      addRunningTakeaway(store.adminComparisonState, {
+        gameId: null,
+        domainGroup: 'CALIBRATION_MATH',
+        category: 'PROP_VARIANCE_CALIBRATION',
+        changeCommitStage: 'W14_TNF_POSTGAME_V2',
+        severity: rec.severity === 'CRITICAL' ? 'CRITICAL' : 'HIGH',
+        title: rec.title,
+        observation: rec.rootCauseEvidence,
+        rootCause: rec.targetMarket,
+        quantEvidence: JSON.stringify(rec.parameterDelta),
+        actionRule: rec.proposedChange,
+        tags: ['auto-weekly-diagnostic', `w${week}`, rec.recommendationId],
+      });
+      takeawaysAdded += 1;
+    }
+
+    const filtered = store.weeklyDiagnosticReports.filter((r) => r.reportId !== report.reportId);
+    store.weeklyDiagnosticReports = [report, ...filtered].slice(0, 25);
+    store.lastUpdatedAt = report.generatedAtIso;
+
+    // Best-effort Supabase persistence
+    const supabase = getServiceSupabase();
+    if (supabase) {
+      void supabase.from('quant_weekly_model_diagnostics').upsert(
+        {
+          report_id: report.reportId,
+          season: report.season,
+          week: report.week,
+          model_version: report.modelVersion,
+          graded_games_count: report.gradedGamesCount,
+          vegas_benchmark_json: report.vegasBenchmark,
+          market_breakdown_json: report.marketBreakdown,
+          recommendations_json: report.recommendations,
+          proposed_shadow_weights_json: report.proposedShadowWeights,
+          governance_guardrail_json: report.governanceGuardrail,
+          executive_summary: report.executiveSummary,
+          generated_at: report.generatedAtIso,
+        },
+        { onConflict: 'report_id' }
+      );
+    }
+  }
+
+  return { report, shadowUpdated, takeawaysAdded };
+}
+
+export function getWeeklyAutopilotStatus(nowIso?: string): WeeklyAutopilotStatus {
+  const store = getQuantLedgerStore();
+  const calendar = resolveCurrentNflWeek(nowIso);
+  store.activeCalendar = calendar;
+
+  const w15 = store.week15MultiModelState;
+  const w15Pending = w15.gameComparisons
+    .filter((g) => g.status !== 'FINAL')
+    .map((g) => `${g.matchupLabel} (${g.kickoffLabel})`);
+
+  const autonomousSlates = Object.values(store.autonomousWeeklySlates || {})
+    .sort((a, b) => a.season - b.season || a.week - b.week)
+    .map((s) => ({
+      slateKey: s.slateKey,
+      season: s.season,
+      week: s.week,
+      displayWeekLabel: s.displayWeekLabel,
+      source: s.source,
+      sealedPreGameHash: s.sealedPreGameHash,
+      totalGames: s.scorecard.totalGames,
+      finalGames: s.scorecard.finalGames,
+      activePlaysCount: s.scorecard.activePlaysCount,
+      allGamesFinal: s.scorecard.allGamesFinal,
+      lastSyncedAtIso: s.lastSyncedAtIso,
+    }));
+
+  return {
+    calendar,
+    week15Progress: {
+      gradedGames: w15.summaryByModel.v3.scorecard.gradedGamesCount,
+      totalGames: w15.gameComparisons.length,
+      pendingGames: w15Pending,
+      v3PnlUnits: w15.summaryByModel.v3.scorecard.kellyUnitsPnl,
+      v3RoiPct: w15.summaryByModel.v3.scorecard.kellyRoiPct,
+      v3BrierScore: w15.summaryByModel.v3.scorecard.avgBrierScore,
+    },
+    autonomousSlates,
+    recentRuns: (store.autopilotRuns || []).slice(0, 12),
+    latestDiagnostic: (store.weeklyDiagnosticReports || [])[0] || null,
+    scheduleSummary: buildWeeklyAutomationScheduleSummary(nowIso),
+  };
+}
+
+export async function runWeeklyAutopilotCycle(input: {
+  mode: 'formulate' | 'pre_kickoff' | 'post_game' | 'full';
+  nowIso?: string;
+  forceWeek?: number;
+  liveSync?: boolean;
+  dryRun?: boolean;
+}): Promise<{
+  run: WeeklyAutopilotRunRecord;
+  status: WeeklyAutopilotStatus;
+  persistedToSupabase: boolean;
+}> {
+  const dryRun = Boolean(input.dryRun);
+  const store = dryRun ? createEphemeralLedgerSnapshot() : getQuantLedgerStore();
+  if (!store.autonomousWeeklySlates) store.autonomousWeeklySlates = {};
+  if (!store.autopilotRuns) store.autopilotRuns = [];
+
+  const nowIso = input.nowIso || new Date().toISOString();
+  const baseCal = resolveCurrentNflWeek(nowIso);
+  const activeWeek = input.forceWeek ?? baseCal.week;
+  const activeSeasonType: 2 | 3 = activeWeek >= 19 ? 3 : 2;
+  const activeCal: NflCalendarContext =
+    input.forceWeek !== undefined
+      ? {
+          ...baseCal,
+          week: activeWeek,
+          seasonType: activeSeasonType,
+          isPostseason: activeSeasonType === 3,
+          displayWeekLabel:
+            activeSeasonType === 3
+              ? `Postseason Week ${activeWeek - 18}`
+              : `Week ${activeWeek}`,
+          nextWeek: activeWeek < 22 ? activeWeek + 1 : null,
+        }
+      : baseCal;
+  store.activeCalendar = activeCal;
+
+  let espnSyncOk = false;
+  let espnGamesFound = 0;
+  let week15NewlyGraded = 0;
+  let autonomousNewlyGraded = 0;
+  const formulatedWeeks: string[] = [];
+  let rolledOverToWeek: number | null = null;
+
+  const shouldFetch = input.liveSync !== false;
+  const liveScoreboard = shouldFetch
+    ? await fetchLiveEspnWeekScoreboard({
+        season: activeCal.season,
+        week: activeCal.week,
+        seasonType: activeCal.seasonType,
+      })
+    : { ok: false, games: [] };
+
+  espnSyncOk = liveScoreboard.ok;
+  espnGamesFound = liveScoreboard.games.length;
+
+  // 1. Post-game grading (Week 15 live MNF settlement + any autonomous week slate)
+  if (input.mode === 'post_game' || input.mode === 'full') {
+    if (activeCal.week === 15 && liveScoreboard.ok) {
+      for (const eg of liveScoreboard.games) {
+        if (eg.status !== 'FINAL' || eg.awayScore === null || eg.homeScore === null) {
+          continue;
+        }
+        const matchW15 = store.week15MultiModelState.gameComparisons.find(
+          (g) =>
+            g.gameId === eg.gameId ||
+            (g.gameId.endsWith(`_${eg.awayTeam}_${eg.homeTeam}`) && g.status !== 'FINAL')
+        );
+        if (matchW15 && matchW15.status !== 'FINAL') {
+          gradeWeek15MultiModelGame(store.week15MultiModelState, {
+            gameId: matchW15.gameId,
+            awayScore: eg.awayScore,
+            homeScore: eg.homeScore,
+          });
+          week15NewlyGraded += 1;
+        }
+      }
+    }
+
+    const weekKey = `${activeCal.season}_W${activeCal.week}`;
+    const existingActive = store.autonomousWeeklySlates[weekKey];
+    if (existingActive && liveScoreboard.ok) {
+      const graded = gradeAutonomousWeekFromEspn(existingActive, liveScoreboard.games);
+      autonomousNewlyGraded += graded.newlyGradedCount;
+      if (graded.slate.scorecard.readyForNextWeekRollover && activeCal.nextWeek) {
+        rolledOverToWeek = activeCal.nextWeek;
+      }
+    } else if (
+      activeCal.week === 15 &&
+      store.week15MultiModelState.gameComparisons.every((g) => g.status === 'FINAL') &&
+      activeCal.nextWeek
+    ) {
+      rolledOverToWeek = activeCal.nextWeek;
+    }
+  }
+
+  // 2. Dynamic week slate formulation (active week, plus automatic next-week rollover)
+  if (
+    input.mode === 'formulate' ||
+    input.mode === 'full' ||
+    rolledOverToWeek !== null
+  ) {
+    if (liveScoreboard.ok && liveScoreboard.games.length > 0 && (input.mode === 'formulate' || input.mode === 'full')) {
+      const activeKey = `${activeCal.season}_W${activeCal.week}`;
+      const slate = formulateAutonomousWeekSlate({
+        season: activeCal.season,
+        week: activeCal.week,
+        seasonType: activeCal.seasonType,
+        espnGames: liveScoreboard.games,
+        existingSlate: store.autonomousWeeklySlates[activeKey] || null,
+        modelVersion: store.championModel.version,
+        nowIso,
+      });
+      store.autonomousWeeklySlates[activeKey] = slate;
+      formulatedWeeks.push(activeKey);
+    }
+
+    const upcomingWeek = rolledOverToWeek ?? (activeCal.nextWeek && (input.mode === 'formulate' || input.mode === 'full') ? activeCal.nextWeek : null);
+    if (upcomingWeek && shouldFetch) {
+      const nextSeasonType: 2 | 3 = upcomingWeek >= 19 ? 3 : 2;
+      const nextBoard = await fetchLiveEspnWeekScoreboard({
+        season: activeCal.season,
+        week: upcomingWeek,
+        seasonType: nextSeasonType,
+      });
+      if (nextBoard.ok && nextBoard.games.length > 0) {
+        const nextKey = `${activeCal.season}_W${upcomingWeek}`;
+        store.autonomousWeeklySlates[nextKey] = formulateAutonomousWeekSlate({
+          season: activeCal.season,
+          week: upcomingWeek,
+          seasonType: nextSeasonType,
+          espnGames: nextBoard.games,
+          existingSlate: store.autonomousWeeklySlates[nextKey] || null,
+          modelVersion: store.championModel.version,
+          nowIso,
+        });
+        formulatedWeeks.push(nextKey);
+      }
+    }
+  }
+
+  // 3. Automatically run post-game weekly model diagnostics & update shadow challenger
+  if (input.mode === 'post_game' || input.mode === 'full') {
+    generateAndRecordWeeklyDiagnostic({
+      season: activeCal.season,
+      week: activeCal.week,
+      nowIso,
+      dryRun,
+    });
+  }
+
+  const run: WeeklyAutopilotRunRecord = {
+    runId: `autopilot-${input.mode}-${Date.now()}`,
+    mode: input.mode,
+    executedAtIso: nowIso,
+    season: activeCal.season,
+    week: activeCal.week,
+    displayWeekLabel: activeCal.displayWeekLabel,
+    espnSyncOk,
+    espnGamesFound,
+    week15NewlyGraded,
+    autonomousNewlyGraded,
+    formulatedWeeks,
+    rolledOverToWeek,
+    summary: `Mode=${input.mode} · ${activeCal.season} ${activeCal.displayWeekLabel} · ESPN=${espnSyncOk ? `${espnGamesFound} games` : 'offline/skipped'} · W15 newly graded=${week15NewlyGraded} · Auto graded=${autonomousNewlyGraded} · Formulated=[${formulatedWeeks.join(', ') || 'none'}]${rolledOverToWeek ? ` · Rollover→W${rolledOverToWeek}` : ''}`,
+  };
+
+  store.autopilotRuns = [run, ...store.autopilotRuns].slice(0, 100);
+  store.lastUpdatedAt = nowIso;
+
+  let persistedToSupabase = false;
+  if (!dryRun) {
+    try {
+      const supabase = getServiceSupabase();
+      if (supabase) {
+        const { error: runErr } = await supabase
+          .from('quant_weekly_automation_runs')
+          .upsert(
+            {
+              run_id: run.runId,
+              mode: run.mode,
+              season: run.season,
+              week: run.week,
+              espn_sync_ok: run.espnSyncOk,
+              espn_games_found: run.espnGamesFound,
+              newly_graded_count: run.week15NewlyGraded + run.autonomousNewlyGraded,
+              formulated_weeks: run.formulatedWeeks,
+              rolled_over_to_week: run.rolledOverToWeek,
+              summary: run.summary,
+              executed_at: run.executedAtIso,
+            },
+            { onConflict: 'run_id' }
+          );
+        if (!runErr) persistedToSupabase = true;
+
+        for (const slateKey of formulatedWeeks) {
+          const slate = store.autonomousWeeklySlates[slateKey];
+          if (!slate) continue;
+          await supabase.from('quant_autonomous_week_slates').upsert(
+            {
+              slate_key: slate.slateKey,
+              season: slate.season,
+              season_type: slate.seasonType,
+              week: slate.week,
+              model_version: slate.modelVersion,
+              source: slate.source,
+              sealed_pregame_hash: slate.sealedPreGameHash,
+              games_json: slate.games,
+              scorecard_json: slate.scorecard,
+              generated_at: slate.generatedAtIso,
+              last_synced_at: slate.lastSyncedAtIso,
+            },
+            { onConflict: 'slate_key' }
+          );
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase sync skipped during runWeeklyAutopilotCycle:', err);
+    }
+  }
+
+  return {
+    run,
+    status: getWeeklyAutopilotStatus(nowIso),
+    persistedToSupabase,
+  };
 }

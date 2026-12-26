@@ -1,30 +1,51 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { useScroll, useGLTF } from '@react-three/drei';
-import { useFrame, useLoader } from '@react-three/fiber';
+import React, { useRef, useState, useEffect, lazy } from 'react';
+import { useScroll } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { LightSpeedZoneBoundary } from '../../components/ErrorBoundary';
 
-// Import Worlds
-import WorldIcebreaker from './worlds/WorldIcebreaker';
-import WorldAutopilot from './worlds/WorldAutopilot';
-import WorldMindWave from './worlds/WorldMindWave';
-import LegalEagle from './worlds/LegalEagle';
-import Interstellar from './worlds/Interstellar';
-import WorldCloveH2O from './worlds/WorldCloveH2O';
-import WorldFantasyQuant from './worlds/WorldFantasyQuant';
-import ContangoQuant from './worlds/ContangoQuant';
-import WorldSentaient from './worlds/WorldSentaient';
+function lazyWithRetry(importer) {
+  return lazy(() =>
+    importer().catch(
+      () =>
+        new Promise((resolve, reject) => {
+          setTimeout(() => {
+            importer().then(resolve, reject);
+          }, 350);
+        })
+    )
+  );
+}
 
-import WorldElevate from './worlds/WorldElevate';
-import WorldSphinx from './worlds/WorldSphinx';
-import WorldLiquid from './worlds/WorldLiquid';
-import WorldMaya from './worlds/WorldMaya';
-import WorldPyramid from './worlds/WorldPyramid';
-import WorldMatrix from './worlds/WorldMatrix';
-import WorldLightSpeed from './worlds/WorldLightSpeed';
+const IsolatedZone = ({ name, active, children }) => (
+  <LightSpeedZoneBoundary zoneName={name} resetKey={active ? 1 : 0}>
+    <React.Suspense fallback={null}>{children}</React.Suspense>
+  </LightSpeedZoneBoundary>
+);
+
+// Lazy-load 3D worlds with automatic retry so only active & immediate neighbor scenes consume JS/GPU memory
+const WorldIcebreaker = lazyWithRetry(() => import('./worlds/WorldIcebreaker'));
+const WorldAutopilot = lazyWithRetry(() => import('./worlds/WorldAutopilot'));
+const WorldMindWave = lazyWithRetry(() => import('./worlds/WorldMindWave'));
+const LegalEagle = lazyWithRetry(() => import('./worlds/LegalEagle'));
+const Interstellar = lazyWithRetry(() => import('./worlds/Interstellar'));
+const WorldCloveH2O = lazyWithRetry(() => import('./worlds/WorldCloveH2O'));
+const WorldFantasyQuant = lazyWithRetry(() => import('./worlds/WorldFantasyQuant'));
+const ContangoQuant = lazyWithRetry(() => import('./worlds/ContangoQuant'));
+const WorldSentaient = lazyWithRetry(() => import('./worlds/WorldSentaient'));
+
+const WorldElevate = lazyWithRetry(() => import('./worlds/WorldElevate'));
+const WorldSphinx = lazyWithRetry(() => import('./worlds/WorldSphinx'));
+const WorldLiquid = lazyWithRetry(() => import('./worlds/WorldLiquid'));
+const WorldMaya = lazyWithRetry(() => import('./worlds/WorldMaya'));
+const WorldPyramid = lazyWithRetry(() => import('./worlds/WorldPyramid'));
+const WorldMatrix = lazyWithRetry(() => import('./worlds/WorldMatrix'));
+const WorldLightSpeed = lazyWithRetry(() => import('./worlds/WorldLightSpeed'));
 import MiniWorldsHub from './components/MiniWorldsHub';
 import './navigation/WaypointNavigator';
 import { WORLD_PAUSE_STATIONS, startWorldPause, clearActiveWorldPause } from './navigation/WorldPauseManager';
 import analytics from '../../services/ComprehensiveAnalytics';
+import { isSafePerformanceMode } from '../../utils/devicePerformance';
 
 const WORLD_NAMES_MAP = {
   mindwave: 'MindWave',
@@ -45,32 +66,54 @@ const WORLD_NAMES_MAP = {
   sentaient: 'sentAIent'
 };
 
-// Import Wormholes (All 100% Unique - Zero Generic Duplicates)
+// Hub wormhole stays statically imported; all other wormholes lazy-load on demand with auto-retry
 import WormholeMatrix from './wormholes/WormholeMatrix';
-import WormholeMindWave from './wormholes/WormholeMindWave';
-import WormholeIce from './wormholes/WormholeIce';
-import WormholeSoundwaves from './wormholes/WormholeSoundwaves';
-import WormholeLegal from './wormholes/WormholeLegal';
-import WormholeAutopilot from './wormholes/WormholeAutopilot';
-import WormholeClove from './wormholes/WormholeClove';
-import WormholeWaterslide from './wormholes/WormholeWaterslide';
-import WormholeContango from './wormholes/WormholeContango';
-import WormholeSentaient from './wormholes/WormholeSentaient';
-import WormholeElevate from './wormholes/WormholeElevate';
-import WormholeSphinx from './wormholes/WormholeSphinx';
-import WormholeLiquid from './wormholes/WormholeLiquid';
-import WormholeMaya from './wormholes/WormholeMaya';
-import WormholePyramid from './wormholes/WormholePyramid';
-import WormholeMatrixTeam from './wormholes/WormholeMatrixTeam';
-import WormholeLightSpeed from './wormholes/WormholeLightSpeed';
+const WormholeMindWave = lazyWithRetry(() => import('./wormholes/WormholeMindWave'));
+const WormholeIce = lazyWithRetry(() => import('./wormholes/WormholeIce'));
+const WormholeSoundwaves = lazyWithRetry(() => import('./wormholes/WormholeSoundwaves'));
+const WormholeLegal = lazyWithRetry(() => import('./wormholes/WormholeLegal'));
+const WormholeAutopilot = lazyWithRetry(() => import('./wormholes/WormholeAutopilot'));
+const WormholeClove = lazyWithRetry(() => import('./wormholes/WormholeClove'));
+const WormholeWaterslide = lazyWithRetry(() => import('./wormholes/WormholeWaterslide'));
+const WormholeContango = lazyWithRetry(() => import('./wormholes/WormholeContango'));
+const WormholeSentaient = lazyWithRetry(() => import('./wormholes/WormholeSentaient'));
+const WormholeElevate = lazyWithRetry(() => import('./wormholes/WormholeElevate'));
+const WormholeSphinx = lazyWithRetry(() => import('./wormholes/WormholeSphinx'));
+const WormholeLiquid = lazyWithRetry(() => import('./wormholes/WormholeLiquid'));
+const WormholeMaya = lazyWithRetry(() => import('./wormholes/WormholeMaya'));
+const WormholePyramid = lazyWithRetry(() => import('./wormholes/WormholePyramid'));
+const WormholeMatrixTeam = lazyWithRetry(() => import('./wormholes/WormholeMatrixTeam'));
+const WormholeLightSpeed = lazyWithRetry(() => import('./wormholes/WormholeLightSpeed'));
+
+const NEXT_ZONE_MAP = {
+  intro: ['w_mindwave', 'mindwave'],
+  mindwave: ['wormhole_ice', 'icebreaker'],
+  icebreaker: ['wormhole_sound', 'interstellar'],
+  interstellar: ['w_legal', 'legal'],
+  legal: ['w_autopilot', 'autopilot'],
+  autopilot: ['w_fantasy', 'fantasy'],
+  fantasy: ['w_contango', 'contango'],
+  contango: ['w_elevate', 'elevate'],
+  elevate: ['w_sphinx', 'sphinx'],
+  sphinx: ['w_liquid', 'liquid'],
+  liquid: ['w_maya', 'maya'],
+  maya: ['w_pyramid', 'pyramid'],
+  pyramid: ['w_matrix', 'matrix'],
+  matrix: ['w_lightspeed', 'lightspeed'],
+  lightspeed: ['w_clove', 'clove'],
+  clove: ['w_sentaient', 'sentaient'],
+  sentaient: [],
+};
 
 // The Masterpiece Hybrid Timeline - Drop down into Icebreaker, then pure straight line Z-axis
 export const SCROLL_TIMELINE = [
-  // Intro -> MindWave (Center at Z=-1350)
-  { p: 0.000, x: 0, y: 0, z: 10, rx: 0, ry: 0 },
-  { p: 0.020, x: 0, y: 0, z: -250, rx: 0, ry: 0 },    
-  { p: 0.030, x: 0, y: 0, z: -850, rx: 0, ry: 0 }, // Arrive MindWave (Zoomed out 500 units)
-  { p: 0.045, x: 0, y: 0, z: -850, rx: 0, ry: 0 }, // PAUSE MindWave
+  // Intro -> Toroidal Field Close-Up Stop -> 4x Toroidal Wormhole -> MindWave (Center at Z=-1350)
+  { p: 0.000, x: 0, y: 0, z: 1120, rx: 0, ry: 0 },
+  { p: 0.014, x: 0, y: 10, z: 775, rx: 0, ry: 0 }, // First zoom-in stop: close-up directly in front of Toroidal Field
+  { p: 0.019, x: 0, y: 8, z: 610, rx: 0, ry: 0 }, // Enter Toroidal Field throat -> MindWave wormhole mouth
+  { p: 0.026, x: 0, y: 3, z: -130, rx: 0, ry: 0 }, // Accelerating through 4x glowing Toroidal->MindWave wormhole
+  { p: 0.032, x: 0, y: 0, z: -850, rx: 0, ry: 0 },  // Emerge into MindWave (Zoomed out 500 units)
+  { p: 0.045, x: 0, y: 0, z: -850, rx: 0, ry: 0 },  // PAUSE MindWave
   
   // Plunge straight down into Ice Wormhole (Drop 1)
   { p: 0.060, x: 0, y: 0, z: -1250, rx: -Math.PI / 2, ry: 0 }, // Transition to dive entry
@@ -177,11 +220,13 @@ export const SCROLL_TIMELINE = [
   { p: 0.958, x: 0, y: -13500, z: -60130, rx: -1.455, ry: 0 }, // Inside Sentaient wormhole looking straight down
   { p: 0.964, x: 0, y: -15200, z: -60328, rx: -1.455, ry: 0 }, // Descending through ocean wormhole toward Sentaient
 
-  // SentAIent Grand Finale (Center at Y=-16250, Z=-61200, Camera holds at Y=-16250, Z=-60450)
-  { p: 0.972, x: 0, y: -16250, z: -60450, rx: 0, ry: 0 }, // Arrive Sentaient Grand Finale
-  { p: 0.986, x: 0, y: -16250, z: -60450, rx: 0, ry: 0 }, // PAUSE Sentaient (Monumental Studio & Venture Lab)
-  { p: 0.993, x: 0, y: -16250, z: -62000, rx: 0, ry: 0 }, // Hyper-warp acceleration back to Home Hub
-  { p: 1.000, x: 0, y: 0, z: 10, rx: 0, ry: 0 }, // Return to Main Load Page (Home Hub)
+  // SentAIent Grand Finale (Full World wide hold at Z=-60450 -> Toroidal Field close-up at Z=-61345)
+  { p: 0.972, x: 0, y: -16250, z: -60450, rx: 0, ry: 0 }, // Arrive Sentaient Grand Finale (Full World)
+  { p: 0.983, x: 0, y: -16250, z: -60450, rx: 0, ry: 0 }, // PAUSE Sentaient (Full World & 15-Logo Constellation)
+  { p: 0.991, x: 0, y: -16240, z: -61345, rx: 0, ry: 0 }, // Close-up stop directly in front of Sentaient Toroidal Field
+  { p: 0.995, x: 0, y: -16240, z: -61345, rx: 0, ry: 0 }, // Hold close-up on Sentaient Toroidal Field
+  { p: 0.998, x: 0, y: -16240, z: -62200, rx: 0, ry: 0 }, // Exit through Toroidal Field back to Home Hub
+  { p: 1.000, x: 0, y: 0, z: 1120, rx: 0, ry: 0 }, // Return to Main Load Page (Home Hub)
 ];
 
 if (typeof window !== 'undefined') {
@@ -219,7 +264,7 @@ export const CameraController = () => {
   const portraitOffsetRef = useRef(0);
   const lastAppliedOffsetYRef = useRef(0);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     let progress = (window._isTransitActive && window._warpProgress !== undefined)
       ? window._warpProgress 
       : scroll.offset;
@@ -265,6 +310,35 @@ export const CameraController = () => {
       if (window._teleportWarp.targetStationId === 'hub' || isLeavingHub) {
         targetRotX = 0;
         targetRotY = 0;
+      }
+    }
+
+    // Continuous smooth mouse-wheel / trackpad pinch zoom toward/away from the Toroidal Field
+    const tz = typeof window !== 'undefined' ? window._toroidalZoom : null;
+    if (tz && tz.mode && !window._isTransitActive && !window._isAutoTourActive) {
+      const damp = 1 - Math.exp(-9 * Math.min(delta, 0.05));
+      if (tz.mode === 'hub' && progress < 0.020) {
+        tz.current = THREE.MathUtils.lerp(tz.current, tz.target, damp);
+        finalPosX = 0;
+        finalPosY = THREE.MathUtils.lerp(0, 10, Math.max(0, tz.current));
+        finalPosZ = tz.current >= 0
+          ? THREE.MathUtils.lerp(1120, 705, tz.current)
+          : THREE.MathUtils.lerp(1120, 1175, -tz.current / 0.12);
+        targetRotX = 0;
+        targetRotY = 0;
+      } else if (tz.mode === 'sentaient' && progress >= 0.960) {
+        tz.current = THREE.MathUtils.lerp(tz.current, tz.target, damp);
+        finalPosX = 0;
+        finalPosY = THREE.MathUtils.lerp(-16250, -16240, Math.max(0, tz.current));
+        finalPosZ = tz.current >= 0
+          ? THREE.MathUtils.lerp(-60450, -61520, tz.current)
+          : THREE.MathUtils.lerp(-60450, -60270, -tz.current / 0.12);
+        targetRotX = 0;
+        targetRotY = 0;
+      } else {
+        tz.mode = null;
+        tz.target = 0;
+        tz.current = 0;
       }
     }
     
@@ -331,7 +405,15 @@ export const CameraController = () => {
         state.camera.updateProjectionMatrix();
       }
     }
-    
+
+    // Ensure matrixWorld & matrixWorldInverse match this frame's camera before
+    // downstream useFrame hooks (MiniWorldsHub, ToroidalSentaientCore, WorldLogoMaskTracker) project to screen space.
+    state.camera.updateMatrixWorld();
+
+    if (typeof window !== 'undefined') {
+      window._cameraWorldZ = state.camera.position.z;
+    }
+
     if (lightRef.current) {
       lightRef.current.position.copy(state.camera.position);
     }
@@ -339,7 +421,7 @@ export const CameraController = () => {
 
   return (
     <group>
-      <perspectiveCamera makeDefault fov={75} position={[0, 0, 10]} far={30000} />
+      <perspectiveCamera makeDefault fov={75} position={[0, 0, 1120]} far={30000} />
       <pointLight ref={lightRef} position={[0, 0, 0]} intensity={2} color="#ffffff" distance={150} />
       <ambientLight intensity={0.2} />
     </group>
@@ -413,11 +495,15 @@ export const TimelineManager = () => {
     };
 
     const prewarmKeys = (keys) => {
-      if (!keys || keys.length === 0) return;
+      if (!Array.isArray(keys)) return;
+      const bounded = keys.slice(0, 2);
       setPrewarmedZones((prev) => {
-        if (keys.every((k) => prev[k])) return prev;
-        const next = { ...prev };
-        keys.forEach((k) => { next[k] = true; });
+        const prevKeys = Object.keys(prev);
+        if (prevKeys.length === bounded.length && bounded.every((k) => prev[k])) {
+          return prev;
+        }
+        const next = {};
+        bounded.forEach((k) => { next[k] = true; });
         return next;
       });
     };
@@ -429,87 +515,19 @@ export const TimelineManager = () => {
       if (zones) prewarmKeys(zones);
     };
 
-    // Staggered background asset & zone preloading after Hub settles so wormhole exits never freeze
-    const textureAssets = [
-      '/interstellar_logo_final.png',
-      '/legal_eagle_logo.png',
-      '/legal_eagle_courtroom_bg.jpg',
-      '/autopilot_logo.png',
-      '/nfl_football_field.png',
-      '/fantasyquant_wizard_bright.png',
-      '/assets/images/contango_quant_logo_new.png',
-      '/elevate_logo_final.png',
-      '/sphinx_logo_final.png',
-      '/liquid_logo_gold.png',
-      '/maya_logo_final.png',
-      '/pyramid_logo_final.png',
-      '/matrix_logo_bright.png',
-      '/lightspeed_logo_gold.png',
-      '/sentaient_logo_final.png',
-    ];
-    const zoneQueue = [
-      'w_mindwave', 'mindwave',
-      'wormhole_ice', 'icebreaker',
-      'wormhole_sound', 'interstellar',
-      'w_legal', 'legal',
-      'w_autopilot', 'autopilot',
-      'w_fantasy', 'fantasy',
-      'w_contango', 'contango',
-      'w_elevate', 'elevate',
-      'w_sphinx', 'sphinx',
-      'w_liquid', 'liquid',
-      'w_maya', 'maya',
-      'w_pyramid', 'pyramid',
-      'w_matrix', 'matrix',
-      'w_lightspeed', 'lightspeed',
-      'w_clove', 'clove',
-      'w_sentaient', 'sentaient',
-    ];
-
     let cancelled = false;
-    const timers = [];
-    let idleHandle = null;
-    let startTimer = null;
-    const deviceMem =
-      typeof navigator !== 'undefined' ? Number(navigator.deviceMemory) : NaN;
-    const allowAutoPreload = Number.isFinite(deviceMem) && deviceMem >= 8;
-
-    const scheduleIdleStep = (idx) => {
-      if (cancelled || idx >= zoneQueue.length) return;
-      const runStep = () => {
-        if (cancelled) return;
-        prewarmKeys([zoneQueue[idx]]);
-        const t = setTimeout(() => scheduleIdleStep(idx + 1), 280);
-        timers.push(t);
-      };
-      if (typeof window.requestIdleCallback === 'function') {
-        idleHandle = window.requestIdleCallback(runStep, { timeout: 600 });
-      } else {
-        const t = setTimeout(runStep, 300);
-        timers.push(t);
-      }
-    };
-
-    if (allowAutoPreload) {
-      startTimer = setTimeout(() => {
-        try { useGLTF.preload('/avatars/maya-holo.glb', true, true); } catch (e) {}
-        textureAssets.forEach((url, idx) => {
-          const t = setTimeout(() => {
-            try { useLoader.preload(THREE.TextureLoader, url); } catch (e) {}
-          }, idx * 160);
-          timers.push(t);
-        });
-        scheduleIdleStep(0);
-      }, 1200);
-    }
+    const safeMode = isSafePerformanceMode();
+    // Bounded sliding-window prewarm: skip eager MindWave prewarm in Safe Mode
+    // (mobile/tablet, <=4 cores, <=8 GB RAM) so idle Hub tabs do not allocate extra shaders/SDF text atlases.
+    const mindwaveWarmTimer = safeMode
+      ? null
+      : setTimeout(() => {
+          if (!cancelled) prewarmKeys(['w_mindwave', 'mindwave']);
+        }, 700);
 
     return () => {
       cancelled = true;
-      if (startTimer !== null) clearTimeout(startTimer);
-      timers.forEach(clearTimeout);
-      if (idleHandle !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleHandle);
-      }
+      if (mindwaveWarmTimer !== null) clearTimeout(mindwaveWarmTimer);
       delete window._preloadWorldByName;
       clearActiveWorldPause();
     };
@@ -565,10 +583,10 @@ export const TimelineManager = () => {
       // Early look-ahead mounting: each world mounts at the start of its preceding wormhole
       // so geometry & shaders warm up during wormhole transit instead of stalling at the exit.
       newZones = {
-        intro: p < 0.025,
-        w_matrix_intro: p >= 0.000 && p < 0.038,
-        w_mindwave: p >= 0.015 && p < 0.030,
-        mindwave: p >= 0.005 && p < 0.065,
+        intro: p < 0.0195,
+        w_matrix_intro: p >= 0.000 && p < 0.0185,
+        w_mindwave: p >= 0.0165 && p < 0.0335,
+        mindwave: p >= 0.024 && p < 0.065,
         wormhole_ice: p >= 0.048 && p < 0.120,
         icebreaker: p >= 0.045 && p < 0.165,
         wormhole_sound: p >= 0.145 && p < 0.195,
@@ -604,7 +622,7 @@ export const TimelineManager = () => {
 
     // Unconditionally ensure wormholes are completely hidden at any world's focal point
     const isAtAnyFocalPoint = window._isWorldActionActive || 
-      WORLD_PAUSE_STATIONS.some(st => Math.abs(st.p - p) < 0.005);
+      WORLD_PAUSE_STATIONS.some(st => Math.abs(st.p - p) < (st.id === 'toroidal' ? 0.002 : (st.id === 'mindwave' ? 0.0045 : 0.005)));
     if (isAtAnyFocalPoint) {
       newZones.w_mindwave = false;
       newZones.wormhole_ice = false;
@@ -636,6 +654,23 @@ export const TimelineManager = () => {
       activeZonesRef.current = newZones;
       setActiveZones(newZones);
 
+      // Keep only the immediate next neighbor pair prewarmed so distant worlds unmount
+      if (!window._isDirectTeleportActive) {
+        const activeAnchorKey = newZones.intro
+          ? 'intro'
+          : Object.keys(WORLD_NAMES_MAP).find((k) => newZones[k]);
+        const nextPair = activeAnchorKey ? (NEXT_ZONE_MAP[activeAnchorKey] || []) : [];
+        setPrewarmedZones((prev) => {
+          const prevKeys = Object.keys(prev);
+          if (prevKeys.length === nextPair.length && nextPair.every((k) => prev[k])) {
+            return prev;
+          }
+          const next = {};
+          nextPair.forEach((k) => { next[k] = true; });
+          return next;
+        });
+      }
+
       // Track dwell time in active world
       const activeWorldKey = Object.keys(WORLD_NAMES_MAP).find(k => newZones[k]);
       if (activeWorldKey) {
@@ -652,7 +687,14 @@ export const TimelineManager = () => {
       // Reset visited flag when user has scrolled far enough away from the world's center
       WORLD_PAUSE_STATIONS.forEach((st) => {
         if (visitedPauseWorldsRef.current[st.id]) {
-          const resetDist = st.id === 'icebreaker' ? 0.025 : 0.045;
+          const resetDist =
+            st.id === 'toroidal' || st.id === 'sentaient'
+              ? 0.009
+              : st.id === 'sentaient_toroidal'
+                ? 0.006
+                : st.id === 'icebreaker'
+                  ? 0.025
+                  : 0.045;
           if (Math.abs(scrollP - st.p) > resetDist) {
             visitedPauseWorldsRef.current[st.id] = false;
           }
@@ -690,104 +732,108 @@ export const TimelineManager = () => {
 
   return (
     <group>
-      {activeZones.intro && <MiniWorldsHub visible />}
-      {activeZones.w_matrix_intro && <WormholeMatrix startZ={20} endZ={-1100} visible />}
-      <React.Suspense fallback={null}>
-        {(activeZones.w_mindwave || prewarmedZones.w_mindwave) && <WormholeMindWave position={[0, 0, -425]} rotation={[Math.PI / 2, 0, 0]} length={1100} visible={activeZones.w_mindwave} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      {(activeZones.intro || activeZones.w_mindwave || activeZones.mindwave) && (
+        <MiniWorldsHub visible={activeZones.intro} />
+      )}
+      {(activeZones.w_matrix_intro || activeZones.w_mindwave || activeZones.mindwave) && (
+        <WormholeMatrix cameraZ={1120} startZ={1210} endZ={10} visible={activeZones.w_matrix_intro} />
+      )}
+      <IsolatedZone name="w_mindwave" active={Boolean(activeZones.w_mindwave || prewarmedZones.w_mindwave)}>
+        {(activeZones.w_mindwave || prewarmedZones.w_mindwave) && <WormholeMindWave position={[0, 4, -130]} rotation={[Math.PI / 2, 0, 0]} length={1480} radius={185} visible={activeZones.w_mindwave} />}
+      </IsolatedZone>
+      <IsolatedZone name="mindwave" active={Boolean(activeZones.mindwave || prewarmedZones.mindwave)}>
         {(activeZones.mindwave || prewarmedZones.mindwave) && <WorldMindWave position={[0, 0, -1350]} visible={activeZones.mindwave} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="wormhole_ice" active={Boolean(activeZones.wormhole_ice || prewarmedZones.wormhole_ice)}>
         {(activeZones.wormhole_ice || prewarmedZones.wormhole_ice) && <WormholeIce position={[0, -2330, -1250]} rotation={[0, 0, 0]} length={4340} visible={activeZones.wormhole_ice} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="icebreaker" active={Boolean(activeZones.icebreaker || prewarmedZones.icebreaker)}>
         {(activeZones.icebreaker || prewarmedZones.icebreaker) && <WorldIcebreaker position={[0, -4000, -2550]} visible={activeZones.icebreaker} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="wormhole_sound" active={Boolean(activeZones.wormhole_sound || prewarmedZones.wormhole_sound)}>
         {(activeZones.wormhole_sound || prewarmedZones.wormhole_sound) && <WormholeSoundwaves position={[0, -4000, -5050]} rotation={[Math.PI/2, 0, 0]} length={6400} visible={activeZones.wormhole_sound} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="interstellar" active={Boolean(activeZones.interstellar || prewarmedZones.interstellar)}>
         {(activeZones.interstellar || prewarmedZones.interstellar) && <Interstellar position={[0, -4000, -7550]} rotation={[0, 0, 0]} visible={activeZones.interstellar} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_legal" active={Boolean(activeZones.w_legal || prewarmedZones.w_legal)}>
         {(activeZones.w_legal || prewarmedZones.w_legal) && <WormholeLegal position={[0, -4000, -9050]} rotation={[Math.PI/2, 0, 0]} length={3800} visible={activeZones.w_legal} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="legal" active={Boolean(activeZones.legal || prewarmedZones.legal)}>
         {(activeZones.legal || prewarmedZones.legal) && <LegalEagle position={[0, -4000, -10550]} rotation={[0, 0, 0]} visible={activeZones.legal} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_autopilot" active={Boolean(activeZones.w_autopilot || prewarmedZones.w_autopilot)}>
         {(activeZones.w_autopilot || prewarmedZones.w_autopilot) && <WormholeAutopilot position={[0, -4000, -13600]} rotation={[Math.PI/2, 0, 0]} length={5100} visible={activeZones.w_autopilot} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="autopilot" active={Boolean(activeZones.autopilot || prewarmedZones.autopilot)}>
         {(activeZones.autopilot || prewarmedZones.autopilot) && <WorldAutopilot position={[0, -4000, -16950]} rotation={[0, 0, 0]} visible={activeZones.autopilot} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_fantasy" active={Boolean(activeZones.w_fantasy || prewarmedZones.w_fantasy)}>
         {(activeZones.w_fantasy || prewarmedZones.w_fantasy) && <WormholeWaterslide position={[0, -7715, -19000]} rotation={[0.2741, 0, 0]} length={7760} visible={activeZones.w_fantasy} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="fantasy" active={Boolean(activeZones.fantasy || prewarmedZones.fantasy)}>
         {(activeZones.fantasy || prewarmedZones.fantasy) && <WorldFantasyQuant position={[0, -11700, -20900]} rotation={[0, 0, 0]} visible={activeZones.fantasy} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_contango" active={Boolean(activeZones.w_contango || prewarmedZones.w_contango)}>
         {(activeZones.w_contango || prewarmedZones.w_contango) && <WormholeContango position={[0, -11750, -21600]} length={5500} visible={activeZones.w_contango} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="contango" active={Boolean(activeZones.contango || prewarmedZones.contango)}>
         {(activeZones.contango || prewarmedZones.contango) && <ContangoQuant position={[0, -11750, -28200]} rotation={[0, 0, 0]} visible={activeZones.contango} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_elevate" active={Boolean(activeZones.w_elevate || prewarmedZones.w_elevate)}>
         {(activeZones.w_elevate || prewarmedZones.w_elevate) && <WormholeElevate position={[0, -10785, -30325]} rotation={[-0.8618, 0, 0]} length={2600} visible={activeZones.w_elevate} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="elevate" active={Boolean(activeZones.elevate || prewarmedZones.elevate)}>
         {(activeZones.elevate || prewarmedZones.elevate) && <WorldElevate position={[0, -11750, -32400]} visible={activeZones.elevate} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_sphinx" active={Boolean(activeZones.w_sphinx || prewarmedZones.w_sphinx)}>
         {(activeZones.w_sphinx || prewarmedZones.w_sphinx) && <WormholeSphinx position={[0, -11750, -34400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_sphinx} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="sphinx" active={Boolean(activeZones.sphinx || prewarmedZones.sphinx)}>
         {(activeZones.sphinx || prewarmedZones.sphinx) && <WorldSphinx position={[0, -11750, -36400]} visible={activeZones.sphinx} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_liquid" active={Boolean(activeZones.w_liquid || prewarmedZones.w_liquid)}>
         {(activeZones.w_liquid || prewarmedZones.w_liquid) && <WormholeLiquid position={[0, -11750, -38400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_liquid} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="liquid" active={Boolean(activeZones.liquid || prewarmedZones.liquid)}>
         {(activeZones.liquid || prewarmedZones.liquid) && <WorldLiquid position={[0, -11750, -40400]} visible={activeZones.liquid} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_maya" active={Boolean(activeZones.w_maya || prewarmedZones.w_maya)}>
         {(activeZones.w_maya || prewarmedZones.w_maya) && <WormholeMaya position={[0, -11750, -42400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_maya} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="maya" active={Boolean(activeZones.maya || prewarmedZones.maya)}>
         {(activeZones.maya || prewarmedZones.maya) && <WorldMaya position={[0, -11750, -44400]} visible={activeZones.maya} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_pyramid" active={Boolean(activeZones.w_pyramid || prewarmedZones.w_pyramid)}>
         {(activeZones.w_pyramid || prewarmedZones.w_pyramid) && <WormholePyramid position={[0, -11750, -46400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_pyramid} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="pyramid" active={Boolean(activeZones.pyramid || prewarmedZones.pyramid)}>
         {(activeZones.pyramid || prewarmedZones.pyramid) && <WorldPyramid position={[0, -11750, -48400]} visible={activeZones.pyramid} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_matrix" active={Boolean(activeZones.w_matrix || prewarmedZones.w_matrix)}>
         {(activeZones.w_matrix || prewarmedZones.w_matrix) && <WormholeMatrixTeam position={[0, -11750, -50400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_matrix} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="matrix" active={Boolean(activeZones.matrix || prewarmedZones.matrix)}>
         {(activeZones.matrix || prewarmedZones.matrix) && <WorldMatrix position={[0, -11750, -52400]} visible={activeZones.matrix} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_lightspeed" active={Boolean(activeZones.w_lightspeed || prewarmedZones.w_lightspeed)}>
         {(activeZones.w_lightspeed || prewarmedZones.w_lightspeed) && <WormholeLightSpeed position={[0, -11750, -54400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_lightspeed} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="lightspeed" active={Boolean(activeZones.lightspeed || prewarmedZones.lightspeed)}>
         {(activeZones.lightspeed || prewarmedZones.lightspeed) && <WorldLightSpeed position={[0, -11750, -56400]} visible={activeZones.lightspeed} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_clove" active={Boolean(activeZones.w_clove || prewarmedZones.w_clove)}>
         {(activeZones.w_clove || prewarmedZones.w_clove) && <WormholeClove position={[0, -11750, -58400]} rotation={[Math.PI/2, 0, 0]} length={3600} visible={activeZones.w_clove} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="clove" active={Boolean(activeZones.clove || prewarmedZones.clove)}>
         {(activeZones.clove || prewarmedZones.clove) && <WorldCloveH2O position={[0, -11750, -59950]} rotation={[0, 0, 0]} visible={activeZones.clove} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="w_sentaient" active={Boolean(activeZones.w_sentaient || prewarmedZones.w_sentaient)}>
         {(activeZones.w_sentaient || prewarmedZones.w_sentaient) && <WormholeSentaient position={[0, -14100, -60200]} rotation={[0.11576, 0, 0]} length={4400} visible={activeZones.w_sentaient} />}
-      </React.Suspense>
-      <React.Suspense fallback={null}>
+      </IsolatedZone>
+      <IsolatedZone name="sentaient" active={Boolean(activeZones.sentaient || prewarmedZones.sentaient)}>
         {(activeZones.sentaient || prewarmedZones.sentaient) && <WorldSentaient position={[0, -16250, -61200]} rotation={[0, 0, 0]} visible={activeZones.sentaient} />}
-      </React.Suspense>
+      </IsolatedZone>
     </group>
   );
 };
