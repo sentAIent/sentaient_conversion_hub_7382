@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-25T06:11:14.001Z",
+  "updatedAt": "2026-12-26T17:43:33.743Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -86,6 +86,7 @@
     "instagram",
     "facebook",
     "linkedin",
+    "x",
     "telegram"
   ],
   "platformRules": {

@@ -27,6 +27,10 @@ export const STRIPE_PRODUCTS = {
 
   proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, mode: 'subscription', interval: 'month', credits: 2000 },
   aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, mode: 'subscription', interval: 'month' },
+
+  autopilot_starter: { name: 'AutoPilot Starter — 1 Brand Workspace', price: 49, mode: 'subscription', interval: 'month', credits: 1500 },
+  autopilot_pro: { name: 'AutoPilot Pro — 5 Brand Workspaces', price: 149, mode: 'subscription', interval: 'month', credits: 5000 },
+  autopilot_agency: { name: 'AutoPilot Agency — Unlimited Client Brands', price: 399, mode: 'subscription', interval: 'month', credits: 15000 },
 };
 
 const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com';

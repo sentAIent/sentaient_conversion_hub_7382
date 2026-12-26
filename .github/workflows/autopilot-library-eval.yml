@@ -24,7 +24,7 @@ on:
       platforms:
         description: 'Comma-separated safe live platforms'
         required: true
-        default: 'instagram,facebook,linkedin,telegram'
+        default: 'instagram,facebook,linkedin,x,telegram'
         type: string
       source:
         description: 'Content source override (auto obeys hybrid mix in Settings)'
@@ -140,7 +140,7 @@ jobs:
           fi
           ARGS="--limit 1 --approved"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
+            ARGS="${ARGS} --ignore-schedule --min-score ${{ inputs.min_score || '80' }} --platforms ${{ inputs.platforms || 'instagram,facebook,linkedin,x,telegram' }} --source ${{ inputs.source || 'auto' }} --ig-placements ${{ inputs.ig_placements || 'auto' }}"
           fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="${ARGS} --dry-run"

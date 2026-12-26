@@ -6,6 +6,7 @@ import Button from '../components/ui/Button';
 import Header from '../components/ui/Header';
 import Icon from '../components/AppIcon';
 import { Helmet } from 'react-helmet';
+import { trackConversionEvent } from '../utils/utmAttribution';
 
 const Register = () => {
     const [email, setEmail] = useState('');
@@ -20,26 +21,12 @@ const Register = () => {
     const navigate = useNavigate();
 
     function trackAttributedSignup(method, cleanEmail) {
-        try {
-            const attrib = JSON.parse(sessionStorage.getItem('sentaient_utm_attribution') || '{}');
-            const domain = cleanEmail && cleanEmail.includes('@') ? cleanEmail.split('@')[1] : null;
-            fetch('/.netlify/functions/analytics-ingest', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    type: 'signup_conversion',
-                    payload: {
-                        ...attrib,
-                        method,
-                        path: '/register',
-                        emailDomain: domain,
-                        appName: attrib.utm_campaign || attrib.mayaApp || 'sentaient',
-                    },
-                }),
-            }).catch(() => {});
-        } catch {
-            // Non-blocking telemetry
-        }
+        const domain = cleanEmail && cleanEmail.includes('@') ? cleanEmail.split('@')[1] : null;
+        trackConversionEvent('signup_conversion', {
+            method,
+            path: '/register',
+            emailDomain: domain,
+        });
     }
 
     async function handleSubmit(e) {

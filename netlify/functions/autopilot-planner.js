@@ -18,6 +18,34 @@ const PHONE_RE = /^\+?[1-9]\d{7,14}$/;
 const VALID_HORIZONS = new Set(['day', 'week', 'month', 'custom']);
 const VALID_CADENCES = new Set(['daily_morning', 'twice_daily', 'weekly_sunday', 'manual']);
 
+const INTERNAL_SENTAIENT_BRAND_SLUGS = new Set([
+  'sentaient',
+  'mindwave',
+  'interstellar',
+  'maya',
+  'autopilot',
+  'icebreaker',
+  'elevate',
+  'legaleagle',
+  'sphinx',
+  'fantasyquant',
+  'contangoquant',
+  'lightspeed',
+  'pyramid',
+  'liquid',
+  'matrix',
+]);
+
+function isInternalBrandId(val) {
+  const norm = String(val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!norm) return false;
+  return INTERNAL_SENTAIENT_BRAND_SLUGS.has(norm);
+}
+
+function sanitizeTenantUid(uid) {
+  return String(uid || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 96);
+}
+
 async function sbFetch(cfg, path, options = {}) {
   if (!cfg.enabled) return { ok: false, status: 0, data: null };
   try {
@@ -1691,9 +1719,29 @@ exports.handler = async (event) => {
     let syncedCount = 0;
 
     if (token) {
+      const fbTokenCache = new Map();
+      const resolveFbToken = async (pageId) => {
+        const pid = String(pageId || process.env.FACEBOOK_PAGE_ID || '215095011697482').trim();
+        if (fbTokenCache.has(pid)) return fbTokenCache.get(pid);
+        try {
+          const tRes = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}?fields=access_token&access_token=${encodeURIComponent(token)}`);
+          if (tRes.ok) {
+            const tData = await tRes.json().catch(() => ({}));
+            if (tData?.access_token) {
+              fbTokenCache.set(pid, String(tData.access_token).trim());
+              return fbTokenCache.get(pid);
+            }
+          }
+        } catch {
+          // Fallback to user token
+        }
+        fbTokenCache.set(pid, token);
+        return token;
+      };
+
       for (const e of entries.slice(-20)) {
         const metaLinks = (e.liveUrls || []).filter((l) => l?.postId && (l.platform === 'instagram' || l.platform === 'facebook') && !/^ci\d+_|^demo_|^dry_/i.test(String(l.postId)));
-        let views = 0; let impressions = 0; let reach = 0; let likes = 0; let comments = 0; let shares = 0; let saves = 0; let hits = 0;
+        let views = 0; let impressions = 0; let reach = 0; let likes = 0; let comments = 0; let shares = 0; let saves = 0; let clicks = 0; let hits = 0;
         for (const l of metaLinks) {
           if (l.platform === 'instagram') {
             const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=like_count,comments_count&access_token=${encodeURIComponent(token)}`).catch(() => null);
@@ -1711,12 +1759,26 @@ exports.handler = async (event) => {
               hits += 1;
             }
           } else if (l.platform === 'facebook') {
-            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(l.postId)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(token)}`).catch(() => null);
+            const fbPid = String(l.postId).trim();
+            const fbPageId = l.pageId || (fbPid.includes('_') ? fbPid.split('_')[0] : '') || process.env.FACEBOOK_PAGE_ID || '215095011697482';
+            const fbToken = await resolveFbToken(fbPageId);
+            const f = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPid)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(fbToken)}`).catch(() => null);
             if (f && f.ok) {
               const d = await f.json().catch(() => ({}));
               likes += Number(d?.likes?.summary?.total_count || 0);
               comments += Number(d?.comments?.summary?.total_count || 0);
               shares += Number(d?.shares?.count || 0);
+              hits += 1;
+            }
+            const ins = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPid)}/insights?metric=post_media_view,post_impressions_unique,post_clicks&access_token=${encodeURIComponent(fbToken)}`).catch(() => null);
+            if (ins && ins.ok) {
+              const idata = await ins.json().catch(() => ({}));
+              for (const m of idata.data || []) {
+                const v = Number(m?.values?.[0]?.value ?? m?.total_value?.value ?? 0);
+                if (m.name === 'post_media_view' || m.name === 'post_impressions') { views += v; impressions += v; }
+                else if (m.name === 'post_impressions_unique') reach += v;
+                else if (m.name === 'post_clicks') clicks += v;
+              }
               hits += 1;
             }
           }
@@ -1725,7 +1787,7 @@ exports.handler = async (event) => {
           const engagements = likes + comments + shares + saves;
           const denom = Math.max(reach, impressions, views);
           e.actualMetrics = {
-            views, impressions, reach, likes, comments, shares, saves, engagements,
+            views, impressions, reach, likes, comments, shares, saves, clicks, engagements,
             engagementRate: denom > 0 ? Math.round((engagements / denom) * 10000) / 100 : 0,
             syncedAt: new Date().toISOString(),
           };
@@ -1751,9 +1813,145 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, syncedCount, metaConfigured: Boolean(token), entriesCount: entries.length }) };
   }
 
+  if (action === 'get_client_workspace') {
+    if (!preAuth.authenticated || !preAuth.uid) {
+      return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to load your cloud workspace.' }) };
+    }
+    const emptyWorkspace = { brands: {}, plans: [], rules: [], socialAccounts: {}, updatedAt: null };
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!sbUrl || !sbKey) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted: false, workspace: emptyWorkspace }) };
+    }
+    const tenantPath = `autopilot-secrets/tenants/${sanitizeTenantUid(preAuth.uid)}.json`;
+    const wRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+    }).catch(() => null);
+    if (!wRes || !wRes.ok) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted: true, workspace: emptyWorkspace }) };
+    }
+    const loaded = await wRes.json().catch(() => emptyWorkspace);
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        persisted: true,
+        workspace: {
+          brands: loaded?.brands && typeof loaded.brands === 'object' ? loaded.brands : {},
+          plans: Array.isArray(loaded?.plans) ? loaded.plans : [],
+          rules: Array.isArray(loaded?.rules) ? loaded.rules : [],
+          socialAccounts: loaded?.socialAccounts && typeof loaded.socialAccounts === 'object' ? loaded.socialAccounts : {},
+          updatedAt: loaded?.updatedAt || null,
+        },
+      }),
+    };
+  }
+
+  if (action === 'save_client_workspace') {
+    if (!preAuth.authenticated || !preAuth.uid) {
+      return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to save your cloud workspace.' }) };
+    }
+    const incomingBrands = body.brands && typeof body.brands === 'object' && !Array.isArray(body.brands) ? body.brands : null;
+    const incomingAccounts = body.socialAccounts && typeof body.socialAccounts === 'object' && !Array.isArray(body.socialAccounts) ? body.socialAccounts : null;
+
+    if (incomingBrands) {
+      for (const [k, b] of Object.entries(incomingBrands)) {
+        if (isInternalBrandId(k) || isInternalBrandId(b?.id) || isInternalBrandId(b?.name)) {
+          return {
+            statusCode: 403,
+            headers: secHeaders,
+            body: JSON.stringify({
+              ok: false,
+              adminRequired: true,
+              error: 'Cannot modify SentAIent internal brands from a client workspace.',
+            }),
+          };
+        }
+      }
+    }
+    if (incomingAccounts) {
+      for (const [k, acc] of Object.entries(incomingAccounts)) {
+        if (isInternalBrandId(k) || isInternalBrandId(acc?.brandId) || isInternalBrandId(acc?.name)) {
+          return {
+            statusCode: 403,
+            headers: secHeaders,
+            body: JSON.stringify({
+              ok: false,
+              adminRequired: true,
+              error: 'Cannot modify SentAIent internal brands from a client workspace.',
+            }),
+          };
+        }
+      }
+    }
+
+    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!sbUrl || !sbKey) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted: false, workspace: null }) };
+    }
+
+    const tenantPath = `autopilot-secrets/tenants/${sanitizeTenantUid(preAuth.uid)}.json`;
+    const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+    const prevRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, { headers }).catch(() => null);
+    const prev = prevRes && prevRes.ok ? await prevRes.json().catch(() => ({})) : {};
+
+    const nextBrands = { ...(prev?.brands && typeof prev.brands === 'object' ? prev.brands : {}) };
+    if (incomingBrands) {
+      for (const [k, rawBrand] of Object.entries(incomingBrands)) {
+        if (!rawBrand || typeof rawBrand !== 'object') continue;
+        const safeKey = sanitizePromptInput(String(k), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!safeKey || isInternalBrandId(safeKey)) continue;
+        nextBrands[safeKey] = {
+          ...rawBrand,
+          id: safeKey,
+          clientType: 'client',
+          socialAccounts: { ...(rawBrand.socialAccounts || {}), alsoPostToDefault: false },
+        };
+      }
+    }
+
+    const nextSocialAccounts = { ...(prev?.socialAccounts && typeof prev.socialAccounts === 'object' ? prev.socialAccounts : {}) };
+    if (incomingAccounts) {
+      for (const [k, rawAcc] of Object.entries(incomingAccounts)) {
+        if (!rawAcc || typeof rawAcc !== 'object') continue;
+        const safeKey = sanitizePromptInput(String(k), 64).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!safeKey || isInternalBrandId(safeKey)) continue;
+        nextSocialAccounts[safeKey] = { ...rawAcc, alsoPostToDefault: false };
+      }
+    }
+
+    const nextWorkspace = {
+      ownerUid: preAuth.uid,
+      brands: nextBrands,
+      plans: Array.isArray(body.plans) ? body.plans.slice(0, 30) : Array.isArray(prev?.plans) ? prev.plans : [],
+      rules: Array.isArray(body.rules) ? body.rules.slice(0, 100) : Array.isArray(prev?.rules) ? prev.rules : [],
+      socialAccounts: nextSocialAccounts,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const upRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+      body: JSON.stringify(nextWorkspace, null, 2),
+    }).catch(() => null);
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({ ok: Boolean(upRes && upRes.ok), persisted: Boolean(upRes && upRes.ok), workspace: nextWorkspace }),
+    };
+  }
+
   return {
     statusCode: 400,
     headers: secHeaders,
     body: JSON.stringify({ ok: false, error: 'Unsupported action.' }),
   };
+};
+
+exports._test = {
+  isInternalBrandId,
+  INTERNAL_SENTAIENT_BRAND_SLUGS,
 };

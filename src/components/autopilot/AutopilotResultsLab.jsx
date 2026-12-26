@@ -213,14 +213,26 @@ export default function AutopilotResultsLab({
           </div>
         </div>
 
+        {/* Meta Insights Permission Diagnostic */}
+        {evalReport?.metaInsightsDiagnostics?.missingIgInsightsPermission && (
+          <div className="rounded-xl bg-amber-950/35 border border-amber-500/45 p-3 text-xs text-amber-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <span className="font-mono text-[10px] uppercase font-bold text-amber-300 block">
+                Meta Scope Notice: Instagram Insights Pending
+              </span>
+              Instagram likes &amp; comments and Facebook views/reach/clicks are syncing live. To unlock Instagram views, reach, and saves, check <code className="px-1 py-0.5 rounded bg-slate-950 text-amber-200 font-mono text-[10px]">instagram_manage_insights</code> when regenerating <code className="px-1 py-0.5 rounded bg-slate-950 text-amber-200 font-mono text-[10px]">META_PAGE_ACCESS_TOKEN</code>.
+            </div>
+          </div>
+        )}
+
         {/* Live 24h Safe-Ceiling Capacity Monitor */}
         {evalReport?.rateLimitSnapshot?.limits && (
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2 text-xs">
             <div className="font-mono text-[10px] text-cyan-300 uppercase">
               Live 24h Safe-Ceiling Capacity Monitor
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {['linkedin', 'facebook', 'telegram'].map((p) => {
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {['linkedin', 'facebook', 'x', 'telegram'].map((p) => {
                 const used = evalReport.rateLimitSnapshot.usage?.platforms?.[p]?.count24h ?? 0;
                 const cap = evalReport.rateLimitSnapshot.limits?.[p]?.maxPer24h ?? 0;
                 const blocked = used >= cap && cap > 0;

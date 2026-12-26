@@ -31,6 +31,9 @@ const FALLBACK_CATALOG = {
   singularity: { name: 'Singularity — 100,000 Aether Credits', price: 299.99, currency: 'usd', mode: 'payment', credits: 100000 },
   proPilotMonthly: { name: 'Nirvana Pro Pilot Subscription', price: 14.99, currency: 'usd', mode: 'subscription', interval: 'month', credits: 2000 },
   aiCompanionMonthly: { name: 'AI Desktop Companion Subscription', price: 19.99, currency: 'usd', mode: 'subscription', interval: 'month' },
+  autopilot_starter: { name: 'AutoPilot Starter — 1 Brand Workspace', price: 49, currency: 'usd', mode: 'subscription', interval: 'month', credits: 1500 },
+  autopilot_pro: { name: 'AutoPilot Pro — 5 Brand Workspaces', price: 149, currency: 'usd', mode: 'subscription', interval: 'month', credits: 5000 },
+  autopilot_agency: { name: 'AutoPilot Agency — Unlimited Client Brands', price: 399, currency: 'usd', mode: 'subscription', interval: 'month', credits: 15000 },
   mi_amor_cash_2: { name: 'Mi Amor — Spark Starter (2 Cash + 50 Gold)', price: 1.99, currency: 'usd', mode: 'payment', credits: 50 },
   mi_amor_cash_5: { name: 'Mi Amor — Date Night Pack (5 Cash + 150 Gold)', price: 4.99, currency: 'usd', mode: 'payment', credits: 150 },
   mi_amor_cash_10: { name: 'Mi Amor — Grand Romance (10 Cash + 400 Gold)', price: 9.99, currency: 'usd', mode: 'payment', credits: 400 },
@@ -61,6 +64,9 @@ function loadCatalog() {
 
 function getTierForProductKey(productKey) {
   if (!productKey) return 'Passport Member';
+  if (productKey === 'autopilot_agency') return 'Autopilot Agency';
+  if (productKey === 'autopilot_pro') return 'Autopilot Pro';
+  if (productKey === 'autopilot_starter') return 'Autopilot Starter';
   if (productKey === 'enterpriseMonthly' || productKey === 'aiImplementationPro') return 'Enterprise';
   if (productKey.startsWith('stack_')) return 'Pro Stack';
   if (
@@ -261,6 +267,14 @@ exports.handler = async (event) => {
           : verifiedEmail || null);
 
       const tierGranted = getTierForProductKey(effectiveProductKey);
+      const sessionMetadata = {
+        productKey: effectiveProductKey,
+        ...(item?.credits ? { credits: String(item.credits) } : {}),
+        ...(effectiveProductKey === 'proPilotMonthly' ? { type: 'pro_pilot', proPilot: 'true' } : {}),
+        ...(tierGranted ? { tierGranted } : {}),
+        ...(verifiedEmail ? { passport_email: verifiedEmail.toLowerCase() } : {}),
+        ...extraMetadata,
+      };
       const session = await stripe.checkout.sessions.create({
         mode: effectiveMode,
         line_items: [lineItem],
@@ -270,14 +284,8 @@ exports.handler = async (event) => {
         cancel_url: `${origin}${cancelPath}`,
         ...(clientReferenceId ? { client_reference_id: String(clientReferenceId).slice(0, 180) } : {}),
         ...(verifiedEmail ? { customer_email: verifiedEmail } : {}),
-        metadata: {
-          productKey: effectiveProductKey,
-          ...(item?.credits ? { credits: String(item.credits) } : {}),
-          ...(effectiveProductKey === 'proPilotMonthly' ? { type: 'pro_pilot', proPilot: 'true' } : {}),
-          ...(tierGranted ? { tierGranted } : {}),
-          ...(verifiedEmail ? { passport_email: verifiedEmail.toLowerCase() } : {}),
-          ...extraMetadata,
-        },
+        ...(effectiveMode === 'subscription' ? { subscription_data: { metadata: sessionMetadata } } : {}),
+        metadata: sessionMetadata,
       });
 
       if (isPyramidCreate) {

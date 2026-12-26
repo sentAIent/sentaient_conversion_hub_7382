@@ -918,6 +918,54 @@ export default function AutopilotAccountsRouting({ isAdmin: isAdminProp, onCreat
           })}
         </div>
       </section>
+
+      {/* Free Distribution Channels Readiness */}
+      <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-mono uppercase text-cyan-300">Zero-Fee Distribution Expansion</div>
+            <h3 className="text-base font-extrabold text-white">Channel Readiness &amp; 1-Step Connect Keys</h3>
+          </div>
+          <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 w-fit">
+            5 Active Free Channels • 3 Ready to Add
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          {[
+            { name: 'Instagram', status: 'ACTIVE', note: 'Feed, Stories & Trial Reels via Meta Graph' },
+            { name: 'Facebook', status: 'ACTIVE', note: 'Page posts + Page-token Insights live' },
+            { name: 'LinkedIn', status: 'ACTIVE', note: 'Enforced 2/24h safe ceiling' },
+            { name: 'X (Twitter)', status: 'ACTIVE', note: 'Enabled in schedule-config (10/24h ceiling)' },
+            { name: 'Telegram', status: 'ACTIVE', note: 'Instant bot broadcast & alerts' },
+            { name: 'Bluesky', status: 'SETUP', note: 'Add BLUESKY_HANDLE & BLUESKY_APP_PASSWORD' },
+            { name: 'YouTube Shorts', status: 'SETUP', note: 'Add YOUTUBE_CLIENT_ID / SECRET / REFRESH_TOKEN' },
+            { name: 'TikTok', status: 'SETUP', note: 'Add TIKTOK_CLIENT_KEY / SECRET + run tiktok:auth' },
+          ].map((ch) => (
+            <div
+              key={ch.name}
+              className={`rounded-xl border p-3 space-y-1 ${
+                ch.status === 'ACTIVE'
+                  ? 'bg-emerald-950/20 border-emerald-500/35'
+                  : 'bg-slate-950/80 border-slate-800'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-white">{ch.name}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold ${
+                    ch.status === 'ACTIVE'
+                      ? 'bg-emerald-500/20 text-emerald-200'
+                      : 'bg-amber-500/20 text-amber-200'
+                  }`}
+                >
+                  {ch.status}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-snug">{ch.note}</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
