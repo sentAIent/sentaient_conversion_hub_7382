@@ -40,7 +40,9 @@ import {
   buildClientHorizonSchedule,
   loadPlannerState,
   saveAutopilotPlan,
+  saveClientWorkspaceRemote,
 } from '../services/autopilotPlannerApi';
+import { startStripeCheckout } from '../services/checkoutClient';
 import {
   loadClientPlans,
   saveClientPlanLocal,
@@ -174,6 +176,24 @@ export default function AutopilotPlannerPage() {
   const [selectedOptionIds, setSelectedOptionIds] = useState([]);
   const [savingPlan, setSavingPlan] = useState(false);
   const [planStatusMsg, setPlanStatusMsg] = useState(null);
+  const [checkoutBusyTier, setCheckoutBusyTier] = useState(null);
+
+  const handleUpgradeCheckout = async (productKey) => {
+    setCheckoutBusyTier(productKey);
+    setPlanStatusMsg(null);
+    try {
+      await startStripeCheckout({
+        productKey,
+        successPath: '/autopilot/planner?upgraded=1',
+        cancelPath: '/autopilot/planner',
+        metadata: { brand: 'autopilot', plan: productKey },
+      });
+    } catch (err) {
+      setPlanStatusMsg(err?.message || 'Unable to start checkout right now.');
+    } finally {
+      setCheckoutBusyTier(null);
+    }
+  };
 
   const refreshState = async () => {
     const state = await loadPlannerState();
@@ -286,8 +306,12 @@ export default function AutopilotPlannerPage() {
         selected_options: selectedOptions,
         schedule_slots: draftSchedule.slots,
       });
-      setClientPlans((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
-      setPlanStatusMsg(`Saved your custom brand plan "${saved.title}" (${draftSchedule.slots.length} slots).`);
+      const nextClientPlans = [saved, ...clientPlans.filter((p) => p.id !== saved.id)];
+      setClientPlans(nextClientPlans);
+      const remote = await saveClientWorkspaceRemote({ plans: nextClientPlans });
+      setPlanStatusMsg(
+        `Saved your custom brand plan "${saved.title}" (${draftSchedule.slots.length} slots)${remote.persisted ? ' to cloud workspace' : ' locally'}.`
+      );
       return;
     }
     setSavingPlan(true);
@@ -357,33 +381,70 @@ export default function AutopilotPlannerPage() {
 
         {/* Role & Workspace Access Banner */}
         {!isAdmin ? (
-          <div
-            data-testid="autopilot-demo-mode-banner"
-            className="rounded-2xl bg-gradient-to-r from-amber-950/75 via-slate-900/95 to-indigo-950/80 border border-amber-400/45 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-xl"
-          >
-            <div className="space-y-1">
-              <div className="text-[11px] font-mono uppercase font-bold text-amber-300 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" /> Demo Mode — SentAIent Controls Locked (Admin Only)
+          <div className="space-y-3">
+            <div
+              data-testid="autopilot-demo-mode-banner"
+              className="rounded-2xl bg-gradient-to-r from-amber-950/75 via-slate-900/95 to-indigo-950/80 border border-amber-400/45 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-xl"
+            >
+              <div className="space-y-1">
+                <div className="text-[11px] font-mono uppercase font-bold text-amber-300 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5" /> Demo Mode — SentAIent Controls Locked (Admin Only)
+                </div>
+                <p className="text-xs text-slate-200 max-w-3xl">
+                  You&apos;re viewing SentAIent&apos;s ecosystem &amp; 15 apps as read-only demo data. Create your own brand workspace to upload assets, build your content library, add custom rules, and sync your plans to the cloud.
+                </p>
               </div>
-              <p className="text-xs text-slate-200 max-w-3xl">
-                You&apos;re viewing SentAIent&apos;s ecosystem &amp; 15 apps as read-only demo data. Create your own brand workspace to upload assets, build your content library, add custom rules, and plan your own posts.
-              </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="autopilot-create-my-brand-btn"
+                  onClick={openCreateMyBrand}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold hover:brightness-110 cursor-pointer"
+                >
+                  + Create My Brand &amp; Library
+                </button>
+                <Link
+                  to="/login"
+                  className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-cyan-400/60 text-xs font-bold text-slate-200"
+                >
+                  Admin Sign In
+                </Link>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                data-testid="autopilot-create-my-brand-btn"
-                onClick={openCreateMyBrand}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 text-xs font-extrabold hover:brightness-110 cursor-pointer"
-              >
-                + Create My Brand &amp; Library
-              </button>
-              <Link
-                to="/login"
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-cyan-400/60 text-xs font-bold text-slate-200"
-              >
-                Admin Sign In
-              </Link>
+
+            {/* AutoPilot SaaS Plans Upgrade Strip */}
+            <div className="rounded-2xl bg-slate-900/90 border border-cyan-500/35 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                <div className="text-[11px] font-mono uppercase font-bold text-cyan-300">
+                  Launch Your Own Autonomous Brand Workspace
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Every connected client account gets independent platform rate limits &amp; cloud-persisted storage.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                {[
+                  { key: 'autopilot_starter', name: 'Starter', price: '$49/mo', desc: '1 brand workspace • 1,500 credits' },
+                  { key: 'autopilot_pro', name: 'Pro', price: '$149/mo', desc: '5 brand workspaces • 5,000 credits' },
+                  { key: 'autopilot_agency', name: 'Agency', price: '$399/mo', desc: 'Unlimited client brands • 15,000 credits' },
+                ].map((tier) => (
+                  <button
+                    key={tier.key}
+                    type="button"
+                    disabled={checkoutBusyTier !== null}
+                    onClick={() => handleUpgradeCheckout(tier.key)}
+                    className="rounded-xl bg-slate-950 border border-slate-700 hover:border-cyan-400/70 p-3 text-left transition cursor-pointer disabled:opacity-50 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="font-extrabold text-white">{tier.name} • <span className="text-cyan-300">{tier.price}</span></div>
+                      <div className="text-[11px] text-slate-400">{tier.desc}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold text-[10px] shrink-0">
+                      {checkoutBusyTier === tier.key ? 'Opening...' : 'Upgrade'}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (

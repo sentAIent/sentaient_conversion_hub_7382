@@ -89,6 +89,9 @@ async function claimFirestoreStripeEvent(db, stripeEvent) {
 
 function resolveTierFromSession(productKey = '', metadata = {}) {
   if (metadata?.tierGranted) return metadata.tierGranted;
+  if (productKey === 'autopilot_agency') return 'Autopilot Agency';
+  if (productKey === 'autopilot_pro') return 'Autopilot Pro';
+  if (productKey === 'autopilot_starter') return 'Autopilot Starter';
   if (productKey === 'enterpriseMonthly' || productKey === 'aiImplementationPro') return 'Enterprise';
   if (productKey.startsWith('stack_')) return 'Pro Stack';
   if (
@@ -101,6 +104,60 @@ function resolveTierFromSession(productKey = '', metadata = {}) {
     return 'Premium';
   }
   return null;
+}
+
+async function logSupabaseConversionEvent({
+  eventType,
+  productKey = '',
+  amountCents = 0,
+  currency = 'usd',
+  email = null,
+  sessionId = null,
+  metadata = {},
+}) {
+  const cfg = getSupabaseServiceConfig();
+  if (!cfg.enabled || !eventType) return { ok: false, skipped: true };
+
+  const brand =
+    metadata?.brand ||
+    (productKey && productKey.startsWith('autopilot_') ? 'autopilot' : metadata?.utm_campaign || 'sentaient');
+  const emailDomain = email && String(email).includes('@') ? String(email).split('@')[1].toLowerCase() : null;
+  const payload = {
+    amount_cents: Math.max(0, Math.round(Number(amountCents || 0))),
+    currency: String(currency || 'usd').toLowerCase(),
+    productKey: productKey || metadata?.productKey || null,
+    brand,
+    emailDomain,
+    utm_source: metadata?.utm_source || null,
+    utm_medium: metadata?.utm_medium || null,
+    utm_campaign: metadata?.utm_campaign || null,
+    utm_content: metadata?.utm_content || null,
+    utm_term: metadata?.utm_term || null,
+    landingPath: metadata?.landingPath || null,
+    stripeSessionId: sessionId || null,
+  };
+
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/analytics_events`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        event_type: eventType,
+        app_name: brand,
+        path: metadata?.landingPath || '/checkout-success',
+        payload,
+      }),
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    console.warn('[Stripe Webhook] analytics_events conversion log warning:', err?.message || err);
+    return { ok: false, error: err?.message || String(err) };
+  }
 }
 
 async function fulfillSupabasePassportCheckout({ email, session, productKey, creditAmount }) {
@@ -255,6 +312,28 @@ async function handleCheckoutComplete(db, session) {
     productKey,
     creditAmount,
   });
+
+  await logSupabaseConversionEvent({
+    eventType: 'checkout_completed',
+    productKey,
+    amountCents: Number(session.amount_total || 0),
+    currency: session.currency || 'usd',
+    email: customerEmail,
+    sessionId: session.id || null,
+    metadata: session.metadata || {},
+  });
+
+  if (session.mode === 'subscription') {
+    await logSupabaseConversionEvent({
+      eventType: 'subscription_started',
+      productKey,
+      amountCents: Number(session.amount_total || 0),
+      currency: session.currency || 'usd',
+      email: customerEmail,
+      sessionId: session.id || null,
+      metadata: session.metadata || {},
+    });
+  }
 
   if (!db || !userId || String(userId).includes('@')) {
     return;
@@ -442,6 +521,16 @@ async function handleSubscriptionCancel(db, subscription) {
 
 async function handlePaymentSuccess(db, invoice) {
   const subscriptionId = invoice.subscription;
+  const invMeta = invoice?.subscription_details?.metadata || invoice?.metadata || {};
+  await logSupabaseConversionEvent({
+    eventType: 'payment_succeeded',
+    productKey: invMeta.productKey || '',
+    amountCents: Number(invoice?.amount_paid || 0),
+    currency: invoice?.currency || 'usd',
+    email: invoice?.customer_email || invMeta.passport_email || null,
+    sessionId: invoice?.id || null,
+    metadata: invMeta,
+  });
   if (!subscriptionId) return;
 
   if (!db) return;
@@ -467,3 +556,8 @@ async function handlePaymentSuccess(db, invoice) {
     }
   }
 }
+
+exports._test = {
+  logSupabaseConversionEvent,
+  resolveTierFromSession,
+};

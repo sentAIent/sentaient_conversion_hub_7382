@@ -353,6 +353,82 @@
     }
   }
 
+  var hostDomain = String((window.location && window.location.hostname) || 'unknown').toLowerCase() || 'unknown';
+  var isFirstPartyHost =
+    /(^|\.)sentaient\.com$/i.test(hostDomain) ||
+    /(^|\.)fantasyquant\.com$/i.test(hostDomain) ||
+    /(^|\.)icebreaker\.app$/i.test(hostDomain) ||
+    hostDomain === 'localhost' ||
+    hostDomain === '127.0.0.1';
+  var embedSource = appId || isFirstPartyHost ? 'first_party_embed' : 'external_embed';
+
+  function getOrCreateEmbedId(storage, key, prefix) {
+    try {
+      if (storage) {
+        var existing = storage.getItem(key);
+        if (existing) return existing;
+        var created = prefix + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        storage.setItem(key, created);
+        return created;
+      }
+    } catch (e) {}
+    return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  var embedSessionId = getOrCreateEmbedId(window.sessionStorage, 'sentaient_analytics_session_id', 's');
+  var embedVisitorId = getOrCreateEmbedId(window.localStorage, 'sentaient_analytics_visitor_id', 'v');
+
+  function trackEmbedEvent(eventName, extra, useBeacon) {
+    var payload = Object.assign(
+      {
+        eventName: String(eventName || 'maya_embed_event'),
+        timestamp: new Date().toISOString(),
+        sessionId: embedSessionId,
+        visitorId: embedVisitorId,
+        embedSource: embedSource,
+        appId: normalizedAppId || 'external',
+        siteId: cleanText(parsedConfig.siteId, 60, '') || normalizedAppId || hostDomain,
+        siteName: siteName,
+        hostOrigin: (window.location && window.location.origin) || '',
+        hostDomain: hostDomain,
+        hostPath: (window.location && window.location.pathname) || '/',
+        launcherPosition: getActivePositionId(),
+        launcherState: isMinimized ? 'minimized' : 'expanded',
+      },
+      extra && typeof extra === 'object' ? extra : {}
+    );
+    try {
+      if (window.location && window.location.origin === hostOrigin && window.localStorage) {
+        var rawLocal = window.localStorage.getItem('sentaient_maya_embed_events_v1');
+        var list = rawLocal ? JSON.parse(rawLocal) : [];
+        if (!Array.isArray(list)) list = [];
+        list.unshift(payload);
+        if (list.length > 500) list = list.slice(0, 500);
+        window.localStorage.setItem('sentaient_maya_embed_events_v1', JSON.stringify(list));
+      }
+    } catch (e) {}
+    var ingestUrl = hostOrigin + '/.netlify/functions/analytics-ingest';
+    var bodyStr = JSON.stringify({ type: 'maya_embed_event', payload: payload });
+    if (useBeacon && navigator && typeof navigator.sendBeacon === 'function') {
+      try {
+        var blob = typeof Blob === 'function' ? new Blob([bodyStr], { type: 'application/json' }) : bodyStr;
+        if (navigator.sendBeacon(ingestUrl, blob)) return;
+      } catch (e) {}
+    }
+    if (typeof window.fetch === 'function') {
+      try {
+        var req = window.fetch(ingestUrl, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: bodyStr,
+          keepalive: true,
+        });
+        if (req && typeof req.catch === 'function') req.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
   function buildEmbedUrl() {
     var cfgCopy = Object.assign({}, parsedConfig || {}, {
       position: launcherCfg.position,
@@ -364,7 +440,11 @@
       '/embed/maya/?channelToken=' +
       encodeURIComponent(channelToken) +
       '&parentOrigin=' +
-      encodeURIComponent(window.location.origin || '');
+      encodeURIComponent(window.location.origin || '') +
+      '&embedSource=' +
+      encodeURIComponent(embedSource) +
+      '&hostPath=' +
+      encodeURIComponent((window.location && window.location.pathname) || '/');
     if (appId) {
       url += '&app=' + encodeURIComponent(appId);
     }
@@ -889,22 +969,29 @@
     }
     if (!isOpen && !isMinimized && !isHovered && launcherCfg.allowMinimize && launcherCfg.autoMinimizeSeconds > 0) {
       autoMinTimer = window.setTimeout(function () {
-        setMinimized(true);
+        setMinimized(true, 'auto_timer');
       }, launcherCfg.autoMinimizeSeconds * 1000);
     }
   }
 
-  function setMinimized(val) {
+  function setMinimized(val, reason) {
     var next = Boolean(val) && launcherCfg.allowMinimize;
+    var changed = next !== isMinimized;
     isMinimized = next;
     writePersistedMinimized(next);
     applyPlacementLayout();
     resetAutoMinimizeTimer();
+    if (changed || reason === 'user') {
+      trackEmbedEvent(next ? 'maya_launcher_minimized' : 'maya_launcher_expanded', {
+        trigger: reason || 'user',
+        dockEdge: getDockEdge(),
+      });
+    }
     emitBridge(next ? 'minimize' : 'expand', { appId: appId || null, minimized: next });
   }
 
-  function minimizeWidget() { setMinimized(true); }
-  function expandWidget() { setMinimized(false); }
+  function minimizeWidget() { setMinimized(true, 'user'); }
+  function expandWidget() { setMinimized(false, 'user'); }
 
   function setPlacement(patch) {
     if (!patch || typeof patch !== 'object') return launcherCfg;
@@ -914,6 +1001,10 @@
     dragState = null;
     applyPlacementLayout();
     resetAutoMinimizeTimer();
+    trackEmbedEvent('maya_launcher_placement_changed', {
+      launcherPosition: launcherCfg.position,
+      launcherState: isMinimized ? 'minimized' : 'expanded',
+    });
     return Object.assign({}, launcherCfg);
   }
 
@@ -1021,7 +1112,7 @@
     } catch (e) {}
   }
 
-  function openWidget() {
+  function openWidget(trigger) {
     if (isDisabledByRemote) return;
     if (!iframe.src) iframe.src = buildEmbedUrl();
     if (!isOpen) {
@@ -1038,11 +1129,13 @@
       setContext(pendingNudgeContext);
       pendingNudgeContext = null;
     }
+    trackEmbedEvent('maya_embed_opened', { trigger: typeof trigger === 'string' ? trigger : 'launcher' });
     emitBridge('open', { appId: appId || null });
   }
 
   function closeWidget() {
-    if (isOpen) {
+    var wasOpen = isOpen;
+    if (wasOpen) {
       widgetStats.closes += 1;
       if (widgetStats.openStartedAt) {
         widgetStats.totalOpenSeconds += Math.max(1, Math.round((Date.now() - widgetStats.openStartedAt) / 1000));
@@ -1054,13 +1147,16 @@
     panel.style.display = 'none';
     applyPlacementLayout();
     resetAutoMinimizeTimer();
+    if (wasOpen) {
+      trackEmbedEvent('maya_embed_closed', { trigger: 'close' });
+    }
     emitBridge('close', { appId: appId || null });
     emitBridge('stage-visible', { visible: false, appId: appId || null });
   }
 
-  function toggleWidget() {
+  function toggleWidget(trigger) {
     if (isOpen) closeWidget();
-    else openWidget();
+    else openWidget(typeof trigger === 'string' ? trigger : 'launcher');
   }
 
   function setContext(ctx) {
@@ -1102,6 +1198,7 @@
     if (context && typeof context === 'object') pendingNudgeContext = context;
     if (!isOpen && !isMinimized) {
       proactiveBubble.style.display = 'block';
+      trackEmbedEvent('maya_proactive_nudge_shown', { trigger: 'api' });
     } else if (pendingNudgeContext && isOpen) {
       setContext(pendingNudgeContext);
       pendingNudgeContext = null;
@@ -1180,7 +1277,9 @@
     ev.stopPropagation();
     expandWidget();
   });
-  proactiveBubble.addEventListener('click', openWidget);
+  proactiveBubble.addEventListener('click', function () {
+    openWidget('proactive_bubble');
+  });
   window.addEventListener('resize', applyPlacementLayout);
   window.addEventListener('popstate', applyPlacementLayout);
 
@@ -1258,6 +1357,8 @@
       emitBridge('stage-visible', { visible: Boolean(ev.data.visible), appId: appId || null });
     } else if (t === 'maya:navigate' && ev.data.path) {
       emitBridge('navigate', { path: String(ev.data.path) });
+    } else if (t === 'maya:analytics') {
+      emitBridge('analytics', ev.data.event || ev.data);
     } else if (t === 'maya:invoke-action') {
       var reqId = ev.data.requestId;
       var actionName = String(ev.data.name || '').trim();
@@ -1327,10 +1428,15 @@
     applyPlacementLayout();
     resetAutoMinimizeTimer();
     fetchRemoteAppConfig();
+    trackEmbedEvent('maya_embed_impression', {
+      trigger: 'script_mount',
+      allowMinimize: launcherCfg.allowMinimize,
+    });
     if (delaySec > 0 && delaySec < 60) {
       window.setTimeout(function () {
         if (!isOpen && !isMinimized && !isDisabledByRemote && !shouldHideOnCurrentRoute()) {
           proactiveBubble.style.display = 'block';
+          trackEmbedEvent('maya_proactive_nudge_shown', { trigger: 'delay_timer' });
         }
       }, delaySec * 1000);
     }
@@ -1343,7 +1449,7 @@
   }
 
   window.MayaConcierge = {
-    open: openWidget,
+    open: function () { openWidget('api'); },
     close: closeWidget,
     toggle: toggleWidget,
     minimize: minimizeWidget,

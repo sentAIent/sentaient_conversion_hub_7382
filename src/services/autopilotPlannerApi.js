@@ -173,8 +173,17 @@ export async function loadPlannerState() {
   const localBrandProfiles = readJsonStorage(BRAND_PROFILES_STORAGE_KEY, {});
   const localApprovals = readJsonStorage(APPROVALS_STORAGE_KEY, {});
 
+  let clientWorkspace = null;
+  if (apiState && !apiState.isAdmin) {
+    const wsRes = await loadClientWorkspaceRemote();
+    if (wsRes?.ok && wsRes.workspace) {
+      clientWorkspace = wsRes.workspace;
+    }
+  }
+
   const apiRules = Array.isArray(apiState?.rules) && apiState.rules.length > 0 ? apiState.rules : null;
-  const effectiveRules = localRules || apiRules || rulesConfig?.rules || [];
+  const wsRules = Array.isArray(clientWorkspace?.rules) && clientWorkspace.rules.length > 0 ? clientWorkspace.rules : null;
+  const effectiveRules = wsRules || localRules || apiRules || rulesConfig?.rules || [];
 
   const mergedBrandProfiles = { ...(rulesConfig?.brandProfiles || {}) };
   for (const bp of apiState?.brandProfiles || []) {
@@ -201,6 +210,18 @@ export async function loadPlannerState() {
   }
   for (const [id, bp] of Object.entries(localBrandProfiles || {})) {
     mergedBrandProfiles[id] = bp;
+  }
+  for (const [id, bp] of Object.entries(clientWorkspace?.brands || {})) {
+    if (!isInternalSentaientBrand(bp)) {
+      mergedBrandProfiles[id] = { ...bp, id: bp.id || id, clientType: 'client' };
+    }
+  }
+
+  const clientPlansMerged = Array.isArray(clientWorkspace?.plans) ? clientWorkspace.plans : [];
+  for (const p of clientPlansMerged) {
+    if (p?.id && !mergedPlansMap.has(p.id)) {
+      mergedPlansMap.set(p.id, p);
+    }
   }
 
   const approvalQueue = (apiState?.approvalQueue || []).map((item) => ({
@@ -346,10 +367,49 @@ export async function dismissAutopilotCheckin(checkinId, status = 'dismissed') {
   return res.json().catch(() => null);
 }
 
+export async function loadClientWorkspaceRemote() {
+  try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    if (!headers.Authorization) return { ok: false, unauthenticated: true, workspace: null };
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'get_client_workspace' }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, status: res.status, workspace: null, error: data?.error || null };
+    }
+    return { ok: true, persisted: Boolean(data.persisted), workspace: data.workspace || null };
+  } catch {
+    return { ok: false, workspace: null };
+  }
+}
+
+export async function saveClientWorkspaceRemote(patch = {}) {
+  try {
+    const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+    if (!headers.Authorization) return { ok: false, unauthenticated: true, persisted: false };
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'save_client_workspace', ...patch }),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 403 || data?.adminRequired) {
+      return { ok: false, adminRequired: true, persisted: false, error: data?.error || 'Admin access required.' };
+    }
+    return { ok: Boolean(res.ok && data?.ok), persisted: Boolean(res.ok && data?.persisted), workspace: data?.workspace || null };
+  } catch {
+    return { ok: false, persisted: false };
+  }
+}
+
 export async function saveRulesConfigClient(rules, { isAdmin = false } = {}) {
   writeJsonStorage(RULES_STORAGE_KEY, rules);
   if (!isAdmin) {
-    return { ok: true, persistedRemote: false, localOnly: true };
+    const remote = await saveClientWorkspaceRemote({ rules });
+    return { ok: true, persistedRemote: Boolean(remote.persisted), localOnly: !remote.persisted };
   }
   try {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
@@ -387,7 +447,8 @@ export async function saveBrandProfileClient(profile, { isAdmin = false } = {}) 
       };
   writeJsonStorage(BRAND_PROFILES_STORAGE_KEY, { ...existing, [safeProfile.id]: safeProfile });
   if (!isAdmin) {
-    return { ok: true, persistedRemote: false, localOnly: true, profile: safeProfile };
+    const remote = await saveClientWorkspaceRemote({ brands: { [safeProfile.id]: safeProfile } });
+    return { ok: true, persistedRemote: Boolean(remote.persisted), localOnly: !remote.persisted, profile: safeProfile };
   }
   try {
     const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });

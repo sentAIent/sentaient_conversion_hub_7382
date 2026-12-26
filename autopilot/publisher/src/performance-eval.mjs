@@ -23,13 +23,46 @@ function clampMultiplier(val, min = 0.25, max = 4.0) {
 }
 
 /**
- * Fetches live post/media metrics directly from Meta Graph API (Instagram & Facebook)
- * using META_PAGE_ACCESS_TOKEN. Gracefully handles expired 24h stories and
- * unsupported insight combinations without failing the eval run.
+ * Derives and caches a Facebook Page Access Token from a User Access Token
+ * via GET /v22.0/{pageId}?fields=access_token (required by New Pages Experience /insights).
  */
-export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, fetchImpl = fetch) {
+export async function resolveFacebookPageAccessToken(pageId, userToken, cache = new Map(), fetchImpl = fetch) {
+  const cleanPageId = String(pageId || '').trim();
+  const cleanUserToken = String(userToken || '').trim();
+  if (!cleanPageId || !cleanUserToken) return { token: cleanUserToken, derived: false };
+  if (cache && cache.has(cleanPageId)) {
+    return cache.get(cleanPageId);
+  }
+  try {
+    const res = await fetchImpl(
+      `https://graph.facebook.com/v22.0/${encodeURIComponent(cleanPageId)}?fields=access_token&access_token=${encodeURIComponent(cleanUserToken)}`
+    );
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (data?.access_token) {
+        const result = { token: String(data.access_token).trim(), derived: true };
+        if (cache) cache.set(cleanPageId, result);
+        return result;
+      }
+    }
+  } catch {
+    // Fall back to user token cleanly
+  }
+  const fallback = { token: cleanUserToken, derived: false };
+  if (cache) cache.set(cleanPageId, fallback);
+  return fallback;
+}
+
+/**
+ * Fetches live post/media metrics directly from Meta Graph API (Instagram & Facebook)
+ * using META_PAGE_ACCESS_TOKEN. Derives Page Access Token for Facebook /insights and
+ * gracefully handles missing IG scopes, expired 24h stories, and unsupported metrics.
+ */
+export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, fetchImpl = fetch, options = {}) {
   const token = String(env.META_PAGE_ACCESS_TOKEN || '').trim();
   if (!token) return null;
+  const pageTokenCache = options.pageTokenCache || new Map();
+  const diagnostics = options.diagnostics || null;
   const links = Array.isArray(entry?.liveUrls) ? entry.liveUrls : [];
   const metaLinks = links.filter(
     (l) => l && l.postId && (l.platform === 'instagram' || l.platform === 'facebook')
@@ -142,18 +175,29 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
           const ins = await insRes.json().catch(() => ({}));
           applyIgInsightItems(ins.data || []);
         } else if (insRes.status === 400) {
-          // Meta rejects the entire combined request if even one metric is unsupported for this media type.
-          for (const singleMetric of igMetricsList) {
-            try {
-              const singleRes = await fetchImpl(
-                `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${singleMetric}&access_token=${encodeURIComponent(token)}`
-              );
-              if (singleRes.ok) {
-                const singleIns = await singleRes.json().catch(() => ({}));
-                applyIgInsightItems(singleIns.data || []);
+          const errJson = await insRes.json().catch(() => ({}));
+          const errCode = Number(errJson?.error?.code || 0);
+          const errMsg = String(errJson?.error?.message || '');
+          const isPermissionError = errCode === 10 || /permission/i.test(errMsg);
+          if (isPermissionError) {
+            if (diagnostics) {
+              diagnostics.missingIgInsightsPermission = true;
+              diagnostics.igInsightsError = errMsg || 'Missing instagram_manage_insights permission';
+            }
+          } else {
+            // Meta rejects the entire combined request if even one metric is unsupported for this media type.
+            for (const singleMetric of igMetricsList) {
+              try {
+                const singleRes = await fetchImpl(
+                  `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${singleMetric}&access_token=${encodeURIComponent(token)}`
+                );
+                if (singleRes.ok) {
+                  const singleIns = await singleRes.json().catch(() => ({}));
+                  applyIgInsightItems(singleIns.data || []);
+                }
+              } catch {
+                // Skip unsupported metric cleanly
               }
-            } catch {
-              // Skip unsupported metric cleanly
             }
           }
         }
@@ -166,9 +210,20 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
       }
       byMediaProduct[mediaProductType].count += 1;
     } else if (plat === 'facebook') {
+      const fbPageId =
+        String(link.pageId || '').trim() ||
+        (pid.includes('_') ? pid.split('_')[0] : '') ||
+        String(env.FACEBOOK_PAGE_ID || '').trim() ||
+        '215095011697482';
+      const resolvedPage = await resolveFacebookPageAccessToken(fbPageId, token, pageTokenCache, fetchImpl);
+      const fbToken = resolvedPage.token || token;
+      if (resolvedPage.derived && diagnostics) {
+        diagnostics.fbPageTokenResolved = pageTokenCache.size;
+      }
+
       try {
         const fbRes = await fetchImpl(
-          `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(token)}`
+          `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}?fields=likes.summary(true),comments.summary(true),shares&access_token=${encodeURIComponent(fbToken)}`
         );
         if (fbRes.ok) {
           const fb = await fbRes.json().catch(() => ({}));
@@ -210,7 +265,7 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
 
       try {
         const insRes = await fetchImpl(
-          `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${fbMetricsList.join(',')}&access_token=${encodeURIComponent(token)}`
+          `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${fbMetricsList.join(',')}&access_token=${encodeURIComponent(fbToken)}`
         );
         if (insRes.ok) {
           const ins = await insRes.json().catch(() => ({}));
@@ -219,7 +274,7 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
           for (const singleMetric of ['post_media_view', 'post_impressions', 'post_impressions_unique', 'post_clicks']) {
             try {
               const singleRes = await fetchImpl(
-                `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${singleMetric}&access_token=${encodeURIComponent(token)}`
+                `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${singleMetric}&access_token=${encodeURIComponent(fbToken)}`
               );
               if (singleRes.ok) {
                 const singleIns = await singleRes.json().catch(() => ({}));
@@ -1131,6 +1186,12 @@ async function main() {
 
   let analyticsPosts = [];
   let metaSyncedCount = 0;
+  const metaPageTokenCache = new Map();
+  const metaDiagnostics = {
+    missingIgInsightsPermission: false,
+    igInsightsError: null,
+    fbPageTokenResolved: 0,
+  };
 
   // Direct Meta Graph API analytics ingestion (Instagram + Facebook)
   if (process.env.META_PAGE_ACCESS_TOKEN) {
@@ -1138,7 +1199,10 @@ async function main() {
       .filter((e) => !e.dryRun && (e.status === 'published' || e.status === 'partial'))
       .slice(-25);
     for (const entry of recentEntries) {
-      const metrics = await fetchDirectMetaMetricsForEntry(entry, process.env);
+      const metrics = await fetchDirectMetaMetricsForEntry(entry, process.env, fetch, {
+        pageTokenCache: metaPageTokenCache,
+        diagnostics: metaDiagnostics,
+      });
       if (metrics) {
         entry.actualMetrics = metrics;
         entry.evaluatedAt = metrics.syncedAt;
@@ -1249,6 +1313,7 @@ async function main() {
     generatedAt: new Date().toISOString(),
     profileUser,
     metaSyncedCount,
+    metaInsightsDiagnostics: metaDiagnostics,
     ...calibration,
     rateLimitSnapshot: {
       allowedPlatforms: rateLimitSnapshot.allowedPlatforms,

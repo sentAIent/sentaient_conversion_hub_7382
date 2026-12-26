@@ -3664,3 +3664,86 @@ test('Contango Quant resolves to clean zero-text CQ mark and remaps legacy text-
   });
   assert.equal(kit.logoAsset, 'public/assets/images/contango_quant_logo_new.png');
 });
+
+
+test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags missing IG insights permission', async () => {
+  const { fetchDirectMetaMetricsForEntry } = await import('../src/performance-eval.mjs');
+  const calls = [];
+  const fakeFetch = async (url) => {
+    calls.push(url);
+    if (url.includes('/215095011697482?fields=access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'PAGE_TOK_123' }) };
+    }
+    if (url.includes('/215095011697482_999?fields=likes.summary(true)')) {
+      assert.ok(url.includes('access_token=PAGE_TOK_123'), 'FB post fields must use derived Page Access Token');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ likes: { summary: { total_count: 14 } }, comments: { summary: { total_count: 3 } }, shares: { count: 2 } }),
+      };
+    }
+    if (url.includes('/215095011697482_999/insights')) {
+      assert.ok(url.includes('access_token=PAGE_TOK_123'), 'FB insights must use derived Page Access Token');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { name: 'post_media_view', values: [{ value: 420 }] },
+            { name: 'post_impressions_unique', values: [{ value: 310 }] },
+            { name: 'post_clicks', values: [{ value: 27 }] },
+          ],
+        }),
+      };
+    }
+    if (url.includes('/17899999?fields=like_count')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ like_count: 8, comments_count: 1, media_type: 'IMAGE', media_product_type: 'FEED' }),
+      };
+    }
+    if (url.includes('/17899999/insights')) {
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { code: 10, message: '(#10) Application does not have permission for this action.' } }),
+      };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const diagnostics = { missingIgInsightsPermission: false, igInsightsError: null, fbPageTokenResolved: 0 };
+  const pageTokenCache = new Map();
+  const metrics = await fetchDirectMetaMetricsForEntry(
+    {
+      liveUrls: [
+        { platform: 'facebook', postId: '215095011697482_999' },
+        { platform: 'instagram', postId: '17899999', placement: 'post' },
+      ],
+    },
+    { META_PAGE_ACCESS_TOKEN: 'USER_TOK_RAW' },
+    fakeFetch,
+    { pageTokenCache, diagnostics }
+  );
+
+  assert.equal(metrics.views, 420);
+  assert.equal(metrics.reach, 310);
+  assert.equal(metrics.clicks, 27);
+  assert.equal(metrics.likes, 22);
+  assert.equal(metrics.comments, 4);
+  assert.equal(metrics.shares, 2);
+  assert.equal(diagnostics.missingIgInsightsPermission, true);
+  assert.equal(diagnostics.fbPageTokenResolved, 1);
+  // Ensure IG code 10 does not spam redundant single-metric insight retries
+  const igInsightCalls = calls.filter((u) => u.includes('/17899999/insights'));
+  assert.equal(igInsightCalls.length, 1);
+});
+
+test('schedule-config.json enables X distribution alongside IG, FB, LinkedIn, and Telegram', () => {
+  const cfgPath = path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'schedule-config.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+  for (const plat of ['instagram', 'facebook', 'linkedin', 'x', 'telegram']) {
+    assert.ok(cfg.platforms.includes(plat), `Expected platform ${plat} to be enabled in schedule-config.json`);
+  }
+});

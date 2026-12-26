@@ -325,6 +325,274 @@ function aggregateAbExperiments(sessions = [], eventRows = [], feedback = []) {
   };
 }
 
+function aggregateMayaEmbed(eventRows = []) {
+  const hostMap = new Map();
+  const appMap = new Map();
+  const sourceMap = new Map();
+  const avatarMap = new Map();
+  const workflowMap = new Map();
+  const languageMap = new Map();
+  const featureMap = new Map();
+  const positionMap = new Map();
+  const stateMap = new Map();
+  const sessionSet = new Set();
+
+  let totalEvents = 0;
+  let totalImpressions = 0;
+  let totalOpens = 0;
+  let totalCloses = 0;
+  let totalMinimizes = 0;
+  let totalExpands = 0;
+  let totalTurns = 0;
+  let totalQueries = 0;
+  let totalVoiceTurns = 0;
+  let totalVisionTurns = 0;
+  let totalActiveSeconds = 0;
+  let totalLatencyMs = 0;
+  let latencySamples = 0;
+  let totalLeads = 0;
+  let totalDemoClicks = 0;
+  let studioClickthroughs = 0;
+  let snippetCopies = 0;
+
+  const parseDomain = (val) => {
+    const raw = String(val || '').trim();
+    if (!raw || raw === 'unknown') return 'unknown';
+    try {
+      return new URL(raw).hostname.toLowerCase();
+    } catch {
+      return raw.replace(/^https?:\/\//i, '').split('/')[0].split(':')[0].toLowerCase() || 'unknown';
+    }
+  };
+
+  const resolveSourceLabel = (source) => {
+    switch (String(source || '').toLowerCase()) {
+      case 'sentaient_site': return 'sentAIent.com';
+      case 'first_party_embed': return '14-App Ecosystem';
+      case 'external_embed': return 'External Client Site';
+      case 'standalone_studio': return 'Maya Studio';
+      default: return source || 'Unknown';
+    }
+  };
+
+  const records = [];
+  for (const row of Array.isArray(eventRows) ? eventRows : []) {
+    if (row?.event_type !== 'maya_embed_event') continue;
+    const ev = row.payload || {};
+    if (!ev.eventName) continue;
+    records.push(ev);
+    totalEvents += 1;
+
+    const name = String(ev.eventName);
+    const domain = parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown');
+    const appId = String(ev.appId || 'sentaient').trim().toLowerCase() || 'sentaient';
+    const source = String(ev.embedSource || 'unknown');
+    const activeSec = Math.max(0, Math.round(Number(ev.activeSecondsDelta) || 0));
+    const latency = Math.max(0, Math.round(Number(ev.latencyMs) || 0));
+    const ts = ev.timestamp || row.created_at || null;
+    const sid = ev.sessionId || row.session_id;
+    if (sid) sessionSet.add(String(sid));
+
+    const hostKey = `${domain}::${appId}`;
+    let hostEntry = hostMap.get(hostKey);
+    if (!hostEntry) {
+      hostEntry = {
+        domain,
+        appId,
+        embedSource: source,
+        events: 0,
+        impressions: 0,
+        opens: 0,
+        minimizes: 0,
+        expands: 0,
+        turns: 0,
+        voiceTurns: 0,
+        leads: 0,
+        activeSeconds: 0,
+        lastSeen: ts,
+      };
+      hostMap.set(hostKey, hostEntry);
+    }
+    hostEntry.events += 1;
+    if (ts && (!hostEntry.lastSeen || new Date(ts).getTime() > new Date(hostEntry.lastSeen).getTime())) {
+      hostEntry.lastSeen = ts;
+    }
+
+    let appEntry = appMap.get(appId);
+    if (!appEntry) {
+      appEntry = { appId, events: 0, impressions: 0, opens: 0, turns: 0, leads: 0, activeSeconds: 0 };
+      appMap.set(appId, appEntry);
+    }
+    appEntry.events += 1;
+
+    let srcEntry = sourceMap.get(source);
+    if (!srcEntry) {
+      srcEntry = { source, label: resolveSourceLabel(source), events: 0, opens: 0, turns: 0, activeSeconds: 0 };
+      sourceMap.set(source, srcEntry);
+    }
+    srcEntry.events += 1;
+
+    featureMap.set(name, (featureMap.get(name) || 0) + 1);
+    if (ev.launcherPosition) {
+      const pos = String(ev.launcherPosition);
+      positionMap.set(pos, (positionMap.get(pos) || 0) + 1);
+    }
+    if (ev.launcherState) {
+      const st = String(ev.launcherState);
+      stateMap.set(st, (stateMap.get(st) || 0) + 1);
+    }
+
+    if (name === 'maya_embed_impression' || name === 'maya_embed_loaded') {
+      totalImpressions += 1;
+      hostEntry.impressions += 1;
+      appEntry.impressions += 1;
+    } else if (name === 'maya_embed_opened' || name === 'maya_launcher_clicked') {
+      totalOpens += 1;
+      hostEntry.opens += 1;
+      appEntry.opens += 1;
+      srcEntry.opens += 1;
+    } else if (name === 'maya_embed_closed') {
+      totalCloses += 1;
+    } else if (name === 'maya_launcher_minimized') {
+      totalMinimizes += 1;
+      hostEntry.minimizes += 1;
+    } else if (name === 'maya_launcher_expanded') {
+      totalExpands += 1;
+      hostEntry.expands += 1;
+    } else if (name === 'maya_query') {
+      totalQueries += 1;
+    } else if (name === 'maya_turn_completed') {
+      totalTurns += 1;
+      hostEntry.turns += 1;
+      appEntry.turns += 1;
+      srcEntry.turns += 1;
+      if (latency > 0) {
+        totalLatencyMs += latency;
+        latencySamples += 1;
+      }
+      if (ev.voiceUsed) {
+        totalVoiceTurns += 1;
+        hostEntry.voiceTurns += 1;
+      }
+      if (ev.visionUsed) {
+        totalVisionTurns += 1;
+      }
+    } else if (name === 'maya_voice_call_started') {
+      totalVoiceTurns += 1;
+      hostEntry.voiceTurns += 1;
+    } else if (name === 'maya_lead_captured') {
+      totalLeads += 1;
+      hostEntry.leads += 1;
+      appEntry.leads += 1;
+    } else if (name === 'maya_demo_clicked') {
+      totalDemoClicks += 1;
+    } else if (name === 'maya_studio_link_clicked') {
+      studioClickthroughs += 1;
+    } else if (name === 'maya_snippet_copied') {
+      snippetCopies += 1;
+    }
+
+    if ((name === 'maya_session_heartbeat' || name === 'maya_session_flush') && activeSec > 0) {
+      totalActiveSeconds += activeSec;
+      hostEntry.activeSeconds += activeSec;
+      appEntry.activeSeconds += activeSec;
+      srcEntry.activeSeconds += activeSec;
+    }
+
+    if (
+      ev.avatarId &&
+      (name === 'maya_avatar_changed' || name === 'maya_turn_completed' || name === 'maya_embed_opened')
+    ) {
+      const id = String(ev.avatarId);
+      avatarMap.set(id, (avatarMap.get(id) || 0) + 1);
+    }
+    if (
+      ev.workflowMode &&
+      (name === 'maya_workflow_changed' || name === 'maya_turn_completed' || name === 'maya_query')
+    ) {
+      const wf = String(ev.workflowMode);
+      workflowMap.set(wf, (workflowMap.get(wf) || 0) + 1);
+    }
+    if (
+      ev.language &&
+      (name === 'maya_language_changed' || name === 'maya_turn_completed' || name === 'maya_query')
+    ) {
+      const lang = String(ev.language);
+      languageMap.set(lang, (languageMap.get(lang) || 0) + 1);
+    }
+  }
+
+  const uniqueHostSet = new Set();
+  for (const entry of hostMap.values()) {
+    if (entry.domain && entry.domain !== 'unknown') uniqueHostSet.add(entry.domain);
+  }
+
+  const uniqueSessions = sessionSet.size;
+  const avgSessionActiveSeconds = uniqueSessions > 0 ? Math.round(totalActiveSeconds / uniqueSessions) : 0;
+  const avgLatencyMs = latencySamples > 0 ? Math.round(totalLatencyMs / latencySamples) : 0;
+  const openRatePct =
+    totalImpressions > 0 ? Math.min(100, Math.round((totalOpens / totalImpressions) * 1000) / 10) : 0;
+
+  return {
+    totalEvents,
+    totalImpressions,
+    totalOpens,
+    totalCloses,
+    totalMinimizes,
+    totalExpands,
+    totalTurns,
+    totalQueries,
+    totalVoiceTurns,
+    totalVisionTurns,
+    totalActiveSeconds,
+    avgSessionActiveSeconds,
+    avgLatencyMs,
+    totalLeads,
+    totalDemoClicks,
+    studioClickthroughs,
+    snippetCopies,
+    uniqueHosts: uniqueHostSet.size,
+    uniqueSessions,
+    openRatePct,
+    byHostDomain: Array.from(hostMap.values()).sort((a, b) => {
+      if (b.turns !== a.turns) return b.turns - a.turns;
+      if (b.opens !== a.opens) return b.opens - a.opens;
+      if (b.impressions !== a.impressions) return b.impressions - a.impressions;
+      return b.activeSeconds - a.activeSeconds;
+    }),
+    byApp: Array.from(appMap.values()).sort((a, b) => {
+      if (b.turns !== a.turns) return b.turns - a.turns;
+      if (b.opens !== a.opens) return b.opens - a.opens;
+      return b.events - a.events;
+    }),
+    byEmbedSource: Array.from(sourceMap.values()).sort((a, b) => b.events - a.events),
+    byAvatar: Array.from(avatarMap.entries()).map(([avatarId, count]) => ({ avatarId, count })).sort((a, b) => b.count - a.count),
+    byWorkflowMode: Array.from(workflowMap.entries()).map(([workflowMode, count]) => ({ workflowMode, count })).sort((a, b) => b.count - a.count),
+    byLanguage: Array.from(languageMap.entries()).map(([language, count]) => ({ language, count })).sort((a, b) => b.count - a.count),
+    byFeature: Array.from(featureMap.entries()).map(([feature, count]) => ({ feature, count })).sort((a, b) => b.count - a.count),
+    byLauncherPosition: Array.from(positionMap.entries()).map(([position, count]) => ({ position, count })).sort((a, b) => b.count - a.count),
+    byLauncherState: Array.from(stateMap.entries()).map(([state, count]) => ({ state, count })).sort((a, b) => b.count - a.count),
+    recentEvents: records
+      .sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime())
+      .slice(0, 40)
+      .map((ev) => ({
+        timestamp: ev.timestamp || null,
+        eventName: String(ev.eventName),
+        hostDomain: parseDomain(ev.hostDomain || ev.hostOrigin || 'unknown'),
+        appId: String(ev.appId || 'sentaient').trim().toLowerCase() || 'sentaient',
+        embedSource: String(ev.embedSource || 'unknown'),
+        avatarId: ev.avatarId || null,
+        workflowMode: ev.workflowMode || null,
+        language: ev.language || null,
+        launcherPosition: ev.launcherPosition || null,
+        launcherState: ev.launcherState || null,
+        latencyMs: Math.max(0, Math.round(Number(ev.latencyMs) || 0)),
+        activeSecondsDelta: Math.max(0, Math.round(Number(ev.activeSecondsDelta) || 0)),
+        detail: ev.detail || ev.trigger || ev.actionName || ev.reason || null,
+      })),
+  };
+}
+
 function aggregateMindWaveEmbed(eventRows = []) {
   const hostMap = new Map();
   const sourceMap = new Map();
@@ -783,6 +1051,12 @@ function aggregateRemoteData(sessionRows, eventRows) {
       const key = `${fApp}::${fName}`;
       if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
       features[key].count += 1;
+    } else if (ev.event_type === 'maya_embed_event') {
+      const fApp = 'Maya Embed';
+      const fName = p.eventName || 'maya_embed_event';
+      const key = `${fApp}::${fName}`;
+      if (!features[key]) features[key] = { app: fApp, feature: fName, count: 0 };
+      features[key].count += 1;
     } else if (
       ev.event_type === 'feature_usage' ||
       ev.event_type === 'intent_event' ||
@@ -864,6 +1138,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
 
   const mindwaveEmbed = aggregateMindWaveEmbed(eventRows);
   const sphinxEmbed = aggregateSphinxEmbed(eventRows);
+  const mayaEmbed = aggregateMayaEmbed(eventRows);
 
   return {
     source: 'supabase',
@@ -884,6 +1159,12 @@ function aggregateRemoteData(sessionRows, eventRows) {
       sphinxOpens: sphinxEmbed.totalOpens,
       sphinxProfileSaves: sphinxEmbed.profileSaves,
       sphinxActiveHosts: sphinxEmbed.uniqueHosts,
+      mayaEmbedImpressions: mayaEmbed.totalImpressions,
+      mayaEmbedOpens: mayaEmbed.totalOpens,
+      mayaEmbedTurns: mayaEmbed.totalTurns,
+      mayaEmbedActiveSeconds: mayaEmbed.totalActiveSeconds,
+      mayaEmbedActiveHosts: mayaEmbed.uniqueHosts,
+      mayaEmbedLeads: mayaEmbed.totalLeads,
     },
     audience: {
       byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -905,6 +1186,7 @@ function aggregateRemoteData(sessionRows, eventRows) {
     mayaByApp,
     mindwaveEmbed,
     sphinxEmbed,
+    mayaEmbed,
     abExperiments: aggregateAbExperiments(sessions, eventRows, feedback),
     favoriteVotes,
     errors,
@@ -1031,6 +1313,11 @@ exports.handler = async (event) => {
         'app_dwell',
         'feature_usage',
         'signup_conversion',
+        'pricing_cta_click',
+        'checkout_completed',
+        'subscription_started',
+        'purchase',
+        'payment_succeeded',
         'maya_handoff',
         'favorite_vote',
         'experiment_exposure',
@@ -1039,6 +1326,7 @@ exports.handler = async (event) => {
         'mindwave_embed_event',
         'sphinx_embed_event',
         'chatbot_event',
+        'maya_embed_event',
       ]);
 
       if (eventTypes.has(type)) {
@@ -1049,9 +1337,11 @@ exports.handler = async (event) => {
             ? 'Sphinx Embed'
             : type === 'chatbot_event'
             ? payload.botId || payload.appName || 'Sphinx Chatbot'
+            : type === 'maya_embed_event'
+            ? (payload.appId ? `Maya Embed:${payload.appId}` : 'Maya Embed')
             : payload.appName || payload.app || payload.metadata?.appId || null;
         const defaultPath =
-          type === 'mindwave_embed_event' || type === 'sphinx_embed_event'
+          type === 'mindwave_embed_event' || type === 'sphinx_embed_event' || type === 'maya_embed_event'
             ? payload.hostPath || payload.path || '/'
             : payload.path || sessionSnapshot?.entryPath || null;
         tasks.push(
@@ -1093,4 +1383,11 @@ exports.handler = async (event) => {
       body: JSON.stringify({ error: 'Invalid JSON payload' }),
     };
   }
+};
+
+exports._test = {
+  aggregateMayaEmbed,
+  aggregateMindWaveEmbed,
+  aggregateSphinxEmbed,
+  aggregateRemoteData,
 };
