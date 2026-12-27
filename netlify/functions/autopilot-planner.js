@@ -183,6 +183,43 @@ async function sendMobilePush({ tokens, title, body, deepLink, checkinId, horizo
   }
 }
 
+async function fetchLiveEvalReport(cfg) {
+  const sbUrl = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    cfg?.url ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const sbKey = (
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    ''
+  ).trim();
+  const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
+  if (!sbUrl || !sbKey || isPlaceholder) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/autopilot-eval-report.json`, {
+      headers: {
+        apikey: sbKey,
+        Authorization: `Bearer ${sbKey}`,
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 exports.handler = async (event) => {
   const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'GET, POST, OPTIONS' });
 
@@ -210,6 +247,7 @@ exports.handler = async (event) => {
 
   if (event.httpMethod === 'GET') {
     if (!cfg.enabled) {
+      const liveEvalReport = await fetchLiveEvalReport(cfg);
       return {
         statusCode: 200,
         headers: secHeaders,
@@ -226,11 +264,12 @@ exports.handler = async (event) => {
           rules: [],
           brandProfiles: [],
           approvalQueue: [],
+          evalReport: liveEvalReport,
         }),
       };
     }
 
-    const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes] = await Promise.all([
+    const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes, liveEvalReport] = await Promise.all([
       sbFetch(cfg, 'autopilot_content_plans?select=*&order=created_at.desc&limit=12'),
       sbFetch(cfg, 'autopilot_checkin_prompts?select=*&order=created_at.desc&limit=10'),
       preAuth.isAdmin
@@ -240,6 +279,7 @@ exports.handler = async (event) => {
       sbFetch(cfg, 'autopilot_content_rules?select=*&order=priority.desc&limit=100'),
       sbFetch(cfg, 'autopilot_brand_profiles?select=*&order=id.asc&limit=50'),
       sbFetch(cfg, 'autopilot_approval_queue?select=*&order=created_at.desc&limit=40'),
+      fetchLiveEvalReport(cfg),
     ]);
 
     const sanitizeBrandProfileForDemo = (bp) => {
@@ -271,6 +311,7 @@ exports.handler = async (event) => {
         rules: Array.isArray(rulesRes.data) ? rulesRes.data : [],
         brandProfiles: rawBrands.map(sanitizeBrandProfileForDemo),
         approvalQueue: Array.isArray(approvalsRes.data) ? approvalsRes.data : [],
+        evalReport: liveEvalReport,
       }),
     };
   }

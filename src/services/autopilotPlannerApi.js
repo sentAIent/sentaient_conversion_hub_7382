@@ -229,9 +229,19 @@ export async function loadPlannerState() {
     ...(localApprovals[item.id] || {}),
   }));
 
+  const apiEvalReport =
+    apiState?.evalReport && typeof apiState.evalReport === 'object' ? apiState.evalReport : null;
+  const effectiveEvalReport =
+    apiEvalReport &&
+    (!evalReport ||
+      !evalReport.generatedAt ||
+      (apiEvalReport.generatedAt && apiEvalReport.generatedAt >= evalReport.generatedAt))
+      ? apiEvalReport
+      : evalReport;
+
   return {
     snapshot,
-    evalReport,
+    evalReport: effectiveEvalReport,
     rulesConfig: {
       ...(rulesConfig || { variableDefinitions: [], suggestionTemplates: [] }),
       rules: effectiveRules,
