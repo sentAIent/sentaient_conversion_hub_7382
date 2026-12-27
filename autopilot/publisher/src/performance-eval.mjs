@@ -178,7 +178,7 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
           const errJson = await insRes.json().catch(() => ({}));
           const errCode = Number(errJson?.error?.code || 0);
           const errMsg = String(errJson?.error?.message || '');
-          const isPermissionError = errCode === 10 || /permission/i.test(errMsg);
+          const isPermissionError = errCode === 10 || /does not have permission|missing permissions.*insight/i.test(errMsg);
           if (isPermissionError) {
             if (diagnostics) {
               diagnostics.missingIgInsightsPermission = true;
@@ -242,10 +242,25 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
         // Non-fatal
       }
 
-      const fbMetricsList = ['post_media_view', 'post_impressions_unique', 'post_clicks'];
+      const fbMetricsList = ['post_media_view', 'post_clicks', 'post_reactions_by_type_total'];
       const applyFbInsightItems = (items = []) => {
         for (const item of items) {
-          const val = Number(item?.values?.[0]?.value ?? item?.total_value?.value ?? 0);
+          const rawVal = item?.values?.[0]?.value ?? item?.total_value?.value;
+          if (item.name === 'post_reactions_by_type_total') {
+            if (rawVal && typeof rawVal === 'object') {
+              const rxTotal = Object.values(rawVal).reduce(
+                (sum, n) => sum + (Number.isFinite(Number(n)) ? Number(n) : 0),
+                0
+              );
+              if (rxTotal > 0 && bucket.likes === 0) {
+                likes += rxTotal;
+                bucket.likes += rxTotal;
+              }
+            }
+            hit = true;
+            continue;
+          }
+          const val = Number(rawVal ?? 0);
           if (!Number.isFinite(val)) continue;
           if (item.name === 'post_media_view' || item.name === 'post_impressions') {
             impressions += val;
@@ -271,7 +286,7 @@ export async function fetchDirectMetaMetricsForEntry(entry, env = process.env, f
           const ins = await insRes.json().catch(() => ({}));
           applyFbInsightItems(ins.data || []);
         } else if (insRes.status === 400) {
-          for (const singleMetric of ['post_media_view', 'post_impressions', 'post_impressions_unique', 'post_clicks']) {
+          for (const singleMetric of ['post_media_view', 'post_clicks', 'post_reactions_by_type_total']) {
             try {
               const singleRes = await fetchImpl(
                 `https://graph.facebook.com/v22.0/${encodeURIComponent(pid)}/insights?metric=${singleMetric}&access_token=${encodeURIComponent(fbToken)}`

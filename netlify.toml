@@ -178,6 +178,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/geocode"
+  to = "/.netlify/functions/geocode"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya/tts/*"
   to = "/.netlify/functions/maya-tts"
   status = 200

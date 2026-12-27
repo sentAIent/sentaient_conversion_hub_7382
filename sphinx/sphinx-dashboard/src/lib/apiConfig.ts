@@ -87,3 +87,20 @@ export function getAnalyticsIngestUrl(): string {
   if (configured) return `${configured}/.netlify/functions/analytics-ingest`;
   return '/.netlify/functions/analytics-ingest';
 }
+
+export function getGeocodeApiUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_GEOCODE_API_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (typeof window !== 'undefined') {
+    const protocol = window.location.protocol;
+    const isNativeCapacitor =
+      protocol === 'capacitor:' ||
+      protocol === 'ionic:' ||
+      protocol === 'file:' ||
+      Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+    if (isNativeCapacitor) {
+      return 'https://sentaient.com/api/geocode';
+    }
+  }
+  return '/api/geocode';
+}

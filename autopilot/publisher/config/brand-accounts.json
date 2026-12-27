@@ -6,10 +6,27 @@
       "17841467094169108",
       "17841466889608731"
     ],
-    "instagramAlwaysCrosspost": true
+    "instagramAlwaysCrosspost": false,
+    "instagramHubRouting": {
+      "enabled": true,
+      "minScoreForHub": 90,
+      "minQaScoreForHub": 92,
+      "hubs": {
+        "17841467094169108": {
+          "handle": "@sentaient.ai",
+          "brands": ["autopilot", "legaleagle", "sentaient", "icebreaker"]
+        },
+        "17841466889608731": {
+          "handle": "@sentaient.sai",
+          "brands": ["mindwave", "maya", "sphinx", "interstellar"]
+        }
+      }
+    },
+    "linkedinAuthorUrns": ["urn:li:organization:103042291", "personal"],
+    "linkedinPostBoth": true
   },
   "brands": {
-    "sentaient": { "instagramAccountIds": ["17841467094169108", "17841466889608731"], "handles": ["@sentaient.ai", "@sentaient.sai"] },
+    "sentaient": { "instagramAccountIds": ["17841467094169108"], "handles": ["@sentaient.ai"] },
     "interstellar": { "instagramAccountIds": ["17841409511908367"], "handles": ["@interstellargame"] },
     "fantasyquant": { "instagramAccountIds": ["17841410611739830"], "handles": ["@mostvaluablequant"] },
     "autopilot": { "instagramAccountIds": ["17841414269373720"], "handles": ["@flyautopilotai"] },

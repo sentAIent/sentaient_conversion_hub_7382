@@ -55,6 +55,7 @@ function createLocalFunctionsMiddleware() {
     '/api/analytics-ingest': path.resolve(__dirname, 'netlify/functions/analytics-ingest.js'),
     '/api/soil/intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
     '/api/soil-intel': path.resolve(__dirname, 'netlify/functions/soil-intel.js'),
+    '/api/geocode': path.resolve(__dirname, 'netlify/functions/geocode.js'),
     '/api/alerts/profile': path.resolve(__dirname, 'netlify/functions/alert-profile.js'),
     '/api/alerts/monitor/status': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
     '/api/alerts/monitor/run': path.resolve(__dirname, 'netlify/functions/alert-monitor-scheduled.js'),
@@ -369,9 +370,6 @@ export default defineConfig(({ command }) => ({
         '**/onnx_env/**',
         '**/testenv/**',
       ],
-    },
-    hmr: {
-      clientPort: 5173
     },
     proxy: {
       '/api/matrix': {

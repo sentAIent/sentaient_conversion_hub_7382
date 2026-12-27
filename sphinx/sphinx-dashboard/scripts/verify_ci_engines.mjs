@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1096,6 +1097,266 @@ if (!globalThis.CustomEvent) {
   globalThis.window = prevWindow;
   globalThis.document = prevDocument;
   console.log('[PASS] SphinxChatbotAnalytics (window.sphinx, PII sanitization, latency avg, MayaConcierge bridge, storage & /api/analytics parity) verified');
+
+  // GeocodingEngine tests (zero US assumption, timezone-first inference, intl postal formats, dedup, radar maxzoom=7)
+  const {
+    inferUserCountry,
+    detectPostalQuery,
+    rankAndDeduplicateSuggestions,
+    searchLocationsComprehensive,
+  } = require(path.join(compiledRoot, 'lib/geo/geocodingEngine.js'));
+
+  assert.equal(inferUserCountry({ languages: ['en'], timeZone: 'UTC' }), null, 'Must never default to US when indeterminate');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'Europe/Berlin' }), 'DE', 'Timezone must beat en-US browser UI');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'Asia/Tokyo' }), 'JP');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'America/Sao_Paulo' }), 'BR');
+  assert.equal(inferUserCountry({ languages: ['en-GB'], timeZone: 'UTC' }), 'GB');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'America/Los_Angeles' }), 'US');
+
+  // Ambiguous numeric postal codes must NEVER force US
+  const pDe = detectPostalQuery('10115', 'DE');
+  assert.deepEqual(pDe.zippopotamCountries, ['DE']);
+  assert.equal(pDe.nominatimCountry, 'DE');
+  const pGlobal = detectPostalQuery('89501', null);
+  assert.deepEqual(pGlobal.zippopotamCountries, []);
+  assert.equal(pGlobal.nominatimCountry, null);
+
+  // Format-specific international postal codes override inferredCountry
+  assert.equal(detectPostalQuery('SW1A 1AA', 'US').nominatimCountry, 'GB');
+  assert.equal(detectPostalQuery('M5V 3L9', 'DE').nominatimCountry, 'CA');
+  assert.equal(detectPostalQuery('100-0001', null).nominatimCountry, 'JP');
+  assert.equal(detectPostalQuery('01310-100', null).nominatimCountry, 'BR');
+  assert.equal(detectPostalQuery('1012 JS', null).nominatimCountry, 'NL');
+  assert.equal(detectPostalQuery('00-001', null).nominatimCountry, 'PL');
+
+  // Partial / prefix postal detection
+  const pPrefix3 = detectPostalQuery('895', 'US');
+  assert.equal(pPrefix3.isPostal, true);
+  assert.equal(pPrefix3.isPostalPrefix, true);
+  const pUkOut = detectPostalQuery('SW1A', 'US');
+  assert.equal(pUkOut.isPostal, true);
+  assert.equal(pUkOut.isPostalPrefix, true);
+  assert.equal(pUkOut.nominatimCountry, 'GB');
+  const pCaFsa = detectPostalQuery('M5V', 'DE');
+  assert.equal(pCaFsa.isPostal, true);
+  assert.equal(pCaFsa.isPostalPrefix, true);
+  assert.equal(pCaFsa.nominatimCountry, 'CA');
+
+  // Entity-aware deduplication must keep distinct nearby ZIPs & POIs while collapsing true duplicates
+  const dedupInput = [
+    { id: 'zip-1', name: 'Reno, NV 89501', context: 'Reno, Nevada, United States', lat: 39.5261, lon: -119.8127, city: 'Reno', state: 'Nevada', country: 'United States', countryCode: 'US', postcode: '89501', category: 'postal', icon: '📮', source: 'zippopotam' },
+    { id: 'arc-1', name: 'Reno, NV 89501', context: 'Reno, Nevada, United States', lat: 39.5265, lon: -119.8130, city: 'Reno', state: 'Nevada', country: 'United States', countryCode: 'US', postcode: '89501', category: 'postal', icon: '📮', source: 'arcgis' },
+    { id: 'nom-1', name: 'Reno, Nevada 89501', context: 'Washoe County, Nevada, United States', lat: 39.5270, lon: -119.8132, city: 'Reno', state: 'Nevada', country: 'United States', countryCode: 'US', postcode: '89501', category: 'postal', icon: '📮', source: 'nominatim' },
+    { id: 'zip-2', name: 'Reno, NV 89502', context: 'Reno, Nevada, United States', lat: 39.5130, lon: -119.7980, city: 'Reno', state: 'Nevada', country: 'United States', countryCode: 'US', postcode: '89502', category: 'postal', icon: '📮', source: 'arcgis' },
+    { id: 'poi-1', name: 'Downtown Reno', context: 'Reno, Nevada, United States, 89501', lat: 39.5320, lon: -119.8190, city: 'Reno', state: 'Nevada', country: 'United States', countryCode: 'US', postcode: '89501', category: 'location', icon: '📍', source: 'photon' },
+  ];
+  const deduped = rankAndDeduplicateSuggestions(dedupInput, '89501', { inferredCountry: 'US', limit: 20 });
+  assert.equal(deduped.length, 3, `Expected 3 distinct items (89501, 89502, Downtown Reno), got ${deduped.length}`);
+  assert.equal(deduped.filter((r) => r.category === 'postal' && r.postcode === '89501').length, 1, 'Duplicate 89501 postal hits must collapse to 1');
+  assert.ok(deduped.some((r) => r.postcode === '89502'), 'Distinct nearby ZIP 89502 (~1.8 km away) must NOT be collapsed');
+  assert.ok(deduped.some((r) => r.name === 'Downtown Reno'), 'Distinct nearby POI (~1.2 km away) must NOT be collapsed');
+
+  const mockGeoFetch = async (url) => {
+    const okJson = (obj) => ({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => obj,
+    });
+    if (url.includes('api.zippopotam.us/de/10115')) {
+      return okJson({
+        'post code': '10115',
+        country: 'Germany',
+        places: [{ 'place name': 'Berlin', state: 'Berlin', 'state abbreviation': 'BE', latitude: '52.532', longitude: '13.384' }],
+      });
+    }
+    if (url.includes('api.zippopotam.us/us/89501')) {
+      return okJson({
+        'post code': '89501',
+        country: 'United States',
+        places: [{ 'place name': 'Reno', state: 'Nevada', 'state abbreviation': 'NV', latitude: '39.5261', longitude: '-119.8127' }],
+      });
+    }
+    if (url.includes('nominatim.openstreetmap.org') && url.includes('q=10115')) {
+      return okJson([
+        { place_id: 10, lat: '40.71', lon: '-74.00', address: { city: 'New York', state: 'New York', country: 'United States', country_code: 'us', postcode: '10115' } },
+      ]);
+    }
+    if (url.includes('nominatim.openstreetmap.org') && url.includes('q=89501')) {
+      return okJson([
+        { place_id: 1, lat: '39.527', lon: '-119.813', address: { city: 'Reno', state: 'Nevada', county: 'Washoe County', country: 'United States', country_code: 'us', postcode: '89501' } },
+        { place_id: 2, lat: '51.05', lon: '13.73', address: { city: 'Dresden', state: 'Saxony', country: 'Germany', country_code: 'de', postcode: '89501' } },
+        { place_id: 3, lat: '20.67', lon: '-103.35', address: { city: 'Guadalajara', state: 'Jalisco', country: 'Mexico', country_code: 'mx', postcode: '89501' } },
+      ]);
+    }
+    if (url.includes('geocoding-api.open-meteo.com')) {
+      return okJson({
+        results: [
+          { id: 9, name: 'Paris Suburb', admin1: 'Ile-de-France', country: 'France', country_code: 'FR', latitude: 48.85, longitude: 2.35, postcodes: ['89501'], population: 50000 },
+        ],
+      });
+    }
+    if (url.includes('photon.komoot.io')) {
+      return okJson({ features: [] });
+    }
+    return { ok: false, headers: { get: () => 'text/plain' }, json: async () => null };
+  };
+
+  // German user searching 10115 gets Berlin (DE) #1 over New York (US)
+  const deResults = await searchLocationsComprehensive('10115', {
+    inferredCountry: 'DE',
+    limit: 20,
+    fetchFn: mockGeoFetch,
+  });
+  assert.equal(deResults[0].countryCode, 'DE');
+  assert.ok(deResults[0].name.includes('Berlin'));
+  assert.ok(deResults.some((r) => r.countryCode === 'US'), 'Expected US match still included globally');
+
+  // US user searching 89501 gets Reno (US) #1 over DE/MX/FR
+  const geoResults = await searchLocationsComprehensive('89501', {
+    inferredCountry: 'US',
+    limit: 20,
+    fetchFn: mockGeoFetch,
+  });
+  assert.ok(geoResults.length >= 4, `Expected >=4 results, got ${geoResults.length}`);
+  assert.equal(geoResults[0].countryCode, 'US');
+  assert.ok(geoResults[0].name.includes('Reno') && geoResults[0].name.includes('89501'));
+  const usRenoCount = geoResults.filter((r) => r.countryCode === 'US' && r.name.includes('Reno')).length;
+  assert.equal(usRenoCount, 1, `Expected 1 deduplicated Reno US hit, got ${usRenoCount}`);
+  const countries = new Set(geoResults.map((r) => r.countryCode));
+  assert.ok(countries.has('DE') && countries.has('MX') && countries.has('FR'), 'Expected global results DE, MX, FR');
+
+  // Proxy integration test: skips direct fallback when /api/geocode returns >= 4 hits
+  const fallbackCalled = [];
+  const proxyFetch = async (url) => {
+    if (url.startsWith('/api/geocode?')) {
+      return {
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => ({
+          ok: true,
+          results: [
+            { id: 'a1', name: 'Reno, NV 89501', context: 'Nevada, United States', lat: 39.526, lon: -119.813, countryCode: 'US', postcode: '89501', category: 'postal', icon: '📮', source: 'arcgis' },
+            { id: 'a2', name: 'Reno, NV 89502', context: 'Nevada, United States', lat: 39.513, lon: -119.798, countryCode: 'US', postcode: '89502', category: 'postal', icon: '📮', source: 'arcgis' },
+            { id: 'a3', name: '8950, Heuvelland', context: 'Belgium', lat: 50.77, lon: 2.83, countryCode: 'BE', postcode: '8950', category: 'postal', icon: '📮', source: 'arcgis' },
+            { id: 'a4', name: '8950, Stainach-Pürgg', context: 'Austria', lat: 47.53, lon: 14.10, countryCode: 'AT', postcode: '8950', category: 'postal', icon: '📮', source: 'arcgis' },
+          ],
+        }),
+      };
+    }
+    fallbackCalled.push(url);
+    return { ok: false, headers: { get: () => 'text/plain' }, json: async () => null };
+  };
+  const proxyRes = await searchLocationsComprehensive('8950', {
+    inferredCountry: 'US',
+    limit: 20,
+    proxyUrl: '/api/geocode',
+    fetchFn: proxyFetch,
+  });
+  assert.equal(proxyRes.length, 4);
+  assert.equal(proxyRes[0].countryCode, 'US');
+  assert.equal(fallbackCalled.length, 0, 'Must skip direct fallback when proxy returns >= 4 hits');
+
+  // Verify netlify/functions/geocode.js helper exports
+  const geocodeFn = require(path.join(repoRoot, 'netlify/functions/geocode.js'));
+  assert.equal(geocodeFn.iso2ToIso3('US'), 'USA');
+  assert.equal(geocodeFn.iso3ToIso2('DEU'), 'DE');
+  const zUs = geocodeFn.selectZippopotamCountries('89501', 'US');
+  assert.equal(zUs.countries[0], 'US');
+  assert.ok(zUs.countries.length >= 6, 'Expected multi-country 5-digit zippopotam fan-out');
+  const zNull = geocodeFn.selectZippopotamCountries('10115', null);
+  assert.ok(zNull.countries.length >= 6 && zNull.countries.includes('DE') && zNull.countries.includes('US'));
+
+  // Verify tileZoomGuard prevents RainViewer "Zoom Level Not Supported", NASA GIBS HTTP 400, and Esri Dark Gray placeholders
+  const {
+    guardTileRequestUrl,
+    RAINVIEWER_RADAR_MAX_ZOOM,
+    RAINVIEWER_SATELLITE_MAX_ZOOM,
+    TRANSPARENT_TILE_DATA_URL,
+  } = require(path.join(compiledRoot, 'lib/maps/tileZoomGuard.js'));
+
+  assert.equal(RAINVIEWER_RADAR_MAX_ZOOM, 7);
+  assert.equal(RAINVIEWER_SATELLITE_MAX_ZOOM, 5);
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/256/7/21/48/2/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/radar/abc/256/7/21/48/2/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/512/7/21/48/2/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/radar/abc/512/7/21/48/2/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/512/8/42/97/2/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/256/12/675/1555/2/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/satellite/abc/512/5/5/12/0/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/satellite/abc/512/5/5/12/0/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/satellite/abc/512/6/10/24/0/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/9/194/85.jpg'),
+    'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/9/194/85.jpg'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/10/389/171.jpg'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/16/24899/10956'),
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/16/24899/10956'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/17/49798/21912'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+
+  // Verify RainViewer radar/clouds sources in SphinxEmbedWidget & SphinxMap use tileSize={512}, maxzoom constants, and guardTileRequestUrl
+  const embedSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxEmbedWidget.tsx'), 'utf8');
+  assert.ok(
+    embedSrcText.includes('id="embed-rain-source"') &&
+      embedSrcText.includes('tileSize={512}') &&
+      embedSrcText.includes('maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}') &&
+      embedSrcText.includes('guardTileRequestUrl'),
+    'embed-rain-source must use tileSize={512}, RAINVIEWER_RADAR_MAX_ZOOM, and guardTileRequestUrl'
+  );
+  const mapSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxMap.tsx'), 'utf8');
+  assert.ok(
+    mapSrcText.includes('id="weather-radar"') &&
+      mapSrcText.includes('tileSize={512}') &&
+      mapSrcText.includes('maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}') &&
+      mapSrcText.includes('guardTileRequestUrl'),
+    'weather-radar must use tileSize={512}, RAINVIEWER_RADAR_MAX_ZOOM, and guardTileRequestUrl'
+  );
+  assert.ok(
+    mapSrcText.includes('id="weather-clouds"') && mapSrcText.includes('maxzoom={RAINVIEWER_SATELLITE_MAX_ZOOM}'),
+    'weather-clouds must declare maxzoom={RAINVIEWER_SATELLITE_MAX_ZOOM}'
+  );
+  const swText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/public/sw.js'), 'utf8');
+  assert.ok(
+    swText.includes('sphinx-grid-down-v4') && swText.includes("rainviewer.com"),
+    'sw.js must be bumped to sphinx-grid-down-v4 and bypass caching for rainviewer.com'
+  );
+
+  // Verify zero direct photon.komoot.io/api/ bypasses outside geocodingEngine.ts
+  for (const relPath of [
+    'sphinx/sphinx-dashboard/src/components/DirectionsPanel.tsx',
+    'sphinx/sphinx-dashboard/src/components/CityCrimePanel.tsx',
+    'sphinx/sphinx-dashboard/src/components/SphinxMap.tsx',
+    'sphinx/sphinx-dashboard/src/lib/maya/mayaJarvisEngine.ts',
+    'sphinx/sphinx-dashboard/src/lib/intelligence/historicalWeatherEngine.ts',
+    'sphinx/sphinx-dashboard/src/components/GeocodingSearch.tsx',
+  ]) {
+    const content = fs.readFileSync(path.join(repoRoot, relPath), 'utf8');
+    assert.ok(!content.includes('photon.komoot.io/api/'), `${relPath} must route forward geocoding through geocodingEngine.ts`);
+  }
+  console.log('[PASS] GeocodingEngine (zero US assumption, entity-aware dedup, prefix postal, /api/geocode proxy, radar maxzoom=7, unified app-wide routing) verified');
 }
 
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

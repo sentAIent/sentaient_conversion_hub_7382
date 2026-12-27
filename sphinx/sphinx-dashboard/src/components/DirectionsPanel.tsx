@@ -28,6 +28,7 @@ import {
   Flame,
   CloudRain
 } from 'lucide-react';
+import { searchLocationsComprehensive } from '../lib/geo/geocodingEngine';
 import { 
   fetchDirections, 
   DirectionsResult, 
@@ -238,7 +239,7 @@ export function DirectionsPanel({
     }
   }, [pickedPoint]);
 
-  // Debounced Photon geocoding for text queries
+  // Debounced multi-provider global/country-aware geocoding for text queries
   const fetchSuggestions = async (query: string, target: 'origin' | 'dest') => {
     const trimmed = query.trim();
     if (!trimmed || trimmed.length < 2) {
@@ -268,24 +269,22 @@ export function DirectionsPanel({
 
     setIsSearchingGeocode(true);
     try {
-      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=5`);
-      if (!res.ok) throw new Error('Geocoding service unavailable');
-      const data = await res.json();
-      if (data && data.features) {
-        const parsed: GeocodeSuggestion[] = data.features.map((f: any) => {
-          const props = f.properties || {};
-          const contextParts = [props.city, props.state, props.country].filter(Boolean);
-          return {
-            name: props.name || props.street || props.city || 'Location',
-            context: contextParts.join(', '),
-            lng: f.geometry.coordinates[0],
-            lat: f.geometry.coordinates[1]
-          };
-        });
-        if (target === 'origin') setOriginSuggestions(parsed);
-        else setDestSuggestions(parsed);
-        setActiveDropdown(target);
-      }
+      const biasLat = origin?.lat ?? destination?.lat ?? undefined;
+      const biasLon = origin?.lng ?? destination?.lng ?? undefined;
+      const results = await searchLocationsComprehensive(trimmed, {
+        biasLat,
+        biasLon,
+        limit: 8,
+      });
+      const parsed: GeocodeSuggestion[] = results.map((s) => ({
+        name: s.name,
+        context: s.context || [s.city, s.state, s.country].filter(Boolean).join(', '),
+        lng: s.lon,
+        lat: s.lat,
+      }));
+      if (target === 'origin') setOriginSuggestions(parsed);
+      else setDestSuggestions(parsed);
+      setActiveDropdown(parsed.length > 0 ? target : null);
     } catch (e) {
       console.warn('Geocoding error:', e);
     } finally {

@@ -34,7 +34,7 @@ export class WeatherRadarService {
         const past = data.radar?.past || [];
         if (past.length > 0) {
           const latest = past[past.length - 1];
-          const tileUrl = `${host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
+          const tileUrl = `${host}${latest.path}/512/{z}/{x}/{y}/2/1_1.png`;
           this.cache = {
             success: true,
             tileUrl,
@@ -56,7 +56,7 @@ export class WeatherRadarService {
     const roundedTime = Math.floor(now / 600000) * 600; // 10-minute round
     this.cache = {
       success: true,
-      tileUrl: `https://tilecache.rainviewer.com/v2/radar/${roundedTime}/256/{z}/{x}/{y}/2/1_1.png`,
+      tileUrl: `https://tilecache.rainviewer.com/v2/radar/${roundedTime}/512/{z}/{x}/{y}/2/1_1.png`,
       timestamp: roundedTime,
       colorScheme: 'RainViewer-Tactical-Smooth',
       fallback: true

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, MapPin, Search, Eye, Flame, AlertTriangle, ArrowRight, X, ChevronRight, Sparkles, Settings2 } from 'lucide-react';
 import { CityCrimeData, NeighborhoodProfile, PRESET_METRO_NEIGHBORHOODS, getCityCrimeData } from '../lib/intelligence/crimeEngine';
 import { CrimeSettingsModal } from './CrimeSettingsModal';
+import { searchLocationsComprehensive } from '../lib/geo/geocodingEngine';
 
 interface CityCrimePanelProps {
   activeCityCrime: CityCrimeData | null;
@@ -81,34 +82,36 @@ export const CityCrimePanel: React.FC<CityCrimePanelProps> = ({
     }
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
+    const controller = new AbortController();
     debounceRef.current = setTimeout(async () => {
       try {
-        const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(cityInput)}&limit=5`);
-        const data = await res.json();
-        if (data?.features) {
-          const parsed = data.features.map((f: any) => {
-            const props = f.properties;
-            const contextParts = [props.city, props.state, props.country, props.postcode].filter(Boolean);
-            const primaryName = props.name || props.city || props.postcode || contextParts[0] || 'Unknown';
-            return {
-              name: primaryName,
-              context: contextParts.join(', '),
-              lat: f.geometry.coordinates[1],
-              lon: f.geometry.coordinates[0]
-            };
-          });
-          setSuggestions(parsed);
-          setShowSuggestions(true);
-        }
+        const results = await searchLocationsComprehensive(cityInput, {
+          biasLat: currentCoords?.lat,
+          biasLon: currentCoords?.lon,
+          limit: 8,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        const parsed = results.map((s) => ({
+          name: s.name,
+          context: s.context || [s.city, s.state, s.country, s.postcode].filter(Boolean).join(', '),
+          lat: s.lat,
+          lon: s.lon,
+        }));
+        setSuggestions(parsed);
+        setShowSuggestions(parsed.length > 0);
       } catch (err) {
-        console.error("Crime search autocomplete error:", err);
+        if (!controller.signal.aborted) {
+          console.error("Crime search autocomplete error:", err);
+        }
       }
     }, 300);
 
     return () => {
+      controller.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [cityInput]);
+  }, [cityInput, currentCoords?.lat, currentCoords?.lon]);
 
   const handleSelectSuggestion = (sugg: { name: string; context: string; lat: number; lon: number }) => {
     isSelectingRef.current = true;

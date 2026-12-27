@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Map, { Source, Layer, Marker } from 'react-map-gl/maplibre';
+import Map, { Source, Layer, Marker, NavigationControl } from 'react-map-gl/maplibre';
 import {
   MapPin,
   Navigation,
@@ -20,6 +20,10 @@ import {
   Link2,
 } from 'lucide-react';
 import { GeocodingSearch, GeocodingResult } from './GeocodingSearch';
+import {
+  guardTileRequestUrl,
+  RAINVIEWER_RADAR_MAX_ZOOM,
+} from '../lib/maps/tileZoomGuard';
 import {
   useSettings,
   isHomeLocationConfigured,
@@ -403,7 +407,8 @@ export function SphinxEmbedWidget() {
       if (grid) setGridOutages(grid);
       const latestRadarPath = rvRes?.radar?.past?.[rvRes.radar.past.length - 1]?.path;
       if (latestRadarPath) {
-        setRainTileUrl(`https://tilecache.rainviewer.com${latestRadarPath}/256/{z}/{x}/{y}/2/1_1.png`);
+        const rvHost = rvRes?.host || 'https://tilecache.rainviewer.com';
+        setRainTileUrl(`${rvHost}${latestRadarPath}/512/{z}/{x}/{y}/2/1_1.png`);
       }
       if (layers.radar) {
         fetchNoaaHmsSmokeGeoJson().then((fc) => { if (fc) setHmsSmoke(fc); }).catch(() => {});
@@ -713,6 +718,8 @@ export function SphinxEmbedWidget() {
               <GeocodingSearch
                 onLocationSelected={handleSearchSelect}
                 placeholder="Search city, ZIP, or address..."
+                biasLat={location?.lat}
+                biasLon={location?.lon}
               />
             </div>
             <button
@@ -872,7 +879,10 @@ export function SphinxEmbedWidget() {
                   longitude: location.lon,
                   zoom: 8.5,
                 }}
+                minZoom={1}
+                maxZoom={18}
                 mapStyle={CARTO_DARK_STYLE}
+                transformRequest={(url) => ({ url: guardTileRequestUrl(url) })}
                 style={{ width: '100%', height: '100%' }}
                 interactiveLayerIds={['embed-pins-layer']}
                 onClick={(e) => {
@@ -880,6 +890,7 @@ export function SphinxEmbedWidget() {
                   setSelectedPinInfo(info ? String(info) : null);
                 }}
               >
+                <NavigationControl position="bottom-right" showCompass={false} />
                 <Marker longitude={location.lon} latitude={location.lat}>
                   <div
                     className="w-3.5 h-3.5 rounded-full border-2 border-white shadow-lg"
@@ -887,8 +898,8 @@ export function SphinxEmbedWidget() {
                   />
                 </Marker>
                 {layers.radar && rainTileUrl && (
-                  <Source id="embed-rain-source" type="raster" tiles={[rainTileUrl]} tileSize={256}>
-                    <Layer id="embed-rain-layer" type="raster" paint={{ 'raster-opacity': 0.55 }} />
+                  <Source id="embed-rain-source" type="raster" tiles={[rainTileUrl]} tileSize={512} minzoom={0} maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}>
+                    <Layer id="embed-rain-layer" type="raster" paint={{ 'raster-opacity': 0.55, 'raster-resampling': 'linear' }} />
                   </Source>
                 )}
                 {layers.radar && hmsSmoke && hmsSmoke.features.length > 0 && (

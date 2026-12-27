@@ -1258,10 +1258,55 @@ async function main() {
       `[LibraryPublisher] Content mix selected FRESH generated post (${selected.map((c) => `${c.brandName}: "${c.title}"`).join('; ')}).`
     );
   } else if (tierInventory && tierInventory.autoEligible.length > 0) {
-    selected = tierInventory.autoEligible.slice(0, args.limit).map((c) => ({
-      ...c,
-      contentOrigin: 'library_archive',
-    }));
+    if (!args.brand) {
+      // Smart Open-Account Rotation: prefer candidates whose brand-specific IG account is currently OPEN
+      // so high-frequency app-page publishing cycles cleanly across independent brand accounts.
+      const envForProbe = { ...process.env, AUTOPILOT_USE_CONFIG_DEFAULTS: 'true' };
+      const enriched = tierInventory.autoEligible.map((c, idx) => {
+        const bMeta = resolveLibraryBrandMeta(c.brandName || c.brandId, catalog);
+        const igProbe = resolveBrandPlatformTargets({
+          platform: 'instagram',
+          brand: bMeta,
+          env: envForProbe,
+          contentScore: c.score,
+        });
+        const check = filterTargetsBySafeCeilings({
+          platforms: ['instagram'],
+          brandId: bMeta.id,
+          instagramTargets: igProbe.targets,
+          instagramPlacements: activeIgPlacements,
+          ledgerEntries: ledger.entries,
+          limits: scheduleCfg.platformSafeLimits || {},
+        });
+        const appOnlyIds = igProbe.targets.filter(
+          (id) => id !== '17841467094169108' && id !== '17841466889608731'
+        );
+        const appOpen =
+          appOnlyIds.length > 0
+            ? appOnlyIds.some((id) => (check.allowedInstagramAccountPlacements[id] || []).length > 0)
+            : check.allowedPlatforms.includes('instagram');
+        const scoreBand = c.score >= 90 ? 1 : 0;
+        const lastBrandTs = (ledger.entries || [])
+          .filter((e) => !e.dryRun && String(e.brandId || '').toLowerCase() === bMeta.id)
+          .reduce((mx, e) => Math.max(mx, new Date(e.publishedAt || 0).getTime() || 0), 0);
+        return { c, idx, appOpen, scoreBand, lastBrandTs };
+      });
+      enriched.sort((a, b) => {
+        if (a.appOpen !== b.appOpen) return a.appOpen ? -1 : 1;
+        if (a.scoreBand !== b.scoreBand) return b.scoreBand - a.scoreBand;
+        if (a.lastBrandTs !== b.lastBrandTs) return a.lastBrandTs - b.lastBrandTs;
+        return a.idx - b.idx;
+      });
+      selected = enriched.slice(0, args.limit).map((x) => ({
+        ...x.c,
+        contentOrigin: 'library_archive',
+      }));
+    } else {
+      selected = tierInventory.autoEligible.slice(0, args.limit).map((c) => ({
+        ...c,
+        contentOrigin: 'library_archive',
+      }));
+    }
     console.log(
       `[LibraryPublisher] Content mix selected TOP-TIER library post (${selected.map((c) => `[${c.score}%] ${c.brandName}: "${c.title}"`).join('; ')}).`
     );
@@ -1715,7 +1760,12 @@ async function main() {
       platform: 'instagram',
       brand: brandMeta,
       env: effectiveEnv,
+      contentScore: candidate.score,
+      qaScore: qaReport?.score ?? null,
     });
+    console.log(
+      `[InstagramHubRouting] ${brandMeta.id} (score=${candidate.score}, qa=${qaReport?.score ?? 'n/a'}) -> targets=${JSON.stringify(igRouting.targets)} curatedHubs=${JSON.stringify(igRouting.curatedHubIds || [])}`
+    );
     const safeCeilingCheck = filterTargetsBySafeCeilings({
       platforms: targetPlatforms,
       brandId: brandMeta.id,
@@ -1756,6 +1806,8 @@ async function main() {
 
     const mediaWithCeilings = {
       ...media,
+      contentScore: candidate.score,
+      qaScore: qaReport?.score ?? null,
       useTrialReel,
       trialGraduationStrategy,
       allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
