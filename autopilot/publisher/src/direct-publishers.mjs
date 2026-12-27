@@ -68,7 +68,10 @@ function normalizeLinkedinUrn(raw) {
  * Inspects environment variables and reports readiness for all 7 direct official platform APIs.
  */
 export function detectDirectPublishers(env = process.env) {
-  const liTokenOk = isValidSecret(env.LINKEDIN_ACCESS_TOKEN);
+  const liTokenOk =
+    isValidSecret(env.LINKEDIN_ACCESS_TOKEN) ||
+    isValidSecret(env.LINKEDIN_ORG_ACCESS_TOKEN) ||
+    isValidSecret(env.LINKEDIN_PERSONAL_ACCESS_TOKEN);
   const liAuthor =
     normalizeLinkedinUrn(env.LINKEDIN_AUTHOR_URN) ||
     normalizeLinkedinUrn(env.LINKEDIN_ORG_ID) ||
@@ -370,11 +373,15 @@ export async function resolveLinkedinAuthorUrns(token, env = process.env, routin
   }
 
   const effectiveTargets = rawTargets.length > 0 ? rawTargets : [await resolveLinkedinAuthorUrn(token, env)];
+  const personalLookupToken =
+    (isValidSecret(env.LINKEDIN_PERSONAL_ACCESS_TOKEN) && env.LINKEDIN_PERSONAL_ACCESS_TOKEN.trim()) ||
+    (isValidSecret(env.LINKEDIN_ACCESS_TOKEN) && env.LINKEDIN_ACCESS_TOKEN.trim()) ||
+    token;
   let cachedPersonUrn = null;
   const resolvePersonal = async () => {
     if (cachedPersonUrn) return cachedPersonUrn;
     const res = await fetch('https://api.linkedin.com/v2/userinfo', {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${personalLookupToken}` },
     });
     if (res.ok) {
       const data = await res.json().catch(() => null);
@@ -442,20 +449,22 @@ export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy } = {
 
 export async function publishDirectLinkedIn({ brand, copy, media, env = process.env } = {}) {
   const routing = resolveBrandPlatformTargets({ platform: 'linkedin', brand, env });
-  const token = (routing.tokenOverride || env.LINKEDIN_ACCESS_TOKEN)?.trim();
-  if (!isValidSecret(token)) {
-    return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: 'Missing LINKEDIN_ACCESS_TOKEN' };
+  const personalToken =
+    routing.tokenOverride ||
+    (isValidSecret(env.LINKEDIN_PERSONAL_ACCESS_TOKEN) ? env.LINKEDIN_PERSONAL_ACCESS_TOKEN.trim() : null) ||
+    (isValidSecret(env.LINKEDIN_ACCESS_TOKEN) ? env.LINKEDIN_ACCESS_TOKEN.trim() : null);
+  const orgToken =
+    routing.tokenOverride ||
+    (isValidSecret(env.LINKEDIN_ORG_ACCESS_TOKEN) ? env.LINKEDIN_ORG_ACCESS_TOKEN.trim() : null) ||
+    (isValidSecret(env.LINKEDIN_ACCESS_TOKEN) ? env.LINKEDIN_ACCESS_TOKEN.trim() : null);
+  const primaryLookupToken = personalToken || orgToken;
+  if (!isValidSecret(primaryLookupToken)) {
+    return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: 'Missing LINKEDIN_ACCESS_TOKEN / LINKEDIN_ORG_ACCESS_TOKEN' };
   }
 
   try {
-    const authors = await resolveLinkedinAuthorUrns(token, env, routing);
+    const authors = await resolveLinkedinAuthorUrns(primaryLookupToken, env, routing);
     const baseCommentary = String(copy?.linkedinPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 2900);
-    const liHeaders = {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      'LinkedIn-Version': getLinkedinApiVersion(env),
-      'X-Restli-Protocol-Version': '2.0.0',
-    };
     const imagePath = media?.cardPath && fs.existsSync(media.cardPath) ? media.cardPath : null;
     const imageBytes = imagePath ? fs.readFileSync(imagePath) : null;
     const imageMime = imagePath ? getMimeType(imagePath) : null;
@@ -463,6 +472,29 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
     const accountResults = [];
     for (const author of authors) {
       const isPerson = author.startsWith('urn:li:person:');
+      const authorToken = isPerson ? (personalToken || orgToken) : (orgToken || personalToken);
+      if (!isValidSecret(authorToken)) {
+        accountResults.push({
+          accountId: author,
+          accountType: isPerson ? 'person' : 'organization',
+          success: false,
+          postId: null,
+          postUrl: null,
+          mediaAttached: false,
+          status: 0,
+          error: isPerson
+            ? 'Missing LINKEDIN_PERSONAL_ACCESS_TOKEN / LINKEDIN_ACCESS_TOKEN'
+            : 'Missing LINKEDIN_ORG_ACCESS_TOKEN / LINKEDIN_ACCESS_TOKEN',
+        });
+        continue;
+      }
+
+      const liHeaders = {
+        Authorization: `Bearer ${authorToken}`,
+        'Content-Type': 'application/json',
+        'LinkedIn-Version': getLinkedinApiVersion(env),
+        'X-Restli-Protocol-Version': '2.0.0',
+      };
       const commentary =
         authors.length > 1 && isPerson
           ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy })
@@ -484,7 +516,7 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
               const putRes = await fetch(uploadUrl, {
                 method: 'PUT',
                 headers: {
-                  Authorization: `Bearer ${token}`,
+                  Authorization: `Bearer ${authorToken}`,
                   'Content-Type': imageMime,
                 },
                 body: imageBytes,

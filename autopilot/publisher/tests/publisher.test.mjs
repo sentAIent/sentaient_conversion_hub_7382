@@ -3973,6 +3973,50 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
     assert.equal(resB.accountResults[0].success, false);
     assert.equal(resB.accountResults[1].success, true);
     assert.ok(Array.isArray(resB.warnings) && resB.warnings.length === 1);
+
+    // Case C: Separate LinkedIn Developer Apps (LINKEDIN_ORG_ACCESS_TOKEN + LINKEDIN_ACCESS_TOKEN)
+    const authHeadersSeen = [];
+    globalThis.fetch = async (url, opts) => {
+      const auth = opts?.headers?.Authorization || '';
+      authHeadersSeen.push({ url, auth });
+      if (url.includes('/v2/userinfo')) {
+        assert.equal(auth, 'Bearer person_tok_xyz');
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        const body = JSON.parse(opts.body);
+        const expected = body.initializeUploadRequest.owner.includes('organization') ? 'Bearer org_tok_abc' : 'Bearer person_tok_xyz';
+        assert.equal(auth, expected, 'initializeUpload must use account-matched LinkedIn app token');
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://upload.linkedin.test/c', image: 'urn:li:image:c' } }) };
+      }
+      if (url.startsWith('https://upload.linkedin.test/')) {
+        return { ok: true, status: 201 };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        const expected = body.author.includes('organization') ? 'Bearer org_tok_abc' : 'Bearer person_tok_xyz';
+        assert.equal(auth, expected, '/rest/posts must use account-matched LinkedIn app token');
+        const id = body.author.includes('organization') ? 'urn:li:share:org444' : 'urn:li:share:person555';
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? id : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resC = await publishDirectLinkedIn({
+      brand,
+      copy: baseCopy,
+      media: { cardPath: tmpCard },
+      env: {
+        LINKEDIN_ACCESS_TOKEN: 'person_tok_xyz',
+        LINKEDIN_ORG_ACCESS_TOKEN: 'org_tok_abc',
+        LINKEDIN_ORG_ID: '103042291',
+        LINKEDIN_POST_BOTH: 'true',
+      },
+    });
+    assert.equal(resC.success, true);
+    assert.equal(resC.accountResults.length, 2);
+    assert.ok(authHeadersSeen.some((h) => h.url.includes('/rest/posts') && h.auth === 'Bearer org_tok_abc'));
+    assert.ok(authHeadersSeen.some((h) => h.url.includes('/rest/posts') && h.auth === 'Bearer person_tok_xyz'));
   } finally {
     globalThis.fetch = prevFetch;
     fs.rmSync(tmpCard, { force: true });
