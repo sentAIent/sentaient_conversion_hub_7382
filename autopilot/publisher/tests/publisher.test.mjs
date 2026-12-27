@@ -1594,7 +1594,7 @@ test('INSTAGRAM_ALWAYS_PUBLISH_IDS always includes @sentaient.ai + @sentaient.sa
   assert.ok(status.statuses.instagram.notes.includes('178414999999999'));
 });
 
-test('brand-accounts.json maps all 15 SentAIent brands and fans out IG posts to @sentaient.ai + @sentaient.sai + app account', () => {
+test('brand-accounts.json maps all 15 SentAIent brands and enforces curated split-hub IG routing', () => {
   const cfg = loadBrandAccountsConfig();
   const expectedBrands = [
     'sentaient', 'interstellar', 'fantasyquant', 'autopilot', 'lightspeed',
@@ -1605,21 +1605,75 @@ test('brand-accounts.json maps all 15 SentAIent brands and fans out IG posts to 
     assert.ok(Array.isArray(cfg.brands?.[b]?.instagramAccountIds) && cfg.brands[b].instagramAccountIds.length > 0, `Missing IG mapping for ${b}`);
   }
 
-  const ice = resolveBrandPlatformTargets({
-    platform: 'instagram',
-    brand: { id: 'icebreaker' },
-    env: {},
-    useConfigDefaults: true,
-  });
-  assert.deepEqual(ice.targets, ['17841467094169108', '17841466889608731', '17841441653563229']);
+  // @sentaient.ai hub (17841467094169108): autopilot, legaleagle, sentaient, icebreaker (score>=90, qa>=92)
+  for (const [brandId, appIg] of [
+    ['autopilot', '17841414269373720'],
+    ['legaleagle', '17841444238790825'],
+    ['icebreaker', '17841441653563229'],
+  ]) {
+    const high = resolveBrandPlatformTargets({
+      platform: 'instagram',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+      contentScore: 95,
+      qaScore: 94,
+    });
+    assert.deepEqual(high.targets, [appIg, '17841467094169108'], `${brandId} high-tier must route to app + @sentaient.ai ONLY`);
+    assert.equal(high.targets.includes('17841466889608731'), false);
 
-  const ls = resolveBrandPlatformTargets({
+    // Lower score (< 90) stays EXCLUSIVELY on app-specific IG account
+    const appOnly = resolveBrandPlatformTargets({
+      platform: 'instagram',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+      contentScore: 84,
+      qaScore: 94,
+    });
+    assert.deepEqual(appOnly.targets, [appIg], `${brandId} A-tier (<90) must stay on app-specific IG account only`);
+  }
+
+  // sentaient itself stays strictly on @sentaient.ai
+  const sent = resolveBrandPlatformTargets({
     platform: 'instagram',
-    brand: { id: 'lightspeed' },
+    brand: { id: 'sentaient' },
     env: {},
     useConfigDefaults: true,
+    contentScore: 95,
+    qaScore: 94,
   });
-  assert.deepEqual(ls.targets, ['17841467094169108', '17841466889608731', '17841414449074170', '17841447119034732']);
+  assert.deepEqual(sent.targets, ['17841467094169108']);
+
+  // @sentaient.sai hub (17841466889608731): mindwave, maya, sphinx, interstellar (score>=90, qa>=92)
+  for (const [brandId, appIg] of [
+    ['mindwave', '17841441184680710'],
+    ['maya', '17841468610651617'],
+    ['sphinx', '17841480917335692'],
+    ['interstellar', '17841409511908367'],
+  ]) {
+    const high = resolveBrandPlatformTargets({
+      platform: 'instagram',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+      contentScore: 95,
+      qaScore: 94,
+    });
+    assert.deepEqual(high.targets, [appIg, '17841466889608731'], `${brandId} high-tier must route to app + @sentaient.sai ONLY`);
+    assert.equal(high.targets.includes('17841467094169108'), false);
+
+    // Lower QA (< 92) stays EXCLUSIVELY on app-specific IG account
+    const qaLow = resolveBrandPlatformTargets({
+      platform: 'instagram',
+      brand: { id: brandId },
+      env: {},
+      useConfigDefaults: true,
+      contentScore: 96,
+      qaScore: 88,
+    });
+    assert.deepEqual(qaLow.targets, [appIg], `${brandId} with QA<92 must stay on app-specific IG account only`);
+  }
 });
 
 test('refreshTikTokOAuth2Token rotates and persists TikTok OAuth 2.0 refresh tokens', async () => {
@@ -2113,11 +2167,12 @@ test('validateBrandContentIntegrity blocks cross-brand contamination for Elevate
   assert.equal(picks[0].libraryId, 'good_el');
 });
 
-test('schedule-config enforces safe 60m default + 5am-11pm / 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
+test('schedule-config enforces safe 30m app-page default + 5am-11pm / 2am overnight in Pacific Time (PST & PDT DST-aware)', () => {
   const defaultSlots = computeScheduledSlotMinutes(DEFAULT_SCHEDULE_CONFIG);
-  assert.equal(DEFAULT_SCHEDULE_CONFIG.daytimeWindow.intervalMinutes, 60);
-  assert.equal(DEFAULT_SCHEDULE_CONFIG.maxPostsPer24h, 18);
-  assert.equal(defaultSlots.length, 20); // 19 daytime (05:00..23:00 hourly) + 1 overnight (02:00)
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.daytimeWindow.intervalMinutes, 30);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.maxPostsPer24h, 32);
+  assert.equal(DEFAULT_SCHEDULE_CONFIG.minCooldownMinutes, 25);
+  assert.equal(defaultSlots.length, 38); // 37 daytime (05:00..23:00 every 30m) + 1 overnight (02:00)
 
   const cfg30 = {
     ...DEFAULT_SCHEDULE_CONFIG,

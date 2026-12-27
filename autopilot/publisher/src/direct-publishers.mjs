@@ -795,7 +795,13 @@ async function resolveInstagramBusinessId(token, env) {
 }
 
 export async function publishDirectInstagram({ brand, copy, media, runId, env = process.env } = {}) {
-  const routing = resolveBrandPlatformTargets({ platform: 'instagram', brand, env });
+  const routing = resolveBrandPlatformTargets({
+    platform: 'instagram',
+    brand,
+    env,
+    contentScore: media?.contentScore ?? null,
+    qaScore: media?.qaScore ?? null,
+  });
   const token = routing.tokenOverride || getInstagramToken(env);
   if (!token) {
     return { platform: 'instagram', provider: 'direct_meta_graph', success: false, error: 'Missing Meta token for Instagram' };

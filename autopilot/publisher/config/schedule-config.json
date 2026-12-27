@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-27T04:55:22.210Z",
+  "updatedAt": "2026-12-27T05:07:04.423Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -9,7 +9,7 @@
     "startMinute": 0,
     "endHour": 23,
     "endMinute": 0,
-    "intervalMinutes": 60
+    "intervalMinutes": 30
   },
   "overnightSlots": [
     "02:00"
@@ -24,8 +24,8 @@
     "sun"
   ],
   "slotToleranceMinutes": 14,
-  "maxPostsPer24h": 18,
-  "minCooldownMinutes": 50,
+  "maxPostsPer24h": 24,
+  "minCooldownMinutes": 25,
   "platformSafeLimits": {
     "linkedin": {
       "maxPer24h": 2,
