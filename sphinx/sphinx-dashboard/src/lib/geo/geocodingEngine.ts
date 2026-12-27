@@ -1,3 +1,5 @@
+import { getGeocodeApiUrl } from '../apiConfig';
+
 export type GeocodingCategory =
   | 'postal'
   | 'ski_resort'
@@ -20,13 +22,14 @@ export interface GeocodingSuggestion {
   category: GeocodingCategory;
   icon: string;
   zoom?: number;
-  source?: 'curated' | 'zippopotam' | 'nominatim' | 'photon' | 'open_meteo';
+  source?: 'curated' | 'zippopotam' | 'arcgis' | 'nominatim' | 'photon' | 'open_meteo';
   population?: number;
   metadata?: any;
 }
 
 export interface PostalQueryInfo {
   isPostal: boolean;
+  isPostalPrefix?: boolean;
   code: string;
   zippopotamCountries: string[];
   nominatimCountry: string | null;
@@ -39,6 +42,7 @@ export interface ComprehensiveSearchOptions {
   limit?: number;
   signal?: AbortSignal;
   fetchFn?: typeof fetch;
+  proxyUrl?: string | null;
   curatedMatches?: GeocodingSuggestion[];
 }
 
@@ -566,12 +570,51 @@ export function detectPostalQuery(
     };
   }
 
+  // Partial / prefix postal codes (3-digit numeric, UK outward code, CA FSA)
+  if (/^\d{3}$/.test(clean)) {
+    return {
+      isPostal: true,
+      isPostalPrefix: true,
+      code: clean,
+      zippopotamCountries: [],
+      nominatimCountry: cc,
+    };
+  }
+  if (/^[A-Za-z]\d[A-Za-z]$/.test(clean)) {
+    return {
+      isPostal: true,
+      isPostalPrefix: true,
+      code: clean.toUpperCase(),
+      zippopotamCountries: ['CA'],
+      nominatimCountry: 'CA',
+    };
+  }
+  if (/^[A-Za-z]{1,2}\d[A-Za-z\d]?$/.test(clean) && !/^\d/.test(clean)) {
+    return {
+      isPostal: true,
+      isPostalPrefix: true,
+      code: clean.toUpperCase(),
+      zippopotamCountries: ['GB'],
+      nominatimCountry: 'GB',
+    };
+  }
+
   return {
     isPostal: false,
     code: clean,
     zippopotamCountries: [],
     nominatimCountry: cc,
   };
+}
+
+function isPostalLikeName(name: string): boolean {
+  const s = name.trim();
+  return (
+    /^\d{4,6}$/.test(s) ||
+    /^\d{2,5}[-\s]\d{2,4}$/.test(s) ||
+    /^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$/i.test(s) ||
+    /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i.test(s)
+  );
 }
 
 function classifyPhotonCategory(props: any, name: string): {
@@ -583,7 +626,11 @@ function classifyPhotonCategory(props: any, name: string): {
   const osmKey = String(props?.osm_key || '').toLowerCase();
   const osmVal = String(props?.osm_value || '').toLowerCase();
 
-  if (osmKey === 'boundary' && osmVal === 'postal_code') {
+  if (
+    (osmKey === 'boundary' && osmVal === 'postal_code') ||
+    osmVal === 'postcode' ||
+    isPostalLikeName(name)
+  ) {
     return { category: 'postal', icon: '📮', zoom: 12 };
   }
   if (
@@ -671,9 +718,14 @@ async function fetchJsonSafe(
   }
 }
 
+function normText(v?: string): string {
+  return String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function richnessScore(s: GeocodingSuggestion): number {
   let score = 0;
   if (s.source === 'zippopotam') score += 5;
+  if (s.source === 'arcgis') score += 5;
   if (s.source === 'curated') score += 6;
   if (s.city) score += 2;
   if (s.state) score += 2;
@@ -702,7 +754,8 @@ export function rankAndDeduplicateSuggestions(
   const cleanQuery = query.trim().toLowerCase();
   const inferred = normalizeCountryCode(options?.inferredCountry) || null;
   const postalInfo = detectPostalQuery(query, inferred);
-  const limit = options?.limit ?? 12;
+  const codeNorm = normText(postalInfo.code);
+  const limit = options?.limit ?? 20;
   const hasBias =
     typeof options?.biasLat === 'number' &&
     typeof options?.biasLon === 'number' &&
@@ -714,25 +767,36 @@ export function rankAndDeduplicateSuggestions(
     const itemCc = normalizeCountryCode(s.countryCode) || normalizeCountryCode(s.country);
     const nameLower = (s.name || '').toLowerCase();
     const postLower = (s.postcode || '').toLowerCase();
+    const postNorm = normText(s.postcode);
+    const nameNorm = normText(s.name);
     const codeLower = postalInfo.code.toLowerCase();
 
     const matchesInferred = Boolean(inferred && itemCc && itemCc === inferred);
     const isExactPostalMatch =
       postalInfo.isPostal &&
-      (postLower === codeLower ||
-        postLower.startsWith(`${codeLower}-`) ||
-        nameLower.includes(codeLower));
+      codeNorm.length > 0 &&
+      (postNorm === codeNorm || postLower.startsWith(`${codeLower}-`));
+    const isPrefixPostalMatch =
+      postalInfo.isPostal &&
+      codeNorm.length > 0 &&
+      !isExactPostalMatch &&
+      (postNorm.startsWith(codeNorm) || nameNorm.includes(codeNorm));
 
     if (inferred) {
       if (isExactPostalMatch && matchesInferred) score += 600;
-      else if (matchesInferred) score += 160;
-    } else if (isExactPostalMatch) {
-      // Neutral global mode: exact postal matches across any country rank equally high
-      score += 220;
+      else if (isPrefixPostalMatch && matchesInferred) score += 420;
+      else if (isExactPostalMatch) score += 260;
+      else if (isPrefixPostalMatch) score += 190;
+      else if (matchesInferred) score += 140;
+    } else {
+      // Neutral global mode: exact/prefix postal matches across any country rank equally high
+      if (isExactPostalMatch) score += 260;
+      else if (isPrefixPostalMatch) score += 190;
     }
 
     if (s.source === 'curated') score += 140;
     if (s.source === 'zippopotam' && (!inferred || matchesInferred)) score += 60;
+    if (s.source === 'arcgis') score += 35;
 
     if (nameLower === cleanQuery || (postLower && postLower === cleanQuery)) {
       score += 120;
@@ -756,7 +820,8 @@ export function rankAndDeduplicateSuggestions(
     return score;
   };
 
-  // Geographic + country-aware deduplication (never collapse by bare name alone)
+  // Entity-aware deduplication: NEVER collapse distinct ZIPs, neighborhoods, streets, or POIs
+  // just because they are within a few kilometers of each other.
   const kept: GeocodingSuggestion[] = [];
   for (const item of suggestions) {
     if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) continue;
@@ -765,6 +830,9 @@ export function rankAndDeduplicateSuggestions(
       ...item,
       countryCode: itemCc,
     };
+    const nName = normText(normalizedItem.name);
+    const nPost = normText(normalizedItem.postcode);
+    const nState = normText(normalizedItem.state);
 
     const dupIdx = kept.findIndex((existing) => {
       const sameCountry =
@@ -774,11 +842,46 @@ export function rankAndDeduplicateSuggestions(
       if (!sameCountry) return false;
 
       const distDeg = haversineApproxDeg(existing.lat, existing.lon, normalizedItem.lat, normalizedItem.lon);
-      if (distDeg < 0.04) return true;
+      const eName = normText(existing.name);
+      const ePost = normText(existing.postcode);
+      const eState = normText(existing.state);
 
-      const sameName = existing.name.toLowerCase() === normalizedItem.name.toLowerCase();
-      const sameState = (existing.state || '').toLowerCase() === (normalizedItem.state || '').toLowerCase();
-      return sameName && sameState && Boolean(existing.state);
+      // 1. Same postal code in the same area across multiple providers
+      if (
+        existing.category === 'postal' &&
+        normalizedItem.category === 'postal' &&
+        ePost &&
+        nPost &&
+        ePost === nPost &&
+        distDeg < 0.03
+      ) {
+        return true;
+      }
+
+      // 2. Same normalized name within ~1.5 km
+      if (eName && nName && eName === nName && distDeg < 0.015) {
+        return true;
+      }
+
+      // 3. Effectively identical coordinate & category (~120 m)
+      if (distDeg < 0.0012 && existing.category === normalizedItem.category) {
+        return true;
+      }
+
+      // 4. Same normalized name, same state, and same category
+      if (
+        eName &&
+        nName &&
+        eName === nName &&
+        eState &&
+        nState &&
+        eState === nState &&
+        existing.category === normalizedItem.category
+      ) {
+        return true;
+      }
+
+      return false;
     });
 
     if (dupIdx === -1) {
@@ -807,6 +910,7 @@ export async function searchLocationsComprehensive(
     ? normalizeCountryCode(options.inferredCountry) || null
     : inferUserCountry({ biasLat: options.biasLat, biasLon: options.biasLon });
 
+  const limit = options.limit ?? 20;
   const fetchFn = options.fetchFn || (typeof fetch === 'function' ? fetch : undefined);
   const curated = options.curatedMatches || [];
 
@@ -815,22 +919,85 @@ export async function searchLocationsComprehensive(
       inferredCountry,
       biasLat: options.biasLat,
       biasLon: options.biasLon,
-      limit: options.limit ?? 12,
+      limit,
     });
   }
 
   const postalInfo = detectPostalQuery(cleanQuery, inferredCountry);
   const collected: GeocodingSuggestion[] = [...curated];
-  const tasks: Promise<void>[] = [];
   const signal = options.signal;
 
-  const biasParams =
+  const hasBias =
     typeof options.biasLat === 'number' &&
     typeof options.biasLon === 'number' &&
     Number.isFinite(options.biasLat) &&
-    Number.isFinite(options.biasLon)
-      ? `&lat=${options.biasLat.toFixed(4)}&lon=${options.biasLon.toFixed(4)}`
-      : '';
+    Number.isFinite(options.biasLon);
+
+  const biasParams = hasBias
+    ? `&lat=${options.biasLat!.toFixed(4)}&lon=${options.biasLon!.toFixed(4)}`
+    : '';
+
+  // Determine server-side proxy URL:
+  // - explicit proxyUrl wins (including null to disable)
+  // - custom injected fetchFn (unit tests) defaults to null unless proxyUrl is explicitly provided
+  // - runtime browser / Capacitor defaults to getGeocodeApiUrl()
+  const effectiveProxyUrl =
+    options.proxyUrl !== undefined
+      ? options.proxyUrl
+      : options.fetchFn
+        ? null
+        : getGeocodeApiUrl();
+
+  if (effectiveProxyUrl) {
+    const proxyParams = new URLSearchParams();
+    proxyParams.set('q', cleanQuery);
+    proxyParams.set('limit', String(Math.max(limit, 20)));
+    if (inferredCountry) proxyParams.set('country', inferredCountry);
+    if (hasBias) {
+      proxyParams.set('lat', options.biasLat!.toFixed(4));
+      proxyParams.set('lon', options.biasLon!.toFixed(4));
+    }
+    const proxyData = await fetchJsonSafe(
+      fetchFn,
+      `${effectiveProxyUrl}?${proxyParams.toString()}`,
+      5500,
+      signal
+    );
+    const proxyResults: any[] = Array.isArray(proxyData?.results) ? proxyData.results : [];
+    for (const r of proxyResults) {
+      const lat = Number(r?.lat);
+      const lon = Number(r?.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      collected.push({
+        id: String(r.id || `proxy-${lat.toFixed(4)}-${lon.toFixed(4)}`),
+        name: String(r.name || cleanQuery),
+        context: String(r.context || ''),
+        lat,
+        lon,
+        city: r.city || undefined,
+        state: r.state || undefined,
+        country: r.country || undefined,
+        countryCode: normalizeCountryCode(r.countryCode) || normalizeCountryCode(r.country),
+        postcode: r.postcode || undefined,
+        category: r.category || (postalInfo.isPostal ? 'postal' : 'location'),
+        icon: r.icon || (postalInfo.isPostal ? '📮' : '📍'),
+        zoom: Number(r.zoom) || 12,
+        source: r.source || 'arcgis',
+        population: Number(r.population) || undefined,
+      });
+    }
+    if (proxyResults.length >= 4) {
+      return rankAndDeduplicateSuggestions(collected, cleanQuery, {
+        inferredCountry: inferredCountry || postalInfo.nominatimCountry,
+        biasLat: options.biasLat,
+        biasLon: options.biasLon,
+        limit,
+      });
+    }
+  }
+
+  // Direct CORS fallback (used when proxy is unavailable or returned fewer than 4 hits)
+  const tasks: Promise<void>[] = [];
 
   const pushPhotonTask = (limitCount: number) => {
     const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanQuery)}&limit=${limitCount}&lang=en${biasParams}`;
@@ -847,6 +1014,7 @@ export async function searchLocationsComprehensive(
           const cls = classifyPhotonCategory(props, name);
           const cc = normalizeCountryCode(props.countrycode) || normalizeCountryCode(props.country);
           const context = [props.city, props.state, props.country, props.postcode].filter(Boolean).join(', ');
+          const postcode = props.postcode || (cls.category === 'postal' && isPostalLikeName(name) ? name : undefined);
           collected.push({
             id: `photon-${idx}-${props.osm_id || `${lat}-${lon}`}`,
             name,
@@ -857,7 +1025,7 @@ export async function searchLocationsComprehensive(
             state: props.state || undefined,
             country: props.country || (cc ? ISO_TO_COUNTRY_NAME[cc] : undefined),
             countryCode: cc,
-            postcode: props.postcode || undefined,
+            postcode,
             category: cls.category,
             icon: cls.icon,
             zoom: cls.zoom,
@@ -869,7 +1037,7 @@ export async function searchLocationsComprehensive(
   };
 
   const pushOpenMeteoTask = (searchTerm: string) => {
-    const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchTerm)}&count=10&language=en&format=json`;
+    const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchTerm)}&count=20&language=en&format=json`;
     tasks.push(
       fetchJsonSafe(fetchFn, omUrl, 5000, signal).then((data) => {
         if (!data || !Array.isArray(data.results)) return;
@@ -902,7 +1070,8 @@ export async function searchLocationsComprehensive(
     );
   };
 
-  const pushNominatimTask = (url: string, idPrefix: string, isPostal: boolean, fallbackCc?: string) => {
+  const pushNominatimSingleTask = (searchTerm: string, isPostal: boolean) => {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(searchTerm)}&format=jsonv2&addressdetails=1&limit=15`;
     tasks.push(
       fetchJsonSafe(fetchFn, url, 6000, signal).then((data) => {
         if (!Array.isArray(data)) return;
@@ -911,7 +1080,7 @@ export async function searchLocationsComprehensive(
           const lon = Number(item.lon);
           if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
           const addr = item.address || {};
-          const cc = normalizeCountryCode(addr.country_code) || fallbackCc;
+          const cc = normalizeCountryCode(addr.country_code);
           const country = addr.country || (cc ? ISO_TO_COUNTRY_NAME[cc] : undefined);
           const city = addr.city || addr.town || addr.village || addr.hamlet || addr.suburb || addr.county || '';
           const state = addr.state || '';
@@ -923,14 +1092,15 @@ export async function searchLocationsComprehensive(
               cleanQuery
           );
           const display = [city, state].filter(Boolean).join(', ');
-          const name = isPostal
+          const isPostalHit = isPostal || item.type === 'postcode';
+          const name = isPostalHit
             ? (display ? `${display} ${postcode || postalInfo.code}` : `${postcode || postalInfo.code}${country ? ` (${country})` : ''}`)
             : rawName;
-          const cls = classifyNominatimCategory(item, isPostal);
+          const cls = classifyNominatimCategory(item, isPostalHit);
           collected.push({
-            id: `${idPrefix}-${item.place_id || `${lat}-${lon}`}`,
+            id: `nom-${item.place_id || `${lat}-${lon}`}`,
             name,
-            context: [addr.county, state, country, !isPostal ? postcode : ''].filter(Boolean).join(', ') || String(item.display_name || ''),
+            context: [addr.county, state, country, !isPostalHit ? postcode : ''].filter(Boolean).join(', ') || String(item.display_name || ''),
             lat,
             lon,
             city: city || undefined,
@@ -988,44 +1158,16 @@ export async function searchLocationsComprehensive(
       );
     }
 
-    // 2. Nominatim scoped to inferred/format country (only when known)
-    if (postalInfo.nominatimCountry) {
-      pushNominatimTask(
-        `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(postalInfo.code)}&countrycodes=${postalInfo.nominatimCountry.toLowerCase()}&format=jsonv2&addressdetails=1&limit=6`,
-        'nom-local',
-        true,
-        postalInfo.nominatimCountry
-      );
-    }
-
-    // 3. Nominatim global postal search
-    pushNominatimTask(
-      `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(postalInfo.code)}&format=jsonv2&addressdetails=1&limit=8`,
-      'nom-global',
-      true
-    );
-
-    // 4. Open-Meteo global index
+    // 2. SINGLE Nominatim request (avoids 1 req/s rate limiting)
+    pushNominatimSingleTask(postalInfo.code, true);
+    // 3. Open-Meteo global index
     pushOpenMeteoTask(postalInfo.code);
-
-    // 5. Photon global index (now runs on postal queries too for maximum coverage)
-    pushPhotonTask(10);
+    // 4. Photon global index (limit=25)
+    pushPhotonTask(25);
   } else {
-    pushPhotonTask(12);
+    pushPhotonTask(25);
     pushOpenMeteoTask(cleanQuery);
-    if (inferredCountry) {
-      pushNominatimTask(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQuery)}&countrycodes=${inferredCountry.toLowerCase()}&format=jsonv2&addressdetails=1&limit=6`,
-        'nom-local',
-        false,
-        inferredCountry
-      );
-    }
-    pushNominatimTask(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanQuery)}&format=jsonv2&addressdetails=1&limit=8`,
-      'nom-global',
-      false
-    );
+    pushNominatimSingleTask(cleanQuery, false);
   }
 
   await Promise.allSettled(tasks);
@@ -1034,6 +1176,6 @@ export async function searchLocationsComprehensive(
     inferredCountry: inferredCountry || postalInfo.nominatimCountry,
     biasLat: options.biasLat,
     biasLon: options.biasLon,
-    limit: options.limit ?? 12,
+    limit,
   });
 }

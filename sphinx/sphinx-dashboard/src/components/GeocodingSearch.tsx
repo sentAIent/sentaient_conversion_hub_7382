@@ -147,7 +147,7 @@ export function GeocodingSearch({
           inferredCountry: activeCountry,
           biasLat,
           biasLon,
-          limit: 12,
+          limit: 20,
         })
       );
       setShowDropdown(true);
@@ -167,7 +167,7 @@ export function GeocodingSearch({
           inferredCountry: activeCountry,
           biasLat,
           biasLon,
-          limit: 12,
+          limit: 20,
           signal: controller.signal,
           curatedMatches: localMatches,
         });
@@ -235,7 +235,7 @@ export function GeocodingSearch({
         inferredCountry: activeCountry,
         biasLat,
         biasLon,
-        limit: 12,
+        limit: 20,
         curatedMatches: localMatches,
       });
       setSuggestions(results);
@@ -278,7 +278,7 @@ export function GeocodingSearch({
       {showDropdown && (suggestions.length > 0 || (hasSearched && !loading && query.trim().length > 0)) && (
         <div
           data-testid="geocoding-suggestions-dropdown"
-          className="absolute top-full left-0 mt-1.5 w-full min-w-[260px] max-w-[calc(100vw-20px)] max-h-[min(360px,calc(100vh-120px))] overflow-y-auto bg-black/95 border border-cyan-800/80 rounded-xl shadow-[0_10px_35px_rgba(0,0,0,0.88)] backdrop-blur-xl z-50 divide-y divide-cyan-900/30"
+          className="absolute top-full left-0 mt-1.5 w-full min-w-[260px] max-w-[calc(100vw-20px)] max-h-[min(420px,calc(100vh-120px))] overflow-y-auto bg-black/95 border border-cyan-800/80 rounded-xl shadow-[0_10px_35px_rgba(0,0,0,0.88)] backdrop-blur-xl z-50 divide-y divide-cyan-900/30"
         >
           <div className="px-3 py-1.5 bg-cyan-950/40 flex items-center justify-between gap-2 text-[9px] font-mono uppercase tracking-wider text-cyan-300/85 sticky top-0 backdrop-blur-md">
             <span className="truncate">
@@ -287,7 +287,15 @@ export function GeocodingSearch({
                 : 'Global Search • All countries'}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
-              {loading && <span className="text-cyan-400">Searching...</span>}
+              {loading ? (
+                <span className="text-cyan-400">Searching...</span>
+              ) : (
+                suggestions.length > 0 && (
+                  <span data-testid="geocoding-results-count" className="text-cyan-400/80">
+                    {suggestions.length} {suggestions.length === 1 ? 'result' : 'results'}
+                  </span>
+                )
+              )}
               {autoCountry && (
                 <button
                   type="button"
