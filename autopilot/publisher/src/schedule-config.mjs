@@ -54,7 +54,7 @@ export const DEFAULT_SCHEDULE_CONFIG = {
   minCooldownMinutes: 50,
   platformSafeLimits: HARD_PLATFORM_CEILINGS,
   minQualityScore: 80,
-  platforms: ['instagram', 'facebook', 'linkedin', 'x', 'telegram'],
+  platforms: ['instagram', 'facebook', 'linkedin', 'telegram'],
   platformRules: {
     pairFacebookAndInstagram: true,
     linkedinOnlyUnlessVisualSuitable: true,

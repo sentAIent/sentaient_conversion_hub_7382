@@ -1113,7 +1113,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
               if (
                 useTrialReel &&
                 (!createRes.ok || !createData?.id) &&
-                /trial|follower|eligib|graduation|unsupported|parameter/i.test(String(createData?.error?.message || ''))
+                /trial|follower|eligib|graduation|unsupported|parameter|permission|not authorized/i.test(String(createData?.error?.message || ''))
               ) {
                 console.warn(`[IG TrialReel] Account ${igId} not eligible for Trial Reels — retrying cleanly as standard Reel.`);
                 params.delete('trial_params');

@@ -3740,12 +3740,22 @@ test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags miss
   assert.equal(igInsightCalls.length, 1);
 });
 
-test('schedule-config.json enables X distribution alongside IG, FB, LinkedIn, and Telegram', () => {
+test('schedule-config.json activates IG, FB, LinkedIn, and Telegram while keeping X limits ready', () => {
   const cfgPath = path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'schedule-config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-  for (const plat of ['instagram', 'facebook', 'linkedin', 'x', 'telegram']) {
+  for (const plat of ['instagram', 'facebook', 'linkedin', 'telegram']) {
     assert.ok(cfg.platforms.includes(plat), `Expected platform ${plat} to be enabled in schedule-config.json`);
   }
+  assert.equal(cfg.platforms.includes('x'), false, 'X should remain paused until X API credits are active');
+  assert.ok(cfg.platformSafeLimits?.x?.maxPer24h > 0, 'X safe limits should stay configured for 1-click re-enable');
+});
+
+test('direct-publishers IG Trial Reel fallback retries as standard Reel on Meta permission error', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'src', 'direct-publishers.mjs'), 'utf-8');
+  assert.ok(
+    /trial\|follower\|eligib\|graduation\|unsupported\|parameter\|permission\|not authorized/i.test(src),
+    'Trial Reel fallback regex must catch Meta permission errors'
+  );
 });
 
 
