@@ -26,6 +26,11 @@ const TierUpgradeModal = dynamic(() => import('./TierUpgradeModal').then(m => m.
 import SettingsPanel from './SettingsPanel';
 import { GeocodingSearch } from './GeocodingSearch';
 import { searchLocationsComprehensive } from '../lib/geo/geocodingEngine';
+import {
+  guardTileRequestUrl,
+  RAINVIEWER_RADAR_MAX_ZOOM,
+  RAINVIEWER_SATELLITE_MAX_ZOOM,
+} from '../lib/maps/tileZoomGuard';
 const OfflineDownloaderModal = dynamic(() => import('./OfflineDownloaderModal'), { ssr: false });
 import { DirectionsPanel } from './DirectionsPanel';
 import { SolarPanel } from './SolarPanel';
@@ -1423,11 +1428,11 @@ export default function SphinxMap() {
         if (data && data.radar && data.radar.past && data.radar.past.length > 0) {
           const latestPath = data.radar.past[data.radar.past.length - 1].path;
           const host = data.host || 'https://tilecache.rainviewer.com';
-          // color scheme 2 (Universal Blue), smooth 1_1
-          setWeatherRadarUrl(`${host}${latestPath}/256/{z}/{x}/{y}/2/1_1.png`);
+          // color scheme 2 (Universal Blue), smooth 1_1, 512px avoids MapLibre tileSize=256 +1 zoom offset
+          setWeatherRadarUrl(`${host}${latestPath}/512/{z}/{x}/{y}/2/1_1.png`);
           if (data.satellite && data.satellite.infrared && data.satellite.infrared.length > 0) {
             const satPath = data.satellite.infrared[data.satellite.infrared.length - 1].path;
-            setWeatherCloudsUrl(`${host}${satPath}/256/{z}/{x}/{y}/0/1_1.png`);
+            setWeatherCloudsUrl(`${host}${satPath}/512/{z}/{x}/{y}/0/1_1.png`);
           }
         } else {
           throw new Error('No radar past frames');
@@ -3941,6 +3946,10 @@ export default function SphinxMap() {
   }), [currentPolygon]);
 
   const transformRequest = useCallback((url: string) => {
+    const guarded = guardTileRequestUrl(url);
+    if (guarded !== url) {
+      return { url: guarded };
+    }
     if (url.startsWith('mapbox://styles/') && MAPBOX_TOKEN) {
       return { url: `https://api.mapbox.com/styles/v1/${url.replace('mapbox://styles/', '')}?access_token=${MAPBOX_TOKEN}` };
     }
@@ -4132,6 +4141,19 @@ export default function SphinxMap() {
         : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     ];
   }, [basemapFallbackActive, settings.satellite_provider, satelliteDate]);
+
+  const satelliteMaxZoom = React.useMemo(() => {
+    if (basemapFallbackActive) {
+      return settings.satellite_provider && settings.satellite_provider !== 'hd_arcgis' ? 19 : 14;
+    }
+    if (settings.satellite_provider === 'nasa_viirs' || settings.satellite_provider === 'nasa_modis') {
+      return 9;
+    }
+    if (settings.satellite_provider === 'goes_live') {
+      return 8;
+    }
+    return 19;
+  }, [basemapFallbackActive, settings.satellite_provider]);
 
   const roadsLabelsTiles = React.useMemo(
     () => ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],
@@ -5355,12 +5377,12 @@ export default function SphinxMap() {
 
         {isSatellite && (
           <Source
-            key={`${settings.satellite_provider || 'hd_arcgis'}-${basemapFallbackActive ? 'fb' : 'pri'}-${basemapReloadNonce}`}
+            key={`${settings.satellite_provider || 'hd_arcgis'}-${basemapFallbackActive ? 'fb' : 'pri'}-${satelliteMaxZoom}-${basemapReloadNonce}`}
             id="satellite-imagery"
             type="raster"
             tiles={satelliteTiles}
             tileSize={256}
-            maxzoom={19}
+            maxzoom={satelliteMaxZoom}
           >
             <Layer
               id="satellite-layer"
@@ -5484,12 +5506,12 @@ export default function SphinxMap() {
       )}
 
         {settings.layers.weather_radar && weatherRadarUrl && (
-          <Source id="weather-radar" type="raster" tiles={[weatherRadarUrl]} tileSize={256} minzoom={0} maxzoom={7}>
+          <Source id="weather-radar" type="raster" tiles={[weatherRadarUrl]} tileSize={512} minzoom={0} maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}>
             <Layer id="weather-radar-layer" type="raster" paint={{ 'raster-opacity': 0.65, 'raster-resampling': 'linear' }} />
           </Source>
         )}
         {settings.layers.weather_clouds && weatherCloudsUrl && (
-          <Source id="weather-clouds" type="raster" tiles={[weatherCloudsUrl]} tileSize={256} minzoom={0} maxzoom={7}>
+          <Source id="weather-clouds" type="raster" tiles={[weatherCloudsUrl]} tileSize={512} minzoom={0} maxzoom={RAINVIEWER_SATELLITE_MAX_ZOOM}>
             <Layer id="weather-clouds-layer" type="raster" paint={{ 'raster-opacity': 0.60, 'raster-resampling': 'linear' }} />
           </Source>
         )}

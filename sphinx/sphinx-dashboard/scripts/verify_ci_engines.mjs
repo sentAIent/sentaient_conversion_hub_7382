@@ -1266,12 +1266,83 @@ if (!globalThis.CustomEvent) {
   const zNull = geocodeFn.selectZippopotamCountries('10115', null);
   assert.ok(zNull.countries.length >= 6 && zNull.countries.includes('DE') && zNull.countries.includes('US'));
 
-  // Verify RainViewer radar source in SphinxEmbedWidget & SphinxMap enforces maxzoom={7}
+  // Verify tileZoomGuard prevents RainViewer "Zoom Level Not Supported", NASA GIBS HTTP 400, and Esri Dark Gray placeholders
+  const {
+    guardTileRequestUrl,
+    RAINVIEWER_RADAR_MAX_ZOOM,
+    RAINVIEWER_SATELLITE_MAX_ZOOM,
+    TRANSPARENT_TILE_DATA_URL,
+  } = require(path.join(compiledRoot, 'lib/maps/tileZoomGuard.js'));
+
+  assert.equal(RAINVIEWER_RADAR_MAX_ZOOM, 7);
+  assert.equal(RAINVIEWER_SATELLITE_MAX_ZOOM, 5);
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/256/7/21/48/2/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/radar/abc/256/7/21/48/2/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/512/7/21/48/2/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/radar/abc/512/7/21/48/2/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/512/8/42/97/2/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/radar/abc/256/12/675/1555/2/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/satellite/abc/512/5/5/12/0/1_1.png'),
+    'https://tilecache.rainviewer.com/v2/satellite/abc/512/5/5/12/0/1_1.png'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://tilecache.rainviewer.com/v2/satellite/abc/512/6/10/24/0/1_1.png'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/9/194/85.jpg'),
+    'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/9/194/85.jpg'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/2026-12-25/GoogleMapsCompatible_Level9/10/389/171.jpg'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+  assert.equal(
+    guardTileRequestUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/16/24899/10956'),
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/16/24899/10956'
+  );
+  assert.equal(
+    guardTileRequestUrl('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/17/49798/21912'),
+    TRANSPARENT_TILE_DATA_URL
+  );
+
+  // Verify RainViewer radar/clouds sources in SphinxEmbedWidget & SphinxMap use tileSize={512}, maxzoom constants, and guardTileRequestUrl
   const embedSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxEmbedWidget.tsx'), 'utf8');
-  assert.ok(embedSrcText.includes('id="embed-rain-source"') && embedSrcText.includes('maxzoom={7}'), 'embed-rain-source must declare maxzoom={7}');
+  assert.ok(
+    embedSrcText.includes('id="embed-rain-source"') &&
+      embedSrcText.includes('tileSize={512}') &&
+      embedSrcText.includes('maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}') &&
+      embedSrcText.includes('guardTileRequestUrl'),
+    'embed-rain-source must use tileSize={512}, RAINVIEWER_RADAR_MAX_ZOOM, and guardTileRequestUrl'
+  );
   const mapSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxMap.tsx'), 'utf8');
-  assert.ok(mapSrcText.includes('id="weather-radar"') && mapSrcText.includes('maxzoom={7}'), 'weather-radar must declare maxzoom={7}');
-  assert.ok(mapSrcText.includes('id="weather-clouds"') && mapSrcText.includes('maxzoom={7}'), 'weather-clouds must declare maxzoom={7}');
+  assert.ok(
+    mapSrcText.includes('id="weather-radar"') &&
+      mapSrcText.includes('tileSize={512}') &&
+      mapSrcText.includes('maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}') &&
+      mapSrcText.includes('guardTileRequestUrl'),
+    'weather-radar must use tileSize={512}, RAINVIEWER_RADAR_MAX_ZOOM, and guardTileRequestUrl'
+  );
+  assert.ok(
+    mapSrcText.includes('id="weather-clouds"') && mapSrcText.includes('maxzoom={RAINVIEWER_SATELLITE_MAX_ZOOM}'),
+    'weather-clouds must declare maxzoom={RAINVIEWER_SATELLITE_MAX_ZOOM}'
+  );
+  const swText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/public/sw.js'), 'utf8');
+  assert.ok(
+    swText.includes('sphinx-grid-down-v4') && swText.includes("rainviewer.com"),
+    'sw.js must be bumped to sphinx-grid-down-v4 and bypass caching for rainviewer.com'
+  );
 
   // Verify zero direct photon.komoot.io/api/ bypasses outside geocodingEngine.ts
   for (const relPath of [

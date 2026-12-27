@@ -21,6 +21,10 @@ import {
 } from 'lucide-react';
 import { GeocodingSearch, GeocodingResult } from './GeocodingSearch';
 import {
+  guardTileRequestUrl,
+  RAINVIEWER_RADAR_MAX_ZOOM,
+} from '../lib/maps/tileZoomGuard';
+import {
   useSettings,
   isHomeLocationConfigured,
   normalizeHomeLocations,
@@ -404,7 +408,7 @@ export function SphinxEmbedWidget() {
       const latestRadarPath = rvRes?.radar?.past?.[rvRes.radar.past.length - 1]?.path;
       if (latestRadarPath) {
         const rvHost = rvRes?.host || 'https://tilecache.rainviewer.com';
-        setRainTileUrl(`${rvHost}${latestRadarPath}/256/{z}/{x}/{y}/2/1_1.png`);
+        setRainTileUrl(`${rvHost}${latestRadarPath}/512/{z}/{x}/{y}/2/1_1.png`);
       }
       if (layers.radar) {
         fetchNoaaHmsSmokeGeoJson().then((fc) => { if (fc) setHmsSmoke(fc); }).catch(() => {});
@@ -878,6 +882,7 @@ export function SphinxEmbedWidget() {
                 minZoom={1}
                 maxZoom={18}
                 mapStyle={CARTO_DARK_STYLE}
+                transformRequest={(url) => ({ url: guardTileRequestUrl(url) })}
                 style={{ width: '100%', height: '100%' }}
                 interactiveLayerIds={['embed-pins-layer']}
                 onClick={(e) => {
@@ -893,7 +898,7 @@ export function SphinxEmbedWidget() {
                   />
                 </Marker>
                 {layers.radar && rainTileUrl && (
-                  <Source id="embed-rain-source" type="raster" tiles={[rainTileUrl]} tileSize={256} minzoom={0} maxzoom={7}>
+                  <Source id="embed-rain-source" type="raster" tiles={[rainTileUrl]} tileSize={512} minzoom={0} maxzoom={RAINVIEWER_RADAR_MAX_ZOOM}>
                     <Layer id="embed-rain-layer" type="raster" paint={{ 'raster-opacity': 0.55, 'raster-resampling': 'linear' }} />
                   </Source>
                 )}

@@ -1,7 +1,7 @@
 // Sphinx Tactical OSINT Hub - Autonomous Grid-Down Service Worker
-// Version: sphinx-grid-down-v3
+// Version: sphinx-grid-down-v4
 
-const CACHE_NAME = 'sphinx-grid-down-v3';
+const CACHE_NAME = 'sphinx-grid-down-v4';
 const TILE_CACHE_NAME = 'sphinx-offline-tiles-v1';
 const PACK_CACHE_NAME = 'sphinx-offline-packs-v1';
 const PRESERVED_CACHES = new Set([CACHE_NAME, TILE_CACHE_NAME, PACK_CACHE_NAME]);
@@ -84,6 +84,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return;
+  if (url.hostname.includes('rainviewer.com')) return;
 
   // 1. Baseline GeoJSON / JSON data: Cache-first with network fallback
   if (url.pathname.includes('/data/') || url.pathname.endsWith('.geojson') || url.pathname.endsWith('.json')) {
@@ -148,16 +149,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Static assets (_next/static, images, mjs workers): Stale-While-Revalidate
+  // 3. Static assets (_next/static, images, mjs workers): Network-First with cache fallback
   if (url.pathname.includes('/_next/static/') || url.pathname.endsWith('.mjs') || url.pathname.endsWith('.png') || url.pathname.endsWith('.svg')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(req);
-        const fetchPromise = fetch(req).then((fresh) => {
-          if (fresh && fresh.ok) cache.put(req, fresh.clone());
+        try {
+          const fresh = await fetch(req);
+          if (fresh && fresh.ok) {
+            cache.put(req, fresh.clone());
+          }
           return fresh;
-        }).catch(() => null);
-        return cached || fetchPromise;
+        } catch {
+          const cached = await cache.match(req);
+          if (cached) return cached;
+          return new Response('', { status: 504 });
+        }
       })
     );
     return;
