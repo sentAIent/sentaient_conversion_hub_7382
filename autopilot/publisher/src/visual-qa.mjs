@@ -5,7 +5,7 @@ import { promisify } from 'util';
 import sharp from 'sharp';
 import ffmpegStatic from 'ffmpeg-static';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
-import { auditCmoCreativePackage } from './cmo-guardrails.mjs';
+import { auditCmoCreativePackage, auditCompleteThought } from './cmo-guardrails.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -56,8 +56,6 @@ export async function extractVideoKeyframes({
   return keyframePaths;
 }
 
-const HANGING_TAIL_RE = /\b(about|finding|the|for|with|and|or|to|of|in|on|at|from|into|that|this)\s*$/i;
-
 async function auditThumbnailContrast(imgPath) {
   try {
     const stats = await sharp(imgPath).stats();
@@ -86,11 +84,8 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
 
   const hookText = String(copy?.hook || '').trim();
   const sublineText = String(copy?.subline || '').trim();
-  const hasEllipsisTruncation = /\.\.\.|…/.test(hookText) || /\.\.\.|…/.test(sublineText);
-  const hasHangingSubline =
-    sublineText.length > 35 &&
-    !/[.!?]$/.test(sublineText) &&
-    HANGING_TAIL_RE.test(sublineText);
+  const hookThought = hookText ? auditCompleteThought(hookText, { field: 'hook', isHeadline: true }) : { valid: true, issues: [] };
+  const sublineThought = sublineText ? auditCompleteThought(sublineText, { field: 'subline' }) : { valid: true, issues: [] };
 
   const contrastResults = await Promise.all(validFiles.map((fp) => auditThumbnailContrast(fp)));
   const murkyIdx = contrastResults.findIndex((c) => c.murky);
@@ -100,17 +95,17 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   const checks = {
     noBoxyCutout: true,
     noGarbledText: true,
-    noTruncatedCopy: !hasEllipsisTruncation && !hasHangingSubline,
+    noTruncatedCopy: hookThought.valid && sublineThought.valid,
     noFakeCtaButton: true,
     noDebugLabels: true,
     lightingAndPolish: validFiles.length === keyframePaths.length && !contrastStats.murky,
   };
 
-  if (hasEllipsisTruncation) {
-    blockingIssues.push('Headline or subheadline contains ellipsis truncation (... or …).');
+  if (!hookThought.valid) {
+    blockingIssues.push(...hookThought.issues.map((i) => `Incomplete headline: ${i}`));
   }
-  if (hasHangingSubline) {
-    blockingIssues.push('Subheadline appears cut off mid-sentence with a trailing hanging word.');
+  if (!sublineThought.valid) {
+    blockingIssues.push(...sublineThought.issues.map((i) => `Incomplete subheadline: ${i}`));
   }
   if (contrastStats.murky) {
     blockingIssues.push(`Slide ${murkyIdx >= 0 ? murkyIdx + 1 : 1} is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
@@ -152,7 +147,7 @@ Context notes:
 Evaluate:
 1. noBoxyCutout: No hard opaque square box around any 3D presenter or avatar, and presenter eyes/head are cleanly framed with headroom (not clipped at the top).
 2. noGarbledText: Zero unreadable/gibberish text or confusing acronym-looking metrics (e.g. "0ms" looking like "Oms").
-3. noTruncatedCopy: Main headlines, titles, and benefit cards are complete, legible, not overlapping, and not cut off mid-sentence.
+3. noTruncatedCopy: Main headlines, titles, and benefit cards are grammatically complete thoughts, legible, not overlapping, and NEVER cut off mid-sentence or ending on a dangling modifier/adjective (e.g. FAIL immediately on fragments like "Endless swiping never replaced real-world human").
 4. noFakeCtaButton: No tacky bright cyan fake clickable pill button saying "SIGN UP FREE".
 5. noDebugLabels: Zero leaked internal tags like "9:16 AVATAR REEL".
 6. prominentBrandLockup: Brand logo AND app name are large, unmistakably legible even on a small phone grid thumbnail, accompanied by a plain-English descriptor of what the app does.
@@ -269,6 +264,11 @@ export async function runVisualQualityGate({
       new Set([...(deterministic.blockingIssues || []), ...((vision.blockingIssues || []).filter(Boolean))])
     );
     notes = Array.from(new Set([...(deterministic.notes || []), ...((vision.notes || []).filter(Boolean))]));
+  }
+
+  // Hard cap: deterministic copy / complete-thought / CMO violations can NEVER be overridden by a high Vision score.
+  if (deterministic.blockingIssues.length > 0) {
+    finalScore = Math.min(finalScore, 55);
   }
 
   const report = {

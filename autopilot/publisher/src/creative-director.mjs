@@ -1,6 +1,6 @@
 import { sanitizeLibraryCopy } from './library-publisher.mjs';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
-import { enforceCmoGuardrails } from './cmo-guardrails.mjs';
+import { enforceCmoGuardrails, auditCompleteThought } from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
 
 export const HOOK_FRAMEWORKS = [
@@ -185,92 +185,119 @@ function ensureTerminalPunctuation(text) {
 }
 
 /**
- * Trims prose strictly at complete sentence or clean clause boundaries.
- * Never appends ellipsis ("..." or "…") and never leaves hanging prepositions/articles.
+ * Trims prose strictly at complete sentence or independent-clause boundaries.
+ * NEVER slices mid-sentence, NEVER appends ellipsis ("..." or "…"), and NEVER leaves dangling words.
  */
-export function completeSentenceTrim(text, maxChars = 120, { requirePeriod = true } = {}) {
+export function completeSentenceTrim(text, maxChars = 120, { requirePeriod = true, fallback = '' } = {}) {
   const clean = stripMarkdownAndEllipsis(text);
-  if (!clean) return '';
-  if (clean.length <= maxChars) {
-    const polished = clean.replace(/[,;:\-–—]+$/g, '').trim();
+  const finalize = (val) => {
+    const polished = String(val || '').replace(/[,;:\-–—]+$/g, '').trim();
     return requirePeriod ? ensureTerminalPunctuation(polished) : polished;
+  };
+  if (!clean) {
+    return fallback ? finalize(fallback) : '';
+  }
+  if (clean.length <= maxChars && auditCompleteThought(clean).valid) {
+    return finalize(clean);
   }
 
-  // Prefer keeping 1+ full sentences that fit within maxChars
-  const sentences = clean.match(/[^.!?]+[.!?]+/g) || [];
+  // Prefer keeping 1+ full sentences that fit within maxChars and pass complete-thought QA
+  const sentences = (clean.match(/[^.!?]+[.!?]+/g) || []).map((s) => s.trim()).filter(Boolean);
   let acc = '';
   for (const s of sentences) {
-    const trimmed = s.trim();
-    const candidate = acc ? `${acc} ${trimmed}` : trimmed;
-    if (candidate.length <= maxChars) {
+    const candidate = acc ? `${acc} ${s}` : s;
+    if (candidate.length <= maxChars && auditCompleteThought(candidate).valid) {
       acc = candidate;
+    } else if (acc) {
+      break;
     } else {
       break;
     }
   }
   if (acc && acc.length >= 18) {
-    return acc.trim();
+    return finalize(acc);
   }
 
-  // Fall back to clean clause boundary (colon, em-dash, semicolon, comma)
-  const slice = clean.slice(0, maxChars);
-  const clauseBreak = Math.max(
-    slice.lastIndexOf('; '),
-    slice.lastIndexOf(' — '),
-    slice.lastIndexOf(' - '),
-    slice.lastIndexOf(', ')
-  );
-  if (clauseBreak >= 28) {
-    const clause = stripTrailingHangingWords(slice.slice(0, clauseBreak));
-    return requirePeriod ? ensureTerminalPunctuation(clause) : clause;
+  // Check true independent-clause separators (; — –) where left side is a complete thought
+  for (const sep of ['; ', ' — ', ' – ']) {
+    const idx = clean.indexOf(sep);
+    if (idx >= 24 && idx <= maxChars) {
+      const left = clean.slice(0, idx).trim();
+      if (auditCompleteThought(left).valid) {
+        return finalize(left);
+      }
+    }
   }
 
-  // Final word boundary with hanging-word cleanup
-  const lastSpace = slice.lastIndexOf(' ');
-  const cut = lastSpace > 18 ? slice.slice(0, lastSpace) : slice;
-  const polished = stripTrailingHangingWords(cut);
-  return requirePeriod ? ensureTerminalPunctuation(polished) : polished;
+  // Prefer verified fallback over chopping a single long sentence in half
+  const cleanFallback = stripMarkdownAndEllipsis(fallback);
+  if (cleanFallback && auditCompleteThought(cleanFallback).valid) {
+    return finalize(cleanFallback);
+  }
+
+  // Otherwise return the shortest complete sentence within a modest tolerance rather than truncating mid-thought
+  const shortSentence = sentences.find((s) => s.length <= maxChars + 50 && auditCompleteThought(s).valid);
+  if (shortSentence) {
+    return finalize(shortSentence);
+  }
+
+  // Last resort: return original intact thought without chopping words off
+  return finalize(clean);
 }
 
 /**
- * Distills a potentially verbose library title into a razor-sharp 2–6 word cover headline
- * (<= maxChars, zero ellipsis, zero hanging words, zero trailing period).
+ * Distills a library or generated title into a sharp, COMPLETE cover headline
+ * (<= maxChars, zero ellipsis, zero mid-thought word chopping).
  */
-export function buildCompactCoverHeadline(rawTitle, brandName = 'SentAIent', maxChars = 48) {
+export function buildCompactCoverHeadline(rawTitle, brandName = 'SentAIent', maxChars = 48, fallbackHooks = []) {
   const cleaned = stripMarkdownAndEllipsis(rawTitle)
     .replace(/[.!?]+$/g, '')
     .replace(/^\s*(how\s+to|the\s+future\s+of|why\s+you\s+need|an\s+introduction\s+to|using)\s+/i, '')
     .trim();
 
+  const pickFallbackHook = (seedText = '') => {
+    const hooks = (Array.isArray(fallbackHooks) ? fallbackHooks : [])
+      .map((h) => stripMarkdownAndEllipsis(h).replace(/[.!?]+$/g, '').trim())
+      .filter((h) => h && h.length <= maxChars && auditCompleteThought(h, { isHeadline: true }).valid);
+    if (hooks.length > 0) {
+      const seed = [...`${brandName}:${seedText}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      return hooks[seed % hooks.length];
+    }
+    return `${brandName} Built for Results`;
+  };
+
   if (!cleaned) {
-    return `${brandName} Intelligence`;
+    return pickFallbackHook('empty');
   }
 
-  // Split on colon/dash if title has a clear short lead or punchline
-  const parts = cleaned.split(/\s*[:—–]\s*/).map((p) => p.trim()).filter(Boolean);
-  const candidate = parts.length > 1 && parts[0].length >= 14 && parts[0].length <= maxChars
+  // Split on colon/dash/sentence punctuation if lead is a complete thought
+  const parts = cleaned.split(/\s*[:—–]\s*|[.!?]\s+/).map((p) => p.trim()).filter(Boolean);
+  const candidate = parts.length > 1 && parts[0].length >= 12 && parts[0].length <= maxChars && auditCompleteThought(parts[0], { isHeadline: true }).valid
     ? parts[0]
     : cleaned;
 
-  // If the full cleaned title already fits comfortably, keep the ENTIRE complete thought!
-  if (candidate.length <= maxChars && candidate.split(/\s+/).length <= 8) {
+  if (
+    candidate.length <= maxChars &&
+    candidate.split(/\s+/).length <= 8 &&
+    auditCompleteThought(candidate, { isHeadline: true }).valid
+  ) {
     return candidate.charAt(0).toUpperCase() + candidate.slice(1);
   }
 
-  const words = candidate.split(/\s+/).filter(Boolean);
-  const chosen = [];
-  for (const word of words) {
-    const next = [...chosen, word].join(' ');
-    if (next.length > maxChars || chosen.length >= 7) break;
-    chosen.push(word);
+  // Check if any split segment fits cleanly and is complete
+  for (const part of parts) {
+    if (
+      part.length >= 12 &&
+      part.length <= maxChars &&
+      part.split(/\s+/).length <= 8 &&
+      auditCompleteThought(part, { isHeadline: true }).valid
+    ) {
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    }
   }
 
-  let headline = stripTrailingHangingWords(chosen.join(' '));
-  if (!headline || headline.length < 8) {
-    headline = words.slice(0, Math.min(4, words.length)).join(' ');
-  }
-  const cleanOut = headline.replace(/[.!?,;:\-–—]+$/g, '').trim();
-  return cleanOut.charAt(0).toUpperCase() + cleanOut.slice(1);
+  // Never chop words off the end of an incomplete headline — use a verified complete hook instead!
+  return pickFallbackHook(cleaned);
 }
 
 const ACCENT_STOPWORDS = new Set([
@@ -352,11 +379,10 @@ export function buildDeterministicCreativePackage({
   const paragraphs = splitParagraphs(candidate?.bodyText || '');
   const sentences = extractSentences(rawBody);
 
-  const coverHeadline = buildCompactCoverHeadline(rawTitle, brandName, 54);
+  const brandDna = loadBrandCreativeDna(brandId);
+  const coverHeadline = buildCompactCoverHeadline(rawTitle, brandName, 54, brandDna?.plainEnglishHooks || []);
   const accentPhrase = pickAccentPhrase(coverHeadline);
   const eyebrow = BRAND_SHORT_EYEBROWS[brandId] || String(brandMeta?.category || 'SENTAIENT').split(/\s+/).slice(0, 2).join(' ').toUpperCase();
-
-  const brandDna = loadBrandCreativeDna(brandId);
   // Select first crisp COMPLETE sentence (avoid comma-clipped fragments like "Sphinx watches earthquake sensors, severe weather warnings.")
   const lowerCover = coverHeadline.toLowerCase();
   const cleanShortSentence = sentences.find((s) => s.length >= 24 && s.length <= 84 && !s.toLowerCase().includes(lowerCover));
@@ -667,18 +693,21 @@ export function buildDeterministicCreativePackage({
 function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
   if (!llmObj || typeof llmObj !== 'object') return fallback;
   const brandName = brandMeta?.name || 'SentAIent';
+  const brandDna = loadBrandCreativeDna(brandMeta?.id);
   const hasBadEllipsis = (s) => /\.\.\.|…/.test(String(s || ''));
 
   const pickHeadline = (raw, fb, maxLen) => {
-    const clean = sanitizeCreativeText(raw);
-    if (!clean || hasBadEllipsis(raw) || clean.length < 6) return fb;
-    return buildCompactCoverHeadline(clean, brandName, maxLen);
+    const clean = sanitizeCreativeText(raw).replace(/\.+$/, '').trim();
+    if (!clean || hasBadEllipsis(raw) || clean.length < 6 || clean.length > maxLen) return fb;
+    if (!auditCompleteThought(clean, { isHeadline: true }).valid) return fb;
+    return buildCompactCoverHeadline(clean, brandName, maxLen, [fb, ...(brandDna?.plainEnglishHooks || [])]);
   };
 
   const pickSentence = (raw, fb, maxLen) => {
     const clean = sanitizeCreativeText(raw);
     if (!clean || hasBadEllipsis(raw) || clean.length < 16) return fb;
-    return completeSentenceTrim(clean, maxLen, { requirePeriod: true });
+    const candidate = completeSentenceTrim(clean, maxLen, { requirePeriod: true, fallback: fb });
+    return auditCompleteThought(candidate, { requireTerminalPunctuation: true }).valid ? candidate : fb;
   };
 
   const coverHeadline = pickHeadline(llmObj.coverHeadline, fallback.coverHeadline, 40);
@@ -873,6 +902,7 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
 - WRITE FOR A CASUAL SOCIAL MEDIA SCROLLER, NOT AN ENGINEER OR PhD! Every word must make instant sense in 2 seconds.
 - NEVER use cryptic acronyms or technical jargon in coverHeadline, heroStat, subheadline, or featureBenefits: BANNED examples include "0ms", "Oms", "0.4ms", "OMS", "telemetry", "triangulate", "high consequence lines", "technical alpine terrain", "sub-second anomaly", "cognitive bandwidth", "term structure", "asymmetric liability".
 - ZERO ellipsis ("..." or "…") anywhere.
+- COMPLETE THOUGHT MANDATE: Every headline, subheadline, benefit bullet, slide field, voiceover sentence, and caption sentence MUST be a 100% grammatically complete thought. NEVER stop mid-phrase or end on a dangling adjective, modifier, verb, or preposition (FORBIDDEN example: "Endless swiping never replaced real-world human").
 - ZERO unverified promo claims ("free signup", "sign up free", "free trial", "$0", "guaranteed").
 - "coverHeadline": 3 to 6 punchy, plain-English words backed by a clear benefit or stake, MAX 40 characters, NO period at the end.
 - "accentPhrase": 1 or 2 exact consecutive words copied verbatim from coverHeadline for typographic accent.

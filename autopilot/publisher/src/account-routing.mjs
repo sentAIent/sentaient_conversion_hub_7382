@@ -178,8 +178,21 @@ function getGlobalDefaults(platform, env = process.env, accountsConfig = null) {
       const cfgAlwaysIds = parseIdList(accountsConfig?.globalDefaults?.instagramAlwaysPublishIds || []);
       return Array.from(new Set([...alwaysIds, ...cfgAlwaysIds, ...primaryIds]));
     }
-    case 'linkedin':
-      return parseIdList(env.LINKEDIN_AUTHOR_URN || env.LINKEDIN_ORG_ID || '');
+    case 'linkedin': {
+      const envUrns = parseIdList(env.LINKEDIN_AUTHOR_URN || env.LINKEDIN_ORG_ID || '');
+      const cfgUrns = parseIdList(accountsConfig?.globalDefaults?.linkedinAuthorUrns || []);
+      const postBoth =
+        String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true' ||
+        Boolean(accountsConfig?.globalDefaults?.linkedinPostBoth) ||
+        (String(env.LINKEDIN_USE_PERSONAL || '').toLowerCase() === 'true' && envUrns.length > 0);
+      const base = envUrns.length > 0 ? envUrns : cfgUrns;
+      if (postBoth) {
+        const hasOrg = base.some((u) => /^urn:li:organization:/i.test(u) || /^\d+$/.test(u));
+        const orgDefaults = hasOrg ? [] : ['urn:li:organization:103042291'];
+        return Array.from(new Set([...orgDefaults, ...base, 'personal']));
+      }
+      return Array.from(new Set(base));
+    }
     case 'telegram':
       return parseIdList(env.TELEGRAM_CHAT_ID || '');
     default:

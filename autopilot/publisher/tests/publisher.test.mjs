@@ -3684,14 +3684,15 @@ test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags miss
     }
     if (url.includes('/215095011697482_999/insights')) {
       assert.ok(url.includes('access_token=PAGE_TOK_123'), 'FB insights must use derived Page Access Token');
+      assert.ok(url.includes('metric=post_media_view,post_clicks,post_reactions_by_type_total'), 'FB insights must use Meta Graph v22.0 clean batch');
       return {
         ok: true,
         status: 200,
         json: async () => ({
           data: [
             { name: 'post_media_view', values: [{ value: 420 }] },
-            { name: 'post_impressions_unique', values: [{ value: 310 }] },
             { name: 'post_clicks', values: [{ value: 27 }] },
+            { name: 'post_reactions_by_type_total', values: [{ value: { LIKE: 10, LOVE: 4 } }] },
           ],
         }),
       };
@@ -3728,7 +3729,6 @@ test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags miss
   );
 
   assert.equal(metrics.views, 420);
-  assert.equal(metrics.reach, 310);
   assert.equal(metrics.clicks, 27);
   assert.equal(metrics.likes, 22);
   assert.equal(metrics.comments, 4);
@@ -3745,5 +3745,280 @@ test('schedule-config.json enables X distribution alongside IG, FB, LinkedIn, an
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
   for (const plat of ['instagram', 'facebook', 'linkedin', 'x', 'telegram']) {
     assert.ok(cfg.platforms.includes(plat), `Expected platform ${plat} to be enabled in schedule-config.json`);
+  }
+});
+
+
+test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entries, and hard QA block enforce complete copy', async () => {
+  const { auditCompleteThought } = await import('../src/cmo-guardrails.mjs');
+  const { buildCompactCoverHeadline, completeSentenceTrim } = await import('../src/creative-director.mjs');
+  const { CURATED_FRESH_BANK } = await import('../src/fresh-content-generator.mjs');
+  const { validateBrandContentIntegrity } = await import('../src/brand-integrity.mjs');
+  const { runVisualQualityGate } = await import('../src/visual-qa.mjs');
+
+  // 1. Rejects incomplete thoughts & dangling adjectives/modifiers
+  assert.equal(auditCompleteThought('Endless swiping never replaced real-world human', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Turn everyday coffee shops into effortless real-world', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Built for real-time', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Drop in...', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Build your your empire', { isHeadline: true }).valid, false);
+  assert.equal(auditCompleteThought('Survive the mountain.', { isHeadline: true }).valid, false);
+
+  // 2. Accepts crisp, complete headlines including valid verb complements
+  assert.equal(auditCompleteThought('Drop In Live', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Survive 400ft Alaskan Cliff Drops', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Endless swiping never beat real chemistry', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Ship Fast', { isHeadline: true }).valid, true);
+  assert.equal(auditCompleteThought('Stay Calm', { isHeadline: true }).valid, true);
+
+  // 3. buildCompactCoverHeadline NEVER chops words mid-thought
+  const healed = buildCompactCoverHeadline(
+    'Endless swiping never replaced real-world human chemistry',
+    'Icebreaker',
+    54,
+    ['Meet People in Real Life']
+  );
+  assert.equal(healed, 'Meet People in Real Life');
+  assert.equal(auditCompleteThought(healed, { isHeadline: true }).valid, true);
+
+  // 4. completeSentenceTrim NEVER chops a single long sentence in half
+  const longSingle =
+    'Icebreaker turns everyday coffee shops, campus lounges, and live conferences into warm, natural real-world conversations with people genuinely open to meeting right now.';
+  const trimmed = completeSentenceTrim(longSingle, 90, { requirePeriod: true });
+  assert.equal(trimmed, longSingle);
+  assert.equal(auditCompleteThought(trimmed, { requireTerminalPunctuation: true }).valid, true);
+
+  // 5. Audit ALL 90 CURATED_FRESH_BANK entries across all 15 brands
+  const bankBrands = Object.keys(CURATED_FRESH_BANK);
+  assert.equal(bankBrands.length, 15);
+  let totalEntries = 0;
+  for (const brandId of bankBrands) {
+    for (const item of CURATED_FRESH_BANK[brandId]) {
+      totalEntries += 1;
+      assert.ok(
+        item.title.length <= 52,
+        `${brandId} title too long (${item.title.length}): "${item.title}"`
+      );
+      const tAudit = auditCompleteThought(item.title, { field: `${brandId}.title`, isHeadline: true });
+      assert.equal(tAudit.valid, true, `${brandId} title failed complete-thought QA: ${tAudit.issues.join(' | ')}`);
+      const bAudit = auditCompleteThought(item.bodyText, { field: `${brandId}.bodyText`, requireTerminalPunctuation: true });
+      assert.equal(bAudit.valid, true, `${brandId} body failed complete-thought QA: ${bAudit.issues.join(' | ')}`);
+      const integrity = validateBrandContentIntegrity({ brandId, title: item.title, bodyText: item.bodyText });
+      assert.equal(integrity.valid, true, `${brandId} failed brand integrity: ${integrity.reason}`);
+    }
+  }
+  assert.equal(totalEntries, 90);
+
+  // 6. Audit all 15 brands in brand-creative-dna.json
+  const dnaRaw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'config', 'brand-creative-dna.json'), 'utf-8'));
+  for (const [brandId, dna] of Object.entries(dnaRaw.brands || {})) {
+    for (const h of dna.plainEnglishHooks || []) {
+      const res = auditCompleteThought(h, { field: `dna.${brandId}.hook`, isHeadline: true });
+      assert.equal(res.valid, true, `DNA hook failed (${brandId}): "${h}" -> ${res.issues.join(' | ')}`);
+    }
+    for (const b of dna.featureBenefits || []) {
+      const res = auditCompleteThought(b, { field: `dna.${brandId}.benefit` });
+      assert.equal(res.valid, true, `DNA benefit failed (${brandId}): "${b}" -> ${res.issues.join(' | ')}`);
+    }
+  }
+
+  // 7. runVisualQualityGate hard-fails incomplete headline copy (score <= 55, passed === false)
+  const tmpDir = path.join(REPO_ROOT, 'autopilot', 'publisher', 'tmp_qa_incomplete_test');
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const qa = await runVisualQualityGate({
+    imagePaths: [],
+    brand: { id: 'icebreaker', name: 'Icebreaker', category: 'Social Discovery' },
+    copy: { hook: 'Endless swiping never replaced real-world human', subline: 'Meet people in real life.' },
+    creative: {
+      coverHeadline: 'Endless swiping never replaced real-world human',
+      subheadline: 'Meet people in real life.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+    },
+    outDir: tmpDir,
+    minScore: 88,
+    geminiApiKey: null,
+  });
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  assert.equal(qa.passed, false);
+  assert.ok(qa.score <= 55, `Expected capped score <= 55, got ${qa.score}`);
+  assert.ok(qa.blockingIssues.some((m) => /real-world human|human/i.test(m)));
+
+  // 8. library-publisher.mjs hard-blocks publishing when QA fails
+  const libSrc = fs.readFileSync(path.join(REPO_ROOT, 'autopilot', 'publisher', 'src', 'library-publisher.mjs'), 'utf-8');
+  assert.ok(libSrc.includes('[VisualQAGate] HARD BLOCK before publish'), 'library-publisher.mjs must throw hard block when QA fails');
+
+  // 9. Caption URL-introducer stripping prevents false positives on "...live at https://..." while still catching incomplete prose
+  const { auditCmoCreativePackage } = await import('../src/cmo-guardrails.mjs');
+  const okCapAudit = auditCmoCreativePackage({
+    brandId: 'icebreaker',
+    brandName: 'Icebreaker',
+    creative: {
+      coverHeadline: 'Meet People in Real Life',
+      subheadline: 'Turn everyday coffee shops into natural conversations.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+      captions: {
+        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=linkedin',
+      },
+    },
+  });
+  assert.equal(okCapAudit.passed, true, `Valid CTA URL caption falsely failed: ${okCapAudit.violations.join(' | ')}`);
+
+  const badCapAudit = auditCmoCreativePackage({
+    brandId: 'icebreaker',
+    brandName: 'Icebreaker',
+    creative: {
+      coverHeadline: 'Meet People in Real Life',
+      subheadline: 'Turn everyday coffee shops into natural conversations.',
+      appDescriptor: 'Real-World Social App',
+      featureBenefits: [
+        'Find open conversations in real coffee shops',
+        'Meet collaborators face to face with privacy built in',
+      ],
+      captions: {
+        instagram: 'Endless swiping never replaced real-world human',
+      },
+    },
+  });
+  assert.equal(badCapAudit.passed, false);
+  assert.ok(badCapAudit.violations.some((v) => v.includes('captions.instagram')));
+});
+
+test('publishDirectLinkedIn fans out to SentAIent org + personal profile with distinct copy and graceful partial success', async () => {
+  const { publishDirectLinkedIn, extractLiveUrlsFromResults } = await import('../src/direct-publishers.mjs');
+  const tmpCard = path.join(os.tmpdir(), `li_dual_${Date.now()}.png`);
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+
+  const baseCopy = {
+    hook: 'Launch your browser workspace faster',
+    linkedinPost: 'Launch your browser workspace faster.\n\nNo heavy desktop downloads required.\n\nExplore live: https://sentaient.com/autopilot?utm_source=linkedin\n\n#SentAIent #AutoPilot',
+  };
+  const brand = { id: 'autopilot', name: 'AutoPilot' };
+  const dualEnv = {
+    LINKEDIN_ACCESS_TOKEN: 'li_valid_token_123456',
+    LINKEDIN_ORG_ID: '103042291',
+    LINKEDIN_POST_BOTH: 'true',
+  };
+
+  try {
+    // Case A: Both Org + Personal succeed with separate image uploads & distinct commentary
+    const uploadOwners = [];
+    const postPayloads = [];
+    let counter = 0;
+    globalThis.fetch = async (url, opts) => {
+      if (url.includes('/v2/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        const body = JSON.parse(opts.body);
+        uploadOwners.push(body.initializeUploadRequest.owner);
+        counter += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ value: { uploadUrl: `https://upload.linkedin.test/${counter}`, image: `urn:li:image:${counter}` } }),
+        };
+      }
+      if (url.startsWith('https://upload.linkedin.test/')) {
+        return { ok: true, status: 201 };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        postPayloads.push(body);
+        const id = body.author.includes('organization') ? 'urn:li:share:org111' : 'urn:li:share:person222';
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? id : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resA = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    assert.equal(resA.success, true);
+    assert.equal(resA.accountResults.length, 2);
+    assert.deepEqual(uploadOwners, ['urn:li:organization:103042291', 'urn:li:person:shgjMibRuR']);
+    assert.equal(postPayloads.length, 2);
+    assert.notEqual(postPayloads[0].commentary, postPayloads[1].commentary, 'Org and Personal LinkedIn copy must be distinct');
+    assert.ok(postPayloads[1].commentary.includes('https://sentaient.com/autopilot?utm_source=linkedin'));
+    const extracted = extractLiveUrlsFromResults([{ success: true, platforms: ['linkedin'], provider: 'direct_linkedin_api', accountResults: resA.accountResults }]);
+    assert.equal(extracted.length, 2);
+
+    // Case B: Org returns HTTP 403 (missing w_organization_social) while Personal succeeds -> graceful partial success
+    globalThis.fetch = async (url, opts) => {
+      if (url.includes('/v2/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        return { ok: false, status: 403, text: async () => 'ACCESS_DENIED' };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        if (body.author.includes('organization')) {
+          return { ok: false, status: 403, headers: { get: () => null }, text: async () => 'ACCESS_DENIED w_organization_social' };
+        }
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:person333' : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resB = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    assert.equal(resB.success, true);
+    assert.equal(resB.postId, 'urn:li:share:person333');
+    assert.equal(resB.accountResults[0].success, false);
+    assert.equal(resB.accountResults[1].success, true);
+    assert.ok(Array.isArray(resB.warnings) && resB.warnings.length === 1);
+
+    // Case C: Separate LinkedIn Developer Apps (LINKEDIN_ORG_ACCESS_TOKEN + LINKEDIN_ACCESS_TOKEN)
+    const authHeadersSeen = [];
+    globalThis.fetch = async (url, opts) => {
+      const auth = opts?.headers?.Authorization || '';
+      authHeadersSeen.push({ url, auth });
+      if (url.includes('/v2/userinfo')) {
+        assert.equal(auth, 'Bearer person_tok_xyz');
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        const body = JSON.parse(opts.body);
+        const expected = body.initializeUploadRequest.owner.includes('organization') ? 'Bearer org_tok_abc' : 'Bearer person_tok_xyz';
+        assert.equal(auth, expected, 'initializeUpload must use account-matched LinkedIn app token');
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://upload.linkedin.test/c', image: 'urn:li:image:c' } }) };
+      }
+      if (url.startsWith('https://upload.linkedin.test/')) {
+        return { ok: true, status: 201 };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        const expected = body.author.includes('organization') ? 'Bearer org_tok_abc' : 'Bearer person_tok_xyz';
+        assert.equal(auth, expected, '/rest/posts must use account-matched LinkedIn app token');
+        const id = body.author.includes('organization') ? 'urn:li:share:org444' : 'urn:li:share:person555';
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? id : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resC = await publishDirectLinkedIn({
+      brand,
+      copy: baseCopy,
+      media: { cardPath: tmpCard },
+      env: {
+        LINKEDIN_ACCESS_TOKEN: 'person_tok_xyz',
+        LINKEDIN_ORG_ACCESS_TOKEN: 'org_tok_abc',
+        LINKEDIN_ORG_ID: '103042291',
+        LINKEDIN_POST_BOTH: 'true',
+      },
+    });
+    assert.equal(resC.success, true);
+    assert.equal(resC.accountResults.length, 2);
+    assert.ok(authHeadersSeen.some((h) => h.url.includes('/rest/posts') && h.auth === 'Bearer org_tok_abc'));
+    assert.ok(authHeadersSeen.some((h) => h.url.includes('/rest/posts') && h.auth === 'Bearer person_tok_xyz'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpCard, { force: true });
   }
 });

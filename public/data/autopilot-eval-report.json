@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-26T17:44:19.344Z",
+  "generatedAt": "2026-12-27T00:25:28.536Z",
   "profileUser": "sentaient",
-  "metaSyncedCount": 7,
+  "metaSyncedCount": 9,
   "metaInsightsDiagnostics": {
     "missingIgInsightsPermission": true,
-    "igInsightsError": "(#10) Application does not have permission for this action",
+    "igInsightsError": "Unsupported get request. Object with ID '17998627782027293' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
     "fbPageTokenResolved": 1
   },
-  "observedSamples": 7,
+  "observedSamples": 9,
   "totalPublishedTracked": 11,
   "totalConversions": 0,
   "totalRevenueCents": 0,
@@ -23,117 +23,117 @@
     "byEventType": {}
   },
   "autonomousOptimizationPolicy": {
-    "generatedAt": "2026-12-26T17:44:19.320Z",
+    "generatedAt": "2026-12-27T00:25:28.528Z",
     "algorithm": "ucb1_bandit_v1",
     "exploreEveryNPosts": 4,
     "topFormat": {
-      "id": "editorial_motion_reel",
-      "count": 0,
-      "observedCount": 0,
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engRateSum": 0,
+      "id": "editorial_carousel",
+      "count": 7,
+      "observedCount": 5,
+      "views": 497,
+      "reach": 17,
+      "engagements": 4,
+      "engRateSum": 14.719999999999999,
       "saves": 0,
       "shares": 0,
       "conversions": 0,
       "revenueCents": 0,
-      "avgViews": 0,
-      "avgEngRate": 0,
-      "exploitScore": 0,
-      "ucbScore": 1.019,
-      "ucb": 1.019
+      "avgViews": 99,
+      "avgEngRate": 2.94,
+      "exploitScore": 0.459,
+      "ucbScore": 0.819,
+      "ucb": 0.819
     },
     "topArchetype": {
-      "id": "editorial_ivory_magazine",
-      "count": 0,
-      "observedCount": 0,
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engRateSum": 0,
+      "id": "editorial_magazine_cover",
+      "count": 6,
+      "observedCount": 4,
+      "views": 495,
+      "reach": 17,
+      "engagements": 4,
+      "engRateSum": 14.719999999999999,
       "saves": 0,
       "shares": 0,
       "conversions": 0,
       "revenueCents": 0,
-      "avgViews": 0,
-      "avgEngRate": 0,
-      "exploitScore": 0,
-      "ucbScore": 1.019,
-      "ucb": 1.019
+      "avgViews": 124,
+      "avgEngRate": 3.68,
+      "exploitScore": 0.489,
+      "ucbScore": 0.874,
+      "ucb": 0.874
     },
     "topHookStyle": {
-      "id": "costly_mistake",
-      "count": 0,
-      "observedCount": 0,
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engRateSum": 0,
+      "id": "pattern_interrupt",
+      "count": 11,
+      "observedCount": 9,
+      "views": 591,
+      "reach": 58,
+      "engagements": 18,
+      "engRateSum": 72.94,
       "saves": 0,
       "shares": 0,
       "conversions": 0,
       "revenueCents": 0,
-      "avgViews": 0,
-      "avgEngRate": 0,
-      "exploitScore": 0,
-      "ucbScore": 1.019,
-      "ucb": 1.019
+      "avgViews": 66,
+      "avgEngRate": 8.1,
+      "exploitScore": 0.652,
+      "ucbScore": 0.946,
+      "ucb": 0.946
     },
     "topBrand": {
-      "id": "autopilot",
-      "count": 0,
-      "observedCount": 0,
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engRateSum": 0,
+      "id": "lightspeed",
+      "count": 1,
+      "observedCount": 1,
+      "views": 465,
+      "reach": 4,
+      "engagements": 2,
+      "engRateSum": 0.43,
       "saves": 0,
       "shares": 0,
       "conversions": 0,
       "revenueCents": 0,
-      "avgViews": 0,
-      "avgEngRate": 0,
-      "exploitScore": 0,
-      "ucbScore": 1.019,
-      "ucb": 1.019
+      "avgViews": 465,
+      "avgEngRate": 0.43,
+      "exploitScore": 0.366,
+      "ucbScore": 1.087,
+      "ucb": 1.087
     },
     "bestHoursPT": [
-      {
-        "hourPT": 18,
-        "label": "6 PM PT",
-        "count": 2,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "conversions": 0,
-        "ucbScore": 0.588
-      },
       {
         "hourPT": 20,
         "label": "8 PM PT",
         "count": 2,
-        "avgViews": 0,
-        "avgEngRate": 0,
+        "avgViews": 233,
+        "avgEngRate": 0.22,
         "conversions": 0,
-        "ucbScore": 0.588
-      },
-      {
-        "hourPT": 16,
-        "label": "4 PM PT",
-        "count": 3,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "conversions": 0,
-        "ucbScore": 0.51
+        "ucbScore": 0.947
       },
       {
         "hourPT": 19,
         "label": "7 PM PT",
         "count": 4,
-        "avgViews": 0,
+        "avgViews": 22,
+        "avgEngRate": 15.63,
+        "conversions": 0,
+        "ucbScore": 0.789
+      },
+      {
+        "hourPT": 16,
+        "label": "4 PM PT",
+        "count": 3,
+        "avgViews": 20,
+        "avgEngRate": 10,
+        "conversions": 0,
+        "ucbScore": 0.84
+      },
+      {
+        "hourPT": 18,
+        "label": "6 PM PT",
+        "count": 2,
+        "avgViews": 9,
         "avgEngRate": 0,
         "conversions": 0,
-        "ucbScore": 0.456
+        "ucbScore": 0.602
       }
     ],
     "recommendedTrialReelRatio": 60,
@@ -147,38 +147,38 @@
       "editorial_carousel": {
         "id": "editorial_carousel",
         "count": 7,
-        "observedCount": 3,
-        "views": 0,
-        "reach": 0,
-        "engagements": 2,
-        "engRateSum": 0,
+        "observedCount": 5,
+        "views": 497,
+        "reach": 17,
+        "engagements": 4,
+        "engRateSum": 14.719999999999999,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.36,
-        "ucb": 0.36
+        "avgViews": 99,
+        "avgEngRate": 2.94,
+        "exploitScore": 0.459,
+        "ucbScore": 0.819,
+        "ucb": 0.819
       },
       "editorial_poster": {
         "id": "editorial_poster",
         "count": 4,
         "observedCount": 4,
-        "views": 0,
-        "reach": 0,
-        "engagements": 9,
-        "engRateSum": 0,
+        "views": 94,
+        "reach": 41,
+        "engagements": 14,
+        "engRateSum": 58.22,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.456,
-        "ucb": 0.456
+        "avgViews": 24,
+        "avgEngRate": 14.56,
+        "exploitScore": 0.385,
+        "ucbScore": 0.84,
+        "ucb": 0.84
       },
       "editorial_motion_reel": {
         "id": "editorial_motion_reel",
@@ -258,55 +258,55 @@
         "id": "cinematic_action_poster",
         "count": 2,
         "observedCount": 2,
-        "views": 0,
-        "reach": 0,
-        "engagements": 5,
-        "engRateSum": 0,
+        "views": 55,
+        "reach": 24,
+        "engagements": 8,
+        "engRateSum": 27.169999999999998,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.588,
-        "ucb": 0.588
+        "avgViews": 28,
+        "avgEngRate": 13.59,
+        "exploitScore": 0.379,
+        "ucbScore": 0.968,
+        "ucb": 0.968
       },
       "game_hud_keyart": {
         "id": "game_hud_keyart",
         "count": 1,
         "observedCount": 1,
-        "views": 0,
-        "reach": 0,
-        "engagements": 3,
-        "engRateSum": 0,
+        "views": 19,
+        "reach": 11,
+        "engagements": 4,
+        "engRateSum": 21.05,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "avgViews": 19,
+        "avgEngRate": 21.05,
+        "exploitScore": 0.354,
+        "ucbScore": 1.074,
+        "ucb": 1.074
       },
       "editorial_magazine_cover": {
         "id": "editorial_magazine_cover",
         "count": 6,
-        "observedCount": 3,
-        "views": 0,
-        "reach": 0,
-        "engagements": 2,
-        "engRateSum": 0,
+        "observedCount": 4,
+        "views": 495,
+        "reach": 17,
+        "engagements": 4,
+        "engRateSum": 14.719999999999999,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.385,
-        "ucb": 0.385
+        "avgViews": 124,
+        "avgEngRate": 3.68,
+        "exploitScore": 0.489,
+        "ucbScore": 0.874,
+        "ucb": 0.874
       },
       "editorial_ivory_magazine": {
         "id": "editorial_ivory_magazine",
@@ -329,8 +329,8 @@
       "swiss_color_flood": {
         "id": "swiss_color_flood",
         "count": 1,
-        "observedCount": 0,
-        "views": 0,
+        "observedCount": 1,
+        "views": 2,
         "reach": 0,
         "engagements": 0,
         "engRateSum": 0,
@@ -338,29 +338,29 @@
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
+        "avgViews": 2,
         "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "exploitScore": 0.006,
+        "ucbScore": 0.726,
+        "ucb": 0.726
       },
       "sculptural_data_poster": {
         "id": "sculptural_data_poster",
         "count": 1,
         "observedCount": 1,
-        "views": 0,
-        "reach": 0,
-        "engagements": 1,
-        "engRateSum": 0,
+        "views": 20,
+        "reach": 6,
+        "engagements": 2,
+        "engRateSum": 10,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "avgViews": 20,
+        "avgEngRate": 10,
+        "exploitScore": 0.357,
+        "ucbScore": 1.077,
+        "ucb": 1.077
       },
       "split_editorial_diptych": {
         "id": "split_editorial_diptych",
@@ -457,20 +457,20 @@
       "pattern_interrupt": {
         "id": "pattern_interrupt",
         "count": 11,
-        "observedCount": 7,
-        "views": 0,
-        "reach": 0,
-        "engagements": 11,
-        "engRateSum": 0,
+        "observedCount": 9,
+        "views": 591,
+        "reach": 58,
+        "engagements": 18,
+        "engRateSum": 72.94,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.294,
-        "ucb": 0.294
+        "avgViews": 66,
+        "avgEngRate": 8.1,
+        "exploitScore": 0.652,
+        "ucbScore": 0.946,
+        "ucb": 0.946
       },
       "costly_mistake": {
         "id": "costly_mistake",
@@ -639,25 +639,25 @@
       "elevate": {
         "id": "elevate",
         "count": 3,
-        "observedCount": 2,
-        "views": 0,
-        "reach": 0,
-        "engagements": 6,
-        "engRateSum": 0,
+        "observedCount": 3,
+        "views": 55,
+        "reach": 26,
+        "engagements": 10,
+        "engRateSum": 38.7,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.51,
-        "ucb": 0.51
+        "avgViews": 18,
+        "avgEngRate": 12.9,
+        "exploitScore": 0.314,
+        "ucbScore": 0.823,
+        "ucb": 0.823
       },
       "mindwave": {
         "id": "mindwave",
         "count": 1,
-        "observedCount": 0,
+        "observedCount": 1,
         "views": 0,
         "reach": 0,
         "engagements": 0,
@@ -676,37 +676,37 @@
         "id": "sphinx",
         "count": 2,
         "observedCount": 2,
-        "views": 0,
-        "reach": 0,
-        "engagements": 3,
-        "engRateSum": 0,
+        "views": 41,
+        "reach": 15,
+        "engagements": 4,
+        "engRateSum": 19.52,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.588,
-        "ucb": 0.588
+        "avgViews": 21,
+        "avgEngRate": 9.76,
+        "exploitScore": 0.316,
+        "ucbScore": 0.904,
+        "ucb": 0.904
       },
       "interstellar": {
         "id": "interstellar",
         "count": 1,
         "observedCount": 1,
-        "views": 0,
-        "reach": 0,
+        "views": 16,
+        "reach": 9,
         "engagements": 0,
         "engRateSum": 0,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
+        "avgViews": 16,
         "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "exploitScore": 0.012,
+        "ucbScore": 0.733,
+        "ucb": 0.733
       },
       "legaleagle": {
         "id": "legaleagle",
@@ -748,19 +748,19 @@
         "id": "lightspeed",
         "count": 1,
         "observedCount": 1,
-        "views": 0,
-        "reach": 0,
-        "engagements": 1,
-        "engRateSum": 0,
+        "views": 465,
+        "reach": 4,
+        "engagements": 2,
+        "engRateSum": 0.43,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "avgViews": 465,
+        "avgEngRate": 0.43,
+        "exploitScore": 0.366,
+        "ucbScore": 1.087,
+        "ucb": 1.087
       },
       "liquid": {
         "id": "liquid",
@@ -802,19 +802,19 @@
         "id": "fantasyquant",
         "count": 1,
         "observedCount": 1,
-        "views": 0,
-        "reach": 0,
-        "engagements": 1,
-        "engRateSum": 0,
+        "views": 14,
+        "reach": 4,
+        "engagements": 2,
+        "engRateSum": 14.29,
         "saves": 0,
         "shares": 0,
         "conversions": 0,
         "revenueCents": 0,
-        "avgViews": 0,
-        "avgEngRate": 0,
-        "exploitScore": 0,
-        "ucbScore": 0.721,
-        "ucb": 0.721
+        "avgViews": 14,
+        "avgEngRate": 14.29,
+        "exploitScore": 0.311,
+        "ucbScore": 1.031,
+        "ucb": 1.031
       },
       "contangoquant": {
         "id": "contangoquant",
@@ -839,18 +839,18 @@
       "instagram": {
         "id": "instagram",
         "completed": 32,
-        "views": 0,
+        "views": 132,
         "engagements": 11,
-        "avgViews": 0,
-        "avgEngRate": 0
+        "avgViews": 4,
+        "avgEngRate": 8.33
       },
       "facebook": {
         "id": "facebook",
         "completed": 10,
-        "views": 0,
-        "engagements": 0,
-        "avgViews": 0,
-        "avgEngRate": 0
+        "views": 459,
+        "engagements": 1,
+        "avgViews": 46,
+        "avgEngRate": 0.22
       },
       "linkedin": {
         "id": "linkedin",
@@ -886,25 +886,25 @@
       }
     },
     "autoPromptDirectives": [
-      "Prioritize \"costly mistake\" hooks when exploiting winners (0 avg views, 0 conv).",
-      "Lead high-intent campaigns with \"editorial motion reel\" format alongside every-4th-post exploration slots.",
-      "Pair top visual archetype \"editorial ivory magazine\" with strict light/dark polarity alternation.",
-      "Peak Pacific posting windows: 6 PM PT, 8 PM PT, 4 PM PT.",
+      "Prioritize \"pattern interrupt\" hooks when exploiting winners (66 avg views, 0 conv).",
+      "Lead high-intent campaigns with \"editorial carousel\" format alongside every-4th-post exploration slots.",
+      "Pair top visual archetype \"editorial magazine cover\" with strict light/dark polarity alternation.",
+      "Peak Pacific posting windows: 8 PM PT, 7 PM PT, 4 PM PT.",
       "Open every post with a curiosity/contrast hook under 9 words and attach UTM attribution for format/archetype/hook revenue tracking."
     ]
   },
-  "globalViewsMultiplier": 1,
-  "globalEngagementMultiplier": 1,
+  "globalViewsMultiplier": 0.25,
+  "globalEngagementMultiplier": 1.64,
   "totals": {
-    "views": 0,
-    "impressions": 0,
-    "reach": 0,
-    "likes": 11,
+    "views": 591,
+    "impressions": 591,
+    "reach": 58,
+    "likes": 12,
     "comments": 0,
     "shares": 0,
     "saves": 0,
-    "engagements": 11,
-    "avgEngagementRate": 0
+    "engagements": 18,
+    "avgEngagementRate": 3.05
   },
   "brandCalibration": {
     "fantasyquant": {
@@ -912,53 +912,53 @@
       "publishedCount": 1,
       "liveUrlCount": 3,
       "avgLibraryScore": 99,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
-      "confidence": "baseline"
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 1.57,
+      "confidence": "medium"
     },
     "lightspeed": {
       "brandName": "LightSpeed",
       "publishedCount": 1,
       "liveUrlCount": 3,
       "avgLibraryScore": 97,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
-      "confidence": "baseline"
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 0.25,
+      "confidence": "medium"
     },
     "interstellar": {
       "brandName": "Interstellar",
       "publishedCount": 1,
       "liveUrlCount": 6,
       "avgLibraryScore": 96,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
-      "confidence": "baseline"
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 1.64,
+      "confidence": "medium"
     },
     "elevate": {
       "brandName": "Elevate",
       "publishedCount": 3,
       "liveUrlCount": 21,
       "avgLibraryScore": 95.3,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
-      "confidence": "baseline"
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 2.95,
+      "confidence": "medium"
     },
     "sphinx": {
       "brandName": "Sphinx",
       "publishedCount": 2,
       "liveUrlCount": 10,
       "avgLibraryScore": 95,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
-      "confidence": "baseline"
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 2.3,
+      "confidence": "medium"
     },
     "mindwave": {
       "brandName": "MindWave",
       "publishedCount": 1,
       "liveUrlCount": 6,
       "avgLibraryScore": 85,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 1.64,
       "confidence": "baseline"
     },
     "sentaient": {
@@ -966,21 +966,35 @@
       "publishedCount": 2,
       "liveUrlCount": 4,
       "avgLibraryScore": 100,
-      "viewsMultiplier": 1,
-      "engagementMultiplier": 1,
+      "viewsMultiplier": 0.25,
+      "engagementMultiplier": 1.64,
       "confidence": "baseline"
     }
   },
   "brandLeaderboard": [
+    {
+      "brandId": "lightspeed",
+      "brandName": "LightSpeed",
+      "publishedCount": 1,
+      "liveUrlCount": 3,
+      "avgLibraryScore": 97,
+      "views": 465,
+      "reach": 4,
+      "engagements": 2,
+      "likes": 2,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
+    },
     {
       "brandId": "elevate",
       "brandName": "Elevate",
       "publishedCount": 3,
       "liveUrlCount": 21,
       "avgLibraryScore": 95.3,
-      "views": 0,
-      "reach": 0,
-      "engagements": 6,
+      "views": 55,
+      "reach": 26,
+      "engagements": 10,
       "likes": 6,
       "comments": 0,
       "shares": 0,
@@ -992,10 +1006,24 @@
       "publishedCount": 2,
       "liveUrlCount": 10,
       "avgLibraryScore": 95,
-      "views": 0,
-      "reach": 0,
-      "engagements": 3,
+      "views": 41,
+      "reach": 15,
+      "engagements": 4,
       "likes": 3,
+      "comments": 0,
+      "shares": 0,
+      "saves": 0
+    },
+    {
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "publishedCount": 1,
+      "liveUrlCount": 6,
+      "avgLibraryScore": 96,
+      "views": 16,
+      "reach": 9,
+      "engagements": 0,
+      "likes": 0,
       "comments": 0,
       "shares": 0,
       "saves": 0
@@ -1006,23 +1034,9 @@
       "publishedCount": 1,
       "liveUrlCount": 3,
       "avgLibraryScore": 99,
-      "views": 0,
-      "reach": 0,
-      "engagements": 1,
-      "likes": 1,
-      "comments": 0,
-      "shares": 0,
-      "saves": 0
-    },
-    {
-      "brandId": "lightspeed",
-      "brandName": "LightSpeed",
-      "publishedCount": 1,
-      "liveUrlCount": 3,
-      "avgLibraryScore": 97,
-      "views": 0,
-      "reach": 0,
-      "engagements": 1,
+      "views": 14,
+      "reach": 4,
+      "engagements": 2,
       "likes": 1,
       "comments": 0,
       "shares": 0,
@@ -1034,20 +1048,6 @@
       "publishedCount": 2,
       "liveUrlCount": 4,
       "avgLibraryScore": 100,
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "likes": 0,
-      "comments": 0,
-      "shares": 0,
-      "saves": 0
-    },
-    {
-      "brandId": "interstellar",
-      "brandName": "Interstellar",
-      "publishedCount": 1,
-      "liveUrlCount": 6,
-      "avgLibraryScore": 96,
       "views": 0,
       "reach": 0,
       "engagements": 0,
@@ -1076,44 +1076,79 @@
       "archetype": "editorial_poster",
       "publishedCount": 6,
       "avgQaScore": 97,
-      "views": 0,
-      "engagements": 2,
-      "avgEngagementRate": 0
-    },
-    {
-      "archetype": "swiss_color_flood",
-      "publishedCount": 1,
-      "avgQaScore": 94,
-      "views": 0,
-      "engagements": 0,
-      "avgEngagementRate": 0
-    },
-    {
-      "archetype": "sculptural_data_poster",
-      "publishedCount": 1,
-      "avgQaScore": 94,
-      "views": 0,
-      "engagements": 1,
-      "avgEngagementRate": 0
+      "views": 495,
+      "engagements": 4,
+      "avgEngagementRate": 3.68
     },
     {
       "archetype": "cinematic_action_poster",
       "publishedCount": 2,
       "avgQaScore": 54.5,
-      "views": 0,
-      "engagements": 5,
-      "avgEngagementRate": 0
+      "views": 55,
+      "engagements": 8,
+      "avgEngagementRate": 13.59
+    },
+    {
+      "archetype": "sculptural_data_poster",
+      "publishedCount": 1,
+      "avgQaScore": 94,
+      "views": 20,
+      "engagements": 2,
+      "avgEngagementRate": 10
     },
     {
       "archetype": "game_hud_keyart",
       "publishedCount": 1,
       "avgQaScore": 6,
-      "views": 0,
-      "engagements": 3,
+      "views": 19,
+      "engagements": 4,
+      "avgEngagementRate": 21.05
+    },
+    {
+      "archetype": "swiss_color_flood",
+      "publishedCount": 1,
+      "avgQaScore": 94,
+      "views": 2,
+      "engagements": 0,
       "avgEngagementRate": 0
     }
   ],
   "topPerformingPosts": [
+    {
+      "runId": "lib_lightspeed_1797569287433",
+      "libraryId": "ap_1794411816125_dkhss",
+      "brandId": "lightspeed",
+      "brandName": "LightSpeed",
+      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
+      "visualArchetype": null,
+      "libraryScore": 97,
+      "status": "published",
+      "publishedAt": "2026-12-18T04:48:14.136Z",
+      "views": 465,
+      "reach": 4,
+      "engagements": 2,
+      "engagementRate": 0.43,
+      "liveUrls": [
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
+          "postId": "urn:li:share:7539552099676708864",
+          "status": "completed"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122278623602252989",
+          "postId": "215095011697482_122278623602252989",
+          "status": "completed"
+        },
+        {
+          "platform": "instagram",
+          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
+          "postId": "18083587991478539",
+          "status": "completed"
+        }
+      ]
+    },
     {
       "runId": "lib_elevate_1797995726321",
       "libraryId": "fresh_elevate_1797995722488",
@@ -1124,10 +1159,10 @@
       "libraryScore": 95,
       "status": "published",
       "publishedAt": "2026-12-23T03:18:05.815Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 3,
-      "engagementRate": 0,
+      "views": 34,
+      "reach": 15,
+      "engagements": 6,
+      "engagementRate": 17.65,
       "liveUrls": [
         {
           "platform": "instagram",
@@ -1200,6 +1235,124 @@
       ]
     },
     {
+      "runId": "lib_sphinx_1797997117136",
+      "libraryId": "fresh_sphinx_1797997113021",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Proactive threat intelligence that spots perimeter risk before impact",
+      "visualArchetype": "cinematic_action_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T03:40:22.852Z",
+      "views": 21,
+      "reach": 9,
+      "engagements": 2,
+      "engagementRate": 9.52,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrprYGEJB/",
+          "postId": "18134331884299967",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058216813246850236",
+          "postId": "17979072540194405",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrsJnGI3G/",
+          "postId": "17958343401294624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058216971867002871",
+          "postId": "18173558677432448",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRrukJmBp5/",
+          "postId": "17925982350244852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279290892252989",
+          "postId": "215095011697482_122279290892252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541346924323463168/",
+          "postId": "urn:li:share:7541346924323463168",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ]
+    },
+    {
+      "runId": "lib_sphinx_1797986398691",
+      "libraryId": "ap_1794709987311_ekdgf",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Real-time natural disaster alerts: Knowing before the sirens sound.",
+      "visualArchetype": "sculptural_data_poster",
+      "libraryScore": 95,
+      "status": "published",
+      "publishedAt": "2026-12-23T00:41:30.644Z",
+      "views": 20,
+      "reach": 6,
+      "engagements": 2,
+      "engagementRate": 10,
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRXQk0mH-z/",
+          "postId": "18135292285879167",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058127124867337487",
+          "postId": "18216008767371927",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279274950252989",
+          "postId": "215095011697482_122279274950252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        }
+      ]
+    },
+    {
       "runId": "lib_elevate_1797997232026",
       "libraryId": "fresh_elevate_1797997229430",
       "brandId": "elevate",
@@ -1209,10 +1362,10 @@
       "libraryScore": 95,
       "status": "published",
       "publishedAt": "2026-12-23T03:42:23.705Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 3,
-      "engagementRate": 0,
+      "views": 19,
+      "reach": 11,
+      "engagements": 4,
+      "engagementRate": 21.05,
       "liveUrls": [
         {
           "platform": "instagram",
@@ -1285,78 +1438,64 @@
       ]
     },
     {
-      "runId": "lib_sphinx_1797997117136",
-      "libraryId": "fresh_sphinx_1797997113021",
-      "brandId": "sphinx",
-      "brandName": "Sphinx",
-      "title": "Proactive threat intelligence that spots perimeter risk before impact",
-      "visualArchetype": "cinematic_action_poster",
-      "libraryScore": 95,
+      "runId": "lib_interstellar_1797821369918",
+      "libraryId": "ap_1794660105147_xdddm",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Next-generation space simulation gaming mechanics",
+      "visualArchetype": null,
+      "libraryScore": 96,
       "status": "published",
-      "publishedAt": "2026-12-23T03:40:22.852Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 2,
+      "publishedAt": "2026-12-21T02:49:37.493Z",
+      "views": 16,
+      "reach": 9,
+      "engagements": 0,
       "engagementRate": 0,
       "liveUrls": [
         {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "placement": "post",
-          "url": "https://www.instagram.com/p/DhRrprYGEJB/",
-          "postId": "18134331884299967",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "placement": "story",
-          "url": "https://www.instagram.com/stories/sentaient.ai/4058216813246850236",
-          "postId": "17979072540194405",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841466889608731",
-          "placement": "post",
-          "url": "https://www.instagram.com/p/DhRrsJnGI3G/",
-          "postId": "17958343401294624",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841466889608731",
-          "placement": "story",
-          "url": "https://www.instagram.com/stories/sentaient.sai/4058216971867002871",
-          "postId": "18173558677432448",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841480917335692",
-          "placement": "post",
-          "url": "https://www.instagram.com/p/DhRrukJmBp5/",
-          "postId": "17925982350244852",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
           "platform": "facebook",
-          "url": "https://www.facebook.com/215095011697482_122279290892252989",
-          "postId": "215095011697482_122279290892252989",
+          "url": "https://www.facebook.com/215095011697482_122279005694252989",
+          "postId": "215095011697482_122279005694252989",
           "status": "completed",
           "provider": "direct_meta_graph"
         },
         {
           "platform": "linkedin",
-          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541346924323463168/",
-          "postId": "urn:li:share:7541346924323463168",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540609996389072896/",
+          "postId": "urn:li:share:7540609996389072896",
           "status": "completed",
           "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhMh--pFNrV/",
+          "postId": "17936564616432624",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhMt0r7lG5r/",
+          "postId": "18119828921038985",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "url": "https://www.instagram.com/p/DhMtt3wlH2t/",
+          "postId": "18121449446095942",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "5",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
         }
       ]
     },
@@ -1370,10 +1509,10 @@
       "libraryScore": 99,
       "status": "published",
       "publishedAt": "2026-12-18T03:58:35.432Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 1,
-      "engagementRate": 0,
+      "views": 14,
+      "reach": 4,
+      "engagements": 2,
+      "engagementRate": 14.29,
       "liveUrls": [
         {
           "platform": "linkedin",
@@ -1396,79 +1535,57 @@
       ]
     },
     {
-      "runId": "lib_lightspeed_1797569287433",
-      "libraryId": "ap_1794411816125_dkhss",
-      "brandId": "lightspeed",
-      "brandName": "LightSpeed",
-      "title": "Real-time cybersecurity defense that blocks zero-day exploits before downtime.",
-      "visualArchetype": null,
-      "libraryScore": 97,
+      "runId": "lib_elevate_1797905245962",
+      "libraryId": "ap_1793211389081_pf5up",
+      "brandId": "elevate",
+      "brandName": "Elevate",
+      "title": "Dopamine equilibrium and high-velocity execution",
+      "visualArchetype": "swiss_color_flood",
+      "libraryScore": 96,
       "status": "published",
-      "publishedAt": "2026-12-18T04:48:14.136Z",
-      "views": 0,
+      "publishedAt": "2026-12-22T02:10:37.938Z",
+      "views": 2,
       "reach": 0,
-      "engagements": 1,
+      "engagements": 0,
       "engagementRate": 0,
       "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "url": "https://www.instagram.com/p/DhO8h3CGEY6/",
+          "postId": "18125494961057852",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "url": "https://www.instagram.com/p/DhO8mUDGK76/",
+          "postId": "17918900412588346",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841464917744496",
+          "url": "https://www.instagram.com/p/DhO8qP4GDcK/",
+          "postId": "18086387327462001",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279163998252989",
+          "postId": "215095011697482_122279163998252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
         {
           "platform": "linkedin",
-          "url": "https://www.linkedin.com/feed/update/urn:li:share:7539552099676708864/",
-          "postId": "urn:li:share:7539552099676708864",
-          "status": "completed"
-        },
-        {
-          "platform": "facebook",
-          "url": "https://www.facebook.com/215095011697482_122278623602252989",
-          "postId": "215095011697482_122278623602252989",
-          "status": "completed"
-        },
-        {
-          "platform": "instagram",
-          "url": "https://www.instagram.com/p/DhE7lZwjNzs/",
-          "postId": "18083587991478539",
-          "status": "completed"
-        }
-      ]
-    },
-    {
-      "runId": "lib_sphinx_1797986398691",
-      "libraryId": "ap_1794709987311_ekdgf",
-      "brandId": "sphinx",
-      "brandName": "Sphinx",
-      "title": "Real-time natural disaster alerts: Knowing before the sirens sound.",
-      "visualArchetype": "sculptural_data_poster",
-      "libraryScore": 95,
-      "status": "published",
-      "publishedAt": "2026-12-23T00:41:30.644Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 1,
-      "engagementRate": 0,
-      "liveUrls": [
-        {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "placement": "post",
-          "url": "https://www.instagram.com/p/DhRXQk0mH-z/",
-          "postId": "18135292285879167",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540961953431687168/",
+          "postId": "urn:li:share:7540961953431687168",
           "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "placement": "story",
-          "url": "https://www.instagram.com/stories/sentaient.ai/4058127124867337487",
-          "postId": "18216008767371927",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "facebook",
-          "url": "https://www.facebook.com/215095011697482_122279274950252989",
-          "postId": "215095011697482_122279274950252989",
-          "status": "completed",
-          "provider": "direct_meta_graph"
+          "provider": "direct_linkedin_api"
         }
       ]
     },
@@ -1529,123 +1646,6 @@
           "status": "completed"
         }
       ]
-    },
-    {
-      "runId": "lib_interstellar_1797821369918",
-      "libraryId": "ap_1794660105147_xdddm",
-      "brandId": "interstellar",
-      "brandName": "Interstellar",
-      "title": "Next-generation space simulation gaming mechanics",
-      "visualArchetype": null,
-      "libraryScore": 96,
-      "status": "published",
-      "publishedAt": "2026-12-21T02:49:37.493Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engagementRate": 0,
-      "liveUrls": [
-        {
-          "platform": "facebook",
-          "url": "https://www.facebook.com/215095011697482_122279005694252989",
-          "postId": "215095011697482_122279005694252989",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "linkedin",
-          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540609996389072896/",
-          "postId": "urn:li:share:7540609996389072896",
-          "status": "completed",
-          "provider": "direct_linkedin_api"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "url": "https://www.instagram.com/p/DhMh--pFNrV/",
-          "postId": "17936564616432624",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841466889608731",
-          "url": "https://www.instagram.com/p/DhMt0r7lG5r/",
-          "postId": "18119828921038985",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841409511908367",
-          "url": "https://www.instagram.com/p/DhMtt3wlH2t/",
-          "postId": "18121449446095942",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "telegram",
-          "url": null,
-          "postId": "5",
-          "status": "completed",
-          "provider": "direct_telegram_bot"
-        }
-      ]
-    },
-    {
-      "runId": "lib_elevate_1797905245962",
-      "libraryId": "ap_1793211389081_pf5up",
-      "brandId": "elevate",
-      "brandName": "Elevate",
-      "title": "Dopamine equilibrium and high-velocity execution",
-      "visualArchetype": "swiss_color_flood",
-      "libraryScore": 96,
-      "status": "published",
-      "publishedAt": "2026-12-22T02:10:37.938Z",
-      "views": 0,
-      "reach": 0,
-      "engagements": 0,
-      "engagementRate": 0,
-      "liveUrls": [
-        {
-          "platform": "instagram",
-          "accountId": "17841467094169108",
-          "url": "https://www.instagram.com/p/DhO8h3CGEY6/",
-          "postId": "18125494961057852",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841466889608731",
-          "url": "https://www.instagram.com/p/DhO8mUDGK76/",
-          "postId": "17918900412588346",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "instagram",
-          "accountId": "17841464917744496",
-          "url": "https://www.instagram.com/p/DhO8qP4GDcK/",
-          "postId": "18086387327462001",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "facebook",
-          "url": "https://www.facebook.com/215095011697482_122279163998252989",
-          "postId": "215095011697482_122279163998252989",
-          "status": "completed",
-          "provider": "direct_meta_graph"
-        },
-        {
-          "platform": "linkedin",
-          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7540961953431687168/",
-          "postId": "urn:li:share:7540961953431687168",
-          "status": "completed",
-          "provider": "direct_linkedin_api"
-        }
-      ]
     }
   ],
   "platformSummary": [
@@ -1654,8 +1654,8 @@
       "attempts": 11,
       "completed": 32,
       "failed": 0,
-      "views": 0,
-      "reach": 0,
+      "views": 132,
+      "reach": 58,
       "engagements": 11
     },
     {
@@ -1663,9 +1663,9 @@
       "attempts": 11,
       "completed": 10,
       "failed": 0,
-      "views": 0,
+      "views": 459,
       "reach": 0,
-      "engagements": 0
+      "engagements": 1
     },
     {
       "platform": "linkedin",
@@ -1705,11 +1705,13 @@
     }
   ],
   "improvementDirectives": [
+    "Tighten first-line hook under 9 words and lead with concrete problem contrast.",
+    "Current hooks outperform projection — scale top winning angle across peer brands.",
     "Preserve verified-only product CTAs without generic \"free signup\" promises.",
     "Keep Facebook post titles <= 240 bytes so native links and hooks never truncate.",
-    "Prioritize \"costly mistake\" hooks when exploiting winners (0 avg views, 0 conv).",
-    "Lead high-intent campaigns with \"editorial motion reel\" format alongside every-4th-post exploration slots.",
-    "Pair top visual archetype \"editorial ivory magazine\" with strict light/dark polarity alternation."
+    "Prioritize \"pattern interrupt\" hooks when exploiting winners (66 avg views, 0 conv).",
+    "Lead high-intent campaigns with \"editorial carousel\" format alongside every-4th-post exploration slots.",
+    "Pair top visual archetype \"editorial magazine cover\" with strict light/dark polarity alternation."
   ],
   "rateLimitSnapshot": {
     "allowedPlatforms": [
@@ -1816,7 +1818,7 @@
           "lastAnyAtMs": 1797997222852
         }
       },
-      "nowMs": 1798307059320
+      "nowMs": 1798331128528
     },
     "limits": {
       "linkedin": {
@@ -1891,24 +1893,24 @@
       "status": "published",
       "publishedAt": "2026-12-18T03:58:35.432Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 14,
+        "impressions": 14,
+        "reach": 4,
         "likes": 1,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "replies": 0,
         "clicks": 0,
-        "totalInteractions": 1,
-        "engagements": 1,
-        "engagementRate": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 14.29,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:43:46.543Z",
+        "syncedAt": "2026-12-27T00:24:52.431Z",
         "byPlatform": {
           "facebook": {
-            "views": 0,
-            "impressions": 0,
+            "views": 1,
+            "impressions": 1,
             "reach": 0,
             "likes": 0,
             "comments": 0,
@@ -1916,12 +1918,12 @@
             "saves": 0,
             "replies": 0,
             "clicks": 0,
-            "count": 0
+            "count": 1
           },
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 13,
+            "impressions": 13,
+            "reach": 4,
             "likes": 1,
             "comments": 0,
             "shares": 0,
@@ -1975,37 +1977,37 @@
       "status": "published",
       "publishedAt": "2026-12-18T04:48:14.136Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
-        "likes": 1,
+        "views": 465,
+        "impressions": 465,
+        "reach": 4,
+        "likes": 2,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "replies": 0,
-        "clicks": 0,
-        "totalInteractions": 1,
-        "engagements": 1,
-        "engagementRate": 0,
+        "clicks": 3,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 0.43,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:43:48.495Z",
+        "syncedAt": "2026-12-27T00:24:54.292Z",
         "byPlatform": {
           "facebook": {
-            "views": 0,
-            "impressions": 0,
+            "views": 455,
+            "impressions": 455,
             "reach": 0,
-            "likes": 0,
+            "likes": 1,
             "comments": 0,
             "shares": 0,
             "saves": 0,
             "replies": 0,
-            "clicks": 0,
-            "count": 0
+            "clicks": 3,
+            "count": 1
           },
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 10,
+            "impressions": 10,
+            "reach": 4,
             "likes": 1,
             "comments": 0,
             "shares": 0,
@@ -2059,9 +2061,9 @@
       "status": "published",
       "publishedAt": "2026-12-21T02:49:37.493Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 16,
+        "impressions": 16,
+        "reach": 9,
         "likes": 0,
         "comments": 0,
         "shares": 0,
@@ -2072,11 +2074,11 @@
         "engagements": 0,
         "engagementRate": 0,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:43:51.830Z",
+        "syncedAt": "2026-12-27T00:24:58.994Z",
         "byPlatform": {
           "facebook": {
-            "views": 0,
-            "impressions": 0,
+            "views": 1,
+            "impressions": 1,
             "reach": 0,
             "likes": 0,
             "comments": 0,
@@ -2084,12 +2086,12 @@
             "saves": 0,
             "replies": 0,
             "clicks": 0,
-            "count": 0
+            "count": 1
           },
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 15,
+            "impressions": 15,
+            "reach": 9,
             "likes": 0,
             "comments": 0,
             "shares": 0,
@@ -2169,7 +2171,54 @@
       "libraryScore": 96,
       "status": "published",
       "publishedAt": "2026-12-22T02:10:37.938Z",
-      "actualMetrics": null,
+      "actualMetrics": {
+        "views": 2,
+        "impressions": 2,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-27T00:25:01.404Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          },
+          "facebook": {
+            "views": 2,
+            "impressions": 2,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      },
       "liveUrls": [
         {
           "platform": "instagram",
@@ -2227,25 +2276,25 @@
       "status": "published",
       "publishedAt": "2026-12-23T00:41:30.644Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 20,
+        "impressions": 20,
+        "reach": 6,
         "likes": 1,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "replies": 0,
         "clicks": 0,
-        "totalInteractions": 1,
-        "engagements": 1,
-        "engagementRate": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 10,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:43:55.639Z",
+        "syncedAt": "2026-12-27T00:25:03.658Z",
         "byPlatform": {
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 20,
+            "impressions": 20,
+            "reach": 6,
             "likes": 1,
             "comments": 0,
             "shares": 0,
@@ -2322,25 +2371,25 @@
       "status": "published",
       "publishedAt": "2026-12-23T03:18:05.815Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 34,
+        "impressions": 34,
+        "reach": 15,
         "likes": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "replies": 0,
         "clicks": 0,
-        "totalInteractions": 3,
-        "engagements": 3,
-        "engagementRate": 0,
+        "totalInteractions": 6,
+        "engagements": 6,
+        "engagementRate": 17.65,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:43:59.996Z",
+        "syncedAt": "2026-12-27T00:25:09.643Z",
         "byPlatform": {
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 34,
+            "impressions": 34,
+            "reach": 15,
             "likes": 3,
             "comments": 0,
             "shares": 0,
@@ -2460,9 +2509,9 @@
       "status": "published",
       "publishedAt": "2026-12-23T03:40:22.852Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 21,
+        "impressions": 21,
+        "reach": 9,
         "likes": 2,
         "comments": 0,
         "shares": 0,
@@ -2471,14 +2520,14 @@
         "clicks": 0,
         "totalInteractions": 2,
         "engagements": 2,
-        "engagementRate": 0,
+        "engagementRate": 9.52,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:44:04.837Z",
+        "syncedAt": "2026-12-27T00:25:16.083Z",
         "byPlatform": {
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 21,
+            "impressions": 21,
+            "reach": 9,
             "likes": 2,
             "comments": 0,
             "shares": 0,
@@ -2497,7 +2546,7 @@
             "saves": 0,
             "replies": 0,
             "clicks": 0,
-            "count": 0
+            "count": 1
           }
         },
         "byMediaProduct": {
@@ -2589,25 +2638,25 @@
       "status": "published",
       "publishedAt": "2026-12-23T03:42:23.705Z",
       "actualMetrics": {
-        "views": 0,
-        "impressions": 0,
-        "reach": 0,
+        "views": 19,
+        "impressions": 19,
+        "reach": 11,
         "likes": 3,
         "comments": 0,
         "shares": 0,
         "saves": 0,
         "replies": 0,
         "clicks": 0,
-        "totalInteractions": 3,
-        "engagements": 3,
-        "engagementRate": 0,
+        "totalInteractions": 4,
+        "engagements": 4,
+        "engagementRate": 21.05,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-26T17:44:08.986Z",
+        "syncedAt": "2026-12-27T00:25:20.574Z",
         "byPlatform": {
           "instagram": {
-            "views": 0,
-            "impressions": 0,
-            "reach": 0,
+            "views": 19,
+            "impressions": 19,
+            "reach": 11,
             "likes": 3,
             "comments": 0,
             "shares": 0,
@@ -2626,7 +2675,7 @@
             "saves": 0,
             "replies": 0,
             "clicks": 0,
-            "count": 0
+            "count": 1
           }
         },
         "byMediaProduct": {
@@ -2725,7 +2774,37 @@
       "isTrialReel": false,
       "status": "published",
       "publishedAt": "2026-12-23T04:32:54.000Z",
-      "actualMetrics": null,
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-27T00:25:22.230Z",
+        "byPlatform": {
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {}
+      },
       "liveUrls": [
         {
           "platform": "facebook",

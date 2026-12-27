@@ -1,5 +1,5 @@
 import { BRAND_INTEGRITY_RULES, validateBrandContentIntegrity } from './brand-integrity.mjs';
-import { findJargonMatches } from './cmo-guardrails.mjs';
+import { findJargonMatches, auditCompleteThought } from './cmo-guardrails.mjs';
 import { GEMINI_CREATIVE_MODELS } from './creative-director.mjs';
 import { makeDedupeKey, normalizeBrandKey, sanitizeLibraryCopy } from './library-publisher.mjs';
 import { fetchLiveTrends } from './trends.mjs';
@@ -13,36 +13,36 @@ export const FRESH_EDITORIAL_ANGLES = [
   'future_shift',
 ];
 
-const CURATED_FRESH_BANK = {
+export const CURATED_FRESH_BANK = {
   elevate: [
     {
       angle: 'product_spotlight',
-      title: 'Drop off 400ft Alaskan cliffs inside your browser',
+      title: 'Drop off 400ft cliffs in your browser',
       bodyText: 'Elevate is a 3D backcountry snowboarding survival game built for instant web play. Carve razor-steep Alaskan spines, launch off sheer granite cliff drops, and hold your edge through shifting powder and brutal whiteouts. Zero console install, pure mountain stakes.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Most snowboard games forget the mountain fights back',
+      title: 'Most snow games forget mountains fight back',
       bodyText: 'Floaty arcade tricks lose the tension that makes backcountry riding unforgettable. Elevate models steep spine geometry, committed edge carving, avalanche exposure, and storm survival so every vertical drop feels genuinely earned.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Survive your first Alaskan spine descent in three moves',
+      title: 'Survive your first Alaskan spine in 3 moves',
       bodyText: 'Commit your edge early before the cornice breaks, spot your cliff landing zone two turns ahead, and keep speed controlled through tight alpine pines. Elevate rewards real backcountry snowboarding instincts over reckless button mashing.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Carving physics and sheer cliff scale running at 60FPS',
+      title: 'Carving physics and sheer cliffs at 60FPS',
       bodyText: 'Elevate simulates deep powder drag, high-angle basalt cliff drops over 400 feet, and dynamic alpine blizzard visibility straight inside WebGL. Every backcountry line reads differently depending on snowpack, wind, and line choice.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Skidding flat down a cornice vs locking a true spine carve',
+      title: 'Skidding flat vs locking a spine carve',
       bodyText: 'Wash out on steep Alaskan terrain and the cliff line ends your run fast. Elevate rewards aggressive heel-to-toe edge transitions across wind-scoured ridges and untouched deep backcountry powder bowls.',
     },
     {
       angle: 'future_shift',
-      title: 'AAA backcountry snowboarding survival just went browser-native',
+      title: 'Snowboarding survival runs in one browser tab',
       bodyText: 'High-stakes winter survival games used to demand massive desktop downloads. Elevate drops riders straight onto lethal Alaskan spines, towering granite cliffs, and twilight whiteout runs from a single link.',
     },
   ],
@@ -81,416 +81,416 @@ const CURATED_FRESH_BANK = {
   icebreaker: [
     {
       angle: 'product_spotlight',
-      title: 'Turn everyday coffee shops into effortless real-world conversations',
+      title: 'Turn coffee shops into real conversations',
       bodyText: 'Icebreaker removes the awkward guesswork of meeting people in person. When you share a real-world space like a cafe, campus, or networking event, Icebreaker surfaces who is genuinely open to chat right now for authentic IRL connection.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Endless swiping never replaced real-world human chemistry',
+      title: 'Endless swiping never beat real chemistry',
       bodyText: 'Social feeds keep people staring down at screens while sitting ten feet away from future friends and collaborators. Icebreaker flips social discovery back to physical presence, making in-person serendipity effortless and natural.',
     },
     {
       angle: 'operator_playbook',
-      title: 'How to break the ice at networking events without awkward small talk',
+      title: 'Break the ice without awkward small talk',
       bodyText: 'Shared context beats rehearsed openers every single time. Icebreaker highlights mutual curiosity inside the same venue so your first conversation feels warm, organic, and grounded in real-world presence.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Designing location-based social discovery with real privacy respect',
+      title: 'Real-world discovery with privacy built in',
       bodyText: 'Great IRL social apps show availability only when you choose to be visible in a shared space. Icebreaker makes meeting friends at campuses and community events frictionless without exposing constant background tracking.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Collecting digital followers versus building real-world community',
+      title: 'Digital followers vs real-world community',
       bodyText: 'A thousand online likes rarely create a single meaningful coffee conversation. Icebreaker prioritizes real-world social discovery so people turn shared physical spaces into lasting friendships and collaborations.',
     },
     {
       angle: 'future_shift',
-      title: 'Why IRL-first social discovery is surging past passive scroll apps',
+      title: 'In-person discovery beats passive scrolling',
       bodyText: 'People are craving genuine presence at local cafes, conferences, and community gatherings. Icebreaker bridges the last ten feet with effortless radar-free prompts that turn proximity into real conversation.',
     },
   ],
   fantasyquant: [
     {
       angle: 'product_spotlight',
-      title: 'Stop chasing consensus DFS lineups and model true tournament leverage',
+      title: 'Model real DFS tournament leverage',
       bodyText: 'Fantasy Quant runs Monte Carlo sports simulations across target share, red zone usage, and team pace to expose overlooked winning rosters. Turn raw player projections into disciplined ownership leverage for every league and GPP slate.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'The highest projected fantasy roster rarely wins a large tournament',
+      title: 'Top projected rosters rarely win GPPs',
       bodyText: 'Chalky lineups split payouts with thousands of identical entries. Fantasy Quant models correlated stacking and roster uniqueness so your fantasy football and DFS builds capture upside when variance breaks your way.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Three waiver wire and stacking signals sharp fantasy managers track',
+      title: 'Three stacking signals sharp managers track',
       bodyText: 'Prioritize rising route participation, red zone target share, and pace-up game environments over last week box scores. Fantasy Quant surfaces those quantitative sports edges before the rest of your league reacts.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Inside ten thousand Monte Carlo simulations for DFS roster construction',
+      title: 'Ten thousand slate sims per DFS lineup',
       bodyText: 'Static player averages hide explosive ceiling outcomes. Fantasy Quant simulates correlated game scripts across entire slates to reveal which player stacks deliver optimal leverage and realistic tournament equity.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Gut-feel lineup tinkering versus disciplined quantitative sports modeling',
+      title: 'Gut-feel swaps vs disciplined fantasy math',
       bodyText: 'Emotional start-sit swaps erase long-term fantasy edge. Fantasy Quant grounds every waiver wire move and DFS lineup allocation in repeatable math, ownership projections, and league-calibrated risk.',
     },
     {
       angle: 'future_shift',
-      title: 'Quantitative analytics is leveling the playing field for everyday fantasy players',
+      title: 'Pro fantasy modeling for every manager',
       bodyText: 'Pro-grade tournament modeling used to stay locked behind expensive spreadsheets. Fantasy Quant puts Monte Carlo simulations, roster stacking logic, and live ownership leverage right inside a fast web app.',
     },
   ],
   lightspeed: [
     {
       angle: 'product_spotlight',
-      title: 'Autonomous AI CTO defense built for zero-downtime cloud runtimes',
-      bodyText: 'LightSpeed monitors your cloud infrastructure, cache locality, and runtime telemetry to neutralize zero-day exploits before outages cascade. Keep distributed systems fast, secure, and resilient around the clock.',
+      title: 'Cloud defense built for zero downtime',
+      bodyText: 'LightSpeed monitors your cloud infrastructure, cache locality, and runtime alerts to neutralize zero-day exploits before outages cascade. Keep distributed systems fast, secure, and resilient around the clock.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Manual alert fatigue is the silent cause of modern cloud downtime',
+      title: 'Alert fatigue causes modern cloud downtime',
       bodyText: 'Piling more dashboards onto on-call engineers slows incident response when zero-day exploits strike. LightSpeed pairs low-latency runtime defense with autonomous remediation so security teams stay ahead of attacks.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Cut tail latency and harden cloud security in one runtime pass',
-      bodyText: 'Track lock-free throughput alongside anomaly detection instead of separating performance from cybersecurity. LightSpeed aligns server optimization with continuous runtime protection for mission-critical uptime.',
+      title: 'Cut latency and harden cloud security',
+      bodyText: 'Track high-speed throughput alongside anomaly detection instead of separating performance from cybersecurity. LightSpeed aligns server optimization with continuous runtime protection for mission-critical uptime.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How cache-aware telemetry keeps distributed cloud infrastructure fast',
+      title: 'Spot micro-stalls before cloud outages hit',
       bodyText: 'Micro-stalls reveal runtime degradation long before full outages appear. LightSpeed inspects live server latency and exploit patterns continuously so teams protect throughput and uptime proactively.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Reacting after a breach versus autonomous zero-day runtime defense',
+      title: 'Post-breach fixes vs live exploit defense',
       bodyText: 'Post-incident patching cannot recover lost customer trust or uptime SLAs. LightSpeed deploys proactive AI CTO guardrails that spot abnormal execution and contain threats in real time.',
     },
     {
       angle: 'future_shift',
-      title: 'Why self-healing cloud runtimes are redefining enterprise cybersecurity',
+      title: 'Self-healing clouds redefine cybersecurity',
       bodyText: 'Modern software ships faster than human security review cycles can follow. LightSpeed embeds autonomous defense directly into your cloud runtime so speed and resilience scale together.',
     },
   ],
   interstellar: [
     {
       angle: 'product_spotlight',
-      title: 'Command full 3D orbital strategy right from a single browser tab',
+      title: 'Command 3D space fleets in your browser',
       bodyText: 'Interstellar puts real-time WebGL space simulation, fleet navigation, and exoplanet colonization directly in your browser. Plan gravitational slingshots, expand stellar supply lines, and master galactic tactics without giant installs.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Browser-based space simulations no longer need to compromise on physics',
+      title: 'Browser space sims rival desktop games',
       bodyText: 'Players once assumed rich orbital mechanics and deep cosmic strategy required multi-gigabyte desktop downloads. Interstellar delivers crisp 3D fleet command and stellar maps instantly on the open web.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Mastering gravitational corridors and early exoplanet resource routes',
+      title: 'Master orbital routes and exoplanet growth',
       bodyText: 'Winning orbital campaigns starts with efficient propulsion timing and smart star map positioning. Interstellar rewards players who balance fleet fuel efficiency with steady planetary expansion across the galaxy.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Engineering smooth 60FPS galactic simulation inside modern WebGL',
+      title: 'Smooth 60FPS galaxy sim inside WebGL',
       bodyText: 'Interstellar simulates orbital trajectories, planetary orbits, and dynamic space fleet maneuvers smoothly inside standard browsers. Strategy fans jump straight into deep cosmic exploration in seconds.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Overextending your space fleet versus disciplined orbital logistics',
+      title: 'Fleet overreach vs smart orbital logistics',
       bodyText: 'Rushing distant star systems without resilient supply orbits stalls galactic campaigns. Interstellar rewards careful route planning, balanced propulsion upgrades, and timed planetary colonization.',
     },
     {
       angle: 'future_shift',
-      title: 'Instant-load 3D space strategy is opening galactic sims to everyone',
+      title: 'Instant 3D space strategy for everyone',
       bodyText: 'Share a link and drop friends directly into the same real-time orbital universe. Interstellar removes download barriers so pure cosmic curiosity and tactical mastery lead the experience.',
     },
   ],
   legaleagle: [
     {
       angle: 'product_spotlight',
-      title: 'Clause-by-clause contract intelligence built for faster commercial deals',
+      title: 'Scan every contract clause in seconds',
       bodyText: 'Legal Eagle scans commercial agreements, flags risky indemnification clauses, and prepares clear redline guidance in seconds. Keep counsel focused on high-stakes negotiation while accelerating every contract cycle.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Hidden auto-renewal and IP clauses drain more value than headline rates',
-      bodyText: 'Teams often debate pricing while missing asymmetric liability language buried on page nineteen. Legal Eagle audits every contract clause automatically so legal risk never surprises your business after signature.',
+      title: 'Hidden clauses cost more than headline rates',
+      bodyText: 'Teams often debate pricing while missing hidden liability language buried on page nineteen. Legal Eagle audits every contract clause automatically so legal risk never surprises your business after signature.',
     },
     {
       angle: 'operator_playbook',
-      title: 'A three-point pre-signature contract checklist for busy founders',
+      title: 'Three-point contract check for founders',
       bodyText: 'Verify intellectual property ownership, cap mutual indemnification fairly, and confirm clean termination rights before signing any commercial agreement. Legal Eagle highlights every regulatory deviation immediately.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How structured clause extraction accelerates due diligence and redlines',
+      title: 'Structured clause scans speed redlines',
       bodyText: 'Rather than summarizing agreements loosely, Legal Eagle maps every obligation against your compliance playbook and case law benchmarks. Counsel gains crisp, defensible contract reviews at dramatically higher velocity.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Slow email redline chains versus structured instant contract review',
+      title: 'Slow email redlines vs instant review',
       bodyText: 'Waiting days for first-pass agreement markup stalls revenue momentum. Legal Eagle delivers rapid, accurate clause analysis so legal teams and deal owners close cleanly and safely.',
     },
     {
       angle: 'future_shift',
-      title: 'Legal counsel is shifting from manual proofreading to strategic risk design',
+      title: 'Legal teams shift from edits to strategy',
       bodyText: 'AI contract intelligence handles repetitive compliance scanning and first-pass M&A due diligence in seconds. Legal Eagle equips teams to review agreements rigorously without slowing growth.',
     },
   ],
   sphinx: [
     {
       angle: 'product_spotlight',
-      title: 'Proactive threat intelligence that spots perimeter risk before impact',
-      bodyText: 'Sphinx unifies real-time security alerts, zero-trust telemetry, and disaster awareness into one decisive containment shield. Protect API keys, smart home perimeters, and critical infrastructure before anomalies escalate.',
+      title: 'Spot security threats before they strike',
+      bodyText: 'Sphinx unifies real-time security alerts, zero-trust monitoring, and disaster awareness into one decisive containment shield. Protect API keys, smart home perimeters, and critical infrastructure before threats escalate.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Waiting for a breach notification means your threat shield is too late',
-      bodyText: 'Legacy alert logs bury urgent ransomware and intrusion signals beneath noise. Sphinx continuously monitors risk telemetry so real threats trigger clear, actionable containment immediately.',
+      title: 'Breach notices mean your shield was late',
+      bodyText: 'Legacy alert logs bury urgent ransomware and intrusion signals beneath noise. Sphinx continuously watches live threat signals so real risks trigger clear, actionable containment immediately.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Tighten zero-trust perimeter safety in three disciplined steps',
+      title: 'Tighten perimeter safety in three steps',
       bodyText: 'Rotate exposed API keys fast, isolate anomalous network access automatically, and monitor environmental crisis alerts alongside cyber risk. Sphinx unites digital security and real-world safety in one live stream.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Sub-second anomaly correlation across digital and physical threat feeds',
+      title: 'Correlate cyber and physical threat alerts',
       bodyText: 'Sphinx correlates firewall events, credential alerts, and regional weather or disaster warnings to cut false positives cleanly. Operators receive calm, verified intelligence when speed matters most.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Fragmented security alerts versus unified real-time threat containment',
+      title: 'Noisy logs vs unified threat containment',
       bodyText: 'Juggling disconnected firewall and safety apps creates dangerous blind spots during a crisis. Sphinx delivers one sharp threat intelligence view engineered for fast, confident response.',
     },
     {
       angle: 'future_shift',
-      title: 'Modern safety demands unified cyber and physical perimeter intelligence',
+      title: 'Cyber and physical safety now work as one',
       bodyText: 'From ransomware defense to severe weather and smart perimeter alerts, protection works best when signals converge. Sphinx keeps households and teams proactively shielded around the clock.',
     },
   ],
   pyramid: [
     {
       angle: 'product_spotlight',
-      title: 'Turn raw market data into autonomous venture execution with PyRAmid',
+      title: 'Turn market data into venture execution',
       bodyText: 'PyRAmid acts as an autonomous AI business operations studio built to discover high-margin opportunities, validate demand, and ship strategic roadmaps faster. Replace slow guesswork with disciplined venture execution.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Most corporate strategy decks stall because execution stays disconnected',
+      title: 'Strategy decks stall without execution',
       bodyText: 'Teams spend quarters polishing roadmaps while real market windows shift overnight. PyRAmid links continuous opportunity discovery directly to automated operational milestones and revenue tracking.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Validate new business ventures rapidly using autonomous market signals',
+      title: 'Validate new ventures with market signals',
       bodyText: 'Score unit margins early, test buyer urgency against live market data, and kill weak concepts before burning runway. PyRAmid streamlines strategic venture evaluation across your entire portfolio.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Inside the AI ops loop driving disciplined enterprise margin growth',
+      title: 'The ops loop driving enterprise margins',
       bodyText: 'PyRAmid continuously synthesizes competitive shifts, revenue bottlenecks, and operational capacity into prioritized execution sprints. Founders stay focused on high-leverage strategic decisions.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Chasing shiny ideas versus structured autonomous venture validation',
+      title: 'Shiny ideas vs validated venture launches',
       bodyText: 'Spreading enterprise focus across unvalidated projects erodes margin and speed. PyRAmid brings quantitative opportunity scoring and autonomous roadmap tracking to every new launch.',
     },
     {
       angle: 'future_shift',
-      title: 'Autonomous AI ops studios are multiplying what lean teams can launch',
+      title: 'Lean teams launch at enterprise speed',
       bodyText: 'Small strategic teams can now evaluate markets, model revenue, and run complex business operations at enterprise velocity. PyRAmid powers the next era of autonomous venture building.',
     },
   ],
   liquid: [
     {
       angle: 'product_spotlight',
-      title: 'Real-time liquidity and treasury visibility without spreadsheet sprawl',
+      title: 'Live cash flow without spreadsheet sprawl',
       bodyText: 'Liquid unifies cash flow forecasting, expense tracking, tax liability planning, and compliant tokenomics inside one sharp financial view. Replace fragile multi-tab spreadsheets with live capital efficiency.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Lagging month-end accounting blinds teams to real cash flow risk',
+      title: 'Month-end close hides cash flow risk',
       bodyText: 'Discovering tax exposure or liquidity bottlenecks weeks after close forces expensive decisions. Liquid monitors revenue, expenses, and treasury allocation continuously so financial leaders act with confidence.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Forecast tax liability and runway cleanly every single week',
-      bodyText: 'Track recurring revenue volatility alongside reserve ratios and live treasury obligations. Liquid turns complex accounting and multi-market liquidity telemetry into crystal-clear weekly execution decisions.',
+      title: 'Forecast taxes and runway every week',
+      bodyText: 'Track recurring revenue volatility alongside reserve ratios and live treasury obligations. Liquid turns complex accounting and multi-market cash flow data into crystal-clear weekly execution decisions.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How automated reconciliation accelerates financial and crypto treasury ops',
+      title: 'Faster reconciliation for modern treasury',
       bodyText: 'Liquid normalizes multi-venue balances, expense ledgers, and revenue inflows into a unified liquidity engine. Teams monitor capital efficiency and compliant tokenomics without manual spreadsheet errors.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Reconciling spreadsheets quarterly versus continuous live liquidity intel',
+      title: 'Quarterly sheets vs live liquidity views',
       bodyText: 'Manual close rituals waste hours and hide emerging cash shortfalls. Liquid delivers automated financial clarity so founders steward revenue, taxes, and treasury proactively.',
     },
     {
       angle: 'future_shift',
-      title: 'Modern treasury teams are moving to real-time autonomous liquidity engines',
+      title: 'Treasury teams move to live liquidity ops',
       bodyText: 'As digital markets move nonstop, financial visibility must keep pace. Liquid brings institutional cash flow discipline, tax forecasting, and compliant tokenomics into one streamlined workspace.',
     },
   ],
   contangoquant: [
     {
       angle: 'product_spotlight',
-      title: 'Read futures curves and volatility regimes with quantitative precision',
-      bodyText: 'Contango Quant transforms complex term structures, roll yield dynamics, and derivatives order book flows into structured quantitative intelligence. Replace delayed guesswork with disciplined market modeling.',
+      title: 'Read futures curves with real precision',
+      bodyText: 'Contango Quant transforms complex futures curves, roll yield dynamics, and derivatives order book flows into structured quantitative intelligence. Replace delayed guesswork with disciplined market modeling.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Spot price charts hide the real story written across the futures curve',
-      bodyText: 'Shifts between contango and backwardation often telegraph supply stress before headline prices react. Contango Quant tracks volatility term structures and roll yield shifts mathematically in real time.',
+      title: 'Spot charts hide the futures curve story',
+      bodyText: 'Shifts between contango and backwardation often telegraph supply stress before headline prices react. Contango Quant tracks volatility curves and roll yield shifts mathematically in real time.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Three quantitative curve signals serious derivatives traders monitor daily',
+      title: 'Three curve signals smart desks track',
       bodyText: 'Watch front-to-back spread compression, implied volatility skew, and order book liquidity imbalances across regimes. Contango Quant organizes those mathematical signals into clear, repeatable risk parity insight.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Modeling algorithmic execution edge across shifting term structures',
+      title: 'Spot execution edge across futures curves',
       bodyText: 'Static correlations break down during macro volatility spikes. Contango Quant continuously recalibrates futures curve models and arbitrage indicators so portfolio risk stays measured and explicit.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Ignoring roll yield drag versus mastering contango and backwardation',
-      bodyText: 'Holding futures positions blindly through steep contango silently erodes returns. Contango Quant highlights exact term-structure costs and volatility regime shifts before capital commits.',
+      title: 'Ignoring roll drag vs reading contango',
+      bodyText: 'Holding futures positions blindly through steep contango silently erodes returns. Contango Quant highlights exact roll yield costs and volatility regime shifts before capital commits.',
     },
     {
       angle: 'future_shift',
-      title: 'Structured quantitative curve analytics is going real-time for lean desks',
-      bodyText: 'Derivatives researchers no longer need bloated legacy terminals to dissect volatility term structures. Contango Quant delivers crisp mathematical market intelligence inside a nimble modern interface.',
+      title: 'Live curve analytics for lean desks',
+      bodyText: 'Derivatives researchers no longer need bloated legacy terminals to dissect futures volatility curves. Contango Quant delivers crisp mathematical market intelligence inside a nimble modern interface.',
     },
   ],
   matrix: [
     {
       angle: 'product_spotlight',
-      title: 'Orchestrate autonomous AI coding agents from one visual workflow studio',
-      bodyText: 'Matrix unites software engineering agents, automated debugging, research synthesis, and production telemetry inside one clean workspace. Ship reliable production code faster with coordinated multi-agent execution.',
+      title: 'Run coding agents from one visual studio',
+      bodyText: 'Matrix unites software engineering agents, automated debugging, research synthesis, and live production checks inside one clean workspace. Ship reliable production code faster with coordinated multi-agent execution.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'One giant prompt cannot replace coordinated multi-agent engineering',
-      bodyText: 'Single-pass scripts lose architectural context across large codebases. Matrix orchestrates specialized coding, review, and documentation agents with shared memory and strict anomaly checks.',
+      title: 'One prompt cannot beat coordinated agents',
+      bodyText: 'Single-pass scripts lose architectural context across large codebases. Matrix coordinates specialized coding, review, and documentation agents with shared memory and strict anomaly checks.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Split research, architecture, and debugging across dedicated AI agents',
-      bodyText: 'Assign one Matrix workflow to gather repo context, another to implement clean patches, and a third to verify telemetry and edge cases. Developers stay firmly in control of production quality.',
+      title: 'Split coding tasks across dedicated agents',
+      bodyText: 'Assign one Matrix workflow to gather repo context, another to implement clean patches, and a third to verify runtime alerts and edge cases. Developers stay firmly in control of production quality.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How local and cloud agent orchestration accelerates real software teams',
-      bodyText: 'Matrix pairs structured research synthesis with real-time engineering telemetry so teams catch regressions quickly. Every autonomous workflow remains transparent, auditable, and easy to iterate.',
+      title: 'Local and cloud agents ship faster code',
+      bodyText: 'Matrix pairs structured research synthesis with real-time engineering checks so teams catch regressions quickly. Every autonomous workflow remains transparent, auditable, and easy to iterate.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Copy-pasting ad-hoc snippets versus orchestrated multi-agent architecture',
+      title: 'Ad-hoc snippets vs multi-agent systems',
       bodyText: 'Disconnected chat windows slow down complex refactoring and obscure system dependencies. Matrix keeps coding agents, documentation, and debugging loops tightly synchronized end to end.',
     },
     {
       angle: 'future_shift',
-      title: 'Software engineering is evolving into multi-agent system orchestration',
-      bodyText: 'Top developers multiply output by directing cohesive teams of specialized autonomous agents. Matrix provides the visual orchestration fabric built for reliable, high-velocity engineering.',
+      title: 'Engineering shifts to agent orchestration',
+      bodyText: 'Top developers multiply output by directing cohesive teams of specialized autonomous agents. Matrix provides the visual studio built for reliable, high-velocity engineering.',
     },
   ],
   maya: [
     {
       angle: 'product_spotlight',
-      title: 'Meet the expressive 3D AI concierge built for real-time brand engagement',
+      title: 'Meet your expressive 3D AI concierge',
       bodyText: 'Maya brings lifelike 3D avatar presence, multimodal vision understanding, and warm executive coaching directly into your browser. Replace flat text widgets with a memorable AI assistant that guides visitors naturally.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Static text chatbots push high-intent visitors away in seconds',
+      title: 'Static chatbots drive visitors away fast',
       bodyText: 'Modern audiences expect responsive, human-centered interaction that matches your brand craft. Maya combines expressive 3D avatars with tailored creative styling and intelligent customer support.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Upgrade customer onboarding and brand storytelling with a live 3D assistant',
+      title: 'Upgrade onboarding with a live 3D avatar',
       bodyText: 'Deploy Maya to greet visitors, answer nuanced product questions, and walk prospects straight to the right app experience. Multimodal branding feels cohesive, warm, and genuinely helpful.',
     },
     {
       angle: 'under_the_hood',
-      title: 'Blending vision models, voice expression, and crisp 3D browser rendering',
+      title: 'Vision, voice, and 3D inside your browser',
       bodyText: 'Maya coordinates real-time speech, facial expression, and intelligent design-system context right inside the web experience. Teams elevate personal productivity and support quality without heavy app installs.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Generic scripted FAQ boxes versus adaptive multimodal AI concierge care',
+      title: 'Scripted FAQ boxes vs live AI concierge',
       bodyText: 'Rigid bot trees frustrate real customers looking for thoughtful guidance. Maya listens flexibly, understands visual brand context, and delivers responsive, high-trust support.',
     },
     {
       angle: 'future_shift',
-      title: 'Expressive 3D AI assistants are becoming the new front door of the web',
+      title: '3D avatars are the new web front door',
       bodyText: 'Websites are transforming from static brochures into interactive, voice-enabled brand experiences. Maya powers personal coaching, creative direction, and executive concierge support live online.',
     },
   ],
   autopilot: [
     {
       angle: 'product_spotlight',
-      title: 'Run rule-governed editorial marketing across every brand without burnout',
-      bodyText: 'AutoPilot turns verified brand knowledge into cohesive multi-channel social campaigns, editorial carousels, and closed-loop telemetry. Grow organic reach consistently while keeping strict brand integrity on every post.',
+      title: 'Run multi-brand marketing without burnout',
+      bodyText: 'AutoPilot turns verified brand knowledge into cohesive multi-channel social campaigns, editorial carousels, and live performance tracking. Grow organic reach consistently while keeping strict brand integrity on every post.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'Posting more generic templates actually hurts brand trust and reach',
+      title: 'Generic templates hurt reach and trust',
       bodyText: 'Audiences scroll straight past repetitive dark-box graphics and recycled copy. AutoPilot pairs varied editorial archetypes, strict brand-content rules, and continuous performance calibration for distinctive feeds.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Balance high-rated archive gems with fresh timely campaigns automatically',
+      title: 'Mix top library gems with fresh campaigns',
       bodyText: 'Combine your top-performing evergreen content library with scheduled fresh posts across all brand channels. AutoPilot enforces cooldown spacing, platform pairing, and quality tier gates effortlessly.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How closed-loop telemetry calibrates creative direction every single day',
+      title: 'Live results tune every future campaign',
       bodyText: 'AutoPilot measures live syndication results, rotates visual polarity across Instagram grids, and blocks mismatched cross-brand drafts before publication. Agentic marketing finally runs with editorial discipline.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Manual posting chaos versus disciplined autonomous brand syndication',
+      title: 'Manual posting vs autonomous brand growth',
       bodyText: 'Inconsistent scheduling and last-minute copy cause founder burnout and uneven conversion results. AutoPilot delivers steady, integrity-checked campaigns tailored cleanly to each platform.',
     },
     {
       angle: 'future_shift',
-      title: 'Autonomous creative engines are replacing brittle social scheduling queues',
+      title: 'Smart engines replace static post queues',
       bodyText: 'The next era of marketing blends brand guardrails, live creative direction, and self-improving performance loops. AutoPilot helps teams scale authentic organic reach across every channel.',
     },
   ],
   sentaient: [
     {
       angle: 'product_spotlight',
-      title: 'One unified ecosystem of specialized human-centered AI web apps',
+      title: 'One ecosystem of focused AI web apps',
       bodyText: 'SentAIent brings focused autonomous agents, privacy-respecting local LLM workflows, and domain-specific web apps under one cohesive roof. Every product solves a real-world workflow with crisp craft and zero bloat.',
     },
     {
       angle: 'contrarian_insight',
-      title: 'All-in-one bloated AI suites rarely match specialized focused tools',
+      title: 'Bloated AI suites lose to focused tools',
       bodyText: 'Stitching generic chat boxes into every problem slows real teams down. SentAIent engineers dedicated AI web apps calibrated precisely for strategy, wellness, security, action gaming, and creative automation.',
     },
     {
       angle: 'operator_playbook',
-      title: 'Choose AI tools built around clear outcomes, privacy, and speed',
-      bodyText: 'Start with fast browser-native workflows, keep tight telemetry over real results, and protect brand data carefully. SentAIent prioritizes practical autonomous leverage over empty hype.',
+      title: 'Pick AI tools built for privacy and speed',
+      bodyText: 'Start with fast browser-native workflows, keep clear tracking over real results, and protect brand data carefully. SentAIent prioritizes practical autonomous leverage over empty hype.',
     },
     {
       angle: 'under_the_hood',
-      title: 'How shared agent infrastructure powers fifteen distinct SentAIent apps',
-      bodyText: 'Reusable orchestration, privacy guardrails, and intelligent routing let every SentAIent product innovate quickly while maintaining consistent design standards and reliable production telemetry.',
+      title: 'Shared agents power fifteen live apps',
+      bodyText: 'Reusable orchestration, privacy guardrails, and intelligent routing let every SentAIent product innovate quickly while maintaining consistent design standards and reliable production quality.',
     },
     {
       angle: 'mistake_vs_mastery',
-      title: 'Collecting disconnected AI subscriptions versus a cohesive app ecosystem',
+      title: 'Tool sprawl vs one unified AI ecosystem',
       bodyText: 'Tool sprawl fragments brand context, slows workflows, and inflates overhead. SentAIent aligns focused web apps around shared human-centered principles for cleaner daily execution.',
     },
     {
       angle: 'future_shift',
-      title: 'Human-centered AI ecosystems are shaping the next decade of the web',
+      title: 'Human-centered AI defines the modern web',
       bodyText: 'Users want trustworthy autonomous agents that feel effortless, private, and genuinely useful from the very first click. SentAIent builds that future directly inside your browser.',
     },
   ],
@@ -660,7 +660,8 @@ STRICT NON-NEGOTIABLE CMO & BRAND RULES:
 - Stay 100% strictly inside "${brandName}"'s canonical domain above. NEVER mix topics from other SentAIent apps (for example, Elevate is strictly 3D snowboarding survival & alpine cliff drops, NOT neuroscience/dopamine).
 - ZERO unverified promo claims ("free signup", "sign up free", "free trial", "for free", "$0", "guaranteed").
 - ZERO ellipsis ("..." or "…").
-- "title": 4 to 9 punchy, everyday-English words, no period at the end.
+- COMPLETE THOUGHT MANDATE: "title" MUST be a grammatically complete, punchy thought under 44 characters — NEVER leave a dangling adjective, modifier, verb, or preposition (FORBIDDEN example: "Endless swiping never replaced real-world human").
+- "title": 4 to 7 punchy, everyday-English words, MAX 44 chars, no period at the end.
 - "bodyText": 2 to 3 complete, benefit-driven sentences (220 to 420 chars total) clearly articulating what the user gets.
 
 Return ONLY valid JSON:
@@ -700,7 +701,9 @@ Return ONLY valid JSON:
             bodyText: cleanBody,
           });
           const hasJargon = findJargonMatches(cleanTitle).length > 0 || findJargonMatches(cleanBody).length > 0;
-          if (integrity.valid && !hasJargon && !usedKeys.has(llmKey)) {
+          const titleThought = auditCompleteThought(cleanTitle, { field: 'title', isHeadline: true });
+          const bodyThought = auditCompleteThought(cleanBody, { field: 'bodyText', requireTerminalPunctuation: true });
+          if (integrity.valid && !hasJargon && cleanTitle.length <= 48 && titleThought.valid && bodyThought.valid && !usedKeys.has(llmKey)) {
             chosen = {
               title: cleanTitle,
               bodyText: cleanBody,
