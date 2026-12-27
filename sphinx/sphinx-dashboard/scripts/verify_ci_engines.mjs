@@ -1098,23 +1098,35 @@ if (!globalThis.CustomEvent) {
   globalThis.document = prevDocument;
   console.log('[PASS] SphinxChatbotAnalytics (window.sphinx, PII sanitization, latency avg, MayaConcierge bridge, storage & /api/analytics parity) verified');
 
-  // GeocodingEngine tests (country inference, US ZIP #1 ranking, global comprehensiveness, dedup, radar maxzoom=7)
+  // GeocodingEngine tests (zero US assumption, timezone-first inference, intl postal formats, dedup, radar maxzoom=7)
   const {
     inferUserCountry,
     detectPostalQuery,
     searchLocationsComprehensive,
   } = require(path.join(compiledRoot, 'lib/geo/geocodingEngine.js'));
 
-  assert.equal(inferUserCountry({ languages: ['en-US'] }), 'US');
-  assert.equal(inferUserCountry({ languages: ['en'], timeZone: 'America/Los_Angeles' }), 'US');
-  assert.equal(inferUserCountry({ languages: ['en-GB'] }), 'GB');
-  assert.equal(inferUserCountry({ languages: ['fr'], timeZone: 'America/Toronto' }), 'CA');
-  assert.equal(inferUserCountry({ languages: [], timeZone: 'UTC', biasLat: 39.5296, biasLon: -119.8138 }), 'US');
+  assert.equal(inferUserCountry({ languages: ['en'], timeZone: 'UTC' }), null, 'Must never default to US when indeterminate');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'Europe/Berlin' }), 'DE', 'Timezone must beat en-US browser UI');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'Asia/Tokyo' }), 'JP');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'America/Sao_Paulo' }), 'BR');
+  assert.equal(inferUserCountry({ languages: ['en-GB'], timeZone: 'UTC' }), 'GB');
+  assert.equal(inferUserCountry({ languages: ['en-US'], timeZone: 'America/Los_Angeles' }), 'US');
 
-  const pUs = detectPostalQuery('89501', 'US');
-  assert.equal(pUs.isPostal, true);
-  assert.equal(pUs.code, '89501');
-  assert.ok(pUs.zippopotamCountries.includes('US'));
+  // Ambiguous numeric postal codes must NEVER force US
+  const pDe = detectPostalQuery('10115', 'DE');
+  assert.deepEqual(pDe.zippopotamCountries, ['DE']);
+  assert.equal(pDe.nominatimCountry, 'DE');
+  const pGlobal = detectPostalQuery('89501', null);
+  assert.deepEqual(pGlobal.zippopotamCountries, []);
+  assert.equal(pGlobal.nominatimCountry, null);
+
+  // Format-specific international postal codes override inferredCountry
+  assert.equal(detectPostalQuery('SW1A 1AA', 'US').nominatimCountry, 'GB');
+  assert.equal(detectPostalQuery('M5V 3L9', 'DE').nominatimCountry, 'CA');
+  assert.equal(detectPostalQuery('100-0001', null).nominatimCountry, 'JP');
+  assert.equal(detectPostalQuery('01310-100', null).nominatimCountry, 'BR');
+  assert.equal(detectPostalQuery('1012 JS', null).nominatimCountry, 'NL');
+  assert.equal(detectPostalQuery('00-001', null).nominatimCountry, 'PL');
 
   const mockGeoFetch = async (url) => {
     const okJson = (obj) => ({
@@ -1122,12 +1134,24 @@ if (!globalThis.CustomEvent) {
       headers: { get: () => 'application/json' },
       json: async () => obj,
     });
+    if (url.includes('api.zippopotam.us/de/10115')) {
+      return okJson({
+        'post code': '10115',
+        country: 'Germany',
+        places: [{ 'place name': 'Berlin', state: 'Berlin', 'state abbreviation': 'BE', latitude: '52.532', longitude: '13.384' }],
+      });
+    }
     if (url.includes('api.zippopotam.us/us/89501')) {
       return okJson({
         'post code': '89501',
         country: 'United States',
         places: [{ 'place name': 'Reno', state: 'Nevada', 'state abbreviation': 'NV', latitude: '39.5261', longitude: '-119.8127' }],
       });
+    }
+    if (url.includes('nominatim.openstreetmap.org') && url.includes('postalcode=10115')) {
+      return okJson([
+        { place_id: 10, lat: '40.71', lon: '-74.00', address: { city: 'New York', state: 'New York', country: 'United States', country_code: 'us', postcode: '10115' } },
+      ]);
     }
     if (url.includes('nominatim.openstreetmap.org') && url.includes('countrycodes=us')) {
       return okJson([
@@ -1147,9 +1171,23 @@ if (!globalThis.CustomEvent) {
         ],
       });
     }
+    if (url.includes('photon.komoot.io')) {
+      return okJson({ features: [] });
+    }
     return { ok: false, headers: { get: () => 'text/plain' }, json: async () => null };
   };
 
+  // German user searching 10115 gets Berlin (DE) #1 over New York (US)
+  const deResults = await searchLocationsComprehensive('10115', {
+    inferredCountry: 'DE',
+    limit: 12,
+    fetchFn: mockGeoFetch,
+  });
+  assert.equal(deResults[0].countryCode, 'DE');
+  assert.ok(deResults[0].name.includes('Berlin'));
+  assert.ok(deResults.some((r) => r.countryCode === 'US'), 'Expected US match still included globally');
+
+  // US user searching 89501 gets Reno (US) #1 over DE/MX/FR
   const geoResults = await searchLocationsComprehensive('89501', {
     inferredCountry: 'US',
     limit: 12,
@@ -1158,17 +1196,15 @@ if (!globalThis.CustomEvent) {
   assert.ok(geoResults.length >= 4, `Expected >=4 results, got ${geoResults.length}`);
   assert.equal(geoResults[0].countryCode, 'US');
   assert.ok(geoResults[0].name.includes('Reno') && geoResults[0].name.includes('89501'));
-  // Ensure duplicate Reno hits from Zippopotam + Nominatim collapsed to 1
   const usRenoCount = geoResults.filter((r) => r.countryCode === 'US' && r.name.includes('Reno')).length;
   assert.equal(usRenoCount, 1, `Expected 1 deduplicated Reno US hit, got ${usRenoCount}`);
-  // Ensure foreign results are still comprehensively included below
   const countries = new Set(geoResults.map((r) => r.countryCode));
   assert.ok(countries.has('DE') && countries.has('MX') && countries.has('FR'), 'Expected global results DE, MX, FR');
 
   // Verify RainViewer radar source in SphinxEmbedWidget enforces maxzoom={7}
   const embedSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxEmbedWidget.tsx'), 'utf8');
   assert.ok(embedSrcText.includes('id="embed-rain-source"') && embedSrcText.includes('maxzoom={7}'), 'embed-rain-source must declare maxzoom={7}');
-  console.log('[PASS] GeocodingEngine (country inference, US ZIP #1 ranking, global comprehensiveness, proximity dedup, radar maxzoom=7) verified');
+  console.log('[PASS] GeocodingEngine (zero US assumption, timezone-first inference, intl postal formats, dedup, radar maxzoom=7) verified');
 }
 
 console.log('ALL_SPHINX_CI_TESTS_PASSED');
