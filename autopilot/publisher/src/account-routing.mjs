@@ -219,17 +219,63 @@ function extractTargetsFromObject(obj, jsonKeys = []) {
  *   3. brand.socialAccounts / content-rules.json brandProfiles[brand.id].socialAccounts
  *   4. Global default env var (e.g. FACEBOOK_PAGE_ID)
  */
+/**
+ * Resolves curated Instagram main hub account(s) for a brand under split-hub routing:
+ * - @sentaient.ai (17841467094169108): autopilot, legaleagle, sentaient, icebreaker
+ * - @sentaient.sai (17841466889608731): mindwave, maya, sphinx, interstellar
+ * Only returns a hub when contentScore >= minScoreForHub (default 90) and
+ * qaScore >= minQaScoreForHub (default 92, when provided).
+ */
+export function resolveCuratedInstagramHubs({
+  brandId,
+  contentScore = null,
+  qaScore = null,
+  accountsConfig = null,
+} = {}) {
+  const cfg = accountsConfig || loadBrandAccountsConfig();
+  const hubRouting = cfg?.globalDefaults?.instagramHubRouting;
+  if (!hubRouting || hubRouting.enabled !== true || !hubRouting.hubs) {
+    return [];
+  }
+
+  const norm = normalizeBrandKey(brandId).toLowerCase().replace(/_/g, '');
+  if (!norm) return [];
+
+  const minScore = Number.isFinite(Number(hubRouting.minScoreForHub)) ? Number(hubRouting.minScoreForHub) : 90;
+  const minQa = Number.isFinite(Number(hubRouting.minQaScoreForHub)) ? Number(hubRouting.minQaScoreForHub) : 92;
+
+  if (contentScore !== null && contentScore !== undefined && Number.isFinite(Number(contentScore))) {
+    if (Number(contentScore) < minScore) return [];
+  }
+  if (qaScore !== null && qaScore !== undefined && Number.isFinite(Number(qaScore))) {
+    if (Number(qaScore) < minQa) return [];
+  }
+
+  const matchedHubs = [];
+  for (const [hubId, meta] of Object.entries(hubRouting.hubs)) {
+    const brands = Array.isArray(meta?.brands)
+      ? meta.brands.map((b) => normalizeBrandKey(b).toLowerCase().replace(/_/g, ''))
+      : [];
+    if (brands.includes(norm)) {
+      matchedHubs.push(String(hubId).trim());
+    }
+  }
+  return Array.from(new Set(matchedHubs));
+}
+
 export function resolveBrandPlatformTargets({
   platform,
   brand,
   env = process.env,
   brandProfiles = null,
   useConfigDefaults = env === process.env || env?.AUTOPILOT_USE_CONFIG_DEFAULTS === 'true',
+  contentScore = null,
+  qaScore = null,
 } = {}) {
   const p = String(platform || '').trim().toLowerCase();
   const cfg = getPlatformConfigFields(p);
   if (!cfg) {
-    return { targets: [], tokenOverride: null, source: 'unsupported', alsoPostToDefault: false };
+    return { targets: [], tokenOverride: null, source: 'unsupported', alsoPostToDefault: false, curatedHubIds: [] };
   }
 
   const brandId = String(brand?.id || '').trim();
@@ -304,7 +350,22 @@ export function resolveBrandPlatformTargets({
     }
   }
 
-  if (alsoPostToDefault && source !== 'global_default' && globalDefaults.length > 0) {
+  const hubRoutingEnabled = Boolean(
+    p === 'instagram' &&
+      useConfigDefaults &&
+      accountsConfig?.globalDefaults?.instagramHubRouting?.enabled === true
+  );
+  const curatedHubIds =
+    hubRoutingEnabled && !explicitlyDisabled && igGlobalCrosspostRaw !== 'false'
+      ? resolveCuratedInstagramHubs({ brandId, contentScore, qaScore, accountsConfig })
+      : [];
+
+  if (hubRoutingEnabled && !explicitlyDisabled) {
+    if (curatedHubIds.length > 0 && igGlobalCrosspostRaw !== 'false') {
+      const merged = new Set([...targets, ...curatedHubIds]);
+      targets = Array.from(merged);
+    }
+  } else if (alsoPostToDefault && source !== 'global_default' && globalDefaults.length > 0) {
     const merged = igAlwaysCrosspost
       ? new Set([...globalDefaults, ...targets])
       : new Set([...targets, ...globalDefaults]);
@@ -315,6 +376,7 @@ export function resolveBrandPlatformTargets({
     targets,
     tokenOverride: tokenOverrideRaw,
     source,
-    alsoPostToDefault,
+    alsoPostToDefault: hubRoutingEnabled ? curatedHubIds.length > 0 : alsoPostToDefault,
+    curatedHubIds,
   };
 }
