@@ -58,7 +58,7 @@ export const DANGLING_END_WORDS = new Set([
   'showing', 'bringing', 'leaving', 'losing', 'winning', 'running', 'working', 'moving',
   'living', 'feeling', 'thinking', 'seeing', 'knowing', 'wanting', 'needing', 'collecting',
   'reconciling', 'orchestrating', 'blending', 'commanding',
-  'mastering', 'surviving', 'carving',
+  'mastering', 'surviving',
   // Strictly prenominal modifiers that cannot finish a thought alone
   'human', 'everyday', 'effortless', 'awkward', 'expressive', 'modern', 'digital',
   'personal', 'emotional', 'financial', 'social', 'visual', 'quantitative', 'technical',
@@ -66,7 +66,7 @@ export const DANGLING_END_WORDS = new Set([
   'adaptive', 'strategic', 'commercial', 'generic', 'manual', 'static', 'hidden',
   'unfair', 'endless', 'passive', 'mutual', 'shared', 'fragile', 'massive', 'giant',
   'single', 'zero', 'real', 'true', 'new', 'old', 'last', 'next',
-  'raw', 'pure', 'cold', 'hot', 'warm', 'flat', 'binaural', 'synchronized', 'acoustic',
+  'raw', 'pure', 'hot', 'warm', 'flat', 'binaural', 'synchronized', 'acoustic',
   'backcountry', 'orbital', 'alpine',
 ]);
 

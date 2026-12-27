@@ -4087,3 +4087,101 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
     fs.rmSync(tmpCard, { force: true });
   }
 });
+
+test('selectTopLibraryCandidates skips partial/published rows and matches ledger coverHeadline', () => {
+  const rawItems = [
+    { id: 'mw_dup_1', brand_name: 'MindWave', title: 'Stop fighting your own racing mind', overall_score: 100, status: 'partial', content: 'Long enough body text for testing deduplication against partial status rows.' },
+    { id: 'mw_dup_2', brand_name: 'MindWave', title: 'Stop fighting your own racing mind', overall_score: 99, status: 'ready', content: 'Duplicate row whose title matches a prior ledger coverHeadline entry.' },
+    { id: 'mw_pub_1', brand_name: 'Sphinx', title: 'Brand new alert system for homes', overall_score: 98, status: 'published', content: 'Already published row should never be selected again even if not in ledger.' },
+    { id: 'le_ok_1', brand_name: 'Legal Eagle', title: 'Review contracts faster with AI', overall_score: 93, status: 'ready', content: 'Clause-by-clause contract analysis that highlights hidden risks before you sign.' },
+  ];
+  const ledgerEntries = [
+    {
+      runId: 'lib_mindwave_prev',
+      libraryId: 'ap_orig_mw',
+      dedupeKey: 'mindwave::using synced audio visuals',
+      brandId: 'mindwave',
+      brandName: 'MindWave',
+      coverHeadline: 'Stop fighting your own racing mind',
+      status: 'partial',
+      publishedAt: '2026-12-27T04:53:38.507Z',
+    },
+  ];
+  const selected = selectTopLibraryCandidates({ rawItems, ledgerEntries, minScore: 80, limit: 5, enforceBrandIntegrity: false });
+  assert.deepEqual(selected.map((c) => c.libraryId), ['le_ok_1']);
+});
+
+test('auditCompleteThought allows valid closing words cold/carving while blocking dangling human', async () => {
+  const { auditCompleteThought } = await import('../src/cmo-guardrails.mjs');
+  assert.equal(auditCompleteThought('Stops threats cold.', { field: 'caption' }).valid, true);
+  assert.equal(auditCompleteThought('Built for precision carving.', { field: 'caption' }).valid, true);
+  assert.equal(auditCompleteThought('Endless swiping never replaced real-world human', { field: 'coverHeadline', isHeadline: true }).valid, false);
+});
+
+test('runVisualQualityGate does not override Vision 100 pass on dark frame but still caps copy violations', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-dark-test-'));
+  const darkPng = path.join(tmpDir, 'dark_endcard.png');
+  const prevFetch = globalThis.fetch;
+  try {
+    // Generate a valid non-empty dark PNG (>15KB) with subtle gradient (mean ~13, stdev ~19)
+    const width = 400;
+    const height = 400;
+    const buf = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 3;
+        const val = (x % 40 === 0 || y % 40 === 0) ? 75 : 8;
+        buf[idx] = val;
+        buf[idx + 1] = val + 2;
+        buf[idx + 2] = val + 6;
+      }
+    }
+    const { default: sharp } = await import('sharp');
+    await sharp(buf, { raw: { width, height, channels: 3 } }).png({ compressionLevel: 0 }).toFile(darkPng);
+
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                score: 100,
+                passed: true,
+                blockingIssues: [],
+                notes: ['Clean dark theme'],
+                checks: { highColorContrast: true, lightingAndPolish: true, noTruncatedCopy: true },
+              }),
+            }],
+          },
+        }],
+      }),
+    });
+
+    const passReport = await runVisualQualityGate({
+      imagePaths: [darkPng],
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { hook: 'See threats before impact', subline: 'Spot problems early.' },
+      outDir: tmpDir,
+      minScore: 88,
+      geminiApiKey: 'test-key-123',
+    });
+    assert.equal(passReport.passed, true);
+    assert.equal(passReport.score, 100);
+
+    const failCopyReport = await runVisualQualityGate({
+      imagePaths: [darkPng],
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { hook: 'Endless swiping never replaced real-world human', subline: 'Spot problems early.' },
+      outDir: tmpDir,
+      minScore: 88,
+      geminiApiKey: 'test-key-123',
+    });
+    assert.equal(failCopyReport.passed, false);
+    assert.ok(failCopyReport.score <= 55, `Expected score <= 55 for incomplete copy, got ${failCopyReport.score}`);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

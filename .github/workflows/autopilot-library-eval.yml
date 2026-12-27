@@ -76,7 +76,12 @@ jobs:
           key: autopilot-ledger-v1-${{ github.run_id }}
           restore-keys: |
             autopilot-ledger-v1-
-      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+      - name: Install Publisher Dependencies & Ensure Headless Chromium
+        run: |
+          npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            npx --prefix autopilot/publisher playwright-core install chromium
+          fi
       - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
         env:
           CI: 'true'
@@ -120,11 +125,11 @@ jobs:
           AUTOPILOT_BRAND_ACCOUNTS_JSON: ${{ secrets.AUTOPILOT_BRAND_ACCOUNTS_JSON }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -174,23 +179,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+      - name: Install Publisher Dependencies & Ensure Headless Chromium
+        run: |
+          npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            npx --prefix autopilot/publisher playwright-core install chromium
+          fi
       - name: Run Performance Eval & Projection Calibration
         env:
           CI: 'true'
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node autopilot/publisher/src/performance-eval.mjs
+        run: |
+          if [ -z "${SUPABASE_SECRET_KEY}" ] && [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::warning::SUPABASE_SECRET_KEY is not set in GitHub Actions Secrets — eval report will not sync to Supabase Storage!"
+          fi
+          node autopilot/publisher/src/performance-eval.mjs
       - name: Archive Eval Report Artifact
         if: always()
         uses: actions/upload-artifact@v4

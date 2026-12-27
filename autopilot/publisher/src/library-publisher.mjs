@@ -416,9 +416,9 @@ const DEFAULT_SUPABASE_PROJECT_URL = 'https://iutmwkcfbxtdxbsfnnio.supabase.co';
 
 function getRemoteStateClientConfig(env = process.env) {
   const supabaseUrl =
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.NEXT_PUBLIC_SUPABASE_URL ||
     env.SUPABASE_URL ||
-    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.VITE_SUPABASE_URL ||
     DEFAULT_SUPABASE_PROJECT_URL;
   const supabaseKey =
@@ -744,7 +744,13 @@ export function selectTopLibraryCandidates({
     (e) => !e.dryRun && (e.status === 'published' || e.status === 'partial' || e.status === 'awaiting_approval')
   );
   const publishedIds = new Set(completedEntries.map((e) => e.libraryId));
-  const publishedKeys = new Set(completedEntries.map((e) => e.dedupeKey));
+  const publishedKeys = new Set();
+  for (const e of completedEntries) {
+    if (e.dedupeKey) publishedKeys.add(e.dedupeKey);
+    if (e.coverHeadline) {
+      publishedKeys.add(makeDedupeKey(e.brandId || e.brandName, e.coverHeadline));
+    }
+  }
   const blacklisted = new Set((brandBlacklist || []).map((b) => normalizeBrandKey(b)));
   const candidates = [];
 
@@ -753,7 +759,9 @@ export function selectTopLibraryCandidates({
     const brandName = item?.brand_name || item?.details?.brandName || item?.app_name || 'SentAIent';
     const brandId = normalizeBrandKey(brandName);
     const score = Number(item?.overall_score ?? item?.details?.scores?.overall ?? 0);
+    const itemStatus = String(item?.status || '').trim().toLowerCase();
     if (!title || score < minScore) continue;
+    if (itemStatus === 'published' || itemStatus === 'partial') continue;
     if (brandFilter && brandId !== normalizeBrandKey(brandFilter)) continue;
     if (blacklisted.has(brandId)) continue;
 
@@ -1252,6 +1260,7 @@ async function main() {
     return picked;
   };
 
+  const maxCandidateAttempts = Math.min(5, Math.max(args.limit + 3, args.limit));
   if (wantFresh) {
     selected = await pickFreshCandidates(args.limit);
     console.log(
@@ -1297,27 +1306,27 @@ async function main() {
         if (a.lastBrandTs !== b.lastBrandTs) return a.lastBrandTs - b.lastBrandTs;
         return a.idx - b.idx;
       });
-      selected = enriched.slice(0, args.limit).map((x) => ({
+      selected = enriched.slice(0, maxCandidateAttempts).map((x) => ({
         ...x.c,
         contentOrigin: 'library_archive',
       }));
     } else {
-      selected = tierInventory.autoEligible.slice(0, args.limit).map((c) => ({
+      selected = tierInventory.autoEligible.slice(0, maxCandidateAttempts).map((c) => ({
         ...c,
         contentOrigin: 'library_archive',
       }));
     }
     console.log(
-      `[LibraryPublisher] Content mix selected TOP-TIER library post (${selected.map((c) => `[${c.score}%] ${c.brandName}: "${c.title}"`).join('; ')}).`
+      `[LibraryPublisher] Content mix selected TOP-TIER library post (${selected.slice(0, args.limit).map((c) => `[${c.score}%] ${c.brandName}: "${c.title}"`).join('; ')}).`
     );
   } else if (tierInventory && tierInventory.tierLowest.length > 0) {
     if (allowLowestTier) {
-      selected = tierInventory.tierLowest.slice(0, args.limit).map((c) => ({
+      selected = tierInventory.tierLowest.slice(0, maxCandidateAttempts).map((c) => ({
         ...c,
         contentOrigin: 'library_archive',
       }));
       console.log(
-        `[LibraryPublisher] Lowest tier (${lowestTierFloor}–${effectiveMinScore - 1}%) APPROVED — selected ${selected.length} item(s).`
+        `[LibraryPublisher] Lowest tier (${lowestTierFloor}–${effectiveMinScore - 1}%) APPROVED — selected ${Math.min(args.limit, selected.length)} item(s).`
       );
     } else {
       console.log(
@@ -1362,10 +1371,12 @@ async function main() {
   }
 
   const resultsSummary = [];
+  const qaBlockedErrors = [];
 
   const rulesConfig = loadRulesConfig();
 
   for (const candidate of selected) {
+    if (resultsSummary.length >= args.limit) break;
     const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
     const targetPlatforms = resolveCandidatePlatforms({
       candidate,
@@ -1702,12 +1713,13 @@ async function main() {
       const altArch = EDITORIAL_ARCHETYPES.find(
         (a) => a.id !== direction.archetypeId && a.fullBleedPhoto
       );
-      if (altArch) {
+      if (altArch || direction.postFormat === 'product_demo_reel') {
         direction = {
           ...direction,
-          archetypeId: altArch.id,
-          archetypeLabel: altArch.label,
-          colorPolarity: altArch.polarity,
+          postFormat: direction.postFormat === 'product_demo_reel' ? 'editorial_carousel' : direction.postFormat,
+          archetypeId: altArch ? altArch.id : direction.archetypeId,
+          archetypeLabel: altArch ? altArch.label : direction.archetypeLabel,
+          colorPolarity: altArch ? altArch.polarity : direction.colorPolarity,
         };
         media = await renderWithDirection(direction);
         qaReport = await runVisualQualityGate({
@@ -1725,9 +1737,10 @@ async function main() {
       }
     }
     if (!qaReport.passed) {
-      throw new Error(
-        `[VisualQAGate] HARD BLOCK before publish (score ${qaReport.score}/${qaMinScore}): ${(qaReport.blockingIssues || []).join(' | ') || 'Failed visual/copy QA standards'}`
-      );
+      const reason = `[VisualQAGate] BLOCKED candidate ${candidate.libraryId} (${brandMeta.name}, score ${qaReport.score}/${qaMinScore}): ${(qaReport.blockingIssues || []).join(' | ') || 'Failed visual/copy QA standards'}`;
+      console.warn(`${reason} — failing over to next candidate in queue.`);
+      qaBlockedErrors.push(reason);
+      continue;
     }
     const cardPath = media.cardPath;
 
@@ -1739,7 +1752,10 @@ async function main() {
         bodyText: `${candidate.bodyText} ${copy.subline}`,
       });
       if (!preflightIntegrity.valid) {
-        throw new Error(`[BrandIntegrityGate] HARD BLOCK before publish: ${preflightIntegrity.reason}`);
+        const reason = `[BrandIntegrityGate] BLOCKED candidate ${candidate.libraryId} (${brandMeta.name}): ${preflightIntegrity.reason}`;
+        console.warn(`${reason} — failing over to next candidate in queue.`);
+        qaBlockedErrors.push(reason);
+        continue;
       }
     }
 
@@ -1980,6 +1996,12 @@ async function main() {
     });
   }
 
+  if (resultsSummary.length === 0 && qaBlockedErrors.length > 0) {
+    throw new Error(
+      `[VisualQAGate] HARD BLOCK before publish — all ${qaBlockedErrors.length} candidate(s) failed QA: ${qaBlockedErrors.join(' || ')}`
+    );
+  }
+
   try {
     const snap = await generatePlannerSnapshot({ includeSupabase: false });
     writePlannerSnapshot(snap);
@@ -1993,7 +2015,11 @@ async function main() {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   main().catch((err) => {
-    console.error('[LibraryPublisher] Fatal error:', err?.stack || err?.message || err);
+    const msg = err?.message || String(err);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.error(`::error::${msg.replace(/\r?\n/g, ' ')}`);
+    }
+    console.error('[LibraryPublisher] Fatal error:', err?.stack || msg);
     process.exit(1);
   });
 }

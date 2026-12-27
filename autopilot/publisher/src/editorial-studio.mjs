@@ -1309,7 +1309,12 @@ export function buildCarouselSlideHtml({
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const dna = loadBrandCreativeDna(brandMeta?.id);
   const isFullBleedPhotoSlide =
-    FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) || Boolean(dna?.requireFullBleedVisual);
+    FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) ||
+    Boolean(dna?.requireFullBleedVisual) ||
+    (slideKind === 'endcard' &&
+      archetypeId !== 'editorial_ivory_magazine' &&
+      archetypeId !== 'bold_manifesto_quote' &&
+      archetypeId !== 'swiss_color_flood');
   const rotationSeed = computeRotationSeed(issueNumber, creative?.coverHeadline || '');
   const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 4 : slideNumber - 1, {
     dynamicHeroPaths,
