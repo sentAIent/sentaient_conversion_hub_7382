@@ -11,6 +11,7 @@ import {
 import { computeOptimalSunWindow, OptimalSunWindowSummary } from '../solar/sunExposureEngine';
 import { fetchUnifiedWeatherTelemetry } from '../intelligence/weatherSentinelEngine';
 import { getMayaTtsUrl } from '../apiConfig';
+import { searchLocationsComprehensive } from '../geo/geocodingEngine';
 
 export type MayaState = 'standby' | 'listening' | 'thinking' | 'speaking' | 'alert';
 export type MayaVoiceId = 'maya' | 'elena' | 'aria' | 'sage' | 'atlas';
@@ -217,18 +218,15 @@ async function resolvePlace(query: string): Promise<{ lat: number; lon: number; 
   if (KNOWN_PLACES[lower]) return KNOWN_PLACES[lower];
 
   try {
-    const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`, {
-      signal: AbortSignal.timeout(2500),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const feat = data?.features?.[0];
-      if (feat?.geometry?.coordinates?.length >= 2) {
-        const [lon, lat] = feat.geometry.coordinates;
-        const p = feat.properties || {};
-        const label = [p.name, p.city, p.state, p.country].filter(Boolean).slice(0, 2).join(', ') || trimmed;
-        return { lat: Number(lat), lon: Number(lon), zoom: 12, label };
-      }
+    const results = await searchLocationsComprehensive(trimmed, { limit: 1 });
+    const top = results[0];
+    if (top) {
+      return {
+        lat: Number(top.lat),
+        lon: Number(top.lon),
+        zoom: top.zoom || 12,
+        label: top.name || trimmed,
+      };
     }
   } catch {}
   return null;

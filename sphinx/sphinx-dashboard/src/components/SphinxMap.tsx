@@ -25,6 +25,7 @@ const MayaJarvisHud = dynamic(() => import('./MayaJarvisHud').then(m => m.MayaJa
 const TierUpgradeModal = dynamic(() => import('./TierUpgradeModal').then(m => m.TierUpgradeModal), { ssr: false });
 import SettingsPanel from './SettingsPanel';
 import { GeocodingSearch } from './GeocodingSearch';
+import { searchLocationsComprehensive } from '../lib/geo/geocodingEngine';
 const OfflineDownloaderModal = dynamic(() => import('./OfflineDownloaderModal'), { ssr: false });
 import { DirectionsPanel } from './DirectionsPanel';
 import { SolarPanel } from './SolarPanel';
@@ -3125,13 +3126,16 @@ export default function SphinxMap() {
         targetLon = match[0].lon;
       } else {
         try {
-          const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(cityName)}&limit=1`);
-          const geo = await res.json();
-          if (geo?.features?.[0]?.geometry?.coordinates) {
-            targetLon = geo.features[0].geometry.coordinates[0];
-            targetLat = geo.features[0].geometry.coordinates[1];
+          const results = await searchLocationsComprehensive(cityName, {
+            biasLat: viewState.latitude,
+            biasLon: viewState.longitude,
+            limit: 1,
+          });
+          if (results.length > 0) {
+            targetLon = results[0].lon;
+            targetLat = results[0].lat;
           }
-        } catch (e) {}
+        } catch {}
         if (!targetLat || !targetLon) {
           targetLat = viewState.latitude;
           targetLon = viewState.longitude;
@@ -5480,13 +5484,13 @@ export default function SphinxMap() {
       )}
 
         {settings.layers.weather_radar && weatherRadarUrl && (
-          <Source id="weather-radar" type="raster" tiles={[weatherRadarUrl]} tileSize={256} maxzoom={7}>
-            <Layer id="weather-radar-layer" type="raster" paint={{ 'raster-opacity': 0.65 }}  />
+          <Source id="weather-radar" type="raster" tiles={[weatherRadarUrl]} tileSize={256} minzoom={0} maxzoom={7}>
+            <Layer id="weather-radar-layer" type="raster" paint={{ 'raster-opacity': 0.65, 'raster-resampling': 'linear' }} />
           </Source>
         )}
         {settings.layers.weather_clouds && weatherCloudsUrl && (
-          <Source id="weather-clouds" type="raster" tiles={[weatherCloudsUrl]} tileSize={256} maxzoom={7}>
-            <Layer id="weather-clouds-layer" type="raster" paint={{ 'raster-opacity': 0.60 }} />
+          <Source id="weather-clouds" type="raster" tiles={[weatherCloudsUrl]} tileSize={256} minzoom={0} maxzoom={7}>
+            <Layer id="weather-clouds-layer" type="raster" paint={{ 'raster-opacity': 0.60, 'raster-resampling': 'linear' }} />
           </Source>
         )}
         {settings.layers.snowboard_trails && (

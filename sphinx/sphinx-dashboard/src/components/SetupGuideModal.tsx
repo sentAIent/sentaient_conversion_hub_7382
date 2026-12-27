@@ -600,13 +600,13 @@ export const SetupGuideModal: React.FC<SetupGuideModalProps> = ({
               <div className="relative z-30 p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
                 <div className="flex items-center gap-2 font-bold text-white text-xs">
                   <Search size={14} className="text-cyan-400" />
-                  <span>Search City, Address, or ZIP Code</span>
+                  <span>Search City, Postal/ZIP Code, or Address</span>
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Type your city (e.g. &ldquo;Reno, NV&rdquo;, &ldquo;Las Vegas&rdquo;, &ldquo;89501&rdquo;) and click any suggestion to save it immediately as Home.
+                  Type your city, postal/ZIP code, or address (e.g. &ldquo;London&rdquo;, &ldquo;Tokyo&rdquo;, &ldquo;SW1A 1AA&rdquo;, &ldquo;89501&rdquo;) and click any suggestion to save it immediately as Home.
                 </p>
                 <GeocodingSearch
-                  placeholder="Search your city, ZIP, or landmark..."
+                  placeholder="Search city, postal/ZIP, or landmark..."
                   onLocationSelected={handleSearchSelect}
                 />
               </div>

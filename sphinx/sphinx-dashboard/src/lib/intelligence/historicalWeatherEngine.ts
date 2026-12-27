@@ -1,6 +1,7 @@
 // Historical Weather & Climatological Reanalysis Engine
 // Integrates Open-Meteo Historical Archive API (ERA5 Reanalysis) covering 1940 to present.
 // Provides temperatures, rain/snow accumulation, wind vectors, gusts, and full LLM synthesis.
+import { searchLocationsComprehensive } from '../geo/geocodingEngine';
 
 export interface HistoricalWeatherRequest {
   lat: number;
@@ -121,25 +122,18 @@ export const POPULAR_WEATHER_METROS: WeatherLocationSuggestion[] = [
   { name: 'Tokyo', context: 'Japan', lat: 35.6762, lon: 139.6503 }
 ];
 
-// Search any global location via Photon Komoot geocoder
+// Search any global location via unified multi-provider country-aware geocoder
 export async function searchWeatherLocations(query: string): Promise<WeatherLocationSuggestion[]> {
   if (!query || query.trim().length < 2) return POPULAR_WEATHER_METROS;
   try {
-    const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=6`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data?.features?.length) {
-      return data.features.map((f: any) => {
-        const p = f.properties || {};
-        const parts = [p.name, p.city, p.state, p.country].filter(Boolean);
-        const uniqueParts = Array.from(new Set(parts));
-        return {
-          name: p.name || p.city || uniqueParts[0] || 'Unknown Location',
-          context: uniqueParts.slice(1).join(', ') || p.country || '',
-          lat: f.geometry.coordinates[1],
-          lon: f.geometry.coordinates[0]
-        };
-      });
+    const results = await searchLocationsComprehensive(query.trim(), { limit: 8 });
+    if (results.length > 0) {
+      return results.map((s) => ({
+        name: s.name,
+        context: s.context || s.country || '',
+        lat: s.lat,
+        lon: s.lon,
+      }));
     }
   } catch (err) {
     console.warn('[HistoricalWeather] Geocoding query failed, falling back:', err);

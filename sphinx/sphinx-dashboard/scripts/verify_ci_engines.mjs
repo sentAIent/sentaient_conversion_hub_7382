@@ -1201,10 +1201,26 @@ if (!globalThis.CustomEvent) {
   const countries = new Set(geoResults.map((r) => r.countryCode));
   assert.ok(countries.has('DE') && countries.has('MX') && countries.has('FR'), 'Expected global results DE, MX, FR');
 
-  // Verify RainViewer radar source in SphinxEmbedWidget enforces maxzoom={7}
+  // Verify RainViewer radar source in SphinxEmbedWidget & SphinxMap enforces maxzoom={7}
   const embedSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxEmbedWidget.tsx'), 'utf8');
   assert.ok(embedSrcText.includes('id="embed-rain-source"') && embedSrcText.includes('maxzoom={7}'), 'embed-rain-source must declare maxzoom={7}');
-  console.log('[PASS] GeocodingEngine (zero US assumption, timezone-first inference, intl postal formats, dedup, radar maxzoom=7) verified');
+  const mapSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxMap.tsx'), 'utf8');
+  assert.ok(mapSrcText.includes('id="weather-radar"') && mapSrcText.includes('maxzoom={7}'), 'weather-radar must declare maxzoom={7}');
+  assert.ok(mapSrcText.includes('id="weather-clouds"') && mapSrcText.includes('maxzoom={7}'), 'weather-clouds must declare maxzoom={7}');
+
+  // Verify zero direct photon.komoot.io/api/ bypasses outside geocodingEngine.ts
+  for (const relPath of [
+    'sphinx/sphinx-dashboard/src/components/DirectionsPanel.tsx',
+    'sphinx/sphinx-dashboard/src/components/CityCrimePanel.tsx',
+    'sphinx/sphinx-dashboard/src/components/SphinxMap.tsx',
+    'sphinx/sphinx-dashboard/src/lib/maya/mayaJarvisEngine.ts',
+    'sphinx/sphinx-dashboard/src/lib/intelligence/historicalWeatherEngine.ts',
+    'sphinx/sphinx-dashboard/src/components/GeocodingSearch.tsx',
+  ]) {
+    const content = fs.readFileSync(path.join(repoRoot, relPath), 'utf8');
+    assert.ok(!content.includes('photon.komoot.io/api/'), `${relPath} must route forward geocoding through geocodingEngine.ts`);
+  }
+  console.log('[PASS] GeocodingEngine (zero US assumption, timezone-first inference, intl postal formats, dedup, radar maxzoom=7, unified app-wide routing) verified');
 }
 
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

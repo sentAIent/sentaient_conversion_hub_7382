@@ -448,9 +448,11 @@ export default function SettingsPanel({ isOpen, onClose, settings, updateSetting
             </div>
 
             <div className="w-full min-w-0">
-              <div className="text-[10px] text-gray-400 mb-1">Search City, Address or ZIP</div>
+              <div className="text-[10px] text-gray-400 mb-1">Search City, Postal/ZIP, or Address</div>
               <GeocodingSearch
-                placeholder="Search city or address..."
+                placeholder="Search city, postal/ZIP, or address..."
+                biasLat={settings.home_location_configured ? settings.home_location?.lat : undefined}
+                biasLon={settings.home_location_configured ? settings.home_location?.lon : undefined}
                 onLocationSelected={handleAltSearchSelected}
               />
             </div>
