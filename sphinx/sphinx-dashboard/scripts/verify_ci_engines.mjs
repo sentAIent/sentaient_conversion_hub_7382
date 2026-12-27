@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1096,6 +1097,78 @@ if (!globalThis.CustomEvent) {
   globalThis.window = prevWindow;
   globalThis.document = prevDocument;
   console.log('[PASS] SphinxChatbotAnalytics (window.sphinx, PII sanitization, latency avg, MayaConcierge bridge, storage & /api/analytics parity) verified');
+
+  // GeocodingEngine tests (country inference, US ZIP #1 ranking, global comprehensiveness, dedup, radar maxzoom=7)
+  const {
+    inferUserCountry,
+    detectPostalQuery,
+    searchLocationsComprehensive,
+  } = require(path.join(compiledRoot, 'lib/geo/geocodingEngine.js'));
+
+  assert.equal(inferUserCountry({ languages: ['en-US'] }), 'US');
+  assert.equal(inferUserCountry({ languages: ['en'], timeZone: 'America/Los_Angeles' }), 'US');
+  assert.equal(inferUserCountry({ languages: ['en-GB'] }), 'GB');
+  assert.equal(inferUserCountry({ languages: ['fr'], timeZone: 'America/Toronto' }), 'CA');
+  assert.equal(inferUserCountry({ languages: [], timeZone: 'UTC', biasLat: 39.5296, biasLon: -119.8138 }), 'US');
+
+  const pUs = detectPostalQuery('89501', 'US');
+  assert.equal(pUs.isPostal, true);
+  assert.equal(pUs.code, '89501');
+  assert.ok(pUs.zippopotamCountries.includes('US'));
+
+  const mockGeoFetch = async (url) => {
+    const okJson = (obj) => ({
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => obj,
+    });
+    if (url.includes('api.zippopotam.us/us/89501')) {
+      return okJson({
+        'post code': '89501',
+        country: 'United States',
+        places: [{ 'place name': 'Reno', state: 'Nevada', 'state abbreviation': 'NV', latitude: '39.5261', longitude: '-119.8127' }],
+      });
+    }
+    if (url.includes('nominatim.openstreetmap.org') && url.includes('countrycodes=us')) {
+      return okJson([
+        { place_id: 1, lat: '39.527', lon: '-119.813', address: { city: 'Reno', state: 'Nevada', county: 'Washoe County', country: 'United States', country_code: 'us', postcode: '89501' } },
+      ]);
+    }
+    if (url.includes('nominatim.openstreetmap.org')) {
+      return okJson([
+        { place_id: 2, lat: '51.05', lon: '13.73', address: { city: 'Dresden', state: 'Saxony', country: 'Germany', country_code: 'de', postcode: '89501' } },
+        { place_id: 3, lat: '20.67', lon: '-103.35', address: { city: 'Guadalajara', state: 'Jalisco', country: 'Mexico', country_code: 'mx', postcode: '89501' } },
+      ]);
+    }
+    if (url.includes('geocoding-api.open-meteo.com')) {
+      return okJson({
+        results: [
+          { id: 9, name: 'Paris Suburb', admin1: 'Ile-de-France', country: 'France', country_code: 'FR', latitude: 48.85, longitude: 2.35, postcodes: ['89501'], population: 50000 },
+        ],
+      });
+    }
+    return { ok: false, headers: { get: () => 'text/plain' }, json: async () => null };
+  };
+
+  const geoResults = await searchLocationsComprehensive('89501', {
+    inferredCountry: 'US',
+    limit: 12,
+    fetchFn: mockGeoFetch,
+  });
+  assert.ok(geoResults.length >= 4, `Expected >=4 results, got ${geoResults.length}`);
+  assert.equal(geoResults[0].countryCode, 'US');
+  assert.ok(geoResults[0].name.includes('Reno') && geoResults[0].name.includes('89501'));
+  // Ensure duplicate Reno hits from Zippopotam + Nominatim collapsed to 1
+  const usRenoCount = geoResults.filter((r) => r.countryCode === 'US' && r.name.includes('Reno')).length;
+  assert.equal(usRenoCount, 1, `Expected 1 deduplicated Reno US hit, got ${usRenoCount}`);
+  // Ensure foreign results are still comprehensively included below
+  const countries = new Set(geoResults.map((r) => r.countryCode));
+  assert.ok(countries.has('DE') && countries.has('MX') && countries.has('FR'), 'Expected global results DE, MX, FR');
+
+  // Verify RainViewer radar source in SphinxEmbedWidget enforces maxzoom={7}
+  const embedSrcText = fs.readFileSync(path.join(repoRoot, 'sphinx/sphinx-dashboard/src/components/SphinxEmbedWidget.tsx'), 'utf8');
+  assert.ok(embedSrcText.includes('id="embed-rain-source"') && embedSrcText.includes('maxzoom={7}'), 'embed-rain-source must declare maxzoom={7}');
+  console.log('[PASS] GeocodingEngine (country inference, US ZIP #1 ranking, global comprehensiveness, proximity dedup, radar maxzoom=7) verified');
 }
 
 console.log('ALL_SPHINX_CI_TESTS_PASSED');

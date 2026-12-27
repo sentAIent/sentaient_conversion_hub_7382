@@ -11493,6 +11493,8 @@ export default function SphinxMap() {
         >
           <GeocodingSearch 
             placeholder={headerTier === 'full' || headerTier === 'standard' ? "Search locations..." : "Search..."} 
+            biasLat={viewState.latitude}
+            biasLon={viewState.longitude}
             onLocationSelected={(loc) => {
               const targetZoom = loc.zoom || (loc.category === 'lake' ? 12 : loc.category === 'ski_resort' ? 13.5 : 14);
               if (mapRef.current) {
