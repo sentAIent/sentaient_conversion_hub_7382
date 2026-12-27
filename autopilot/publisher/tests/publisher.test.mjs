@@ -3684,14 +3684,15 @@ test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags miss
     }
     if (url.includes('/215095011697482_999/insights')) {
       assert.ok(url.includes('access_token=PAGE_TOK_123'), 'FB insights must use derived Page Access Token');
+      assert.ok(url.includes('metric=post_media_view,post_clicks,post_reactions_by_type_total'), 'FB insights must use Meta Graph v22.0 clean batch');
       return {
         ok: true,
         status: 200,
         json: async () => ({
           data: [
             { name: 'post_media_view', values: [{ value: 420 }] },
-            { name: 'post_impressions_unique', values: [{ value: 310 }] },
             { name: 'post_clicks', values: [{ value: 27 }] },
+            { name: 'post_reactions_by_type_total', values: [{ value: { LIKE: 10, LOVE: 4 } }] },
           ],
         }),
       };
@@ -3728,7 +3729,6 @@ test('fetchDirectMetaMetricsForEntry derives FB Page Access Token and flags miss
   );
 
   assert.equal(metrics.views, 420);
-  assert.equal(metrics.reach, 310);
   assert.equal(metrics.clicks, 27);
   assert.equal(metrics.likes, 22);
   assert.equal(metrics.comments, 4);
@@ -3889,4 +3889,92 @@ test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entri
   });
   assert.equal(badCapAudit.passed, false);
   assert.ok(badCapAudit.violations.some((v) => v.includes('captions.instagram')));
+});
+
+test('publishDirectLinkedIn fans out to SentAIent org + personal profile with distinct copy and graceful partial success', async () => {
+  const { publishDirectLinkedIn, extractLiveUrlsFromResults } = await import('../src/direct-publishers.mjs');
+  const tmpCard = path.join(os.tmpdir(), `li_dual_${Date.now()}.png`);
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+
+  const baseCopy = {
+    hook: 'Launch your browser workspace faster',
+    linkedinPost: 'Launch your browser workspace faster.\n\nNo heavy desktop downloads required.\n\nExplore live: https://sentaient.com/autopilot?utm_source=linkedin\n\n#SentAIent #AutoPilot',
+  };
+  const brand = { id: 'autopilot', name: 'AutoPilot' };
+  const dualEnv = {
+    LINKEDIN_ACCESS_TOKEN: 'li_valid_token_123456',
+    LINKEDIN_ORG_ID: '103042291',
+    LINKEDIN_POST_BOTH: 'true',
+  };
+
+  try {
+    // Case A: Both Org + Personal succeed with separate image uploads & distinct commentary
+    const uploadOwners = [];
+    const postPayloads = [];
+    let counter = 0;
+    globalThis.fetch = async (url, opts) => {
+      if (url.includes('/v2/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        const body = JSON.parse(opts.body);
+        uploadOwners.push(body.initializeUploadRequest.owner);
+        counter += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ value: { uploadUrl: `https://upload.linkedin.test/${counter}`, image: `urn:li:image:${counter}` } }),
+        };
+      }
+      if (url.startsWith('https://upload.linkedin.test/')) {
+        return { ok: true, status: 201 };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        postPayloads.push(body);
+        const id = body.author.includes('organization') ? 'urn:li:share:org111' : 'urn:li:share:person222';
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? id : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resA = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    assert.equal(resA.success, true);
+    assert.equal(resA.accountResults.length, 2);
+    assert.deepEqual(uploadOwners, ['urn:li:organization:103042291', 'urn:li:person:shgjMibRuR']);
+    assert.equal(postPayloads.length, 2);
+    assert.notEqual(postPayloads[0].commentary, postPayloads[1].commentary, 'Org and Personal LinkedIn copy must be distinct');
+    assert.ok(postPayloads[1].commentary.includes('https://sentaient.com/autopilot?utm_source=linkedin'));
+    const extracted = extractLiveUrlsFromResults([{ success: true, platforms: ['linkedin'], provider: 'direct_linkedin_api', accountResults: resA.accountResults }]);
+    assert.equal(extracted.length, 2);
+
+    // Case B: Org returns HTTP 403 (missing w_organization_social) while Personal succeeds -> graceful partial success
+    globalThis.fetch = async (url, opts) => {
+      if (url.includes('/v2/userinfo')) {
+        return { ok: true, status: 200, json: async () => ({ sub: 'shgjMibRuR' }) };
+      }
+      if (url.includes('/rest/images?action=initializeUpload')) {
+        return { ok: false, status: 403, text: async () => 'ACCESS_DENIED' };
+      }
+      if (url.includes('/rest/posts')) {
+        const body = JSON.parse(opts.body);
+        if (body.author.includes('organization')) {
+          return { ok: false, status: 403, headers: { get: () => null }, text: async () => 'ACCESS_DENIED w_organization_social' };
+        }
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:person333' : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const resB = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    assert.equal(resB.success, true);
+    assert.equal(resB.postId, 'urn:li:share:person333');
+    assert.equal(resB.accountResults[0].success, false);
+    assert.equal(resB.accountResults[1].success, true);
+    assert.ok(Array.isArray(resB.warnings) && resB.warnings.length === 1);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpCard, { force: true });
+  }
 });

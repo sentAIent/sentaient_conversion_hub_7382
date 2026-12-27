@@ -6,7 +6,9 @@
       "17841467094169108",
       "17841466889608731"
     ],
-    "instagramAlwaysCrosspost": true
+    "instagramAlwaysCrosspost": true,
+    "linkedinAuthorUrns": ["urn:li:organization:103042291", "personal"],
+    "linkedinPostBoth": true
   },
   "brands": {
     "sentaient": { "instagramAccountIds": ["17841467094169108", "17841466889608731"], "handles": ["@sentaient.ai", "@sentaient.sai"] },

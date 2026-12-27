@@ -1770,11 +1770,18 @@ exports.handler = async (event) => {
               shares += Number(d?.shares?.count || 0);
               hits += 1;
             }
-            const ins = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPid)}/insights?metric=post_media_view,post_impressions_unique,post_clicks&access_token=${encodeURIComponent(fbToken)}`).catch(() => null);
+            const ins = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPid)}/insights?metric=post_media_view,post_clicks,post_reactions_by_type_total&access_token=${encodeURIComponent(fbToken)}`).catch(() => null);
             if (ins && ins.ok) {
               const idata = await ins.json().catch(() => ({}));
               for (const m of idata.data || []) {
-                const v = Number(m?.values?.[0]?.value ?? m?.total_value?.value ?? 0);
+                const rawV = m?.values?.[0]?.value ?? m?.total_value?.value;
+                if (m.name === 'post_reactions_by_type_total') {
+                  if (rawV && typeof rawV === 'object' && likes === 0) {
+                    likes += Object.values(rawV).reduce((s, n) => s + (Number.isFinite(Number(n)) ? Number(n) : 0), 0);
+                  }
+                  continue;
+                }
+                const v = Number(rawV ?? 0);
                 if (m.name === 'post_media_view' || m.name === 'post_impressions') { views += v; impressions += v; }
                 else if (m.name === 'post_impressions_unique') reach += v;
                 else if (m.name === 'post_clicks') clicks += v;

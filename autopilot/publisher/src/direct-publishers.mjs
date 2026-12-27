@@ -348,6 +348,98 @@ async function resolveLinkedinAuthorUrn(token, env) {
   return DEFAULT_LINKEDIN_ORG_URN;
 }
 
+/**
+ * Resolves one or more LinkedIn author URNs (organization and/or personal profile)
+ * supporting dual-account fan-out when LINKEDIN_POST_BOTH=true or brand-accounts.json
+ * specifies both an organization URN and "personal".
+ */
+export async function resolveLinkedinAuthorUrns(token, env = process.env, routing = null) {
+  const rawTargets = Array.isArray(routing?.targets) ? [...routing.targets] : [];
+  const postBoth = String(env.LINKEDIN_POST_BOTH || '').toLowerCase() === 'true';
+  if (postBoth) {
+    const orgDefault =
+      normalizeLinkedinUrn(env.LINKEDIN_ORG_ID) ||
+      normalizeLinkedinUrn(env.LINKEDIN_AUTHOR_URN) ||
+      DEFAULT_LINKEDIN_ORG_URN;
+    if (!rawTargets.some((t) => /^urn:li:organization:/i.test(String(t)) || /^\d+$/.test(String(t)))) {
+      rawTargets.unshift(orgDefault);
+    }
+    if (!rawTargets.some((t) => /^(personal|me|self)$/i.test(String(t)) || /^urn:li:person:/i.test(String(t)))) {
+      rawTargets.push('personal');
+    }
+  }
+
+  const effectiveTargets = rawTargets.length > 0 ? rawTargets : [await resolveLinkedinAuthorUrn(token, env)];
+  let cachedPersonUrn = null;
+  const resolvePersonal = async () => {
+    if (cachedPersonUrn) return cachedPersonUrn;
+    const res = await fetch('https://api.linkedin.com/v2/userinfo', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.sub) {
+        cachedPersonUrn = `urn:li:person:${data.sub}`;
+        return cachedPersonUrn;
+      }
+    }
+    return null;
+  };
+
+  const resolved = [];
+  for (const raw of effectiveTargets) {
+    const tokenStr = String(raw || '').trim();
+    if (!tokenStr) continue;
+    if (/^(personal|me|self)$/i.test(tokenStr)) {
+      const personUrn = await resolvePersonal();
+      if (personUrn && !resolved.includes(personUrn)) resolved.push(personUrn);
+      continue;
+    }
+    const normalized = normalizeLinkedinUrn(tokenStr);
+    if (normalized && !resolved.includes(normalized)) {
+      resolved.push(normalized);
+    }
+  }
+
+  return resolved.length > 0 ? resolved : [await resolveLinkedinAuthorUrn(token, env)];
+}
+
+/**
+ * Generates a distinct founder-voice LinkedIn variant for personal profile cross-posting
+ * so Company Page and Personal Profile never publish identical duplicate copy simultaneously.
+ */
+export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy } = {}) {
+  const base = String(baseCommentary || '').trim();
+  const brandName = brand?.name || 'SentAIent';
+  if (!base) return '';
+
+  const lines = base.split(/\r?\n/);
+  const urlMatch = base.match(/https?:\/\/\S+/);
+  const hashtagLines = lines.filter((l) => /^(#[A-Za-z0-9_]+\s*)+$/.test(l.trim()));
+  const bodyLines = lines
+    .map((l) => l.trim())
+    .filter((l) => l && !/^(#[A-Za-z0-9_]+\s*)+$/.test(l) && !/^https?:\/\/\S+$/.test(l));
+
+  const hookLine = copy?.hook ? String(copy.hook).replace(/[.!?]+$/, '').trim() : '';
+  const lead = hookLine
+    ? `Sharing what we just shipped at ${brandName} — ${hookLine}.`
+    : `Quick founder note on what we're building inside ${brandName}:`;
+
+  const remaining = bodyLines.filter(
+    (l) => !hookLine || l.toLowerCase().replace(/[.!?]+$/, '') !== hookLine.toLowerCase()
+  );
+  const core = remaining.slice(0, 4).join('\n\n');
+  const footerParts = [];
+  if (urlMatch && !core.includes(urlMatch[0])) {
+    footerParts.push(`Take a look live: ${urlMatch[0]}`);
+  }
+  if (hashtagLines.length > 0) {
+    footerParts.push(hashtagLines[hashtagLines.length - 1]);
+  }
+  const combined = [lead, core, ...footerParts].filter(Boolean).join('\n\n').trim();
+  return combined.slice(0, 2900);
+}
+
 export async function publishDirectLinkedIn({ brand, copy, media, env = process.env } = {}) {
   const routing = resolveBrandPlatformTargets({ platform: 'linkedin', brand, env });
   const token = (routing.tokenOverride || env.LINKEDIN_ACCESS_TOKEN)?.trim();
@@ -355,97 +447,143 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
     return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: 'Missing LINKEDIN_ACCESS_TOKEN' };
   }
 
-  const effectiveEnv =
-    routing.source !== 'global_default' && routing.targets[0]
-      ? { ...env, LINKEDIN_AUTHOR_URN: routing.targets[0] }
-      : env;
-
   try {
-    const author = await resolveLinkedinAuthorUrn(token, effectiveEnv);
-    const commentary = String(copy?.linkedinPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 2900);
+    const authors = await resolveLinkedinAuthorUrns(token, env, routing);
+    const baseCommentary = String(copy?.linkedinPost || copy?.shortPost || copy?.videoCaption || '').trim().slice(0, 2900);
     const liHeaders = {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       'LinkedIn-Version': getLinkedinApiVersion(env),
       'X-Restli-Protocol-Version': '2.0.0',
     };
-
-    let mediaUrn = null;
     const imagePath = media?.cardPath && fs.existsSync(media.cardPath) ? media.cardPath : null;
-    if (imagePath) {
-      const initRes = await fetch('https://api.linkedin.com/rest/images?action=initializeUpload', {
-        method: 'POST',
-        headers: liHeaders,
-        body: JSON.stringify({ initializeUploadRequest: { owner: author } }),
-      });
-      if (initRes.ok) {
-        const initData = await initRes.json().catch(() => null);
-        const uploadUrl = initData?.value?.uploadUrl;
-        const imageUrn = initData?.value?.image;
-        if (uploadUrl && imageUrn) {
-          const putRes = await fetch(uploadUrl, {
-            method: 'PUT',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': getMimeType(imagePath),
-            },
-            body: fs.readFileSync(imagePath),
+    const imageBytes = imagePath ? fs.readFileSync(imagePath) : null;
+    const imageMime = imagePath ? getMimeType(imagePath) : null;
+
+    const accountResults = [];
+    for (const author of authors) {
+      const isPerson = author.startsWith('urn:li:person:');
+      const commentary =
+        authors.length > 1 && isPerson
+          ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy })
+          : baseCommentary;
+
+      let mediaUrn = null;
+      if (imageBytes && imageMime) {
+        try {
+          const initRes = await fetch('https://api.linkedin.com/rest/images?action=initializeUpload', {
+            method: 'POST',
+            headers: liHeaders,
+            body: JSON.stringify({ initializeUploadRequest: { owner: author } }),
           });
-          if (putRes.ok) {
-            mediaUrn = imageUrn;
+          if (initRes.ok) {
+            const initData = await initRes.json().catch(() => null);
+            const uploadUrl = initData?.value?.uploadUrl;
+            const imageUrn = initData?.value?.image;
+            if (uploadUrl && imageUrn) {
+              const putRes = await fetch(uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': imageMime,
+                },
+                body: imageBytes,
+              });
+              if (putRes.ok) {
+                mediaUrn = imageUrn;
+              }
+            }
           }
+        } catch {
+          // Proceed cleanly without image if per-author upload fails
         }
       }
+
+      const postBody = {
+        author,
+        commentary,
+        visibility: 'PUBLIC',
+        distribution: {
+          feedDistribution: 'MAIN_FEED',
+          targetEntities: [],
+          thirdPartyDistributionChannels: [],
+        },
+        lifecycleState: 'PUBLISHED',
+        isReshareDisabledByAuthor: false,
+        ...(mediaUrn
+          ? {
+              content: {
+                media: {
+                  title: String(copy?.hook || brand?.name || 'SentAIent').slice(0, 120),
+                  id: mediaUrn,
+                },
+              },
+            }
+          : {}),
+      };
+
+      const res = await fetch('https://api.linkedin.com/rest/posts', {
+        method: 'POST',
+        headers: liHeaders,
+        body: JSON.stringify(postBody),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        accountResults.push({
+          accountId: author,
+          accountType: isPerson ? 'person' : 'organization',
+          success: false,
+          postId: null,
+          postUrl: null,
+          mediaAttached: Boolean(mediaUrn),
+          status: res.status,
+          error: `LinkedIn API HTTP ${res.status}: ${errText.slice(0, 300)}`,
+        });
+        continue;
+      }
+
+      const postId = res.headers.get('x-restli-id') || null;
+      const postUrl = postId ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/` : null;
+      accountResults.push({
+        accountId: author,
+        accountType: isPerson ? 'person' : 'organization',
+        success: true,
+        postId,
+        postUrl,
+        mediaAttached: Boolean(mediaUrn),
+        status: res.status,
+      });
     }
 
-    const postBody = {
-      author,
-      commentary,
-      visibility: 'PUBLIC',
-      distribution: {
-        feedDistribution: 'MAIN_FEED',
-        targetEntities: [],
-        thirdPartyDistributionChannels: [],
-      },
-      lifecycleState: 'PUBLISHED',
-      isReshareDisabledByAuthor: false,
-      ...(mediaUrn
-        ? {
-            content: {
-              media: {
-                title: String(copy?.hook || brand?.name || 'SentAIent').slice(0, 120),
-                id: mediaUrn,
-              },
-            },
-          }
-        : {}),
-    };
-
-    const res = await fetch('https://api.linkedin.com/rest/posts', {
-      method: 'POST',
-      headers: liHeaders,
-      body: JSON.stringify(postBody),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
+    const succeeded = accountResults.filter((r) => r.success);
+    const failed = accountResults.filter((r) => !r.success);
+    if (succeeded.length === 0) {
       return {
         platform: 'linkedin',
         provider: 'direct_linkedin_api',
         success: false,
-        error: `LinkedIn API HTTP ${res.status}: ${errText.slice(0, 300)}`,
+        error: failed.map((f) => `${f.accountId}: ${f.error}`).join(' | ') || 'LinkedIn publish failed',
+        accountResults,
       };
     }
 
-    const postId = res.headers.get('x-restli-id') || null;
-    const postUrl = postId ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/` : null;
+    const primary = succeeded[0];
     return {
       platform: 'linkedin',
       provider: 'direct_linkedin_api',
       success: true,
-      postId,
-      postUrl,
-      response: { author, mediaAttached: Boolean(mediaUrn), status: res.status },
+      postId: primary.postId,
+      postUrl: primary.postUrl,
+      accountResults,
+      ...(failed.length > 0 ? { warnings: failed.map((f) => `${f.accountId}: ${f.error}`) } : {}),
+      response: {
+        author: primary.accountId,
+        authorsAttempted: authors,
+        succeededCount: succeeded.length,
+        mediaAttached: Boolean(primary.mediaAttached),
+        status: primary.status,
+      },
     };
   } catch (err) {
     return { platform: 'linkedin', provider: 'direct_linkedin_api', success: false, error: err?.message || String(err) };
