@@ -371,9 +371,6 @@ export default defineConfig(({ command }) => ({
         '**/testenv/**',
       ],
     },
-    hmr: {
-      clientPort: 5173
-    },
     proxy: {
       '/api/matrix': {
         target: 'http://127.0.0.1:5176',
