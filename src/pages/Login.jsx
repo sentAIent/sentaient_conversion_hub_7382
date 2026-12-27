@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePassport } from '../context/PassportContext';
 import Button from '../components/ui/Button';
@@ -16,6 +16,7 @@ const Login = () => {
     const { login } = useAuth();
     const { signInPassport } = usePassport();
     const navigate = useNavigate();
+    const location = useLocation();
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -33,9 +34,26 @@ const Login = () => {
             setLoading(true);
             await login(cleanEmail, password);
             signInPassport({ email: cleanEmail });
-            navigate('/interstellar');
+            const from = location.state?.from;
+            const redirectTarget =
+                from && typeof from === 'object' && from.pathname
+                    ? `${from.pathname}${from.search || ''}${from.hash || ''}`
+                    : '/interstellar';
+            navigate(redirectTarget, { replace: true });
         } catch (err) {
-            setError('Failed to log in. Please check your credentials.');
+            const code = err?.code || '';
+            if (code === 'auth/too-many-requests') {
+                setError('Too many failed attempts. Please wait a moment and try again, or reset your password.');
+            } else if (
+                code === 'auth/invalid-credential' ||
+                code === 'auth/wrong-password' ||
+                code === 'auth/user-not-found' ||
+                code === 'auth/invalid-email'
+            ) {
+                setError('Invalid email or password. Please check your credentials or use Forgot password.');
+            } else {
+                setError('Failed to log in. Please check your credentials.');
+            }
             console.error(err);
         } finally {
             setLoading(false);
