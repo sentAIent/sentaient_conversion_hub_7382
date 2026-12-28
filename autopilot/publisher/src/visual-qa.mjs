@@ -156,6 +156,7 @@ async function runGeminiVisionAudit({ keyframePaths, brand, apiKey }) {
 Context notes:
 - The single centered line near the very bottom (with 1 word highlighted in cyan/accent) is a timed karaoke subtitle chunk displaying 4-8 spoken words at a time as the narrator speaks. It is normal for subtitle chunks to represent only part of a sentence; do NOT mark subtitles as truncated headlines.
 - "SentAIent" has a capital A and capital I ("A" + "I"); in geometric sans-serif fonts, capital "I" looks like a vertical bar — do NOT misread "SentAIent" as a spelling typo.
+- The tiny, muted peripheral pill at the very bottom edge reading "PRODUCED BY AUTOPILOT • AI" (with a small AutoPilot icon diagonally opposite the top-left featured brand logo) is an intentional AI-disclosure colophon; do NOT penalize it as a debug label or competing brand logo.
 - If a 3D presenter/avatar appears, check that their eyes, face, and top of head are NOT cropped off at the top edge!
 
 Evaluate:

@@ -6,6 +6,7 @@ import {
   stripLinksForPlatform,
   buildFirstCommentText,
   getBrandCommentKeyword,
+  appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
 
 export const HOOK_FRAMEWORKS = [
@@ -588,19 +589,22 @@ export function buildDeterministicCreativePackage({
   };
   const igLead = igLeadMap[hookStyle] || `${coverHeadline}.`;
 
-  const igCaption = stripLinksForPlatform(
-    [
-      igLead,
-      '',
-      subheadline,
-      '',
-      igBody,
-      '',
-      `Save this post and comment "${commentKw}" and we'll send the direct link — or tap the link in bio.`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'instagram', brandName, brandId }
+  const igCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        igLead,
+        '',
+        subheadline,
+        '',
+        igBody,
+        '',
+        `Save this post and comment "${commentKw}" and we'll send the direct link — or tap the link in bio.`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'instagram', brandName, brandId }
+    ),
+    { platform: 'instagram' }
   );
 
   // Rotate 4 distinct LinkedIn narrative formats deterministically so LinkedIn NEVER repeats "Old way / New way" boilerplate!
@@ -661,21 +665,27 @@ export function buildDeterministicCreativePackage({
       tags,
     ].join('\n');
   }
-  const liCaption = stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId });
+  const liCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId }),
+    { platform: 'linkedin' }
+  );
 
-  const fbCaption = stripLinksForPlatform(
-    [
-      coverHeadline,
-      '',
-      subheadline,
-      '',
-      completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
-      '',
-      `What's your take — would you run ${brandName} in your workflow?`,
-      '',
-      tags,
-    ].join('\n'),
-    { platform: 'facebook', brandName, brandId }
+  const fbCaption = appendAutopilotCaptionDisclosure(
+    stripLinksForPlatform(
+      [
+        coverHeadline,
+        '',
+        subheadline,
+        '',
+        completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
+        '',
+        `What's your take — would you run ${brandName} in your workflow?`,
+        '',
+        tags,
+      ].join('\n'),
+      { platform: 'facebook', brandName, brandId }
+    ),
+    { platform: 'facebook' }
   );
 
   const tgCaption = [
@@ -966,25 +976,34 @@ export async function directCreativePackage({
     captions: {
       ...pkg.captions,
       instagram: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.instagram, {
-          platform: 'instagram',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.instagram, {
+            platform: 'instagram',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'instagram' }
+        )
       ),
       linkedin: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.linkedin, {
-          platform: 'linkedin',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.linkedin, {
+            platform: 'linkedin',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'linkedin' }
+        )
       ),
       facebook: trimHashtags(
-        stripLinksForPlatform(pkg.captions?.facebook, {
-          platform: 'facebook',
-          brandName: brandMeta?.name || 'SentAIent',
-          brandId: brandMeta?.id || 'sentaient',
-        })
+        appendAutopilotCaptionDisclosure(
+          stripLinksForPlatform(pkg.captions?.facebook, {
+            platform: 'facebook',
+            brandName: brandMeta?.name || 'SentAIent',
+            brandId: brandMeta?.id || 'sentaient',
+          }),
+          { platform: 'facebook' }
+        )
       ),
       x: trimHashtags(pkg.captions?.x),
     },
@@ -1080,6 +1099,7 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
 - "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
 - "captions": { "instagram": ZERO URLs allowed in the body — lead with conversational human value, include spacing, benefits, a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
 - NEVER use robotic template openers like "The costly mistake holding teams back: ignoring ...", "STOP scrolling if you care about ...", or "3-second playbook for ...".
+- AI-CONTENT COMPLIANCE: NEVER claim AI-assisted content is "100% human-made", "no AI used", a "real customer photo", "unedited live news footage", or certified legal/medical/financial advice / guaranteed returns.
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;

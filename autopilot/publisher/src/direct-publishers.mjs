@@ -11,6 +11,7 @@ import {
   buildFirstCommentText,
   buildDifferentiatedInstagramCaption,
   resolveNonCannibalizingIgPlacements,
+  buildAiProvenanceXmp,
 } from './platform-growth-rules.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
@@ -1035,6 +1036,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
             tempStoryJpg = path.join(os.tmpdir(), `ig_story_${runId || Date.now()}.jpg`);
             await sharp(storyFileToUpload)
               .resize(1080, 1920, { fit: 'cover', position: 'center' })
+              .withXmp(buildAiProvenanceXmp({ brandName: brand?.name || 'SentAIent' }))
               .jpeg({ quality: 92, mozjpeg: true })
               .toFile(tempStoryJpg);
             storyFileToUpload = tempStoryJpg;
@@ -1783,7 +1785,7 @@ export async function publishDirectYouTube({ brand, copy, media, env = process.e
           description: String(copy?.videoCaption || copy?.shortPost || '').slice(0, 4800),
           categoryId: '28',
         },
-        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false },
+        status: { privacyStatus: 'public', selfDeclaredMadeForKids: false, containsSyntheticMedia: true },
       }),
     });
 
@@ -2395,6 +2397,7 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
                 disable_duet: false,
                 disable_comment: false,
                 disable_stitch: false,
+                is_aigc: true,
               },
             }),
         source_info: {
@@ -2474,7 +2477,10 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
     if (path.extname(cardPath).toLowerCase() === '.png') {
       const { default: sharp } = await import('sharp');
       tempJpgPath = path.join(path.dirname(cardPath), `${path.basename(cardPath, '.png')}_tiktok.jpg`);
-      await sharp(cardPath).jpeg({ quality: 92 }).toFile(tempJpgPath);
+      await sharp(cardPath)
+        .withXmp(buildAiProvenanceXmp({ brandName: brand?.name || 'SentAIent' }))
+        .jpeg({ quality: 92 })
+        .toFile(tempJpgPath);
       uploadFilePath = tempJpgPath;
     }
 
@@ -2497,6 +2503,7 @@ export async function publishDirectTikTok({ brand, copy, media, runId = `tt_${Da
         privacy_level: privacyLevel,
         disable_comment: false,
         auto_add_music: true,
+        is_aigc: true,
       },
       source_info: {
         source: 'PULL_FROM_URL',

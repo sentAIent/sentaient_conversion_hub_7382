@@ -72,7 +72,97 @@ export const PLATFORM_GROWTH_RULES = [
     severity: 'warn',
     description: 'Poll LinkedIn organizationalEntityShareStatistics and follower count so analytics never falsely display 0.',
   },
+  {
+    id: 'ai_provenance_xmp_metadata',
+    platforms: ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'telegram'],
+    severity: 'block',
+    description: 'Embed IPTC XMP DigitalSourceType (compositeWithTrainedAlgorithmicMedia) and CreatorTool/EXIF/MP4 metadata in all rendered images and videos.',
+  },
+  {
+    id: 'ai_platform_disclosure_flags',
+    platforms: ['youtube', 'tiktok'],
+    severity: 'block',
+    description: 'Set official API AI/synthetic media disclosure flags (YouTube status.containsSyntheticMedia=true, TikTok post_info.is_aigc=true).',
+  },
+  {
+    id: 'ai_visible_autopilot_credit',
+    platforms: ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'telegram'],
+    severity: 'warn',
+    description: 'Render a subtle peripheral "PRODUCED BY AUTOPILOT • AI" colophon with small AutoPilot icon far from the featured brand logo and main content, plus "Produced by AutoPilot AI." in IG/FB/LI captions.',
+  },
+  {
+    id: 'ai_non_deception_and_disclaimers',
+    platforms: ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'telegram'],
+    severity: 'block',
+    description: 'Block deceptive synthetic claims (e.g. "real customer photo", "100% human-made", "unedited live footage", "guaranteed returns", fake professional credentials).',
+  },
 ];
+
+export const AI_PROVENANCE_DIGITAL_SOURCE_TYPE =
+  'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia';
+
+export const AI_DECEPTIVE_CLAIM_PATTERNS = [
+  { key: 'fake_human_made', regex: /\b100%\s*human[\s-]made\b/i, reason: 'Deceptive origin claim contradicting AI-assisted production.' },
+  { key: 'fake_no_ai', regex: /\bno\s+ai\s+used\b/i, reason: 'Deceptive origin claim contradicting AI-assisted production.' },
+  { key: 'fake_customer_photo', regex: /\breal\s+customer\s+photo\b/i, reason: 'Synthetic visual must never be presented as a real customer photo.' },
+  { key: 'fake_unedited_footage', regex: /\bunedited\s+live\s+footage\b/i, reason: 'AI-assisted media must never be misrepresented as unedited live footage.' },
+  { key: 'fake_breaking_news_footage', regex: /\breal\s+breaking\s+news\s+footage\b/i, reason: 'AI-assisted media must never be misrepresented as real breaking news footage.' },
+  { key: 'fake_attorney_claim', regex: /\bverified\s+licensed\s+attorney\b/i, reason: 'AI tool must never impersonate a verified licensed attorney.' },
+  { key: 'fake_doctor_claim', regex: /\bboard[\s-]certified\s+doctor\b/i, reason: 'AI tool must never impersonate a board-certified doctor.' },
+  { key: 'guaranteed_returns', regex: /\bguaranteed\s+returns?\b/i, reason: 'Deceptive/non-compliant financial return guarantee.' },
+  { key: 'guaranteed_profits', regex: /\bguaranteed\s+profits?\b/i, reason: 'Deceptive/non-compliant financial profit guarantee.' },
+];
+
+function escapeXml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function buildAiProvenanceXmp({
+  brandName = 'SentAIent',
+  creatorTool = 'SentAIent AutoPilot AI',
+} = {}) {
+  const safeBrand = escapeXml(brandName || 'SentAIent');
+  const safeTool = escapeXml(creatorTool || 'SentAIent AutoPilot AI');
+  return [
+    '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>',
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+    '  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
+    '    <rdf:Description rdf:about=""',
+    '      xmlns:xmp="http://ns.adobe.com/xap/1.0/"',
+    '      xmlns:dc="http://purl.org/dc/elements/1.1/"',
+    '      xmlns:iptcExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"',
+    `      xmp:CreatorTool="${safeTool}"`,
+    `      iptcExt:DigitalSourceType="${AI_PROVENANCE_DIGITAL_SOURCE_TYPE}">`,
+    '      <dc:creator><rdf:Seq><rdf:li>SentAIent AutoPilot</rdf:li></rdf:Seq></dc:creator>',
+    `      <dc:description><rdf:Alt><rdf:li xml:lang="x-default">AI-assisted creative for ${safeBrand} produced by ${safeTool}.</rdf:li></rdf:Alt></dc:description>`,
+    '    </rdf:Description>',
+    '  </rdf:RDF>',
+    '</x:xmpmeta>',
+    '<?xpacket end="w"?>',
+  ].join('\n');
+}
+
+export function appendAutopilotCaptionDisclosure(text = '', { platform = 'instagram' } = {}) {
+  const plat = String(platform || '').trim().toLowerCase();
+  const raw = String(text || '').trim();
+  if (!raw || !['instagram', 'facebook', 'linkedin'].includes(plat)) return raw;
+  if (/\b(?:produced\s+by|by)\s+autopilot\b/i.test(raw)) return raw;
+
+  const disclosureLine = 'Produced by AutoPilot AI.';
+  const lines = raw.split(/\r?\n/);
+  const tagIdx = lines.findIndex((l, i) => i >= Math.max(0, lines.length - 3) && HASHTAG_ONLY_LINE_RE.test(l.trim()));
+  if (tagIdx !== -1) {
+    const before = lines.slice(0, tagIdx).join('\n').trim();
+    const after = lines.slice(tagIdx).join('\n').trim();
+    return [before, disclosureLine, after].filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return `${raw}\n\n${disclosureLine}`;
+}
 
 export const BRAND_COMMENT_KEYWORDS = {
   legaleagle: 'LEGAL',
@@ -325,7 +415,7 @@ export function resolveNonCannibalizingIgPlacements({
   return ordered;
 }
 
-export function auditPlatformGrowthCompliance({ captions = {} } = {}) {
+export function auditPlatformGrowthCompliance({ captions = {}, creative = null } = {}) {
   const violations = [];
   for (const plat of ['instagram', 'facebook', 'linkedin']) {
     const body = String(captions?.[plat] || '');
@@ -344,7 +434,39 @@ export function auditPlatformGrowthCompliance({ captions = {} } = {}) {
         violations.push(`${plat}: ${rule.reason}`);
       }
     }
+    for (const rule of AI_DECEPTIVE_CLAIM_PATTERNS) {
+      if (rule.regex.test(body)) {
+        violations.push(`${plat}: ${rule.reason}`);
+      }
+    }
   }
+
+  if (creative && typeof creative === 'object') {
+    const fields = [];
+    if (creative.coverHeadline) fields.push(['coverHeadline', creative.coverHeadline]);
+    if (creative.subheadline) fields.push(['subheadline', creative.subheadline]);
+    if (creative.voiceoverScript) fields.push(['voiceoverScript', creative.voiceoverScript]);
+    if (Array.isArray(creative.featureBenefits)) {
+      creative.featureBenefits.forEach((b, i) => b && fields.push([`featureBenefits[${i}]`, b]));
+    }
+    if (Array.isArray(creative.slides)) {
+      creative.slides.forEach((sl, idx) => {
+        if (!sl || typeof sl !== 'object') return;
+        for (const key of ['headline', 'body', 'oldWay', 'newWay', 'takeaway']) {
+          if (sl[key]) fields.push([`slides[${idx}].${key}`, sl[key]]);
+        }
+      });
+    }
+    for (const [fieldName, val] of fields) {
+      const s = String(val || '');
+      for (const rule of AI_DECEPTIVE_CLAIM_PATTERNS) {
+        if (rule.regex.test(s)) {
+          violations.push(`${fieldName}: ${rule.reason}`);
+        }
+      }
+    }
+  }
+
   return {
     passed: violations.length === 0,
     violations,

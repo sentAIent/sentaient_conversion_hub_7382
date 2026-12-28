@@ -302,8 +302,8 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
     warnings.push(`Only ${validBenefits.length} featureBenefits provided; 3 is ideal for scannable proof.`);
   }
 
-  // 5. Platform-native growth compliance (no raw links in IG/FB/LI bodies, no broken templates)
-  const growthAudit = auditPlatformGrowthCompliance({ captions: creative?.captions || {} });
+  // 5. Platform-native growth & AI-content compliance (no raw links in IG/FB/LI bodies, no broken templates, no deceptive synthetic claims)
+  const growthAudit = auditPlatformGrowthCompliance({ captions: creative?.captions || {}, creative });
   if (!growthAudit.passed) {
     violations.push(...growthAudit.violations);
   }

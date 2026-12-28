@@ -4686,3 +4686,177 @@ test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and fo
   assert.equal(m.engagements, 37);
   assert.equal(m.engagementRate, 12.17);
 });
+
+test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
+  const { buildEditorialCoverHtml, buildCarouselSlideHtml, buildNativeStoryHtml } = await import('../src/editorial-studio.mjs');
+  const creative = {
+    coverHeadline: 'Plain-English Red Flags',
+    subheadline: 'Spot risky clauses in seconds.',
+    shortDomain: 'sentaient.com/legaleagle',
+    eyebrow: 'LEGAL TECH',
+  };
+  const coverHtml = buildEditorialCoverHtml({
+    archetypeId: 'cinematic_action_poster',
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(coverHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(coverHtml.includes('/public/autopilot_logo.png'));
+  assert.ok(coverHtml.includes('PRODUCED BY AUTOPILOT • AI'));
+
+  const slideHtml = buildCarouselSlideHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    slideKind: 'shift',
+    slideData: { kicker: 'THE SHIFT', headline: 'Why deals slow down', body: 'Manual redlines take hours.' },
+    slideNumber: 2,
+    totalSlides: 5,
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(slideHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(slideHtml.includes('/public/autopilot_logo.png'));
+
+  const storyBuilt = buildNativeStoryHtml({
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+    storyLayout: 'story_vs_split',
+  });
+  assert.ok(storyBuilt.html.includes('data-autopilot-credit="true"'));
+  assert.ok(storyBuilt.html.includes('/public/autopilot_logo.png'));
+
+  const autopilotCover = buildEditorialCoverHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    creative: { ...creative, shortDomain: 'sentaient.com/autopilot' },
+    brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot' },
+  });
+  assert.ok(autopilotCover.includes('AI-ASSISTED • PRODUCED BY AUTOPILOT'));
+  const creditIdx = autopilotCover.indexOf('data-autopilot-credit="true"');
+  assert.ok(creditIdx > 0);
+  const creditSnippet = autopilotCover.slice(creditIdx, creditIdx + 600);
+  assert.equal(creditSnippet.includes('/public/autopilot_logo.png'), false, 'AutoPilot own posts must omit duplicate icon in credit stamp');
+});
+
+test('embedAiProvenanceImageMetadata writes readable IPTC XMP DigitalSourceType and EXIF onto PNG and JPEG', async () => {
+  const { embedAiProvenanceImageMetadata } = await import('../src/editorial-studio.mjs');
+  const { AI_PROVENANCE_DIGITAL_SOURCE_TYPE } = await import('../src/platform-growth-rules.mjs');
+  const { default: sharp } = await import('sharp');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_xmp_test_'));
+  const pngPath = path.join(tmpDir, 'sample.png');
+  const jpgPath = path.join(tmpDir, 'sample.jpg');
+  try {
+    await sharp({ create: { width: 64, height: 64, channels: 4, background: { r: 16, g: 24, b: 40, alpha: 1 } } }).png().toFile(pngPath);
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 16, g: 24, b: 40 } } }).jpeg().toFile(jpgPath);
+
+    assert.equal(await embedAiProvenanceImageMetadata(pngPath, { brandName: 'Legal Eagle' }), true);
+    assert.equal(await embedAiProvenanceImageMetadata(jpgPath, { brandName: 'Legal Eagle' }), true);
+
+    const pngMeta = await sharp(pngPath).metadata();
+    const jpgMeta = await sharp(jpgPath).metadata();
+    assert.ok(pngMeta.xmp && pngMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'PNG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.xmp && jpgMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'JPEG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.exif && jpgMeta.exif.toString('latin1').includes('SentAIent AutoPilot AI'), 'JPEG must embed CreatorTool/Software EXIF');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectYouTube sends containsSyntheticMedia and publishDirectTikTok sends is_aigc on video and photo', async () => {
+  const { publishDirectYouTube, publishDirectTikTok } = await import('../src/direct-publishers.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ai_flags_'));
+  const videoPath = path.join(tmpDir, 'clip.mp4');
+  const cardPath = path.join(tmpDir, 'card.jpg');
+  fs.writeFileSync(videoPath, Buffer.alloc(1024, 1));
+  const { default: sharp } = await import('sharp');
+  await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 10, g: 20, b: 30 } } }).jpeg().toFile(cardPath);
+
+  const prevFetch = globalThis.fetch;
+  const captured = [];
+  globalThis.fetch = async (url, opts) => {
+    captured.push({ url: String(url), method: opts?.method || 'GET', body: opts?.body });
+    if (String(url).includes('oauth2.googleapis.com/token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'yt_tok' }) };
+    }
+    if (String(url).includes('upload/youtube/v3/videos')) {
+      return { ok: true, status: 200, headers: { get: (k) => (k.toLowerCase() === 'location' ? 'https://yt.upload.test/res' : null) }, json: async () => ({}) };
+    }
+    if (String(url) === 'https://yt.upload.test/res') {
+      return { ok: true, status: 200, json: async () => ({ id: 'yt_vid_123' }) };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/video/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { upload_url: 'https://tt.upload.test/vid', publish_id: 'tt_vid_1' }, error: { code: 'ok' } }) };
+    }
+    if (String(url) === 'https://tt.upload.test/vid') {
+      return { ok: true, status: 201 };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/content/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { publish_id: 'tt_img_1' }, error: { code: 'ok' } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const yt = await publishDirectYouTube({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { youtubeTitle: 'Review Deals Faster #shorts', videoCaption: 'Legal Eagle demo.' },
+      media: { videoPath },
+      env: { YOUTUBE_CLIENT_ID: 'cid_123456', YOUTUBE_CLIENT_SECRET: 'sec_123456', YOUTUBE_REFRESH_TOKEN: 'ref_123456' },
+    });
+    assert.equal(yt.success, true);
+    const ytInit = captured.find((c) => c.url.includes('upload/youtube/v3/videos'));
+    assert.equal(JSON.parse(ytInit.body).status.containsSyntheticMedia, true);
+
+    const ttVid = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { videoCaption: 'TikTok AI video test' },
+      media: { videoPath },
+      env: { TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456', TIKTOK_POST_MODE: 'direct' },
+    });
+    assert.equal(ttVid.success, true);
+    const ttVidInit = captured.find((c) => c.url.includes('/video/init/'));
+    assert.equal(JSON.parse(ttVidInit.body).post_info.is_aigc, true);
+
+    const ttPhoto = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { hook: 'Legal Eagle', videoCaption: 'TikTok AI photo test' },
+      media: { cardPath },
+      env: {
+        TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456',
+        TIKTOK_POST_MODE: 'direct',
+        AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/ap',
+      },
+    });
+    assert.equal(ttPhoto.success, true);
+    const ttPhotoInit = captured.find((c) => c.url.includes('/content/init/'));
+    assert.equal(JSON.parse(ttPhotoInit.body).post_info.is_aigc, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('auditPlatformGrowthCompliance blocks deceptive synthetic claims and directCreativePackage appends Produced by AutoPilot AI disclosure', async () => {
+  const { auditPlatformGrowthCompliance } = await import('../src/platform-growth-rules.mjs');
+  const bad = auditPlatformGrowthCompliance({
+    captions: {
+      instagram: 'This is a real customer photo and 100% human-made.',
+      linkedin: 'Earn guaranteed returns with our tool.',
+    },
+    creative: {
+      coverHeadline: 'Unedited Live Footage Today',
+    },
+  });
+  assert.equal(bad.passed, false);
+  assert.ok(bad.violations.some((v) => /real customer photo/i.test(v)));
+  assert.ok(bad.violations.some((v) => /100% human|origin claim/i.test(v)));
+  assert.ok(bad.violations.some((v) => /guarantee/i.test(v)));
+  assert.ok(bad.violations.some((v) => /unedited live footage/i.test(v)));
+
+  const pkg = await directCreativePackage({
+    candidate: { libraryId: 'disc1', title: 'Review contracts in seconds', bodyText: 'Spot risky clauses cleanly inside your browser without slow manual passes.' },
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle', tagline: 'Fast contract risk review.', hashtags: ['#LegalEagle', '#LegalTech', '#AI'] },
+    skipLlm: true,
+  });
+  for (const plat of ['instagram', 'facebook', 'linkedin']) {
+    assert.ok(pkg.captions[plat].includes('Produced by AutoPilot AI.'), `${plat} caption missing Produced by AutoPilot AI. disclosure`);
+    assert.equal(/https?:\/\//i.test(pkg.captions[plat]), false, `${plat} caption must remain URL-free`);
+  }
+});

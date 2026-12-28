@@ -9,6 +9,76 @@ import { REPO_ROOT } from './env.mjs';
 import { findChromeExecutable } from './avatar-3d-renderer.mjs';
 import { synthesizeSpeechSegment } from './maya-voice.mjs';
 import { getBrandDemoVideoPath, selectBestBackgroundForSlide } from './app-media-selector.mjs';
+import {
+  buildAiProvenanceXmp,
+  AI_PROVENANCE_DIGITAL_SOURCE_TYPE,
+} from './platform-growth-rules.mjs';
+
+export const AUTOPILOT_LOGO_PUBLIC_URL = '/public/autopilot_logo.png';
+
+/**
+ * Compact, low-visual-weight peripheral colophon pill placed strictly away from
+ * BOTH the top-left featured brand logo and the main headline/CTA content.
+ */
+export function renderAutopilotCreditStamp({
+  isLightBg = false,
+  isVerticalReel = false,
+  isStory = false,
+  brandId = '',
+} = {}) {
+  const isAutopilotBrand = String(brandId || '').trim().toLowerCase() === 'autopilot';
+  const posStyle = isStory
+    ? 'position:absolute;bottom:162px;left:50%;transform:translateX(-50%);z-index:30;height:34px;'
+    : isVerticalReel
+    ? 'position:absolute;bottom:126px;right:70px;z-index:30;height:32px;'
+    : 'position:absolute;bottom:18px;right:66px;z-index:30;height:32px;';
+  const themeStyle = isLightBg
+    ? 'background:rgba(11,14,20,0.08);border:1px solid rgba(11,14,20,0.18);color:rgba(15,23,42,0.78);'
+    : 'background:rgba(4,9,20,0.82);border:1px solid rgba(255,255,255,0.22);color:rgba(241,245,249,0.88);';
+  const iconHtml = isAutopilotBrand
+    ? ''
+    : `<img src="${AUTOPILOT_LOGO_PUBLIC_URL}" style="height:18px;width:auto;object-fit:contain;display:block;flex-shrink:0;" alt="" />`;
+  const label = isAutopilotBrand
+    ? 'AI-ASSISTED • PRODUCED BY AUTOPILOT'
+    : 'PRODUCED BY AUTOPILOT • AI';
+  return `<div data-autopilot-credit="true" style="${posStyle}${themeStyle}display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:999px;pointer-events:none;white-space:nowrap;">${iconHtml}<span class="mono" style="font-size:11px;line-height:1;font-weight:700;letter-spacing:0.11em;text-transform:uppercase;">${label}</span></div>`;
+}
+
+/**
+ * Embeds IPTC XMP DigitalSourceType (compositeWithTrainedAlgorithmicMedia) and
+ * CreatorTool/EXIF provenance metadata into a rendered PNG or JPEG file.
+ * Non-fatal fallback ensures media rendering never breaks if metadata writing fails.
+ */
+export async function embedAiProvenanceImageMetadata(filePath, { brandName = 'SentAIent' } = {}) {
+  if (!filePath || !fs.existsSync(filePath)) return false;
+  try {
+    const ext = path.extname(filePath).toLowerCase();
+    const inputBuf = fs.readFileSync(filePath);
+    const xmpStr = buildAiProvenanceXmp({ brandName });
+    let pipe = sharp(inputBuf)
+      .withXmp(xmpStr)
+      .withExif({
+        IFD0: {
+          Software: 'SentAIent AutoPilot AI',
+          Artist: 'SentAIent AutoPilot',
+          ImageDescription: `AI-assisted creative for ${brandName} produced by SentAIent AutoPilot`,
+        },
+      });
+    if (ext === '.jpg' || ext === '.jpeg') {
+      pipe = pipe.jpeg({ quality: 92, mozjpeg: true });
+    } else if (ext === '.png') {
+      pipe = pipe.png();
+    } else {
+      return false;
+    }
+    const outBuf = await pipe.toBuffer();
+    fs.writeFileSync(filePath, outBuf);
+    return true;
+  } catch (err) {
+    console.warn(`[AiProvenance] Metadata embed skipped for ${filePath}:`, err?.message || err);
+    return false;
+  }
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -835,7 +905,12 @@ export function buildEditorialCoverHtml({
   const isVerticalReel = height / width >= 1.5;
   const padX = isVerticalReel ? 70 : 66;
   const safeTop = isVerticalReel ? 148 : 62;
-  const safeBottom = isVerticalReel ? 168 : 60;
+  const safeBottom = isVerticalReel ? 186 : 78;
+  const isLightCoverBg =
+    archetypeId === 'editorial_ivory_magazine' ||
+    archetypeId === 'split_editorial_diptych' ||
+    archetypeId === 'bold_manifesto_quote' ||
+    archetypeId === 'comparison_vs_card';
 
   let bodyHtml = '';
 
@@ -1308,7 +1383,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: isLightCoverBg, isVerticalReel, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`;
 }
@@ -1421,7 +1499,7 @@ export function buildCarouselSlideHtml({
     : 'rgba(255,255,255,0.22)';
   const padX = isVerticalReel ? 76 : 78;
   const safeTop = isVerticalReel ? 168 : 78;
-  const safeBottom = isVerticalReel ? 186 : 74;
+  const safeBottom = isVerticalReel ? 186 : 82;
   const brandName = escapeHtml(brandMeta?.name || 'SentAIent');
   const shortDomain = escapeHtml(creative?.shortDomain || 'sentaient.com');
 
@@ -1546,6 +1624,11 @@ ${getBaseFontHead()}
       ${(isLightTheme || isColorTheme) && slideKind !== 'endcard' ? '<div class="grain"></div>' : ''}
       ${inner}
     </div>
+    ${renderAutopilotCreditStamp({
+      isLightBg: isLightTheme && !isFullBleedPhotoSlide && slideKind !== 'endcard',
+      isVerticalReel,
+      brandId: brandMeta?.id,
+    })}
   </div>
 </body>
 </html>`;
@@ -1709,6 +1792,7 @@ async function renderHtmlPagesWithChrome(jobs = [], dynamicHeroPaths = []) {
       if (!fs.existsSync(job.outPath) || fs.statSync(job.outPath).size < 10000) {
         throw new Error(`Headless browser failed to produce valid PNG: ${job.outPath}`);
       }
+      await embedAiProvenanceImageMetadata(job.outPath, { brandName: job.brandName || 'SentAIent' });
     }
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -1748,7 +1832,7 @@ export async function renderEditorialCover({
     recentBackgroundPaths,
     onSelectHero: (p) => { backgroundAsset = p; },
   });
-  await renderHtmlPagesWithChrome([{ html, width, height, outPath }], dynamicHeroPaths);
+  await renderHtmlPagesWithChrome([{ html, width, height, outPath, brandName: brandMeta?.name || 'SentAIent' }], dynamicHeroPaths);
   return { outPath, backgroundAsset };
 }
 
@@ -1890,12 +1974,13 @@ export async function renderEditorialCarousel({
     },
   ];
 
-  const selectedJobs =
+  const selectedJobs = (
     targetCount === 3
       ? [jobs[0], jobs[1], jobs[4]]
       : targetCount === 4
       ? [jobs[0], jobs[1], jobs[2], jobs[4]]
-      : jobs;
+      : jobs
+  ).map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' }));
   const selectedSlidePaths = selectedJobs.map((j) => j.outPath);
 
   await renderHtmlPagesWithChrome(selectedJobs, dynamicHeroPaths);
@@ -2030,7 +2115,10 @@ export async function renderEditorialMotionReel({
     },
   ];
 
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
   let totalDur = 14.0;
@@ -2096,6 +2184,9 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
@@ -2146,6 +2237,9 @@ export async function renderEditorialMotionReel({
       '-b:a', '128k',
       '-movflags', '+faststart',
       '-shortest',
+      '-metadata', 'software=SentAIent AutoPilot AI',
+      '-metadata', 'artist=SentAIent AutoPilot',
+      '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
       videoPath,
     ];
     try {
@@ -2283,7 +2377,10 @@ export async function renderProductDemoReel({
       }),
     },
   ];
-  await renderHtmlPagesWithChrome(jobs, dynamicHeroPaths);
+  await renderHtmlPagesWithChrome(
+    jobs.map((j) => ({ ...j, brandName: brandMeta?.name || 'SentAIent' })),
+    dynamicHeroPaths
+  );
 
   let audioPath = null;
   if (includeVoiceover && creative?.voiceoverScript) {
@@ -2343,6 +2440,9 @@ export async function renderProductDemoReel({
     '-b:a', '128k',
     '-movflags', '+faststart',
     '-shortest',
+    '-metadata', 'software=SentAIent AutoPilot AI',
+    '-metadata', 'artist=SentAIent AutoPilot',
+    '-metadata', `comment=AI-assisted synthetic media produced by SentAIent AutoPilot (${AI_PROVENANCE_DIGITAL_SOURCE_TYPE})`,
     videoPath,
   ];
   try {
@@ -2548,7 +2648,10 @@ ${getBaseFontHead()}
 <style>${getSharedStyles(width, height)}</style>
 </head>
 <body>
+<div style="position:relative;width:${width}px;height:${height}px;overflow:hidden;">
 ${bodyHtml}
+${renderAutopilotCreditStamp({ isLightBg: chosenLayout === 'story_vs_split', isStory: true, brandId: brandMeta?.id })}
+</div>
 </body>
 </html>`,
   };
@@ -2603,6 +2706,7 @@ export async function renderEditorialStory({
       .resize(1080, 1920, { fit: 'cover', position: 'center' })
       .jpeg({ quality: 92, mozjpeg: true })
       .toFile(storyPath);
+    await embedAiProvenanceImageMetadata(storyPath, { brandName: brandMeta?.name || 'SentAIent' });
   } finally {
     try {
       if (fs.existsSync(tmpPngPath)) fs.unlinkSync(tmpPngPath);
