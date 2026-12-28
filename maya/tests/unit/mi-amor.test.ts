@@ -144,7 +144,9 @@ describe('Mi Amor Catalog, Expressions (30) & Gestures (24)', () => {
       'src/services/miAmorCatalog.js',
       'src/services/miAmorStore.js',
       'src/services/miAmorRelationships.js',
+      'src/services/miAmorSync.js',
       'src/components/mi-amor/MiAmorGiftVfxOverlay.jsx',
+      'src/components/mi-amor/MiAmorSplitStage.jsx',
       'src/components/mi-amor/MiAmorPlaygroundWorkspace.jsx',
       'src/pages/MiAmorPage.jsx',
       'netlify/functions/mi-amor-api.js',
@@ -155,6 +157,29 @@ describe('Mi Amor Catalog, Expressions (30) & Gestures (24)', () => {
       const content = fs.readFileSync(path.join(rootDir, rel), 'utf8');
       expect(content, `${rel} must not contain crypto/web3/NFT terms`).not.toMatch(forbidden);
     }
+  });
+
+  it('switches Ask Maya left main window to vertical split-level Mi Amor stage and expands notes', () => {
+    const splitStage = fs.readFileSync(path.join(rootDir, 'src/components/mi-amor/MiAmorSplitStage.jsx'), 'utf8');
+    const workspace = fs.readFileSync(path.join(rootDir, 'src/components/mi-amor/MiAmorPlaygroundWorkspace.jsx'), 'utf8');
+    const askMaya = fs.readFileSync(path.join(rootDir, 'src/components/ecosystem/AskMayaConcierge.jsx'), 'utf8');
+
+    expect(splitStage).toContain('data-testid="mi-amor-split-stage"');
+    expect(splitStage).toContain('data-testid="mi-amor-stage-top"');
+    expect(splitStage).toContain('data-testid="mi-amor-stage-bottom"');
+    expect(splitStage).toContain('MiAmorGiftVfxOverlay');
+    expect(splitStage).toContain('flex-col');
+
+    expect(workspace).toContain('stageInExternalPane');
+    expect(workspace).toContain('onStageStateChange');
+    expect(workspace).toContain('data-testid="mi-amor-notes-panel"');
+    expect(workspace).toContain('data-testid="mi-amor-keepsake-panel"');
+    expect(workspace).toContain('!stageMovedToSide');
+
+    expect(askMaya).toContain("import('../mi-amor/MiAmorSplitStage')");
+    expect(askMaya).toContain("activePanel === 'mi_amor'");
+    expect(askMaya).toContain('stageInExternalPane={!isStagePausedForGpu && !layout.hideStageForTinyHeight}');
+    expect(askMaya).toContain('onStageStateChange={setMiAmorStageState}');
   });
 });
 
@@ -305,5 +330,67 @@ describe('Mi Amor Dual Currency Store, Relationships & Safety', () => {
     });
     expect(photoRes.statusCode).toBe(200);
     expect(JSON.parse(photoRes.body).ok).toBe(true);
+  });
+
+  it('supports romantic backdrops, Top/Bottom avatar pickers, and cross-device room_sync', async () => {
+    const splitStage = fs.readFileSync(path.join(rootDir, 'src/components/mi-amor/MiAmorSplitStage.jsx'), 'utf8');
+    expect(splitStage).toContain('MI_AMOR_BACKDROPS');
+    expect(splitStage).toContain('data-testid="mi-amor-backdrop-select"');
+    expect(splitStage).toContain('data-testid="mi-amor-pick-top-avatar"');
+    expect(splitStage).toContain('data-testid="mi-amor-pick-bottom-avatar"');
+    for (const id of ['candlelit_velvet', 'moonlit_rooftop', 'parisian_sunset', 'starlight_ocean', 'rose_garden']) {
+      expect(splitStage).toContain(id);
+    }
+
+    const syncMod = await import(path.join(rootDir, 'src/services/miAmorSync.js'));
+    const merged = syncMod.mergeRoomSnapshots(
+      {
+        backdropId: 'candlelit_velvet',
+        sharedMessages: [{ id: 'm1', senderName: 'You', text: 'Hi!', createdAt: '2026-12-27T10:00:00Z' }],
+        keepsakes: [{ id: 'k1', giftName: 'Rose', createdAt: '2026-12-27T10:01:00Z' }],
+        updatedAt: '2026-12-27T10:01:00Z',
+      },
+      {
+        backdropId: 'moonlit_rooftop',
+        sharedMessages: [
+          { id: 'm1', senderName: 'You', text: 'Hi!', createdAt: '2026-12-27T10:00:00Z' },
+          { id: 'm2', senderName: 'Alex', text: 'Hey!', createdAt: '2026-12-27T10:05:00Z' },
+        ],
+        keepsakes: [{ id: 'k2', giftName: 'Heart', createdAt: '2026-12-27T10:04:00Z' }],
+        updatedAt: '2026-12-27T10:05:00Z',
+      }
+    );
+    expect(merged.backdropId).toBe('moonlit_rooftop');
+    expect(merged.sharedMessages).toHaveLength(2);
+    expect(merged.keepsakes).toHaveLength(2);
+
+    const { handler } = require(path.join(rootDir, 'netlify/functions/mi-amor-api.js'));
+    const postSync = await handler({
+      httpMethod: 'POST',
+      headers: {},
+      body: JSON.stringify({
+        action: 'room_sync',
+        roomCode: 'MIAMOR-TEST1',
+        snapshot: {
+          userName: 'You',
+          partnerName: 'Alex',
+          backdropId: 'parisian_sunset',
+          sharedMessages: [{ id: 'rm_1', senderName: 'You', text: 'Sunset date?', createdAt: '2026-12-27T11:00:00Z' }],
+        },
+      }),
+    });
+    expect(postSync.statusCode).toBe(200);
+    const postData = JSON.parse(postSync.body);
+    expect(postData.ok).toBe(true);
+    expect(postData.room.backdropId).toBe('parisian_sunset');
+    expect(postData.room.sharedMessages).toHaveLength(1);
+
+    const getSync = await handler({
+      httpMethod: 'GET',
+      headers: {},
+      queryStringParameters: { action: 'room_sync', roomCode: 'MIAMOR-TEST1' },
+    });
+    expect(getSync.statusCode).toBe(200);
+    expect(JSON.parse(getSync.body).room.sharedMessages[0].text).toBe('Sunset date?');
   });
 });

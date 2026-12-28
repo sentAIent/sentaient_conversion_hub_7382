@@ -97,6 +97,10 @@ exports.handler = async (event) => {
       ...resolvedPreset,
       ...(remote?.config && typeof remote.config === 'object' ? remote.config : {}),
       disabled: Boolean(remote?.disabled),
+      launcher: {
+        ...(resolvedPreset.launcher && typeof resolvedPreset.launcher === 'object' ? resolvedPreset.launcher : {}),
+        ...(remote?.config?.launcher && typeof remote.config.launcher === 'object' ? remote.config.launcher : {}),
+      },
       features: {
         ...resolvedPreset.features,
         ...(remote?.config?.features && typeof remote.config.features === 'object'
@@ -152,6 +156,53 @@ exports.handler = async (event) => {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'Unknown sentAIent app preset.' }) };
     }
 
+    const sanitizeLauncherPatch = (raw) => {
+      if (!raw || typeof raw !== 'object') return undefined;
+      const validPos = new Set([
+        'bottom-right', 'bottom-left', 'top-right', 'top-left',
+        'middle-right', 'middle-left', 'bottom-center', 'top-center',
+      ]);
+      const clamp = (v, min, max) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : undefined;
+      };
+      const out = {};
+      if (validPos.has(raw.position)) out.position = raw.position;
+      if (raw.mobilePosition === 'inherit' || validPos.has(raw.mobilePosition)) out.mobilePosition = raw.mobilePosition;
+      const ox = clamp(raw.offsetX, 0, 320); if (ox !== undefined) out.offsetX = ox;
+      const oy = clamp(raw.offsetY, 0, 320); if (oy !== undefined) out.offsetY = oy;
+      const mox = clamp(raw.mobileOffsetX, 0, 160); if (mox !== undefined) out.mobileOffsetX = mox;
+      const moy = clamp(raw.mobileOffsetY, 0, 220); if (moy !== undefined) out.mobileOffsetY = moy;
+      const zi = clamp(raw.zIndex, 10, 2147483000); if (zi !== undefined) out.zIndex = zi;
+      if (raw.size === 'sm' || raw.size === 'md' || raw.size === 'lg') out.size = raw.size;
+      if (raw.defaultState === 'expanded' || raw.defaultState === 'minimized') out.defaultState = raw.defaultState;
+      if (raw.minimizedEdge === 'auto' || raw.minimizedEdge === 'left' || raw.minimizedEdge === 'right') out.minimizedEdge = raw.minimizedEdge;
+      if (typeof raw.allowMinimize === 'boolean') out.allowMinimize = raw.allowMinimize;
+      if (typeof raw.draggable === 'boolean') out.draggable = raw.draggable;
+      if (typeof raw.hideOnMobile === 'boolean') out.hideOnMobile = raw.hideOnMobile;
+      if (typeof raw.showSubtitle === 'boolean') out.showSubtitle = raw.showSubtitle;
+      if (typeof raw.persistUserState === 'boolean') out.persistUserState = raw.persistUserState;
+      if (raw.autoMinimizeSeconds !== undefined) {
+        const am = Number(raw.autoMinimizeSeconds);
+        out.autoMinimizeSeconds = Number.isFinite(am) && am > 0 ? Math.max(5, Math.min(120, Math.round(am))) : 0;
+      }
+      if (raw.label) out.label = sanitizePromptInput(String(raw.label), 40);
+      if (raw.subtitle) out.subtitle = sanitizePromptInput(String(raw.subtitle), 48);
+      if (typeof raw.anchorSelector === 'string') {
+        const sel = raw.anchorSelector.trim().slice(0, 80);
+        out.anchorSelector = sel && /^[a-zA-Z0-9#._\- >[\]=:]+$/.test(sel) && !/['"`<\\;{}()]/.test(sel) ? sel : '';
+      }
+      if (Array.isArray(raw.hideOnRoutes)) {
+        out.hideOnRoutes = raw.hideOnRoutes
+          .map((r) => sanitizePromptInput(String(r || ''), 120))
+          .filter(Boolean)
+          .slice(0, 20);
+      }
+      return Object.keys(out).length > 0 ? out : undefined;
+    };
+
+    const sanitizedLauncher = sanitizeLauncherPatch(body.launcher);
+
     const safePatch = {
       ...(body.welcomeGreeting
         ? { welcomeGreeting: sanitizePromptInput(body.welcomeGreeting, 400) }
@@ -163,6 +214,7 @@ exports.handler = async (event) => {
         ? { gpuFriendlyDefault: body.gpuFriendlyDefault }
         : {}),
       ...(typeof body.audioDucking === 'boolean' ? { audioDucking: body.audioDucking } : {}),
+      ...(sanitizedLauncher ? { launcher: sanitizedLauncher } : {}),
       ...(body.features && typeof body.features === 'object' ? { features: body.features } : {}),
     };
 
@@ -176,7 +228,11 @@ exports.handler = async (event) => {
           mode: 'local_preview',
           appId: cleanAppId,
           disabled: Boolean(body.disabled),
-          config: { ...preset, ...safePatch },
+          config: {
+            ...preset,
+            ...safePatch,
+            launcher: { ...(preset.launcher || {}), ...(safePatch.launcher || {}) },
+          },
         }),
       };
     }

@@ -206,14 +206,14 @@ export const FACE_SHAPE_PRESETS = [
     icon: '🌟',
     patch: {
       headScale: 0.99,
-      faceWidth: 0.95,
-      faceLength: 1.04,
-      jawWidth: 0.94,
-      cheekFullness: -0.15,
-      browIntensity: 0.1,
-      eyeSize: 1.06,
-      noseScale: 0.95,
-      lipFullness: 0.2,
+      faceWidth: 0.88,
+      faceLength: 1.1,
+      jawWidth: 0.86,
+      cheekFullness: -0.28,
+      browIntensity: 0.14,
+      eyeSize: 1.08,
+      noseScale: 0.92,
+      lipFullness: 0.25,
     },
   },
   {
@@ -221,15 +221,15 @@ export const FACE_SHAPE_PRESETS = [
     label: 'Soft Warm',
     icon: '☀️',
     patch: {
-      headScale: 1.02,
-      faceWidth: 1.08,
-      faceLength: 0.95,
-      jawWidth: 1.02,
-      cheekFullness: 0.4,
-      browIntensity: -0.15,
-      eyeSize: 1.1,
-      noseScale: 0.96,
-      lipFullness: 0.25,
+      headScale: 1.03,
+      faceWidth: 1.15,
+      faceLength: 0.9,
+      jawWidth: 1.08,
+      cheekFullness: 0.58,
+      browIntensity: -0.24,
+      eyeSize: 1.15,
+      noseScale: 0.94,
+      lipFullness: 0.35,
     },
   },
   {
@@ -237,15 +237,15 @@ export const FACE_SHAPE_PRESETS = [
     label: 'Strong Square',
     icon: '🗿',
     patch: {
-      headScale: 1.01,
-      faceWidth: 1.06,
-      faceLength: 1.0,
-      jawWidth: 1.14,
-      cheekFullness: -0.1,
-      browIntensity: 0.35,
-      eyeSize: 0.96,
-      noseScale: 1.06,
-      lipFullness: 0.05,
+      headScale: 1.02,
+      faceWidth: 1.13,
+      faceLength: 0.96,
+      jawWidth: 1.24,
+      cheekFullness: -0.18,
+      browIntensity: 0.48,
+      eyeSize: 0.91,
+      noseScale: 1.1,
+      lipFullness: 0.0,
     },
   },
   {
@@ -254,14 +254,14 @@ export const FACE_SHAPE_PRESETS = [
     icon: '💫',
     patch: {
       headScale: 0.99,
-      faceWidth: 1.02,
-      faceLength: 0.98,
-      jawWidth: 0.89,
-      cheekFullness: 0.2,
-      browIntensity: -0.1,
-      eyeSize: 1.14,
-      noseScale: 0.92,
-      lipFullness: 0.3,
+      faceWidth: 1.04,
+      faceLength: 0.94,
+      jawWidth: 0.8,
+      cheekFullness: 0.3,
+      browIntensity: -0.28,
+      eyeSize: 1.2,
+      noseScale: 0.88,
+      lipFullness: 0.45,
     },
   },
   {
@@ -270,14 +270,14 @@ export const FACE_SHAPE_PRESETS = [
     icon: '⚡',
     patch: {
       headScale: 1.0,
-      faceWidth: 0.97,
-      faceLength: 1.05,
-      jawWidth: 1.12,
-      cheekFullness: -0.25,
-      browIntensity: 0.28,
-      eyeSize: 1.0,
-      noseScale: 1.04,
-      lipFullness: 0.1,
+      faceWidth: 0.9,
+      faceLength: 1.12,
+      jawWidth: 1.2,
+      cheekFullness: -0.4,
+      browIntensity: 0.4,
+      eyeSize: 0.96,
+      noseScale: 1.08,
+      lipFullness: 0.12,
     },
   },
 ];
@@ -341,15 +341,15 @@ export function normalizeAvatarCustomization(raw) {
     legThickness: clampRange(r.legThickness, 0.82, 1.28, DEFAULT_AVATAR_CUSTOMIZATION.legThickness),
     neckLength: clampRange(r.neckLength, 0.88, 1.14, DEFAULT_AVATAR_CUSTOMIZATION.neckLength),
 
-    headScale: clampRange(r.headScale, 0.86, 1.16, DEFAULT_AVATAR_CUSTOMIZATION.headScale),
-    faceWidth: clampRange(r.faceWidth, 0.86, 1.16, DEFAULT_AVATAR_CUSTOMIZATION.faceWidth),
-    faceLength: clampRange(r.faceLength, 0.88, 1.14, DEFAULT_AVATAR_CUSTOMIZATION.faceLength),
-    jawWidth: clampRange(r.jawWidth, 0.85, 1.18, DEFAULT_AVATAR_CUSTOMIZATION.jawWidth),
-    cheekFullness: clampRange(r.cheekFullness, -0.5, 0.8, DEFAULT_AVATAR_CUSTOMIZATION.cheekFullness),
-    browIntensity: clampRange(r.browIntensity, -0.5, 0.6, DEFAULT_AVATAR_CUSTOMIZATION.browIntensity),
-    eyeSize: clampRange(r.eyeSize, 0.85, 1.2, DEFAULT_AVATAR_CUSTOMIZATION.eyeSize),
-    noseScale: clampRange(r.noseScale, 0.85, 1.18, DEFAULT_AVATAR_CUSTOMIZATION.noseScale),
-    lipFullness: clampRange(r.lipFullness, -0.3, 0.7, DEFAULT_AVATAR_CUSTOMIZATION.lipFullness),
+    headScale: clampRange(r.headScale, 0.84, 1.18, DEFAULT_AVATAR_CUSTOMIZATION.headScale),
+    faceWidth: clampRange(r.faceWidth, 0.8, 1.22, DEFAULT_AVATAR_CUSTOMIZATION.faceWidth),
+    faceLength: clampRange(r.faceLength, 0.84, 1.18, DEFAULT_AVATAR_CUSTOMIZATION.faceLength),
+    jawWidth: clampRange(r.jawWidth, 0.78, 1.28, DEFAULT_AVATAR_CUSTOMIZATION.jawWidth),
+    cheekFullness: clampRange(r.cheekFullness, -0.6, 0.85, DEFAULT_AVATAR_CUSTOMIZATION.cheekFullness),
+    browIntensity: clampRange(r.browIntensity, -0.6, 0.7, DEFAULT_AVATAR_CUSTOMIZATION.browIntensity),
+    eyeSize: clampRange(r.eyeSize, 0.82, 1.24, DEFAULT_AVATAR_CUSTOMIZATION.eyeSize),
+    noseScale: clampRange(r.noseScale, 0.82, 1.22, DEFAULT_AVATAR_CUSTOMIZATION.noseScale),
+    lipFullness: clampRange(r.lipFullness, -0.4, 0.8, DEFAULT_AVATAR_CUSTOMIZATION.lipFullness),
 
     skinTone: typeof r.skinTone === 'string' && r.skinTone.trim() ? r.skinTone.trim() : undefined,
     hairStyle: r.hairStyle || 'default',
@@ -399,7 +399,8 @@ function normalizeBoneKey(name) {
 
 function findBone(root, candidates, vrm, vrmBoneName) {
   if (vrm?.humanoid && vrmBoneName) {
-    const vb = vrm.humanoid.getNormalizedBoneNode?.(vrmBoneName) || vrm.humanoid.getRawBoneNode?.(vrmBoneName);
+    // Use RAW bones for scaling because @pixiv/three-vrm's vrm.update() ignores scale on normalized bones
+    const vb = vrm.humanoid.getRawBoneNode?.(vrmBoneName) || vrm.humanoid.getNormalizedBoneNode?.(vrmBoneName);
     if (vb) return vb;
   }
   if (!root) return null;
@@ -535,7 +536,9 @@ export function applyAvatarBodyAndFaceCustomization(root, rawProfile, vrm) {
     if (root.userData.__restRootY !== undefined && root.position) {
       const boxMinY = root.userData.__restBoxMinY ?? 0;
       const rootY = root.userData.__restRootY ?? 0;
-      root.position.y = boxMinY + (rootY - boxMinY) * hFactor;
+      const groundedY = boxMinY + (rootY - boxMinY) * hFactor;
+      root.userData.__groundedRootY = groundedY;
+      root.position.y = groundedY + (root.userData.__sitOffsetY || 0);
     }
   }
 
@@ -561,9 +564,16 @@ export function applyAvatarBodyAndFaceCustomization(root, rawProfile, vrm) {
 
   setBoneWorldFactor(bones.neck, 1 / effectiveChestW, p.neckLength, 1 / effectiveChestD);
 
-  const headWidth = THREE.MathUtils.clamp(p.headScale * p.faceWidth, 0.82, 1.24);
-  const headHeight = THREE.MathUtils.clamp(p.headScale * p.faceLength, 0.84, 1.22);
-  const headDepth = THREE.MathUtils.clamp(p.headScale * (0.94 + (p.cheekFullness || 0) * 0.08), 0.84, 1.22);
+  const jawHeadX = bones.jaw ? 1 + (p.jawWidth - 1) * 0.22 : 1 + (p.jawWidth - 1) * 0.52;
+  const jawHeadY = 1 - (p.jawWidth - 1) * 0.14;
+  const cheekHeadX = bones.leftCheek ? 1 + p.cheekFullness * 0.08 : 1 + p.cheekFullness * 0.18;
+  const headWidth = THREE.MathUtils.clamp(p.headScale * p.faceWidth * jawHeadX * cheekHeadX, 0.76, 1.34);
+  const headHeight = THREE.MathUtils.clamp(p.headScale * p.faceLength * jawHeadY, 0.8, 1.28);
+  const headDepth = THREE.MathUtils.clamp(
+    p.headScale * (1 + p.cheekFullness * 0.18 + (p.noseScale - 1) * 0.12),
+    0.8,
+    1.28
+  );
   setBoneWorldFactor(bones.head, headWidth, headHeight / p.neckLength, headDepth);
 
   const armThick = THREE.MathUtils.clamp(p.armThickness * (0.7 + p.build * 0.3), 0.78, 1.36);
@@ -582,10 +592,24 @@ export function applyAvatarBodyAndFaceCustomization(root, rawProfile, vrm) {
   setBoneWorldFactor(bones.leftUpLeg, legThick / pelvisW, 1.0, legThick / pelvisD);
   setBoneWorldFactor(bones.rightUpLeg, legThick / pelvisW, 1.0, legThick / pelvisD);
 
-  if (bones.jaw) setBoneWorldFactor(bones.jaw, p.jawWidth, 1.0, 1.0);
-  if (bones.nose) setBoneWorldFactor(bones.nose, p.noseScale, p.noseScale, p.noseScale);
+  if (bones.jaw) {
+    setBoneWorldFactor(
+      bones.jaw,
+      THREE.MathUtils.clamp(1 + (p.jawWidth - 1) * 1.35, 0.72, 1.42),
+      1.0,
+      THREE.MathUtils.clamp(1 + (p.jawWidth - 1) * 0.4, 0.85, 1.2)
+    );
+  }
+  if (bones.nose) {
+    setBoneWorldFactor(
+      bones.nose,
+      p.noseScale,
+      p.noseScale,
+      THREE.MathUtils.clamp(1 + (p.noseScale - 1) * 1.4, 0.75, 1.35)
+    );
+  }
   if (bones.leftCheek) {
-    const cf = THREE.MathUtils.clamp(1 + p.cheekFullness * 0.2, 0.86, 1.2);
+    const cf = THREE.MathUtils.clamp(1 + p.cheekFullness * 0.35, 0.78, 1.35);
     setBoneWorldFactor(bones.leftCheek, cf, cf, cf);
     setBoneWorldFactor(bones.rightCheek, cf, cf, cf);
   }
@@ -594,15 +618,23 @@ export function applyAvatarBodyAndFaceCustomization(root, rawProfile, vrm) {
     setBoneWorldFactor(bones.rightEye, p.eyeSize, p.eyeSize, 1.0);
   }
 
+  if (!root.userData) root.userData = {};
+  root.userData.__vrmSculptBaseline = {
+    browIntensity: p.browIntensity,
+    eyeSize: p.eyeSize,
+    cheekFullness: p.cheekFullness,
+    lipFullness: p.lipFullness,
+  };
+
   root.traverse?.((obj) => {
     if (!obj.isMesh || !obj.morphTargetDictionary || !Array.isArray(obj.morphTargetInfluences)) return;
     const dict = obj.morphTargetDictionary;
     const inf = obj.morphTargetInfluences;
     if (!obj.userData) obj.userData = {};
-    if (!obj.userData.__sculptBaseKeys) obj.userData.__sculptBaseKeys = {};
+    obj.userData.__sculptBaseKeys = {};
 
-    const applyMorphDelta = (keys, amount) => {
-      const clamped = THREE.MathUtils.clamp(amount, 0, 0.7);
+    const applyMorphDelta = (keys, amount, cap = 0.7) => {
+      const clamped = THREE.MathUtils.clamp(amount, 0, cap);
       for (const k of keys) {
         if (dict[k] !== undefined) {
           inf[dict[k]] = clamped;
@@ -611,19 +643,26 @@ export function applyAvatarBodyAndFaceCustomization(root, rawProfile, vrm) {
       }
     };
 
-    const cheekAmt = p.cheekFullness > 0 ? p.cheekFullness * 0.35 : 0;
-    const puffAmt = p.lipFullness > 0 ? p.lipFullness * 0.45 : 0;
-    const browUp = p.browIntensity < 0 ? Math.abs(p.browIntensity) * 0.35 : 0;
-    const browDown = p.browIntensity > 0 ? p.browIntensity * 0.35 : 0;
-    const eyeWideAmt = p.eyeSize > 1.02 ? (p.eyeSize - 1) * 1.4 : 0;
-    const eyeSquintAmt = p.eyeSize < 0.98 ? (1 - p.eyeSize) * 1.4 : 0;
+    const cheekAmt = p.cheekFullness > 0 ? p.cheekFullness * 0.45 : 0;
+    const cheekWarm = p.cheekFullness > 0.25 ? (p.cheekFullness - 0.25) * 0.32 : 0;
+    const puffAmt = p.lipFullness > 0 ? p.lipFullness * 0.42 : 0;
+    const browUp = p.browIntensity < 0 ? Math.abs(p.browIntensity) * 0.55 : 0;
+    const browDown = p.browIntensity > 0 ? p.browIntensity * 0.55 : 0;
+    const eyeWideAmt = p.eyeSize > 1.02 ? (p.eyeSize - 1) * 1.65 : 0;
+    const eyeSquintAmt = p.eyeSize < 0.98 ? (1 - p.eyeSize) * 1.5 : 0;
+    const jawFwdAmt = p.jawWidth > 1.05 ? (p.jawWidth - 1.05) * 1.6 : 0;
+    const jawCompAmt = p.jawWidth < 0.95 ? (0.95 - p.jawWidth) * 1.6 : 0;
 
-    applyMorphDelta(['cheekPuff', 'h_expressions.CheekPuff_h', 'CheekPuff'], cheekAmt);
-    applyMorphDelta(['mouthPucker', 'h_expressions.MouthPucker_h'], puffAmt * 0.35);
-    applyMorphDelta(['browInnerUp', 'h_expressions.BrowInnerUp_h'], browUp);
-    applyMorphDelta(['browDownLeft', 'browDownRight', 'h_expressions.BrowDownL_h', 'h_expressions.BrowDownR_h'], browDown);
-    applyMorphDelta(['eyeWideLeft', 'eyeWideRight', 'h_expressions.EyeWideL_h', 'h_expressions.EyeWideR_h'], eyeWideAmt);
-    applyMorphDelta(['eyeSquintLeft', 'eyeSquintRight', 'h_expressions.EyeSquintL_h', 'h_expressions.EyeSquintR_h'], eyeSquintAmt);
+    applyMorphDelta(['AK_06_CheekPuff', 'cheekPuff', 'CheekPuff'], cheekAmt);
+    applyMorphDelta(['AK_07_CheekSquintLeft', 'AK_08_CheekSquintRight', 'cheekSquintLeft', 'cheekSquintRight'], cheekWarm, 0.4);
+    applyMorphDelta(['AK_38_MouthPucker', 'h_expressions.Kiss_h', 'mouthPucker'], puffAmt, 0.38);
+    applyMorphDelta(['AK_03_BrowInnerUp', 'AK_04_BrowOuterUpLeft', 'AK_05_BrowOuterUpRight', 'h_expressions.LbrowUp_h', 'h_expressions.RbrowUp_h', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight'], browUp);
+    applyMorphDelta(['AK_01_BrowDownLeft', 'AK_02_BrowDownRight', 'h_expressions.LbrowDown_h', 'h_expressions.RbrowDown_h', 'browDownLeft', 'browDownRight'], browDown);
+    applyMorphDelta(['AK_21_EyeWideLeft', 'AK_22_EyeWideRight', 'h_expressions.LeyeOpen_h', 'h_expressions.ReyeOpen_h', 'eyeWideLeft', 'eyeWideRight'], eyeWideAmt);
+    applyMorphDelta(['Face_Blendshape.Fcl_EYE_Surprised', 'Fcl_EYE_Surprised'], eyeWideAmt, 0.48);
+    applyMorphDelta(['AK_19_EyeSquintLeft', 'AK_20_EyeSquintRight', 'h_expressions.Lsquint_h', 'h_expressions.Rsquint_h', 'eyeSquintLeft', 'eyeSquintRight'], eyeSquintAmt);
+    applyMorphDelta(['AK_23_JawForward', 'h_expressions.JawFront_h'], jawFwdAmt, 0.45);
+    applyMorphDelta(['h_expressions.JawCompress_h'], jawCompAmt, 0.45);
   });
 
   root.updateMatrixWorld?.(true);
@@ -686,7 +725,8 @@ export function applyAvatarAppearanceMaterials(root, rawProfile, ctx = {}) {
       !p.clothingColor &&
       !p.hairColor &&
       !p.eyeColor &&
-      !p.skinTone
+      !p.skinTone &&
+      !p.lipColor
     ) {
       mats.forEach((mat) => {
         if (mat?.userData?.__origColor && mat.color) mat.color.copy(mat.userData.__origColor);
@@ -728,20 +768,31 @@ export function applyAvatarAppearanceMaterials(root, rawProfile, ctx = {}) {
       };
 
       const isValidSharedBody = isValidModel && (matName === '_body' || meshName === 'h_dds_highres');
-      const isEye = /(eye|iris|pupil)/.test(label) && !label.includes('brow') && !label.includes('lash');
-      const isHair = /(hair|kami|fur|bangs|ponytail|eyebrow|beard|mustache|wig|opacity)/.test(label);
+      const isEyeWhiteOrHighlight = /(eyewhite|sclera|highlight|eyeline|gland|lash)/.test(label);
+      const isLip = /(mouth|lip)/.test(label) && !/(teeth|tongue|cloth|outfit|shirt)/.test(label);
+      const isEye =
+        !isEyeWhiteOrHighlight &&
+        !isValidSharedBody &&
+        /(iris|pupil|eye)/.test(label) &&
+        !/(brow|lash|eyeline|gland)/.test(label);
+      const isHair = /(hair|kami|fur|bangs|ponytail|brow|beard|mustache|wig|opacity)/.test(label);
       const isSkinOrFace =
-        (/\b(skin|face|head|flesh)\b/.test(label) || isValidSharedBody) &&
         !isHair &&
-        !label.includes('outfit') &&
-        !label.includes('shirt') &&
-        !label.includes('suit');
+        !isEye &&
+        !isEyeWhiteOrHighlight &&
+        !isLip &&
+        !/(cloth|outfit|shirt|suit|coat|pants|dress|skirt|shoe|boot|onepiece|top|bottom|wear|huku|jacket|hoodie|vest|uniform|armor)/.test(
+          label
+        ) &&
+        (/(skin|face|head|flesh)/.test(label) || isValidSharedBody);
       const isClothing =
         !isValidSharedBody &&
         !isSkinOrFace &&
         !isHair &&
         !isEye &&
-        /(wear|huku|cloth|outfit|top|jacket|shirt|suit|coat|pants|dress|skirt|shoe|boot|hoodie|sleeve|torso|vest|uniform|armor|body)/.test(
+        !isEyeWhiteOrHighlight &&
+        !isLip &&
+        /(wear|huku|cloth|outfit|top|bottom|onepiece|jacket|shirt|suit|coat|pants|dress|skirt|shoe|boot|hoodie|sleeve|torso|vest|uniform|armor|body)/.test(
           label
         );
 
@@ -753,6 +804,9 @@ export function applyAvatarAppearanceMaterials(root, rawProfile, ctx = {}) {
         else restoreOrig();
       } else if (isEye) {
         if (p.eyeColor) setTint(p.eyeColor, 1.0);
+        else restoreOrig();
+      } else if (isLip) {
+        if (p.lipColor) setTint(p.lipColor, 0.82);
         else restoreOrig();
       } else if (isSkinOrFace) {
         if (p.skinTone) setTint(p.skinTone, isValidSharedBody ? 0.58 : 0.72);

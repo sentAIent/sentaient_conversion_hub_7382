@@ -360,8 +360,21 @@ export function selectVisualDirection({
     });
     const fallbackFormats = POST_FORMATS.filter((f) => f !== lastFormat);
     const fmtPool = eligibleFormats.length > 0 ? eligibleFormats : fallbackFormats;
+    // Discovery-first weighting on cold start: Reels & multi-slide Carousels dominate discovery,
+    // while still honoring a clear proven UCB1 winner from live optimization data.
+    const hasStrongUcbWinner = fmtPool.some((f) => {
+      const entry = optimizationPolicy?.formats?.[f];
+      const ucb = Number(entry?.ucbScore ?? entry?.ucb);
+      return Number.isFinite(ucb) && ucb >= 1.5;
+    });
+    const discoveryPreferred = hasStrongUcbWinner
+      ? []
+      : fmtPool.filter((f) =>
+          f === 'editorial_motion_reel' || f === 'product_demo_reel' || f === 'editorial_carousel'
+        );
+    const finalFmtPool = discoveryPreferred.length > 0 ? discoveryPreferred : fmtPool;
     const idx = lastFormat ? POST_FORMATS.indexOf(lastFormat) : -1;
-    postFormat = pickWithUcb(fmtPool, optimizationPolicy?.formats, (f) => f, Math.max(0, idx + 1) + published.length);
+    postFormat = pickWithUcb(finalFmtPool, optimizationPolicy?.formats, (f) => f, Math.max(0, idx + 1) + published.length);
   }
 
   // Explicit archetype override (only if not banned by Brand Creative DNA)
@@ -420,6 +433,19 @@ export function selectVisualDirection({
 
   const pool = polarityMatched.length > 0 ? polarityMatched : baseEligible;
   const chosen = pickWithUcb(pool, optimizationPolicy?.archetypes, (a) => a.id, published.length + brandHash);
+  const alternativesConsidered = {
+    candidateFormats: POST_FORMATS.filter((f) => f !== postFormat).slice(0, 4).map((f) => ({
+      format: f,
+      reason: recentFormats.has(f) ? 'Skipped: used recently' : 'Alternative format considered',
+    })),
+    candidateArchetypes: pool.filter((a) => a.id !== chosen.id).slice(0, 4).map((a) => ({
+      archetypeId: a.id,
+      polarity: a.polarity,
+      reason: 'Ranked below winner by UCB1 / rotation',
+    })),
+    rejectedRecentArchetypes: Array.from(recentArchetypes).slice(0, 4),
+    bannedArchetypes: Array.from(bannedSet).slice(0, 4),
+  };
 
   return {
     postFormat,
@@ -428,6 +454,7 @@ export function selectVisualDirection({
     colorPolarity: chosen.polarity,
     palette: getBrandPalette(brandId),
     fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+    alternativesConsidered,
   };
 }
 
@@ -1309,7 +1336,12 @@ export function buildCarouselSlideHtml({
   const logoUrl = getLogoUrl(brandMeta, brandProfile);
   const dna = loadBrandCreativeDna(brandMeta?.id);
   const isFullBleedPhotoSlide =
-    FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) || Boolean(dna?.requireFullBleedVisual);
+    FULL_BLEED_SLIDE_ARCHETYPES.has(archetypeId) ||
+    Boolean(dna?.requireFullBleedVisual) ||
+    (slideKind === 'endcard' &&
+      archetypeId !== 'editorial_ivory_magazine' &&
+      archetypeId !== 'bold_manifesto_quote' &&
+      archetypeId !== 'swiss_color_flood');
   const rotationSeed = computeRotationSeed(issueNumber, creative?.coverHeadline || '');
   const slideHeroUrl = getHeroUrl(brandMeta, brandProfile, slideKind === 'endcard' ? 4 : slideNumber - 1, {
     dynamicHeroPaths,

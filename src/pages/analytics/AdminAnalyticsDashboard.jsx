@@ -45,6 +45,10 @@ import {
   resolveEmbedSourceLabel,
 } from '../../mindwave/embedAnalytics';
 import {
+  recordMayaEmbedStandaloneEvent,
+  resolveMayaEmbedSourceLabel,
+} from '../../services/mayaEmbedAnalytics';
+import {
   ECOSYSTEM_APPS,
   orchestrateMultiAppGoal,
   loadWebsiteOrchestrationHistory,
@@ -165,7 +169,7 @@ export default function AdminAnalyticsDashboard() {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   };
 
-  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions, abExperiments = {}, favoriteVotes = {}, mindwaveEmbed = {}, sphinxEmbed = {}, mayaByApp = {} } = data;
+  const { kpis, audience = {}, worlds, apps, features, errors, feedback, sessions, abExperiments = {}, favoriteVotes = {}, mindwaveEmbed = {}, sphinxEmbed = {}, mayaEmbed = {}, mayaByApp = {} } = data;
 
   // Transform world data for charts
   const worldChartData = Object.entries(worlds)
@@ -309,6 +313,7 @@ export default function AdminAnalyticsDashboard() {
             { id: 'apps', label: 'App Usage & Features', icon: Cpu },
             { id: 'mindwave_embed', label: 'MindWave Embed', icon: Radio },
             { id: 'sphinx_embed', label: 'Sphinx Embed', icon: ShieldAlert },
+            { id: 'maya_embed', label: 'Maya Embed', icon: Sparkles },
             { id: 'ab_tests', label: 'A/B Experiments', icon: SlidersHorizontal },
             { id: 'errors', label: `Broken Features / Crashes (${errors.length})`, icon: ShieldAlert },
             { id: 'feedback', label: `User Feedback & Voice (${feedback.length})`, icon: MessageSquare },
@@ -320,6 +325,7 @@ export default function AdminAnalyticsDashboard() {
             return (
               <button
                 key={tab.id}
+                data-testid={`admin-tab-${tab.id.replace(/_/g, '-')}`}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold tracking-wide uppercase whitespace-nowrap transition-all border-b-2 ${
                   isActive
@@ -835,6 +841,243 @@ export default function AdminAnalyticsDashboard() {
                   )) : (
                     <div className="px-4 py-6 text-center text-xs font-mono text-slate-500">
                       Interact with Sphinx on sentaient.com or any embed host to stream events here.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Tab: Maya Embed Usage & Cross-Site Chatbot Telemetry */}
+        {activeTab === 'maya_embed' && (() => {
+          const me = mayaEmbed || {};
+          const byHost = Array.isArray(me.byHostDomain) ? me.byHostDomain : [];
+          const byApp = Array.isArray(me.byApp) ? me.byApp : [];
+          const bySource = Array.isArray(me.byEmbedSource) ? me.byEmbedSource : [];
+          const byAvatar = Array.isArray(me.byAvatar) ? me.byAvatar : [];
+          const byWorkflow = Array.isArray(me.byWorkflowMode) ? me.byWorkflowMode : [];
+          const byLanguage = Array.isArray(me.byLanguage) ? me.byLanguage : [];
+          const byFeature = Array.isArray(me.byFeature) ? me.byFeature : [];
+          const byPos = Array.isArray(me.byLauncherPosition) ? me.byLauncherPosition : [];
+          const byState = Array.isArray(me.byLauncherState) ? me.byLauncherState : [];
+          const recent = Array.isArray(me.recentEvents) ? me.recentEvents : [];
+
+          const firstPartyEvents = bySource
+            .filter((s) => s.source === 'sentaient_site' || s.source === 'first_party_embed' || s.source === 'standalone_studio')
+            .reduce((acc, s) => acc + (s.events || 0), 0);
+          const externalEvents = bySource
+            .filter((s) => s.source === 'external_embed')
+            .reduce((acc, s) => acc + (s.events || 0), 0);
+
+          const renderMayaRankList = (title, items, labelKey, accentClass, emptyLabel) => (
+            <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
+              <h4 className={`text-xs font-bold font-mono uppercase tracking-wider ${accentClass}`}>{title}</h4>
+              {items.length > 0 ? (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                  {items.slice(0, 12).map((item, idx) => (
+                    <div key={`${item[labelKey] || idx}`} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-200 font-medium truncate">{item[labelKey] || 'unknown'}</span>
+                      <span className="font-mono text-slate-400 shrink-0">{item.count ?? item.events ?? 0}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11px] font-mono text-slate-500">{emptyLabel}</div>
+              )}
+            </div>
+          );
+
+          return (
+            <div data-testid="maya-embed-analytics-panel" className="bg-slate-900/80 border border-slate-800 rounded-xl p-6 shadow-xl space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-purple-400" />
+                    Maya Embed Usage &amp; Cross-Site Chatbot Telemetry
+                  </h3>
+                  <p className="text-xs text-slate-400 font-mono">
+                    Live analytics across sentAIent.com, all 14 ecosystem apps, /embed/maya, Maya Studio, and external /maya-concierge.js hosts
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/35 text-purple-200">
+                  {me.totalEvents || 0} tracked events
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Impressions / Loads</div>
+                  <div data-testid="maya-kpi-impressions" className="text-2xl font-black text-white mt-1">{me.totalImpressions || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">{me.uniqueSessions || 0} sessions</div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Opens / Lotus Min</div>
+                  <div data-testid="maya-kpi-opens" className="text-2xl font-black text-purple-400 mt-1">{me.totalOpens || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {me.openRatePct || 0}% open • {me.totalMinimizes || 0} min / {me.totalExpands || 0} exp
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Turns / Active Chat</div>
+                  <div data-testid="maya-kpi-turns" className="text-2xl font-black text-cyan-400 mt-1">{me.totalTurns || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    Avg {me.avgLatencyMs || 0}ms • {formatSeconds(me.totalActiveSeconds)} active
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Active Host Domains</div>
+                  <div data-testid="maya-kpi-hosts" className="text-2xl font-black text-indigo-400 mt-1">{me.uniqueHosts || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {firstPartyEvents} 1st-party • {externalEvents} external
+                  </div>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Conversions &amp; Growth</div>
+                  <div data-testid="maya-kpi-leads" className="text-2xl font-black text-emerald-400 mt-1">{me.totalLeads || 0}</div>
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    {me.totalDemoClicks || 0} demos • {me.studioClickthroughs || 0} studio • {me.snippetCopies || 0} copies
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-purple-300 font-mono uppercase">Utilization by Host Domain &amp; App</h4>
+                <div className="overflow-x-auto border border-slate-800 rounded-xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-950/80 text-slate-400 font-mono uppercase text-[10px]">
+                      <tr>
+                        <th className="px-3 py-2.5">Domain</th>
+                        <th className="px-3 py-2.5">App</th>
+                        <th className="px-3 py-2.5">Source</th>
+                        <th className="px-3 py-2.5 text-right">Impr.</th>
+                        <th className="px-3 py-2.5 text-right">Opens</th>
+                        <th className="px-3 py-2.5 text-right">Min.</th>
+                        <th className="px-3 py-2.5 text-right">Turns</th>
+                        <th className="px-3 py-2.5 text-right">Voice</th>
+                        <th className="px-3 py-2.5 text-right">Leads</th>
+                        <th className="px-3 py-2.5 text-right">Active Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70 bg-slate-950/40">
+                      {byHost.length > 0 ? (
+                        byHost.map((host) => (
+                          <tr key={`${host.domain}::${host.appId}`} className="hover:bg-slate-800/40">
+                            <td className="px-3 py-2.5 font-mono font-semibold text-white">{host.domain}</td>
+                            <td className="px-3 py-2.5 font-mono text-cyan-300">{host.appId}</td>
+                            <td className="px-3 py-2.5">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-purple-200 border border-slate-700">
+                                {resolveMayaEmbedSourceLabel(host.embedSource)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-slate-300">{host.impressions}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-slate-300">{host.opens}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-amber-300">{host.minimizes}</td>
+                            <td className="px-3 py-2.5 text-right font-mono font-bold text-cyan-400">{host.turns}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-indigo-300">{host.voiceTurns}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-emerald-400">{host.leads}</td>
+                            <td className="px-3 py-2.5 text-right font-mono text-purple-300">{formatSeconds(host.activeSeconds)}</td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={10} className="px-4 py-6 text-center text-slate-500 font-mono">
+                            No Maya embed host activity recorded yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {renderMayaRankList('Top Apps', byApp, 'appId', 'text-cyan-400', 'No app usage yet.')}
+                {renderMayaRankList('Top Avatars', byAvatar, 'avatarId', 'text-purple-400', 'No avatar selections yet.')}
+                {renderMayaRankList('Top Events / Features', byFeature, 'feature', 'text-indigo-400', 'No events yet.')}
+                <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-400">Workflows &amp; Languages</h4>
+                  <div className="space-y-1.5 text-xs">
+                    {byWorkflow.slice(0, 4).map((w) => (
+                      <div key={w.workflowMode} className="flex justify-between gap-2">
+                        <span className="text-slate-200 truncate">{w.workflowMode}</span>
+                        <span className="font-mono text-slate-400">{w.count}</span>
+                      </div>
+                    ))}
+                    {byLanguage.length > 0 && (
+                      <div className="pt-1.5 mt-1.5 border-t border-slate-800 space-y-1">
+                        {byLanguage.slice(0, 4).map((l) => (
+                          <div key={l.language} className="flex justify-between gap-2 text-[11px]">
+                            <span className="text-cyan-300 font-mono truncate">{l.language}</span>
+                            <span className="font-mono text-slate-400">{l.count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {byWorkflow.length === 0 && byLanguage.length === 0 && (
+                      <div className="text-[11px] font-mono text-slate-500">No workflow or language data yet.</div>
+                    )}
+                  </div>
+                </div>
+                <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <h4 className="text-xs font-bold font-mono uppercase tracking-wider text-amber-400">Launcher States &amp; Placement</h4>
+                  <div className="space-y-1.5 text-xs">
+                    {byState.map((s) => (
+                      <div key={s.state} className="flex justify-between gap-2">
+                        <span className="text-slate-200 capitalize">{s.state}</span>
+                        <span className="font-mono text-amber-300">{s.count}</span>
+                      </div>
+                    ))}
+                    {byPos.length > 0 && (
+                      <div className="pt-1.5 mt-1.5 border-t border-slate-800 space-y-1">
+                        {byPos.slice(0, 5).map((p) => (
+                          <div key={p.position} className="flex justify-between gap-2 text-[11px]">
+                            <span className="text-slate-300 font-mono truncate">{p.position}</span>
+                            <span className="font-mono text-slate-400">{p.count}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {byState.length === 0 && byPos.length === 0 && (
+                      <div className="text-[11px] font-mono text-slate-500">No launcher telemetry yet.</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-slate-300 font-mono uppercase">Recent Maya Embed Events</h4>
+                <div className="max-h-72 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800/70 bg-slate-950/40">
+                  {recent.length > 0 ? (
+                    recent.map((ev, idx) => (
+                      <div key={`${ev.timestamp || idx}-${ev.eventName}`} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-200 font-mono text-[10px] font-bold">
+                            {ev.eventName}
+                          </span>
+                          <span className="font-mono text-slate-200 truncate">{ev.hostDomain}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[10px]">
+                            {ev.appId}
+                          </span>
+                          <span className="text-slate-500 font-mono text-[10px]">
+                            {resolveMayaEmbedSourceLabel(ev.embedSource)}
+                          </span>
+                          {ev.avatarId && <span className="text-purple-300 font-mono text-[10px]">• {ev.avatarId}</span>}
+                          {ev.launcherState && <span className="text-amber-300 font-mono text-[10px]">[{ev.launcherState}]</span>}
+                          {ev.latencyMs > 0 && <span className="text-cyan-300 font-mono text-[10px]">{ev.latencyMs}ms</span>}
+                          {ev.activeSecondsDelta > 0 && (
+                            <span className="text-emerald-300 font-mono text-[10px]">+{formatSeconds(ev.activeSecondsDelta)}</span>
+                          )}
+                          {ev.detail && <span className="text-slate-400 font-mono text-[10px]">({ev.detail})</span>}
+                        </div>
+                        <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                          {ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="px-4 py-6 text-center text-xs font-mono text-slate-500">
+                      Interact with Ask Maya on sentaient.com or any embed host to stream events here.
                     </div>
                   )}
                 </div>
@@ -1432,6 +1675,13 @@ export default function AdminAnalyticsDashboard() {
                           navigator.clipboard?.writeText?.(
                             generateSentaientAppSnippet(selectedEcoApp, undefined, ecoAppLauncher)
                           );
+                          recordMayaEmbedStandaloneEvent('maya_snippet_copied', {
+                            appId: selectedEcoApp,
+                            embedSource: 'sentaient_site',
+                            launcherPosition: ecoAppLauncher?.position || 'bottom-right',
+                            launcherState: ecoAppLauncher?.defaultState || 'expanded',
+                            detail: 'admin_14app_snippet',
+                          });
                           setCopiedEcoSnippet(true);
                           setTimeout(() => setCopiedEcoSnippet(false), 1800);
                         }}
@@ -1500,6 +1750,14 @@ export default function AdminAnalyticsDashboard() {
                         type="button"
                         onClick={() => {
                           navigator.clipboard?.writeText?.(generateClientEmbedSnippet(clientEmbedDraft));
+                          recordMayaEmbedStandaloneEvent('maya_snippet_copied', {
+                            appId: 'external',
+                            embedSource: 'sentaient_site',
+                            siteName: clientEmbedDraft.siteName || 'Client Website',
+                            launcherPosition: clientEmbedDraft.launcher?.position || 'bottom-right',
+                            launcherState: clientEmbedDraft.launcher?.defaultState || 'expanded',
+                            detail: 'admin_client_snippet',
+                          });
                           setCopiedEmbed(true);
                           setTimeout(() => setCopiedEmbed(false), 1800);
                         }}

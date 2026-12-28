@@ -169,6 +169,15 @@ const GlobalMayaConciergeHost = () => {
 
   const activeAppId = detectAppIdFromPathname(path);
   const firstPartyAppConfig = activeAppId !== 'sentaient' ? resolveFirstPartyAppConfig(activeAppId) : null;
+  const mayaAnalyticsContext = React.useMemo(
+    () => ({
+      embedSource: activeAppId === 'sentaient' ? 'sentaient_site' : 'first_party_embed',
+      appId: activeAppId,
+      hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+      hostPath: path,
+    }),
+    [activeAppId, path]
+  );
 
   return (
     <>
@@ -177,6 +186,7 @@ const GlobalMayaConciergeHost = () => {
         onClick={() => setMayaOpen(true)}
         appId={activeAppId}
         launcherConfig={firstPartyAppConfig?.launcher || null}
+        analyticsContext={mayaAnalyticsContext}
       />
       <AskMayaConcierge
         isOpen={mayaOpen}
@@ -184,6 +194,7 @@ const GlobalMayaConciergeHost = () => {
         appId={activeAppId}
         siteConfig={firstPartyAppConfig}
         hostContext={{ route: path, entityType: activeAppId }}
+        analyticsContext={mayaAnalyticsContext}
         pendingAppBriefing={pendingAppBriefing}
         onConsumedAppBriefing={() => setPendingAppBriefing(null)}
         pendingPrompt={pendingPrompt}

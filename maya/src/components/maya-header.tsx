@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame, Megaphone, ChevronDown, LayoutGrid } from "lucide-react";
+import { Settings, Sparkles, LogOut, Bot, Headphones, BarChart3, ShieldCheck, Brain, Flame, Megaphone, CalendarClock, Plug, ChevronDown, LayoutGrid, Minimize2, Globe } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -12,6 +12,10 @@ type MayaHeaderProps = {
   openSettings: () => void;
   openContentStudio?: () => void;
   promisingContentCount?: number;
+  openHabits?: () => void;
+  activeHabitsCount?: number;
+  openConnections?: () => void;
+  connectedAppsCount?: number;
   toggleSoundscape?: () => void;
   openAnalytics?: () => void;
   openAdmin?: () => void;
@@ -19,13 +23,15 @@ type MayaHeaderProps = {
   toggleBlindSpotMode?: () => void;
   debateMode?: boolean;
   toggleDebateMode?: () => void;
+  onMinimizeToLotus?: () => void;
+  onOpenWebConcierge?: () => void;
 };
 
-const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingContentCount = 0, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode }: MayaHeaderProps) => {
+const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingContentCount = 0, openHabits, activeHabitsCount = 0, openConnections, connectedAppsCount = 0, toggleSoundscape, openAnalytics, openAdmin, blindSpotMode, toggleBlindSpotMode, debateMode, toggleDebateMode, onMinimizeToLotus, onOpenWebConcierge }: MayaHeaderProps) => {
   const auth = useAuth();
   const router = useRouter();
   const [showWorkspaceMenu, setShowWorkspaceMenu] = useState(false);
-  const hasWorkspaceItems = Boolean(toggleBlindSpotMode || toggleDebateMode || toggleSoundscape || openAnalytics || openAdmin);
+  const hasWorkspaceItems = Boolean(toggleBlindSpotMode || toggleDebateMode || toggleSoundscape || openAnalytics || openAdmin || onOpenWebConcierge);
 
   const handleLogout = async () => {
     await auth.signOut();
@@ -54,6 +60,48 @@ const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingCont
             <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
             <span className="text-emerald-300 text-[11px] font-medium">Speaking</span>
           </div>
+        )}
+
+        {openConnections && (
+          <button
+            type="button"
+            onClick={openConnections}
+            data-testid="maya-studio-connections-btn"
+            title="Connected Apps & Financial Institutions (50 Apps)"
+            className="relative px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-lg transition-colors border border-emerald-400/35 text-emerald-200 flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+          >
+            <Plug className="w-3.5 h-3.5 text-emerald-300" />
+            <span className="hidden sm:inline">Apps</span>
+            {connectedAppsCount > 0 && (
+              <span
+                data-testid="maya-studio-connections-badge"
+                className="px-1.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-bold"
+              >
+                {connectedAppsCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {openHabits && (
+          <button
+            type="button"
+            onClick={openHabits}
+            data-testid="maya-studio-habits-btn"
+            title="Maya Habits: Scheduled Proactive Rituals & Muse Automations"
+            className="relative px-2.5 py-1.5 bg-violet-500/15 hover:bg-violet-500/25 rounded-lg transition-colors border border-violet-400/35 text-violet-200 flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+          >
+            <CalendarClock className="w-3.5 h-3.5 text-violet-300" />
+            <span className="hidden sm:inline">Habits</span>
+            {activeHabitsCount > 0 && (
+              <span
+                data-testid="maya-studio-habits-badge"
+                className="px-1.5 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-bold"
+              >
+                {activeHabitsCount}
+              </span>
+            )}
+          </button>
         )}
 
         {openContentStudio && (
@@ -159,6 +207,20 @@ const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingCont
                     <span>Analytics</span>
                   </button>
                 )}
+                {onOpenWebConcierge && (
+                  <button
+                    type="button"
+                    data-testid="maya-header-web-embed-btn"
+                    onClick={() => {
+                      setShowWorkspaceMenu(false);
+                      onOpenWebConcierge();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl text-left text-xs text-cyan-200 hover:bg-cyan-500/15 flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Globe className="w-4 h-4 text-cyan-300" />
+                    <span>Web Embed &amp; Placement</span>
+                  </button>
+                )}
                 {openAdmin && (
                   <button
                     type="button"
@@ -185,6 +247,18 @@ const MayaHeader = ({ isSpeaking, openSettings, openContentStudio, promisingCont
         >
           <Bot className="w-4 h-4 text-cyan-300" />
         </Link>
+        {onMinimizeToLotus && (
+          <button
+            type="button"
+            data-testid="maya-app-minimize-lotus-btn"
+            onClick={onMinimizeToLotus}
+            className="p-2 bg-white/5 hover:bg-purple-500/20 border border-white/10 rounded-lg transition-colors cursor-pointer"
+            aria-label="Minimize Maya to side lotus logo"
+            title="Minimize to Maya Lotus"
+          >
+            <Minimize2 className="w-4 h-4 text-purple-300" />
+          </button>
+        )}
         <button
           onClick={openSettings}
           className="p-2 bg-white/5 hover:bg-cyan-500/20 border border-white/10 rounded-lg transition-colors cursor-pointer"

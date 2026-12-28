@@ -158,23 +158,37 @@ export function stripHardcodedSpeakerPrefix(greetingText) {
   return out;
 }
 
+const TECHNICAL_FORMAT_RX = /\b(?:vrm\s*\d*(?:\.\d+)?|glb|gltf|fbx|usdz|vroid)\b/gi;
+
+function stripTechnicalFormatText(str) {
+  return String(str || '')
+    .replace(TECHNICAL_FORMAT_RX, '')
+    .replace(/\s*\(\s*\)\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s/—–,-]+|[\s/—–,-]+$/g, '')
+    .trim();
+}
+
 export function parseAvatarIdentity(avatarPreset) {
   const rawName = String(avatarPreset?.name || 'Maya').trim();
   const dashSplit = rawName.split(/\s+[—–-]\s+/);
   let fullName = dashSplit[0].trim();
-  let roleFromName = dashSplit.length > 1 ? dashSplit.slice(1).join(' — ').trim() : '';
+  let roleFromName = dashSplit.length > 1 ? stripTechnicalFormatText(dashSplit.slice(1).join(' — ')) : '';
 
   const parenMatch = fullName.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
   if (parenMatch) {
     fullName = parenMatch[1].trim();
-    if (!roleFromName) roleFromName = parenMatch[2].trim();
+    const cleanedParen = stripTechnicalFormatText(parenMatch[2]);
+    if (!roleFromName && cleanedParen) roleFromName = cleanedParen;
   }
+  fullName = stripTechnicalFormatText(fullName);
   if (fullName.includes('/')) {
     fullName = fullName.split('/')[0].trim();
   }
   const cleanNameParts = fullName.replace(/^(?:Dr\.?|Prof\.?)\s+/i, '').trim().split(/\s+/);
   const firstName = cleanNameParts[0] || fullName || 'Maya';
-  const roleTitle = roleFromName || String(avatarPreset?.subtitle || 'AI Guide').split('(')[0].trim();
+  const cleanedSubtitle = stripTechnicalFormatText(String(avatarPreset?.subtitle || '').split('(')[0]);
+  const roleTitle = roleFromName || cleanedSubtitle || 'AI Companion';
   const category = String(avatarPreset?.category || avatarPreset?.styleCategory || 'creative').toLowerCase();
   const lifestyleGroup = String(avatarPreset?.lifestyleGroup || '').toLowerCase();
 

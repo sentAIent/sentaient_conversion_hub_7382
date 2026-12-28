@@ -1,64 +1,475 @@
-const LAUNCHER_OVERRIDES_STORAGE_KEY = 'sentaient_maya_launcher_overrides_v1';
+/**
+ * Canonical Ask Maya Launcher Placement & Minimize-to-Lotus Config Engine (JS)
+ * Shared by sentAIent.com, all 14 ecosystem apps, React mounts, Admin Dashboard,
+ * and external client embeds. Kept 1:1 with maya/src/lib/maya-launcher-config.ts.
+ */
 
-const DEFAULT_LAUNCHER_CONFIG = {
+export const MAYA_LAUNCHER_CONFIG_EVENT = 'sentaient-maya-launcher-change';
+export const MAYA_LAUNCHER_MINIMIZED_STORAGE_PREFIX = 'sentaient_maya_launcher_minimized_v1:';
+export const MAYA_APP_LAUNCHER_OVERRIDES_KEY = 'sentaient_maya_app_launcher_overrides_v1';
+
+export const LAUNCHER_POSITIONS = [
+  {
+    id: 'bottom-right',
+    label: 'Bottom Right',
+    shortLabel: 'BR',
+    horizontal: 'right',
+    vertical: 'bottom',
+    defaultDockEdge: 'right',
+  },
+  {
+    id: 'bottom-left',
+    label: 'Bottom Left',
+    shortLabel: 'BL',
+    horizontal: 'left',
+    vertical: 'bottom',
+    defaultDockEdge: 'left',
+  },
+  {
+    id: 'top-right',
+    label: 'Top Right',
+    shortLabel: 'TR',
+    horizontal: 'right',
+    vertical: 'top',
+    defaultDockEdge: 'right',
+  },
+  {
+    id: 'top-left',
+    label: 'Top Left',
+    shortLabel: 'TL',
+    horizontal: 'left',
+    vertical: 'top',
+    defaultDockEdge: 'left',
+  },
+  {
+    id: 'middle-right',
+    label: 'Middle Right',
+    shortLabel: 'MR',
+    horizontal: 'right',
+    vertical: 'middle',
+    defaultDockEdge: 'right',
+  },
+  {
+    id: 'middle-left',
+    label: 'Middle Left',
+    shortLabel: 'ML',
+    horizontal: 'left',
+    vertical: 'middle',
+    defaultDockEdge: 'left',
+  },
+  {
+    id: 'bottom-center',
+    label: 'Bottom Center',
+    shortLabel: 'BC',
+    horizontal: 'center',
+    vertical: 'bottom',
+    defaultDockEdge: 'right',
+  },
+  {
+    id: 'top-center',
+    label: 'Top Center',
+    shortLabel: 'TC',
+    horizontal: 'center',
+    vertical: 'top',
+    defaultDockEdge: 'right',
+  },
+];
+
+const POSITION_MAP = new Map(LAUNCHER_POSITIONS.map((p) => [p.id, p]));
+
+export const DEFAULT_LAUNCHER_CONFIG = {
   position: 'bottom-right',
-  bottomOffset: 20,
-  sideOffset: 16,
-  startMinimized: false,
-  autoMinimizeSec: 0,
+  offsetX: 20,
+  offsetY: 20,
+  mobilePosition: 'inherit',
+  mobileOffsetX: 12,
+  mobileOffsetY: 14,
+  size: 'md', // 'sm' | 'md' | 'lg'
+  zIndex: 95,
+  allowMinimize: true,
+  defaultState: 'expanded', // 'expanded' | 'minimized'
+  minimizedEdge: 'auto', // 'auto' | 'left' | 'right'
+  draggable: false,
+  autoMinimizeSeconds: 0, // 0 = off, else 5..120
   hideOnMobile: false,
+  hideOnRoutes: [],
+  anchorSelector: '',
+  label: 'Ask Maya',
+  subtitle: 'sentAIent AI • Voice',
+  showSubtitle: true,
+  persistUserState: true,
 };
 
-function readAllOverrides() {
-  if (typeof localStorage === 'undefined') return {};
+export const SENTAIENT_APP_LAUNCHER_DEFAULTS = {
+  sentaient: { ...DEFAULT_LAUNCHER_CONFIG },
+  sphinx: { ...DEFAULT_LAUNCHER_CONFIG, offsetY: 62 },
+  contango: { ...DEFAULT_LAUNCHER_CONFIG },
+  liquid: { ...DEFAULT_LAUNCHER_CONFIG },
+  legal: { ...DEFAULT_LAUNCHER_CONFIG },
+  autopilot: { ...DEFAULT_LAUNCHER_CONFIG },
+  pyramid: { ...DEFAULT_LAUNCHER_CONFIG },
+  matrix: { ...DEFAULT_LAUNCHER_CONFIG },
+  lightspeed: { ...DEFAULT_LAUNCHER_CONFIG },
+  fantasy: { ...DEFAULT_LAUNCHER_CONFIG, mobileOffsetY: 68 },
+  mindwave: { ...DEFAULT_LAUNCHER_CONFIG },
+  elevate: { ...DEFAULT_LAUNCHER_CONFIG },
+  icebreaker: { ...DEFAULT_LAUNCHER_CONFIG },
+  interstellar: { ...DEFAULT_LAUNCHER_CONFIG, defaultState: 'minimized' },
+  maya: { ...DEFAULT_LAUNCHER_CONFIG },
+};
+
+function sanitizeText(val, maxLen, fallback) {
+  const str = String(val === undefined || val === null ? '' : val)
+    .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, '')
+    .trim();
+  if (!str) return fallback;
+  return str.slice(0, maxLen);
+}
+
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function isValidLauncherPosition(pos) {
+  return typeof pos === 'string' && POSITION_MAP.has(pos);
+}
+
+export function getLauncherPositionMeta(pos) {
+  return POSITION_MAP.get(pos) || POSITION_MAP.get('bottom-right');
+}
+
+export function sanitizeAnchorSelector(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim().slice(0, 80);
+  if (!cleaned) return '';
+  // Allow only safe simple CSS selectors: #id, .class, tag, [data-attr], spaces, >
+  if (!/^[a-zA-Z0-9#._\- >[\]=:]+$/.test(cleaned)) return '';
+  if (/['"`<\\;{}()]/.test(cleaned)) return '';
+  return cleaned;
+}
+
+export function sanitizeHideOnRoutes(raw) {
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    list = raw.split(/[\n,]+/);
+  } else {
+    return [];
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const clean = sanitizeText(item, 120, '');
+    if (!clean) continue;
+    const normalized = clean.startsWith('/') || clean.startsWith('*') ? clean : `/${clean}`;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function normalizeLauncherConfig(raw, fallback = DEFAULT_LAUNCHER_CONFIG) {
+  const base = {
+    ...DEFAULT_LAUNCHER_CONFIG,
+    ...(fallback && typeof fallback === 'object' ? fallback : {}),
+  };
+  const src = raw && typeof raw === 'object' ? raw : {};
+
+  const position = isValidLauncherPosition(src.position)
+    ? src.position
+    : isValidLauncherPosition(base.position)
+    ? base.position
+    : 'bottom-right';
+
+  const mobilePosition =
+    src.mobilePosition === 'inherit' || isValidLauncherPosition(src.mobilePosition)
+      ? src.mobilePosition
+      : base.mobilePosition === 'inherit' || isValidLauncherPosition(base.mobilePosition)
+      ? base.mobilePosition
+      : 'inherit';
+
+  const rawSize = String(src.size ?? base.size ?? 'md').toLowerCase();
+  const size = rawSize === 'sm' || rawSize === 'lg' ? rawSize : 'md';
+
+  const rawState = String(src.defaultState ?? base.defaultState ?? 'expanded').toLowerCase();
+  const defaultState = rawState === 'minimized' ? 'minimized' : 'expanded';
+
+  const rawEdge = String(src.minimizedEdge ?? base.minimizedEdge ?? 'auto').toLowerCase();
+  const minimizedEdge = rawEdge === 'left' || rawEdge === 'right' ? rawEdge : 'auto';
+
+  const rawOffsetY = src.offsetY !== undefined ? src.offsetY : src.bottomOffset;
+  const rawAutoMin = Number(src.autoMinimizeSeconds !== undefined ? src.autoMinimizeSeconds : base.autoMinimizeSeconds);
+  const autoMinimizeSeconds =
+    Number.isFinite(rawAutoMin) && rawAutoMin > 0
+      ? Math.max(5, Math.min(120, Math.round(rawAutoMin)))
+      : 0;
+
+  return {
+    position,
+    offsetX: clampNum(src.offsetX !== undefined ? src.offsetX : base.offsetX, 0, 320, base.offsetX),
+    offsetY: clampNum(rawOffsetY !== undefined ? rawOffsetY : base.offsetY, 0, 320, base.offsetY),
+    mobilePosition,
+    mobileOffsetX: clampNum(
+      src.mobileOffsetX !== undefined ? src.mobileOffsetX : base.mobileOffsetX,
+      0,
+      160,
+      base.mobileOffsetX
+    ),
+    mobileOffsetY: clampNum(
+      src.mobileOffsetY !== undefined ? src.mobileOffsetY : base.mobileOffsetY,
+      0,
+      220,
+      base.mobileOffsetY
+    ),
+    size,
+    zIndex: clampNum(src.zIndex !== undefined ? src.zIndex : base.zIndex, 10, 2147483000, base.zIndex),
+    allowMinimize: typeof src.allowMinimize === 'boolean' ? src.allowMinimize : Boolean(base.allowMinimize),
+    defaultState,
+    minimizedEdge,
+    draggable: typeof src.draggable === 'boolean' ? src.draggable : Boolean(base.draggable),
+    autoMinimizeSeconds,
+    hideOnMobile: typeof src.hideOnMobile === 'boolean' ? src.hideOnMobile : Boolean(base.hideOnMobile),
+    hideOnRoutes:
+      src.hideOnRoutes !== undefined
+        ? sanitizeHideOnRoutes(src.hideOnRoutes)
+        : sanitizeHideOnRoutes(base.hideOnRoutes),
+    anchorSelector:
+      src.anchorSelector !== undefined
+        ? sanitizeAnchorSelector(src.anchorSelector)
+        : sanitizeAnchorSelector(base.anchorSelector),
+    label: sanitizeText(src.label !== undefined ? src.label : base.label, 40, DEFAULT_LAUNCHER_CONFIG.label),
+    subtitle: (() => {
+      const s = sanitizeText(
+        src.subtitle !== undefined ? src.subtitle : base.subtitle,
+        48,
+        DEFAULT_LAUNCHER_CONFIG.subtitle
+      );
+      return /^sentAIent 4D\s*[•·]\s*Voice$/i.test(s) ? 'sentAIent AI • Voice' : s;
+    })(),
+    showSubtitle: typeof src.showSubtitle === 'boolean' ? src.showSubtitle : Boolean(base.showSubtitle),
+    persistUserState:
+      typeof src.persistUserState === 'boolean' ? src.persistUserState : Boolean(base.persistUserState),
+  };
+}
+
+export function getAppLauncherDefaults(appId) {
+  const key = String(appId || 'sentaient').trim().toLowerCase();
+  return normalizeLauncherConfig(SENTAIENT_APP_LAUNCHER_DEFAULTS[key] || DEFAULT_LAUNCHER_CONFIG);
+}
+
+export function resolveActiveLauncherPosition(config, isMobile = false) {
+  const cfg = normalizeLauncherConfig(config);
+  if (isMobile && cfg.mobilePosition && cfg.mobilePosition !== 'inherit' && isValidLauncherPosition(cfg.mobilePosition)) {
+    return cfg.mobilePosition;
+  }
+  return cfg.position;
+}
+
+export function resolveMinimizedDockEdge(config, isMobile = false) {
+  const cfg = normalizeLauncherConfig(config);
+  if (cfg.minimizedEdge === 'left' || cfg.minimizedEdge === 'right') {
+    return cfg.minimizedEdge;
+  }
+  const activePos = resolveActiveLauncherPosition(cfg, isMobile);
+  return getLauncherPositionMeta(activePos).defaultDockEdge;
+}
+
+export function computeLauncherPositionStyle(config, opts = {}) {
+  const cfg = normalizeLauncherConfig(config);
+  const isMobile = Boolean(opts.isMobile);
+  const isMinimized = Boolean(opts.isMinimized);
+  const baseZIndex = Number.isFinite(Number(opts.baseZIndex)) ? Number(opts.baseZIndex) : cfg.zIndex;
+  const dragPos = opts.dragPos && typeof opts.dragPos === 'object' ? opts.dragPos : null;
+
+  const activePos = resolveActiveLauncherPosition(cfg, isMobile);
+  const meta = getLauncherPositionMeta(activePos);
+  const offX = isMobile ? cfg.mobileOffsetX : cfg.offsetX;
+  const offY = isMobile ? cfg.mobileOffsetY : cfg.offsetY;
+
+  const style = {
+    position: 'fixed',
+    zIndex: Math.max(10, Math.min(2147483000, Math.round(baseZIndex))),
+  };
+
+  if (isMinimized) {
+    const dockEdge = dragPos?.edge === 'left' || dragPos?.edge === 'right'
+      ? dragPos.edge
+      : resolveMinimizedDockEdge(cfg, isMobile);
+    style[dockEdge] = '0px';
+    if (dragPos && Number.isFinite(dragPos.topPx)) {
+      style.top = `${Math.max(8, Math.round(dragPos.topPx))}px`;
+    } else if (meta.vertical === 'top') {
+      style.top = `calc(${offY}px + env(safe-area-inset-top, 0px))`;
+    } else if (meta.vertical === 'middle') {
+      style.top = '50%';
+      style.transform = 'translateY(-50%)';
+    } else {
+      style.bottom = `calc(${offY}px + env(safe-area-inset-bottom, 0px))`;
+    }
+    return style;
+  }
+
+  if (dragPos && Number.isFinite(dragPos.topPx)) {
+    const edge = dragPos.edge === 'left' ? 'left' : 'right';
+    style[edge] = `${offX}px`;
+    style.top = `${Math.max(8, Math.round(dragPos.topPx))}px`;
+    return style;
+  }
+
+  if (meta.vertical === 'top') {
+    style.top = `calc(${offY}px + env(safe-area-inset-top, 0px))`;
+  } else if (meta.vertical === 'middle') {
+    style.top = '50%';
+  } else {
+    style.bottom = `calc(${offY}px + env(safe-area-inset-bottom, 0px))`;
+  }
+
+  if (meta.horizontal === 'left') {
+    style.left = `${offX}px`;
+    if (meta.vertical === 'middle') {
+      style.transform = 'translateY(-50%)';
+    }
+  } else if (meta.horizontal === 'center') {
+    style.left = '50%';
+    style.transform = meta.vertical === 'middle' ? 'translate(-50%, -50%)' : 'translateX(-50%)';
+  } else {
+    style.right = `${offX}px`;
+    if (meta.vertical === 'middle') {
+      style.transform = 'translateY(-50%)';
+    }
+  }
+
+  return style;
+}
+
+export function shouldHideLauncherOnPath(pathname, hideOnRoutes) {
+  const routes = sanitizeHideOnRoutes(hideOnRoutes);
+  if (routes.length === 0) return false;
+  const cleanPath = String(pathname || '/').split('?')[0].split('#')[0].toLowerCase() || '/';
+  for (const rawPattern of routes) {
+    const pat = rawPattern.toLowerCase();
+    if (pat === '*') return true;
+    if (pat.includes('*')) {
+      const escaped = pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+      if (new RegExp(`^${escaped}$`).test(cleanPath)) return true;
+    } else if (cleanPath === pat || (pat !== '/' && cleanPath.startsWith(`${pat.replace(/\/+$/, '')}/`))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function loadLauncherMinimizedState(scopeKey, defaultState = 'expanded', persistUserState = true) {
+  const fallback = defaultState === 'minimized';
+  if (!persistUserState || typeof window === 'undefined' || !window.localStorage) {
+    return fallback;
+  }
   try {
-    const raw = localStorage.getItem(LAUNCHER_OVERRIDES_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
+    const raw = window.localStorage.getItem(`${MAYA_LAUNCHER_MINIMIZED_STORAGE_PREFIX}${scopeKey || 'sentaient'}`);
+    if (raw === '1' || raw === 'true') return true;
+    if (raw === '0' || raw === 'false') return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveLauncherMinimizedState(scopeKey, minimized, persistUserState = true) {
+  const boolVal = Boolean(minimized);
+  if (!persistUserState || typeof window === 'undefined' || !window.localStorage) {
+    return boolVal;
+  }
+  try {
+    window.localStorage.setItem(
+      `${MAYA_LAUNCHER_MINIMIZED_STORAGE_PREFIX}${scopeKey || 'sentaient'}`,
+      boolVal ? '1' : '0'
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+  return boolVal;
+}
+
+export function loadAppLauncherOverrides() {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
   }
 }
 
-function writeAllOverrides(map) {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    localStorage.setItem(LAUNCHER_OVERRIDES_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota or private-mode errors
-  }
-}
-
-export function getAppLauncherDefaults(_appId) {
-  return { ...DEFAULT_LAUNCHER_CONFIG };
-}
-
 export function getAppLauncherOverride(appId) {
-  const key = String(appId || 'sentaient').trim() || 'sentaient';
-  const all = readAllOverrides();
-  const saved = all[key];
-  if (!saved || typeof saved !== 'object') return null;
-  return { ...DEFAULT_LAUNCHER_CONFIG, ...saved };
+  const key = String(appId || 'sentaient').trim().toLowerCase();
+  const map = loadAppLauncherOverrides();
+  return map[key] && typeof map[key] === 'object' ? map[key] : null;
 }
 
-export function saveAppLauncherOverride(appId, launcher) {
-  const key = String(appId || 'sentaient').trim() || 'sentaient';
-  const next = {
-    ...DEFAULT_LAUNCHER_CONFIG,
-    ...(launcher && typeof launcher === 'object' ? launcher : {}),
-  };
-  const all = readAllOverrides();
-  all[key] = next;
-  writeAllOverrides(all);
+export function saveAppLauncherOverride(appId, patch) {
+  const key = String(appId || 'sentaient').trim().toLowerCase();
+  const defaults = getAppLauncherDefaults(key);
+  const existing = getAppLauncherOverride(key) || {};
+  const next = normalizeLauncherConfig({ ...existing, ...(patch || {}) }, defaults);
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const map = loadAppLauncherOverrides();
+      map[key] = next;
+      window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY, JSON.stringify(map));
+      window.dispatchEvent(new CustomEvent(MAYA_LAUNCHER_CONFIG_EVENT, { detail: { appId: key, launcher: next } }));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
   return next;
 }
 
 export function resetAppLauncherOverride(appId) {
-  const key = String(appId || 'sentaient').trim() || 'sentaient';
-  const all = readAllOverrides();
-  if (Object.prototype.hasOwnProperty.call(all, key)) {
-    delete all[key];
-    writeAllOverrides(all);
+  const key = String(appId || 'sentaient').trim().toLowerCase();
+  const defaults = getAppLauncherDefaults(key);
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const map = loadAppLauncherOverrides();
+      delete map[key];
+      window.localStorage.setItem(MAYA_APP_LAUNCHER_OVERRIDES_KEY, JSON.stringify(map));
+      window.dispatchEvent(new CustomEvent(MAYA_LAUNCHER_CONFIG_EVENT, { detail: { appId: key, launcher: defaults } }));
+    } catch {
+      // ignore storage quota errors
+    }
   }
-  return getAppLauncherDefaults(key);
+  return defaults;
+}
+
+export function buildLauncherDataAttributes(config, defaults = DEFAULT_LAUNCHER_CONFIG) {
+  const cfg = normalizeLauncherConfig(config, defaults);
+  const base = normalizeLauncherConfig(defaults, DEFAULT_LAUNCHER_CONFIG);
+  const attrs = [];
+  if (cfg.position !== base.position) attrs.push(['data-maya-position', cfg.position]);
+  if (cfg.offsetX !== base.offsetX) attrs.push(['data-maya-offset-x', String(cfg.offsetX)]);
+  if (cfg.offsetY !== base.offsetY) attrs.push(['data-maya-offset-y', String(cfg.offsetY)]);
+  if (cfg.mobilePosition !== base.mobilePosition) attrs.push(['data-maya-mobile-position', cfg.mobilePosition]);
+  if (cfg.mobileOffsetX !== base.mobileOffsetX) attrs.push(['data-maya-mobile-offset-x', String(cfg.mobileOffsetX)]);
+  if (cfg.mobileOffsetY !== base.mobileOffsetY) attrs.push(['data-maya-mobile-offset-y', String(cfg.mobileOffsetY)]);
+  if (cfg.size !== base.size) attrs.push(['data-maya-size', cfg.size]);
+  if (cfg.zIndex !== base.zIndex) attrs.push(['data-maya-z-index', String(cfg.zIndex)]);
+  if (cfg.defaultState !== base.defaultState) attrs.push(['data-maya-default-state', cfg.defaultState]);
+  if (cfg.allowMinimize !== base.allowMinimize) attrs.push(['data-maya-allow-minimize', cfg.allowMinimize ? 'true' : 'false']);
+  if (cfg.minimizedEdge !== base.minimizedEdge) attrs.push(['data-maya-minimized-edge', cfg.minimizedEdge]);
+  if (cfg.draggable !== base.draggable) attrs.push(['data-maya-draggable', cfg.draggable ? 'true' : 'false']);
+  if (cfg.autoMinimizeSeconds !== base.autoMinimizeSeconds) attrs.push(['data-maya-auto-minimize', String(cfg.autoMinimizeSeconds)]);
+  if (cfg.hideOnMobile !== base.hideOnMobile) attrs.push(['data-maya-hide-mobile', cfg.hideOnMobile ? 'true' : 'false']);
+  if (cfg.hideOnRoutes.length > 0) attrs.push(['data-maya-hide-routes', cfg.hideOnRoutes.join(',')]);
+  if (cfg.anchorSelector) attrs.push(['data-maya-anchor', cfg.anchorSelector]);
+  if (cfg.label !== base.label) attrs.push(['data-maya-label', cfg.label]);
+  if (cfg.subtitle !== base.subtitle) attrs.push(['data-maya-subtitle', cfg.subtitle]);
+  if (cfg.showSubtitle !== base.showSubtitle) attrs.push(['data-maya-show-subtitle', cfg.showSubtitle ? 'true' : 'false']);
+  if (cfg.persistUserState !== base.persistUserState) attrs.push(['data-maya-persist-state', cfg.persistUserState ? 'true' : 'false']);
+  return attrs;
 }

@@ -18,6 +18,7 @@ const {
 // Bounded ephemeral in-memory store (mirrors cleanly to client persistence and
 // optional Supabase backing table when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set).
 const stateByUser = new Map();
+const roomsByCode = new Map();
 const safetyReports = [];
 const customCatalogOverrides = {
   edits: {},
@@ -26,7 +27,105 @@ const customCatalogOverrides = {
 };
 
 const MAX_USERS = 1500;
+const MAX_ROOMS = 1000;
 const MAX_REPORTS = 500;
+
+function getSupabaseRestConfig() {
+  const url = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return { enabled: Boolean(url && key), url, key };
+}
+
+function mergeRoomList(localList, remoteList, maxLen = 100) {
+  const map = new Map();
+  const combined = [
+    ...(Array.isArray(localList) ? localList : []),
+    ...(Array.isArray(remoteList) ? remoteList : []),
+  ];
+  for (const item of combined) {
+    if (!item || typeof item !== 'object') continue;
+    const key = String(item.id || `${item.senderName || ''}_${item.text || item.giftName || ''}_${item.createdAt || ''}`);
+    if (!key) continue;
+    if (!map.has(key)) {
+      map.set(key, item);
+    } else {
+      const prev = map.get(key);
+      const pTs = new Date(prev?.createdAt || prev?.sentAt || 0).getTime();
+      const nTs = new Date(item?.createdAt || item?.sentAt || 0).getTime();
+      if (nTs >= pTs) map.set(key, { ...prev, ...item });
+    }
+  }
+  return Array.from(map.values())
+    .sort((a, b) => new Date(b?.createdAt || b?.sentAt || 0).getTime() - new Date(a?.createdAt || a?.sentAt || 0).getTime())
+    .slice(0, maxLen);
+}
+
+function sanitizeRoomSnapshot(raw, fallback = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const fb = fallback && typeof fallback === 'object' ? fallback : {};
+  return {
+    userName: String(src.userName || fb.userName || 'You').slice(0, 60),
+    userAvatarId: String(src.userAvatarId || fb.userAvatarId || '').slice(0, 240),
+    partnerName: String(src.partnerName || fb.partnerName || 'Alex').slice(0, 60),
+    partnerAvatarId: String(src.partnerAvatarId || fb.partnerAvatarId || '').slice(0, 240),
+    backdropId: String(src.backdropId || fb.backdropId || 'candlelit_velvet').slice(0, 60),
+    dualView: typeof src.dualView === 'boolean' ? src.dualView : (typeof fb.dualView === 'boolean' ? fb.dualView : true),
+    sharedMessages: mergeRoomList(fb.sharedMessages, src.sharedMessages, 100),
+    keepsakes: mergeRoomList(fb.keepsakes, src.keepsakes, 80),
+    checkIns: mergeRoomList(fb.checkIns, src.checkIns, 60),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+async function readRoomFromSupabase(roomCode) {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg.enabled || typeof fetch !== 'function') return null;
+  try {
+    const res = await fetch(
+      `${cfg.url}/rest/v1/mi_amor_rooms?room_code=eq.${encodeURIComponent(roomCode)}&select=room_code,payload,updated_at&limit=1`,
+      {
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+        },
+      }
+    );
+    if (!res.ok) return null;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows[0]?.payload) return rows[0].payload;
+  } catch {}
+  return null;
+}
+
+async function writeRoomToSupabase(roomCode, payload) {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg.enabled || typeof fetch !== 'function') return false;
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/mi_amor_rooms?on_conflict=room_code`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({
+        room_code: roomCode,
+        payload,
+        updated_at: payload.updatedAt,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+function getSafeRoomCode(body, event) {
+  const raw = body?.roomCode || event?.queryStringParameters?.roomCode || 'MIAMOR-LOCAL';
+  const check = assertSafeIdentifier(String(raw).trim(), 'roomCode');
+  return check.valid ? check.value : 'MIAMOR-LOCAL';
+}
 
 const CASH_PACKS = [
   { id: 'mi_amor_cash_2', name: 'Spark Starter', cashAmount: 2, bonusGold: 50, priceUsd: 1.99 },
@@ -110,6 +209,19 @@ exports.handler = async (event) => {
         ok: true,
         count: safetyReports.length,
         reports: safetyReports.slice(0, 50),
+      });
+    }
+    if (action === 'room_sync') {
+      const roomCode = getSafeRoomCode(null, event);
+      const remoteRoom = await readRoomFromSupabase(roomCode);
+      const memRoom = roomsByCode.get(roomCode) || null;
+      const room = remoteRoom || memRoom;
+      return jsonResponse(headers, 200, {
+        ok: true,
+        roomCode,
+        storage: remoteRoom ? 'supabase' : 'memory',
+        room,
+        syncedAt: new Date().toISOString(),
       });
     }
     return jsonResponse(headers, 400, { ok: false, error: 'Unsupported GET action.' });
@@ -256,6 +368,26 @@ exports.handler = async (event) => {
       safetyReports.unshift(report);
       if (safetyReports.length > MAX_REPORTS) safetyReports.pop();
       return jsonResponse(headers, 200, { ok: true, report });
+    }
+
+    case 'room_sync': {
+      const roomCode = getSafeRoomCode(body, event);
+      const remoteExisting = await readRoomFromSupabase(roomCode);
+      const existing = remoteExisting || roomsByCode.get(roomCode) || {};
+      const merged = sanitizeRoomSnapshot(body.snapshot, existing);
+      if (roomsByCode.size >= MAX_ROOMS && !roomsByCode.has(roomCode)) {
+        const firstRoomKey = roomsByCode.keys().next().value;
+        if (firstRoomKey) roomsByCode.delete(firstRoomKey);
+      }
+      roomsByCode.set(roomCode, merged);
+      const savedRemote = await writeRoomToSupabase(roomCode, merged);
+      return jsonResponse(headers, 200, {
+        ok: true,
+        roomCode,
+        storage: savedRemote ? 'supabase' : 'memory',
+        room: merged,
+        syncedAt: merged.updatedAt,
+      });
     }
 
     case 'photo_avatar_session': {

@@ -6,16 +6,19 @@ on:
     - cron: '*/15 * * * *'
     # Recurring performance eval & projection calibration 3x/day
     - cron: '0 9,17,1 * * *'
+    # Daily deep analytics report delivery (Telegram / Email / SMS) at 6pm PST / 7pm PDT
+    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Run publish drip + eval, or eval_only'
+        description: 'Run publish drip + eval, eval_only, or daily_report'
         required: true
         default: 'publish_and_eval'
         type: choice
         options:
           - publish_and_eval
           - eval_only
+          - daily_report
       min_score:
         description: 'Minimum library quality score (80+ = all 181 unique A/S-grade pieces; S-grade 90+ always publish first)'
         required: true
@@ -72,11 +75,19 @@ jobs:
       - name: Restore Durable Publish Ledger Cache (Zero-Repeat Failsafe)
         uses: actions/cache/restore@v4
         with:
-          path: autopilot/publisher/data/library-publish-ledger.json
-          key: autopilot-ledger-v1-${{ github.run_id }}
+          path: |
+            autopilot/publisher/data/library-publish-ledger.json
+            autopilot/publisher/data/health-incidents.json
+          key: autopilot-ledger-v2-${{ github.run_id }}
           restore-keys: |
+            autopilot-ledger-v2-
             autopilot-ledger-v1-
-      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+      - name: Install Publisher Dependencies & Ensure Headless Chromium
+        run: |
+          npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            npx --prefix autopilot/publisher playwright-core install chromium
+          fi
       - name: Publish 1 Highest-Rated Deduplicated Library Piece (Rate-Limited)
         env:
           CI: 'true'
@@ -120,11 +131,11 @@ jobs:
           AUTOPILOT_BRAND_ACCOUNTS_JSON: ${{ secrets.AUTOPILOT_BRAND_ACCOUNTS_JSON }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -148,13 +159,65 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="${ARGS} --dry-run"
           fi
-          node autopilot/publisher/src/library-publisher.mjs ${ARGS}
-      - name: Save Durable Publish Ledger Cache (Zero-Repeat Failsafe)
+          set +e
+          node autopilot/publisher/src/library-publisher.mjs ${ARGS} 2>&1 | tee /tmp/drip.log
+          DRIP_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "DRIP_EXIT=${DRIP_EXIT}" >> "$GITHUB_ENV"
+          echo "Library publisher exited with code ${DRIP_EXIT}"
+      - name: Self-Tracking Health Watchdog & Autonomous Self-Heal
+        if: always()
+        env:
+          CI: 'true'
+          AUTOPILOT_PUBLISHER_MODE: direct_first
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_ORG_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ORG_ACCESS_TOKEN }}
+          LINKEDIN_PERSONAL_ACCESS_TOKEN: ${{ secrets.LINKEDIN_PERSONAL_ACCESS_TOKEN }}
+          LINKEDIN_ORG_ID: ${{ secrets.LINKEDIN_ORG_ID || '103042291' }}
+          LINKEDIN_POST_BOTH: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_ALWAYS_PUBLISH_IDS: ${{ secrets.INSTAGRAM_ALWAYS_PUBLISH_IDS }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          WATCH_ARGS="--heal --step-name library_drip --step-exit ${DRIP_EXIT:-0} --error-file /tmp/drip.log --fail-on-critical"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            WATCH_ARGS="--check-only --dry-run --step-name library_drip --step-exit ${DRIP_EXIT:-0} --error-file /tmp/drip.log"
+          fi
+          node autopilot/publisher/src/health-watchdog.mjs ${WATCH_ARGS}
+      - name: Save Durable Publish Ledger & Health Cache (Zero-Repeat Failsafe)
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: autopilot/publisher/data/library-publish-ledger.json
-          key: autopilot-ledger-v1-${{ github.run_id }}
+          path: |
+            autopilot/publisher/data/library-publish-ledger.json
+            autopilot/publisher/data/health-incidents.json
+          key: autopilot-ledger-v2-${{ github.run_id }}
       - name: Archive Publish Ledger Artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -174,23 +237,63 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+      - name: Install Publisher Dependencies & Ensure Headless Chromium
+        run: |
+          npm install --prefix autopilot/publisher && npm install --prefix autopilot/publisher --no-save playwright-core
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            npx --prefix autopilot/publisher playwright-core install chromium
+          fi
       - name: Run Performance Eval & Projection Calibration
         env:
           CI: 'true'
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
           UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
-          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node autopilot/publisher/src/performance-eval.mjs
+        run: |
+          if [ -z "${SUPABASE_SECRET_KEY}" ] && [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "::warning::SUPABASE_SECRET_KEY is not set in GitHub Actions Secrets — eval report will not sync to Supabase Storage!"
+          fi
+          set +e
+          node autopilot/publisher/src/performance-eval.mjs 2>&1 | tee /tmp/eval.log
+          EVAL_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "EVAL_EXIT=${EVAL_EXIT}" >> "$GITHUB_ENV"
+          echo "Performance eval exited with code ${EVAL_EXIT}"
+      - name: Health Watchdog Check & Incident Alerts (recurring_eval)
+        if: always()
+        env:
+          CI: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_ORG_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ORG_ACCESS_TOKEN }}
+          LINKEDIN_PERSONAL_ACCESS_TOKEN: ${{ secrets.LINKEDIN_PERSONAL_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node autopilot/publisher/src/health-watchdog.mjs --check-only --step-name recurring_eval --step-exit "${EVAL_EXIT:-0}" --error-file /tmp/eval.log --fail-on-critical
       - name: Archive Eval Report Artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -201,3 +304,38 @@ jobs:
             public/data/autopilot-eval-report.json
           retention-days: 14
           if-no-files-found: ignore
+
+  daily_analytics_report:
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily_report')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Publisher Dependencies
+        run: npm install --prefix autopilot/publisher
+      - name: Refresh Live Eval & Dispatch Daily Deep Analytics Report
+        env:
+          CI: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node autopilot/publisher/src/performance-eval.mjs || true
+          node autopilot/publisher/src/daily-analytics-report.mjs

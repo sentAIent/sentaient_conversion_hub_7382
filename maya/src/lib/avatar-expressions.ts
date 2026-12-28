@@ -1060,6 +1060,11 @@ export function applyFacialExpressionToGlbMesh(
   const eyeUpVal = Math.max(0, eyeGazeY) * 0.65;
   const eyeDownVal = Math.max(0, -eyeGazeY) * 0.65;
   const gazeAlpha = alpha >= 1 ? 1 : Math.max(alpha, 0.28);
+  const sculptBase = (mesh.userData?.__sculptBaseKeys as Record<string, number> | undefined) || null;
+  const withSculpt = (k: string, val: number) => {
+    const baseVal = sculptBase && typeof sculptBase[k] === 'number' ? sculptBase[k] : 0;
+    return Math.min(0.95, Math.max(val, baseVal));
+  };
   const speechSmileDamp =
     isSpeaking && lip
       ? Math.max(
@@ -1107,7 +1112,7 @@ export function applyFacialExpressionToGlbMesh(
       if (targets.mouthSmileRight !== undefined) targets.mouthSmileRight *= speechSmileDamp;
     }
     for (const k of ARKIT_CAMEL_MANAGED_KEYS) {
-      setMorphTarget(dict, inf, k, targets[k] ?? 0, alpha);
+      setMorphTarget(dict, inf, k, withSculpt(k, targets[k] ?? 0), alpha);
     }
 
     if (lip) {
@@ -1191,7 +1196,7 @@ export function applyFacialExpressionToGlbMesh(
       if (rbTargets.AK_45_MouthSmileRight !== undefined) rbTargets.AK_45_MouthSmileRight *= speechSmileDamp;
     }
     for (const k of ROCKETBOX_MANAGED_KEYS) {
-      const targetVal = rbTargets[k] ?? 0;
+      const targetVal = withSculpt(k, rbTargets[k] ?? 0);
       setMorphTarget(dict, inf, k, targetVal, k === 'AK_25_JawOpen' && isSpeaking ? 0.38 : alpha);
     }
 
@@ -1284,7 +1289,7 @@ export function applyFacialExpressionToGlbMesh(
       if (vTargets['h_expressions.RsmileOpen_h'] !== undefined) vTargets['h_expressions.RsmileOpen_h'] *= speechSmileDamp;
     }
     for (const k of VALID_MANAGED_KEYS) {
-      setMorphTarget(dict, inf, k, vTargets[k] ?? 0, alpha);
+      setMorphTarget(dict, inf, k, withSculpt(k, vTargets[k] ?? 0), alpha);
     }
     setMorphPair(dict, inf, 'OutMiddle_tg_h', 'h_teeth.OutMiddle_tg_h', expr === 'playful' ? 0.85 : 0, alpha);
 
@@ -1525,6 +1530,25 @@ export function applyFacialExpressionToVrm(
       targetHappy = smileStrength;
       targetRelaxed = 0.12;
       break;
+  }
+
+  const vrmSculpt = vrm?.scene?.userData?.__vrmSculptBaseline;
+  if (expr === 'neutral' && vrmSculpt) {
+    if (vrmSculpt.browIntensity > 0.15) {
+      targetAngry = Math.max(targetAngry, Math.min(0.32, vrmSculpt.browIntensity * 0.28));
+    }
+    if (vrmSculpt.browIntensity < -0.15 || vrmSculpt.eyeSize > 1.06) {
+      targetSurprised = Math.max(
+        targetSurprised,
+        Math.min(
+          0.36,
+          Math.max(0, -vrmSculpt.browIntensity) * 0.2 + Math.max(0, vrmSculpt.eyeSize - 1) * 0.55
+        )
+      );
+    }
+    if (vrmSculpt.cheekFullness > 0.2) {
+      targetRelaxed = Math.max(targetRelaxed, Math.min(0.35, vrmSculpt.cheekFullness * 0.25));
+    }
   }
 
   if (gWeight > 0.05) {

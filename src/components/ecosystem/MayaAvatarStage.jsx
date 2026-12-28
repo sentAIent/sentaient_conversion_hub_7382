@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { hexToRgba, getMayaAvatarPreset } from '../../services/mayaEngine';
+import { isSafePerformanceMode } from '../../utils/devicePerformance';
 import {
   AVATAR_BODY_POSES,
   AVATAR_FACIAL_EXPRESSIONS,
@@ -2073,6 +2074,7 @@ export default function MayaAvatarStage({
   className = '',
 }) {
   const [contextLost, setContextLost] = useState(false);
+  const safeMode = isSafePerformanceMode();
   const [loaded, setLoaded] = useState(false);
   const [isSwitchingModel, setIsSwitchingModel] = useState(false);
   const [loadPct, setLoadPct] = useState(0);
@@ -2376,11 +2378,11 @@ export default function MayaAvatarStage({
             <MayaWebGLErrorBoundary fallback={fallback} resetKey={`${canvasKey}-${avatarUrl}`}>
               <Canvas
                 key={canvasKey}
-                dpr={[1, 1.75]}
+                dpr={safeMode ? [1, 1.25] : [1, 1.5]}
                 resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
                 camera={{ position: [0, 1.32, 1.45], fov: 32 }}
                 gl={{
-                  antialias: true,
+                  antialias: !safeMode,
                   alpha: true,
                   powerPreference: 'low-power',
                   preserveDrawingBuffer: true,

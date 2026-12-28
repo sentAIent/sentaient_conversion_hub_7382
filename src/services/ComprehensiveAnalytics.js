@@ -18,6 +18,10 @@ import {
   loadLocalMindWaveEmbedEvents,
 } from '../mindwave/embedAnalytics.js';
 import {
+  aggregateMayaEmbedEvents,
+  loadLocalMayaEmbedEvents,
+} from './mayaEmbedAnalytics.js';
+import {
   aggregateSphinxEmbedEvents,
   loadLocalSphinxEmbedEvents,
 } from '../sphinx/embedAnalytics.js';
@@ -913,7 +917,8 @@ class ComprehensiveAnalytics {
           (Array.isArray(remote.feedback) && remote.feedback.length > 0) ||
           (Array.isArray(remote.errors) && remote.errors.length > 0) ||
           (remote.mindwaveEmbed?.totalEvents || 0) > 0 ||
-          (remote.sphinxEmbed?.totalEvents || 0) > 0);
+          (remote.sphinxEmbed?.totalEvents || 0) > 0 ||
+          (remote.mayaEmbed?.totalEvents || 0) > 0);
       if (hasRemoteData) {
         const mergedFeedback = this._mergeFeedbackLists(remote.feedback || [], localData.feedback || []);
         const mergedCsat = mergedFeedback.length > 0
@@ -927,12 +932,17 @@ class ComprehensiveAnalytics {
           remote.sphinxEmbed?.totalEvents > 0
             ? remote.sphinxEmbed
             : localData.sphinxEmbed;
+        const resolvedMayaEmbed =
+          remote.mayaEmbed?.totalEvents > 0
+            ? remote.mayaEmbed
+            : localData.mayaEmbed;
         return {
           ...localData,
           ...remote,
           feedback: mergedFeedback,
           mindwaveEmbed: resolvedMindWaveEmbed,
           sphinxEmbed: resolvedSphinxEmbed,
+          mayaEmbed: resolvedMayaEmbed,
           abExperiments: remote.abExperiments || localData.abExperiments,
           favoriteVotes: remote.favoriteVotes || localData.favoriteVotes,
           kpis: {
@@ -946,6 +956,12 @@ class ComprehensiveAnalytics {
             sphinxOpens: resolvedSphinxEmbed?.totalOpens || 0,
             sphinxProfileSaves: resolvedSphinxEmbed?.profileSaves || 0,
             sphinxActiveHosts: resolvedSphinxEmbed?.uniqueHosts || 0,
+            mayaEmbedImpressions: resolvedMayaEmbed?.totalImpressions || 0,
+            mayaEmbedOpens: resolvedMayaEmbed?.totalOpens || 0,
+            mayaEmbedTurns: resolvedMayaEmbed?.totalTurns || 0,
+            mayaEmbedActiveSeconds: resolvedMayaEmbed?.totalActiveSeconds || 0,
+            mayaEmbedActiveHosts: resolvedMayaEmbed?.uniqueHosts || 0,
+            mayaEmbedLeads: resolvedMayaEmbed?.totalLeads || 0,
           },
           settings: localData.settings,
           dataSource: 'supabase',
@@ -969,6 +985,7 @@ class ComprehensiveAnalytics {
       const abExperiments = aggregateAbExperiments(sessions, abEvents, feedback);
       const mindwaveEmbed = aggregateMindWaveEmbedEvents(loadLocalMindWaveEmbedEvents());
       const sphinxEmbed = aggregateSphinxEmbedEvents(loadLocalSphinxEmbedEvents());
+      const mayaEmbed = aggregateMayaEmbedEvents(loadLocalMayaEmbedEvents());
       const localVoteMap = this.getFavoriteVotes();
       const favoriteVotes = {
         tintColor: localVoteMap.tintColor ? { [localVoteMap.tintColor.label || localVoteMap.tintColor.value]: 1 } : {},
@@ -1042,6 +1059,12 @@ class ComprehensiveAnalytics {
           sphinxOpens: sphinxEmbed.totalOpens,
           sphinxProfileSaves: sphinxEmbed.profileSaves,
           sphinxActiveHosts: sphinxEmbed.uniqueHosts,
+          mayaEmbedImpressions: mayaEmbed.totalImpressions,
+          mayaEmbedOpens: mayaEmbed.totalOpens,
+          mayaEmbedTurns: mayaEmbed.totalTurns,
+          mayaEmbedActiveSeconds: mayaEmbed.totalActiveSeconds,
+          mayaEmbedActiveHosts: mayaEmbed.uniqueHosts,
+          mayaEmbedLeads: mayaEmbed.totalLeads,
         },
         audience: {
           byChannel: countBy(sessions, (s) => s.demographics?.acquisitionChannel || 'Direct'),
@@ -1064,6 +1087,7 @@ class ComprehensiveAnalytics {
         mayaByApp,
         mindwaveEmbed,
         sphinxEmbed,
+        mayaEmbed,
         abExperiments,
         favoriteVotes,
         errors,
@@ -1080,6 +1104,7 @@ class ComprehensiveAnalytics {
         features: {},
         mindwaveEmbed: aggregateMindWaveEmbedEvents([]),
         sphinxEmbed: aggregateSphinxEmbedEvents([]),
+        mayaEmbed: aggregateMayaEmbedEvents([]),
         abExperiments: aggregateAbExperiments([], [], []),
         favoriteVotes: { tintColor: {}, background: {}, app: {} },
         errors: [],
@@ -1092,7 +1117,7 @@ class ComprehensiveAnalytics {
   // --- Daily Digest Email Generator & Dispatcher ---
   generateDailyEmailHtml(recipient = DEFAULT_RECIPIENT) {
     const data = this.getAllAnalyticsData();
-    const { kpis, worlds, apps, features, errors, feedback, mindwaveEmbed = {} } = data;
+    const { kpis, worlds, apps, features, errors, feedback, mindwaveEmbed = {}, mayaEmbed = {} } = data;
 
     // Top worlds sorted by dwell time
     const topWorlds = Object.entries(worlds)
@@ -1225,6 +1250,47 @@ class ComprehensiveAnalytics {
           </tr>
         </tbody>
       </table>
+    </div>
+    ` : ''}
+
+    ${(mayaEmbed.totalEvents || 0) > 0 ? `
+    <div class="card">
+      <h2>Maya Embed Usage</h2>
+      <table>
+        <thead>
+          <tr><th>Impressions</th><th>Opens (Rate)</th><th>Lotus Minimizes</th><th>Turns (Avg Latency)</th><th>Active Time</th><th>Hosts</th><th>Leads</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${mayaEmbed.totalImpressions || 0}</td>
+            <td>${mayaEmbed.totalOpens || 0} (${mayaEmbed.openRatePct || 0}%)</td>
+            <td>${mayaEmbed.totalMinimizes || 0}</td>
+            <td>${mayaEmbed.totalTurns || 0} (${mayaEmbed.avgLatencyMs || 0}ms)</td>
+            <td style="color: #a855f7; font-weight: 700;">${formatTime(mayaEmbed.totalActiveSeconds)}</td>
+            <td>${mayaEmbed.uniqueHosts || 0}</td>
+            <td style="color: #10b981; font-weight: 700;">${mayaEmbed.totalLeads || 0}</td>
+          </tr>
+        </tbody>
+      </table>
+      ${Array.isArray(mayaEmbed.byHostDomain) && mayaEmbed.byHostDomain.length > 0 ? `
+      <table style="margin-top: 10px;">
+        <thead>
+          <tr><th>Domain</th><th>App</th><th>Impressions</th><th>Opens</th><th>Turns</th><th>Active Time</th></tr>
+        </thead>
+        <tbody>
+          ${mayaEmbed.byHostDomain.slice(0, 5).map((h) => `
+            <tr>
+              <td style="font-weight: 600; color: #f8fafc;">${h.domain}</td>
+              <td>${h.appId}</td>
+              <td>${h.impressions}</td>
+              <td>${h.opens}</td>
+              <td>${h.turns}</td>
+              <td style="color: #38bdf8;">${formatTime(h.activeSeconds)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : ''}
     </div>
     ` : ''}
 

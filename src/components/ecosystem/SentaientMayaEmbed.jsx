@@ -20,6 +20,7 @@ export default function SentaientMayaEmbed({
   onOpenSandbox = null,
   defaultOpen = false,
   compact,
+  launcher = null,
 }) {
   const [isOpen, setIsOpen] = useState(Boolean(defaultOpen));
 
@@ -34,11 +35,16 @@ export default function SentaientMayaEmbed({
   const siteConfig = useMemo(() => {
     const base = resolveFirstPartyAppConfig(resolvedAppId);
     if (!base) return null;
-    if (typeof compact === 'boolean') {
-      return { ...base, gpuFriendlyDefault: compact };
-    }
-    return base;
-  }, [resolvedAppId, compact]);
+    const mergedLauncher =
+      launcher && typeof launcher === 'object'
+        ? { ...(base.launcher || {}), ...launcher }
+        : base.launcher;
+    return {
+      ...base,
+      ...(typeof compact === 'boolean' ? { gpuFriendlyDefault: compact } : {}),
+      ...(mergedLauncher ? { launcher: mergedLauncher } : {}),
+    };
+  }, [resolvedAppId, compact, launcher]);
 
   // Also register context/actions on window.MayaConcierge if script embed is mounted on this document
   useEffect(() => {
@@ -73,9 +79,22 @@ export default function SentaientMayaEmbed({
     }
   };
 
+  const analyticsContext = {
+    embedSource: 'first_party_embed',
+    appId: resolvedAppId,
+    hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+    hostPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+  };
+
   return (
     <>
-      <MayaLauncherButton isOpen={isOpen} onClick={() => setIsOpen(true)} />
+      <MayaLauncherButton
+        isOpen={isOpen}
+        onClick={() => setIsOpen(true)}
+        appId={resolvedAppId}
+        launcherConfig={siteConfig?.launcher || null}
+        analyticsContext={analyticsContext}
+      />
       <AskMayaConcierge
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
@@ -86,6 +105,7 @@ export default function SentaientMayaEmbed({
         onInvokeHostAction={handleInvokeHostAction}
         onEmitBridgeEvent={handleBridgeEvent}
         onOpenSandbox={onOpenSandbox}
+        analyticsContext={analyticsContext}
       />
     </>
   );

@@ -76,6 +76,33 @@ const FIRST_PARTY_BASE_FEATURES = {
   leadCapture: false,
 };
 
+const DEFAULT_PRESET_LAUNCHER = {
+  position: 'bottom-right',
+  offsetX: 20,
+  offsetY: 20,
+  mobilePosition: 'inherit',
+  mobileOffsetX: 12,
+  mobileOffsetY: 14,
+  size: 'md',
+  zIndex: 95,
+  allowMinimize: true,
+  defaultState: 'expanded',
+  minimizedEdge: 'auto',
+  draggable: false,
+  autoMinimizeSeconds: 0,
+  hideOnMobile: false,
+  hideOnRoutes: [],
+  anchorSelector: '',
+  label: 'Ask Maya',
+  subtitle: 'sentAIent AI • Voice',
+  showSubtitle: true,
+  persistUserState: true,
+};
+
+function makePresetLauncher(overrides) {
+  return { ...DEFAULT_PRESET_LAUNCHER, ...(overrides || {}) };
+}
+
 const SENTAIENT_APP_EMBED_PRESETS = {
   sentaient: {
     appId: 'sentaient',
@@ -98,6 +125,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['sentAIent', 'Autopilot', 'Sphinx', 'Contango', 'Liquid', 'Legal Eagle', 'Matrix'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES, personalityEvaluation: true },
   },
   sphinx: {
@@ -121,6 +149,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Sphinx', 'OSINT', 'Geospatial', 'ADS-B', 'FIRMS', 'SIGINT', 'Parcel Recon'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher({ offsetY: 62 }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   contango: {
@@ -144,6 +173,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Contango', 'Sharpe', 'Basis Arbitrage', 'VIX', 'GAAP', 'Tax-Loss Harvesting'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   liquid: {
@@ -167,6 +197,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['GAAP', 'EBITDA', 'CAPEX', 'Treasury', 'ROI', 'Tax-Loss Harvesting'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   legal: {
@@ -190,6 +221,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['NDA', 'Redline', 'SOC2', 'HIPAA', 'Liability Cap', 'Indemnification'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   autopilot: {
@@ -213,6 +245,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Autopilot', 'UGC', 'Conversion Funnel', 'A/B Hook', 'ROI', 'Clip Vault'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES, leadCapture: true },
   },
   pyramid: {
@@ -236,6 +269,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['ROI', 'EBITDA', 'LTV:CAC', 'Unit Economics', 'AI Dubbing'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   matrix: {
@@ -259,6 +293,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['SaaS', 'API', 'Zero-Trust', 'CI/CD', 'Type Safety', 'Architecture'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   lightspeed: {
@@ -282,6 +317,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Zero-Trust', 'CSP', 'SSRF', 'SOC2', 'HIPAA', 'Edge Runtime'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   fantasy: {
@@ -305,6 +341,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Kelly', 'EV Edge', 'Sharpe', 'Bankroll Sizing', 'Variance'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher({ mobileOffsetY: 68 }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   mindwave: {
@@ -328,6 +365,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['MindWave', 'Binaural', 'Flow State', 'Alpha Wave', 'Gamma Focus'],
     gpuFriendlyDefault: false,
     audioDucking: true,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   elevate: {
@@ -351,6 +389,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Recovery & HIIT', 'Backcountry', 'HRV', 'Zone 2', 'Acclimatization'],
     gpuFriendlyDefault: false,
     audioDucking: true,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   icebreaker: {
@@ -374,6 +413,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Icebreaker', 'Venue Perks', 'Host Intro', 'UGC', 'Direct Clip Share'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   interstellar: {
@@ -397,6 +437,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Fleet Strategy', 'Orbital Logistics', 'Sector Recon', 'Tactical Comms'],
     gpuFriendlyDefault: true,
     audioDucking: true,
+    launcher: makePresetLauncher({ defaultState: 'minimized' }),
     features: { ...FIRST_PARTY_BASE_FEATURES },
   },
   maya: {
@@ -420,6 +461,7 @@ const SENTAIENT_APP_EMBED_PRESETS = {
     terminology: ['Clip Vault', 'Zero-Gap Director', 'CEFR', 'Digital Admin', 'Autopilot'],
     gpuFriendlyDefault: false,
     audioDucking: false,
+    launcher: makePresetLauncher(),
     features: {
       ...FIRST_PARTY_BASE_FEATURES,
       languageLearning: true,
@@ -446,6 +488,7 @@ function getSentaientAppEmbedPreset(appId) {
 
 module.exports = {
   FIRST_PARTY_SENTAIENT_ORIGINS,
+  DEFAULT_PRESET_LAUNCHER,
   SENTAIENT_APP_EMBED_PRESETS,
   isFirstPartySentaientOrigin,
   getSentaientAppEmbedPreset,

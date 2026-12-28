@@ -5,6 +5,14 @@
  */
 
 import {
+  DEFAULT_LAUNCHER_CONFIG,
+  buildLauncherDataAttributes,
+  getAppLauncherDefaults,
+  normalizeLauncherConfig,
+  type LauncherPosition,
+  type MayaLauncherConfig,
+} from './maya-launcher-config';
+import {
   normalizeAllowedOriginsList,
   sanitizeAvatarUrl,
   sanitizePromptInput,
@@ -77,7 +85,9 @@ export interface ConciergeConfig {
   roleInstructions: string;
   brandPrimaryColor: string;
   brandSecondaryColor: string;
-  position: 'bottom-right' | 'bottom-left';
+  position: LauncherPosition;
+  ecosystemAppId?: string;
+  launcher: MayaLauncherConfig;
   welcomeGreeting: string;
   proactiveGreetingDelaySeconds: number;
   calendlyUrl?: string;
@@ -293,6 +303,8 @@ export const DEFAULT_CONCIERGE_CONFIG: ConciergeConfig = {
   brandPrimaryColor: '#6366f1',
   brandSecondaryColor: '#8b5cf6',
   position: 'bottom-right',
+  ecosystemAppId: '',
+  launcher: { ...DEFAULT_LAUNCHER_CONFIG },
   welcomeGreeting: 'Hi there! I am your 24/7 AI Concierge. How can I assist you on our website today?',
   proactiveGreetingDelaySeconds: 4,
   calendlyUrl: 'https://calendly.com/demo/maya-tour',
@@ -323,6 +335,13 @@ export function validateConciergeConfig(config: Partial<ConciergeConfig>): { val
 }
 
 function buildWireConfig(config: ConciergeConfig) {
+  const resolvedLauncher = normalizeLauncherConfig(
+    {
+      ...(config.launcher || {}),
+      position: config.launcher?.position || config.position,
+    },
+    DEFAULT_LAUNCHER_CONFIG
+  );
   return {
     siteId: sanitizePromptInput(config.siteId, 80) || 'site_demo',
     siteName: sanitizePromptInput(config.siteName, 80) || 'Website',
@@ -337,7 +356,8 @@ function buildWireConfig(config: ConciergeConfig) {
     color: /^#[0-9A-Fa-f]{6}$/.test(String(config.brandPrimaryColor || ''))
       ? config.brandPrimaryColor
       : '#6366f1',
-    position: config.position,
+    position: resolvedLauncher.position,
+    launcher: resolvedLauncher,
     greeting: sanitizePromptInput(config.welcomeGreeting, 400),
     delay: Math.max(0, Math.min(60, Number(config.proactiveGreetingDelaySeconds) || 4)),
     calendly: sanitizeUrl(config.calendlyUrl || '', {
@@ -377,6 +397,18 @@ export function buildEmbedPreviewUrl(config: ConciergeConfig, explicitOrigin?: s
  */
 export function generateEmbedSnippet(config: ConciergeConfig, explicitOrigin?: string): string {
   const origin = resolveConciergeHostOrigin(explicitOrigin || config.hostOrigin);
+  if (config.ecosystemAppId && config.ecosystemAppId.trim()) {
+    const cleanApp = sanitizePromptInput(config.ecosystemAppId, 40).toLowerCase();
+    const baseLauncher = getAppLauncherDefaults(cleanApp);
+    const attrs = buildLauncherDataAttributes(
+      { ...(config.launcher || {}), position: config.launcher?.position || config.position },
+      baseLauncher
+    );
+    const attrLines = attrs
+      .map(([k, v]) => `\n  ${k}="${String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`)
+      .join('');
+    return `<!-- sentAIent Ecosystem Maya Copilot (${cleanApp}) -->\n<script\n  src="${origin}/maya-concierge.js"\n  data-maya-app="${cleanApp}"${attrLines}\n  async\n></script>`;
+  }
   const jsonAttr = encodeURIComponent(JSON.stringify(buildWireConfig(config)));
   return `<!-- sentAIent Live 3D Maya Concierge Embed -->\n<script\n  src="${origin}/maya-concierge.js"\n  data-maya-config="${jsonAttr}"\n  async\n></script>`;
 }

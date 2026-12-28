@@ -250,12 +250,29 @@ const Demo3DHome = () => {
       </div>
 
       {/* Bottom-Right Maya Concierge Launcher */}
-      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
+      <MayaLauncherButton
+        isOpen={mayaOpen}
+        onClick={() => setMayaOpen(true)}
+        appId="sentaient"
+        analyticsContext={{
+          embedSource: 'sentaient_site',
+          appId: 'sentaient',
+          hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+          hostPath: '/',
+        }}
+      />
 
       {/* Ecosystem Overlays */}
       <AskMayaConcierge
         isOpen={mayaOpen}
         onClose={() => setMayaOpen(false)}
+        appId="sentaient"
+        analyticsContext={{
+          embedSource: 'sentaient_site',
+          appId: 'sentaient',
+          hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+          hostPath: '/',
+        }}
         onOpenSandbox={(appId) => setSandboxApp(appId)}
         onOpenDirectory={() => setDirectoryOpen(true)}
         onOpenPassport={() => setPassportOpen(true)}

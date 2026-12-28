@@ -130,7 +130,7 @@
       ],
       "publishedAt": "2026-12-18T03:58:35.432Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_fantasyquant_1797566315273.json",
-      "evaluatedAt": "2026-12-27T00:25:23.077Z",
+      "evaluatedAt": "2026-12-28T19:40:17.694Z",
       "actualMetrics": {
         "views": 14,
         "impressions": 14,
@@ -313,7 +313,7 @@
       ],
       "publishedAt": "2026-12-18T04:48:14.136Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_lightspeed_1797569293916.json",
-      "evaluatedAt": "2026-12-27T00:25:23.273Z",
+      "evaluatedAt": "2026-12-28T19:40:17.883Z",
       "actualMetrics": {
         "views": 465,
         "impressions": 465,
@@ -1043,11 +1043,11 @@
       ],
       "publishedAt": "2026-12-23T03:18:05.815Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797995884435.json",
-      "evaluatedAt": "2026-12-27T00:25:09.643Z",
+      "evaluatedAt": "2026-12-28T10:33:48.823Z",
       "actualMetrics": {
-        "views": 34,
-        "impressions": 34,
-        "reach": 15,
+        "views": 37,
+        "impressions": 37,
+        "reach": 16,
         "likes": 3,
         "comments": 0,
         "shares": 0,
@@ -1056,14 +1056,14 @@
         "clicks": 0,
         "totalInteractions": 6,
         "engagements": 6,
-        "engagementRate": 17.65,
+        "engagementRate": 16.22,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-27T00:25:09.643Z",
+        "syncedAt": "2026-12-28T10:33:48.823Z",
         "byPlatform": {
           "instagram": {
-            "views": 34,
-            "impressions": 34,
-            "reach": 15,
+            "views": 37,
+            "impressions": 37,
+            "reach": 16,
             "likes": 3,
             "comments": 0,
             "shares": 0,
@@ -1192,7 +1192,7 @@
       ],
       "publishedAt": "2026-12-23T03:40:22.852Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_sphinx_1797997221901.json",
-      "evaluatedAt": "2026-12-27T00:25:16.083Z",
+      "evaluatedAt": "2026-12-28T10:33:52.416Z",
       "actualMetrics": {
         "views": 21,
         "impressions": 21,
@@ -1207,7 +1207,7 @@
         "engagements": 2,
         "engagementRate": 9.52,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-27T00:25:16.083Z",
+        "syncedAt": "2026-12-28T10:33:52.416Z",
         "byPlatform": {
           "instagram": {
             "views": 21,
@@ -1350,11 +1350,11 @@
       ],
       "publishedAt": "2026-12-23T03:42:23.705Z",
       "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_elevate_1797997342593.json",
-      "evaluatedAt": "2026-12-27T00:25:20.574Z",
+      "evaluatedAt": "2026-12-28T19:38:47.571Z",
       "actualMetrics": {
-        "views": 19,
-        "impressions": 19,
-        "reach": 11,
+        "views": 21,
+        "impressions": 21,
+        "reach": 12,
         "likes": 3,
         "comments": 0,
         "shares": 0,
@@ -1363,14 +1363,14 @@
         "clicks": 0,
         "totalInteractions": 4,
         "engagements": 4,
-        "engagementRate": 21.05,
+        "engagementRate": 19.05,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-27T00:25:20.574Z",
+        "syncedAt": "2026-12-28T19:38:47.571Z",
         "byPlatform": {
           "instagram": {
-            "views": 19,
-            "impressions": 19,
-            "reach": 11,
+            "views": 21,
+            "impressions": 21,
+            "reach": 12,
             "likes": 3,
             "comments": 0,
             "shares": 0,
@@ -1475,7 +1475,7 @@
       ],
       "publishedAt": "2026-12-23T04:32:54.000Z",
       "logFile": null,
-      "evaluatedAt": "2026-12-27T00:25:22.230Z",
+      "evaluatedAt": "2026-12-28T19:38:48.285Z",
       "actualMetrics": {
         "views": 0,
         "impressions": 0,
@@ -1490,7 +1490,7 @@
         "engagements": 0,
         "engagementRate": 0,
         "source": "direct_meta_graph_v22",
-        "syncedAt": "2026-12-27T00:25:22.230Z",
+        "syncedAt": "2026-12-28T19:38:48.285Z",
         "byPlatform": {
           "facebook": {
             "views": 0,
@@ -1506,6 +1506,3281 @@
           }
         },
         "byMediaProduct": {}
+      }
+    },
+    {
+      "runId": "lib_mindwave_1798000199206",
+      "libraryId": "fresh_mindwave_1798000199194",
+      "dedupeKey": "mindwave::calibrate deep focus with synchronized binaural brainwave acoustics",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Calibrate deep focus with synchronized binaural brainwave acoustics",
+      "coverHeadline": "Calibrate deep focus with synchronized binaural",
+      "visualArchetype": "monolith_hardware_frame",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_carousel",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_mindwave_1798000199206/mindwave_story_9x16.jpg",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRxjhhmUnu/",
+          "postId": "18452087434133483",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058242823233215339",
+          "postId": "18089888186364488",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRxpaHGRbk/",
+          "postId": "17924000787493902",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058243200108282600",
+          "postId": "18163361173513525",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhRxvCMmTyc/",
+          "postId": "17883797274564378",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/mindwave_frequencies/4058243589046091538",
+          "postId": "18115195535610198",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279296250252989",
+          "postId": "215095011697482_122279296250252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541360185815187456/",
+          "postId": "urn:li:share:7541360185815187456",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        }
+      ],
+      "publishedAt": "2026-12-23T04:33:03.544Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_mindwave_1798000383369.json",
+      "evaluatedAt": "2026-12-28T19:38:52.642Z",
+      "actualMetrics": {
+        "views": 34,
+        "impressions": 34,
+        "reach": 14,
+        "likes": 4,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 5,
+        "engagements": 5,
+        "engagementRate": 14.71,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:38:52.642Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 34,
+            "impressions": 34,
+            "reach": 14,
+            "likes": 4,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "CAROUSEL_ALBUM"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_legaleagle_1798062273811",
+      "libraryId": "fresh_legaleagle_1798062273799",
+      "dedupeKey": "legaleagle::clause by clause contract intelligence built for faster commercial deals",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "legaleagle",
+      "brandName": "Legal Eagle",
+      "title": "Clause-by-clause contract intelligence built for faster commercial deals",
+      "coverHeadline": "Clause-by-clause contract intelligence built",
+      "visualArchetype": "editorial_ivory_magazine",
+      "colorPolarity": "light",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_legaleagle_1798062273811/legaleagle_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058763126602965447",
+          "postId": "18109633787377175",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058763197200397742",
+          "postId": "18091357385709352",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhTn6_fjstu/",
+          "postId": "17975172143961021",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/legal_eagle_ai/4058763354193056851",
+          "postId": "18130875305303448",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279405558252989",
+          "postId": "215095011697482_122279405558252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "30",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-23T21:45:30.175Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_legaleagle_1798062330098.json",
+      "evaluatedAt": "2026-12-28T19:38:55.680Z",
+      "actualMetrics": {
+        "views": 1,
+        "impressions": 1,
+        "reach": 1,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:38:55.680Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 1,
+            "impressions": 1,
+            "reach": 1,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_pyramid_1798066596410",
+      "libraryId": "fresh_pyramid_1798066596400",
+      "dedupeKey": "pyramid::turn raw market data into autonomous venture execution with pyramid",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "pyramid",
+      "brandName": "PyRAmid",
+      "title": "Turn raw market data into autonomous venture execution with PyRAmid",
+      "coverHeadline": "Turn raw market data into autonomous venture",
+      "visualArchetype": "editorial_magazine_cover",
+      "colorPolarity": "cinema",
+      "postFormat": "editorial_carousel",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_pyramid_1798066596410/pyramid_story_9x16.jpg",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058799461480350813",
+          "postId": "18662189080046166",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058799549359455619",
+          "postId": "17919111486664389",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841438761175597",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhTwONplXmK/",
+          "postId": "18134986798831887",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841438761175597",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/pyramid_ops/4058799879686052121",
+          "postId": "18139404163891274",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "31",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-23T22:58:03.797Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_pyramid_1798066683747.json",
+      "evaluatedAt": "2026-12-28T19:38:58.255Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:38:58.255Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "CAROUSEL_ALBUM"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_liquid_1798081133535",
+      "libraryId": "fresh_liquid_1798081133529",
+      "dedupeKey": "liquid::real time liquidity and treasury visibility without spreadsheet sprawl",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "liquid",
+      "brandName": "Liquid",
+      "title": "Real-time liquidity and treasury visibility without spreadsheet sprawl",
+      "coverHeadline": "Real-time liquidity and treasury visibility",
+      "visualArchetype": "sculptural_data_poster",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_liquid_1798081133535/liquid_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4058921279008935823",
+          "postId": "18151101004590755",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4058921368993588181",
+          "postId": "18357995689254870",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841452346572262",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhUL4x7GqPt/",
+          "postId": "18131267164924283",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841452346572262",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/liquid_financial/4058921553870102106",
+          "postId": "18051470789836371",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279439920252989",
+          "postId": "215095011697482_122279439920252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "36",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-24T02:59:50.292Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_liquid_1798081190225.json",
+      "evaluatedAt": "2026-12-28T19:39:02.088Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:02.088Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_autopilot_1798095383675",
+      "libraryId": "fresh_autopilot_1798095383669",
+      "dedupeKey": "autopilot::run rule governed editorial marketing across every brand without burnout",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "autopilot",
+      "brandName": "AutoPilot",
+      "title": "Run rule-governed editorial marketing across every brand without burnout",
+      "coverHeadline": "Run rule-governed editorial marketing across every",
+      "visualArchetype": "swiss_color_flood",
+      "colorPolarity": "color",
+      "postFormat": "editorial_carousel",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_autopilot_1798095383675/autopilot_story_9x16.jpg",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhUnGtSD_jt/",
+          "postId": "17925870615532516",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4059041226539645554",
+          "postId": "18121868656817117",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhUnLfdjx22/",
+          "postId": "18136716631833742",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4059041559634493378",
+          "postId": "18006447765018726",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841414269373720",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhUnP-MD8wo/",
+          "postId": "18163871983509677",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841414269373720",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/flyautopilotai/4059041871363543315",
+          "postId": "18594862507077445",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279462378252989",
+          "postId": "215095011697482_122279462378252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541759311107076097/",
+          "postId": "urn:li:share:7541759311107076097",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "37",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-24T06:59:02.165Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_autopilot_1798095541965.json",
+      "evaluatedAt": "2026-12-28T19:39:07.316Z",
+      "actualMetrics": {
+        "views": 18,
+        "impressions": 18,
+        "reach": 7,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:07.316Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 18,
+            "impressions": 18,
+            "reach": 7,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "CAROUSEL_ALBUM"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_maya_1798105724078",
+      "libraryId": "fresh_maya_1798105724071",
+      "dedupeKey": "maya::meet the expressive 3d ai concierge built for real time brand engagement",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "maya",
+      "brandName": "Maya",
+      "title": "Meet the expressive 3D AI concierge built for real-time brand engagement",
+      "coverHeadline": "Meet the expressive 3D AI concierge built",
+      "visualArchetype": "monolith_hardware_frame",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_maya_1798105724078/maya_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4059127609790753212",
+          "postId": "18662944732024465",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4059127677537679898",
+          "postId": "18425836300081412",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841468610651617",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhU6y6EpF5a/",
+          "postId": "18421513927094038",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841468610651617",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/maya_the_avatar/4059127820211539853",
+          "postId": "17962434516339082",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279478446252989",
+          "postId": "215095011697482_122279478446252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "42",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-24T09:49:38.502Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_maya_1798105778436.json",
+      "evaluatedAt": "2026-12-28T19:39:10.336Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:10.336Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_icebreaker_1798128094352",
+      "libraryId": "fresh_icebreaker_1798128094341",
+      "dedupeKey": "icebreaker::turn everyday coffee shops into effortless real world conversations",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "icebreaker",
+      "brandName": "Icebreaker",
+      "title": "Turn everyday coffee shops into effortless real-world conversations",
+      "coverHeadline": "Stop Swiping. Meet People Nearby",
+      "visualArchetype": "editorial_magazine_cover",
+      "colorPolarity": "cinema",
+      "postFormat": "editorial_carousel",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_icebreaker_1798128094352/icebreaker_story_9x16.jpg",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhVlfcaHEZK/",
+          "postId": "18120497711119918",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4059315629870299840",
+          "postId": "18393927493227851",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhVlj8LnKcO/",
+          "postId": "18124744727063515",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4059315915628270159",
+          "postId": "17921123388512142",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441653563229",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhVloW5HA--/",
+          "postId": "18155782177599603",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441653563229",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/realicebreaker/4059316207702810434",
+          "postId": "17925721179462382",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279513642252989",
+          "postId": "215095011697482_122279513642252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7541896467029032960/",
+          "postId": "urn:li:share:7541896467029032960",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "43",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-24T16:04:02.847Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_icebreaker_1798128242637.json",
+      "evaluatedAt": "2026-12-28T19:39:15.623Z",
+      "actualMetrics": {
+        "views": 32,
+        "impressions": 32,
+        "reach": 9,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 1,
+        "engagements": 1,
+        "engagementRate": 3.13,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:15.623Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 32,
+            "impressions": 32,
+            "reach": 9,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "CAROUSEL_ALBUM"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_matrix_1798131319169",
+      "libraryId": "fresh_matrix_1798131319156",
+      "dedupeKey": "matrix::orchestrate autonomous ai coding agents from one visual workflow studio",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "matrix",
+      "brandName": "Matrix",
+      "title": "Orchestrate autonomous AI coding agents from one visual workflow studio",
+      "coverHeadline": "Orchestrate autonomous AI coding agents from one",
+      "visualArchetype": "game_hud_keyart",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_poster",
+      "instagramPlacements": [
+        "post",
+        "story"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_matrix_1798131319169/matrix_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4059342322596159624",
+          "postId": "18105836441548401",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4059342382012645396",
+          "postId": "17940267909142413",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841471897005100",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhVrnMqDTSk/",
+          "postId": "18052635377831564",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841471897005100",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/the_matrix_agent/4059342531086745631",
+          "postId": "18016479179770958",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "48",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-24T16:56:09.653Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_matrix_1798131369579.json",
+      "evaluatedAt": "2026-12-28T19:39:18.518Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:18.518Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_contangoquant_1798163495715",
+      "libraryId": "fresh_contangoquant_1798163495598",
+      "dedupeKey": "contangoquant::read futures curves and volatility regimes with quantitative precision",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "contangoquant",
+      "brandName": "Contango Quant",
+      "title": "Read futures curves and volatility regimes with quantitative precision",
+      "coverHeadline": "Read futures curves and volatility regimes",
+      "visualArchetype": "editorial_ivory_magazine",
+      "colorPolarity": "light",
+      "postFormat": "editorial_motion_reel",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "myth_vs_reality",
+      "storyLayout": "story_vs_split",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 17,
+      "attributionAngle": "editorial_motion_reel_editorial_ivory_magazine_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/contangoquant/brushed_gold_waves.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_contangoquant_1798163495715/contangoquant_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhWo-3AD1gE/",
+          "postId": "17885168733632087",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4059612425539966393",
+          "postId": "17952528042368276",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhWpAtEjp24/",
+          "postId": "18177623707404769",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4059612564933299775",
+          "postId": "18084102272409814",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841448596806932",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhWpC4xjiUr/",
+          "postId": "17917834551589197",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841448596806932",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/contangoquantai/4059612697750895635",
+          "postId": "18008768328040329",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1698521378429598",
+          "postId": "1698521378429598",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "49",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-25T01:52:59.969Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_contangoquant_1798163579926.json",
+      "evaluatedAt": "2026-12-28T19:39:24.395Z",
+      "actualMetrics": {
+        "views": 25,
+        "impressions": 25,
+        "reach": 8,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 8,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:24.395Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 25,
+            "impressions": 25,
+            "reach": 8,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_sentaient_1798213979154",
+      "libraryId": "fresh_sentaient_1798213979026",
+      "dedupeKey": "sentaient::one unified ecosystem of specialized human centered ai web apps",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "title": "One unified ecosystem of specialized human-centered AI web apps",
+      "coverHeadline": "15 Powerful AI Apps. One Login",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "product_demo_reel",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "myth_vs_reality",
+      "storyLayout": "story_vs_split",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 7,
+      "attributionAngle": "product_demo_reel_monolith_hardware_frame_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/sentaient/sunlit_glass_pavilion.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_sentaient_1798213979154/sentaient_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhYJSjgGuUg/",
+          "postId": "17984390349156014",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060035993269053747",
+          "postId": "18106512014560367",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhYJUjbGmLm/",
+          "postId": "18448350697178587",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060036115440744062",
+          "postId": "18136838776837779",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/2186603705553154",
+          "postId": "2186603705553154",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7542256410110173185/",
+          "postId": "urn:li:share:7542256410110173185",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "50",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-25T15:54:19.950Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_sentaient_1798214059808.json",
+      "evaluatedAt": "2026-12-28T19:39:29.516Z",
+      "actualMetrics": {
+        "views": 12,
+        "impressions": 12,
+        "reach": 7,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 1,
+        "engagements": 1,
+        "engagementRate": 8.33,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:29.516Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 12,
+            "impressions": 12,
+            "reach": 7,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 2
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_interstellar_1798232369902",
+      "libraryId": "fresh_interstellar_1798232369801",
+      "dedupeKey": "interstellar::command full 3d orbital strategy right from a single browser tab",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Command full 3D orbital strategy right from a single browser tab",
+      "coverHeadline": "Command full 3D orbital strategy right",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "data_stat_card",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "problem_playbook",
+      "storyLayout": "story_vs_split",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 13,
+      "attributionAngle": "data_stat_card_comparison_vs_card_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/interstellar/emerald_nebula_void.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_interstellar_1798232369902/interstellar_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 72,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhYsYWPGkD-/",
+          "postId": "18360661357269175",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060190322315667767",
+          "postId": "18131688154899165",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhYsaztGuYi/",
+          "postId": "18171807562540299",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060190495892761649",
+          "postId": "18206304241384622",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhYsc4ZGqm7/",
+          "postId": "18084920591392217",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/interstellargame/4060190639337926748",
+          "postId": "18120266669616538",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279686400252989",
+          "postId": "215095011697482_122279686400252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "51",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-25T21:01:19.834Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_interstellar_1798232479739.json",
+      "evaluatedAt": "2026-12-28T19:39:33.968Z",
+      "actualMetrics": {
+        "views": 16,
+        "impressions": 16,
+        "reach": 7,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 1,
+        "engagements": 1,
+        "engagementRate": 6.25,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:33.968Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 16,
+            "impressions": 16,
+            "reach": 7,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_sphinx_1798246473516",
+      "libraryId": "fresh_sphinx_1798246473383",
+      "dedupeKey": "sphinx::waiting for a breach notification means your threat shield is too late",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "sphinx",
+      "brandName": "Sphinx",
+      "title": "Waiting for a breach notification means your threat shield is too late",
+      "coverHeadline": "Waiting for a breach notification means",
+      "visualArchetype": "swiss_color_flood",
+      "colorPolarity": "color",
+      "postFormat": "editorial_carousel",
+      "hookStyle": "before_after_proof",
+      "carouselStyle": "feature_teardown",
+      "storyLayout": "story_question_poll",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 16,
+      "attributionAngle": "editorial_carousel_swiss_color_flood_before_after_proof",
+      "backgroundAsset": "public/autopilot-bg/sphinx/ridge_overlook_dusk.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_sphinx_1798246473516/sphinx_story_9x16.jpg",
+      "slideCount": 5,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZHSP9DUNo/",
+          "postId": "18137174830689926",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060308665014771389",
+          "postId": "17961151158323615",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZHXCVJVMm/",
+          "postId": "17998845840062204",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060308983832245406",
+          "postId": "18033043427944989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZHbwbJQJo/",
+          "postId": "18148244662594830",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841480917335692",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sphinx_defense/4060309299789108055",
+          "postId": "18407129041203087",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279700392252989",
+          "postId": "215095011697482_122279700392252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7542393031098941440/",
+          "postId": "urn:li:share:7542393031098941440",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "52",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T00:57:11.573Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_sphinx_1798246631417.json",
+      "evaluatedAt": "2026-12-28T19:39:39.152Z",
+      "actualMetrics": {
+        "views": 20,
+        "impressions": 20,
+        "reach": 7,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:39.152Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 20,
+            "impressions": 20,
+            "reach": 7,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "CAROUSEL_ALBUM"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_mindwave_1798267924199",
+      "libraryId": "fresh_mindwave_1798267924089",
+      "dedupeKey": "mindwave::deep focus soundscapes tuned in minutes",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Deep focus soundscapes tuned in minutes",
+      "coverHeadline": "Deep focus soundscapes tuned in minutes",
+      "visualArchetype": "bento_feature_grid",
+      "colorPolarity": "hybrid",
+      "postFormat": "visual_bento_showcase",
+      "hookStyle": "before_after_proof",
+      "carouselStyle": "feature_teardown",
+      "storyLayout": "story_giant_stat",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 22,
+      "attributionAngle": "visual_bento_showcase_bento_feature_grid_before_after_proof",
+      "backgroundAsset": "public/mindwave_sleep_waves.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_mindwave_1798267924199/mindwave_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZwKwkGkMV/",
+          "postId": "17999116266066933",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060488486503514101",
+          "postId": "18125660683966543",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZwNLSmoQS/",
+          "postId": "18448266034176061",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060488629671869214",
+          "postId": "18138483694796015",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhZwPVRmkMQ/",
+          "postId": "18110685617146114",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/mindwave_frequencies/4060488767689639411",
+          "postId": "18129615520931801",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279727680252989",
+          "postId": "215095011697482_122279727680252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "57",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T06:53:39.172Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_mindwave_1798268019109.json",
+      "evaluatedAt": "2026-12-28T19:39:43.551Z",
+      "actualMetrics": {
+        "views": 16,
+        "impressions": 16,
+        "reach": 9,
+        "likes": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 3,
+        "engagements": 3,
+        "engagementRate": 18.75,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:43.551Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 16,
+            "impressions": 16,
+            "reach": 9,
+            "likes": 3,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_legaleagle_1798293182871",
+      "libraryId": "fresh_legaleagle_1798293182805",
+      "dedupeKey": "legaleagle::hidden auto renewal and ip clauses drain more value than headline rates",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "legaleagle",
+      "brandName": "Legal Eagle",
+      "title": "Hidden auto-renewal and IP clauses drain more value than headline rates",
+      "coverHeadline": "Hidden auto-renewal and IP clauses drain",
+      "visualArchetype": "monolith_hardware_frame",
+      "colorPolarity": "dark",
+      "postFormat": "editorial_motion_reel",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "feature_teardown",
+      "storyLayout": "story_vs_split",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 5,
+      "attributionAngle": "editorial_motion_reel_monolith_hardware_frame_costly_mistake",
+      "backgroundAsset": "public/app-media/legaleagle/demo_02.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_legaleagle_1798293182871/legaleagle_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060700243850659335",
+          "postId": "17967734367256184",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhagXWlD3aF/",
+          "postId": "18124381457056120",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/legal_eagle_ai/4060700440697739668",
+          "postId": "18030208880926800",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1524156806478288",
+          "postId": "1524156806478288",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "58",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T13:54:15.171Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_legaleagle_1798293255121.json",
+      "evaluatedAt": "2026-12-28T19:39:46.918Z",
+      "actualMetrics": {
+        "views": 1,
+        "impressions": 1,
+        "reach": 1,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:46.918Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 1,
+            "impressions": 1,
+            "reach": 1,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_autopilot_1798298782337",
+      "libraryId": "fresh_autopilot_1798298782230",
+      "dedupeKey": "autopilot::posting more generic templates actually hurts brand trust and reach",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "autopilot",
+      "brandName": "AutoPilot",
+      "title": "Posting more generic templates actually hurts brand trust and reach",
+      "coverHeadline": "Posting more generic templates actually hurts brand",
+      "visualArchetype": "editorial_ivory_magazine",
+      "colorPolarity": "light",
+      "postFormat": "product_demo_reel",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "step_by_step_guide",
+      "storyLayout": "story_bold_hook_card",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 7,
+      "attributionAngle": "product_demo_reel_editorial_ivory_magazine_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/autopilot/daylight_editorial_studio.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_autopilot_1798298782337/autopilot_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060747238948067946",
+          "postId": "17898155058686654",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060747326927733931",
+          "postId": "18229356127341712",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841414269373720",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DharER_pV7a/",
+          "postId": "18125829766950127",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841414269373720",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/flyautopilotai/4060747516988448784",
+          "postId": "18086200820722099",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "59",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T15:27:36.250Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_autopilot_1798298856208.json",
+      "evaluatedAt": "2026-12-28T19:39:51.451Z",
+      "actualMetrics": {
+        "views": 3,
+        "impressions": 3,
+        "reach": 1,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:51.451Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 3,
+            "impressions": 3,
+            "reach": 1,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_maya_1798309892084",
+      "libraryId": "fresh_maya_1798309891960",
+      "dedupeKey": "maya::static text chatbots push high intent visitors away in seconds",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "maya",
+      "brandName": "Maya",
+      "title": "Static text chatbots push high-intent visitors away in seconds",
+      "coverHeadline": "Static text chatbots push high-intent visitors away",
+      "visualArchetype": "comparison_vs_card",
+      "colorPolarity": "light",
+      "postFormat": "data_stat_card",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "myth_vs_reality",
+      "storyLayout": "story_giant_stat",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 10,
+      "attributionAngle": "data_stat_card_comparison_vs_card_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/maya/studio_prism.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_maya_1798309892084/maya_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbAM0fjZ5D/",
+          "postId": "18126223772285509",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060840435953539092",
+          "postId": "18195742477405860",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbAOe0jXWx/",
+          "postId": "18091827644316288",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060840565196844282",
+          "postId": "18152101567600127",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841468610651617",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbAQ4bjdvq/",
+          "postId": "18458444887127704",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841468610651617",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/maya_the_avatar/4060840736685097132",
+          "postId": "18034478822868638",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279782838252989",
+          "postId": "215095011697482_122279782838252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7542658708921663488/",
+          "postId": "urn:li:share:7542658708921663488",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "60",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T18:32:54.123Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_maya_1798309974010.json",
+      "evaluatedAt": "2026-12-28T19:39:56.752Z",
+      "actualMetrics": {
+        "views": 15,
+        "impressions": 15,
+        "reach": 5,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 13.33,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:39:56.752Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 15,
+            "impressions": 15,
+            "reach": 5,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_icebreaker_1798317370591",
+      "libraryId": "fresh_icebreaker_1798317370443",
+      "dedupeKey": "icebreaker::endless swiping never replaced real world human chemistry",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "icebreaker",
+      "brandName": "Icebreaker",
+      "title": "Endless swiping never replaced real-world human chemistry",
+      "coverHeadline": "Endless swiping never replaced real-world human",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "editorial_poster",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "problem_playbook",
+      "storyLayout": "story_bold_hook_card",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 12,
+      "attributionAngle": "editorial_poster_cinematic_action_poster_costly_mistake",
+      "backgroundAsset": "public/autopilot-bg/icebreaker/sunlit_cafe_table.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_icebreaker_1798317370591/icebreaker_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "partial",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram",
+        "x"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060903135800155849",
+          "postId": "18140176927892927",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060903249214154346",
+          "postId": "18003127596114544",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441653563229",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbOhM6I8FX/",
+          "postId": "18224148538357148",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441653563229",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/realicebreaker/4060903439509693584",
+          "postId": "17945962638402876",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279797358252989",
+          "postId": "215095011697482_122279797358252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "61",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T20:37:34.645Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_icebreaker_1798317454616.json",
+      "evaluatedAt": "2026-12-28T19:40:00.774Z",
+      "actualMetrics": {
+        "views": 0,
+        "impressions": 0,
+        "reach": 0,
+        "likes": 0,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 0,
+        "engagements": 0,
+        "engagementRate": 0,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:40:00.774Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "FEED": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_sentaient_1798323958125",
+      "libraryId": "fresh_sentaient_1798323958005",
+      "dedupeKey": "sentaient::one ecosystem of focused ai web apps",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "sentaient",
+      "brandName": "SentAIent",
+      "title": "One ecosystem of focused AI web apps",
+      "coverHeadline": "One ecosystem of focused AI web apps",
+      "visualArchetype": "cinematic_action_poster",
+      "colorPolarity": "cinema",
+      "postFormat": "visual_bento_showcase",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "myth_vs_reality",
+      "storyLayout": "story_bold_hook_card",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 14,
+      "attributionAngle": "visual_bento_showcase_bento_feature_grid_costly_mistake",
+      "backgroundAsset": "public/sentaient_cobalt_prism_keyart.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_sentaient_1798323958125/sentaient_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "partial",
+      "platforms": [
+        "instagram",
+        "telegram",
+        "x"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbbDxVjaXi/",
+          "postId": "18124113950100464",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4060958580882094939",
+          "postId": "18147548023718732",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhbbGPFjc_b/",
+          "postId": "18119437355145591",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4060958721391293272",
+          "postId": "18460588432135949",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "62",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-26T22:27:14.320Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_sentaient_1798324034301.json",
+      "evaluatedAt": "2026-12-28T19:40:03.754Z",
+      "actualMetrics": {
+        "views": 16,
+        "impressions": 16,
+        "reach": 5,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 12.5,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:40:03.754Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 16,
+            "impressions": 16,
+            "reach": 5,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 2
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_mindwave_1798346998767",
+      "libraryId": "ap_1792698164417_6gg29",
+      "dedupeKey": "mindwave::using synced audio visuals to lower stress and anxiety",
+      "contentOrigin": "library_archive",
+      "ratingTier": "90-100",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "title": "Using synced audio-visuals to lower stress and anxiety.",
+      "coverHeadline": "Stop fighting your own racing mind",
+      "visualArchetype": "split_editorial_diptych",
+      "colorPolarity": "hybrid",
+      "postFormat": "editorial_motion_reel",
+      "hookStyle": "costly_mistake",
+      "carouselStyle": "step_by_step_guide",
+      "storyLayout": "story_giant_stat",
+      "isTrialReel": true,
+      "trialGraduationStrategy": "SS_PERFORMANCE",
+      "publishHourPT": 20,
+      "attributionAngle": "editorial_motion_reel_split_editorial_diptych_costly_mistake",
+      "backgroundAsset": "public/mindwave_calm_sanctuary.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_mindwave_1798346998767/mindwave_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 2.4,
+        "vtr": 71,
+        "views": 3205,
+        "shares": 36,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": null,
+        "calibration": {
+          "status": "awaiting_telemetry",
+          "accuracyScore": 100,
+          "varianceViews": 0,
+          "variancePercent": 0,
+          "learningTakeaway": "Benchmark target established. Awaiting broadcast telemetry to calibrate."
+        },
+        "impressions": 6090,
+        "projections": {
+          "projectedCTR": 2.4,
+          "projectedVTR": 71,
+          "projectedViews": 3205,
+          "modelConfidence": 94,
+          "projectedShares": 36,
+          "projectedImpressions": 6090,
+          "projectedEngagementRate": 5.1
+        },
+        "engagementRate": 5.1,
+        "projectedViews": 3205,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 1987,
+            "engagementRate": 5.9,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "60%"
+          },
+          "Instagram Reels": {
+            "views": 1218,
+            "engagementRate": 4.6,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "25"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "partial",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram",
+        "x"
+      ],
+      "sourcePlatformTag": "tiktok,instagram",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhcHatAmKWI/",
+          "postId": "17981379180169378",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4061153677406652244",
+          "postId": "17924857995499668",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhcHdKrGNUB/",
+          "postId": "18107514680377771",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4061153871191932254",
+          "postId": "18122665691088190",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DhcHf0RmNa6/",
+          "postId": "17982263811181081",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841441184680710",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/mindwave_frequencies/4061154053929355398",
+          "postId": "18005215209046396",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1845092570029643",
+          "postId": "1845092570029643",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "63",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-27T04:53:38.507Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_mindwave_1798347217445.json",
+      "evaluatedAt": "2026-12-28T19:40:08.612Z",
+      "actualMetrics": {
+        "views": 14,
+        "impressions": 14,
+        "reach": 7,
+        "likes": 3,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 3,
+        "engagements": 3,
+        "engagementRate": 21.43,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:40:08.612Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 14,
+            "impressions": 14,
+            "reach": 7,
+            "likes": 3,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 3,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_legaleagle_1798414406640",
+      "libraryId": "ap_1794578478187_15mpl",
+      "dedupeKey": "legaleagle::why manual contract drafting is the biggest bottleneck in business deals",
+      "contentOrigin": "library_archive",
+      "ratingTier": "90-100",
+      "brandId": "legaleagle",
+      "brandName": "Legal Eagle",
+      "title": "Why manual contract drafting is the biggest bottleneck in business deals.",
+      "coverHeadline": "Close Deals Faster Now",
+      "visualArchetype": "sculptural_data_poster",
+      "colorPolarity": "dark",
+      "postFormat": "product_demo_reel",
+      "hookStyle": "before_after_proof",
+      "carouselStyle": "feature_teardown",
+      "storyLayout": "story_giant_stat",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 15,
+      "attributionAngle": "product_demo_reel_sculptural_data_poster_before_after_proof",
+      "backgroundAsset": "public/autopilot-bg/legaleagle/sunlit_marble_colonnade.jpg",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/output/lib_legaleagle_1798414406640/legaleagle_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 100,
+      "libraryScore": 93,
+      "libraryGrade": "S",
+      "projectedPerformance": {
+        "ctr": 4.4,
+        "vtr": 59,
+        "views": 2902,
+        "shares": 36,
+        "actuals": {
+          "status": "staged",
+          "actualVTR": null,
+          "actualViews": null,
+          "actualShares": null,
+          "actualImpressions": null,
+          "actualEngagementRate": null
+        },
+        "actualViews": 3799,
+        "calibration": {
+          "status": "overperforming",
+          "actualViews": 3799,
+          "calibratedAt": "2026-11-13T14:32:41.461Z",
+          "accuracyScore": 69,
+          "varianceViews": 897,
+          "projectedViews": 2902,
+          "variancePercent": 30.9,
+          "learningTakeaway": "High retention driven by dual-pane kinetic split-screen format and punchy 3s hook."
+        },
+        "impressions": 6978,
+        "projections": {
+          "projectedCTR": 4.4,
+          "projectedVTR": 59,
+          "projectedViews": 2902,
+          "modelConfidence": 92,
+          "projectedShares": 36,
+          "projectedImpressions": 6965,
+          "projectedEngagementRate": 5.7
+        },
+        "engagementRate": 5.6,
+        "projectedViews": 2902,
+        "actualImpressions": null,
+        "platformBreakdown": {
+          "TikTok": {
+            "views": 1799,
+            "engagementRate": 6.6,
+            "specificMetricLabel": "Completion Rate",
+            "specificMetricValue": "50%"
+          },
+          "Instagram Reels": {
+            "views": 1103,
+            "engagementRate": 5.1,
+            "specificMetricLabel": "Saves & Shares",
+            "specificMetricValue": "25"
+          }
+        },
+        "actualEngagementRate": null
+      },
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "telegram"
+      ],
+      "sourcePlatformTag": "tiktok,instagram",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DheH02nmNpC/",
+          "postId": "17918223633574357",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841444238790825",
+          "placement": "reel",
+          "url": "https://www.instagram.com/reel/DheH74XR1IK/",
+          "postId": "18478490896140735",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DheIAeomFUM/",
+          "postId": "17877640032646950",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "reel",
+          "url": "https://www.instagram.com/reel/DheIB71h182/",
+          "postId": "18124412327007787",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841467094169108",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.ai/4061719536814583771",
+          "postId": "18393241357224413",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/reel/1199224702597022",
+          "postId": "1199224702597022",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "64",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-27T23:39:10.885Z",
+      "logFile": "/Users/ute/Dev/sentaient_conversion_hub_7382-Website/autopilot/publisher/logs/run_legaleagle_1798414748822.json",
+      "evaluatedAt": "2026-12-28T19:40:12.409Z",
+      "actualMetrics": {
+        "views": 7,
+        "impressions": 7,
+        "reach": 5,
+        "likes": 2,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 2,
+        "engagements": 2,
+        "engagementRate": 28.57,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:40:12.409Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 7,
+            "impressions": 7,
+            "reach": 5,
+            "likes": 2,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 5
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 0
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          },
+          "REELS": {
+            "count": 2,
+            "mediaType": "VIDEO"
+          },
+          "STORY": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
+      }
+    },
+    {
+      "runId": "lib_interstellar_1798426167095",
+      "libraryId": "fresh_interstellar_1798426166737",
+      "dedupeKey": "interstellar::command 3d space fleets in your browser",
+      "contentOrigin": "fresh_generated",
+      "ratingTier": "new",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "title": "Command 3D space fleets in your browser",
+      "coverHeadline": "Command 3D space fleets in your browser",
+      "visualArchetype": "comparison_vs_card",
+      "colorPolarity": "light",
+      "postFormat": "data_stat_card",
+      "hookStyle": "rapid_playbook",
+      "carouselStyle": "step_by_step_guide",
+      "storyLayout": "story_bold_hook_card",
+      "isTrialReel": false,
+      "trialGraduationStrategy": null,
+      "publishHourPT": 18,
+      "attributionAngle": "data_stat_card_comparison_vs_card_rapid_playbook",
+      "backgroundAsset": "public/deep_space_bg.png",
+      "instagramPlacements": [
+        "post",
+        "story",
+        "reel"
+      ],
+      "storyPath": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/output/lib_interstellar_1798426167095/interstellar_story_9x16.jpg",
+      "slideCount": 1,
+      "qaScore": 94,
+      "libraryScore": 95,
+      "libraryGrade": "NEW",
+      "projectedPerformance": null,
+      "status": "published",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "linkedin",
+        "telegram"
+      ],
+      "sourcePlatformTag": "instagram,facebook,linkedin",
+      "requestIds": [],
+      "liveUrls": [
+        {
+          "platform": "instagram",
+          "accountId": "17841409511908367",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/Dhed-dRCYTo/",
+          "postId": "18073838099787274",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "post",
+          "url": "https://www.instagram.com/p/DheeI0CiThB/",
+          "postId": "18134773246917855",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "instagram",
+          "accountId": "17841466889608731",
+          "placement": "story",
+          "url": "https://www.instagram.com/stories/sentaient.sai/4061817133469396068",
+          "postId": "18131122480918386",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/215095011697482_122279966678252989",
+          "postId": "215095011697482_122279966678252989",
+          "status": "completed",
+          "provider": "direct_meta_graph"
+        },
+        {
+          "platform": "linkedin",
+          "accountId": "urn:li:organization:103042291",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7543146936846110721/",
+          "postId": "urn:li:share:7543146936846110721",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "linkedin",
+          "accountId": "urn:li:person:shgjMibRuR",
+          "url": "https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A7543146941166100480/",
+          "postId": "urn:li:share:7543146941166100480",
+          "status": "completed",
+          "provider": "direct_linkedin_api"
+        },
+        {
+          "platform": "telegram",
+          "url": null,
+          "postId": "67",
+          "status": "completed",
+          "provider": "direct_telegram_bot"
+        }
+      ],
+      "publishedAt": "2026-12-28T02:52:59.168Z",
+      "logFile": "/home/runner/work/sentaient_conversion_hub_7382/sentaient_conversion_hub_7382/autopilot/publisher/logs/run_interstellar_1798426378157.json",
+      "evaluatedAt": "2026-12-28T19:40:16.124Z",
+      "actualMetrics": {
+        "views": 3,
+        "impressions": 3,
+        "reach": 2,
+        "likes": 1,
+        "comments": 0,
+        "shares": 0,
+        "saves": 0,
+        "replies": 0,
+        "clicks": 0,
+        "totalInteractions": 1,
+        "engagements": 1,
+        "engagementRate": 33.33,
+        "source": "direct_meta_graph_v22",
+        "syncedAt": "2026-12-28T19:40:16.124Z",
+        "byPlatform": {
+          "instagram": {
+            "views": 3,
+            "impressions": 3,
+            "reach": 2,
+            "likes": 1,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 3
+          },
+          "facebook": {
+            "views": 0,
+            "impressions": 0,
+            "reach": 0,
+            "likes": 0,
+            "comments": 0,
+            "shares": 0,
+            "saves": 0,
+            "replies": 0,
+            "clicks": 0,
+            "count": 1
+          }
+        },
+        "byMediaProduct": {
+          "FEED": {
+            "count": 2,
+            "mediaType": "IMAGE"
+          },
+          "STORY": {
+            "count": 1,
+            "mediaType": "IMAGE"
+          }
+        }
       }
     }
   ]

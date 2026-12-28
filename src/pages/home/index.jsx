@@ -88,8 +88,29 @@ const PortfolioHome = () => {
         </button>
       </div>
 
-      <MayaLauncherButton isOpen={mayaOpen} onClick={() => setMayaOpen(true)} />
-      <AskMayaConcierge isOpen={mayaOpen} onClose={() => setMayaOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
+      <MayaLauncherButton
+        isOpen={mayaOpen}
+        onClick={() => setMayaOpen(true)}
+        appId="sentaient"
+        analyticsContext={{
+          embedSource: 'sentaient_site',
+          appId: 'sentaient',
+          hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+          hostPath: '/landing',
+        }}
+      />
+      <AskMayaConcierge
+        isOpen={mayaOpen}
+        onClose={() => setMayaOpen(false)}
+        appId="sentaient"
+        analyticsContext={{
+          embedSource: 'sentaient_site',
+          appId: 'sentaient',
+          hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+          hostPath: '/landing',
+        }}
+        onOpenSandbox={(id) => setSandboxApp(id)}
+      />
       <EcosystemDirectoryModal isOpen={directoryOpen} onClose={() => setDirectoryOpen(false)} onOpenSandbox={(id) => setSandboxApp(id)} />
       <MiniSandboxDrawer appNameOrId={sandboxApp} isOpen={Boolean(sandboxApp)} onClose={() => setSandboxApp(null)} />
       <PassportModal isOpen={passportOpen} onClose={() => setPassportOpen(false)} />

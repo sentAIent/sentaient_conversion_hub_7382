@@ -359,6 +359,9 @@ const VRMScene = ({
   const glbAnimatedQuatBonesRef = useRef<Set<string>>(new Set());
   const glbGestureAppliedRef = useRef(false);
   const glbLegPoseAppliedRef = useRef(false);
+  const glbArmPoseAppliedRef = useRef(false);
+  const glbSitOffsetYRef = useRef(0);
+  const vrmRestHipsPosYRef = useRef<number | null>(null);
   const glbMorphMeshesRef = useRef<THREE.Mesh[]>([]);
   const limbChainsRef = useRef<Partial<Record<LimbChainId, ResolvedLimbChain>>>({});
   const limbRestPosesRef = useRef<LimbRestPoseMap>({});
@@ -505,29 +508,31 @@ const VRMScene = ({
     let dist = fullDist;
     let targetY = faceY;
     let posY = faceY * 0.45;
+    const isSitting = bodyPose?.stance === 'sit';
+    const sitDeltaY = isSitting && !isBust ? -0.28 : 0;
     if (activeShotId === 'face') {
-      dist = isBust ? Math.max(0.75, fullDist * 0.58) : Math.max(0.86, fullDist * 0.42);
-      targetY = faceY;
-      posY = faceY;
+      dist = isBust ? Math.max(0.75, fullDist * 0.58) : Math.max(isSitting ? fullDist * 0.56 : 0.86, fullDist * 0.42);
+      targetY = faceY + sitDeltaY;
+      posY = targetY;
     } else if (activeShotId === 'portrait') {
-      dist = isBust ? Math.max(0.95, fullDist * 0.72) : Math.max(1.16, fullDist * 0.58);
-      targetY = isBust ? faceY : faceY * 0.85;
+      dist = isBust ? Math.max(0.95, fullDist * 0.72) : Math.max(isSitting ? fullDist * 0.68 : 1.16, fullDist * 0.58);
+      targetY = (isBust ? faceY : faceY * 0.85) + sitDeltaY;
       posY = targetY;
     } else if (activeShotId === 'three_quarter') {
       dist = isBust ? Math.max(1.08, fullDist * 0.82) : Math.max(1.38, fullDist * 0.72);
-      targetY = isBust ? faceY : faceY * 0.65;
+      targetY = (isBust ? faceY : faceY * 0.65) + sitDeltaY;
       posY = targetY + 0.04;
     } else {
-      dist = fullDist;
-      targetY = faceY;
-      posY = faceY * 0.45;
+      dist = isSitting && !isBust ? Math.min(5.5, fullDist * 1.16) : fullDist;
+      targetY = isSitting && !isBust ? Math.max(-0.22, faceY * 0.2 + sitDeltaY) : faceY * 0.55;
+      posY = isSitting && !isBust ? targetY + 0.06 : faceY * 0.45;
     }
     const yaw = shotCfg.yawOffsetRad || 0;
     const nextPos = new THREE.Vector3(Math.sin(yaw) * dist, posY, Math.cos(yaw) * dist);
     const nextTarget = new THREE.Vector3(0, targetY, 0);
     cameraAnimRef.current = { pos: nextPos, target: nextTarget };
     onFrameFaceTarget?.(targetY);
-  }, [activeShotId, resetViewNonce, isProcedural, onFrameFaceTarget]);
+  }, [activeShotId, resetViewNonce, isProcedural, onFrameFaceTarget, bodyPose?.stance]);
 
   // Right-click & drag head, arms, and legs via pointer-captured physical IK
   useEffect(() => {
@@ -705,6 +710,10 @@ const VRMScene = ({
     glbLastArmOffsetQuatsRef.current = {};
     glbAnimatedQuatBonesRef.current = new Set();
     glbGestureAppliedRef.current = false;
+    glbArmPoseAppliedRef.current = false;
+    glbLegPoseAppliedRef.current = false;
+    glbSitOffsetYRef.current = 0;
+    vrmRestHipsPosYRef.current = null;
     glbMorphMeshesRef.current = [];
 
     if (isProcedural) {
@@ -764,7 +773,7 @@ const VRMScene = ({
         const isBust = isBustModelRef.current;
         const shotCfg = AVATAR_CAMERA_SHOTS[activeShotId];
         let initDist = dist;
-        let initTargetY = faceY;
+        let initTargetY = isBust ? faceY : faceY * 0.55;
         let initPosY = faceY * 0.45;
         if (activeShotId === 'face') {
           initDist = isBust ? Math.max(0.75, dist * 0.58) : Math.max(0.86, dist * 0.42);
@@ -1305,6 +1314,8 @@ const VRMScene = ({
             manualLimbPosesRef.current.clear();
             manualHeadPoseRef.current = null;
             onDragStateChange?.({ activeLimbLabel: null, hasManualPose: false });
+            const vrmRestHips = vrmInstance.humanoid?.getNormalizedBoneNode("hips");
+            vrmRestHipsPosYRef.current = vrmRestHips ? vrmRestHips.position.y : 0.9;
             captureAvatarRigRestState(vrmInstance.scene, vrmInstance);
 
             setVrm(vrmInstance);
@@ -1787,8 +1798,28 @@ const VRMScene = ({
         }
       }
 
-      // Apply custom bodyPose offsets on GLB humanoid bones (arms, hands, legs, sit/stand)
-      if (bodyPose) {
+      // Apply custom bodyPose offsets & seated grounding on GLB humanoid bones (arms, hands, legs, sit/stand)
+      const isGlbSitting = bodyPose?.stance === 'sit';
+      const glbSpread = bodyPose?.legSpread || 0;
+      const targetGlbSitOffset = isGlbSitting && !baseVrmUrl.includes("sculpt-bust") ? -0.32 : 0;
+      glbSitOffsetYRef.current = THREE.MathUtils.lerp(glbSitOffsetYRef.current, targetGlbSitOffset, 0.18);
+      if (Math.abs(glbSitOffsetYRef.current) < 0.001 && targetGlbSitOffset === 0) glbSitOffsetYRef.current = 0;
+      root.userData.__sitOffsetY = glbSitOffsetYRef.current;
+      if (
+        !baseVrmUrl.includes("sculpt-bust") &&
+        (root.userData.__groundedRootY !== undefined || root.userData.__restRootY !== undefined)
+      ) {
+        const baseRootY = root.userData.__groundedRootY ?? root.userData.__restRootY ?? root.position.y;
+        root.position.y = baseRootY + glbSitOffsetYRef.current;
+      }
+
+      const hasCustomArmPose = Boolean(
+        bodyPose &&
+          ((typeof bodyPose.leftArmRaise === 'number' && Math.abs(bodyPose.leftArmRaise) > 1e-4) ||
+            (typeof bodyPose.rightArmRaise === 'number' && Math.abs(bodyPose.rightArmRaise) > 1e-4))
+      );
+      if (hasCustomArmPose && bodyPose) {
+        glbArmPoseAppliedRef.current = true;
         if (lArmChain && !manualLimbPosesRef.current.has('leftArm') && typeof bodyPose.leftArmRaise === 'number' && Math.abs(bodyPose.leftArmRaise) > 1e-4) {
           applyAnatomicalArmPose(
             lArmChain,
@@ -1815,47 +1846,43 @@ const VRMScene = ({
         } else if (rightArm && !rArmChain && typeof bodyPose.rightArmRaise === 'number' && bodyPose.rightArmRaise !== 0) {
           applyArmOffset(rightArm, 'rightArm', new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, bodyPose.rightArmRaise)));
         }
-        const leftHand = findNormalizedBone(root, ["mixamorigLeftHand", "mixamorig:LeftHand", "LeftHand", "Bip01 L Hand"]);
-        const rightHand = findNormalizedBone(root, ["mixamorigRightHand", "mixamorig:RightHand", "RightHand", "Bip01 R Hand"]);
-        if (leftHand && typeof bodyPose.leftHandCurl === 'number') leftHand.rotation.x = THREE.MathUtils.clamp(bodyPose.leftHandCurl, -0.7, 0.7);
-        if (rightHand && typeof bodyPose.rightHandCurl === 'number') rightHand.rotation.x = THREE.MathUtils.clamp(bodyPose.rightHandCurl, -0.7, 0.7);
-        const lLegChain = limbChainsRef.current.leftLeg;
-        const rLegChain = limbChainsRef.current.rightLeg;
-        const isSitting = bodyPose.stance === 'sit';
-        const spread = bodyPose.legSpread || 0;
-        if (isSitting || Math.abs(spread) > 1e-4) {
-          if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) {
-            applyAnatomicalLegPose(lLegChain, {
-              flexionRad: isSitting ? 1.38 : 0,
-              abductionRad: spread,
-              kneeFlexionRad: isSitting ? 1.42 : 0,
-            }, glbCollisionCtx);
-          }
-          if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) {
-            applyAnatomicalLegPose(rLegChain, {
-              flexionRad: isSitting ? 1.38 : 0,
-              abductionRad: spread,
-              kneeFlexionRad: isSitting ? 1.42 : 0,
-            }, glbCollisionCtx);
-          }
-          glbLegPoseAppliedRef.current = true;
-        } else if (glbLegPoseAppliedRef.current) {
-          const resetChains: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
-          if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) resetChains.leftLeg = lLegChain;
-          if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) resetChains.rightLeg = rLegChain;
-          if (Object.keys(resetChains).length > 0) {
-            restoreLimbRestPoses(resetChains, limbRestPosesRef.current);
-          }
-          glbLegPoseAppliedRef.current = false;
+      } else if (glbArmPoseAppliedRef.current && gWeight <= 0.01) {
+        const resetArms: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
+        if (lArmChain && !manualLimbPosesRef.current.has('leftArm')) resetArms.leftArm = lArmChain;
+        if (rArmChain && !manualLimbPosesRef.current.has('rightArm')) resetArms.rightArm = rArmChain;
+        if (Object.keys(resetArms).length > 0) {
+          restoreLimbRestPoses(resetArms, limbRestPosesRef.current);
         }
+        glbArmPoseAppliedRef.current = false;
+      }
+
+      const leftHand = findNormalizedBone(root, ["mixamorigLeftHand", "mixamorig:LeftHand", "LeftHand", "Bip01 L Hand"]);
+      const rightHand = findNormalizedBone(root, ["mixamorigRightHand", "mixamorig:RightHand", "RightHand", "Bip01 R Hand"]);
+      if (leftHand && typeof bodyPose?.leftHandCurl === 'number') leftHand.rotation.x = THREE.MathUtils.clamp(bodyPose.leftHandCurl, -0.7, 0.7);
+      if (rightHand && typeof bodyPose?.rightHandCurl === 'number') rightHand.rotation.x = THREE.MathUtils.clamp(bodyPose.rightHandCurl, -0.7, 0.7);
+
+      const lLegChain = limbChainsRef.current.leftLeg;
+      const rLegChain = limbChainsRef.current.rightLeg;
+      if (isGlbSitting || Math.abs(glbSpread) > 1e-4) {
+        if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) {
+          applyAnatomicalLegPose(lLegChain, {
+            flexionRad: isGlbSitting ? 1.38 : 0,
+            abductionRad: glbSpread,
+            kneeFlexionRad: isGlbSitting ? 1.42 : 0,
+          }, glbCollisionCtx);
+        }
+        if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) {
+          applyAnatomicalLegPose(rLegChain, {
+            flexionRad: isGlbSitting ? 1.38 : 0,
+            abductionRad: glbSpread,
+            kneeFlexionRad: isGlbSitting ? 1.42 : 0,
+          }, glbCollisionCtx);
+        }
+        glbLegPoseAppliedRef.current = true;
       } else if (glbLegPoseAppliedRef.current) {
         const resetChains: Partial<Record<LimbChainId, ResolvedLimbChain>> = {};
-        if (limbChainsRef.current.leftLeg && !manualLimbPosesRef.current.has('leftLeg')) {
-          resetChains.leftLeg = limbChainsRef.current.leftLeg;
-        }
-        if (limbChainsRef.current.rightLeg && !manualLimbPosesRef.current.has('rightLeg')) {
-          resetChains.rightLeg = limbChainsRef.current.rightLeg;
-        }
+        if (lLegChain && !manualLimbPosesRef.current.has('leftLeg')) resetChains.leftLeg = lLegChain;
+        if (rLegChain && !manualLimbPosesRef.current.has('rightLeg')) resetChains.rightLeg = rLegChain;
         if (Object.keys(resetChains).length > 0) {
           restoreLimbRestPoses(resetChains, limbRestPosesRef.current);
         }
@@ -2227,9 +2254,16 @@ const VRMScene = ({
         const rUpLeg = currentVrm.humanoid.getNormalizedBoneNode("rightUpperLeg");
         const lLowLeg = currentVrm.humanoid.getNormalizedBoneNode("leftLowerLeg");
         const rLowLeg = currentVrm.humanoid.getNormalizedBoneNode("rightLowerLeg");
-        const isSitting = bp.stance === 'sit';
-        const spread = bp.legSpread || 0;
-        if (hips) hips.position.y = isSitting ? -0.34 : 0;
+        const isSitting = bp?.stance === 'sit';
+        const spread = bp?.legSpread || 0;
+        if (hips) {
+          if (vrmRestHipsPosYRef.current === null) {
+            vrmRestHipsPosYRef.current = hips.position.y;
+          }
+          const restHipsY = vrmRestHipsPosYRef.current ?? 0.9;
+          const targetHipsY = restHipsY + (isSitting ? -0.32 : 0);
+          hips.position.y = THREE.MathUtils.lerp(hips.position.y, targetHipsY, 0.22);
+        }
         if ((isSitting || Math.abs(spread) > 1e-4) && limbChainsRef.current.leftLeg && limbChainsRef.current.rightLeg) {
           if (!isLeftLegDragged) {
             applyAnatomicalLegPose(
@@ -2247,16 +2281,39 @@ const VRMScene = ({
           }
         } else {
           if (lUpLeg && !isLeftLegDragged) {
-            lUpLeg.rotation.x = isSitting ? -1.35 : 0;
-            lUpLeg.rotation.z = sign * spread;
+            lUpLeg.rotation.x = THREE.MathUtils.lerp(lUpLeg.rotation.x, isSitting ? -1.35 : 0, 0.22);
+            lUpLeg.rotation.z = THREE.MathUtils.lerp(lUpLeg.rotation.z, sign * spread, 0.22);
           }
           if (rUpLeg && !isRightLegDragged) {
-            rUpLeg.rotation.x = isSitting ? -1.35 : 0;
-            rUpLeg.rotation.z = -sign * spread;
+            rUpLeg.rotation.x = THREE.MathUtils.lerp(rUpLeg.rotation.x, isSitting ? -1.35 : 0, 0.22);
+            rUpLeg.rotation.z = THREE.MathUtils.lerp(rUpLeg.rotation.z, -sign * spread, 0.22);
           }
-          if (lLowLeg && !isLeftLegDragged) lLowLeg.rotation.x = isSitting ? 1.4 : 0;
-          if (rLowLeg && !isRightLegDragged) rLowLeg.rotation.x = isSitting ? 1.4 : 0;
+          if (lLowLeg && !isLeftLegDragged) {
+            lLowLeg.rotation.x = THREE.MathUtils.lerp(lLowLeg.rotation.x, isSitting ? 1.4 : 0, 0.22);
+          }
+          if (rLowLeg && !isRightLegDragged) {
+            rLowLeg.rotation.x = THREE.MathUtils.lerp(rLowLeg.rotation.x, isSitting ? 1.4 : 0, 0.22);
+          }
         }
+      } else {
+        const hips = currentVrm.humanoid.getNormalizedBoneNode("hips");
+        if (hips && vrmRestHipsPosYRef.current !== null) {
+          hips.position.y = THREE.MathUtils.lerp(hips.position.y, vrmRestHipsPosYRef.current, 0.22);
+        }
+        const lUpLeg = currentVrm.humanoid.getNormalizedBoneNode("leftUpperLeg");
+        const rUpLeg = currentVrm.humanoid.getNormalizedBoneNode("rightUpperLeg");
+        const lLowLeg = currentVrm.humanoid.getNormalizedBoneNode("leftLowerLeg");
+        const rLowLeg = currentVrm.humanoid.getNormalizedBoneNode("rightLowerLeg");
+        if (lUpLeg && !isLeftLegDragged) {
+          lUpLeg.rotation.x = THREE.MathUtils.lerp(lUpLeg.rotation.x, 0, 0.22);
+          lUpLeg.rotation.z = THREE.MathUtils.lerp(lUpLeg.rotation.z, 0, 0.22);
+        }
+        if (rUpLeg && !isRightLegDragged) {
+          rUpLeg.rotation.x = THREE.MathUtils.lerp(rUpLeg.rotation.x, 0, 0.22);
+          rUpLeg.rotation.z = THREE.MathUtils.lerp(rUpLeg.rotation.z, 0, 0.22);
+        }
+        if (lLowLeg && !isLeftLegDragged) lLowLeg.rotation.x = THREE.MathUtils.lerp(lLowLeg.rotation.x, 0, 0.22);
+        if (rLowLeg && !isRightLegDragged) rLowLeg.rotation.x = THREE.MathUtils.lerp(rLowLeg.rotation.x, 0, 0.22);
       }
 
       if (manualLimbPosesRef.current.size > 0) {
@@ -2373,11 +2430,13 @@ function RoomProps3D({
   mode = 'none',
   whiteboardText,
   accentColor = '#22d3ee',
+  feetY = -0.82,
 }: {
   stance?: 'stand' | 'sit';
   mode?: 'none' | 'study-desk' | 'cafe' | 'ielts-examiner';
   whiteboardText?: string;
   accentColor?: string;
+  feetY?: number;
 }) {
   const showChair = stance === 'sit' || mode !== 'none';
   const showDesk = mode !== 'none';
@@ -2420,7 +2479,7 @@ function RoomProps3D({
   if (!showChair && !showDesk) return null;
 
   return (
-    <group position={[0, -0.82, 0]}>
+    <group position={[0, feetY, 0]}>
       {showChair && (
         <group position={[0, 0.34, -0.16]}>
           {/* Seat */}
@@ -2974,6 +3033,7 @@ const VrmMaya = ({
               mode={roomPropMode}
               whiteboardText={whiteboardText}
               accentColor={chronosLineColor || theme.lightColor}
+              feetY={feetY}
             />
 
             <group position={peerAvatarUrl ? [-0.44, 0, 0] : [0, 0, 0]}>

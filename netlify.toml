@@ -290,6 +290,18 @@
   force = true
 
 [[redirects]]
+  from = "/api/maya-habits"
+  to = "/.netlify/functions/maya-habits"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/maya-connections"
+  to = "/.netlify/functions/maya-connections"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maya-cloud-sync"
   to = "/.netlify/functions/maya-cloud-sync"
   status = 200

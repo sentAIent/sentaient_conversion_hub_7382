@@ -24,6 +24,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import MiAmorGiftVfxOverlay from './MiAmorGiftVfxOverlay';
+import MiAmorSplitStage from './MiAmorSplitStage';
+import {
+  DEFAULT_MI_AMOR_BACKDROP_ID,
+  loadSavedBackdropId,
+  resolveRoomCodeFromState,
+  saveBackdropId,
+  syncMiAmorRoom,
+} from '../../services/miAmorSync';
 import {
   MI_AMOR_CASH_PACKS,
   MI_AMOR_CURRENCY,
@@ -102,6 +110,9 @@ export default function MiAmorPlaygroundWorkspace({
   activeAvatarUrl = '/avatars/everyday/everyday-barista.glb',
   initialInviteCode = '',
   onSpeakScript = null,
+  stageInExternalPane = false,
+  onStageStateChange = null,
+  stageOverrides = null,
 }) {
   const [storeState, setStoreState] = useState(() => loadMiAmorState());
   const [relState, setRelState] = useState(() => loadRelationshipsState());
@@ -121,6 +132,8 @@ export default function MiAmorPlaygroundWorkspace({
     () => relState.couples.partner?.displayName || 'Alex'
   );
   const [stage3dEnabled, setStage3dEnabled] = useState(true);
+  const [backdropId, setBackdropId] = useState(() => loadSavedBackdropId());
+  const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'syncing' | 'synced'
   const [giftNoteDraft, setGiftNoteDraft] = useState('');
 
   // Singles state
@@ -174,6 +187,152 @@ export default function MiAmorPlaygroundWorkspace({
       setActiveTab('couples');
     }
   }, [initialInviteCode]);
+
+  const handleChangeBackdrop = (nextBackdropId) => {
+    const saved = saveBackdropId(nextBackdropId || DEFAULT_MI_AMOR_BACKDROP_ID);
+    setBackdropId(saved);
+  };
+
+  const handleChangeUserAvatar = (nextAvatarId) => {
+    if (!nextAvatarId) return;
+    const nextRel = {
+      ...relState,
+      userProfile: {
+        ...relState.userProfile,
+        avatarId: nextAvatarId,
+      },
+    };
+    setRelState(saveRelationshipsState(nextRel));
+  };
+
+  const handleChangePartnerAvatar = (nextAvatarId) => {
+    if (!nextAvatarId) return;
+    setRoomPartnerAvatar(nextAvatarId);
+    if (relState.couples?.partner) {
+      const nextRel = {
+        ...relState,
+        couples: {
+          ...relState.couples,
+          partner: {
+            ...relState.couples.partner,
+            avatarId: nextAvatarId,
+          },
+        },
+      };
+      setRelState(saveRelationshipsState(nextRel));
+    }
+  };
+
+  const handleSyncRoom = async (silent = false) => {
+    setSyncStatus('syncing');
+    const roomCode = resolveRoomCodeFromState(relState);
+    const res = await syncMiAmorRoom({
+      roomCode,
+      snapshot: {
+        userName: relState.userProfile.displayName || 'You',
+        userAvatarId: relState.userProfile.avatarId || activeAvatarUrl,
+        partnerName: roomPartnerName || 'Alex',
+        partnerAvatarId: roomPartnerAvatar || activeAvatarUrl,
+        backdropId,
+        dualView,
+        sharedMessages: relState.couples.sharedMessages || [],
+        keepsakes: [
+          ...(storeState.keepsakes?.sentGifts || []),
+          ...(storeState.keepsakes?.receivedGifts || []),
+        ],
+        checkIns: relState.couples.checkIns || [],
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    if (res.ok && res.room) {
+      setSyncStatus('synced');
+      if (res.room.backdropId) setBackdropId(saveBackdropId(res.room.backdropId));
+      if (Array.isArray(res.room.sharedMessages) && res.room.sharedMessages.length > 0) {
+        const mergedRel = {
+          ...relState,
+          couples: {
+            ...relState.couples,
+            sharedMessages: res.room.sharedMessages,
+          },
+        };
+        setRelState(saveRelationshipsState(mergedRel));
+      }
+      if (!silent) {
+        showToast(`Room synced (${res.storage === 'supabase' ? 'Cloud' : 'Relay'}) · ${roomCode}`, 'emerald');
+      }
+    } else {
+      setSyncStatus('local');
+      if (!silent) {
+        showToast('Saved locally — cloud room sync activates automatically when connected.', 'amber');
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (typeof stageOverrides?.dualView === 'boolean') {
+      setDualView(stageOverrides.dualView);
+    }
+  }, [stageOverrides?.dualView]);
+
+  useEffect(() => {
+    if (typeof stageOverrides?.stage3dEnabled === 'boolean') {
+      setStage3dEnabled(stageOverrides.stage3dEnabled);
+    }
+  }, [stageOverrides?.stage3dEnabled]);
+
+  useEffect(() => {
+    if (typeof stageOverrides?.backdropId === 'string' && stageOverrides.backdropId) {
+      setBackdropId(saveBackdropId(stageOverrides.backdropId));
+    }
+  }, [stageOverrides?.backdropId]);
+
+  useEffect(() => {
+    if (typeof stageOverrides?.userAvatarUrl === 'string' && stageOverrides.userAvatarUrl) {
+      handleChangeUserAvatar(stageOverrides.userAvatarUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageOverrides?.userAvatarUrl]);
+
+  useEffect(() => {
+    if (typeof stageOverrides?.partnerAvatarUrl === 'string' && stageOverrides.partnerAvatarUrl) {
+      handleChangePartnerAvatar(stageOverrides.partnerAvatarUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageOverrides?.partnerAvatarUrl]);
+
+  useEffect(() => {
+    if (typeof onStageStateChange !== 'function') return;
+    onStageStateChange({
+      ageVerified: Boolean(relState.ageVerified18Plus),
+      userAvatarUrl: relState.userProfile.avatarId || activeAvatarUrl,
+      userName: relState.userProfile.displayName || 'You',
+      partnerAvatarUrl: roomPartnerAvatar || activeAvatarUrl,
+      partnerName: roomPartnerName || 'Alex',
+      activeExpression,
+      activeGesture,
+      dualView,
+      stage3dEnabled,
+      backdropId,
+      activeBurst,
+    });
+  }, [
+    onStageStateChange,
+    relState.ageVerified18Plus,
+    relState.userProfile.avatarId,
+    relState.userProfile.displayName,
+    activeAvatarUrl,
+    roomPartnerAvatar,
+    roomPartnerName,
+    activeExpression,
+    activeGesture,
+    dualView,
+    stage3dEnabled,
+    backdropId,
+    activeBurst,
+  ]);
+
+  const useStandaloneSplitShell = !embedded && !stageInExternalPane;
+  const stageMovedToSide = stageInExternalPane || useStandaloneSplitShell;
 
   const showToast = (msg, tone = 'rose') => {
     setToast({ msg, tone, id: Date.now() });
@@ -527,7 +686,7 @@ export default function MiAmorPlaygroundWorkspace({
   return (
     <div
       data-testid="mi-amor-workspace"
-      className={`flex flex-col text-rose-50 ${embedded ? 'h-full max-h-full overflow-hidden' : 'min-h-screen'}`}
+      className={`flex flex-col text-rose-50 ${embedded ? 'h-full max-h-full overflow-hidden' : 'min-h-screen lg:h-screen lg:overflow-hidden'}`}
       style={{
         background: 'linear-gradient(160deg, #270b18 0%, #15060d 55%, #0d0409 100%)',
       }}
@@ -576,6 +735,20 @@ export default function MiAmorPlaygroundWorkspace({
             className="rounded-full bg-gradient-to-r from-amber-400 to-rose-400 px-2.5 py-1 text-[11px] font-bold text-[#210712] hover:brightness-110 cursor-pointer"
           >
             Daily +Gold
+          </button>
+          <button
+            type="button"
+            data-testid="mi-amor-sync-btn"
+            onClick={() => handleSyncRoom(false)}
+            disabled={syncStatus === 'syncing'}
+            className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer ${
+              syncStatus === 'synced'
+                ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                : 'border-rose-300/35 bg-white/5 text-rose-100 hover:bg-white/10'
+            }`}
+            title="Sync shared room notes, keepsakes, avatars & backdrop across devices"
+          >
+            {syncStatus === 'syncing' ? 'Syncing…' : syncStatus === 'synced' ? 'Synced' : 'Sync Room'}
           </button>
           {embedded && (
             <a
@@ -641,106 +814,214 @@ export default function MiAmorPlaygroundWorkspace({
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className={useStandaloneSplitShell ? 'flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden' : 'flex-1 min-h-0 flex flex-col overflow-hidden'}>
+        {useStandaloneSplitShell && (
+          <div className="shrink-0 h-[440px] lg:h-auto lg:w-[42%] lg:min-w-[380px] lg:max-w-[540px] border-b lg:border-b-0 lg:border-r border-rose-400/20 overflow-hidden">
+            <MiAmorSplitStage
+              ageVerified={Boolean(relState.ageVerified18Plus)}
+              userAvatarUrl={relState.userProfile.avatarId || activeAvatarUrl}
+              userName={relState.userProfile.displayName || 'You'}
+              partnerAvatarUrl={roomPartnerAvatar || activeAvatarUrl}
+              partnerName={roomPartnerName || 'Alex'}
+              activeExpression={activeExpression}
+              activeGesture={activeGesture}
+              dualView={dualView}
+              stage3dEnabled={stage3dEnabled}
+              backdropId={backdropId}
+              activeBurst={activeBurst}
+              onToggleDualView={() => setDualView((v) => !v)}
+              onToggleStage3d={() => setStage3dEnabled((v) => !v)}
+              onChangeBackdrop={handleChangeBackdrop}
+              onChangeUserAvatar={handleChangeUserAvatar}
+              onChangePartnerAvatar={handleChangePartnerAvatar}
+              className="w-full h-full"
+            />
+          </div>
+        )}
+
+      <div className={`flex-1 min-w-0 overflow-y-auto ${stageMovedToSide ? 'p-4' : 'p-3'} space-y-3`}>
         {/* TAB 1: PLAYGROUND & SHARED 3D ROOM */}
         {activeTab === 'playground' && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-white">Room:</span>
-                <span className="rounded-full border border-rose-300/30 bg-rose-500/15 px-2.5 py-0.5 text-rose-100">
-                  {dualView ? `You & ${roomPartnerName}` : 'Solo Spotlight'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setDualView((v) => !v)}
-                  className="rounded-lg border border-rose-400/30 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/20 cursor-pointer"
-                >
-                  {dualView ? 'Switch to Solo View' : 'Dual Couples View'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStage3dEnabled((v) => !v)}
-                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-rose-100/80 hover:text-white cursor-pointer"
-                >
-                  {stage3dEnabled ? '3D On' : 'Lite View'}
-                </button>
-              </div>
-            </div>
-
-            {/* 3D Stage Container + Gift VFX Overlay */}
-            <div className="relative overflow-hidden rounded-2xl border border-rose-400/30 bg-[#12040b] shadow-xl">
-              <MiAmorGiftVfxOverlay activeBurst={activeBurst} />
-              <div className={`grid gap-1 ${dualView ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
-                <div className="relative h-64 sm:h-72 bg-gradient-to-b from-[#330d1e] to-[#12040b]">
-                  <span className="absolute left-2.5 top-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-amber-200 backdrop-blur-sm">
-                    {relState.userProfile.displayName || 'You'}
-                  </span>
-                  {stage3dEnabled ? (
-                    <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-rose-200/70">Loading 3D avatar…</div>}>
-                      <MayaAvatarStage
-                        avatarUrl={relState.userProfile.avatarId || activeAvatarUrl}
-                        emotion={activeExpression}
-                        bodyPose={activeGesture}
-                        framing="portrait"
-                        theme={MI_AMOR_THEME}
-                        showExpressionBar={false}
-                        showStageControls={false}
-                      />
-                    </Suspense>
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-center p-4">
-                      <span className="text-5xl">
-                        {MI_AMOR_EXPRESSIONS.find((e) => e.id === activeExpression)?.emoji || '🥰'}
-                      </span>
-                      <span className="text-xs text-rose-100/80">
-                        Lite Stage · {activeExpression} + {activeGesture}
-                      </span>
-                    </div>
-                  )}
+          <div className={`flex flex-col gap-3 ${stageMovedToSide ? 'min-h-full' : ''}`}>
+            {!stageMovedToSide && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-white">Room:</span>
+                    <span className="rounded-full border border-rose-300/30 bg-rose-500/15 px-2.5 py-0.5 text-rose-100">
+                      {dualView ? `You & ${roomPartnerName}` : 'Solo Spotlight'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDualView((v) => !v)}
+                      className="rounded-lg border border-rose-400/30 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-rose-100 hover:bg-rose-500/20 cursor-pointer"
+                    >
+                      {dualView ? 'Switch to Solo View' : 'Dual Couples View'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStage3dEnabled((v) => !v)}
+                      className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-rose-100/80 hover:text-white cursor-pointer"
+                    >
+                      {stage3dEnabled ? '3D On' : 'Lite View'}
+                    </button>
+                  </div>
                 </div>
 
-                {dualView && (
-                  <div className="relative h-64 sm:h-72 bg-gradient-to-b from-[#3a0f24] to-[#12040b]">
-                    <span className="absolute left-2.5 top-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-rose-200 backdrop-blur-sm">
-                      {roomPartnerName}
-                    </span>
-                    {stage3dEnabled ? (
-                      <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-rose-200/70">Loading partner…</div>}>
-                        <MayaAvatarStage
-                          avatarUrl={roomPartnerAvatar}
-                          emotion={activeExpression}
-                          bodyPose={activeGesture}
-                          framing="portrait"
-                          theme={MI_AMOR_THEME}
-                          showExpressionBar={false}
-                          showStageControls={false}
-                        />
-                      </Suspense>
-                    ) : (
-                      <div className="flex h-full flex-col items-center justify-center gap-2 text-center p-4">
-                        <span className="text-5xl">
-                          {MI_AMOR_GESTURES.find((g) => g.id === activeGesture)?.icon || '🫶'}
-                        </span>
-                        <span className="text-xs text-rose-100/80">{roomPartnerName}</span>
+                {/* Inline 3D Stage Fallback (used only when no external split pane is available) */}
+                <div className="relative overflow-hidden rounded-2xl border border-rose-400/30 bg-[#12040b] shadow-xl h-[420px]">
+                  <MiAmorSplitStage
+                    ageVerified={Boolean(relState.ageVerified18Plus)}
+                    userAvatarUrl={relState.userProfile.avatarId || activeAvatarUrl}
+                    userName={relState.userProfile.displayName || 'You'}
+                    partnerAvatarUrl={roomPartnerAvatar || activeAvatarUrl}
+                    partnerName={roomPartnerName || 'Alex'}
+                    activeExpression={activeExpression}
+                    activeGesture={activeGesture}
+                    dualView={dualView}
+                    stage3dEnabled={stage3dEnabled}
+                    backdropId={backdropId}
+                    activeBurst={activeBurst}
+                    onToggleDualView={() => setDualView((v) => !v)}
+                    onToggleStage3d={() => setStage3dEnabled((v) => !v)}
+                    onChangeBackdrop={handleChangeBackdrop}
+                    onChangeUserAvatar={handleChangeUserAvatar}
+                    onChangePartnerAvatar={handleChangePartnerAvatar}
+                    className="w-full h-full"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Expanded Shared Room Notes + Keepsake Shelf (Prominent when stage is in left window) */}
+            <div className={`grid gap-3 ${stageMovedToSide ? 'grid-cols-1 xl:grid-cols-2 order-first' : 'md:grid-cols-2'}`}>
+              <div
+                data-testid="mi-amor-notes-panel"
+                className={`rounded-2xl border border-rose-400/25 bg-black/30 p-3.5 flex flex-col ${
+                  stageMovedToSide ? 'min-h-[260px]' : 'min-h-[180px]'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-rose-100 flex items-center gap-1.5">
+                    <Heart className="h-3.5 w-3.5 text-rose-400" />
+                    Shared Room Notes
+                  </h3>
+                  <span className="text-[10px] text-amber-200/80">
+                    {relState.couples.sharedMessages.length} notes · {dualView ? `You & ${roomPartnerName}` : 'Solo'}
+                  </span>
+                </div>
+                <div className={`flex-1 space-y-2 overflow-y-auto mb-2.5 pr-1 ${stageMovedToSide ? 'min-h-[160px] max-h-[320px]' : 'max-h-28'}`}>
+                  {relState.couples.sharedMessages.slice(0, stageMovedToSide ? 30 : 8).map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                        m.from === 'you'
+                          ? 'bg-rose-500/25 border border-rose-400/25 text-white ml-4'
+                          : 'bg-white/10 border border-white/10 text-rose-100 mr-4'
+                      }`}
+                    >
+                      <span className="font-bold text-amber-200">{m.senderName}: </span>
+                      <span>{m.text}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mb-2 flex flex-wrap gap-1">
+                  {['Thinking of you 💕', 'Date night tonight? ✨', 'Love your energy 🌹'].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setRoomMessageDraft(chip)}
+                      className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-100/90 hover:bg-rose-500/25 cursor-pointer"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!roomMessageDraft.trim()) return;
+                    setRelState(sendSharedRoomMessage(relState, roomMessageDraft, 'you'));
+                    setRoomMessageDraft('');
+                  }}
+                  className="flex gap-1.5"
+                >
+                  <input
+                    type="text"
+                    data-testid="mi-amor-note-input"
+                    value={roomMessageDraft}
+                    onChange={(e) => setRoomMessageDraft(e.target.value)}
+                    placeholder="Write a sweet note for your shared room…"
+                    className="flex-1 rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="mi-amor-note-send"
+                    className="rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              </div>
+
+              <div
+                data-testid="mi-amor-keepsake-panel"
+                className={`rounded-2xl border border-rose-400/25 bg-black/30 p-3.5 flex flex-col ${
+                  stageMovedToSide ? 'min-h-[260px]' : 'min-h-[180px]'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                    <Gift className="h-3.5 w-3.5 text-amber-300" />
+                    Keepsake Shelf (Replay VFX)
+                  </h3>
+                  <span className="text-[10px] text-rose-200/70">
+                    {storeState.keepsakes.sentGifts.length + storeState.keepsakes.receivedGifts.length} saved
+                  </span>
+                </div>
+                <div className={`flex-1 space-y-1.5 overflow-y-auto pr-1 ${stageMovedToSide ? 'min-h-[180px] max-h-[340px]' : 'max-h-40'}`}>
+                  {[...storeState.keepsakes.sentGifts, ...storeState.keepsakes.receivedGifts]
+                    .slice(0, stageMovedToSide ? 24 : 10)
+                    .map((ks) => (
+                      <div
+                        key={ks.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <span className="mr-1.5">{ks.emoji}</span>
+                          <span className="font-semibold text-white">{ks.giftName}</span>
+                          <p className="truncate text-[10px] text-rose-200/70">
+                            {ks.fromName} → {ks.toName}
+                            {ks.note ? ` · "${ks.note}"` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            triggerGiftBurst({ vfx: ks.vfx, emoji: ks.emoji, name: ks.giftName }, `Replayed ${ks.giftName}!`)
+                          }
+                          className="shrink-0 rounded-lg bg-rose-500/25 px-2 py-1 text-[10px] font-semibold text-rose-100 hover:bg-rose-500/40 cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3 inline mr-0.5" />
+                          Replay
+                        </button>
                       </div>
-                    )}
-                  </div>
-                )}
+                    ))}
+                </div>
               </div>
             </div>
 
             {/* Stackable Expressions Bar (30) */}
-            <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-rose-100">
                   Facial Expressions ({MI_AMOR_EXPRESSIONS.length}: 20 standard · 10 premium)
                 </span>
                 <span className="text-amber-200/80">Active: {activeExpression}</span>
               </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className={stageMovedToSide ? 'flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1' : 'flex gap-1.5 overflow-x-auto pb-1'}>
                 {MI_AMOR_EXPRESSIONS.map((expr) => {
                   const owned = isItemOwned(storeState, `expr_${expr.id}`);
                   const isActive = activeExpression === expr.id;
@@ -770,14 +1051,14 @@ export default function MiAmorPlaygroundWorkspace({
             </div>
 
             {/* Stackable Gestures Bar (24) */}
-            <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-2.5">
-              <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-rose-100">
                   Gestures & Poses ({MI_AMOR_GESTURES.length}: 10 free · 14 unlockable)
                 </span>
                 <span className="text-amber-200/80">Active: {activeGesture}</span>
               </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className={stageMovedToSide ? 'flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1' : 'flex gap-1.5 overflow-x-auto pb-1'}>
                 {MI_AMOR_GESTURES.map((g) => {
                   const owned = isItemOwned(storeState, `gesture_${g.id}`);
                   const isActive = activeGesture === g.id;
@@ -807,7 +1088,7 @@ export default function MiAmorPlaygroundWorkspace({
             </div>
 
             {/* Quick Animated Gift Send Bar */}
-            <div className="rounded-2xl border border-amber-300/25 bg-black/30 p-2.5 space-y-2">
+            <div className="rounded-2xl border border-amber-300/25 bg-black/30 p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span className="flex items-center gap-1.5 font-semibold text-amber-200">
                   <Gift className="h-3.5 w-3.5" />
@@ -818,11 +1099,11 @@ export default function MiAmorPlaygroundWorkspace({
                   value={giftNoteDraft}
                   onChange={(e) => setGiftNoteDraft(e.target.value)}
                   placeholder="Optional love note…"
-                  className="rounded-lg border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
+                  className="min-w-[180px] flex-1 max-w-xs rounded-lg border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
                 />
               </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {catalog.gifts.slice(0, 14).map((g) => {
+              <div className={stageMovedToSide ? 'flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1' : 'flex gap-1.5 overflow-x-auto pb-1'}>
+                {catalog.gifts.slice(0, stageMovedToSide ? 24 : 14).map((g) => {
                   const qty = storeState.inventory.giftQuantities[g.id] || 0;
                   return (
                     <button
@@ -840,86 +1121,6 @@ export default function MiAmorPlaygroundWorkspace({
                     </button>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Sent/Received Keepsake Shelf + Shared Room Feed */}
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-3">
-                <h3 className="mb-2 text-xs font-bold text-amber-200">
-                  Keepsake Shelf (Replay VFX)
-                </h3>
-                <div className="max-h-40 space-y-1.5 overflow-y-auto">
-                  {[...storeState.keepsakes.sentGifts, ...storeState.keepsakes.receivedGifts]
-                    .slice(0, 10)
-                    .map((ks) => (
-                      <div
-                        key={ks.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px]"
-                      >
-                        <div className="min-w-0">
-                          <span className="mr-1.5">{ks.emoji}</span>
-                          <span className="font-semibold text-white">{ks.giftName}</span>
-                          <p className="truncate text-[10px] text-rose-200/70">
-                            {ks.fromName} → {ks.toName}
-                            {ks.note ? ` · "${ks.note}"` : ''}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            triggerGiftBurst({ vfx: ks.vfx, emoji: ks.emoji, name: ks.giftName }, `Replayed ${ks.giftName}!`)
-                          }
-                          className="shrink-0 rounded-lg bg-rose-500/25 px-2 py-1 text-[10px] font-semibold text-rose-100 hover:bg-rose-500/40 cursor-pointer"
-                        >
-                          <RotateCcw className="h-3 w-3 inline mr-0.5" />
-                          Replay
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-rose-400/20 bg-black/25 p-3 flex flex-col">
-                <h3 className="mb-2 text-xs font-bold text-rose-200">Shared Room Notes</h3>
-                <div className="max-h-28 flex-1 space-y-1.5 overflow-y-auto mb-2">
-                  {relState.couples.sharedMessages.slice(0, 8).map((m) => (
-                    <div
-                      key={m.id}
-                      className={`rounded-xl px-2.5 py-1.5 text-[11px] ${
-                        m.from === 'you'
-                          ? 'bg-rose-500/25 text-white ml-4'
-                          : 'bg-white/10 text-rose-100 mr-4'
-                      }`}
-                    >
-                      <span className="font-bold text-amber-200">{m.senderName}: </span>
-                      <span>{m.text}</span>
-                    </div>
-                  ))}
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!roomMessageDraft.trim()) return;
-                    setRelState(sendSharedRoomMessage(relState, roomMessageDraft, 'you'));
-                    setRoomMessageDraft('');
-                  }}
-                  className="flex gap-1.5"
-                >
-                  <input
-                    type="text"
-                    value={roomMessageDraft}
-                    onChange={(e) => setRoomMessageDraft(e.target.value)}
-                    placeholder="Send a sweet message…"
-                    className="flex-1 rounded-xl border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white placeholder:text-rose-200/45 focus:border-rose-400 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-400 cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                  </button>
-                </form>
               </div>
             </div>
           </div>
@@ -1767,6 +1968,7 @@ export default function MiAmorPlaygroundWorkspace({
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

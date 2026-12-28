@@ -896,7 +896,7 @@ const MayaDisplay = ({
         {activeStudioDrawer && (
           <div
             data-testid="maya-docked-studio-pane"
-            className="shrink-0 w-full flex-1 lg:flex-none lg:w-[390px] xl:w-[420px] lg:h-full min-h-0 overflow-y-auto bg-slate-950/95 backdrop-blur-xl border-t lg:border-t-0 lg:border-l border-cyan-400/30 p-3.5 shadow-2xl z-20"
+            className="shrink-0 w-full flex-1 lg:flex-none lg:w-[56%] lg:min-w-[285px] lg:max-w-[390px] xl:w-[400px] lg:h-full min-h-0 overflow-y-auto overflow-x-hidden bg-slate-950/95 backdrop-blur-xl border-t lg:border-t-0 lg:border-l border-cyan-400/30 p-3 shadow-2xl z-20"
           >
         {/* Docked Quick Avatar Picker Drawer */}
         {showAvatarPicker && (
@@ -1146,6 +1146,14 @@ const MayaDisplay = ({
                         hairColor: undefined,
                         clothingColor: undefined,
                         eyeColor: undefined,
+                        avatarCustomization: {
+                          ...mergeAvatarCustomization(avatarCustomization),
+                          skinTone: undefined,
+                          hairColor: undefined,
+                          clothingColor: undefined,
+                          eyeColor: undefined,
+                          lipColor: undefined,
+                        },
                       })
                     }
                     className="text-[10px] text-cyan-300 hover:underline cursor-pointer"
@@ -1168,7 +1176,18 @@ const MayaDisplay = ({
                       <input
                         type="color"
                         value={c.val || c.fallback}
-                        onChange={(e) => onUpdateAppearance?.({ [c.key]: e.target.value })}
+                        onChange={(e) => {
+                          const nextVal = e.target.value;
+                          const syncCust =
+                            c.key === 'hairColor' || c.key === 'clothingColor' || c.key === 'eyeColor'
+                              ? {
+                                  avatarCustomization: mergeAvatarCustomization(avatarCustomization, {
+                                    [c.key]: nextVal,
+                                  }),
+                                }
+                              : {};
+                          onUpdateAppearance?.({ [c.key]: nextVal, ...syncCust });
+                        }}
                         className="w-10 h-10 rounded-full cursor-pointer border-2 border-white/25 bg-transparent p-0 overflow-hidden"
                       />
                       <span className="text-[10px] font-semibold text-white">{c.label}</span>

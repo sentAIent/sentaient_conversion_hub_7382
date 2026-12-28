@@ -242,8 +242,6 @@ describe('14-App Embedded Maya Platform, First-Party Trust Tier & Cloud Sync', (
       ['../lightspeed/index.html', 'data-maya-app="lightspeed"'],
       ['../matrix/index.html', 'data-maya-app="matrix"'],
       ['../pyramid/index.html', 'data-maya-app="pyramid"'],
-      ['../sphinx/sphinx-dashboard/src/app/layout.tsx', 'data-maya-app="sphinx"'],
-      ['../dist/sphinx/index.html', 'data-maya-app="sphinx"'],
       ['../dist/contango/index.html', 'data-maya-app="contango"'],
       ['../dist/legaleagle/index.html', 'data-maya-app="legal"'],
       ['../dist/lightspeed/index.html', 'data-maya-app="lightspeed"'],
@@ -284,9 +282,37 @@ describe('14-App Embedded Maya Platform, First-Party Trust Tier & Cloud Sync', (
       expect(content, `${relPath} must allow sentaient.com script/frame`).toContain('https://sentaient.com');
     }
 
+    const sphinxLayout = fs.readFileSync(path.resolve(process.cwd(), '../sphinx/sphinx-dashboard/src/app/layout.tsx'), 'utf8');
+    expect(sphinxLayout).toContain('SphinxMayaConciergeLoader');
+    const sphinxLoader = fs.readFileSync(path.resolve(process.cwd(), '../sphinx/sphinx-dashboard/src/components/SphinxMayaConciergeLoader.tsx'), 'utf8');
+    expect(sphinxLoader).toContain('sphinxChatbotAnalytics');
+
     const mindwaveHtml = fs.readFileSync(path.resolve(process.cwd(), '../mindwave.html'), 'utf8');
     expect(mindwaveHtml).toContain('/src/mindwave/mountOfficialMaya.jsx');
     expect(mindwaveHtml).toContain('__mindwaveUseOfficialReactMaya');
     expect(mindwaveHtml).not.toContain('/maya-concierge.js');
+
+    // Verify all Liquid sub-pages (except ~offline) include Ask Maya embed
+    const liquidSubDir = path.resolve(process.cwd(), '../public/liquid');
+    for (const entry of fs.readdirSync(liquidSubDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === '~offline') continue;
+      const idx = path.join(liquidSubDir, entry.name, 'index.html');
+      if (!fs.existsSync(idx)) continue;
+      const content = fs.readFileSync(idx, 'utf8');
+      expect(content, `Liquid sub-page ${entry.name} missing maya-concierge.js`).toContain('data-maya-app="liquid"');
+    }
+
+    // Verify React Ask Maya mounts pass analyticsContext
+    for (const relPath of [
+      '../src/Routes.jsx',
+      '../src/pages/home/index.jsx',
+      '../src/pages/demo3d/index.jsx',
+      '../src/pages/MayaEmbedPage.jsx',
+      '../src/components/ecosystem/SentaientMayaEmbed.jsx',
+      '../src/mindwave/mountOfficialMaya.jsx',
+    ]) {
+      const content = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      expect(content, `${relPath} missing analyticsContext`).toContain('analyticsContext');
+    }
   });
 });

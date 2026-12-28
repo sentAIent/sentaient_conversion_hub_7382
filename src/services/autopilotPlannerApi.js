@@ -696,3 +696,62 @@ export async function syncLiveAnalyticsClient() {
     return { ok: false, error: err.message };
   }
 }
+
+export async function loadReportingConfigClient() {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'get_reporting_config' }),
+    });
+    const data = await res.json().catch(() => null);
+    return {
+      ok: Boolean(res.ok && data?.ok),
+      reportingConfig: data?.reportingConfig || null,
+      channelsReady: data?.channelsReady || {},
+      scope: data?.scope || 'local',
+    };
+  } catch {
+    return { ok: false, reportingConfig: null, channelsReady: {}, scope: 'local' };
+  }
+}
+
+export async function saveReportingConfigClient(reportingConfig) {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'save_reporting_config', reportingConfig }),
+    });
+    const data = await res.json().catch(() => null);
+    return {
+      ok: Boolean(res.ok && data?.ok),
+      persisted: Boolean(data?.persisted),
+      reportingConfig: data?.reportingConfig || reportingConfig,
+      error: data?.error || null,
+    };
+  } catch (err) {
+    return { ok: false, persisted: false, error: err?.message || 'Unable to save report settings' };
+  }
+}
+
+export async function sendDailyReportNowClient(reportingConfig) {
+  try {
+    const headers = await getAuthHeaders();
+    const res = await fetch('/api/autopilot-planner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ action: 'send_daily_report_now', reportingConfig }),
+    });
+    const data = await res.json().catch(() => null);
+    return {
+      ok: Boolean(res.ok && data?.ok),
+      delivery: data?.delivery || {},
+      error: data?.error || null,
+    };
+  } catch (err) {
+    return { ok: false, delivery: {}, error: err?.message || 'Unable to send daily report' };
+  }
+}

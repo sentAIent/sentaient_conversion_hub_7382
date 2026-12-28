@@ -15,6 +15,28 @@ import ChatPanel from "./chat-panel";
 import SettingsPanel from "./settings-panel";
 import { ConvoExportModal } from "./convo-export-modal";
 import ContentCreationStudioModal, { type ContentStudioTab } from "./content-creation-studio-modal";
+import MayaHabitsModal from "./maya-habits-modal";
+import MayaConnectionsModal from "./maya-connections-modal";
+import {
+  MAYA_CONNECTED_APPS_CHANGE_EVENT,
+  MAYA_CONNECTED_APPS_STORAGE_KEY,
+  createEmptyConnectedAppsState,
+  executeConnectedAppAction,
+  getHabitEligibleApps,
+  loadConnectedAppsState,
+  type MayaConnectedAppsState,
+} from "@/lib/maya-connected-apps";
+import {
+  MAYA_HABITS_CHANGE_EVENT,
+  MAYA_HABITS_STORAGE_KEY,
+  createEmptyHabitsState,
+  getDueHabits,
+  loadHabitsState,
+  logHabitRunToCloud,
+  recordHabitRun,
+  type MayaHabit,
+  type MayaHabitsState,
+} from "@/lib/maya-habits";
 import TheatreStudio from "./theatre-studio";
 import RoleplaySandbox from "./roleplay-sandbox";
 import MultiAvatarPanel from "./multi-avatar-panel";
@@ -264,6 +286,50 @@ const MayaCore = () => {
   const [isViralReelOpen, setIsViralReelOpen] = useState(false);
   const [isWhiteboardOpen, setIsWhiteboardOpen] = useState(false);
   const [isConciergeOpen, setIsConciergeOpen] = useState(false);
+  const [showHabitsModal, setShowHabitsModal] = useState(false);
+  const [habitsState, setHabitsState] = useState<MayaHabitsState>(() => createEmptyHabitsState());
+  const [runningHabitId, setRunningHabitId] = useState<string | null>(null);
+  const runningHabitRef = useRef(false);
+  const activeHabitsCount = (habitsState.habits || []).filter((h) => h.enabled).length;
+  const [showConnectionsModal, setShowConnectionsModal] = useState(false);
+  const [connectionsState, setConnectionsState] = useState<MayaConnectedAppsState>(() => createEmptyConnectedAppsState());
+  const [pendingHabitDraft, setPendingHabitDraft] = useState<Partial<MayaHabit> | null>(null);
+  const connectedAppsCount = Object.keys(connectionsState.connections || {}).length;
+  const habitEligibleApps = getHabitEligibleApps(connectionsState);
+
+  useEffect(() => {
+    setConnectionsState(loadConnectedAppsState());
+    const syncConn = (e: Event) => {
+      const detail = (e as CustomEvent<MayaConnectedAppsState>).detail;
+      setConnectionsState(detail && typeof detail === 'object' ? detail : loadConnectedAppsState());
+    };
+    const onConnStorage = (e: StorageEvent) => {
+      if (e.key === MAYA_CONNECTED_APPS_STORAGE_KEY) setConnectionsState(loadConnectedAppsState());
+    };
+    window.addEventListener(MAYA_CONNECTED_APPS_CHANGE_EVENT, syncConn);
+    window.addEventListener('storage', onConnStorage);
+    return () => {
+      window.removeEventListener(MAYA_CONNECTED_APPS_CHANGE_EVENT, syncConn);
+      window.removeEventListener('storage', onConnStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    setHabitsState(loadHabitsState());
+    const syncLocal = (e: Event) => {
+      const detail = (e as CustomEvent<MayaHabitsState>).detail;
+      setHabitsState(detail && typeof detail === 'object' ? detail : loadHabitsState());
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === MAYA_HABITS_STORAGE_KEY) setHabitsState(loadHabitsState());
+    };
+    window.addEventListener(MAYA_HABITS_CHANGE_EVENT, syncLocal);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(MAYA_HABITS_CHANGE_EVENT, syncLocal);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [isVTuberOpen, setIsVTuberOpen] = useState(false);
   const [isMeetingCopilotOpen, setIsMeetingCopilotOpen] = useState(false);
   const [isDigitalTwinOpen, setIsDigitalTwinOpen] = useState(false);
@@ -271,6 +337,8 @@ const MayaCore = () => {
   const [isSocraticTutorOpen, setIsSocraticTutorOpen] = useState(false);
   const [isDesktopVisionOpen, setIsDesktopVisionOpen] = useState(false);
   const [isBreathworkOpen, setIsBreathworkOpen] = useState(false);
+  const [isMinimizedToLotus, setIsMinimizedToLotus] = useState(false);
+  const [minimizedLotusEdge, setMinimizedLotusEdge] = useState<'right' | 'left'>('right');
 
   const recognitionRef = useRef<any>(null); // Use any for SpeechRecognition to avoid TS errors
   const transcriptRef = useRef<string>('');
@@ -1197,6 +1265,112 @@ const MayaCore = () => {
     setMicLevel(0);
   }, []);
 
+  const handleExecuteStudioHabit = useCallback(
+    async (habit: MayaHabit, trigger: 'manual' | 'scheduled' = 'manual') => {
+      if (!habit || runningHabitRef.current) return;
+      runningHabitRef.current = true;
+      setRunningHabitId(habit.id);
+      if (habit.expressionId) setMayaMood(habit.expressionId as MayaMood);
+      if (habit.bodyPoseId) triggerGesture(habit.bodyPoseId as AvatarGesture);
+
+      let replyText = '';
+      let status: 'success' | 'error' = 'success';
+      const extIds = Array.isArray(habit.connectedAppIds) ? habit.connectedAppIds : [];
+      const extSnapshots: string[] = [];
+      try {
+        if (extIds.length > 0) {
+          const latestConns = loadConnectedAppsState();
+          for (const extId of extIds.slice(0, 5)) {
+            try {
+              const extRes = await executeConnectedAppAction({ appId: extId, state: latestConns });
+              if (extRes?.summary) extSnapshots.push(`• ${extRes.summary}`);
+            } catch {}
+          }
+        }
+        const snapshotPrefix = extSnapshots.length > 0 ? `[CONNECTED APP SNAPSHOTS]\n${extSnapshots.join('\n')}\n\n` : '';
+        const res = await getAiResponse(
+          conversation.slice(-6),
+          `[SCHEDULED HABIT: ${habit.title} | Tone: ${habit.tone}]\n${snapshotPrefix}${habit.prompt}`,
+          settings.modelId,
+          settings.customOllamaModel,
+          settings.ollamaUrl,
+          knowledgeBase.map(({ name, mimeType, dataUri }) => ({ name, mimeType, dataUri })),
+          insights.map((i) => i.content),
+          undefined,
+          user?.id,
+          user?.email,
+          settings.personaId,
+          settings.customSystemPrompt,
+          settings.language,
+          settings.userTier || 'free',
+          settings.activeWorkflowMode || 'standard',
+          settings.activeResponseStyle || 'all'
+        );
+        replyText = `${habit.icon} **${habit.title}**\n\n${res || 'Habit completed cleanly.'}`;
+      } catch {
+        status = 'error';
+        replyText = `${habit.icon} **${habit.title}** hit a temporary issue. Will retry next scheduled cycle.`;
+      } finally {
+        const assistantMessage: Message = {
+          role: 'assistant',
+          content: replyText,
+          timestamp: new Date().toISOString(),
+        };
+        setConversation((prev) => [...prev, assistantMessage]);
+
+        if (habit.speakAloud) {
+          speak(replyText.replace(/[*#`]/g, ''));
+        }
+        if (
+          habit.notifyBrowser &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          window.Notification.permission === 'granted'
+        ) {
+          try {
+            new window.Notification(`Maya Habit · ${habit.title}`, {
+              body: replyText.replace(/[*#`]/g, '').slice(0, 140),
+            });
+          } catch {}
+        }
+
+        const nextState = recordHabitRun(loadHabitsState(), habit.id, {
+          trigger,
+          status,
+          summary: replyText.replace(/[*#`]/g, '').slice(0, 420),
+          appsContacted: habit.targetApps || [],
+        });
+        setHabitsState(nextState);
+        logHabitRunToCloud({
+          userId: user?.email || user?.id || 'local_default',
+          habit,
+          runEntry: nextState.runHistory?.[0],
+        });
+        toast({
+          title: `Habit Executed: ${habit.title}`,
+          description: status === 'success' ? 'Logged to Activity History.' : 'Completed with fallback warning.',
+        });
+        runningHabitRef.current = false;
+        setRunningHabitId(null);
+      }
+    },
+    [conversation, insights, knowledgeBase, settings, speak, toast, triggerGesture, user]
+  );
+
+  const handleExecuteStudioHabitRef = useRef(handleExecuteStudioHabit);
+  handleExecuteStudioHabitRef.current = handleExecuteStudioHabit;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (runningHabitRef.current) return;
+      const due = getDueHabits(loadHabitsState());
+      if (due.length > 0) {
+        handleExecuteStudioHabitRef.current(due[0], 'scheduled');
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const stopSpeaking = useCallback(() => {
     speakNonceRef.current += 1;
     sharedLipSyncController.stop();
@@ -1886,18 +2060,165 @@ const MayaCore = () => {
     }
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedMin = window.localStorage.getItem('sentaient_maya_app_minimized_v1');
+      if (savedMin === '1') setIsMinimizedToLotus(true);
+      const savedEdge = window.localStorage.getItem('sentaient_maya_app_minimized_edge_v1');
+      if (savedEdge === 'left' || savedEdge === 'right') setMinimizedLotusEdge(savedEdge);
+    } catch {}
+  }, []);
+
+  const handleSetAppMinimized = useCallback((nextMin: boolean) => {
+    setIsMinimizedToLotus(nextMin);
+    try {
+      window.localStorage.setItem('sentaient_maya_app_minimized_v1', nextMin ? '1' : '0');
+    } catch {}
+  }, []);
+
+  const handleFlipMinimizedEdge = useCallback(() => {
+    setMinimizedLotusEdge((prev) => {
+      const next = prev === 'right' ? 'left' : 'right';
+      try {
+        window.localStorage.setItem('sentaient_maya_app_minimized_edge_v1', next);
+      } catch {}
+      return next;
+    });
+  }, []);
+
   if (!isClient) {
     return null;
   }
 
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden">
+    <div className="h-screen w-full flex flex-col overflow-hidden relative">
       <audio ref={audioRef} className="hidden" crossOrigin="anonymous" />
+      {isMinimizedToLotus && (
+        <div
+          data-testid="maya-app-minimized-lotus-overlay"
+          className="fixed inset-0 z-[80] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="text-center space-y-2 max-w-xs">
+            <p className="text-xs font-mono uppercase tracking-wider text-purple-300">
+              Maya Minimized to Side Lotus
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Click the glowing Maya Lotus tab on the {minimizedLotusEdge} edge to resume your workspace.
+            </p>
+          </div>
+          <div
+            data-testid="maya-app-minimized-lotus-tab"
+            data-dock-edge={minimizedLotusEdge}
+            className={`fixed bottom-8 z-[85] flex items-center bg-transparent border-0 shadow-none ${
+              minimizedLotusEdge === 'right' ? 'right-2' : 'left-2'
+            }`}
+          >
+            <div
+              className={`group relative w-[50px] h-[50px] rounded-full transition-transform duration-200 ${
+                minimizedLotusEdge === 'right' ? 'hover:-translate-x-0.5' : 'hover:translate-x-0.5'
+              }`}
+              style={{
+                background: 'radial-gradient(circle at 50% 42%, #1e1b4b, #0b132b)',
+                boxShadow: '0 0 20px rgba(34, 211, 238, 0.36), 0 6px 20px rgba(2, 6, 23, 0.6)',
+              }}
+            >
+              <svg
+                viewBox="0 0 48 48"
+                className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+                aria-hidden="true"
+              >
+                <path
+                  d={
+                    minimizedLotusEdge === 'right'
+                      ? 'M 4.1 15.9 A 21.5 21.5 0 1 1 4.1 32.1'
+                      : 'M 43.9 32.1 A 21.5 21.5 0 1 1 43.9 15.9'
+                  }
+                  fill="none"
+                  stroke="#22d3ee"
+                  strokeWidth="1.75"
+                  strokeOpacity="0.9"
+                  strokeLinecap="round"
+                  style={{ filter: 'drop-shadow(0 0 4px rgba(34,211,238,0.6))' }}
+                />
+              </svg>
+              <button
+                type="button"
+                onClick={() => handleSetAppMinimized(false)}
+                aria-label="Restore Maya Studio from side lotus"
+                title="Restore Maya Studio"
+                className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <img
+                  src="/maya/maya_logo_final.png"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (!img.dataset.fallbackTried) {
+                      img.dataset.fallbackTried = '1';
+                      img.src = '/maya_logo_final.png';
+                    }
+                  }}
+                  alt="Maya Lotus"
+                  className="w-7 h-7 object-contain transition-transform duration-200 group-hover:scale-110"
+                  style={{
+                    transform: minimizedLotusEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
+                    filter: 'drop-shadow(0 0 6px rgba(216,180,254,0.45))',
+                  }}
+                />
+              </button>
+              <button
+                type="button"
+                data-testid="maya-app-flip-edge-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleFlipMinimizedEdge();
+                }}
+                title={`Move Lotus to ${minimizedLotusEdge === 'right' ? 'left' : 'right'} side`}
+                aria-label={`Move Lotus to ${minimizedLotusEdge === 'right' ? 'left' : 'right'} side`}
+                className={`absolute top-1/2 -translate-y-1/2 z-20 w-[18px] h-8 bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer transition-transform duration-200 ${
+                  minimizedLotusEdge === 'right' ? '-left-[1px] hover:-translate-x-0.5' : '-right-[1px] hover:translate-x-0.5'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 12 18"
+                  className="w-3 h-[18px] overflow-visible"
+                  aria-hidden="true"
+                >
+                  <path
+                    d={minimizedLotusEdge === 'right' ? 'M 8.4 3.4 L 2.8 9 L 8.4 14.6' : 'M 3.6 3.4 L 9.2 9 L 3.6 14.6'}
+                    fill="none"
+                    stroke="#f5d0fe"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ filter: 'drop-shadow(0 0 5px #d8b4fe) drop-shadow(0 0 11px #22d3ee)' }}
+                  />
+                </svg>
+              </button>
+              <span
+                className={`absolute bottom-0.5 flex h-2 w-2 pointer-events-none ${
+                  minimizedLotusEdge === 'right' ? 'right-0.5' : 'left-0.5'
+                }`}
+              >
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D8B4FE] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#D8B4FE] border border-[#0b132b] shadow-[0_0_6px_#D8B4FE]" />
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
       <MayaHeader
         isSpeaking={isSpeaking}
         openSettings={() => setShowSettingsPanel(true)}
+        openConnections={() => setShowConnectionsModal(true)}
+        connectedAppsCount={connectedAppsCount}
+        openHabits={() => setShowHabitsModal(true)}
+        activeHabitsCount={activeHabitsCount}
         openContentStudio={() => handleOpenContentStudio(currentConversationId || undefined, promisingContentCount > 0 ? 'notifications' : 'catalog')}
         promisingContentCount={promisingContentCount}
+        onMinimizeToLotus={() => handleSetAppMinimized(true)}
+        onOpenWebConcierge={() => setIsConciergeOpen(true)}
       />
       
       <main className="flex-1 min-h-0 h-full flex flex-col md:flex-row overflow-hidden">
@@ -2394,6 +2715,46 @@ const MayaCore = () => {
       <WebConciergeModal
         isOpen={isConciergeOpen}
         onClose={() => setIsConciergeOpen(false)}
+      />
+
+      <MayaHabitsModal
+        isOpen={showHabitsModal}
+        onClose={() => setShowHabitsModal(false)}
+        habitsState={habitsState}
+        onStateChange={setHabitsState}
+        onRunHabitNow={(habit) => handleExecuteStudioHabit(habit, 'manual')}
+        runningHabitId={runningHabitId}
+        connectedApps={habitEligibleApps}
+        onOpenConnections={() => {
+          setShowHabitsModal(false);
+          setShowConnectionsModal(true);
+        }}
+        initialDraft={pendingHabitDraft}
+        onConsumeInitialDraft={() => setPendingHabitDraft(null)}
+        userId={user?.email || user?.id || 'local_default'}
+      />
+
+      <MayaConnectionsModal
+        isOpen={showConnectionsModal}
+        onClose={() => setShowConnectionsModal(false)}
+        connectionsState={connectionsState}
+        onStateChange={setConnectionsState}
+        userId={user?.email || user?.id || 'local_default'}
+        onSendToChat={(txt) => {
+          setConversation((prev) => [...prev, { role: 'assistant', content: txt, timestamp: new Date().toISOString() }]);
+          setShowConnectionsModal(false);
+        }}
+        onCreateHabitForApp={(spec) => {
+          setPendingHabitDraft({
+            icon: spec.icon || '✨',
+            title: `${spec.shortName} Daily Pulse`,
+            prompt: spec.habitStarterPrompt || `Deliver a concise briefing from ${spec.name}.`,
+            actionType: spec.category === 'investing' || spec.category === 'banking' ? 'ecosystem_pulse' : 'digital_admin',
+            connectedAppIds: [spec.id],
+          });
+          setShowConnectionsModal(false);
+          setShowHabitsModal(true);
+        }}
       />
 
       <VTuberBroadcastModal

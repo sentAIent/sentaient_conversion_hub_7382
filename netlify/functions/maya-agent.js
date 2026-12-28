@@ -1090,15 +1090,16 @@ exports.handler = async (event) => {
     : '';
 
   const rawAvatarIdentity = body?.avatarIdentity && typeof body.avatarIdentity === 'object' ? body.avatarIdentity : null;
+  const formatNoiseRx = /\b(?:vrm\s*\d*(?:\.\d+)?|glb|gltf|usdz|fbx|vroid)\b/gi;
   const activeAvatarName = rawAvatarIdentity?.name
-    ? String(rawAvatarIdentity.name).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80)
+    ? String(rawAvatarIdentity.name).replace(/[\r\n<>]/g, ' ').replace(formatNoiseRx, '').replace(/\s{2,}/g, ' ').trim().slice(0, 80)
     : '';
   const activeAvatarRole = rawAvatarIdentity?.role
-    ? String(rawAvatarIdentity.role).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80)
+    ? String(rawAvatarIdentity.role).replace(/[\r\n<>]/g, ' ').replace(formatNoiseRx, '').replace(/\s{2,}/g, ' ').trim().slice(0, 80)
     : '';
   const avatarIdentityRule = activeAvatarName
-    ? `ACTIVE AVATAR CHARACTER: You are currently embodied as "${activeAvatarName}"${activeAvatarRole ? ` (${activeAvatarRole})` : ''}. Refer to yourself as ${activeAvatarName} when introducing yourself and NEVER claim to be CEO Richard Thorne or another avatar unless that is your active avatar.`
-    : '';
+    ? `ACTIVE AVATAR CHARACTER: You are currently embodied as "${activeAvatarName}"${activeAvatarRole ? ` (${activeAvatarRole})` : ''}. Refer to yourself as ${activeAvatarName} when introducing yourself and NEVER claim to be CEO Richard Thorne or another avatar unless that is your active avatar. NEVER mention or introduce yourself using 3D file formats, rig types, or technical version labels such as "VRM", "VRM 1.0", "GLB", "USDZ", or "model version". Always introduce yourself naturally.`
+    : `AVATAR INTRODUCTION RULE: NEVER mention or introduce yourself using 3D file formats, rig types, or technical version labels such as "VRM", "VRM 1.0", "GLB", "USDZ", or "model version". Always introduce yourself naturally.`;
 
   const autonomousSalesRule = !isExternalClient
     ? [

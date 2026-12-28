@@ -50,7 +50,7 @@ type SettingsPanelProps = {
 const presetMayas: PresetMaya[] = [
   { name: 'Maya (Alicia Solid)', id: '/avatars/alicia-solid.vrm', description: 'Expressive 3D humanoid companion avatar' },
   { name: 'Custom Companion (VRM)', id: '/avatars/companion.vrm', description: 'Drop your custom character file in public/avatars/companion.vrm' },
-  { name: 'Seed-san (Sci-Fi Android)', id: '/avatars/seed-san.vrm', description: 'Futuristic VRM 1.0 android companion' },
+  { name: 'Seed-san (Sci-Fi Android)', id: '/avatars/seed-san.vrm', description: 'Futuristic 3D android companion' },
 ];
 
 const SettingsPanel = ({

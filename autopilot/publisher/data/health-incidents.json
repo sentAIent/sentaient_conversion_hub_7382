@@ -1,0 +1,44 @@
+{
+  "version": "1.0.0",
+  "lastHealthCheckAt": "2026-12-27T23:59:22.212Z",
+  "lastHealthyPublishAt": "2026-12-27T23:39:10.885Z",
+  "totalSelfHealsAttempted": 0,
+  "totalSelfHealsSucceeded": 0,
+  "incidents": {
+    "linkedin_org_token_invalid": {
+      "id": "linkedin_org_token_invalid",
+      "severity": "critical",
+      "title": "LinkedIn Org Token Invalid",
+      "summary": "LinkedIn organizationAcls returned HTTP 426.",
+      "remediation": "Refresh LINKEDIN_ORG_ACCESS_TOKEN (Community Management API app) in GitHub Secrets.",
+      "lastHealAttempt": null,
+      "status": "resolved",
+      "openedAt": "2026-12-27T23:57:44.098Z",
+      "updatedAt": "2026-12-27T23:59:22.212Z",
+      "lastAlertSentAt": "2026-12-27T23:57:44.098Z",
+      "reminderCount": 1,
+      "occurrences": 1,
+      "autoHealed": false,
+      "resolvedAt": "2026-12-27T23:59:22.212Z",
+      "resolutionNote": "All health checks returned green.",
+      "durationMs": 98114
+    }
+  },
+  "recentHistory": [
+    {
+      "id": "linkedin_org_token_invalid",
+      "title": "LinkedIn Org Token Invalid",
+      "event": "resolved",
+      "at": "2026-12-27T23:59:22.212Z",
+      "durationMs": 98114,
+      "summary": "All health checks returned green."
+    },
+    {
+      "id": "linkedin_org_token_invalid",
+      "title": "LinkedIn Org Token Invalid",
+      "event": "opened",
+      "at": "2026-12-27T23:57:44.098Z",
+      "summary": "LinkedIn organizationAcls returned HTTP 426."
+    }
+  ]
+}

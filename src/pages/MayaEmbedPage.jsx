@@ -40,6 +40,8 @@ function parseEmbedConfigFromLocation() {
   const callerOrigin = isFramed
     ? refOrigin || parentOrigin || ''
     : window.location.origin;
+  const queryEmbedSource = String(params.get('embedSource') || '').replace(/[^a-z_]/gi, '').slice(0, 32).toLowerCase();
+  const hostPath = String(params.get('hostPath') || '/').slice(0, 200);
 
   const encoded = params.get('config');
   const decodedRaw = encoded && encoded.length <= 24000 ? decodeEmbedConfig(encoded) : null;
@@ -74,6 +76,8 @@ function parseEmbedConfigFromLocation() {
         parentOrigin,
         appId: requestedAppId,
         isFirstPartyVerified: true,
+        embedSource: queryEmbedSource || 'first_party_embed',
+        hostPath,
       };
     }
   }
@@ -86,6 +90,8 @@ function parseEmbedConfigFromLocation() {
       parentOrigin,
       appId: null,
       isFirstPartyVerified: false,
+      embedSource: queryEmbedSource || (isFramed ? 'external_embed' : 'standalone_studio'),
+      hostPath,
     };
   }
 
@@ -157,6 +163,8 @@ function parseEmbedConfigFromLocation() {
     parentOrigin,
     appId: null,
     isFirstPartyVerified: false,
+    embedSource: queryEmbedSource || (isFramed ? 'external_embed' : 'standalone_studio'),
+    hostPath,
   };
 }
 
@@ -348,6 +356,21 @@ function EmbedBridgeInner({ initialState }) {
         onEmitBridgeEvent={emitBridgeEvent}
         parentOrigin={parentOrigin}
         channelToken={channelToken}
+        analyticsContext={{
+          embedSource:
+            initialState.embedSource ||
+            (initialState.isFirstPartyVerified
+              ? 'first_party_embed'
+              : isFramed
+              ? 'external_embed'
+              : 'standalone_studio'),
+          hostOrigin:
+            parentOrigin ||
+            refOrigin ||
+            (typeof window !== 'undefined' ? window.location.origin : ''),
+          hostPath: initialState.hostPath || '/',
+          appId: initialState.appId || (initialState.isFirstPartyVerified ? 'sentaient' : 'external'),
+        }}
         onClose={() => emitBridgeEvent('maya:close')}
       />
     </div>

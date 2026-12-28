@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-27T00:25:29.425Z",
-  "totalHistoricalRuns": 47,
+  "generatedAt": "2026-12-28T19:40:29.952Z",
+  "totalHistoricalRuns": 52,
   "latestCheckin": null,
   "trailing7d": {
     "windowDays": 7,
-    "totalRuns": 11,
-    "livePublished": 5,
+    "totalRuns": 15,
+    "livePublished": 6,
     "partialPublished": 1,
-    "dryRuns": 5,
-    "avgScore": 92.3,
+    "dryRuns": 8,
+    "avgScore": 94.7,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -20,16 +20,23 @@
       {
         "id": "sphinx",
         "label": "Sphinx",
-        "count": 2,
+        "count": 3,
         "liveCount": 2,
-        "avgScore": 90
+        "avgScore": 93.3
       },
       {
-        "id": "interstellar",
-        "label": "Interstellar",
-        "count": 1,
+        "id": "legaleagle",
+        "label": "Legal Eagle",
+        "count": 2,
         "liveCount": 1,
-        "avgScore": 95
+        "avgScore": 100
+      },
+      {
+        "id": "mindwave",
+        "label": "MindWave",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 100
       },
       {
         "id": "pyramid",
@@ -48,55 +55,62 @@
         "avgScore": 89
       },
       {
+        "id": "product_demo_reel",
+        "label": "product_demo_reel",
+        "count": 4,
+        "liveCount": 1,
+        "avgScore": 100
+      },
+      {
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 3,
+        "liveCount": 1,
+        "avgScore": 100
+      },
+      {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
         "count": 3,
         "liveCount": 1,
         "avgScore": 91.7
-      },
-      {
-        "id": "library_editorial_card",
-        "label": "library_editorial_card",
-        "count": 1,
-        "liveCount": 1,
-        "avgScore": 95
-      },
-      {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 2,
-        "liveCount": 0,
-        "avgScore": 100
       }
     ],
     "platformBreakdown": [
       {
+        "id": "instagram",
+        "label": "instagram",
+        "count": 15,
+        "liveCount": 7,
+        "avgScore": 94.7
+      },
+      {
         "id": "facebook",
         "label": "facebook",
-        "count": 11,
-        "liveCount": 6,
-        "avgScore": 92.3
+        "count": 15,
+        "liveCount": 7,
+        "avgScore": 94.7
+      },
+      {
+        "id": "telegram",
+        "label": "telegram",
+        "count": 15,
+        "liveCount": 7,
+        "avgScore": 94.7
       },
       {
         "id": "linkedin",
         "label": "linkedin",
         "count": 10,
-        "liveCount": 5,
-        "avgScore": 93
+        "liveCount": 4,
+        "avgScore": 93.5
       },
       {
-        "id": "instagram",
-        "label": "instagram",
-        "count": 10,
-        "liveCount": 5,
-        "avgScore": 92
-      },
-      {
-        "id": "telegram",
-        "label": "telegram",
-        "count": 10,
-        "liveCount": 5,
-        "avgScore": 92
+        "id": "x",
+        "label": "x",
+        "count": 1,
+        "liveCount": 1,
+        "avgScore": 100
       }
     ],
     "underCoveredBrands": [
@@ -117,14 +131,6 @@
         "liveRuns": 0
       },
       {
-        "id": "mindwave",
-        "name": "MindWave",
-        "category": "Neuroscience & Focus Audio",
-        "weight": 1,
-        "recentRuns": 0,
-        "liveRuns": 0
-      },
-      {
         "id": "maya",
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
@@ -133,9 +139,9 @@
         "liveRuns": 0
       },
       {
-        "id": "legaleagle",
-        "name": "Legal Eagle",
-        "category": "AI Contract Review & Risk Analysis",
+        "id": "interstellar",
+        "name": "Interstellar",
+        "category": "Interactive Space Exploration Web App",
         "weight": 1,
         "recentRuns": 0,
         "liveRuns": 0
@@ -155,15 +161,15 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "11 total runs (5 live, 1 partial, 5 dry-run) averaging 92.3/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: SentAIent, Icebreaker, MindWave."
+    "focusSummary": "15 total runs (6 live, 1 partial, 8 dry-run) averaging 94.7/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: SentAIent, Icebreaker, Maya."
   },
   "trailing30d": {
     "windowDays": 30,
-    "totalRuns": 47,
-    "livePublished": 8,
-    "partialPublished": 2,
-    "dryRuns": 32,
-    "avgScore": 97,
+    "totalRuns": 52,
+    "livePublished": 9,
+    "partialPublished": 3,
+    "dryRuns": 35,
+    "avgScore": 97.3,
     "brandBreakdown": [
       {
         "id": "elevate",
@@ -182,9 +188,16 @@
       {
         "id": "sphinx",
         "label": "Sphinx",
-        "count": 2,
+        "count": 3,
         "liveCount": 2,
-        "avgScore": 90
+        "avgScore": 93.3
+      },
+      {
+        "id": "mindwave",
+        "label": "MindWave",
+        "count": 6,
+        "liveCount": 1,
+        "avgScore": 97.5
       },
       {
         "id": "fantasyquant",
@@ -192,6 +205,13 @@
         "count": 4,
         "liveCount": 1,
         "avgScore": 95
+      },
+      {
+        "id": "legaleagle",
+        "label": "Legal Eagle",
+        "count": 2,
+        "liveCount": 1,
+        "avgScore": 100
       },
       {
         "id": "interstellar",
@@ -220,13 +240,6 @@
         "count": 5,
         "liveCount": 0,
         "avgScore": 98
-      },
-      {
-        "id": "mindwave",
-        "label": "MindWave",
-        "count": 4,
-        "liveCount": 0,
-        "avgScore": 96.3
       },
       {
         "id": "pyramid",
@@ -259,6 +272,20 @@
         "avgScore": 99.2
       },
       {
+        "id": "product_demo_reel",
+        "label": "product_demo_reel",
+        "count": 4,
+        "liveCount": 1,
+        "avgScore": 100
+      },
+      {
+        "id": "editorial_motion_reel",
+        "label": "editorial_motion_reel",
+        "count": 3,
+        "liveCount": 1,
+        "avgScore": 100
+      },
+      {
         "id": "editorial_carousel",
         "label": "editorial_carousel",
         "count": 3,
@@ -276,13 +303,6 @@
         "id": "four_voice_council",
         "label": "4-Voice AI Avatar Council",
         "count": 5,
-        "liveCount": 0,
-        "avgScore": 100
-      },
-      {
-        "id": "editorial_motion_reel",
-        "label": "editorial_motion_reel",
-        "count": 2,
         "liveCount": 0,
         "avgScore": 100
       },
@@ -305,30 +325,30 @@
       {
         "id": "facebook",
         "label": "facebook",
-        "count": 42,
-        "liveCount": 10,
-        "avgScore": 97.1
+        "count": 47,
+        "liveCount": 12,
+        "avgScore": 97.4
       },
       {
         "id": "instagram",
         "label": "instagram",
-        "count": 41,
-        "liveCount": 9,
-        "avgScore": 97.2
+        "count": 46,
+        "liveCount": 11,
+        "avgScore": 97.5
       },
       {
         "id": "linkedin",
         "label": "linkedin",
-        "count": 40,
+        "count": 41,
         "liveCount": 8,
         "avgScore": 97.4
       },
       {
         "id": "telegram",
         "label": "telegram",
-        "count": 10,
-        "liveCount": 5,
-        "avgScore": 92
+        "count": 15,
+        "liveCount": 7,
+        "avgScore": 94.7
       },
       {
         "id": "youtube",
@@ -347,8 +367,8 @@
       {
         "id": "x",
         "label": "x",
-        "count": 19,
-        "liveCount": 0,
+        "count": 20,
+        "liveCount": 1,
         "avgScore": 100
       },
       {
@@ -376,27 +396,11 @@
         "liveRuns": 0
       },
       {
-        "id": "mindwave",
-        "name": "MindWave",
-        "category": "Neuroscience & Focus Audio",
-        "weight": 1,
-        "recentRuns": 4,
-        "liveRuns": 0
-      },
-      {
         "id": "maya",
         "name": "Maya",
         "category": "Conversational 3D AI Concierge",
         "weight": 1,
         "recentRuns": 5,
-        "liveRuns": 0
-      },
-      {
-        "id": "legaleagle",
-        "name": "Legal Eagle",
-        "category": "AI Contract Review & Risk Analysis",
-        "weight": 1,
-        "recentRuns": 0,
         "liveRuns": 0
       }
     ],
@@ -414,10 +418,193 @@
       "liveCount": 4,
       "avgScore": 89
     },
-    "focusSummary": "47 total runs (8 live, 2 partial, 32 dry-run) averaging 97/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, MindWave, Maya."
+    "focusSummary": "52 total runs (9 live, 3 partial, 35 dry-run) averaging 97.3/100. Top focus: elevate via editorial_poster. Under-covered apps needing spotlight: Icebreaker, Maya."
   },
   "calendar": {
     "byDay": {
+      "2026-12-27": {
+        "key": "2026-12-27",
+        "label": "2026-12-27",
+        "count": 5,
+        "liveCount": 2,
+        "avgScore": 100,
+        "brands": [
+          {
+            "id": "legaleagle",
+            "name": "Legal Eagle",
+            "count": 2
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 1
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 2
+          }
+        ],
+        "formats": [
+          {
+            "id": "product_demo_reel",
+            "name": "product_demo_reel",
+            "count": 4
+          },
+          {
+            "id": "editorial_motion_reel",
+            "name": "editorial_motion_reel",
+            "count": 1
+          }
+        ],
+        "platforms": [
+          "instagram",
+          "facebook",
+          "telegram",
+          "linkedin",
+          "x"
+        ],
+        "topFocusSummary": "5 runs (2 live) led by Legal Eagle (product_demo_reel).",
+        "runs": [
+          {
+            "id": "ap_legaleagle_1798414748821",
+            "timestamp": "2026-12-27T23:39:08.821Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Close Deals Faster Now",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_sphinx_1798413395397",
+            "timestamp": "2026-12-27T23:16:35.397Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "See threats before impact",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=See%20threats%20before%20they%20strike",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_mindwave_1798413289614",
+            "timestamp": "2026-12-27T23:14:49.614Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Monolith Hardware Frame",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting racing thoughts",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Stop%20fighting%20your%20own%20racing%20mind",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
+          {
+            "id": "ap_legaleagle_1798409554255",
+            "timestamp": "2026-12-27T22:12:34.256Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Slow contracts kill revenue",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_mindwave_1798347217445",
+            "timestamp": "2026-12-27T04:53:37.445Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting your own racing mind",
+            "overallStatus": "partial",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram",
+              "x"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%20anxiety.",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          }
+        ]
+      },
       "2026-12-25": {
         "key": "2026-12-25",
         "label": "2026-12-25",
@@ -2256,10 +2443,25 @@
       "2026-W52": {
         "key": "2026-W52",
         "label": "Week 2026-W52",
-        "count": 11,
-        "liveCount": 6,
-        "avgScore": 92.3,
+        "count": 16,
+        "liveCount": 8,
+        "avgScore": 94.7,
         "brands": [
+          {
+            "id": "legaleagle",
+            "name": "Legal Eagle",
+            "count": 2
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 3
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 2
+          },
           {
             "id": "pyramid",
             "name": "pyramid",
@@ -2271,11 +2473,6 @@
             "count": 5
           },
           {
-            "id": "sphinx",
-            "name": "Sphinx",
-            "count": 2
-          },
-          {
             "id": "interstellar",
             "name": "Interstellar",
             "count": 1
@@ -2283,9 +2480,14 @@
         ],
         "formats": [
           {
+            "id": "product_demo_reel",
+            "name": "product_demo_reel",
+            "count": 4
+          },
+          {
             "id": "editorial_motion_reel",
             "name": "editorial_motion_reel",
-            "count": 2
+            "count": 3
           },
           {
             "id": "editorial_carousel",
@@ -2306,11 +2508,149 @@
         "platforms": [
           "instagram",
           "facebook",
+          "telegram",
           "linkedin",
-          "telegram"
+          "x"
         ],
-        "topFocusSummary": "11 runs (6 live) led by elevate (editorial_poster).",
+        "topFocusSummary": "16 runs (8 live) led by elevate (editorial_poster).",
         "runs": [
+          {
+            "id": "ap_legaleagle_1798414748821",
+            "timestamp": "2026-12-27T23:39:08.821Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Close Deals Faster Now",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_sphinx_1798413395397",
+            "timestamp": "2026-12-27T23:16:35.397Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "See threats before impact",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=See%20threats%20before%20they%20strike",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_mindwave_1798413289614",
+            "timestamp": "2026-12-27T23:14:49.614Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Monolith Hardware Frame",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting racing thoughts",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Stop%20fighting%20your%20own%20racing%20mind",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
+          {
+            "id": "ap_legaleagle_1798409554255",
+            "timestamp": "2026-12-27T22:12:34.256Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Slow contracts kill revenue",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_mindwave_1798347217445",
+            "timestamp": "2026-12-27T04:53:37.445Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting your own racing mind",
+            "overallStatus": "partial",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram",
+              "x"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%20anxiety.",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
           {
             "id": "ap_pyramid_1798161603955",
             "timestamp": "2026-12-25T01:20:03.955Z",
@@ -3838,10 +4178,25 @@
       "2026-12": {
         "key": "2026-12",
         "label": "2026-12",
-        "count": 47,
-        "liveCount": 10,
-        "avgScore": 97,
+        "count": 52,
+        "liveCount": 12,
+        "avgScore": 97.3,
         "brands": [
+          {
+            "id": "legaleagle",
+            "name": "Legal Eagle",
+            "count": 2
+          },
+          {
+            "id": "sphinx",
+            "name": "Sphinx",
+            "count": 3
+          },
+          {
+            "id": "mindwave",
+            "name": "MindWave",
+            "count": 6
+          },
           {
             "id": "pyramid",
             "name": "pyramid",
@@ -3851,11 +4206,6 @@
             "id": "elevate",
             "name": "elevate",
             "count": 5
-          },
-          {
-            "id": "sphinx",
-            "name": "Sphinx",
-            "count": 2
           },
           {
             "id": "interstellar",
@@ -3871,11 +4221,6 @@
             "id": "lightspeed",
             "name": "lightspeed",
             "count": 1
-          },
-          {
-            "id": "mindwave",
-            "name": "MindWave",
-            "count": 4
           },
           {
             "id": "fantasyquant",
@@ -3895,9 +4240,14 @@
         ],
         "formats": [
           {
+            "id": "product_demo_reel",
+            "name": "product_demo_reel",
+            "count": 4
+          },
+          {
             "id": "editorial_motion_reel",
             "name": "editorial_motion_reel",
-            "count": 2
+            "count": 3
           },
           {
             "id": "editorial_carousel",
@@ -3943,16 +4293,153 @@
         "platforms": [
           "instagram",
           "facebook",
-          "linkedin",
           "telegram",
+          "linkedin",
+          "x",
           "tiktok",
           "youtube",
-          "x",
           "threads",
           "reddit"
         ],
-        "topFocusSummary": "47 runs (10 live) led by SentAIent (Maya Avatar 9:16 Reel).",
+        "topFocusSummary": "52 runs (12 live) led by SentAIent (Maya Avatar 9:16 Reel).",
         "runs": [
+          {
+            "id": "ap_legaleagle_1798414748821",
+            "timestamp": "2026-12-27T23:39:08.821Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Close Deals Faster Now",
+            "overallStatus": "published",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_sphinx_1798413395397",
+            "timestamp": "2026-12-27T23:16:35.397Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "sphinx",
+            "brandName": "Sphinx",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Cinematic Action Poster",
+            "avatarId": "elena_rostova",
+            "avatarName": "Elena Rostova — Chief Technical Officer",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "See threats before impact",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=sphinx&topic=See%20threats%20before%20they%20strike",
+            "websiteUrl": "https://sentaient.com/sphinx"
+          },
+          {
+            "id": "ap_mindwave_1798413289614",
+            "timestamp": "2026-12-27T23:14:49.614Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Monolith Hardware Frame",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting racing thoughts",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Stop%20fighting%20your%20own%20racing%20mind",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
+          {
+            "id": "ap_legaleagle_1798409554255",
+            "timestamp": "2026-12-27T22:12:34.256Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": true,
+            "brandId": "legaleagle",
+            "brandName": "Legal Eagle",
+            "formatId": "product_demo_reel",
+            "formatLabel": "Sculptural Data Poster",
+            "avatarId": "julian_mercer",
+            "avatarName": "Julian Mercer — Chief Legal Counsel",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Slow contracts kill revenue",
+            "overallStatus": "dry_run",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=legaleagle&topic=Why%20manual%20contract%20drafting%20is%20the%20biggest%20bottleneck%20in%20business%20deals.",
+            "websiteUrl": "https://sentaient.com/legaleagle"
+          },
+          {
+            "id": "ap_mindwave_1798347217445",
+            "timestamp": "2026-12-27T04:53:37.445Z",
+            "dayKey": "2026-12-27",
+            "weekKey": "2026-W52",
+            "monthKey": "2026-12",
+            "dryRun": false,
+            "brandId": "mindwave",
+            "brandName": "MindWave",
+            "formatId": "editorial_motion_reel",
+            "formatLabel": "Split Editorial Diptych",
+            "avatarId": "dr_maya_lin",
+            "avatarName": "Dr. Maya Lin — Chief Scientist",
+            "angleId": "editorial_studio",
+            "lang": "en",
+            "score": 100,
+            "hook": "Stop fighting your own racing mind",
+            "overallStatus": "partial",
+            "platforms": [
+              "instagram",
+              "facebook",
+              "telegram",
+              "x"
+            ],
+            "publishedLinks": [],
+            "mayaHandoffUrl": "https://sentaient.com/embed/maya?app=mindwave&topic=Using%20synced%20audio-visuals%20to%20lower%20stress%20and%20anxiety.",
+            "websiteUrl": "https://sentaient.com/mindwave"
+          },
           {
             "id": "ap_pyramid_1798161603955",
             "timestamp": "2026-12-25T01:20:03.955Z",
@@ -5453,34 +5940,6 @@
       "webUrl": "https://sentaient.com"
     },
     {
-      "id": "legaleagle__vertical_avatar_reel",
-      "brandId": "legaleagle",
-      "brandName": "Legal Eagle",
-      "brandCategory": "AI Contract Review & Risk Analysis",
-      "accentHex": "#F59E0B",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "julian_mercer",
-      "avatarName": "Julian Mercer",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Use Legal Eagle Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/legaleagle"
-    },
-    {
       "id": "maya__vertical_avatar_reel",
       "brandId": "maya",
       "brandName": "Maya",
@@ -5507,62 +5966,6 @@
       ],
       "trendTitle": null,
       "webUrl": "https://sentaient.com/maya"
-    },
-    {
-      "id": "mindwave__vertical_avatar_reel",
-      "brandId": "mindwave",
-      "brandName": "MindWave",
-      "brandCategory": "Neuroscience & Focus Audio",
-      "accentHex": "#8B5CF6",
-      "formatId": "vertical_avatar_reel",
-      "formatLabel": "Maya Avatar 9:16 Reel",
-      "avatarId": "dr_maya_lin",
-      "avatarName": "Dr. Maya Lin",
-      "angleId": "feature_spotlight",
-      "angleLabel": "Core Feature Spotlight",
-      "suggestedHook": "Use MindWave Live on Web Today",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 89,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (Maya Avatar 9:16 Reel)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/mindwave"
-    },
-    {
-      "id": "legaleagle__ugc_creator_short",
-      "brandId": "legaleagle",
-      "brandName": "Legal Eagle",
-      "brandCategory": "AI Contract Review & Risk Analysis",
-      "accentHex": "#F59E0B",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "julian_mercer",
-      "avatarName": "Julian Mercer",
-      "angleId": "founder_build_in_public",
-      "angleLabel": "Build in Public / Ecosystem Velocity",
-      "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
-      "platforms": [
-        "instagram",
-        "facebook",
-        "youtube",
-        "linkedin"
-      ],
-      "potentialScore": 87,
-      "reasons": [
-        "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
-        "Fresh format gap (UGC Creator Short)"
-      ],
-      "trendTitle": null,
-      "webUrl": "https://sentaient.com/legaleagle"
     },
     {
       "id": "maya__ugc_creator_short",
@@ -5593,29 +5996,109 @@
       "webUrl": "https://sentaient.com/maya"
     },
     {
-      "id": "mindwave__ugc_creator_short",
-      "brandId": "mindwave",
-      "brandName": "MindWave",
-      "brandCategory": "Neuroscience & Focus Audio",
-      "accentHex": "#8B5CF6",
-      "formatId": "ugc_creator_short",
-      "formatLabel": "UGC Creator Short",
-      "avatarId": "dr_maya_lin",
-      "avatarName": "Dr. Maya Lin",
-      "angleId": "founder_build_in_public",
-      "angleLabel": "Build in Public / Ecosystem Velocity",
-      "suggestedHook": "I Tried MindWave in Safari — No Download",
+      "id": "interstellar__vertical_avatar_reel",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "brandCategory": "Interactive Space Exploration Web App",
+      "accentHex": "#6366F1",
+      "formatId": "vertical_avatar_reel",
+      "formatLabel": "Maya Avatar 9:16 Reel",
+      "avatarId": "elena_rostova",
+      "avatarName": "Elena Rostova",
+      "angleId": "web_launch_no_wait",
+      "angleLabel": "Live on Web Now — Zero App Store Wait",
+      "suggestedHook": "Use Interstellar Live on Web Today",
       "platforms": [
         "instagram",
         "facebook",
         "youtube",
         "linkedin"
       ],
-      "potentialScore": 87,
+      "potentialScore": 83,
       "reasons": [
         "Zero live posts in trailing 7d",
-        "Untapped over trailing 30d",
+        "Fresh format gap (Maya Avatar 9:16 Reel)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/interstellar"
+    },
+    {
+      "id": "interstellar__ugc_creator_short",
+      "brandId": "interstellar",
+      "brandName": "Interstellar",
+      "brandCategory": "Interactive Space Exploration Web App",
+      "accentHex": "#6366F1",
+      "formatId": "ugc_creator_short",
+      "formatLabel": "UGC Creator Short",
+      "avatarId": "elena_rostova",
+      "avatarName": "Elena Rostova",
+      "angleId": "problem_solution_hook",
+      "angleLabel": "Problem -> Instant Web Solution",
+      "suggestedHook": "I Tried Interstellar in Safari — No Download",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 81,
+      "reasons": [
+        "Zero live posts in trailing 7d",
         "Fresh format gap (UGC Creator Short)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/interstellar"
+    },
+    {
+      "id": "legaleagle__vertical_avatar_reel",
+      "brandId": "legaleagle",
+      "brandName": "Legal Eagle",
+      "brandCategory": "AI Contract Review & Risk Analysis",
+      "accentHex": "#F59E0B",
+      "formatId": "vertical_avatar_reel",
+      "formatLabel": "Maya Avatar 9:16 Reel",
+      "avatarId": "julian_mercer",
+      "avatarName": "Julian Mercer",
+      "angleId": "feature_spotlight",
+      "angleLabel": "Core Feature Spotlight",
+      "suggestedHook": "Use Legal Eagle Live on Web Today",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 75,
+      "reasons": [
+        "Light coverage in trailing 7d",
+        "Fresh format gap (Maya Avatar 9:16 Reel)"
+      ],
+      "trendTitle": null,
+      "webUrl": "https://sentaient.com/legaleagle"
+    },
+    {
+      "id": "mindwave__vertical_avatar_reel",
+      "brandId": "mindwave",
+      "brandName": "MindWave",
+      "brandCategory": "Neuroscience & Focus Audio",
+      "accentHex": "#8B5CF6",
+      "formatId": "vertical_avatar_reel",
+      "formatLabel": "Maya Avatar 9:16 Reel",
+      "avatarId": "dr_maya_lin",
+      "avatarName": "Dr. Maya Lin",
+      "angleId": "feature_spotlight",
+      "angleLabel": "Core Feature Spotlight",
+      "suggestedHook": "Use MindWave Live on Web Today",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin"
+      ],
+      "potentialScore": 75,
+      "reasons": [
+        "Light coverage in trailing 7d",
+        "Fresh format gap (Maya Avatar 9:16 Reel)"
       ],
       "trendTitle": null,
       "webUrl": "https://sentaient.com/mindwave"
@@ -5630,7 +6113,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "09:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -5652,7 +6135,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "12:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5674,7 +6157,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "16:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -5696,7 +6179,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "19:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -5726,7 +6209,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "09:30",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -5748,7 +6231,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "16:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5770,7 +6253,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "09:30",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -5792,7 +6275,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "16:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -5814,30 +6297,8 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "09:30",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 6,
-          "date": "2026-12-29",
-          "timeUtc": "16:30",
           "optionId": "maya__vertical_avatar_reel",
           "brandId": "maya",
           "brandName": "Maya",
@@ -5857,53 +6318,9 @@
           "status": "planned"
         },
         {
-          "slotNumber": 7,
-          "date": "2026-12-30",
-          "timeUtc": "09:30",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 8,
+          "slotNumber": 6,
           "date": "2026-12-30",
           "timeUtc": "16:30",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 9,
-          "date": "2026-12-31",
-          "timeUtc": "09:30",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
           "brandName": "Maya",
@@ -5923,30 +6340,96 @@
           "status": "planned"
         },
         {
-          "slotNumber": 10,
+          "slotNumber": 7,
           "date": "2026-12-31",
-          "timeUtc": "16:30",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
+          "timeUtc": "09:30",
+          "optionId": "interstellar__vertical_avatar_reel",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Use Interstellar Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 8,
+          "date": "2026-12-31",
+          "timeUtc": "16:30",
+          "optionId": "interstellar__ugc_creator_short",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 9,
+          "date": "2027-01-01",
+          "timeUtc": "09:30",
+          "optionId": "legaleagle__vertical_avatar_reel",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2027-01-01",
+          "timeUtc": "16:30",
+          "optionId": "mindwave__vertical_avatar_reel",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use MindWave Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
           "status": "planned"
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-01",
+          "date": "2027-01-02",
           "timeUtc": "09:30",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -5968,7 +6451,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-01",
+          "date": "2027-01-02",
           "timeUtc": "16:30",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -5990,7 +6473,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-02",
+          "date": "2027-01-03",
           "timeUtc": "09:30",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6012,7 +6495,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-02",
+          "date": "2027-01-03",
           "timeUtc": "16:30",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6042,7 +6525,7 @@
       "slots": [
         {
           "slotNumber": 1,
-          "date": "2026-12-27",
+          "date": "2026-12-28",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6064,7 +6547,7 @@
         },
         {
           "slotNumber": 2,
-          "date": "2026-12-28",
+          "date": "2026-12-29",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6086,7 +6569,7 @@
         },
         {
           "slotNumber": 3,
-          "date": "2026-12-29",
+          "date": "2026-12-30",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6108,7 +6591,7 @@
         },
         {
           "slotNumber": 4,
-          "date": "2026-12-30",
+          "date": "2026-12-31",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6130,28 +6613,6 @@
         },
         {
           "slotNumber": 5,
-          "date": "2026-12-31",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 6,
           "date": "2027-01-01",
           "timeUtc": "10:00",
           "optionId": "maya__vertical_avatar_reel",
@@ -6173,52 +6634,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 7,
+          "slotNumber": 6,
           "date": "2027-01-02",
-          "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 8,
-          "date": "2027-01-03",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 9,
-          "date": "2027-01-04",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6239,30 +6656,96 @@
           "status": "planned"
         },
         {
-          "slotNumber": 10,
-          "date": "2027-01-05",
+          "slotNumber": 7,
+          "date": "2027-01-03",
           "timeUtc": "10:00",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
+          "optionId": "interstellar__vertical_avatar_reel",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Use Interstellar Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 8,
+          "date": "2027-01-04",
+          "timeUtc": "10:00",
+          "optionId": "interstellar__ugc_creator_short",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 9,
+          "date": "2027-01-05",
+          "timeUtc": "10:00",
+          "optionId": "legaleagle__vertical_avatar_reel",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 10,
+          "date": "2027-01-06",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__vertical_avatar_reel",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use MindWave Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
           "status": "planned"
         },
         {
           "slotNumber": 11,
-          "date": "2027-01-06",
+          "date": "2027-01-07",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6284,7 +6767,7 @@
         },
         {
           "slotNumber": 12,
-          "date": "2027-01-07",
+          "date": "2027-01-08",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6306,7 +6789,7 @@
         },
         {
           "slotNumber": 13,
-          "date": "2027-01-08",
+          "date": "2027-01-09",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6328,7 +6811,7 @@
         },
         {
           "slotNumber": 14,
-          "date": "2027-01-09",
+          "date": "2027-01-10",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6350,28 +6833,6 @@
         },
         {
           "slotNumber": 15,
-          "date": "2027-01-10",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 16,
           "date": "2027-01-11",
           "timeUtc": "10:00",
           "optionId": "maya__vertical_avatar_reel",
@@ -6393,52 +6854,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 17,
+          "slotNumber": 16,
           "date": "2027-01-12",
-          "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 18,
-          "date": "2027-01-13",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 19,
-          "date": "2027-01-14",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6459,30 +6876,96 @@
           "status": "planned"
         },
         {
-          "slotNumber": 20,
-          "date": "2027-01-15",
+          "slotNumber": 17,
+          "date": "2027-01-13",
           "timeUtc": "10:00",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
+          "optionId": "interstellar__vertical_avatar_reel",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Use Interstellar Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 18,
+          "date": "2027-01-14",
+          "timeUtc": "10:00",
+          "optionId": "interstellar__ugc_creator_short",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 19,
+          "date": "2027-01-15",
+          "timeUtc": "10:00",
+          "optionId": "legaleagle__vertical_avatar_reel",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 20,
+          "date": "2027-01-16",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__vertical_avatar_reel",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use MindWave Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
           "status": "planned"
         },
         {
           "slotNumber": 21,
-          "date": "2027-01-16",
+          "date": "2027-01-17",
           "timeUtc": "10:00",
           "optionId": "icebreaker__vertical_avatar_reel",
           "brandId": "icebreaker",
@@ -6504,7 +6987,7 @@
         },
         {
           "slotNumber": 22,
-          "date": "2027-01-17",
+          "date": "2027-01-18",
           "timeUtc": "10:00",
           "optionId": "icebreaker__ugc_creator_short",
           "brandId": "icebreaker",
@@ -6526,7 +7009,7 @@
         },
         {
           "slotNumber": 23,
-          "date": "2027-01-18",
+          "date": "2027-01-19",
           "timeUtc": "10:00",
           "optionId": "sentaient__vertical_avatar_reel",
           "brandId": "sentaient",
@@ -6548,7 +7031,7 @@
         },
         {
           "slotNumber": 24,
-          "date": "2027-01-19",
+          "date": "2027-01-20",
           "timeUtc": "10:00",
           "optionId": "sentaient__ugc_creator_short",
           "brandId": "sentaient",
@@ -6570,28 +7053,6 @@
         },
         {
           "slotNumber": 25,
-          "date": "2027-01-20",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__vertical_avatar_reel",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use Legal Eagle Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 26,
           "date": "2027-01-21",
           "timeUtc": "10:00",
           "optionId": "maya__vertical_avatar_reel",
@@ -6613,52 +7074,8 @@
           "status": "planned"
         },
         {
-          "slotNumber": 27,
+          "slotNumber": 26,
           "date": "2027-01-22",
-          "timeUtc": "10:00",
-          "optionId": "mindwave__vertical_avatar_reel",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "vertical_avatar_reel",
-          "formatLabel": "Maya Avatar 9:16 Reel",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "feature_spotlight",
-          "suggestedHook": "Use MindWave Live on Web Today",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 89,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 28,
-          "date": "2027-01-23",
-          "timeUtc": "10:00",
-          "optionId": "legaleagle__ugc_creator_short",
-          "brandId": "legaleagle",
-          "brandName": "Legal Eagle",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "julian_mercer",
-          "avatarName": "Julian Mercer",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried Legal Eagle in Safari — No Download",
-          "platforms": [
-            "instagram",
-            "facebook",
-            "youtube",
-            "linkedin"
-          ],
-          "potentialScore": 87,
-          "status": "planned"
-        },
-        {
-          "slotNumber": 29,
-          "date": "2027-01-24",
           "timeUtc": "10:00",
           "optionId": "maya__ugc_creator_short",
           "brandId": "maya",
@@ -6679,25 +7096,91 @@
           "status": "planned"
         },
         {
-          "slotNumber": 30,
-          "date": "2027-01-25",
+          "slotNumber": 27,
+          "date": "2027-01-23",
           "timeUtc": "10:00",
-          "optionId": "mindwave__ugc_creator_short",
-          "brandId": "mindwave",
-          "brandName": "MindWave",
-          "formatId": "ugc_creator_short",
-          "formatLabel": "UGC Creator Short",
-          "avatarId": "dr_maya_lin",
-          "avatarName": "Dr. Maya Lin",
-          "angleId": "founder_build_in_public",
-          "suggestedHook": "I Tried MindWave in Safari — No Download",
+          "optionId": "interstellar__vertical_avatar_reel",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "web_launch_no_wait",
+          "suggestedHook": "Use Interstellar Live on Web Today",
           "platforms": [
             "instagram",
             "facebook",
             "youtube",
             "linkedin"
           ],
-          "potentialScore": 87,
+          "potentialScore": 83,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 28,
+          "date": "2027-01-24",
+          "timeUtc": "10:00",
+          "optionId": "interstellar__ugc_creator_short",
+          "brandId": "interstellar",
+          "brandName": "Interstellar",
+          "formatId": "ugc_creator_short",
+          "formatLabel": "UGC Creator Short",
+          "avatarId": "elena_rostova",
+          "avatarName": "Elena Rostova",
+          "angleId": "problem_solution_hook",
+          "suggestedHook": "I Tried Interstellar in Safari — No Download",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 81,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 29,
+          "date": "2027-01-25",
+          "timeUtc": "10:00",
+          "optionId": "legaleagle__vertical_avatar_reel",
+          "brandId": "legaleagle",
+          "brandName": "Legal Eagle",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "julian_mercer",
+          "avatarName": "Julian Mercer",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use Legal Eagle Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
+          "status": "planned"
+        },
+        {
+          "slotNumber": 30,
+          "date": "2027-01-26",
+          "timeUtc": "10:00",
+          "optionId": "mindwave__vertical_avatar_reel",
+          "brandId": "mindwave",
+          "brandName": "MindWave",
+          "formatId": "vertical_avatar_reel",
+          "formatLabel": "Maya Avatar 9:16 Reel",
+          "avatarId": "dr_maya_lin",
+          "avatarName": "Dr. Maya Lin",
+          "angleId": "feature_spotlight",
+          "suggestedHook": "Use MindWave Live on Web Today",
+          "platforms": [
+            "instagram",
+            "facebook",
+            "youtube",
+            "linkedin"
+          ],
+          "potentialScore": 75,
           "status": "planned"
         }
       ]

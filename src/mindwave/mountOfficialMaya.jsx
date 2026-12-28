@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { PassportProvider } from '../context/PassportContext';
 import AskMayaConcierge, { MayaLauncherButton } from '../components/ecosystem/AskMayaConcierge';
 import { resolveFirstPartyAppConfig } from '../services/sentaientAppPresets';
+import {
+  loadLauncherMinimizedState,
+  saveLauncherMinimizedState,
+} from '../services/mayaLauncherConfig';
 import { measureMindWaveLayoutObstacles } from './mayaLauncherLayout';
 import './maya-mount.css';
 
@@ -103,6 +107,18 @@ export function MindWaveOfficialMayaHost() {
   const [hostContext, setHostContext] = useState(DEFAULT_MINDWAVE_CONTEXT);
   const [extraActions, setExtraActions] = useState([]);
   const [launcherPos, setLauncherPos] = useState({ right: 16, bottom: 88, visible: true });
+  const [launcherMinimized, setLauncherMinimized] = useState(() =>
+    loadLauncherMinimizedState('mindwave', 'expanded', true)
+  );
+  const launcherMinRef = useRef(launcherMinimized);
+  launcherMinRef.current = launcherMinimized;
+
+  const setMinimizedAndPersist = useCallback((nextMin) => {
+    const val = Boolean(nextMin);
+    setLauncherMinimized(val);
+    saveLauncherMinimizedState('mindwave', val, true);
+    emitConciergeEvent(val ? 'minimize' : 'expand', { appId: 'mindwave' });
+  }, []);
 
   const launcherBtnRef = useRef(null);
   const customActionHandlerRef = useRef(null);
@@ -243,6 +259,19 @@ export function MindWaveOfficialMayaHost() {
       openDirect,
       close: handleClose,
       toggle: toggleMaya,
+      minimize: () => setMinimizedAndPersist(true),
+      expand: () => setMinimizedAndPersist(false),
+      setMinimized: (val) => setMinimizedAndPersist(Boolean(val)),
+      isMinimized: () => Boolean(launcherMinRef.current),
+      setPlacement: (patch) => {
+        if (patch && typeof patch === 'object') {
+          setConfigOverrides((prev) => ({
+            ...(prev || {}),
+            launcher: { ...(prev?.launcher || {}), ...patch },
+          }));
+        }
+      },
+      getPlacement: () => siteConfig?.launcher || null,
       syncCompliance,
       setContext: (ctx) => {
         if (ctx && typeof ctx === 'object') {
@@ -289,7 +318,7 @@ export function MindWaveOfficialMayaHost() {
     return () => {
       restoreDuckedVolume();
     };
-  }, [handleClose, openDirect, requestOpenMaya, restoreDuckedVolume, syncCompliance, toggleMaya]);
+  }, [handleClose, openDirect, requestOpenMaya, restoreDuckedVolume, setMinimizedAndPersist, siteConfig?.launcher, syncCompliance, toggleMaya]);
 
   useEffect(() => {
     if (!complianceReady || isOpen || typeof window === 'undefined' || typeof document === 'undefined') {
@@ -465,12 +494,25 @@ export function MindWaveOfficialMayaHost() {
     return null;
   }
 
+  const analyticsContext = {
+    embedSource: 'first_party_embed',
+    appId: 'mindwave',
+    hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
+    hostPath: typeof window !== 'undefined' ? window.location.pathname : '/',
+  };
+
   return (
     <>
       <MayaLauncherButton
         buttonRef={launcherBtnRef}
         isOpen={isOpen}
         onClick={requestOpenMaya}
+        appId="mindwave"
+        launcherConfig={siteConfig?.launcher || null}
+        minimized={launcherMinimized}
+        onMinimizedChange={setMinimizedAndPersist}
+        analyticsContext={analyticsContext}
+        disableAutoPosition={true}
         className="fixed max-w-[calc(100vw-24px)] z-[9990] pointer-events-auto mw-maya-launcher-dynamic"
         style={{
           right: `${launcherPos.right}px`,
@@ -487,6 +529,7 @@ export function MindWaveOfficialMayaHost() {
         hostActions={combinedActions}
         onInvokeHostAction={handleInvokeHostAction}
         onEmitBridgeEvent={handleBridgeEvent}
+        analyticsContext={analyticsContext}
       />
     </>
   );

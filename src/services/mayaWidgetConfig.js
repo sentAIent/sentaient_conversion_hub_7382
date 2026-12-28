@@ -21,9 +21,18 @@ import {
   resolveFirstPartyAppConfig,
 } from './sentaientAppPresets';
 
+import {
+  DEFAULT_LAUNCHER_CONFIG,
+  LAUNCHER_POSITIONS,
+  normalizeLauncherConfig,
+} from './mayaLauncherConfig';
+
 export {
   FIRST_PARTY_SENTAIENT_ORIGINS,
   SENTAIENT_APP_EMBED_PRESETS,
+  LAUNCHER_POSITIONS,
+  DEFAULT_LAUNCHER_CONFIG,
+  normalizeLauncherConfig,
   detectAppIdFromPathname,
   generateSentaientAppSnippet,
   getSentaientAppEmbedPreset,
@@ -330,6 +339,7 @@ export const SENTAIENT_SITE_DEFAULT_CONFIG = {
   councilAvatars: [],
   brandPrimaryColor: '#6366f1',
   position: 'bottom-right',
+  launcher: { ...DEFAULT_LAUNCHER_CONFIG },
   welcomeGreeting:
     'Hi, I am Maya — powered by Gemini. Tap any app below for a quick overview of its features and benefits, or ask me anything.',
   proactiveGreetingDelaySeconds: 4,
@@ -352,6 +362,7 @@ export const EXTERNAL_CLIENT_DEFAULT_CONFIG = {
   councilAvatars: [],
   brandPrimaryColor: '#6366f1',
   position: 'bottom-right',
+  launcher: { ...DEFAULT_LAUNCHER_CONFIG },
   welcomeGreeting:
     'Welcome! I can walk you through our solutions, answer pricing questions, and book a live walkthrough.',
   proactiveGreetingDelaySeconds: 4,
@@ -430,6 +441,14 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     ? base.quickPrompts
     : [];
   const safeAppId = raw.appId ? sanitizePromptInput(String(raw.appId), 40).toLowerCase() : base.appId || 'sentaient';
+  const resolvedLauncher = normalizeLauncherConfig(
+    {
+      ...(raw.position ? { position: raw.position } : {}),
+      ...(raw.bottomOffset !== undefined ? { offsetY: raw.bottomOffset } : {}),
+      ...(raw.launcher && typeof raw.launcher === 'object' ? raw.launcher : {}),
+    },
+    base.launcher || DEFAULT_LAUNCHER_CONFIG
+  );
 
   return {
     ...base,
@@ -444,6 +463,8 @@ export function resolveWidgetConfig(overrideConfig = null, { isExternalClient } 
     brandPrimaryColor: /^#[0-9A-Fa-f]{6}$/.test(String(raw.brandPrimaryColor || raw.color || ''))
       ? String(raw.brandPrimaryColor || raw.color)
       : base.brandPrimaryColor,
+    position: resolvedLauncher.position,
+    launcher: resolvedLauncher,
     welcomeGreeting: sanitizePromptInput(raw.welcomeGreeting || raw.greeting || base.welcomeGreeting, 400) || base.welcomeGreeting,
     specializedRole: sanitizePromptInput(raw.specializedRole || raw.role || base.specializedRole, 60) || base.specializedRole,
     roleTitle: sanitizePromptInput(raw.roleTitle || base.roleTitle, 100) || base.roleTitle,
@@ -478,6 +499,14 @@ export function saveSentaientSiteConfig(patch) {
     {
       ...current,
       ...(patch || {}),
+      launcher: normalizeLauncherConfig(
+        {
+          ...(current.launcher || {}),
+          ...(patch?.position ? { position: patch.position } : {}),
+          ...(patch?.launcher && typeof patch.launcher === 'object' ? patch.launcher : {}),
+        },
+        current.launcher || DEFAULT_LAUNCHER_CONFIG
+      ),
       features: {
         ...current.features,
         ...(patch?.features || {}),
@@ -522,7 +551,8 @@ export function encodeEmbedConfig(config) {
     framing: resolved.framing,
     councilAvatars: resolved.councilAvatars,
     color: resolved.brandPrimaryColor,
-    position: resolved.position,
+    position: resolved.launcher?.position || resolved.position,
+    launcher: resolved.launcher,
     greeting: resolved.welcomeGreeting,
     delay: Number(resolved.proactiveGreetingDelaySeconds) || 4,
     calendly: resolved.calendlyUrl || '',
