@@ -117,6 +117,34 @@ export const DEFAULT_SCHEDULE_CONFIG = {
     autoRunPerformanceEval: true,
     alertChannels: ['telegram', 'email', 'sms'],
   },
+  reportingConfig: {
+    enabled: true,
+    frequency: 'daily',
+    deliveryHour: 19,
+    deliveryMinute: 0,
+    timezone: 'America/Los_Angeles',
+    channels: {
+      telegram: true,
+      email: true,
+      sms: false,
+      slack: false,
+      discord: false,
+    },
+    emails: ['bleonard@sentaient.com'],
+    smsNumbers: [],
+    telegramChatIds: [],
+    slackWebhookUrl: '',
+    discordWebhookUrl: '',
+    includeSections: {
+      executiveSummary: true,
+      titleAndSubtitleAnalysis: true,
+      textAndHashtagAnalysis: true,
+      visualsAndFormats: true,
+      alternativesAudit: true,
+      healthAndSelfHealing: true,
+      nextDayRecommendations: true,
+    },
+  },
   brandBlacklist: [
     'elevate',
     'fantasyquant',
@@ -320,8 +348,93 @@ export function normalizeScheduleConfig(raw = {}) {
       autoRunPerformanceEval: pc.autoRunPerformanceEval !== false,
       alertChannels: alertChannels.length > 0 ? alertChannels : [...base.publishingControls.alertChannels],
     },
+    reportingConfig: normalizeReportingConfig(raw?.reportingConfig),
     brandBlacklist,
     pausedUntil,
+  };
+}
+
+const REPORT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const REPORT_PHONE_RE = /^\+?[1-9]\d{7,14}$/;
+
+export function normalizeReportingConfig(raw = {}) {
+  const base = DEFAULT_SCHEDULE_CONFIG.reportingConfig;
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const ch = r.channels && typeof r.channels === 'object' ? r.channels : {};
+  const sec = r.includeSections && typeof r.includeSections === 'object' ? r.includeSections : {};
+
+  const parseEmails = (val) => {
+    const arr = Array.isArray(val) ? val : typeof val === 'string' ? val.split(/[,;\n]+/) : [];
+    return Array.from(
+      new Set(
+        arr
+          .map((s) => String(s || '').trim().toLowerCase())
+          .filter((s) => REPORT_EMAIL_RE.test(s))
+      )
+    ).slice(0, 10);
+  };
+  const parsePhones = (val) => {
+    const arr = Array.isArray(val) ? val : typeof val === 'string' ? val.split(/[,;\n]+/) : [];
+    return Array.from(
+      new Set(
+        arr
+          .map((s) => String(s || '').replace(/[\s()-]/g, '').trim())
+          .filter((s) => REPORT_PHONE_RE.test(s))
+          .map((s) => (s.startsWith('+') ? s : `+${s}`))
+      )
+    ).slice(0, 10);
+  };
+  const parseChatIds = (val) => {
+    const arr = Array.isArray(val) ? val : typeof val === 'string' ? val.split(/[,;\n]+/) : [];
+    return Array.from(
+      new Set(
+        arr
+          .map((s) => String(s || '').trim())
+          .filter((s) => /^-?\d{5,20}$/.test(s))
+      )
+    ).slice(0, 5);
+  };
+  const safeHttps = (val) => {
+    const s = String(val || '').trim();
+    return /^https:\/\/[^\s]+$/i.test(s) ? s.slice(0, 400) : '';
+  };
+
+  const validFreq = new Set(['daily', 'twice_daily', 'weekly']);
+  const frequency = validFreq.has(String(r.frequency || '').toLowerCase())
+    ? String(r.frequency).toLowerCase()
+    : base.frequency;
+
+  const emails = r.emails !== undefined ? parseEmails(r.emails) : [...base.emails];
+  const smsNumbers = r.smsNumbers !== undefined ? parsePhones(r.smsNumbers) : [...base.smsNumbers];
+  const telegramChatIds = r.telegramChatIds !== undefined ? parseChatIds(r.telegramChatIds) : [...base.telegramChatIds];
+
+  return {
+    enabled: r.enabled !== false,
+    frequency,
+    deliveryHour: clampInt(r.deliveryHour, 0, 23, base.deliveryHour),
+    deliveryMinute: clampInt(r.deliveryMinute, 0, 59, base.deliveryMinute),
+    timezone: isValidTimezone(r.timezone) ? r.timezone : base.timezone,
+    channels: {
+      telegram: ch.telegram !== undefined ? Boolean(ch.telegram) : base.channels.telegram,
+      email: ch.email !== undefined ? Boolean(ch.email) : base.channels.email,
+      sms: ch.sms !== undefined ? Boolean(ch.sms) : base.channels.sms,
+      slack: ch.slack !== undefined ? Boolean(ch.slack) : base.channels.slack,
+      discord: ch.discord !== undefined ? Boolean(ch.discord) : base.channels.discord,
+    },
+    emails,
+    smsNumbers,
+    telegramChatIds,
+    slackWebhookUrl: safeHttps(r.slackWebhookUrl),
+    discordWebhookUrl: safeHttps(r.discordWebhookUrl),
+    includeSections: {
+      executiveSummary: sec.executiveSummary !== false,
+      titleAndSubtitleAnalysis: sec.titleAndSubtitleAnalysis !== false,
+      textAndHashtagAnalysis: sec.textAndHashtagAnalysis !== false,
+      visualsAndFormats: sec.visualsAndFormats !== false,
+      alternativesAudit: sec.alternativesAudit !== false,
+      healthAndSelfHealing: sec.healthAndSelfHealing !== false,
+      nextDayRecommendations: sec.nextDayRecommendations !== false,
+    },
   };
 }
 

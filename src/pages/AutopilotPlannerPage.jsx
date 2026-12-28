@@ -804,6 +804,7 @@ export default function AutopilotPlannerPage() {
               <AutopilotResultsLab
                 snapshot={snapshot}
                 evalReport={evalReport}
+                healthStatus={apiState?.healthStatus || null}
                 savedPlans={isClientPlannerActive ? clientPlans : savedPlans}
                 approvalQueue={approvalQueue}
                 onRefreshApprovalQueue={refreshState}

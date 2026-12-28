@@ -9,6 +9,7 @@ import {
   scheduleAutopilotMobileReminder,
 } from '../../services/pushNotifications';
 import { useAutopilotAccess } from '../../utils/autopilotAccess';
+import AutopilotDailyReportSettings from './AutopilotDailyReportSettings';
 
 export default function AutopilotNotificationPanel({
   prefs,
@@ -80,6 +81,7 @@ export default function AutopilotNotificationPanel({
   };
 
   return (
+    <>
     <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
@@ -253,5 +255,10 @@ export default function AutopilotNotificationPanel({
         </div>
       )}
     </section>
+
+    <div className="mt-4">
+      <AutopilotDailyReportSettings />
+    </div>
+    </>
   );
 }

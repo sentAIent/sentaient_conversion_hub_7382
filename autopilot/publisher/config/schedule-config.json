@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-27T05:07:04.423Z",
+  "updatedAt": "2026-12-28T04:20:29.073Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -157,6 +157,36 @@
       "email",
       "sms"
     ]
+  },
+  "reportingConfig": {
+    "enabled": true,
+    "frequency": "daily",
+    "deliveryHour": 19,
+    "deliveryMinute": 0,
+    "timezone": "America/Los_Angeles",
+    "channels": {
+      "telegram": true,
+      "email": true,
+      "sms": false,
+      "slack": false,
+      "discord": false
+    },
+    "emails": [
+      "bleonard@sentaient.com"
+    ],
+    "smsNumbers": [],
+    "telegramChatIds": [],
+    "slackWebhookUrl": "",
+    "discordWebhookUrl": "",
+    "includeSections": {
+      "executiveSummary": true,
+      "titleAndSubtitleAnalysis": true,
+      "textAndHashtagAnalysis": true,
+      "visualsAndFormats": true,
+      "alternativesAudit": true,
+      "healthAndSelfHealing": true,
+      "nextDayRecommendations": true
+    }
   },
   "brandBlacklist": [
     "elevate",

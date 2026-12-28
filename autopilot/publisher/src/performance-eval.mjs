@@ -13,6 +13,7 @@ import {
 import { loadScheduleConfigSynced } from './schedule-config.mjs';
 import { filterTargetsBySafeCeilings } from './platform-rate-limits.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
+import { computeDeepContentAnalytics } from './deep-analytics.mjs';
 
 export const DEFAULT_EVAL_CALIBRATION_PATH = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
 export const DEFAULT_PUBLIC_EVAL_REPORT_PATH = path.join(REPO_ROOT, 'public', 'data', 'autopilot-eval-report.json');
@@ -1123,6 +1124,10 @@ export function calibrateProjections({
     conversions,
     platformSummary,
   });
+  const deepAnalytics = computeDeepContentAnalytics({
+    publishedEntries,
+    conversions,
+  });
 
   return {
     observedSamples,
@@ -1131,6 +1136,7 @@ export function calibrateProjections({
     totalRevenueCents: conversionsSummary.totalRevenueCents,
     conversionsSummary,
     autonomousOptimizationPolicy,
+    deepAnalytics,
     globalViewsMultiplier,
     globalEngagementMultiplier,
     totals,

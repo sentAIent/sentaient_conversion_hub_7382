@@ -6,16 +6,19 @@ on:
     - cron: '*/15 * * * *'
     # Recurring performance eval & projection calibration 3x/day
     - cron: '0 9,17,1 * * *'
+    # Daily deep analytics report delivery (Telegram / Email / SMS) at 6pm PST / 7pm PDT
+    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Run publish drip + eval, or eval_only'
+        description: 'Run publish drip + eval, eval_only, or daily_report'
         required: true
         default: 'publish_and_eval'
         type: choice
         options:
           - publish_and_eval
           - eval_only
+          - daily_report
       min_score:
         description: 'Minimum library quality score (80+ = all 181 unique A/S-grade pieces; S-grade 90+ always publish first)'
         required: true
@@ -301,3 +304,38 @@ jobs:
             public/data/autopilot-eval-report.json
           retention-days: 14
           if-no-files-found: ignore
+
+  daily_analytics_report:
+    if: (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *') || (github.event_name == 'workflow_dispatch' && inputs.mode == 'daily_report')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Publisher Dependencies
+        run: npm install --prefix autopilot/publisher
+      - name: Refresh Live Eval & Dispatch Daily Deep Analytics Report
+        env:
+          CI: 'true'
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          AUTOPILOT_LIBRARY_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          AUTOPILOT_LIBRARY_SUPABASE_KEY: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.AUTOPILOT_LIBRARY_SUPABASE_URL || 'https://iutmwkcfbxtdxbsfnnio.supabase.co' }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          AUTOPILOT_NOTIFY_EMAIL: ${{ secrets.AUTOPILOT_NOTIFY_EMAIL }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          AUTOPILOT_NOTIFY_PHONE: ${{ secrets.AUTOPILOT_NOTIFY_PHONE }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          node autopilot/publisher/src/performance-eval.mjs || true
+          node autopilot/publisher/src/daily-analytics-report.mjs

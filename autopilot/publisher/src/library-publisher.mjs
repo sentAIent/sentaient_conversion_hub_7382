@@ -1696,13 +1696,21 @@ async function main() {
       };
     };
 
+    const qaRetryHistory = [];
     let media;
     try {
       media = await renderWithDirection(direction);
     } catch (renderErr) {
-      const fallbackFormat = direction.postFormat === 'editorial_carousel' ? 'editorial_poster' : 'editorial_carousel';
+      const prevFmt = direction.postFormat;
+      const fallbackFormat = prevFmt === 'editorial_carousel' ? 'editorial_poster' : 'editorial_carousel';
+      qaRetryHistory.push({
+        stage: 'render_self_heal',
+        fromFormat: prevFmt,
+        toFormat: fallbackFormat,
+        reason: String(renderErr?.message || renderErr).slice(0, 140),
+      });
       console.warn(
-        `[SelfHeal] Render error in ${direction.postFormat} (${renderErr?.message || renderErr}) — auto-falling back to ${fallbackFormat}.`
+        `[SelfHeal] Render error in ${prevFmt} (${renderErr?.message || renderErr}) — auto-falling back to ${fallbackFormat}.`
       );
       direction = { ...direction, postFormat: fallbackFormat };
       try {
@@ -1735,6 +1743,13 @@ async function main() {
         (a) => a.id !== direction.archetypeId && a.fullBleedPhoto
       );
       if (altArch || direction.postFormat === 'product_demo_reel') {
+        qaRetryHistory.push({
+          stage: 'qa_retry',
+          fromFormat: direction.postFormat,
+          fromArchetype: direction.archetypeId,
+          fromScore: qaReport.score,
+          reason: (qaReport.blockingIssues || []).slice(0, 2).join(' | ').slice(0, 160),
+        });
         direction = {
           ...direction,
           postFormat: direction.postFormat === 'product_demo_reel' ? 'editorial_carousel' : direction.postFormat,
@@ -1948,6 +1963,43 @@ async function main() {
         libraryScore: candidate.score,
         libraryGrade: candidate.grade,
         projectedPerformance: candidate.projectedPerformance,
+        contentAnatomy: creative.productionTrace
+          ? {
+              ...creative.productionTrace,
+              visuals: {
+                postFormat: direction.postFormat,
+                archetypeId: direction.archetypeId,
+                colorPolarity: direction.colorPolarity,
+                storyLayout: media.storyLayout || null,
+                backgroundSource: media.backgroundSource || null,
+                backgroundAsset: media.backgroundAsset || null,
+                slideCount: media.carouselPaths?.length || 1,
+                isTrialReel: useTrialReel,
+                qaScore: qaReport.score,
+                qaRetried: qaRetryHistory.length > 0,
+              },
+            }
+          : null,
+        alternativesConsidered: {
+          titles: creative.productionTrace?.title?.alternativesConsidered || [],
+          subtitles: creative.productionTrace?.subtitle?.alternativesConsidered || [],
+          hashtags: creative.productionTrace?.hashtags?.alternativesConsidered || [],
+          visuals: direction.alternativesConsidered || null,
+          queueRunnerUps: selected
+            .filter((s) => s.libraryId !== candidate.libraryId)
+            .slice(0, 4)
+            .map((s) => ({
+              libraryId: s.libraryId,
+              brandName: s.brandName,
+              title: s.title,
+              score: s.score,
+              reason: 'Ranked behind selected candidate or held as failover',
+            })),
+          qaRetries: qaRetryHistory,
+          backgroundAlternatives: (brandMeta.heroGallery || [])
+            .filter((p) => p !== media.backgroundAsset)
+            .slice(0, 3),
+        },
         status: publishResult.overallStatus,
         platforms: publishResult.platformsAttempted || targetPlatforms,
         sourcePlatformTag: candidate.platform || null,

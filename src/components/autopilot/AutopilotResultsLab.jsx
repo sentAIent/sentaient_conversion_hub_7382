@@ -12,10 +12,12 @@ import {
 } from 'lucide-react';
 import { decideApprovalClient, syncLiveAnalyticsClient } from '../../services/autopilotPlannerApi';
 import { useAutopilotAccess } from '../../utils/autopilotAccess';
+import AutopilotDeepAnalyticsPanel from './AutopilotDeepAnalyticsPanel';
 
 export default function AutopilotResultsLab({
   snapshot = null,
   evalReport = null,
+  healthStatus = null,
   savedPlans = [],
   approvalQueue = [],
   onRefreshApprovalQueue,
@@ -462,6 +464,9 @@ export default function AutopilotResultsLab({
           </div>
         </section>
       )}
+
+      {/* Element-Level Deep Analytics & Counterfactual Audit */}
+      <AutopilotDeepAnalyticsPanel evalReport={evalReport} healthStatus={healthStatus} />
 
       {/* Full Searchable Historical & Upcoming Posts Feed */}
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">

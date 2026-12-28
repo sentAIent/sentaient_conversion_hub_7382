@@ -4359,3 +4359,148 @@ test('runLiveHealthProbes flags invalid Meta token and auto-creates missing Supa
   assert.ok(res.detectedIncidents.some((i) => i.id === 'meta_token_invalid'));
   assert.ok(res.selfHeals.some((s) => s.includes('autopilot-media')));
 });
+
+test('computeDeepContentAnalytics analyzes titles, subtitles, text, visuals, hashtags, and alternatives considered', async () => {
+  const { computeDeepContentAnalytics } = await import('../src/deep-analytics.mjs');
+  const publishedEntries = [
+    {
+      runId: 'run_1',
+      brandId: 'legaleagle',
+      brandName: 'Legal Eagle',
+      status: 'published',
+      publishedAt: '2026-12-27T20:00:00.000Z',
+      title: 'Why manual contract drafting slows deals',
+      coverHeadline: 'Close Deals Faster Now',
+      postFormat: 'product_demo_reel',
+      visualArchetype: 'sculptural_data_poster',
+      colorPolarity: 'dark',
+      qaScore: 100,
+      actualMetrics: { views: 240, reach: 180, likes: 14, comments: 4, shares: 6, saves: 8, engagements: 32, engagementRate: 13.33 },
+      contentAnatomy: {
+        source: 'gemini_creative_director',
+        title: { selected: 'Close Deals Faster Now', rawTitle: 'Why manual contract drafting slows deals', wordCount: 4, charCount: 22, hookStyle: 'costly_mistake', openingType: 'imperative' },
+        subtitle: { selected: 'Review any contract risk in seconds.', wordCount: 6, charCount: 36 },
+        text: { captionCharCount: 280, captionWordCount: 42, hasBullets: true, hasQuestionCloser: true, hasSavePrompt: true, voiceoverWordCount: 34, cmoAutoFixes: [] },
+        hashtags: { selected: ['#LegalEagle', '#LegalTech', '#SentAIent'], count: 3 },
+        visuals: { postFormat: 'product_demo_reel', archetypeId: 'sculptural_data_poster', colorPolarity: 'dark', qaScore: 100, qaRetried: false, isTrialReel: true },
+      },
+      alternativesConsidered: {
+        titles: [{ text: 'Stop signing risky deals', source: 'brand_dna_hook_bank', reason: 'Alternative' }],
+        subtitles: [{ text: 'Clause review fast.', source: 'deterministic_fallback', reason: 'Fallback' }],
+        hashtags: [{ tag: '#ContractReview', reason: 'Trimmed by maxHashtags' }],
+        visuals: { candidateFormats: [{ format: 'editorial_carousel', reason: 'Alt' }], candidateArchetypes: [{ archetypeId: 'swiss_color_flood', polarity: 'color', reason: 'Alt' }] },
+        queueRunnerUps: [{ libraryId: 'ap_2', brandName: 'Sphinx', title: 'See threats', score: 92 }],
+      },
+    },
+  ];
+  const deep = computeDeepContentAnalytics({ publishedEntries });
+  assert.equal(deep.totalPostsAnalyzed, 1);
+  assert.equal(deep.overallAvgViews, 240);
+  assert.equal(deep.titleAnalysis.wordCountBuckets[0].key, '2-4 words');
+  assert.equal(deep.subtitleAnalysis.lengthBuckets[0].key, 'concise (<=55)');
+  assert.equal(deep.hashtagAnalysis.perHashtagLeaderboard.length, 3);
+  assert.equal(deep.visualsAnalysis.trialVsStandardReels[0].key, 'trial_reel');
+  assert.equal(deep.alternativesAnalysis.summary.postsWithTraces, 1);
+  assert.ok(deep.alternativesAnalysis.summary.totalAlternativesLogged >= 5);
+  assert.ok(deep.strategicInsights.length >= 4);
+});
+
+test('normalizeScheduleConfig normalizes multi-email, multi-SMS, Telegram chat IDs, and report sections', () => {
+  const cfg = normalizeScheduleConfig({
+    reportingConfig: {
+      enabled: true,
+      frequency: 'daily',
+      deliveryHour: 18,
+      deliveryMinute: 30,
+      timezone: 'America/Los_Angeles',
+      channels: { telegram: true, email: true, sms: true },
+      emails: ['A@SentAIent.com', 'b@client.com', 'not-an-email', 'a@sentaient.com'],
+      smsNumbers: ['+1 (415) 555-1234', 'bad', '+14155551234'],
+      telegramChatIds: ['1475885654', 'abc'],
+      slackWebhookUrl: 'http://insecure.example.com/hook',
+      includeSections: { alternativesAudit: true, visualsAndFormats: false },
+    },
+  });
+  assert.deepEqual(cfg.reportingConfig.emails, ['a@sentaient.com', 'b@client.com']);
+  assert.deepEqual(cfg.reportingConfig.smsNumbers, ['+14155551234']);
+  assert.deepEqual(cfg.reportingConfig.telegramChatIds, ['1475885654']);
+  assert.equal(cfg.reportingConfig.slackWebhookUrl, '');
+  assert.equal(cfg.reportingConfig.includeSections.visualsAndFormats, false);
+  assert.equal(cfg.reportingConfig.includeSections.alternativesAudit, true);
+});
+
+test('daily-analytics-report builds rich multi-section report and fans out to Telegram, multiple emails, and SMS', async () => {
+  const { buildDailyAnalyticsReport, dispatchDailyAnalyticsReport } = await import('../src/daily-analytics-report.mjs');
+  const evalReport = {
+    totals: { actualViews: 591, reach: 58, likes: 12, actualEngagements: 18 },
+    totalPublishedTracked: 11,
+    totalConversions: 2,
+    totalRevenueCents: 29800,
+    deepAnalytics: {
+      totalPostsAnalyzed: 11,
+      titleAnalysis: {
+        openingTypes: [{ key: 'imperative', avgViews: 240, avgEngRate: 13.3 }],
+        wordCountBuckets: [{ key: '2-4 words', avgViews: 240, avgEngRate: 13.3 }],
+        topTitles: [{ brandName: 'Legal Eagle', headline: 'Close Deals Faster Now', openingType: 'imperative', wordCount: 4, views: 240, engagementRate: 13.3 }],
+      },
+      subtitleAnalysis: { topSubtitles: [{ brandName: 'Legal Eagle', subtitle: 'Review risk in seconds.', views: 240 }] },
+      textCopyAnalysis: { structureSignals: [{ key: 'with_bullets', count: 3, avgViews: 180, avgEngRate: 9.2 }] },
+      hashtagAnalysis: { perHashtagLeaderboard: [{ key: '#legaleagle', count: 2, views: 240, avgViews: 120, avgEngRate: 8.5 }] },
+      visualsAnalysis: { postFormats: [{ key: 'editorial_carousel', count: 7, views: 497, avgViews: 99, avgEngRate: 2.94 }], archetypes: [], polarities: [] },
+      alternativesAnalysis: { summary: { postsWithTraces: 1, totalAlternativesLogged: 6 }, recentDecisionAudits: [{ brandName: 'Legal Eagle', selected: { title: 'Close Deals Faster Now', format: 'product_demo_reel' }, alternatives: { titles: [{ text: 'Stop signing blind' }] }, views: 240, verdict: 'Outperformer' }] },
+      strategicInsights: ['Scale imperative hooks.'],
+    },
+  };
+  const reportingConfig = {
+    enabled: true,
+    channels: { telegram: true, email: true, sms: true },
+    emails: ['bleonard@sentaient.com', 'ops@sentaient.com'],
+    smsNumbers: ['+14155551234', '+14155559999'],
+    telegramChatIds: ['1475885654'],
+  };
+  const built = buildDailyAnalyticsReport({ evalReport, healthStatus: { incidents: {}, totalSelfHealsSucceeded: 1, totalSelfHealsAttempted: 1 }, reportingConfig });
+  assert.ok(built.emailHtml.includes('Close Deals Faster Now'));
+  assert.ok(built.emailHtml.includes('#legaleagle'));
+  assert.ok(built.emailHtml.includes('Stop signing blind'));
+  assert.ok(built.telegramChunks[0].includes('591'));
+  assert.ok(built.smsText.length <= 300);
+
+  const calls = [];
+  const res = await dispatchDailyAnalyticsReport({
+    evalReport,
+    healthStatus: { incidents: {} },
+    reportingConfig,
+    env: {
+      TELEGRAM_BOT_TOKEN: '123456:ABCDEF',
+      RESEND_API_KEY: 're_test_123456',
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'tok123',
+      TWILIO_FROM_NUMBER: '+14155550000',
+    },
+    fetchImpl: async (url, opts) => {
+      calls.push({ url, body: opts?.body });
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    },
+  });
+  assert.equal(res.delivery.telegram.status, 'sent');
+  assert.equal(res.delivery.email.status, 'sent');
+  assert.equal(res.delivery.email.sentCount, 2);
+  assert.equal(res.delivery.sms.status, 'sent');
+  assert.equal(res.delivery.sms.sentCount, 2);
+  assert.ok(calls.some((c) => c.url.includes('api.telegram.org')));
+  assert.ok(calls.some((c) => c.url.includes('api.resend.com') && String(c.body).includes('ops@sentaient.com')));
+  assert.equal(calls.filter((c) => c.url.includes('api.twilio.com')).length, 2);
+});
+
+test('directCreativePackage attaches productionTrace with title, subtitle, and hashtag alternatives', async () => {
+  const pkg = await directCreativePackage({
+    candidate: { libraryId: 't1', title: 'Why manual contract drafting is slow and expensive', bodyText: 'Stop losing hours to redlines. Review every clause cleanly in seconds.' },
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle', tagline: 'Fast contract risk review.', hashtags: ['#LegalEagle', '#LegalTech', '#Contracts', '#AI', '#SentAIent'] },
+    creativeControls: { maxHashtags: 3 },
+    skipLlm: true,
+  });
+  assert.ok(pkg.productionTrace);
+  assert.ok(pkg.productionTrace.title.alternativesConsidered.length >= 1);
+  assert.equal(pkg.productionTrace.hashtags.selected.length, 3);
+  assert.ok(pkg.productionTrace.hashtags.alternativesConsidered.length >= 1);
+});

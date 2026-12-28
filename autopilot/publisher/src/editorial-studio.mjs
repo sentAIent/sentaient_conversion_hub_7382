@@ -420,6 +420,19 @@ export function selectVisualDirection({
 
   const pool = polarityMatched.length > 0 ? polarityMatched : baseEligible;
   const chosen = pickWithUcb(pool, optimizationPolicy?.archetypes, (a) => a.id, published.length + brandHash);
+  const alternativesConsidered = {
+    candidateFormats: POST_FORMATS.filter((f) => f !== postFormat).slice(0, 4).map((f) => ({
+      format: f,
+      reason: recentFormats.has(f) ? 'Skipped: used recently' : 'Alternative format considered',
+    })),
+    candidateArchetypes: pool.filter((a) => a.id !== chosen.id).slice(0, 4).map((a) => ({
+      archetypeId: a.id,
+      polarity: a.polarity,
+      reason: 'Ranked below winner by UCB1 / rotation',
+    })),
+    rejectedRecentArchetypes: Array.from(recentArchetypes).slice(0, 4),
+    bannedArchetypes: Array.from(bannedSet).slice(0, 4),
+  };
 
   return {
     postFormat,
@@ -428,6 +441,7 @@ export function selectVisualDirection({
     colorPolarity: chosen.polarity,
     palette: getBrandPalette(brandId),
     fullBleedRequired: Boolean(dna.requireFullBleedVisual),
+    alternativesConsidered,
   };
 }
 

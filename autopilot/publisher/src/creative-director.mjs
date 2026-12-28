@@ -788,6 +788,111 @@ function validateAndMergeLlmPackage(llmObj, fallback, brandMeta) {
   }).creative;
 }
 
+function classifyHeadlineOpening(text) {
+  const s = String(text || '').trim();
+  if (!s) return 'statement';
+  if (/\?$/.test(s) || /^(why|how|what|when|which|are|is|do|does|can|stop)\b.*\?$/i.test(s)) return 'question';
+  if (/^\d|^[$€£]\d|\b\d+[%×x]\b|\b\d{1,3},\d{3}\b/i.test(s)) return 'number_stat';
+  if (/^(stop|skip|ditch|quit|never|forget|build|ship|turn|run|review|spot|carve|play|meet|close|see|drop|master|lock|own)\b/i.test(s)) return 'imperative';
+  if (/\bvs\.?\b|\binstead of\b|\bwithout\b|\bbeats\b|\bnot\b/i.test(s)) return 'contrast';
+  return 'statement';
+}
+
+function buildProductionTrace({
+  pkg,
+  fallback,
+  candidate,
+  brandMeta,
+  source = 'deterministic_fallback',
+  maxHashtags = 4,
+  ctaStyle = 'brand_url',
+}) {
+  const brandDna = loadBrandCreativeDna(brandMeta?.id);
+  const rawTitle = String(candidate?.title || '').trim();
+  const titleAlts = [];
+  const pushAlt = (list, text, altSource, reason, allowSameAsSelected = false) => {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    if (!allowSameAsSelected && clean.toLowerCase() === String(pkg?.coverHeadline || '').trim().toLowerCase() && list === titleAlts) return;
+    if (!list.some((x) => x.text.toLowerCase() === clean.toLowerCase())) {
+      list.push({ text: clean, source: altSource, reason });
+    }
+  };
+  if (rawTitle) pushAlt(titleAlts, rawTitle, 'library_raw_title', 'Original un-distilled title');
+  if (fallback?.coverHeadline && fallback.coverHeadline !== pkg?.coverHeadline) {
+    pushAlt(titleAlts, fallback.coverHeadline, 'deterministic_fallback', 'Rule-based headline candidate');
+  }
+  for (const h of (brandDna?.fallbackHooks || []).slice(0, 3)) {
+    pushAlt(titleAlts, h, 'brand_dna_hook_bank', 'Curated brand hook alternative');
+  }
+  if (titleAlts.length === 0 && rawTitle) {
+    pushAlt(titleAlts, rawTitle, 'library_raw_title', 'Original title retained verbatim', true);
+  }
+
+  const subAlts = [];
+  if (fallback?.subheadline && fallback.subheadline !== pkg?.subheadline) {
+    subAlts.push({ text: fallback.subheadline, source: 'deterministic_fallback', reason: 'Rule-based subheadline candidate' });
+  }
+  if (brandMeta?.tagline && brandMeta.tagline !== pkg?.subheadline) {
+    subAlts.push({ text: brandMeta.tagline, source: 'brand_tagline', reason: 'Default brand tagline' });
+  }
+
+  const igCaption = String(pkg?.captions?.instagram || '');
+  const selectedTags = Array.from(new Set(igCaption.match(/#[A-Za-z0-9_]+/g) || []));
+  const selectedSet = new Set(selectedTags.map((t) => t.toLowerCase()));
+  const droppedTags = [];
+  for (const t of [...(brandMeta?.hashtags || []), ...(brandDna?.hashtags || [])]) {
+    const cleanTag = String(t || '').trim();
+    if (!cleanTag.startsWith('#')) continue;
+    if (!selectedSet.has(cleanTag.toLowerCase()) && !droppedTags.some((d) => d.tag.toLowerCase() === cleanTag.toLowerCase())) {
+      droppedTags.push({
+        tag: cleanTag,
+        reason: selectedTags.length >= maxHashtags ? `Trimmed by maxHashtags=${maxHashtags}` : 'Not selected by caption writer',
+      });
+    }
+  }
+
+  const voWords = String(pkg?.voiceoverScript || '').trim().split(/\s+/).filter(Boolean).length;
+  const capWords = igCaption.trim().split(/\s+/).filter(Boolean).length;
+  const headWords = String(pkg?.coverHeadline || '').trim().split(/\s+/).filter(Boolean).length;
+  const subWords = String(pkg?.subheadline || '').trim().split(/\s+/).filter(Boolean).length;
+
+  return {
+    source,
+    title: {
+      selected: pkg?.coverHeadline || '',
+      rawTitle,
+      wordCount: headWords,
+      charCount: String(pkg?.coverHeadline || '').length,
+      hookStyle: pkg?.hookStyle || fallback?.hookStyle || 'pattern_interrupt',
+      openingType: classifyHeadlineOpening(pkg?.coverHeadline),
+      alternativesConsidered: titleAlts.slice(0, 5),
+    },
+    subtitle: {
+      selected: pkg?.subheadline || '',
+      wordCount: subWords,
+      charCount: String(pkg?.subheadline || '').length,
+      alternativesConsidered: subAlts.slice(0, 3),
+    },
+    text: {
+      captionCharCount: igCaption.length,
+      captionWordCount: capWords,
+      hasBullets: /(^|\n)\s*[•\-*→✓✔]\s+/m.test(igCaption),
+      hasQuestionCloser: /\?(\s*(#[A-Za-z0-9_]+\s*)*)?$/m.test(igCaption.trim()),
+      hasSavePrompt: /\b(save|bookmark|share|send this|tag)\b/i.test(igCaption),
+      voiceoverWordCount: voWords,
+      ctaStyle,
+      cmoAutoFixes: Array.isArray(pkg?.cmoAutoFixes) ? pkg.cmoAutoFixes : [],
+    },
+    hashtags: {
+      selected: selectedTags,
+      count: selectedTags.length,
+      alternativesConsidered: droppedTags.slice(0, 6),
+    },
+    heroStat: pkg?.heroStat || null,
+  };
+}
+
 /**
  * Generates an agency-grade CreativePackage (cover headline, complete subheadline,
  * hero stat, 3 carousel insight slides, voiceover script, and platform-native captions)
@@ -850,9 +955,21 @@ export async function directCreativePackage({
       runId,
     })
   );
+  const attachTrace = (pkg, srcLabel) => ({
+    ...pkg,
+    productionTrace: buildProductionTrace({
+      pkg,
+      fallback,
+      candidate,
+      brandMeta,
+      source: srcLabel,
+      maxHashtags,
+      ctaStyle,
+    }),
+  });
   const apiKey = String(env.GEMINI_API_KEY || env.GOOGLE_AI_API_KEY || '').trim();
   if (skipLlm || aiDisabled || !apiKey) {
-    return fallback;
+    return attachTrace(fallback, 'deterministic_fallback');
   }
 
   const brandDna = loadBrandCreativeDna(brandMeta?.id);
@@ -944,7 +1061,8 @@ Return ONLY valid JSON matching this schema:
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!rawText) continue;
       const parsed = JSON.parse(rawText);
-      return applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
+      const merged = applyCaptionPrefs(validateAndMergeLlmPackage(parsed, fallback, brandMeta));
+      return attachTrace(merged, merged.source || model);
     } catch {
       // Try next model or fall back cleanly
     } finally {
@@ -952,5 +1070,5 @@ Return ONLY valid JSON matching this schema:
     }
   }
 
-  return fallback;
+  return attachTrace(fallback, 'deterministic_fallback');
 }

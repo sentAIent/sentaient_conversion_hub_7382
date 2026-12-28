@@ -228,6 +228,84 @@ async function fetchLiveHealthStatus(cfg) {
   return fetchRemoteSecretJson(cfg, 'health-incidents.json');
 }
 
+async function fetchLiveDailyReportStatus(cfg) {
+  return fetchRemoteSecretJson(cfg, 'daily-report-status.json');
+}
+
+function normalizeReportingPayload(raw = {}) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const ch = r.channels && typeof r.channels === 'object' ? r.channels : {};
+  const sec = r.includeSections && typeof r.includeSections === 'object' ? r.includeSections : {};
+  const clampN = (v, lo, hi, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+  };
+  const emails = Array.from(
+    new Set(
+      (Array.isArray(r.emails) ? r.emails : typeof r.emails === 'string' ? r.emails.split(/[,;\n]+/) : [])
+        .map((s) => String(s || '').trim().toLowerCase())
+        .filter((s) => EMAIL_RE.test(s))
+    )
+  ).slice(0, 10);
+  const smsNumbers = Array.from(
+    new Set(
+      (Array.isArray(r.smsNumbers) ? r.smsNumbers : typeof r.smsNumbers === 'string' ? r.smsNumbers.split(/[,;\n]+/) : [])
+        .map((s) => String(s || '').replace(/[\s()-]/g, '').trim())
+        .filter((s) => PHONE_RE.test(s))
+        .map((s) => (s.startsWith('+') ? s : `+${s}`))
+    )
+  ).slice(0, 10);
+  const telegramChatIds = Array.from(
+    new Set(
+      (Array.isArray(r.telegramChatIds) ? r.telegramChatIds : typeof r.telegramChatIds === 'string' ? r.telegramChatIds.split(/[,;\n]+/) : [])
+        .map((s) => String(s || '').trim())
+        .filter((s) => /^-?\d{5,20}$/.test(s))
+    )
+  ).slice(0, 5);
+  const safeHttps = (v) => {
+    const s = String(v || '').trim();
+    return /^https:\/\/[^\s]+$/i.test(s) ? s.slice(0, 400) : '';
+  };
+  const validFreq = new Set(['daily', 'twice_daily', 'weekly']);
+  let tz = 'America/Los_Angeles';
+  try {
+    if (r.timezone) {
+      new Intl.DateTimeFormat('en-US', { timeZone: String(r.timezone) });
+      tz = String(r.timezone);
+    }
+  } catch {
+    tz = 'America/Los_Angeles';
+  }
+  return {
+    enabled: r.enabled !== false,
+    frequency: validFreq.has(String(r.frequency || '').toLowerCase()) ? String(r.frequency).toLowerCase() : 'daily',
+    deliveryHour: clampN(r.deliveryHour, 0, 23, 19),
+    deliveryMinute: clampN(r.deliveryMinute, 0, 59, 0),
+    timezone: tz,
+    channels: {
+      telegram: ch.telegram !== undefined ? Boolean(ch.telegram) : true,
+      email: ch.email !== undefined ? Boolean(ch.email) : true,
+      sms: ch.sms !== undefined ? Boolean(ch.sms) : false,
+      slack: ch.slack !== undefined ? Boolean(ch.slack) : false,
+      discord: ch.discord !== undefined ? Boolean(ch.discord) : false,
+    },
+    emails,
+    smsNumbers,
+    telegramChatIds,
+    slackWebhookUrl: safeHttps(r.slackWebhookUrl),
+    discordWebhookUrl: safeHttps(r.discordWebhookUrl),
+    includeSections: {
+      executiveSummary: sec.executiveSummary !== false,
+      titleAndSubtitleAnalysis: sec.titleAndSubtitleAnalysis !== false,
+      textAndHashtagAnalysis: sec.textAndHashtagAnalysis !== false,
+      visualsAndFormats: sec.visualsAndFormats !== false,
+      alternativesAudit: sec.alternativesAudit !== false,
+      healthAndSelfHealing: sec.healthAndSelfHealing !== false,
+      nextDayRecommendations: sec.nextDayRecommendations !== false,
+    },
+  };
+}
+
 exports.handler = async (event) => {
   const secHeaders = getSecurityHeaders(event, { allowPublicEmbeds: true, methods: 'GET, POST, OPTIONS' });
 
@@ -326,6 +404,7 @@ exports.handler = async (event) => {
         approvalQueue: Array.isArray(approvalsRes.data) ? approvalsRes.data : [],
         evalReport: liveEvalReport,
         healthStatus: liveHealthStatus,
+        dailyReportStatus: await fetchLiveDailyReportStatus(cfg),
       }),
     };
   }
@@ -1203,11 +1282,12 @@ exports.handler = async (event) => {
           alertChannels: alertChannels.length > 0 ? alertChannels : ['telegram', 'email', 'sms'],
         };
       })(),
+      reportingConfig: normalizeReportingPayload(raw.reportingConfig),
       brandBlacklist,
       pausedUntil,
     };
 
-    const sbUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbUrl = (process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
     const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     const isPlaceholder = /dummy\.supabase\.co|your-project\.supabase\.co|example\.supabase\.co/i.test(sbUrl);
     let persisted = false;
@@ -1873,6 +1953,219 @@ exports.handler = async (event) => {
     }
 
     return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, syncedCount, metaConfigured: Boolean(token), entriesCount: entries.length }) };
+  }
+
+  if (action === 'get_reporting_config') {
+    const defaultCfg = normalizeReportingPayload({ emails: preAuth.isAdmin ? ['bleonard@sentaient.com'] : [] });
+    const sbUrl = (process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (sbUrl && sbKey) {
+      const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+      if (preAuth.isAdmin) {
+        const sRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, { headers }).catch(() => null);
+        if (sRes && sRes.ok) {
+          const remote = await sRes.json().catch(() => null);
+          if (remote?.reportingConfig) {
+            return {
+              statusCode: 200,
+              headers: secHeaders,
+              body: JSON.stringify({
+                ok: true,
+                scope: 'admin',
+                channelsReady,
+                reportingConfig: normalizeReportingPayload(remote.reportingConfig),
+              }),
+            };
+          }
+        }
+      } else if (preAuth.authenticated && preAuth.uid) {
+        const tenantPath = `autopilot-secrets/tenants/${sanitizeTenantUid(preAuth.uid)}.json`;
+        const wRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, { headers }).catch(() => null);
+        if (wRes && wRes.ok) {
+          const ws = await wRes.json().catch(() => null);
+          if (ws?.reportingConfig) {
+            return {
+              statusCode: 200,
+              headers: secHeaders,
+              body: JSON.stringify({
+                ok: true,
+                scope: 'tenant',
+                channelsReady,
+                reportingConfig: normalizeReportingPayload(ws.reportingConfig),
+              }),
+            };
+          }
+        }
+      }
+    }
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        scope: preAuth.isAdmin ? 'admin' : preAuth.authenticated ? 'tenant' : 'local',
+        channelsReady,
+        reportingConfig: defaultCfg,
+      }),
+    };
+  }
+
+  if (action === 'save_reporting_config') {
+    if (!preAuth.authenticated || !preAuth.uid) {
+      return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to save report delivery settings.' }) };
+    }
+    const reportingConfig = normalizeReportingPayload(body.reportingConfig || body);
+    const sbUrl = (process.env.AUTOPILOT_LIBRARY_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || cfg.url || '').trim().replace(/\/+$/, '');
+    const sbKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!sbUrl || !sbKey) {
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, persisted: false, reportingConfig }) };
+    }
+    const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}` };
+    if (preAuth.isAdmin) {
+      const prevRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, { headers }).catch(() => null);
+      const prev = prevRes && prevRes.ok ? await prevRes.json().catch(() => ({})) : {};
+      const next = { ...prev, reportingConfig, updatedAt: new Date().toISOString() };
+      const upRes = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/schedule-config.json`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        body: JSON.stringify(next, null, 2),
+      }).catch(() => null);
+      return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, scope: 'admin', persisted: Boolean(upRes && upRes.ok), reportingConfig }) };
+    }
+    const tenantPath = `autopilot-secrets/tenants/${sanitizeTenantUid(preAuth.uid)}.json`;
+    const prevRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, { headers }).catch(() => null);
+    const prev = prevRes && prevRes.ok ? await prevRes.json().catch(() => ({})) : {};
+    const next = { ...prev, reportingConfig, updatedAt: new Date().toISOString() };
+    const upRes = await fetch(`${sbUrl}/storage/v1/object/${tenantPath}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+      body: JSON.stringify(next, null, 2),
+    }).catch(() => null);
+    return { statusCode: 200, headers: secHeaders, body: JSON.stringify({ ok: true, scope: 'tenant', persisted: Boolean(upRes && upRes.ok), reportingConfig }) };
+  }
+
+  if (action === 'send_daily_report_now') {
+    if (!preAuth.authenticated || !preAuth.uid) {
+      return { statusCode: 401, headers: secHeaders, body: JSON.stringify({ ok: false, error: 'Sign in required to send reports.' }) };
+    }
+    const reportingConfig = normalizeReportingPayload(body.reportingConfig || body);
+    const [liveEval, liveHealth] = await Promise.all([fetchLiveEvalReport(cfg), fetchLiveHealthStatus(cfg)]);
+    const totals = liveEval?.totals || {};
+    const views = Number(totals.actualViews || totals.views || 0);
+    const eng = Number(totals.actualEngagements || totals.engagements || 0);
+    const engRate = views > 0 ? Math.round((eng / views) * 10000) / 100 : 0;
+    const deep = liveEval?.deepAnalytics || {};
+    const summaryText = [
+      `📊 SentAIent Autopilot Daily Deep Analytics Report`,
+      `Views: ${views.toLocaleString()} | Reach: ${Number(totals.reach || 0).toLocaleString()} | Eng: ${eng} (${engRate}%)`,
+      `Tracked Posts: ${Number(liveEval?.totalPublishedTracked || 0)} | Alternatives Logged: ${Number(deep?.alternativesAnalysis?.summary?.totalAlternativesLogged || 0)}`,
+      ...(deep?.strategicInsights || []).slice(0, 3).map((s) => `• ${s}`),
+      `Full Lab: https://sentaient.com/autopilot/planner?tab=results`,
+    ].join('\n');
+    const summaryHtml = `<div style="font-family:Inter,Arial,sans-serif;max-width:640px;margin:0 auto;padding:24px;background:#0f172a;color:#e2e8f0;border-radius:14px;">
+      <h2 style="color:#22d3ee;margin-top:0;">SentAIent Autopilot — Daily Deep Analytics</h2>
+      <p style="line-height:1.6;">${summaryText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</p>
+      <p style="margin-top:18px;"><a href="https://sentaient.com/autopilot/planner?tab=results" style="display:inline-block;padding:10px 18px;background:#22d3ee;color:#0f172a;font-weight:700;border-radius:8px;text-decoration:none;">Open Deep Analytics Lab →</a></p>
+    </div>`;
+
+    const delivery = {};
+    if (reportingConfig.channels.telegram) {
+      const tgIds = reportingConfig.telegramChatIds.length > 0
+        ? reportingConfig.telegramChatIds
+        : preAuth.isAdmin && process.env.TELEGRAM_CHAT_ID
+        ? [process.env.TELEGRAM_CHAT_ID]
+        : [];
+      if (!process.env.TELEGRAM_BOT_TOKEN || tgIds.length === 0) {
+        delivery.telegram = { status: 'not_configured', detail: 'Add your Telegram Chat ID (and bot token in server env).' };
+      } else {
+        let sentCount = 0;
+        for (const cid of tgIds) {
+          const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: cid, text: summaryText, disable_web_page_preview: true }),
+          }).catch(() => null);
+          if (r && r.ok) sentCount += 1;
+        }
+        delivery.telegram = { status: sentCount > 0 ? 'sent' : 'error', sentCount, targetCount: tgIds.length };
+      }
+    }
+    if (reportingConfig.channels.email) {
+      if (reportingConfig.emails.length === 0) {
+        delivery.email = { status: 'not_configured', detail: 'Add at least one email address.' };
+      } else if (process.env.RESEND_API_KEY) {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: 'SentAIent Autopilot <autopilot@sentaient.com>',
+            to: reportingConfig.emails,
+            subject: `SentAIent Autopilot Daily Analytics — ${views.toLocaleString()} views, ${eng} eng`,
+            html: summaryHtml,
+          }),
+        }).catch(() => null);
+        delivery.email = { status: r && r.ok ? 'sent' : 'error', targetCount: reportingConfig.emails.length };
+      } else if (process.env.SENDGRID_API_KEY) {
+        const r = await fetch('https://api.sendgrid.com/v3/mail/send', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            personalizations: [{ to: reportingConfig.emails.map((email) => ({ email })) }],
+            from: { email: 'autopilot@sentaient.com', name: 'SentAIent Autopilot' },
+            subject: `SentAIent Autopilot Daily Analytics — ${views.toLocaleString()} views, ${eng} eng`,
+            content: [{ type: 'text/html', value: summaryHtml }],
+          }),
+        }).catch(() => null);
+        delivery.email = { status: r && r.ok ? 'sent' : 'error', targetCount: reportingConfig.emails.length };
+      } else {
+        delivery.email = { status: 'not_configured', detail: 'Server needs RESEND_API_KEY or SENDGRID_API_KEY.' };
+      }
+    }
+    if (reportingConfig.channels.sms) {
+      const hasTwilio = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER);
+      if (!hasTwilio || reportingConfig.smsNumbers.length === 0) {
+        delivery.sms = { status: 'not_configured', detail: hasTwilio ? 'Add at least one E.164 phone number.' : 'Server needs Twilio credentials.' };
+      } else {
+        const auth = Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
+        let sentCount = 0;
+        for (const to of reportingConfig.smsNumbers) {
+          const form = new URLSearchParams({ From: process.env.TWILIO_FROM_NUMBER, To: to, Body: summaryText.slice(0, 300) });
+          const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(process.env.TWILIO_ACCOUNT_SID)}/Messages.json`, {
+            method: 'POST',
+            headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: form.toString(),
+          }).catch(() => null);
+          if (r && r.ok) sentCount += 1;
+        }
+        delivery.sms = { status: sentCount > 0 ? 'sent' : 'error', sentCount, targetCount: reportingConfig.smsNumbers.length };
+      }
+    }
+    if (reportingConfig.channels.slack && reportingConfig.slackWebhookUrl) {
+      const r = await fetch(reportingConfig.slackWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: summaryText }),
+      }).catch(() => null);
+      delivery.slack = { status: r && r.ok ? 'sent' : 'error' };
+    }
+    if (reportingConfig.channels.discord && reportingConfig.discordWebhookUrl) {
+      const r = await fetch(reportingConfig.discordWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: summaryText.slice(0, 1900) }),
+      }).catch(() => null);
+      delivery.discord = { status: r && r.ok ? 'sent' : 'error' };
+    }
+
+    return {
+      statusCode: 200,
+      headers: secHeaders,
+      body: JSON.stringify({
+        ok: true,
+        delivery,
+        healthOpenIncidents: Object.values(liveHealth?.incidents || {}).filter((i) => i?.status === 'open').length,
+      }),
+    };
   }
 
   if (action === 'get_client_workspace') {
