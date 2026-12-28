@@ -183,11 +183,11 @@ async function sendMobilePush({ tokens, title, body, deepLink, checkinId, horizo
   }
 }
 
-async function fetchLiveEvalReport(cfg) {
+async function fetchRemoteSecretJson(cfg, objectName) {
   const sbUrl = (
+    process.env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
     cfg?.url ||
     ''
@@ -204,7 +204,7 @@ async function fetchLiveEvalReport(cfg) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/autopilot-eval-report.json`, {
+    const res = await fetch(`${sbUrl}/storage/v1/object/autopilot-secrets/${objectName}`, {
       headers: {
         apikey: sbKey,
         Authorization: `Bearer ${sbKey}`,
@@ -218,6 +218,14 @@ async function fetchLiveEvalReport(cfg) {
   } catch {
     return null;
   }
+}
+
+async function fetchLiveEvalReport(cfg) {
+  return fetchRemoteSecretJson(cfg, 'autopilot-eval-report.json');
+}
+
+async function fetchLiveHealthStatus(cfg) {
+  return fetchRemoteSecretJson(cfg, 'health-incidents.json');
 }
 
 exports.handler = async (event) => {
@@ -247,7 +255,10 @@ exports.handler = async (event) => {
 
   if (event.httpMethod === 'GET') {
     if (!cfg.enabled) {
-      const liveEvalReport = await fetchLiveEvalReport(cfg);
+      const [liveEvalReport, liveHealthStatus] = await Promise.all([
+        fetchLiveEvalReport(cfg),
+        fetchLiveHealthStatus(cfg),
+      ]);
       return {
         statusCode: 200,
         headers: secHeaders,
@@ -265,11 +276,12 @@ exports.handler = async (event) => {
           brandProfiles: [],
           approvalQueue: [],
           evalReport: liveEvalReport,
+          healthStatus: liveHealthStatus,
         }),
       };
     }
 
-    const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes, liveEvalReport] = await Promise.all([
+    const [plansRes, checkinsRes, prefsRes, runsRes, rulesRes, brandsRes, approvalsRes, liveEvalReport, liveHealthStatus] = await Promise.all([
       sbFetch(cfg, 'autopilot_content_plans?select=*&order=created_at.desc&limit=12'),
       sbFetch(cfg, 'autopilot_checkin_prompts?select=*&order=created_at.desc&limit=10'),
       preAuth.isAdmin
@@ -280,6 +292,7 @@ exports.handler = async (event) => {
       sbFetch(cfg, 'autopilot_brand_profiles?select=*&order=id.asc&limit=50'),
       sbFetch(cfg, 'autopilot_approval_queue?select=*&order=created_at.desc&limit=40'),
       fetchLiveEvalReport(cfg),
+      fetchLiveHealthStatus(cfg),
     ]);
 
     const sanitizeBrandProfileForDemo = (bp) => {
@@ -312,6 +325,7 @@ exports.handler = async (event) => {
         brandProfiles: rawBrands.map(sanitizeBrandProfileForDemo),
         approvalQueue: Array.isArray(approvalsRes.data) ? approvalsRes.data : [],
         evalReport: liveEvalReport,
+        healthStatus: liveHealthStatus,
       }),
     };
   }

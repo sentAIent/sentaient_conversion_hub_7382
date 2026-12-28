@@ -4185,3 +4185,177 @@ test('runVisualQualityGate does not override Vision 100 pass on dark frame but s
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('health-watchdog incident lifecycle sends opened, throttled ongoing reminder, and resolved alerts', async () => {
+  const { reconcileIncidents, createEmptyHealthState } = await import('../src/health-watchdog.mjs');
+  const sent = [];
+  const alertSender = async (payload) => {
+    sent.push({ eventType: payload.eventType, id: payload.incident?.id, autoHealed: payload.autoHealed, reminderCount: payload.incident?.reminderCount });
+    return { notifiedChannels: ['telegram'] };
+  };
+
+  const t0 = new Date('2026-12-27T20:00:00.000Z');
+  const inc = [{ id: 'publish_stall', severity: 'critical', title: 'Stall', summary: 'No post in 120m', remediation: 'Check CI' }];
+
+  // 1. First detection opens incident and sends alert immediately
+  const r1 = await reconcileIncidents({ state: createEmptyHealthState(), detectedIncidents: inc, now: t0, alertSender });
+  assert.equal(r1.openIncidents.length, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].eventType, 'opened');
+
+  // 2. Re-check 10m later does NOT spam
+  const t1 = new Date('2026-12-27T20:10:00.000Z');
+  const r2 = await reconcileIncidents({ state: r1.state, detectedIncidents: inc, now: t1, alertSender });
+  assert.equal(sent.length, 1);
+  assert.equal(r2.state.incidents.publish_stall.occurrences, 2);
+
+  // 3. Re-check 35m later triggers ongoing reminder #2
+  const t2 = new Date('2026-12-27T20:35:00.000Z');
+  const r3 = await reconcileIncidents({ state: r2.state, detectedIncidents: inc, now: t2, alertSender });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].eventType, 'reminder');
+  assert.equal(r3.state.incidents.publish_stall.reminderCount, 2);
+
+  // 4. Clearing incident triggers resolved alert with duration & history entry
+  const t3 = new Date('2026-12-27T21:00:00.000Z');
+  const r4 = await reconcileIncidents({ state: r3.state, detectedIncidents: [], checkedScopes: ['publish_stall'], now: t3, alertSender });
+  assert.equal(r4.openIncidents.length, 0);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].eventType, 'resolved');
+  assert.equal(r4.state.incidents.publish_stall.status, 'resolved');
+  assert.equal(r4.state.incidents.publish_stall.durationMs, 3600000);
+  assert.equal(r4.state.recentHistory[0].event, 'resolved');
+});
+
+test('health-watchdog autonomous self-healing resolves crash immediately and fires self-healed alert', async () => {
+  const { runWatchdogCycle } = await import('../src/health-watchdog.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-heal-'));
+  const statePath = path.join(tmpDir, 'health-incidents.json');
+  const alerts = [];
+  let healCalled = 0;
+
+  try {
+    // Seed an open crash incident
+    fs.writeFileSync(statePath, JSON.stringify({
+      version: '1.0.0',
+      incidents: {
+        publish_pipeline_crash: {
+          id: 'publish_pipeline_crash',
+          severity: 'critical',
+          title: 'Publish Pipeline Crash (library_drip)',
+          summary: 'Prior QA crash',
+          status: 'open',
+          openedAt: '2026-12-27T19:00:00.000Z',
+          lastAlertSentAt: '2026-12-27T19:00:00.000Z',
+          reminderCount: 1,
+        },
+      },
+      recentHistory: [],
+    }));
+
+    const res = await runWatchdogCycle({
+      mode: 'heal',
+      stepName: 'library_drip',
+      stepExit: 1,
+      errorText: 'Simulated ffmpeg crash',
+      now: new Date('2026-12-27T22:00:00.000Z'), // 2pm PT
+      env: {}, // no remote supabase needed for test
+      statePath,
+      ledgerOverride: { entries: [{ status: 'published', publishedAt: '2026-12-27T21:45:00.000Z' }] },
+      scheduleConfigOverride: {
+        enabled: true,
+        timezone: 'America/Los_Angeles',
+        daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+        maxPostsPer24h: 24,
+      },
+      supabaseFactory: () => ({}),
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id: '1' }) }),
+      healRunner: async () => {
+        healCalled += 1;
+        return { ok: true, summary: 'editorial_carousel fallback succeeded' };
+      },
+      alertSender: async (p) => {
+        alerts.push(p);
+        return { notifiedChannels: ['telegram'] };
+      },
+    });
+
+    assert.equal(healCalled, 1);
+    assert.equal(res.state.totalSelfHealsSucceeded, 1);
+    assert.equal(res.state.incidents.publish_pipeline_crash.status, 'resolved');
+    assert.equal(res.state.incidents.publish_pipeline_crash.autoHealed, true);
+    assert.ok(alerts.some((a) => a.eventType === 'resolved' && a.autoHealed === true && a.incident.id === 'publish_pipeline_crash'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('evaluatePublishStall respects Pacific overnight window, cooldown, and daytime stall threshold', async () => {
+  const { evaluatePublishStall } = await import('../src/health-watchdog.mjs');
+  const scheduleConfig = {
+    enabled: true,
+    timezone: 'America/Los_Angeles',
+    daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+    activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+    maxPostsPer24h: 24,
+  };
+
+  // Overnight (3am PT = 11:00 UTC in PST) -> never false-alarm
+  const overnight = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T05:00:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T11:00:00.000Z'),
+  });
+  assert.equal(overnight.stalled, false);
+
+  // Daytime (2pm PT = 22:00 UTC) with post 45m ago -> healthy
+  const healthy = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T21:15:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T22:00:00.000Z'),
+  });
+  assert.equal(healthy.stalled, false);
+
+  // Daytime (2pm PT = 22:00 UTC) with last post 180m ago -> stalled!
+  const stalled = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T19:00:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T22:00:00.000Z'),
+  });
+  assert.equal(stalled.stalled, true);
+  assert.equal(stalled.minutesSinceLastPublish, 180);
+});
+
+test('runLiveHealthProbes flags invalid Meta token and auto-creates missing Supabase buckets', async () => {
+  const { runLiveHealthProbes } = await import('../src/health-watchdog.mjs');
+  const createdBuckets = [];
+  const res = await runLiveHealthProbes({
+    env: {
+      AUTOPILOT_LIBRARY_SUPABASE_URL: 'https://iutmwkcfbxtdxbsfnnio.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_test1234567890',
+      META_PAGE_ACCESS_TOKEN: 'EAAGtesttoken12345678901234567890',
+    },
+    allowSelfHealBuckets: true,
+    supabaseFactory: () => ({
+      from: () => ({ select: () => ({ limit: async () => ({ error: null }) }) }),
+      storage: {
+        listBuckets: async () => ({ data: [{ name: 'autopilot-secrets' }], error: null }),
+        createBucket: async (name) => {
+          createdBuckets.push(name);
+          return { error: null };
+        },
+      },
+    }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { code: 190, message: 'Session has expired' } }),
+    }),
+  });
+
+  assert.deepEqual(createdBuckets, ['autopilot-media']);
+  assert.equal(res.probes.supabase.ok, true);
+  assert.equal(res.probes.meta.ok, false);
+  assert.ok(res.detectedIncidents.some((i) => i.id === 'meta_token_invalid'));
+  assert.ok(res.selfHeals.some((s) => s.includes('autopilot-media')));
+});

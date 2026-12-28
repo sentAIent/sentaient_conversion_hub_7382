@@ -1132,6 +1132,7 @@ function parseCliArgs(argv) {
     approved: argv.includes('--approved') || process.env.AUTOPILOT_APPROVED === 'true',
     forceCooldown: argv.includes('--force-cooldown'),
     skipLlm: argv.includes('--skip-llm'),
+    safeFallback: argv.includes('--safe-fallback'),
   };
 }
 
@@ -1419,7 +1420,10 @@ async function main() {
     const wantIgPost = activeIgPlacements.includes('post');
     const wantIgReel = activeIgPlacements.includes('reel');
     const wantIgStory = activeIgPlacements.includes('story');
-    if (wantIgPost && !wantIgReel && (direction.postFormat === 'editorial_motion_reel' || direction.postFormat === 'product_demo_reel')) {
+    if (args.safeFallback) {
+      direction = { ...direction, postFormat: 'editorial_carousel' };
+      console.log(`[SelfHeal] --safe-fallback active: forcing editorial_carousel with verified zero-text gallery backdrops for ${brandMeta.name}.`);
+    } else if (wantIgPost && !wantIgReel && (direction.postFormat === 'editorial_motion_reel' || direction.postFormat === 'product_demo_reel')) {
       direction = { ...direction, postFormat: 'editorial_carousel' };
     } else if (wantIgReel && !wantIgPost && args.format === 'auto') {
       direction = { ...direction, postFormat: 'editorial_motion_reel' };
@@ -1511,7 +1515,7 @@ async function main() {
       creativeControls,
       brandProfile,
       env: process.env,
-      skipGeneration: args.skipLlm,
+      skipGeneration: args.skipLlm || args.safeFallback,
     });
     if (artResult.paths.length > 0) {
       console.log(`[VisualArt] Generated ${artResult.paths.length} bespoke backdrop(s) via ${artResult.modelsUsed.join(', ')}`);
@@ -1692,7 +1696,24 @@ async function main() {
       };
     };
 
-    let media = await renderWithDirection(direction);
+    let media;
+    try {
+      media = await renderWithDirection(direction);
+    } catch (renderErr) {
+      const fallbackFormat = direction.postFormat === 'editorial_carousel' ? 'editorial_poster' : 'editorial_carousel';
+      console.warn(
+        `[SelfHeal] Render error in ${direction.postFormat} (${renderErr?.message || renderErr}) — auto-falling back to ${fallbackFormat}.`
+      );
+      direction = { ...direction, postFormat: fallbackFormat };
+      try {
+        media = await renderWithDirection(direction);
+      } catch (retryErr) {
+        const reason = `[RenderSelfHeal] BLOCKED candidate ${candidate.libraryId} (${brandMeta.name}): ${retryErr?.message || retryErr}`;
+        console.warn(`${reason} — failing over to next candidate in queue.`);
+        qaBlockedErrors.push(reason);
+        continue;
+      }
+    }
     const qaMinScore = Number.isFinite(Number(creativeControls.visualQaMinScore))
       ? Number(creativeControls.visualQaMinScore)
       : 88;
@@ -1994,6 +2015,144 @@ async function main() {
       requestIds,
       results: publishResult.results || publishResult.plannedCalls?.map((c) => ({ method: c.method, platforms: c.platforms })),
     });
+  }
+
+  if (resultsSummary.length === 0 && qaBlockedErrors.length > 0 && !wantFresh && args.source !== 'library') {
+    console.warn(`[SelfHeal] All ${qaBlockedErrors.length} library candidate(s) blocked — failing over to freshly generated brand candidate.`);
+    try {
+      const freshFallback = await pickFreshCandidates(1);
+      for (const candidate of freshFallback) {
+        const brandMeta = resolveLibraryBrandMeta(candidate.brandName, catalog);
+        const targetPlatforms = resolveCandidatePlatforms({
+          candidate,
+          requestedPlatforms: effectivePlatforms,
+          brandMeta,
+          platformRules: scheduleCfg.platformRules,
+        });
+        const baseCopy = buildLibraryCopyBundle(candidate, brandMeta);
+        const direction = {
+          ...selectVisualDirection({
+            ledgerEntries: ledger.entries,
+            brandId: brandMeta.id,
+            formatOverride: 'editorial_carousel',
+            enabledArchetypes: creativeControls.enabledArchetypes,
+            antiRepeatWindow: creativeControls.antiRepeatWindow,
+            alternateLightDarkPolarity: creativeControls.alternateLightDarkPolarity !== false,
+          }),
+          postFormat: 'editorial_carousel',
+        };
+        const runId = `heal_${brandMeta.id}_${Date.now()}`;
+        const outDir = path.join(PUBLISHER_ROOT, 'output', runId);
+        fs.mkdirSync(outDir, { recursive: true });
+        const creative = await directCreativePackage({
+          candidate,
+          brandMeta,
+          creativeControls,
+          postFormat: 'editorial_carousel',
+          archetypeId: direction.archetypeId,
+          runId,
+          skipLlm: args.skipLlm || args.safeFallback,
+        });
+        const copy = {
+          ...baseCopy,
+          hook: creative.coverHeadline,
+          subline: creative.subheadline,
+          shortPost: creative.captions.instagram,
+          videoCaption: creative.captions.instagram,
+          linkedinPost: creative.captions.linkedin,
+          facebookPost: creative.captions.facebook,
+          telegramPost: creative.captions.telegram,
+          xPost: creative.captions.x,
+        };
+        const res = await renderEditorialCarousel({
+          archetypeId: direction.archetypeId,
+          creative,
+          brandMeta,
+          issueNumber: String((ledger.entries.filter((e) => !e.dryRun && e.status === 'published').length || 0) + 1).padStart(2, '0'),
+          dynamicHeroPaths: [],
+          outDir,
+          slideCount: creativeControls.carouselSlideCount || 5,
+        });
+        const media = {
+          formatId: 'editorial_carousel',
+          cardPath: res.coverPath,
+          carouselPaths: res.slidePaths,
+          videoPath: null,
+          storyPath: null,
+          instagramPlacements: ['post'],
+        };
+        const qaMinScore = Number.isFinite(Number(creativeControls.visualQaMinScore))
+          ? Number(creativeControls.visualQaMinScore)
+          : 88;
+        const qaReport = await runVisualQualityGate({
+          imagePaths: media.carouselPaths.slice(0, 4),
+          brand: brandMeta,
+          copy,
+          creative,
+          archetypeId: direction.archetypeId,
+          outDir,
+          minScore: qaMinScore,
+          geminiApiKey: args.skipLlm ? null : process.env.GEMINI_API_KEY,
+        });
+        if (!qaReport.passed) {
+          qaBlockedErrors.push(`[SelfHealFresh] QA blocked (${qaReport.score}/${qaMinScore}): ${(qaReport.blockingIssues || []).join(' | ')}`);
+          continue;
+        }
+        const effectiveEnv = {
+          ...process.env,
+          AUTOPILOT_USE_CONFIG_DEFAULTS: 'true',
+          AUTOPILOT_PUBLISHER_MODE: publishingControls.publisherTransport || 'direct_first',
+        };
+        const publishResult = await publishCampaign({
+          brand: brandMeta,
+          format: { id: 'editorial_carousel', label: `${direction.archetypeLabel} (editorial_carousel)` },
+          copy,
+          media,
+          dryRun: effectiveDryRun,
+          platformsOverride: targetPlatforms,
+          runId,
+          env: effectiveEnv,
+        });
+        if (!args.dryRun) {
+          ledger.entries.push({
+            runId,
+            libraryId: candidate.libraryId,
+            dedupeKey: candidate.dedupeKey,
+            contentOrigin: 'fresh_self_heal',
+            ratingTier: 'new',
+            brandId: brandMeta.id,
+            brandName: brandMeta.name,
+            title: candidate.title,
+            coverHeadline: creative.coverHeadline,
+            visualArchetype: direction.archetypeId,
+            postFormat: 'editorial_carousel',
+            qaScore: qaReport.score,
+            libraryScore: candidate.score,
+            status: publishResult.overallStatus,
+            platforms: publishResult.platformsAttempted || targetPlatforms,
+            liveUrls: extractLiveUrlsFromResults(publishResult?.results),
+            publishedAt: new Date().toISOString(),
+          });
+          await savePublishLedgerSynced(ledger);
+        }
+        resultsSummary.push({
+          runId,
+          libraryId: candidate.libraryId,
+          contentOrigin: 'fresh_self_heal',
+          brand: brandMeta.name,
+          title: candidate.title,
+          coverHeadline: creative.coverHeadline,
+          postFormat: 'editorial_carousel',
+          qaScore: qaReport.score,
+          qaPassed: true,
+          status: publishResult.overallStatus,
+          platformsAttempted: publishResult.platformsAttempted,
+          results: publishResult.results,
+        });
+      }
+    } catch (freshErr) {
+      qaBlockedErrors.push(`[SelfHealFresh] Failed: ${freshErr?.message || freshErr}`);
+    }
   }
 
   if (resultsSummary.length === 0 && qaBlockedErrors.length > 0) {

@@ -522,9 +522,9 @@ export async function loadScheduleConfigSynced({
 } = {}) {
   const local = loadScheduleConfigLocal(configPath);
   const supabaseUrl =
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.NEXT_PUBLIC_SUPABASE_URL ||
     env.SUPABASE_URL ||
-    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.VITE_SUPABASE_URL ||
     DEFAULT_SUPABASE_PROJECT_URL;
   const supabaseKey =
@@ -565,9 +565,9 @@ export async function saveScheduleConfigSynced(
     fs.writeFileSync(configPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf-8');
   }
   const supabaseUrl =
+    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.NEXT_PUBLIC_SUPABASE_URL ||
     env.SUPABASE_URL ||
-    env.AUTOPILOT_LIBRARY_SUPABASE_URL ||
     env.VITE_SUPABASE_URL ||
     DEFAULT_SUPABASE_PROJECT_URL;
   const supabaseKey =

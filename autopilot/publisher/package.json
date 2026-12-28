@@ -13,6 +13,8 @@
     "connect": "node src/connect-accounts.mjs",
     "checkin": "node src/checkin.mjs",
     "library:publish": "node src/library-publisher.mjs",
+    "health:check": "node src/health-watchdog.mjs --check-only",
+    "health:watch": "node src/health-watchdog.mjs --heal",
     "eval:run": "node src/performance-eval.mjs",
     "translate": "node src/universal-translator.mjs",
     "dry-run": "node src/run.mjs --dry-run",
