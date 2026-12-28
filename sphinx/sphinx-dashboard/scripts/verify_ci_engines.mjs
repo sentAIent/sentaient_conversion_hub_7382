@@ -960,6 +960,7 @@ if (!globalThis.CustomEvent) {
     buildSphinxEmbedUrl,
     buildSphinxFullLaunchUrl,
     generateSphinxEmbedSnippets,
+    computeEmbedLayout,
   } = require(path.join(compiledRoot, 'lib/embed/sphinxEmbedConfig.js'));
 
   const parsedEmbed = parseSphinxEmbedParams(
@@ -990,7 +991,35 @@ if (!globalThis.CustomEvent) {
   const snips = generateSphinxEmbedSnippets({ preset: 'weather', mode: 'map', lat: 36.17, lon: -115.14 });
   assert.ok(snips.scriptSnippet.includes('sphinx-embed.js') && snips.scriptSnippet.includes('data-sphinx-preset="weather"'));
   assert.ok(snips.iframeSnippet.includes('/embed/sphinx?') && snips.iframeSnippet.includes('allow="geolocation"'));
-  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, script/iframe snippets) verified');
+
+  // Dynamic 3-size embed layout calculations (compact / tall / fullscreen)
+  const tallFit = computeEmbedLayout({
+    containerHeight: 900,
+    fixedChromeHeight: 170,
+    tabContentHeight: 320,
+    hostWindowMode: 'tall',
+  });
+  assert.equal(tallFit.hasOverflow, false);
+  assert.ok(tallFit.mapHeight >= 210 && tallFit.mapHeight <= 360, `Expected tall mapHeight in 210..360, got ${tallFit.mapHeight}`);
+
+  const compactFit = computeEmbedLayout({
+    containerHeight: 720,
+    fixedChromeHeight: 170,
+    tabContentHeight: 300,
+    hostWindowMode: 'compact',
+  });
+  assert.equal(compactFit.hasOverflow, false);
+  assert.equal(compactFit.mapHeight, 226);
+
+  const shortOverflow = computeEmbedLayout({
+    containerHeight: 480,
+    fixedChromeHeight: 170,
+    tabContentHeight: 350,
+    hostWindowMode: 'compact',
+  });
+  assert.equal(shortOverflow.hasOverflow, true);
+  assert.ok(shortOverflow.mapHeight >= 150, `Expected short mapHeight >= 150, got ${shortOverflow.mapHeight}`);
+  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, snippets, dynamic 3-size layout) verified');
 
   // Embedded Chatbot Analytics Engine tests (window.sphinx / window.sphinxAnalytics + MayaConcierge bridge)
   const sentPayloads = [];

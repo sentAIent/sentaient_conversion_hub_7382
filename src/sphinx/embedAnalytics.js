@@ -347,7 +347,7 @@ export function aggregateSphinxEmbedEvents(events = []) {
   const tabMap = new Map();
   const sessionSet = new Set();
   const openSessions = new Set();
-  const byWindowMode = { minimized: 0, compact: 0, fullscreen: 0 };
+  const byWindowMode = { minimized: 0, compact: 0, tall: 0, fullscreen: 0 };
 
   let totalEvents = 0;
   let totalImpressions = 0;
@@ -396,7 +396,7 @@ export function aggregateSphinxEmbedEvents(events = []) {
       totalImpressions += 1;
       hostEntry.impressions += 1;
     } else if (name === 'sphinx_mode_changed') {
-      if (ev.toMode === 'compact') {
+      if (ev.toMode === 'compact' || ev.toMode === 'tall') {
         totalOpens += 1;
         hostEntry.opens += 1;
         if (ev.sessionId) openSessions.add(String(ev.sessionId));

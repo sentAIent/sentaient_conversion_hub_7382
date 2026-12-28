@@ -7,6 +7,7 @@ import {
   Minimize2,
   Minus,
   ShieldAlert,
+  UnfoldVertical,
   X,
 } from 'lucide-react';
 import { createSphinxAnalyticsTracker } from '../../sphinx/embedAnalytics';
@@ -46,7 +47,12 @@ export default function SphinxEmbedHostWidget({
   const [iframeMounted, setIframeMounted] = useState(defaultMode !== 'minimized');
   const [activeTab, setActiveTab] = useState('alerts');
   const [locationLabel, setLocationLabel] = useState(null);
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight || 900 : 900
+  );
+  const [reportedContentHeight, setReportedContentHeight] = useState(0);
 
+  const iframeRef = useRef(null);
   const channelTokenRef = useRef(null);
   if (!channelTokenRef.current) channelTokenRef.current = createChannelToken();
   const trackerRef = useRef(null);
@@ -60,6 +66,7 @@ export default function SphinxEmbedHostWidget({
     const path = typeof window !== 'undefined' ? window.location.pathname : '/';
     const params = new URLSearchParams();
     params.set('theme', 'dark');
+    params.set('hostChrome', '1');
     params.set('embedSource', analyticsContext.embedSource || 'sentaient_site');
     params.set('hostOrigin', analyticsContext.hostOrigin || origin);
     params.set('hostPath', analyticsContext.hostPath || path);
@@ -68,6 +75,36 @@ export default function SphinxEmbedHostWidget({
     if (preset && preset !== 'all') params.set('preset', preset);
     return `/sphinx/embed/?${params.toString()}`;
   }, [analyticsContext.embedSource, analyticsContext.hostOrigin, analyticsContext.hostPath, preset]);
+
+  const postModeToIframe = useCallback((mode) => {
+    if (!iframeRef.current?.contentWindow || typeof window === 'undefined') return;
+    if (mode === 'minimized') return;
+    try {
+      iframeRef.current.contentWindow.postMessage(
+        {
+          type: 'sphinx:window-mode',
+          channelToken: channelTokenRef.current,
+          windowMode: mode,
+        },
+        window.location.origin
+      );
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const updateViewport = () => {
+      const nextH = window.visualViewport?.height || window.innerHeight || 900;
+      setViewportHeight(Math.round(nextH));
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    window.visualViewport?.addEventListener('resize', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.visualViewport?.removeEventListener('resize', updateViewport);
+    };
+  }, []);
 
   useEffect(() => {
     const tracker = createSphinxAnalyticsTracker({
@@ -100,7 +137,8 @@ export default function SphinxEmbedHostWidget({
 
   useEffect(() => {
     trackerRef.current?.updateSnapshot({ windowMode, activeTab, locationLabel });
-  }, [windowMode, activeTab, locationLabel]);
+    postModeToIframe(windowMode);
+  }, [windowMode, activeTab, locationLabel, postModeToIframe]);
 
   const setCollapsedState = useCallback((nextVal) => {
     const next = Boolean(nextVal);
@@ -151,6 +189,7 @@ export default function SphinxEmbedHostWidget({
       const t = d.type;
       if (t === 'sphinx:ready') {
         trackerRef.current?.track('sphinx_embed_loaded', { preset: d.preset || preset });
+        postModeToIframe(windowMode);
       } else if (t === 'sphinx:location-changed') {
         const label = d.label ? String(d.label) : null;
         if (label) setLocationLabel(label);
@@ -159,6 +198,16 @@ export default function SphinxEmbedHostWidget({
         const label = d.label ? String(d.label) : null;
         if (label) setLocationLabel(label);
         trackerRef.current?.track('sphinx_profile_saved', { label });
+      } else if (t === 'sphinx:content-height') {
+        const nextH = Number(d.preferredHeight);
+        if (Number.isFinite(nextH) && nextH > 0) {
+          setReportedContentHeight(Math.round(Math.min(1400, Math.max(360, nextH))));
+        }
+      } else if (
+        t === 'sphinx:set-window-mode' &&
+        (d.windowMode === 'compact' || d.windowMode === 'tall' || d.windowMode === 'fullscreen')
+      ) {
+        transitionMode(d.windowMode);
       } else if (t === 'sphinx:toggle-expand') {
         transitionMode(d.expanded ? 'fullscreen' : 'compact');
       } else if (t === 'sphinx:close') {
@@ -174,7 +223,7 @@ export default function SphinxEmbedHostWidget({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [preset, transitionMode]);
+  }, [preset, transitionMode, postModeToIframe, windowMode]);
 
   useEffect(() => {
     if (windowMode === 'minimized' || typeof window === 'undefined') return undefined;
@@ -186,7 +235,13 @@ export default function SphinxEmbedHostWidget({
   }, [windowMode, transitionMode]);
 
   const isFullscreen = windowMode === 'fullscreen';
+  const isTall = windowMode === 'tall';
   const isCompact = windowMode === 'compact';
+
+  const chromeHeight = 44;
+  const maxCompactHeight = Math.max(480, viewportHeight - 64);
+  const desiredCompactHeight = reportedContentHeight ? reportedContentHeight + chromeHeight : 720;
+  const compactHeightPx = Math.min(Math.max(desiredCompactHeight, 620), maxCompactHeight);
 
   return (
     <>
@@ -285,12 +340,13 @@ export default function SphinxEmbedHostWidget({
         </div>
       )}
 
-      {/* Floating Compact / Fullscreen Window (keeps iframe alive while mounted) */}
+      {/* Floating Compact / Tall / Fullscreen Window (keeps iframe alive while mounted) */}
       {iframeMounted && (
         <div
           role="dialog"
           aria-label="Sphinx Threat Intelligence & Security"
           data-testid="sphinx-embed-window"
+          data-window-mode={windowMode}
           style={
             isFullscreen
               ? {
@@ -298,16 +354,31 @@ export default function SphinxEmbedHostWidget({
                   inset: '16px',
                   zIndex: 130,
                   display: 'flex',
+                  transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
+                }
+              : isTall
+              ? {
+                  position: 'fixed',
+                  top: '12px',
+                  bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+                  ...sideStyle,
+                  width: 'min(480px, calc(100vw - 24px))',
+                  height: 'calc(100dvh - 24px - env(safe-area-inset-bottom, 0px))',
+                  zIndex: 128,
+                  display: 'flex',
+                  transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
                 }
               : isCompact
               ? {
                   position: 'fixed',
-                  bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px))`,
+                  bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
                   ...sideStyle,
-                  width: 'min(430px, calc(100vw - 24px))',
-                  height: 'min(610px, calc(100dvh - 180px))',
+                  width: 'min(440px, calc(100vw - 24px))',
+                  height: `${compactHeightPx}px`,
+                  maxHeight: 'calc(100dvh - 32px)',
                   zIndex: 125,
                   display: 'flex',
+                  transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
                 }
               : {
                   display: 'none',
@@ -344,15 +415,50 @@ export default function SphinxEmbedHostWidget({
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
-              <button
-                type="button"
-                onClick={() => transitionMode(isFullscreen ? 'compact' : 'fullscreen')}
-                aria-label={isFullscreen ? 'Restore compact Sphinx window' : 'Expand Sphinx window fullscreen'}
-                title={isFullscreen ? 'Compact' : 'Fullscreen'}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              </button>
+              <div className="flex items-center gap-0.5 bg-white/5 border border-cyan-400/25 rounded-lg p-0.5">
+                <button
+                  type="button"
+                  data-testid="sphinx-size-compact"
+                  onClick={() => transitionMode('compact')}
+                  aria-label="Compact auto-fit Sphinx window"
+                  title="Compact (auto-fit)"
+                  className={`p-1 rounded-md transition-colors cursor-pointer ${
+                    isCompact
+                      ? 'bg-cyan-500/25 text-cyan-200 shadow-inner'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="sphinx-size-tall"
+                  onClick={() => transitionMode('tall')}
+                  aria-label="Expand Sphinx window to full height"
+                  title="Full height drawer"
+                  className={`p-1 rounded-md transition-colors cursor-pointer ${
+                    isTall
+                      ? 'bg-cyan-500/25 text-cyan-200 shadow-inner'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <UnfoldVertical className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="sphinx-size-fullscreen"
+                  onClick={() => transitionMode('fullscreen')}
+                  aria-label="Expand Sphinx window fullscreen"
+                  title="Fullscreen"
+                  className={`p-1 rounded-md transition-colors cursor-pointer ${
+                    isFullscreen
+                      ? 'bg-cyan-500/25 text-cyan-200 shadow-inner'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => transitionMode('minimized')}
@@ -376,6 +482,7 @@ export default function SphinxEmbedHostWidget({
 
           {/* Dedicated /sphinx/embed/ Iframe (zero duplicate Ask Maya inside!) */}
           <iframe
+            ref={iframeRef}
             src={embedSrc}
             title="Sphinx Threat Intelligence & Security"
             allow="geolocation; clipboard-write"

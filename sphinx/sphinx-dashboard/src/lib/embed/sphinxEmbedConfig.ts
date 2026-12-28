@@ -4,8 +4,57 @@
 
 export type SphinxEmbedPreset = 'all' | 'homebuyer' | 'solar' | 'weather' | 'tactical';
 export type SphinxEmbedMode = 'map' | 'compact';
+export type SphinxEmbedWindowMode = 'compact' | 'tall' | 'fullscreen';
 export type SphinxEmbedPosition = 'bottom-right' | 'bottom-left';
 export type SphinxEmbedTab = 'alerts' | 'weather' | 'solar' | 'soil' | 'rad_space';
+
+export interface EmbedLayoutMetrics {
+  mapHeight: number;
+  hasOverflow: boolean;
+  preferredWindowHeight: number;
+}
+
+const EMBED_MAP_BOUNDS: Record<SphinxEmbedWindowMode, { minMap: number; idealMap: number; maxMap: number }> = {
+  compact: { minMap: 175, idealMap: 225, maxMap: 280 },
+  tall: { minMap: 210, idealMap: 270, maxMap: 360 },
+  fullscreen: { minMap: 240, idealMap: 320, maxMap: 460 },
+};
+
+export function computeEmbedLayout(params: {
+  containerHeight: number;
+  fixedChromeHeight: number;
+  tabContentHeight: number;
+  hostWindowMode: SphinxEmbedWindowMode;
+}): EmbedLayoutMetrics {
+  const modeKey: SphinxEmbedWindowMode =
+    params.hostWindowMode === 'tall' || params.hostWindowMode === 'fullscreen'
+      ? params.hostWindowMode
+      : 'compact';
+  const bounds = EMBED_MAP_BOUNDS[modeKey];
+  const containerHeight = Number.isFinite(params.containerHeight) ? Math.max(0, params.containerHeight) : 0;
+  const fixedChromeHeight = Number.isFinite(params.fixedChromeHeight) ? Math.max(0, params.fixedChromeHeight) : 0;
+  const tabContentHeight = Number.isFinite(params.tabContentHeight) ? Math.max(0, params.tabContentHeight) : 0;
+
+  const available = Math.max(0, containerHeight - fixedChromeHeight);
+  const neededContent = tabContentHeight + 24;
+  const preferredWindowHeight = Math.ceil(fixedChromeHeight + bounds.idealMap + neededContent + 8);
+
+  if (available >= bounds.minMap + neededContent) {
+    const mapHeight = Math.round(Math.min(bounds.maxMap, Math.max(bounds.minMap, available - neededContent)));
+    return {
+      mapHeight,
+      hasOverflow: false,
+      preferredWindowHeight,
+    };
+  }
+
+  const mapHeight = Math.round(Math.max(150, Math.min(bounds.idealMap, available * 0.36)));
+  return {
+    mapHeight,
+    hasOverflow: true,
+    preferredWindowHeight,
+  };
+}
 
 export interface SphinxEmbedConfig {
   lat: number | null;
