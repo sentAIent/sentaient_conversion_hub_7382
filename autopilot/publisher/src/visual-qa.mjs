@@ -56,26 +56,31 @@ export async function extractVideoKeyframes({
   return keyframePaths;
 }
 
-async function auditThumbnailContrast(imgPath) {
+async function auditThumbnailContrast(imgPath, { isVideoKeyframe = false } = {}) {
   try {
     const stats = await sharp(imgPath).stats();
     const channels = (stats.channels || []).slice(0, 3);
-    if (channels.length === 0) return { murky: false, mean: 128, stdev: 50 };
+    if (channels.length === 0) return { murky: false, blank: false, mean: 128, stdev: 50 };
     const mean = channels.reduce((s, c) => s + (c.mean || 0), 0) / channels.length;
     const stdev = channels.reduce((s, c) => s + (c.stdev || 0), 0) / channels.length;
-    // Flag pitch-dark muddy low-contrast thumbnails (mean < 22 & stdev < 24)
+    // Truly blank/broken pitch-black render
+    const blank = mean < 6 && stdev < 8;
+    // Low-luminance check (stricter for cover cards; video keyframes allow dark-mode/space scenes)
+    const murky = isVideoKeyframe ? (mean < 12 && stdev < 16) : (mean < 18 && stdev < 20);
     return {
-      murky: mean < 22 && stdev < 24,
+      murky,
+      blank,
       mean: Math.round(mean * 10) / 10,
       stdev: Math.round(stdev * 10) / 10,
     };
   } catch {
-    return { murky: false, mean: 128, stdev: 50 };
+    return { murky: false, blank: false, mean: 128, stdev: 50 };
   }
 }
 
-async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
+async function runDeterministicFrameAudit({ keyframePaths, brand, copy, isVideoKeyframe = false }) {
   const blockingIssues = [];
+  const luminanceIssues = [];
   const notes = [];
   const validFiles = keyframePaths.filter((p) => fs.existsSync(p) && fs.statSync(p).size > 15000);
   if (validFiles.length === 0) {
@@ -87,9 +92,15 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   const hookThought = hookText ? auditCompleteThought(hookText, { field: 'hook', isHeadline: true }) : { valid: true, issues: [] };
   const sublineThought = sublineText ? auditCompleteThought(sublineText, { field: 'subline' }) : { valid: true, issues: [] };
 
-  const contrastResults = await Promise.all(validFiles.map((fp) => auditThumbnailContrast(fp)));
+  const contrastResults = await Promise.all(validFiles.map((fp) => auditThumbnailContrast(fp, { isVideoKeyframe })));
+  const blankIdx = contrastResults.findIndex((c) => c.blank);
   const murkyIdx = contrastResults.findIndex((c) => c.murky);
-  const contrastStats = murkyIdx >= 0 ? contrastResults[murkyIdx] : (contrastResults[0] || { murky: false, mean: 0, stdev: 0 });
+  const contrastStats =
+    blankIdx >= 0
+      ? contrastResults[blankIdx]
+      : murkyIdx >= 0
+      ? contrastResults[murkyIdx]
+      : (contrastResults[0] || { murky: false, blank: false, mean: 0, stdev: 0 });
 
   const copyBlob = [hookText, sublineText, brand?.category, brand?.ctaLabel].filter(Boolean).join(' ');
   const checks = {
@@ -98,7 +109,7 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
     noTruncatedCopy: hookThought.valid && sublineThought.valid,
     noFakeCtaButton: true,
     noDebugLabels: true,
-    lightingAndPolish: validFiles.length === keyframePaths.length && !contrastStats.murky,
+    lightingAndPolish: validFiles.length === keyframePaths.length && !contrastStats.blank,
   };
 
   if (!hookThought.valid) {
@@ -107,8 +118,10 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   if (!sublineThought.valid) {
     blockingIssues.push(...sublineThought.issues.map((i) => `Incomplete subheadline: ${i}`));
   }
-  if (contrastStats.murky) {
-    blockingIssues.push(`Slide ${murkyIdx >= 0 ? murkyIdx + 1 : 1} is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
+  if (contrastStats.blank) {
+    blockingIssues.push(`Slide ${blankIdx >= 0 ? blankIdx + 1 : 1} rendered blank/black (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
+  } else if (contrastStats.murky) {
+    luminanceIssues.push(`Slide ${murkyIdx >= 0 ? murkyIdx + 1 : 1} is too dark/muddy (mean luminance ${contrastStats.mean}, stdev ${contrastStats.stdev}).`);
   }
 
   for (const rule of FORBIDDEN_UI_PATTERNS) {
@@ -119,12 +132,13 @@ async function runDeterministicFrameAudit({ keyframePaths, brand, copy }) {
   }
 
   const passedCount = Object.values(checks).filter(Boolean).length;
-  const score = blockingIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 94;
+  const score = blockingIssues.length > 0 || luminanceIssues.length > 0 ? Math.min(72, Math.round((passedCount / 6) * 100)) : 94;
 
   return {
     score,
-    passed: blockingIssues.length === 0 && score >= 90,
+    passed: blockingIssues.length === 0 && luminanceIssues.length === 0 && score >= 90,
     blockingIssues,
+    luminanceIssues,
     notes,
     checks,
     contrastStats,
@@ -142,6 +156,7 @@ async function runGeminiVisionAudit({ keyframePaths, brand, apiKey }) {
 Context notes:
 - The single centered line near the very bottom (with 1 word highlighted in cyan/accent) is a timed karaoke subtitle chunk displaying 4-8 spoken words at a time as the narrator speaks. It is normal for subtitle chunks to represent only part of a sentence; do NOT mark subtitles as truncated headlines.
 - "SentAIent" has a capital A and capital I ("A" + "I"); in geometric sans-serif fonts, capital "I" looks like a vertical bar — do NOT misread "SentAIent" as a spelling typo.
+- The tiny, muted peripheral pill at the very bottom edge reading "PRODUCED BY AUTOPILOT • AI" (with a small AutoPilot icon diagonally opposite the top-left featured brand logo) is an intentional AI-disclosure colophon; do NOT penalize it as a debug label or competing brand logo.
 - If a 3D presenter/avatar appears, check that their eyes, face, and top of head are NOT cropped off at the top edge!
 
 Evaluate:
@@ -217,7 +232,12 @@ export async function runVisualQualityGate({
   const extracted = videoPath ? await extractVideoKeyframes({ videoPath, durationSec, outDir: safeOut }) : [];
   const keyframePaths = extracted.length > 0 ? extracted : imagePaths.filter((p) => p && fs.existsSync(p));
 
-  const deterministic = await runDeterministicFrameAudit({ keyframePaths, brand, copy });
+  const deterministic = await runDeterministicFrameAudit({
+    keyframePaths,
+    brand,
+    copy,
+    isVideoKeyframe: extracted.length > 0,
+  });
   const dna = loadBrandCreativeDna(brand?.id);
   if (
     dna?.requireFullBleedVisual &&
@@ -250,7 +270,8 @@ export async function runVisualQualityGate({
 
   let mode = 'deterministic_offline';
   let finalScore = deterministic.score;
-  let blockingIssues = [...deterministic.blockingIssues];
+  const lumIssues = deterministic.luminanceIssues || [];
+  let blockingIssues = [...deterministic.blockingIssues, ...lumIssues];
   let notes = [...deterministic.notes];
   let checks = { ...deterministic.checks };
 
@@ -260,13 +281,22 @@ export async function runVisualQualityGate({
     const normalizedVisionScore = rawVisionScore > 0 && rawVisionScore <= 10 ? rawVisionScore * 10 : rawVisionScore;
     finalScore = Math.max(0, Math.min(100, Math.round(normalizedVisionScore)));
     checks = { ...checks, ...(vision.checks || {}) };
+    const visionVerifiedContrast =
+      vision.checks?.highColorContrast !== false && vision.checks?.lightingAndPolish !== false;
     blockingIssues = Array.from(
-      new Set([...(deterministic.blockingIssues || []), ...((vision.blockingIssues || []).filter(Boolean))])
+      new Set([
+        ...(deterministic.blockingIssues || []),
+        ...(!visionVerifiedContrast ? lumIssues : []),
+        ...((vision.blockingIssues || []).filter(Boolean)),
+      ])
     );
-    notes = Array.from(new Set([...(deterministic.notes || []), ...((vision.notes || []).filter(Boolean))]));
+    if (visionVerifiedContrast && lumIssues.length > 0) {
+      notes.push(`Dark-theme luminance advisory (approved by Vision contrast check): ${lumIssues.join(' | ')}`);
+    }
+    notes = Array.from(new Set([...notes, ...((vision.notes || []).filter(Boolean))]));
   }
 
-  // Hard cap: deterministic copy / complete-thought / CMO violations can NEVER be overridden by a high Vision score.
+  // Hard cap: deterministic copy / complete-thought / CMO / blank-frame violations can NEVER be overridden by a high Vision score.
   if (deterministic.blockingIssues.length > 0) {
     finalScore = Math.min(finalScore, 55);
   }

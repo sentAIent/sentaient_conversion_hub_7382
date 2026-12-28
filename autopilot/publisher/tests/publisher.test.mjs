@@ -2452,12 +2452,28 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
     }
 
-    // 2) All 3 (post + reel + story) across 2 IG accounts = 6 publishes; Reel sets share_to_feed=false
+    // 2) Non-cannibalizing default: ['post', 'story', 'reel'] with video drops duplicate Feed image post -> Reel owns Feed (share_to_feed=true) + Story
+    calls.length = 0;
+    const nonCannibal = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      runId: 'all3_default_noncannibal',
+      env: baseEnv,
+    });
+    assert.equal(nonCannibal.success, true);
+    assert.deepEqual(nonCannibal.placementsPublished.sort(), ['reel', 'story']);
+    assert.equal(nonCannibal.accountResults.length, 4);
+    const soloReels = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(soloReels.length, 2);
+    assert.ok(soloReels.every((r) => r.body.includes('share_to_feed=true')));
+
+    // 2b) Explicit allowSimultaneousPostAndReel=true still sends all 3 (6 publishes); Reel sets share_to_feed=false
     calls.length = 0;
     const allThree = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true },
       runId: 'all3_test',
       env: baseEnv,
     });
@@ -2492,7 +2508,7 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
     const alwaysFeed = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'Post caption', videoCaption: 'Reel caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share', allowSimultaneousPostAndReel: true },
       runId: 'reel_always_feed_test',
       env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
     });
@@ -3598,7 +3614,12 @@ test('creative director selects UCB1 hookStyle and encodes granular utm_content 
   });
   assert.equal(pkg.hookStyle, 'costly_mistake');
   assert.equal(pkg.attributionAngle, 'product_demo_reel_comparison_vs_card_costly_mistake');
-  assert.ok(pkg.captions.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.equal(/https?:\/\//i.test(pkg.captions.instagram), false, 'IG caption body must NOT contain raw URL');
+  assert.equal(/https?:\/\//i.test(pkg.captions.facebook), false, 'FB caption body must NOT contain raw URL');
+  assert.equal(/https?:\/\//i.test(pkg.captions.linkedin), false, 'LinkedIn caption body must NOT contain raw URL');
+  assert.ok(pkg.trackingUrls.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.ok(pkg.firstComments.linkedin.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.ok(pkg.firstComments.facebook.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
 });
 
 test('renderEditorialStory defaults to native full-height Story engine unless reuseReelFrame=true, and loadRemoteJsonState is exported', async () => {
@@ -3930,7 +3951,8 @@ test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entri
         'Meet collaborators face to face with privacy built in',
       ],
       captions: {
-        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=linkedin',
+        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker in the comments below.',
+        x: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=x',
       },
     },
   });
@@ -3974,9 +3996,10 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
   };
 
   try {
-    // Case A: Both Org + Personal succeed with separate image uploads & distinct commentary
+    // Case A: Both Org + Personal succeed with separate image uploads, distinct link-free commentary, and UTM link in first comment
     const uploadOwners = [];
     const postPayloads = [];
+    const commentPayloads = [];
     let counter = 0;
     globalThis.fetch = async (url, opts) => {
       if (url.includes('/v2/userinfo')) {
@@ -3995,6 +4018,10 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
       if (url.startsWith('https://upload.linkedin.test/')) {
         return { ok: true, status: 201 };
       }
+      if (url.includes('/rest/socialActions/') && url.includes('/comments')) {
+        commentPayloads.push({ url, body: JSON.parse(opts.body) });
+        return { ok: true, status: 201, text: async () => '' };
+      }
       if (url.includes('/rest/posts')) {
         const body = JSON.parse(opts.body);
         postPayloads.push(body);
@@ -4004,13 +4031,25 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
       return { ok: false, status: 404, text: async () => '' };
     };
 
-    const resA = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    const resA = await publishDirectLinkedIn({
+      brand,
+      copy: {
+        ...baseCopy,
+        firstComments: { linkedin: 'Try AutoPilot live in your browser: https://sentaient.com/autopilot?utm_source=linkedin' },
+      },
+      media: { cardPath: tmpCard },
+      env: dualEnv,
+    });
     assert.equal(resA.success, true);
     assert.equal(resA.accountResults.length, 2);
     assert.deepEqual(uploadOwners, ['urn:li:organization:103042291', 'urn:li:person:shgjMibRuR']);
     assert.equal(postPayloads.length, 2);
     assert.notEqual(postPayloads[0].commentary, postPayloads[1].commentary, 'Org and Personal LinkedIn copy must be distinct');
-    assert.ok(postPayloads[1].commentary.includes('https://sentaient.com/autopilot?utm_source=linkedin'));
+    assert.equal(/https?:\/\//i.test(postPayloads[0].commentary), false, 'Org commentary must strip outbound URLs');
+    assert.equal(/https?:\/\//i.test(postPayloads[1].commentary), false, 'Personal commentary must strip outbound URLs');
+    assert.equal(commentPayloads.length, 2, 'Both Org & Personal posts must auto-post first comment with UTM link');
+    assert.ok(commentPayloads.every((c) => c.body.message.text.includes('https://sentaient.com/autopilot?utm_source=linkedin')));
+    assert.ok(resA.accountResults.every((r) => r.firstCommentPosted === true));
     const extracted = extractLiveUrlsFromResults([{ success: true, platforms: ['linkedin'], provider: 'direct_linkedin_api', accountResults: resA.accountResults }]);
     assert.equal(extracted.length, 2);
 
@@ -4085,5 +4124,739 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
   } finally {
     globalThis.fetch = prevFetch;
     fs.rmSync(tmpCard, { force: true });
+  }
+});
+
+test('selectTopLibraryCandidates skips partial/published rows and matches ledger coverHeadline', () => {
+  const rawItems = [
+    { id: 'mw_dup_1', brand_name: 'MindWave', title: 'Stop fighting your own racing mind', overall_score: 100, status: 'partial', content: 'Long enough body text for testing deduplication against partial status rows.' },
+    { id: 'mw_dup_2', brand_name: 'MindWave', title: 'Stop fighting your own racing mind', overall_score: 99, status: 'ready', content: 'Duplicate row whose title matches a prior ledger coverHeadline entry.' },
+    { id: 'mw_pub_1', brand_name: 'Sphinx', title: 'Brand new alert system for homes', overall_score: 98, status: 'published', content: 'Already published row should never be selected again even if not in ledger.' },
+    { id: 'le_ok_1', brand_name: 'Legal Eagle', title: 'Review contracts faster with AI', overall_score: 93, status: 'ready', content: 'Clause-by-clause contract analysis that highlights hidden risks before you sign.' },
+  ];
+  const ledgerEntries = [
+    {
+      runId: 'lib_mindwave_prev',
+      libraryId: 'ap_orig_mw',
+      dedupeKey: 'mindwave::using synced audio visuals',
+      brandId: 'mindwave',
+      brandName: 'MindWave',
+      coverHeadline: 'Stop fighting your own racing mind',
+      status: 'partial',
+      publishedAt: '2026-12-27T04:53:38.507Z',
+    },
+  ];
+  const selected = selectTopLibraryCandidates({ rawItems, ledgerEntries, minScore: 80, limit: 5, enforceBrandIntegrity: false });
+  assert.deepEqual(selected.map((c) => c.libraryId), ['le_ok_1']);
+});
+
+test('auditCompleteThought allows valid closing words cold/carving while blocking dangling human', async () => {
+  const { auditCompleteThought } = await import('../src/cmo-guardrails.mjs');
+  assert.equal(auditCompleteThought('Stops threats cold.', { field: 'caption' }).valid, true);
+  assert.equal(auditCompleteThought('Built for precision carving.', { field: 'caption' }).valid, true);
+  assert.equal(auditCompleteThought('Endless swiping never replaced real-world human', { field: 'coverHeadline', isHeadline: true }).valid, false);
+});
+
+test('runVisualQualityGate does not override Vision 100 pass on dark frame but still caps copy violations', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-dark-test-'));
+  const darkPng = path.join(tmpDir, 'dark_endcard.png');
+  const prevFetch = globalThis.fetch;
+  try {
+    // Generate a valid non-empty dark PNG (>15KB) with subtle gradient (mean ~13, stdev ~19)
+    const width = 400;
+    const height = 400;
+    const buf = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 3;
+        const val = (x % 40 === 0 || y % 40 === 0) ? 75 : 8;
+        buf[idx] = val;
+        buf[idx + 1] = val + 2;
+        buf[idx + 2] = val + 6;
+      }
+    }
+    const { default: sharp } = await import('sharp');
+    await sharp(buf, { raw: { width, height, channels: 3 } }).png({ compressionLevel: 0 }).toFile(darkPng);
+
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                score: 100,
+                passed: true,
+                blockingIssues: [],
+                notes: ['Clean dark theme'],
+                checks: { highColorContrast: true, lightingAndPolish: true, noTruncatedCopy: true },
+              }),
+            }],
+          },
+        }],
+      }),
+    });
+
+    const passReport = await runVisualQualityGate({
+      imagePaths: [darkPng],
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { hook: 'See threats before impact', subline: 'Spot problems early.' },
+      outDir: tmpDir,
+      minScore: 88,
+      geminiApiKey: 'test-key-123',
+    });
+    assert.equal(passReport.passed, true);
+    assert.equal(passReport.score, 100);
+
+    const failCopyReport = await runVisualQualityGate({
+      imagePaths: [darkPng],
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { hook: 'Endless swiping never replaced real-world human', subline: 'Spot problems early.' },
+      outDir: tmpDir,
+      minScore: 88,
+      geminiApiKey: 'test-key-123',
+    });
+    assert.equal(failCopyReport.passed, false);
+    assert.ok(failCopyReport.score <= 55, `Expected score <= 55 for incomplete copy, got ${failCopyReport.score}`);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('health-watchdog incident lifecycle sends opened, throttled ongoing reminder, and resolved alerts', async () => {
+  const { reconcileIncidents, createEmptyHealthState } = await import('../src/health-watchdog.mjs');
+  const sent = [];
+  const alertSender = async (payload) => {
+    sent.push({ eventType: payload.eventType, id: payload.incident?.id, autoHealed: payload.autoHealed, reminderCount: payload.incident?.reminderCount });
+    return { notifiedChannels: ['telegram'] };
+  };
+
+  const t0 = new Date('2026-12-27T20:00:00.000Z');
+  const inc = [{ id: 'publish_stall', severity: 'critical', title: 'Stall', summary: 'No post in 120m', remediation: 'Check CI' }];
+
+  // 1. First detection opens incident and sends alert immediately
+  const r1 = await reconcileIncidents({ state: createEmptyHealthState(), detectedIncidents: inc, now: t0, alertSender });
+  assert.equal(r1.openIncidents.length, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].eventType, 'opened');
+
+  // 2. Re-check 10m later does NOT spam
+  const t1 = new Date('2026-12-27T20:10:00.000Z');
+  const r2 = await reconcileIncidents({ state: r1.state, detectedIncidents: inc, now: t1, alertSender });
+  assert.equal(sent.length, 1);
+  assert.equal(r2.state.incidents.publish_stall.occurrences, 2);
+
+  // 3. Re-check 35m later triggers ongoing reminder #2
+  const t2 = new Date('2026-12-27T20:35:00.000Z');
+  const r3 = await reconcileIncidents({ state: r2.state, detectedIncidents: inc, now: t2, alertSender });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].eventType, 'reminder');
+  assert.equal(r3.state.incidents.publish_stall.reminderCount, 2);
+
+  // 4. Clearing incident triggers resolved alert with duration & history entry
+  const t3 = new Date('2026-12-27T21:00:00.000Z');
+  const r4 = await reconcileIncidents({ state: r3.state, detectedIncidents: [], checkedScopes: ['publish_stall'], now: t3, alertSender });
+  assert.equal(r4.openIncidents.length, 0);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].eventType, 'resolved');
+  assert.equal(r4.state.incidents.publish_stall.status, 'resolved');
+  assert.equal(r4.state.incidents.publish_stall.durationMs, 3600000);
+  assert.equal(r4.state.recentHistory[0].event, 'resolved');
+});
+
+test('health-watchdog autonomous self-healing resolves crash immediately and fires self-healed alert', async () => {
+  const { runWatchdogCycle } = await import('../src/health-watchdog.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watchdog-heal-'));
+  const statePath = path.join(tmpDir, 'health-incidents.json');
+  const alerts = [];
+  let healCalled = 0;
+
+  try {
+    // Seed an open crash incident
+    fs.writeFileSync(statePath, JSON.stringify({
+      version: '1.0.0',
+      incidents: {
+        publish_pipeline_crash: {
+          id: 'publish_pipeline_crash',
+          severity: 'critical',
+          title: 'Publish Pipeline Crash (library_drip)',
+          summary: 'Prior QA crash',
+          status: 'open',
+          openedAt: '2026-12-27T19:00:00.000Z',
+          lastAlertSentAt: '2026-12-27T19:00:00.000Z',
+          reminderCount: 1,
+        },
+      },
+      recentHistory: [],
+    }));
+
+    const res = await runWatchdogCycle({
+      mode: 'heal',
+      stepName: 'library_drip',
+      stepExit: 1,
+      errorText: 'Simulated ffmpeg crash',
+      now: new Date('2026-12-27T22:00:00.000Z'), // 2pm PT
+      env: {}, // no remote supabase needed for test
+      statePath,
+      ledgerOverride: { entries: [{ status: 'published', publishedAt: '2026-12-27T21:45:00.000Z' }] },
+      scheduleConfigOverride: {
+        enabled: true,
+        timezone: 'America/Los_Angeles',
+        daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+        maxPostsPer24h: 24,
+      },
+      supabaseFactory: () => ({}),
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id: '1' }) }),
+      healRunner: async () => {
+        healCalled += 1;
+        return { ok: true, summary: 'editorial_carousel fallback succeeded' };
+      },
+      alertSender: async (p) => {
+        alerts.push(p);
+        return { notifiedChannels: ['telegram'] };
+      },
+    });
+
+    assert.equal(healCalled, 1);
+    assert.equal(res.state.totalSelfHealsSucceeded, 1);
+    assert.equal(res.state.incidents.publish_pipeline_crash.status, 'resolved');
+    assert.equal(res.state.incidents.publish_pipeline_crash.autoHealed, true);
+    assert.ok(alerts.some((a) => a.eventType === 'resolved' && a.autoHealed === true && a.incident.id === 'publish_pipeline_crash'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('evaluatePublishStall respects Pacific overnight window, cooldown, and daytime stall threshold', async () => {
+  const { evaluatePublishStall } = await import('../src/health-watchdog.mjs');
+  const scheduleConfig = {
+    enabled: true,
+    timezone: 'America/Los_Angeles',
+    daytimeWindow: { enabled: true, startHour: 5, startMinute: 0, endHour: 23, endMinute: 0, intervalMinutes: 30 },
+    activeDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+    maxPostsPer24h: 24,
+  };
+
+  // Overnight (3am PT = 11:00 UTC in PST) -> never false-alarm
+  const overnight = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T05:00:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T11:00:00.000Z'),
+  });
+  assert.equal(overnight.stalled, false);
+
+  // Daytime (2pm PT = 22:00 UTC) with post 45m ago -> healthy
+  const healthy = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T21:15:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T22:00:00.000Z'),
+  });
+  assert.equal(healthy.stalled, false);
+
+  // Daytime (2pm PT = 22:00 UTC) with last post 180m ago -> stalled!
+  const stalled = evaluatePublishStall({
+    ledgerEntries: [{ status: 'published', publishedAt: '2026-12-27T19:00:00.000Z' }],
+    scheduleConfig,
+    now: new Date('2026-12-27T22:00:00.000Z'),
+  });
+  assert.equal(stalled.stalled, true);
+  assert.equal(stalled.minutesSinceLastPublish, 180);
+});
+
+test('runLiveHealthProbes flags invalid Meta token and auto-creates missing Supabase buckets', async () => {
+  const { runLiveHealthProbes } = await import('../src/health-watchdog.mjs');
+  const createdBuckets = [];
+  const res = await runLiveHealthProbes({
+    env: {
+      AUTOPILOT_LIBRARY_SUPABASE_URL: 'https://iutmwkcfbxtdxbsfnnio.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_test1234567890',
+      META_PAGE_ACCESS_TOKEN: 'EAAGtesttoken12345678901234567890',
+    },
+    allowSelfHealBuckets: true,
+    supabaseFactory: () => ({
+      from: () => ({ select: () => ({ limit: async () => ({ error: null }) }) }),
+      storage: {
+        listBuckets: async () => ({ data: [{ name: 'autopilot-secrets' }], error: null }),
+        createBucket: async (name) => {
+          createdBuckets.push(name);
+          return { error: null };
+        },
+      },
+    }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { code: 190, message: 'Session has expired' } }),
+    }),
+  });
+
+  assert.deepEqual(createdBuckets, ['autopilot-media']);
+  assert.equal(res.probes.supabase.ok, true);
+  assert.equal(res.probes.meta.ok, false);
+  assert.ok(res.detectedIncidents.some((i) => i.id === 'meta_token_invalid'));
+  assert.ok(res.selfHeals.some((s) => s.includes('autopilot-media')));
+});
+
+test('computeDeepContentAnalytics analyzes titles, subtitles, text, visuals, hashtags, and alternatives considered', async () => {
+  const { computeDeepContentAnalytics } = await import('../src/deep-analytics.mjs');
+  const publishedEntries = [
+    {
+      runId: 'run_1',
+      brandId: 'legaleagle',
+      brandName: 'Legal Eagle',
+      status: 'published',
+      publishedAt: '2026-12-27T20:00:00.000Z',
+      title: 'Why manual contract drafting slows deals',
+      coverHeadline: 'Close Deals Faster Now',
+      postFormat: 'product_demo_reel',
+      visualArchetype: 'sculptural_data_poster',
+      colorPolarity: 'dark',
+      qaScore: 100,
+      actualMetrics: { views: 240, reach: 180, likes: 14, comments: 4, shares: 6, saves: 8, engagements: 32, engagementRate: 13.33 },
+      contentAnatomy: {
+        source: 'gemini_creative_director',
+        title: { selected: 'Close Deals Faster Now', rawTitle: 'Why manual contract drafting slows deals', wordCount: 4, charCount: 22, hookStyle: 'costly_mistake', openingType: 'imperative' },
+        subtitle: { selected: 'Review any contract risk in seconds.', wordCount: 6, charCount: 36 },
+        text: { captionCharCount: 280, captionWordCount: 42, hasBullets: true, hasQuestionCloser: true, hasSavePrompt: true, voiceoverWordCount: 34, cmoAutoFixes: [] },
+        hashtags: { selected: ['#LegalEagle', '#LegalTech', '#SentAIent'], count: 3 },
+        visuals: { postFormat: 'product_demo_reel', archetypeId: 'sculptural_data_poster', colorPolarity: 'dark', qaScore: 100, qaRetried: false, isTrialReel: true },
+      },
+      alternativesConsidered: {
+        titles: [{ text: 'Stop signing risky deals', source: 'brand_dna_hook_bank', reason: 'Alternative' }],
+        subtitles: [{ text: 'Clause review fast.', source: 'deterministic_fallback', reason: 'Fallback' }],
+        hashtags: [{ tag: '#ContractReview', reason: 'Trimmed by maxHashtags' }],
+        visuals: { candidateFormats: [{ format: 'editorial_carousel', reason: 'Alt' }], candidateArchetypes: [{ archetypeId: 'swiss_color_flood', polarity: 'color', reason: 'Alt' }] },
+        queueRunnerUps: [{ libraryId: 'ap_2', brandName: 'Sphinx', title: 'See threats', score: 92 }],
+      },
+    },
+  ];
+  const deep = computeDeepContentAnalytics({ publishedEntries });
+  assert.equal(deep.totalPostsAnalyzed, 1);
+  assert.equal(deep.overallAvgViews, 240);
+  assert.equal(deep.titleAnalysis.wordCountBuckets[0].key, '2-4 words');
+  assert.equal(deep.subtitleAnalysis.lengthBuckets[0].key, 'concise (<=55)');
+  assert.equal(deep.hashtagAnalysis.perHashtagLeaderboard.length, 3);
+  assert.equal(deep.visualsAnalysis.trialVsStandardReels[0].key, 'trial_reel');
+  assert.equal(deep.alternativesAnalysis.summary.postsWithTraces, 1);
+  assert.ok(deep.alternativesAnalysis.summary.totalAlternativesLogged >= 5);
+  assert.ok(deep.strategicInsights.length >= 4);
+});
+
+test('normalizeScheduleConfig normalizes multi-email, multi-SMS, Telegram chat IDs, and report sections', () => {
+  const cfg = normalizeScheduleConfig({
+    reportingConfig: {
+      enabled: true,
+      frequency: 'daily',
+      deliveryHour: 18,
+      deliveryMinute: 30,
+      timezone: 'America/Los_Angeles',
+      channels: { telegram: true, email: true, sms: true },
+      emails: ['A@SentAIent.com', 'b@client.com', 'not-an-email', 'a@sentaient.com'],
+      smsNumbers: ['+1 (415) 555-1234', 'bad', '+14155551234'],
+      telegramChatIds: ['1475885654', 'abc'],
+      slackWebhookUrl: 'http://insecure.example.com/hook',
+      includeSections: { alternativesAudit: true, visualsAndFormats: false },
+    },
+  });
+  assert.deepEqual(cfg.reportingConfig.emails, ['a@sentaient.com', 'b@client.com']);
+  assert.deepEqual(cfg.reportingConfig.smsNumbers, ['+14155551234']);
+  assert.deepEqual(cfg.reportingConfig.telegramChatIds, ['1475885654']);
+  assert.equal(cfg.reportingConfig.slackWebhookUrl, '');
+  assert.equal(cfg.reportingConfig.includeSections.visualsAndFormats, false);
+  assert.equal(cfg.reportingConfig.includeSections.alternativesAudit, true);
+});
+
+test('daily-analytics-report builds rich multi-section report and fans out to Telegram, multiple emails, and SMS', async () => {
+  const { buildDailyAnalyticsReport, dispatchDailyAnalyticsReport } = await import('../src/daily-analytics-report.mjs');
+  const evalReport = {
+    totals: { actualViews: 591, reach: 58, likes: 12, actualEngagements: 18 },
+    totalPublishedTracked: 11,
+    totalConversions: 2,
+    totalRevenueCents: 29800,
+    deepAnalytics: {
+      totalPostsAnalyzed: 11,
+      titleAnalysis: {
+        openingTypes: [{ key: 'imperative', avgViews: 240, avgEngRate: 13.3 }],
+        wordCountBuckets: [{ key: '2-4 words', avgViews: 240, avgEngRate: 13.3 }],
+        topTitles: [{ brandName: 'Legal Eagle', headline: 'Close Deals Faster Now', openingType: 'imperative', wordCount: 4, views: 240, engagementRate: 13.3 }],
+      },
+      subtitleAnalysis: { topSubtitles: [{ brandName: 'Legal Eagle', subtitle: 'Review risk in seconds.', views: 240 }] },
+      textCopyAnalysis: { structureSignals: [{ key: 'with_bullets', count: 3, avgViews: 180, avgEngRate: 9.2 }] },
+      hashtagAnalysis: { perHashtagLeaderboard: [{ key: '#legaleagle', count: 2, views: 240, avgViews: 120, avgEngRate: 8.5 }] },
+      visualsAnalysis: { postFormats: [{ key: 'editorial_carousel', count: 7, views: 497, avgViews: 99, avgEngRate: 2.94 }], archetypes: [], polarities: [] },
+      alternativesAnalysis: { summary: { postsWithTraces: 1, totalAlternativesLogged: 6 }, recentDecisionAudits: [{ brandName: 'Legal Eagle', selected: { title: 'Close Deals Faster Now', format: 'product_demo_reel' }, alternatives: { titles: [{ text: 'Stop signing blind' }] }, views: 240, verdict: 'Outperformer' }] },
+      strategicInsights: ['Scale imperative hooks.'],
+    },
+  };
+  const reportingConfig = {
+    enabled: true,
+    channels: { telegram: true, email: true, sms: true },
+    emails: ['bleonard@sentaient.com', 'ops@sentaient.com'],
+    smsNumbers: ['+14155551234', '+14155559999'],
+    telegramChatIds: ['1475885654'],
+  };
+  const built = buildDailyAnalyticsReport({ evalReport, healthStatus: { incidents: {}, totalSelfHealsSucceeded: 1, totalSelfHealsAttempted: 1 }, reportingConfig });
+  assert.ok(built.emailHtml.includes('Close Deals Faster Now'));
+  assert.ok(built.emailHtml.includes('#legaleagle'));
+  assert.ok(built.emailHtml.includes('Stop signing blind'));
+  assert.ok(built.telegramChunks[0].includes('591'));
+  assert.ok(built.smsText.length <= 300);
+
+  const calls = [];
+  const res = await dispatchDailyAnalyticsReport({
+    evalReport,
+    healthStatus: { incidents: {} },
+    reportingConfig,
+    env: {
+      TELEGRAM_BOT_TOKEN: '123456:ABCDEF',
+      RESEND_API_KEY: 're_test_123456',
+      TWILIO_ACCOUNT_SID: 'AC123',
+      TWILIO_AUTH_TOKEN: 'tok123',
+      TWILIO_FROM_NUMBER: '+14155550000',
+    },
+    fetchImpl: async (url, opts) => {
+      calls.push({ url, body: opts?.body });
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    },
+  });
+  assert.equal(res.delivery.telegram.status, 'sent');
+  assert.equal(res.delivery.email.status, 'sent');
+  assert.equal(res.delivery.email.sentCount, 2);
+  assert.equal(res.delivery.sms.status, 'sent');
+  assert.equal(res.delivery.sms.sentCount, 2);
+  assert.ok(calls.some((c) => c.url.includes('api.telegram.org')));
+  assert.ok(calls.some((c) => c.url.includes('api.resend.com') && String(c.body).includes('ops@sentaient.com')));
+  assert.equal(calls.filter((c) => c.url.includes('api.twilio.com')).length, 2);
+});
+
+test('directCreativePackage attaches productionTrace with title, subtitle, and hashtag alternatives', async () => {
+  const pkg = await directCreativePackage({
+    candidate: { libraryId: 't1', title: 'Why manual contract drafting is slow and expensive', bodyText: 'Stop losing hours to redlines. Review every clause cleanly in seconds.' },
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle', tagline: 'Fast contract risk review.', hashtags: ['#LegalEagle', '#LegalTech', '#Contracts', '#AI', '#SentAIent'] },
+    creativeControls: { maxHashtags: 3 },
+    skipLlm: true,
+  });
+  assert.ok(pkg.productionTrace);
+  assert.ok(pkg.productionTrace.title.alternativesConsidered.length >= 1);
+  assert.equal(pkg.productionTrace.hashtags.selected.length, 3);
+  assert.ok(pkg.productionTrace.hashtags.alternativesConsidered.length >= 1);
+});
+
+test('platform-growth-rules strip outbound URLs, block broken template splices, differentiate hub IG copy, and avoid Feed+Reel cannibalization', async () => {
+  const {
+    stripLinksForPlatform,
+    buildDifferentiatedInstagramCaption,
+    resolveNonCannibalizingIgPlacements,
+    auditPlatformGrowthCompliance,
+  } = await import('../src/platform-growth-rules.mjs');
+
+  const igClean = stripLinksForPlatform(
+    'Great hook.\n\n→ Try Legal Eagle live in your browser: https://sentaient.com/legaleagle?utm_source=instagram\n\n#LegalEagle #AI',
+    { platform: 'instagram', brandName: 'Legal Eagle', brandId: 'legaleagle' }
+  );
+  assert.equal(/https?:\/\//i.test(igClean), false);
+  assert.ok(igClean.includes('"LEGAL"'));
+
+  const liClean = stripLinksForPlatform(
+    'Sharp opening line.\n\nExplore Legal Eagle live: https://sentaient.com/legaleagle?utm_source=linkedin\n\n#LegalTech',
+    { platform: 'linkedin', brandName: 'Legal Eagle', brandId: 'legaleagle' }
+  );
+  assert.equal(/https?:\/\//i.test(liClean), false);
+  assert.ok(/comments below/i.test(liClean));
+
+  const badAudit = auditPlatformGrowthCompliance({
+    captions: {
+      instagram: 'The costly mistake holding teams back: ignoring static text chatbots push visitors away. https://sentaient.com/maya',
+    },
+  });
+  assert.equal(badAudit.passed, false);
+  assert.ok(badAudit.violations.length >= 2);
+
+  const appCap = buildDifferentiatedInstagramCaption({
+    baseCaption: igClean,
+    brand: { id: 'legaleagle', name: 'Legal Eagle' },
+    accountId: '17841444238790825',
+    accountIndex: 0,
+    isHub: false,
+  });
+  const hubCap = buildDifferentiatedInstagramCaption({
+    baseCaption: igClean,
+    brand: { id: 'legaleagle', name: 'Legal Eagle' },
+    accountId: '17841467094169108',
+    accountIndex: 1,
+    isHub: true,
+    hubHandle: '@sentaient.ai',
+  });
+  assert.notEqual(appCap, hubCap);
+  assert.ok(hubCap.includes('@sentaient.ai'));
+  assert.equal(/https?:\/\//i.test(hubCap), false);
+
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'product_demo_reel', hasVideo: true }),
+    ['reel', 'story']
+  );
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'editorial_carousel', hasCarousel: true, hasVideo: true }),
+    ['post', 'story']
+  );
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'product_demo_reel', hasVideo: true, allowSimultaneousPostAndReel: true }),
+    ['post', 'reel', 'story']
+  );
+});
+
+test('publishDirectFacebook strips URL from main photo caption and auto-posts UTM link in first comment', async () => {
+  const { publishDirectFacebook } = await import('../src/direct-publishers.mjs');
+  const tmpCard = path.join(os.tmpdir(), `fb_fc_${Date.now()}.png`);
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url, method: opts?.method || 'GET', body: opts?.body });
+    if (url.includes('fields=access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'page_tok_123' }) };
+    }
+    if (url.endsWith('/photos')) {
+      return { ok: true, status: 200, json: async () => ({ post_id: '215095011697482_999' }) };
+    }
+    if (url.endsWith('/215095011697482_999/comments')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'cmt_123' }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const res = await publishDirectFacebook({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: {
+        facebookPost: 'Review contracts faster.\n\nExplore live: https://sentaient.com/legaleagle?utm_source=facebook\n\n#LegalEagle',
+        firstComments: { facebook: 'Explore Legal Eagle live: https://sentaient.com/legaleagle?utm_source=facebook' },
+      },
+      media: { cardPath: tmpCard },
+      env: { META_PAGE_ACCESS_TOKEN: 'meta_tok_123456', FACEBOOK_PAGE_ID: '215095011697482' },
+    });
+    assert.equal(res.success, true);
+    const photoCall = calls.find((c) => c.url.endsWith('/photos'));
+    const photoCaption = photoCall.body.get('caption');
+    assert.equal(/https?:\/\//i.test(photoCaption), false, 'FB photo caption must not include outbound URL');
+    const commentCall = calls.find((c) => c.url.endsWith('/215095011697482_999/comments'));
+    assert.ok(commentCall, 'FB first comment endpoint must be called');
+    assert.ok(commentCall.body.get('message').includes('https://sentaient.com/legaleagle?utm_source=facebook'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpCard, { force: true });
+  }
+});
+
+test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and follower count', async () => {
+  const { fetchDirectLinkedInOrgMetrics } = await import('../src/performance-eval.mjs');
+  const fakeFetch = async (url) => {
+    if (url.includes('/networkSizes/')) {
+      return { ok: true, json: async () => ({ firstDegreeSize: 34 }) };
+    }
+    if (url.includes('/organizationalEntityShareStatistics')) {
+      return {
+        ok: true,
+        json: async () => ({
+          elements: [
+            {
+              totalShareStatistics: {
+                impressionCount: 304,
+                uniqueImpressionsCount: 49,
+                clickCount: 31,
+                likeCount: 6,
+                commentCount: 0,
+                shareCount: 0,
+                engagement: 0.1217,
+              },
+            },
+          ],
+        }),
+      };
+    }
+    return { ok: false, json: async () => ({}) };
+  };
+  const m = await fetchDirectLinkedInOrgMetrics({ LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' }, fakeFetch);
+  assert.equal(m.followers, 34);
+  assert.equal(m.impressions, 304);
+  assert.equal(m.uniqueImpressions, 49);
+  assert.equal(m.clicks, 31);
+  assert.equal(m.likes, 6);
+  assert.equal(m.engagements, 37);
+  assert.equal(m.engagementRate, 12.17);
+});
+
+test('editorial cover, carousel slide, and native story render peripheral AutoPilot credit stamp without duplicating AutoPilot icon', async () => {
+  const { buildEditorialCoverHtml, buildCarouselSlideHtml, buildNativeStoryHtml } = await import('../src/editorial-studio.mjs');
+  const creative = {
+    coverHeadline: 'Plain-English Red Flags',
+    subheadline: 'Spot risky clauses in seconds.',
+    shortDomain: 'sentaient.com/legaleagle',
+    eyebrow: 'LEGAL TECH',
+  };
+  const coverHtml = buildEditorialCoverHtml({
+    archetypeId: 'cinematic_action_poster',
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(coverHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(coverHtml.includes('/public/autopilot_logo.png'));
+  assert.ok(coverHtml.includes('PRODUCED BY AUTOPILOT • AI'));
+
+  const slideHtml = buildCarouselSlideHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    slideKind: 'shift',
+    slideData: { kicker: 'THE SHIFT', headline: 'Why deals slow down', body: 'Manual redlines take hours.' },
+    slideNumber: 2,
+    totalSlides: 5,
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+  });
+  assert.ok(slideHtml.includes('data-autopilot-credit="true"'));
+  assert.ok(slideHtml.includes('/public/autopilot_logo.png'));
+
+  const storyBuilt = buildNativeStoryHtml({
+    creative,
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle' },
+    storyLayout: 'story_vs_split',
+  });
+  assert.ok(storyBuilt.html.includes('data-autopilot-credit="true"'));
+  assert.ok(storyBuilt.html.includes('/public/autopilot_logo.png'));
+
+  const autopilotCover = buildEditorialCoverHtml({
+    archetypeId: 'editorial_ivory_magazine',
+    creative: { ...creative, shortDomain: 'sentaient.com/autopilot' },
+    brandMeta: { id: 'autopilot', name: 'AutoPilot', webUrl: 'https://sentaient.com/autopilot' },
+  });
+  assert.ok(autopilotCover.includes('AI-ASSISTED • PRODUCED BY AUTOPILOT'));
+  const creditIdx = autopilotCover.indexOf('data-autopilot-credit="true"');
+  assert.ok(creditIdx > 0);
+  const creditSnippet = autopilotCover.slice(creditIdx, creditIdx + 600);
+  assert.equal(creditSnippet.includes('/public/autopilot_logo.png'), false, 'AutoPilot own posts must omit duplicate icon in credit stamp');
+});
+
+test('embedAiProvenanceImageMetadata writes readable IPTC XMP DigitalSourceType and EXIF onto PNG and JPEG', async () => {
+  const { embedAiProvenanceImageMetadata } = await import('../src/editorial-studio.mjs');
+  const { AI_PROVENANCE_DIGITAL_SOURCE_TYPE } = await import('../src/platform-growth-rules.mjs');
+  const { default: sharp } = await import('sharp');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_xmp_test_'));
+  const pngPath = path.join(tmpDir, 'sample.png');
+  const jpgPath = path.join(tmpDir, 'sample.jpg');
+  try {
+    await sharp({ create: { width: 64, height: 64, channels: 4, background: { r: 16, g: 24, b: 40, alpha: 1 } } }).png().toFile(pngPath);
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 16, g: 24, b: 40 } } }).jpeg().toFile(jpgPath);
+
+    assert.equal(await embedAiProvenanceImageMetadata(pngPath, { brandName: 'Legal Eagle' }), true);
+    assert.equal(await embedAiProvenanceImageMetadata(jpgPath, { brandName: 'Legal Eagle' }), true);
+
+    const pngMeta = await sharp(pngPath).metadata();
+    const jpgMeta = await sharp(jpgPath).metadata();
+    assert.ok(pngMeta.xmp && pngMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'PNG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.xmp && jpgMeta.xmp.toString('utf8').includes(AI_PROVENANCE_DIGITAL_SOURCE_TYPE), 'JPEG must embed IPTC DigitalSourceType XMP');
+    assert.ok(jpgMeta.exif && jpgMeta.exif.toString('latin1').includes('SentAIent AutoPilot AI'), 'JPEG must embed CreatorTool/Software EXIF');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectYouTube sends containsSyntheticMedia and publishDirectTikTok sends is_aigc on video and photo', async () => {
+  const { publishDirectYouTube, publishDirectTikTok } = await import('../src/direct-publishers.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_ai_flags_'));
+  const videoPath = path.join(tmpDir, 'clip.mp4');
+  const cardPath = path.join(tmpDir, 'card.jpg');
+  fs.writeFileSync(videoPath, Buffer.alloc(1024, 1));
+  const { default: sharp } = await import('sharp');
+  await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 10, g: 20, b: 30 } } }).jpeg().toFile(cardPath);
+
+  const prevFetch = globalThis.fetch;
+  const captured = [];
+  globalThis.fetch = async (url, opts) => {
+    captured.push({ url: String(url), method: opts?.method || 'GET', body: opts?.body });
+    if (String(url).includes('oauth2.googleapis.com/token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'yt_tok' }) };
+    }
+    if (String(url).includes('upload/youtube/v3/videos')) {
+      return { ok: true, status: 200, headers: { get: (k) => (k.toLowerCase() === 'location' ? 'https://yt.upload.test/res' : null) }, json: async () => ({}) };
+    }
+    if (String(url) === 'https://yt.upload.test/res') {
+      return { ok: true, status: 200, json: async () => ({ id: 'yt_vid_123' }) };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/video/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { upload_url: 'https://tt.upload.test/vid', publish_id: 'tt_vid_1' }, error: { code: 'ok' } }) };
+    }
+    if (String(url) === 'https://tt.upload.test/vid') {
+      return { ok: true, status: 201 };
+    }
+    if (String(url).includes('open.tiktokapis.com/v2/post/publish/content/init/')) {
+      return { ok: true, status: 200, json: async () => ({ data: { publish_id: 'tt_img_1' }, error: { code: 'ok' } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const yt = await publishDirectYouTube({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { youtubeTitle: 'Review Deals Faster #shorts', videoCaption: 'Legal Eagle demo.' },
+      media: { videoPath },
+      env: { YOUTUBE_CLIENT_ID: 'cid_123456', YOUTUBE_CLIENT_SECRET: 'sec_123456', YOUTUBE_REFRESH_TOKEN: 'ref_123456' },
+    });
+    assert.equal(yt.success, true);
+    const ytInit = captured.find((c) => c.url.includes('upload/youtube/v3/videos'));
+    assert.equal(JSON.parse(ytInit.body).status.containsSyntheticMedia, true);
+
+    const ttVid = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { videoCaption: 'TikTok AI video test' },
+      media: { videoPath },
+      env: { TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456', TIKTOK_POST_MODE: 'direct' },
+    });
+    assert.equal(ttVid.success, true);
+    const ttVidInit = captured.find((c) => c.url.includes('/video/init/'));
+    assert.equal(JSON.parse(ttVidInit.body).post_info.is_aigc, true);
+
+    const ttPhoto = await publishDirectTikTok({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: { hook: 'Legal Eagle', videoCaption: 'TikTok AI photo test' },
+      media: { cardPath },
+      env: {
+        TIKTOK_ACCESS_TOKEN: 'tt_valid_tok_123456',
+        TIKTOK_POST_MODE: 'direct',
+        AUTOPILOT_PUBLIC_MEDIA_BASE_URL: 'https://cdn.example.com/ap',
+      },
+    });
+    assert.equal(ttPhoto.success, true);
+    const ttPhotoInit = captured.find((c) => c.url.includes('/content/init/'));
+    assert.equal(JSON.parse(ttPhotoInit.body).post_info.is_aigc, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('auditPlatformGrowthCompliance blocks deceptive synthetic claims and directCreativePackage appends Produced by AutoPilot AI disclosure', async () => {
+  const { auditPlatformGrowthCompliance } = await import('../src/platform-growth-rules.mjs');
+  const bad = auditPlatformGrowthCompliance({
+    captions: {
+      instagram: 'This is a real customer photo and 100% human-made.',
+      linkedin: 'Earn guaranteed returns with our tool.',
+    },
+    creative: {
+      coverHeadline: 'Unedited Live Footage Today',
+    },
+  });
+  assert.equal(bad.passed, false);
+  assert.ok(bad.violations.some((v) => /real customer photo/i.test(v)));
+  assert.ok(bad.violations.some((v) => /100% human|origin claim/i.test(v)));
+  assert.ok(bad.violations.some((v) => /guarantee/i.test(v)));
+  assert.ok(bad.violations.some((v) => /unedited live footage/i.test(v)));
+
+  const pkg = await directCreativePackage({
+    candidate: { libraryId: 'disc1', title: 'Review contracts in seconds', bodyText: 'Spot risky clauses cleanly inside your browser without slow manual passes.' },
+    brandMeta: { id: 'legaleagle', name: 'Legal Eagle', webUrl: 'https://sentaient.com/legaleagle', tagline: 'Fast contract risk review.', hashtags: ['#LegalEagle', '#LegalTech', '#AI'] },
+    skipLlm: true,
+  });
+  for (const plat of ['instagram', 'facebook', 'linkedin']) {
+    assert.ok(pkg.captions[plat].includes('Produced by AutoPilot AI.'), `${plat} caption missing Produced by AutoPilot AI. disclosure`);
+    assert.equal(/https?:\/\//i.test(pkg.captions[plat]), false, `${plat} caption must remain URL-free`);
   }
 });

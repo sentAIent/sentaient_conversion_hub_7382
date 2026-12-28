@@ -13,6 +13,7 @@ import {
 import { loadScheduleConfigSynced } from './schedule-config.mjs';
 import { filterTargetsBySafeCeilings } from './platform-rate-limits.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
+import { computeDeepContentAnalytics } from './deep-analytics.mjs';
 
 export const DEFAULT_EVAL_CALIBRATION_PATH = path.join(PUBLISHER_ROOT, 'data', 'eval-calibration.json');
 export const DEFAULT_PUBLIC_EVAL_REPORT_PATH = path.join(REPO_ROOT, 'public', 'data', 'autopilot-eval-report.json');
@@ -405,6 +406,93 @@ export async function syncAnalyticsToSupabaseContent(entries = [], env = process
     }
   }
   return { updated, total: entries.length };
+}
+
+/**
+ * Fetches live LinkedIn Company Page share statistics & follower count
+ * so the LinkedIn row in `platformSummary` reflects real impressions/clicks/likes instead of 0.
+ */
+export async function fetchDirectLinkedInOrgMetrics(env = process.env, fetchImpl = fetch) {
+  const token = String(env.LINKEDIN_ORG_ACCESS_TOKEN || env.LINKEDIN_ACCESS_TOKEN || '').trim();
+  if (!token || token.length < 8) return null;
+  const orgUrn = String(env.LINKEDIN_ORG_URN || 'urn:li:organization:103042291').trim();
+  const overrideVer = String(env.LINKEDIN_API_VERSION || '').trim();
+  const apiVersion = /^\d{6}$/.test(overrideVer)
+    ? overrideVer
+    : (() => {
+        const d = new Date();
+        d.setUTCDate(1);
+        d.setUTCMonth(d.getUTCMonth() - 2);
+        return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      })();
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'LinkedIn-Version': apiVersion,
+    'X-Restli-Protocol-Version': '2.0.0',
+  };
+
+  let followers = 0;
+  let impressions = 0;
+  let uniqueImpressions = 0;
+  let clicks = 0;
+  let likes = 0;
+  let comments = 0;
+  let shares = 0;
+  let engagementRate = 0;
+  let ok = false;
+
+  try {
+    const netRes = await fetchImpl(
+      `https://api.linkedin.com/rest/networkSizes/${encodeURIComponent(orgUrn)}?edgeType=COMPANY_FOLLOWED_BY_MEMBER`,
+      { headers }
+    );
+    if (netRes.ok) {
+      const net = await netRes.json().catch(() => ({}));
+      followers = Number(net?.firstDegreeSize || 0);
+      ok = true;
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  try {
+    const statsRes = await fetchImpl(
+      `https://api.linkedin.com/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(orgUrn)}`,
+      { headers }
+    );
+    if (statsRes.ok) {
+      const stats = await statsRes.json().catch(() => ({}));
+      const total = stats?.elements?.[0]?.totalShareStatistics || {};
+      impressions = Number(total.impressionCount || 0);
+      uniqueImpressions = Number(total.uniqueImpressionsCount || 0);
+      clicks = Number(total.clickCount || 0);
+      likes = Number(total.likeCount || 0);
+      comments = Number(total.commentCount || 0);
+      shares = Number(total.shareCount || 0);
+      engagementRate = Math.round(Number(total.engagement || 0) * 10000) / 100;
+      ok = true;
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  if (!ok) return null;
+  const engagements = likes + comments + shares + clicks;
+  return {
+    orgUrn,
+    followers,
+    impressions,
+    uniqueImpressions,
+    clicks,
+    likes,
+    comments,
+    shares,
+    engagements,
+    engagementRate: engagementRate || (impressions > 0 ? Math.round((engagements / impressions) * 10000) / 100 : 0),
+    source: 'direct_linkedin_rest',
+    syncedAt: new Date().toISOString(),
+  };
 }
 
 export const CONVERSION_EVENT_TYPES = [
@@ -1123,6 +1211,10 @@ export function calibrateProjections({
     conversions,
     platformSummary,
   });
+  const deepAnalytics = computeDeepContentAnalytics({
+    publishedEntries,
+    conversions,
+  });
 
   return {
     observedSamples,
@@ -1131,6 +1223,7 @@ export function calibrateProjections({
     totalRevenueCents: conversionsSummary.totalRevenueCents,
     conversionsSummary,
     autonomousOptimizationPolicy,
+    deepAnalytics,
     globalViewsMultiplier,
     globalEngagementMultiplier,
     totals,
@@ -1314,6 +1407,42 @@ async function main() {
     conversions,
   });
 
+  // Fetch live LinkedIn Organization metrics and merge into platformSummary so LinkedIn never falsely reads 0
+  const linkedinOrgMetrics = await fetchDirectLinkedInOrgMetrics(process.env, fetch).catch(() => null);
+  if (linkedinOrgMetrics && Array.isArray(calibration.platformSummary)) {
+    const liRow = calibration.platformSummary.find((p) => p.platform === 'linkedin');
+    if (liRow) {
+      liRow.views = Math.max(Number(liRow.views || 0), linkedinOrgMetrics.impressions);
+      liRow.reach = Math.max(Number(liRow.reach || 0), linkedinOrgMetrics.uniqueImpressions);
+      liRow.engagements = Math.max(Number(liRow.engagements || 0), linkedinOrgMetrics.engagements);
+      liRow.clicks = linkedinOrgMetrics.clicks;
+      liRow.likes = linkedinOrgMetrics.likes;
+      liRow.comments = linkedinOrgMetrics.comments;
+      liRow.shares = linkedinOrgMetrics.shares;
+      liRow.followers = linkedinOrgMetrics.followers;
+      liRow.engagementRate = linkedinOrgMetrics.engagementRate;
+    } else {
+      calibration.platformSummary.push({
+        platform: 'linkedin',
+        attempts: 0,
+        completed: 0,
+        failed: 0,
+        views: linkedinOrgMetrics.impressions,
+        reach: linkedinOrgMetrics.uniqueImpressions,
+        engagements: linkedinOrgMetrics.engagements,
+        clicks: linkedinOrgMetrics.clicks,
+        likes: linkedinOrgMetrics.likes,
+        comments: linkedinOrgMetrics.comments,
+        shares: linkedinOrgMetrics.shares,
+        followers: linkedinOrgMetrics.followers,
+        engagementRate: linkedinOrgMetrics.engagementRate,
+      });
+    }
+    console.log(
+      `[PerformanceEval] Synced LinkedIn Org metrics: ${linkedinOrgMetrics.followers} followers, ${linkedinOrgMetrics.impressions} impressions, ${linkedinOrgMetrics.uniqueImpressions} unique, ${linkedinOrgMetrics.clicks} clicks, ${linkedinOrgMetrics.likes} likes.`
+    );
+  }
+
   const rateLimitSnapshot = filterTargetsBySafeCeilings({
     platforms: scheduleCfg.platforms || ['instagram', 'facebook', 'linkedin', 'telegram'],
     brandId: 'sentaient',
@@ -1329,6 +1458,7 @@ async function main() {
     profileUser,
     metaSyncedCount,
     metaInsightsDiagnostics: metaDiagnostics,
+    linkedinOrgMetrics,
     ...calibration,
     rateLimitSnapshot: {
       allowedPlatforms: rateLimitSnapshot.allowedPlatforms,

@@ -17,6 +17,7 @@ import {
   Sun,
 } from 'lucide-react';
 import AutopilotAdvancedControls from './AutopilotAdvancedControls';
+import AutopilotDailyReportSettings from './AutopilotDailyReportSettings';
 import { getAuthHeaders } from '../../utils/authToken';
 import { useAutopilotAccess } from '../../utils/autopilotAccess';
 
@@ -1366,6 +1367,8 @@ export default function AutopilotScheduleSettings({ isAdmin: isAdminProp, onCrea
       </section>
       )}
       </fieldset>
+
+      <AutopilotDailyReportSettings />
     </div>
   );
 }
