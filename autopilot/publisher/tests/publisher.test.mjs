@@ -2452,12 +2452,28 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
     }
 
-    // 2) All 3 (post + reel + story) across 2 IG accounts = 6 publishes; Reel sets share_to_feed=false
+    // 2) Non-cannibalizing default: ['post', 'story', 'reel'] with video drops duplicate Feed image post -> Reel owns Feed (share_to_feed=true) + Story
+    calls.length = 0;
+    const nonCannibal = await publishDirectInstagram({
+      brand: { id: 'sentaient', name: 'SentAIent' },
+      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      runId: 'all3_default_noncannibal',
+      env: baseEnv,
+    });
+    assert.equal(nonCannibal.success, true);
+    assert.deepEqual(nonCannibal.placementsPublished.sort(), ['reel', 'story']);
+    assert.equal(nonCannibal.accountResults.length, 4);
+    const soloReels = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
+    assert.equal(soloReels.length, 2);
+    assert.ok(soloReels.every((r) => r.body.includes('share_to_feed=true')));
+
+    // 2b) Explicit allowSimultaneousPostAndReel=true still sends all 3 (6 publishes); Reel sets share_to_feed=false
     calls.length = 0;
     const allThree = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true },
       runId: 'all3_test',
       env: baseEnv,
     });
@@ -2492,7 +2508,7 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
     const alwaysFeed = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'Post caption', videoCaption: 'Reel caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share' },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'reel'], reelShareToFeedMode: 'always_share', allowSimultaneousPostAndReel: true },
       runId: 'reel_always_feed_test',
       env: { ...baseEnv, INSTAGRAM_ACCOUNT_ID: '178414000000001', INSTAGRAM_ALWAYS_PUBLISH_IDS: '' },
     });
@@ -3598,7 +3614,12 @@ test('creative director selects UCB1 hookStyle and encodes granular utm_content 
   });
   assert.equal(pkg.hookStyle, 'costly_mistake');
   assert.equal(pkg.attributionAngle, 'product_demo_reel_comparison_vs_card_costly_mistake');
-  assert.ok(pkg.captions.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.equal(/https?:\/\//i.test(pkg.captions.instagram), false, 'IG caption body must NOT contain raw URL');
+  assert.equal(/https?:\/\//i.test(pkg.captions.facebook), false, 'FB caption body must NOT contain raw URL');
+  assert.equal(/https?:\/\//i.test(pkg.captions.linkedin), false, 'LinkedIn caption body must NOT contain raw URL');
+  assert.ok(pkg.trackingUrls.instagram.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.ok(pkg.firstComments.linkedin.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
+  assert.ok(pkg.firstComments.facebook.includes('utm_content=product_demo_reel_comparison_vs_card_costly_mistake'));
 });
 
 test('renderEditorialStory defaults to native full-height Story engine unless reuseReelFrame=true, and loadRemoteJsonState is exported', async () => {
@@ -3930,7 +3951,8 @@ test('auditCompleteThought, headline guardrails, ALL 90 CURATED_FRESH_BANK entri
         'Meet collaborators face to face with privacy built in',
       ],
       captions: {
-        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=linkedin',
+        linkedin: 'Explore the complete real-world social discovery experience for Icebreaker in the comments below.',
+        x: 'Explore the complete real-world social discovery experience for Icebreaker live at https://sentaient.com/icebreaker?utm_source=x',
       },
     },
   });
@@ -3974,9 +3996,10 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
   };
 
   try {
-    // Case A: Both Org + Personal succeed with separate image uploads & distinct commentary
+    // Case A: Both Org + Personal succeed with separate image uploads, distinct link-free commentary, and UTM link in first comment
     const uploadOwners = [];
     const postPayloads = [];
+    const commentPayloads = [];
     let counter = 0;
     globalThis.fetch = async (url, opts) => {
       if (url.includes('/v2/userinfo')) {
@@ -3995,6 +4018,10 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
       if (url.startsWith('https://upload.linkedin.test/')) {
         return { ok: true, status: 201 };
       }
+      if (url.includes('/rest/socialActions/') && url.includes('/comments')) {
+        commentPayloads.push({ url, body: JSON.parse(opts.body) });
+        return { ok: true, status: 201, text: async () => '' };
+      }
       if (url.includes('/rest/posts')) {
         const body = JSON.parse(opts.body);
         postPayloads.push(body);
@@ -4004,13 +4031,25 @@ test('publishDirectLinkedIn fans out to SentAIent org + personal profile with di
       return { ok: false, status: 404, text: async () => '' };
     };
 
-    const resA = await publishDirectLinkedIn({ brand, copy: baseCopy, media: { cardPath: tmpCard }, env: dualEnv });
+    const resA = await publishDirectLinkedIn({
+      brand,
+      copy: {
+        ...baseCopy,
+        firstComments: { linkedin: 'Try AutoPilot live in your browser: https://sentaient.com/autopilot?utm_source=linkedin' },
+      },
+      media: { cardPath: tmpCard },
+      env: dualEnv,
+    });
     assert.equal(resA.success, true);
     assert.equal(resA.accountResults.length, 2);
     assert.deepEqual(uploadOwners, ['urn:li:organization:103042291', 'urn:li:person:shgjMibRuR']);
     assert.equal(postPayloads.length, 2);
     assert.notEqual(postPayloads[0].commentary, postPayloads[1].commentary, 'Org and Personal LinkedIn copy must be distinct');
-    assert.ok(postPayloads[1].commentary.includes('https://sentaient.com/autopilot?utm_source=linkedin'));
+    assert.equal(/https?:\/\//i.test(postPayloads[0].commentary), false, 'Org commentary must strip outbound URLs');
+    assert.equal(/https?:\/\//i.test(postPayloads[1].commentary), false, 'Personal commentary must strip outbound URLs');
+    assert.equal(commentPayloads.length, 2, 'Both Org & Personal posts must auto-post first comment with UTM link');
+    assert.ok(commentPayloads.every((c) => c.body.message.text.includes('https://sentaient.com/autopilot?utm_source=linkedin')));
+    assert.ok(resA.accountResults.every((r) => r.firstCommentPosted === true));
     const extracted = extractLiveUrlsFromResults([{ success: true, platforms: ['linkedin'], provider: 'direct_linkedin_api', accountResults: resA.accountResults }]);
     assert.equal(extracted.length, 2);
 
@@ -4503,4 +4542,147 @@ test('directCreativePackage attaches productionTrace with title, subtitle, and h
   assert.ok(pkg.productionTrace.title.alternativesConsidered.length >= 1);
   assert.equal(pkg.productionTrace.hashtags.selected.length, 3);
   assert.ok(pkg.productionTrace.hashtags.alternativesConsidered.length >= 1);
+});
+
+test('platform-growth-rules strip outbound URLs, block broken template splices, differentiate hub IG copy, and avoid Feed+Reel cannibalization', async () => {
+  const {
+    stripLinksForPlatform,
+    buildDifferentiatedInstagramCaption,
+    resolveNonCannibalizingIgPlacements,
+    auditPlatformGrowthCompliance,
+  } = await import('../src/platform-growth-rules.mjs');
+
+  const igClean = stripLinksForPlatform(
+    'Great hook.\n\n→ Try Legal Eagle live in your browser: https://sentaient.com/legaleagle?utm_source=instagram\n\n#LegalEagle #AI',
+    { platform: 'instagram', brandName: 'Legal Eagle', brandId: 'legaleagle' }
+  );
+  assert.equal(/https?:\/\//i.test(igClean), false);
+  assert.ok(igClean.includes('"LEGAL"'));
+
+  const liClean = stripLinksForPlatform(
+    'Sharp opening line.\n\nExplore Legal Eagle live: https://sentaient.com/legaleagle?utm_source=linkedin\n\n#LegalTech',
+    { platform: 'linkedin', brandName: 'Legal Eagle', brandId: 'legaleagle' }
+  );
+  assert.equal(/https?:\/\//i.test(liClean), false);
+  assert.ok(/comments below/i.test(liClean));
+
+  const badAudit = auditPlatformGrowthCompliance({
+    captions: {
+      instagram: 'The costly mistake holding teams back: ignoring static text chatbots push visitors away. https://sentaient.com/maya',
+    },
+  });
+  assert.equal(badAudit.passed, false);
+  assert.ok(badAudit.violations.length >= 2);
+
+  const appCap = buildDifferentiatedInstagramCaption({
+    baseCaption: igClean,
+    brand: { id: 'legaleagle', name: 'Legal Eagle' },
+    accountId: '17841444238790825',
+    accountIndex: 0,
+    isHub: false,
+  });
+  const hubCap = buildDifferentiatedInstagramCaption({
+    baseCaption: igClean,
+    brand: { id: 'legaleagle', name: 'Legal Eagle' },
+    accountId: '17841467094169108',
+    accountIndex: 1,
+    isHub: true,
+    hubHandle: '@sentaient.ai',
+  });
+  assert.notEqual(appCap, hubCap);
+  assert.ok(hubCap.includes('@sentaient.ai'));
+  assert.equal(/https?:\/\//i.test(hubCap), false);
+
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'product_demo_reel', hasVideo: true }),
+    ['reel', 'story']
+  );
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'editorial_carousel', hasCarousel: true, hasVideo: true }),
+    ['post', 'story']
+  );
+  assert.deepEqual(
+    resolveNonCannibalizingIgPlacements({ requestedPlacements: ['post', 'reel', 'story'], formatId: 'product_demo_reel', hasVideo: true, allowSimultaneousPostAndReel: true }),
+    ['post', 'reel', 'story']
+  );
+});
+
+test('publishDirectFacebook strips URL from main photo caption and auto-posts UTM link in first comment', async () => {
+  const { publishDirectFacebook } = await import('../src/direct-publishers.mjs');
+  const tmpCard = path.join(os.tmpdir(), `fb_fc_${Date.now()}.png`);
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url, method: opts?.method || 'GET', body: opts?.body });
+    if (url.includes('fields=access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'page_tok_123' }) };
+    }
+    if (url.endsWith('/photos')) {
+      return { ok: true, status: 200, json: async () => ({ post_id: '215095011697482_999' }) };
+    }
+    if (url.endsWith('/215095011697482_999/comments')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'cmt_123' }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  try {
+    const res = await publishDirectFacebook({
+      brand: { id: 'legaleagle', name: 'Legal Eagle' },
+      copy: {
+        facebookPost: 'Review contracts faster.\n\nExplore live: https://sentaient.com/legaleagle?utm_source=facebook\n\n#LegalEagle',
+        firstComments: { facebook: 'Explore Legal Eagle live: https://sentaient.com/legaleagle?utm_source=facebook' },
+      },
+      media: { cardPath: tmpCard },
+      env: { META_PAGE_ACCESS_TOKEN: 'meta_tok_123456', FACEBOOK_PAGE_ID: '215095011697482' },
+    });
+    assert.equal(res.success, true);
+    const photoCall = calls.find((c) => c.url.endsWith('/photos'));
+    const photoCaption = photoCall.body.get('caption');
+    assert.equal(/https?:\/\//i.test(photoCaption), false, 'FB photo caption must not include outbound URL');
+    const commentCall = calls.find((c) => c.url.endsWith('/215095011697482_999/comments'));
+    assert.ok(commentCall, 'FB first comment endpoint must be called');
+    assert.ok(commentCall.body.get('message').includes('https://sentaient.com/legaleagle?utm_source=facebook'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpCard, { force: true });
+  }
+});
+
+test('fetchDirectLinkedInOrgMetrics parses live LinkedIn share statistics and follower count', async () => {
+  const { fetchDirectLinkedInOrgMetrics } = await import('../src/performance-eval.mjs');
+  const fakeFetch = async (url) => {
+    if (url.includes('/networkSizes/')) {
+      return { ok: true, json: async () => ({ firstDegreeSize: 34 }) };
+    }
+    if (url.includes('/organizationalEntityShareStatistics')) {
+      return {
+        ok: true,
+        json: async () => ({
+          elements: [
+            {
+              totalShareStatistics: {
+                impressionCount: 304,
+                uniqueImpressionsCount: 49,
+                clickCount: 31,
+                likeCount: 6,
+                commentCount: 0,
+                shareCount: 0,
+                engagement: 0.1217,
+              },
+            },
+          ],
+        }),
+      };
+    }
+    return { ok: false, json: async () => ({}) };
+  };
+  const m = await fetchDirectLinkedInOrgMetrics({ LINKEDIN_ORG_ACCESS_TOKEN: 'li_valid_token_999' }, fakeFetch);
+  assert.equal(m.followers, 34);
+  assert.equal(m.impressions, 304);
+  assert.equal(m.uniqueImpressions, 49);
+  assert.equal(m.clicks, 31);
+  assert.equal(m.likes, 6);
+  assert.equal(m.engagements, 37);
+  assert.equal(m.engagementRate, 12.17);
 });

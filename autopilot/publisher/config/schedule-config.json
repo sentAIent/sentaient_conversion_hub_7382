@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-28T04:20:29.073Z",
+  "updatedAt": "2026-12-28T20:12:44.717Z",
   "enabled": true,
   "timezone": "America/Los_Angeles",
   "daytimeWindow": {
@@ -99,7 +99,7 @@
     ],
     "instagramStoryFormat": "image",
     "instagramTrialReels": {
-      "enabled": true,
+      "enabled": false,
       "graduationStrategy": "SS_PERFORMANCE",
       "trialRatioPercent": 60
     }

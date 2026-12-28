@@ -312,6 +312,81 @@
       "actions": {
         "promptInstruction": "Shorten visual headline to <= 8 words, open with sharper problem contrast in line 1, and highlight one concrete capability proof."
       }
+    },
+    {
+      "id": "rule_no_links_in_ig_body",
+      "name": "Instagram: Zero Raw URLs in Captions",
+      "description": "Blocks raw https:// links in Instagram captions (dead links that suppress reach) and enforces a comment-keyword trigger + link-in-bio CTA.",
+      "category": "channel_boundary",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 98,
+      "conditions": [
+        { "variable": "platform", "operator": "eq", "value": "instagram" }
+      ],
+      "actions": {
+        "promptInstruction": "Never place raw https:// URLs in Instagram captions. End with a 1-word comment keyword CTA (e.g. Comment LEGAL) and mention link in bio."
+      }
+    },
+    {
+      "id": "rule_links_in_first_comment_fb_li",
+      "name": "Facebook & LinkedIn: Links in First Comment Only",
+      "description": "Strips outbound URLs from Facebook and LinkedIn main post bodies to avoid algorithmic reach throttling, and auto-posts tracked UTM links in the first comment.",
+      "category": "channel_boundary",
+      "severity": "high",
+      "enabled": true,
+      "priority": 97,
+      "conditions": [
+        { "variable": "platform", "operator": "in", "value": ["facebook", "linkedin"] }
+      ],
+      "actions": {
+        "promptInstruction": "Keep Facebook and LinkedIn post bodies free of outbound URLs. End with a discussion question and note that the link is in the first comment."
+      }
+    },
+    {
+      "id": "rule_no_broken_template_openers",
+      "name": "Block Broken Template Hook Splices",
+      "description": "Blocks ungrammatical template concatenations like 'The costly mistake holding teams back: ignoring <clause>' or 'STOP scrolling if you care about <headline>'.",
+      "category": "hard_block",
+      "severity": "critical",
+      "enabled": true,
+      "priority": 99,
+      "conditions": [
+        { "variable": "content_source", "operator": "in", "value": ["ai_generated", "library_archive", "manual"] }
+      ],
+      "actions": {
+        "promptInstruction": "Write natural, complete, human-sounding opening hooks — never concatenate a headline onto a generic template phrase."
+      }
+    },
+    {
+      "id": "rule_no_feed_reel_cannibalization",
+      "name": "Instagram: No Duplicate Feed Image + Reel",
+      "description": "Prevents posting the same asset as both a single Feed Image and a Reel back-to-back on the same IG account; gives Reels solo Feed placement with share_to_feed=true.",
+      "category": "channel_boundary",
+      "severity": "high",
+      "enabled": true,
+      "priority": 96,
+      "conditions": [
+        { "variable": "platform", "operator": "eq", "value": "instagram" }
+      ],
+      "actions": {
+        "promptInstruction": "Publish either a Carousel OR a Reel (+ Story) per campaign slot — never duplicate a static cover image alongside a Reel of the same post."
+      }
+    },
+    {
+      "id": "rule_differentiated_ig_crosspost",
+      "name": "Instagram: Differentiated Cross-Account Captions",
+      "description": "Rewrites opening hook, CTA, and hashtags for hub (@sentaient.ai / @sentaient.sai) and secondary accounts and staggers sends to avoid duplicate-content suppression.",
+      "category": "channel_boundary",
+      "severity": "medium",
+      "enabled": true,
+      "priority": 90,
+      "conditions": [
+        { "variable": "platform", "operator": "eq", "value": "instagram" }
+      ],
+      "actions": {
+        "promptInstruction": "Tailor each cross-posted hub caption as a suite spotlight distinct from the app-specific caption."
+      }
     }
   ],
   "suggestionTemplates": [

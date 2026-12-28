@@ -8,6 +8,12 @@
  *   4. 2–3 crisp, concrete Feature -> User Benefit statements visible right on the creative.
  */
 
+import {
+  auditPlatformGrowthCompliance,
+  stripLinksForPlatform,
+  stripBrokenTemplateLines,
+} from './platform-growth-rules.mjs';
+
 export const CRYPTIC_JARGON_PATTERNS = [
   { key: 'zero_ms_token', regex: /\b0\s*ms\b/i, reason: '"0ms" reads like "Oms" and means nothing to casual social media users.' },
   { key: 'sub_ms_token', regex: /\b0\.\d+\s*ms\b/i, reason: 'Sub-millisecond timings are meaningless jargon to casual audiences.' },
@@ -296,16 +302,23 @@ export function auditCmoCreativePackage({ brandId = 'sentaient', brandName = 'Se
     warnings.push(`Only ${validBenefits.length} featureBenefits provided; 3 is ideal for scannable proof.`);
   }
 
+  // 5. Platform-native growth compliance (no raw links in IG/FB/LI bodies, no broken templates)
+  const growthAudit = auditPlatformGrowthCompliance({ captions: creative?.captions || {} });
+  if (!growthAudit.passed) {
+    violations.push(...growthAudit.violations);
+  }
+
   const checks = {
     noCrypticJargon: headlineJargon.length === 0 && sublineJargon.length === 0 && heroJargon.length === 0 && !isCrypticHeroVal,
     hasClearHook,
     completeThoughts: thoughtIssues.length === 0,
     hasAppDescriptor,
     hasFeatureBenefits,
+    platformGrowthCompliant: growthAudit.passed,
   };
 
   const passedCount = Object.values(checks).filter(Boolean).length;
-  const score = violations.length === 0 ? 100 : Math.max(0, Math.round((passedCount / 5) * 70));
+  const score = violations.length === 0 ? 100 : Math.max(0, Math.round((passedCount / 6) * 70));
 
   return {
     brandId,
@@ -446,6 +459,29 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
   const appDescriptor =
     cleanSingleBenefit(creative?.appDescriptor || dna?.appDescriptor || brandMeta?.category || 'AI Web App').slice(0, 44);
 
+  // Auto-heal platform-native caption rules (no raw URLs in IG/FB/LI bodies, no broken template lines)
+  const cmoAutoFixes = Array.isArray(creative?.cmoAutoFixes) ? [...creative.cmoAutoFixes] : [];
+  let healedCaptions = creative?.captions;
+  if (creative?.captions && typeof creative.captions === 'object') {
+    healedCaptions = { ...creative.captions };
+    const brandId = brandMeta?.id || dna?.id || 'sentaient';
+    for (const plat of ['instagram', 'facebook', 'linkedin']) {
+      const orig = healedCaptions[plat];
+      if (!orig) continue;
+      const noBroken = stripBrokenTemplateLines(orig);
+      const cleaned = stripLinksForPlatform(noBroken, { platform: plat, brandName, brandId });
+      if (cleaned !== orig) {
+        if (/https?:\/\//i.test(orig) && !/https?:\/\//i.test(cleaned)) {
+          cmoAutoFixes.push(`${plat}: moved outbound URL out of post body`);
+        }
+        if (noBroken !== orig) {
+          cmoAutoFixes.push(`${plat}: removed broken template opener`);
+        }
+        healedCaptions[plat] = cleaned;
+      }
+    }
+  }
+
   const healed = {
     ...creative,
     coverHeadline,
@@ -456,6 +492,8 @@ export function enforceCmoGuardrails({ creative = {}, brandMeta = {}, dna = {} }
     featureBenefits: mergedBenefits.slice(0, 3),
     ...(Array.isArray(healedSlides) ? { slides: healedSlides } : {}),
     ...(voiceoverScript ? { voiceoverScript } : {}),
+    ...(healedCaptions ? { captions: healedCaptions } : {}),
+    ...(cmoAutoFixes.length > 0 ? { cmoAutoFixes } : {}),
   };
 
   return {

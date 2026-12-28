@@ -2,6 +2,11 @@ import { sanitizeLibraryCopy } from './library-publisher.mjs';
 import { loadBrandCreativeDna } from './editorial-studio.mjs';
 import { enforceCmoGuardrails, auditCompleteThought } from './cmo-guardrails.mjs';
 import { buildTrackingUrl } from './utm.mjs';
+import {
+  stripLinksForPlatform,
+  buildFirstCommentText,
+  getBrandCommentKeyword,
+} from './platform-growth-rules.mjs';
 
 export const HOOK_FRAMEWORKS = [
   'pattern_interrupt',
@@ -545,11 +550,28 @@ export function buildDeterministicCreativePackage({
     brandId,
     angle: attributionAngle,
   });
+  const trackingFacebook = buildTrackingUrl(webUrl, {
+    platform: 'facebook',
+    brandId,
+    angle: attributionAngle,
+  });
   const trackingX = buildTrackingUrl(webUrl, {
     platform: 'x',
     brandId,
     angle: attributionAngle,
   });
+  const trackingUrls = {
+    instagram: trackingSocial,
+    linkedin: trackingLinkedIn,
+    facebook: trackingFacebook,
+    telegram: trackingSocial,
+    x: trackingX,
+  };
+  const firstComments = {
+    linkedin: buildFirstCommentText({ brandName, trackingUrl: trackingLinkedIn, platform: 'linkedin' }),
+    facebook: buildFirstCommentText({ brandName, trackingUrl: trackingFacebook, platform: 'facebook' }),
+  };
+  const commentKw = getBrandCommentKeyword(brandId);
 
   const tags = (brandMeta?.hashtags || ['#SentAIent', '#AI']).slice(0, 5).join(' ');
   const igBody = paragraphs.length >= 2
@@ -557,37 +579,39 @@ export function buildDeterministicCreativePackage({
     : completeSentenceTrim(rawBody, 320, { requirePeriod: true });
 
   const igLeadMap = {
-    pattern_interrupt: `STOP scrolling if you care about ${coverHeadline.toLowerCase()}.`,
-    costly_mistake: `The costly mistake holding teams back: ignoring ${coverHeadline.toLowerCase()}.`,
-    contrarian_truth: `Unpopular truth: most workflows fail before they even start.`,
+    pattern_interrupt: `${coverHeadline}.`,
+    costly_mistake: `Most teams still get stuck here: ${slides[1].oldWay}`,
+    contrarian_truth: `Unpopular truth: ${slides[1].oldWay}`,
     before_after_proof: `Before ${brandName}: ${slides[1].oldWay}\nWith ${brandName}: ${slides[1].newWay}`,
-    curiosity_gap: `Most operators never notice this shortcut until they see ${brandName} live.`,
-    rapid_playbook: `3-second playbook for ${coverHeadline.toLowerCase()}:`,
+    curiosity_gap: `What happens when you replace slow manual work with ${brandName}?`,
+    rapid_playbook: `Save this quick breakdown from ${brandName}:`,
   };
-  const igLead = igLeadMap[hookStyle] || coverHeadline;
+  const igLead = igLeadMap[hookStyle] || `${coverHeadline}.`;
 
-  const igCaption = [
-    igLead,
-    '',
-    subheadline,
-    '',
-    igBody,
-    '',
-    `→ Try ${brandName} live in your browser: ${trackingSocial}`,
-    '',
-    `Save this playbook and comment "LINK" if you want our fastest setup checklist.`,
-    '',
-    tags,
-  ].join('\n');
+  const igCaption = stripLinksForPlatform(
+    [
+      igLead,
+      '',
+      subheadline,
+      '',
+      igBody,
+      '',
+      `Save this post and comment "${commentKw}" and we'll send the direct link — or tap the link in bio.`,
+      '',
+      tags,
+    ].join('\n'),
+    { platform: 'instagram', brandName, brandId }
+  );
 
   // Rotate 4 distinct LinkedIn narrative formats deterministically so LinkedIn NEVER repeats "Old way / New way" boilerplate!
+  // Outbound UTM links go into firstComments.linkedin (never inside the post body).
   const liStylePool = ['story_hook', 'contrarian_take', 'operator_breakdown', 'before_after'];
   const liSeed = [...`${brandId}:${rawTitle}`].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const liStyle = liStylePool[liSeed % liStylePool.length];
   const benefitsList = Array.isArray(brandDna?.featureBenefits) ? brandDna.featureBenefits.slice(0, 3) : [];
-  let liCaption = '';
+  let liCaptionRaw = '';
   if (liStyle === 'operator_breakdown' && benefitsList.length >= 2) {
-    liCaption = [
+    liCaptionRaw = [
       `${coverHeadline}.`,
       '',
       subheadline,
@@ -595,36 +619,34 @@ export function buildDeterministicCreativePackage({
       `What stands out in ${brandName}:`,
       ...benefitsList.map((b) => `• ${b}`),
       '',
-      `Try ${brandName} live: ${trackingLinkedIn}`,
+      `Which step slows your team down most right now?`,
       '',
       tags,
     ].join('\n');
   } else if (liStyle === 'story_hook') {
-    liCaption = [
+    liCaptionRaw = [
       `${subheadline}`,
       '',
       completeSentenceTrim(rawBody, 480, { requirePeriod: true }),
       '',
-      `Worth a quick look if you want ${benefitsList[0] ? benefitsList[0].toLowerCase() : `better tools from ${brandName}`}.`,
-      '',
-      `${trackingLinkedIn}`,
+      `How is your team handling ${benefitsList[0] ? benefitsList[0].toLowerCase() : 'this workflow'} today?`,
       '',
       tags,
     ].join('\n');
   } else if (liStyle === 'contrarian_take') {
-    liCaption = [
-      `Hot take: ${coverHeadline.toLowerCase()}.`,
+    liCaptionRaw = [
+      `Hot take: ${slides[1].oldWay}`,
       '',
       completeSentenceTrim(rawBody, 460, { requirePeriod: true }),
       '',
       `Built inside ${brandName} — ${benefitsList[1] || subheadline}`,
       '',
-      `What's your take? Explore live: ${trackingLinkedIn}`,
+      `Do you agree or see it differently?`,
       '',
       tags,
     ].join('\n');
   } else {
-    liCaption = [
+    liCaptionRaw = [
       `${coverHeadline}.`,
       '',
       subheadline,
@@ -634,23 +656,27 @@ export function buildDeterministicCreativePackage({
       '',
       completeSentenceTrim(rawBody, 380, { requirePeriod: true }),
       '',
-      `Explore ${brandName} live: ${trackingLinkedIn}`,
+      `Would you switch your current workflow over today?`,
       '',
       tags,
     ].join('\n');
   }
+  const liCaption = stripLinksForPlatform(liCaptionRaw, { platform: 'linkedin', brandName, brandId });
 
-  const fbCaption = [
-    coverHeadline,
-    '',
-    subheadline,
-    '',
-    completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
-    '',
-    `${closingCta}: ${trackingSocial}`,
-    '',
-    tags,
-  ].join('\n');
+  const fbCaption = stripLinksForPlatform(
+    [
+      coverHeadline,
+      '',
+      subheadline,
+      '',
+      completeSentenceTrim(rawBody, 280, { requirePeriod: true }),
+      '',
+      `What's your take — would you run ${brandName} in your workflow?`,
+      '',
+      tags,
+    ].join('\n'),
+    { platform: 'facebook', brandName, brandId }
+  );
 
   const tgCaption = [
     `${brandName} — ${coverHeadline}`,
@@ -679,6 +705,8 @@ export function buildDeterministicCreativePackage({
     closingCta,
     shortDomain,
     voiceoverScript,
+    trackingUrls,
+    firstComments,
     captions: {
       instagram: igCaption,
       linkedin: liCaption,
@@ -937,9 +965,27 @@ export async function directCreativePackage({
     ...pkg,
     captions: {
       ...pkg.captions,
-      instagram: trimHashtags(pkg.captions?.instagram),
-      linkedin: trimHashtags(pkg.captions?.linkedin),
-      facebook: trimHashtags(pkg.captions?.facebook),
+      instagram: trimHashtags(
+        stripLinksForPlatform(pkg.captions?.instagram, {
+          platform: 'instagram',
+          brandName: brandMeta?.name || 'SentAIent',
+          brandId: brandMeta?.id || 'sentaient',
+        })
+      ),
+      linkedin: trimHashtags(
+        stripLinksForPlatform(pkg.captions?.linkedin, {
+          platform: 'linkedin',
+          brandName: brandMeta?.name || 'SentAIent',
+          brandId: brandMeta?.id || 'sentaient',
+        })
+      ),
+      facebook: trimHashtags(
+        stripLinksForPlatform(pkg.captions?.facebook, {
+          platform: 'facebook',
+          brandName: brandMeta?.name || 'SentAIent',
+          brandId: brandMeta?.id || 'sentaient',
+        })
+      ),
       x: trimHashtags(pkg.captions?.x),
     },
   });
@@ -1032,7 +1078,8 @@ STRICT NON-NEGOTIABLE CHIEF MARKETING OFFICER (CMO) RULES:
   - Slide 1: { kicker: "OLD VS NEW", headline (<=32 chars, no period), oldWay (<=58 chars complete sentence), newWay (<=58 chars complete sentence), body (<=88 chars complete sentence) }
   - Slide 2: { kicker: "WHY IT WINS", headline (<=32 chars, no period), body (<=125 chars complete sentence), takeaway (<=70 chars crisp closer) }
 - "voiceoverScript": 32-44 spoken words for a 14-second Reel, plain English, ending cleanly with brand URL.
-- "captions": { "instagram": hook-first scannable copy with spacing, benefits, save prompt, question, and up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), include URL ${brandMeta?.webUrl}, and up to ${maxHashtags} hashtags }.
+- "captions": { "instagram": ZERO URLs allowed in the body — lead with conversational human value, include spacing, benefits, a save prompt, and end with Comment "${getBrandCommentKeyword(brandMeta?.id)}" for the direct link (or link in bio) + up to ${maxHashtags} hashtags; "linkedin": write in THIS EXACT narrative style (${chosenLiPromptStyle}), ZERO URLs in the main body (the tracked link goes in the first comment automatically), end with a sharp discussion question + "Link in the comments below." + up to ${maxHashtags} hashtags }.
+- NEVER use robotic template openers like "The costly mistake holding teams back: ignoring ...", "STOP scrolling if you care about ...", or "3-second playbook for ...".
 
 Return ONLY valid JSON matching this schema:
 {"eyebrow":"","coverHeadline":"","accentPhrase":"","subheadline":"","heroStat":{"value":"","label":""},"featureBenefits":["","",""],"slides":[{"kicker":"","headline":"","body":""},{"kicker":"","headline":"","oldWay":"","newWay":"","body":""},{"kicker":"","headline":"","body":"","takeaway":""}],"voiceoverScript":"","captions":{"instagram":"","linkedin":""}}`;

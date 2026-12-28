@@ -20,6 +20,10 @@ import { runVisualQualityGate } from './visual-qa.mjs';
 import { publishCampaign } from './upload-post-client.mjs';
 import { extractLiveUrlsFromResults } from './direct-publishers.mjs';
 import { buildTrackingUrl } from './utm.mjs';
+import {
+  stripLinksForPlatform,
+  buildFirstCommentText,
+} from './platform-growth-rules.mjs';
 import { requestApprovalWebhook, notifyPublishWebhook, notifyLowestTierReached } from './approval-gate.mjs';
 import { persistRunReport } from './persistence.mjs';
 import { generatePlannerSnapshot, writePlannerSnapshot } from './proactive-planner.mjs';
@@ -1069,6 +1073,11 @@ function buildLibraryCopyBundle(candidate, brandMeta) {
     brandId: brandMeta.id,
     angle: 'library_top_rated',
   });
+  const facebookUrl = buildTrackingUrl(brandMeta.webUrl, {
+    platform: 'facebook',
+    brandId: brandMeta.id,
+    angle: 'library_top_rated',
+  });
   const linkedinUrl = buildTrackingUrl(brandMeta.webUrl, {
     platform: 'linkedin',
     brandId: brandMeta.id,
@@ -1093,13 +1102,40 @@ function buildLibraryCopyBundle(candidate, brandMeta) {
     hook,
     subline,
     voiceoverScript: trimCopy(cleanBody, 280),
-    shortPost: `${hook}\n\n${trimCopy(paragraphs[0] || brandMeta.tagline, 180)}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
-    videoCaption: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name}: ${trackingWeb}\n\n${tags}`,
-    linkedinPost: `${hook}\n\n${excerpt}\n\nExplore ${brandMeta.name} live at ${linkedinUrl}\n\n${tags}`,
+    shortPost: stripLinksForPlatform(`${hook}\n\n${trimCopy(paragraphs[0] || brandMeta.tagline, 180)}\n\n${tags}`, {
+      platform: 'instagram',
+      brandName: brandMeta.name,
+      brandId: brandMeta.id,
+    }),
+    videoCaption: stripLinksForPlatform(`${hook}\n\n${excerpt}\n\n${tags}`, {
+      platform: 'instagram',
+      brandName: brandMeta.name,
+      brandId: brandMeta.id,
+    }),
+    facebookPost: stripLinksForPlatform(`${hook}\n\n${excerpt}\n\n${tags}`, {
+      platform: 'facebook',
+      brandName: brandMeta.name,
+      brandId: brandMeta.id,
+    }),
+    linkedinPost: stripLinksForPlatform(`${hook}\n\n${excerpt}\n\n${tags}`, {
+      platform: 'linkedin',
+      brandName: brandMeta.name,
+      brandId: brandMeta.id,
+    }),
     xPost: trimCopy(`${hook} — ${brandMeta.tagline}`, 225) + ` ${buildTrackingUrl(brandMeta.webUrl, { platform: 'x', brandId: brandMeta.id, angle: 'library_top_rated' })}`,
     youtubeTitle: trimCopy(`${hook} | ${brandMeta.name}`, 96, { requirePeriod: false }),
     primaryWebUrl: trackingWeb,
     primarySignupUrl: trackingWeb,
+    trackingUrls: {
+      instagram: trackingWeb,
+      facebook: facebookUrl,
+      linkedin: linkedinUrl,
+      telegram: trackingWeb,
+    },
+    firstComments: {
+      facebook: buildFirstCommentText({ brandName: brandMeta.name, trackingUrl: facebookUrl, platform: 'facebook' }),
+      linkedin: buildFirstCommentText({ brandName: brandMeta.name, trackingUrl: linkedinUrl, platform: 'linkedin' }),
+    },
     mayaHandoffUrl: `https://sentaient.com/embed/maya?app=${encodeURIComponent(brandMeta.id)}&topic=${encodeURIComponent(hook)}`,
   };
 }
@@ -1466,6 +1502,8 @@ async function main() {
       facebookPost: creative.captions.facebook,
       telegramPost: creative.captions.telegram,
       xPost: creative.captions.x,
+      trackingUrls: creative.trackingUrls || baseCopy.trackingUrls || null,
+      firstComments: creative.firstComments || baseCopy.firstComments || null,
     };
 
     const ruleEval = evaluateContentRules({
@@ -1862,6 +1900,7 @@ async function main() {
       qaScore: qaReport?.score ?? null,
       useTrialReel,
       trialGraduationStrategy,
+      crosspostStaggerMs: effectiveDryRun ? 0 : 15000,
       allowedInstagramAccountPlacements: safeCeilingCheck.allowedInstagramAccountPlacements,
     };
 
