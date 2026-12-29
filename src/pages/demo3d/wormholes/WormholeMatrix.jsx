@@ -99,15 +99,15 @@ const matrixFragmentShader = `
     float ribbon = pow(clamp(aurora, 0.0, 1.0), 1.85);
     float ridge = pow(clamp(1.0 - abs(w1 + w2 * 0.45) * 0.75, 0.0, 1.0), 4.0);
 
-    vec3 deepViolet = vec3(0.08, 0.02, 0.24);
-    vec3 orchid = vec3(0.72, 0.26, 1.0);
-    vec3 auroraCyan = vec3(0.10, 0.88, 1.0);
+    vec3 deepSapphire = vec3(0.015, 0.07, 0.24);   // Deep midnight SentAIent blue
+    vec3 sentaientBlue = vec3(0.376, 0.663, 1.0);  // #60a9ff
+    vec3 iceSky = vec3(0.68, 0.86, 1.0);           // #addbff bright sky highlight
 
     float edgeDist = clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0);
     float radial = 0.32 + 0.68 * edgeDist * edgeDist;
 
-    vec3 color = mix(deepViolet, orchid, ribbon) * radial * 1.15;
-    color += mix(orchid, auroraCyan, clamp(0.5 + 0.5 * w3, 0.0, 1.0)) * ridge * 0.95 * radial;
+    vec3 color = mix(deepSapphire, sentaientBlue, ribbon) * radial * 1.15;
+    color += mix(sentaientBlue, iceSky, clamp(0.5 + 0.5 * w3, 0.0, 1.0)) * ridge * 0.95 * radial;
 
     // Seamless integer-wrapped twinkling stardust
     float starCol = mod(floor(uv.y * 48.0), 48.0);
@@ -116,13 +116,13 @@ const matrixFragmentShader = `
     vec2 starUv = vec2(fract(uv.y * 48.0) - 0.5, fract(uv.x * 36.0 - t * 0.12) - 0.5);
     float starSpot = smoothstep(0.16, 0.0, length(starUv));
     float twinkle = 0.45 + 0.55 * sin(t * 3.2 + starHash * TAU);
-    color += mix(auroraCyan, vec3(0.95, 0.90, 1.0), starHash) * starSpot * step(0.86, starHash) * twinkle * 1.8;
+    color += mix(iceSky, vec3(0.90, 0.96, 1.0), starHash) * starSpot * step(0.86, starHash) * twinkle * 1.8;
 
     return color;
   }
 
   vec3 designPrism(vec2 uv, float t) {
-    vec2 p = vec2(uv.y * 24.0, (uv.x * 40.0 - t * 0.85) * 1.1547005);
+    vec2 p = vec2(uv.y * 24.0, (uv.x * 40.0 + t * 0.85) * 1.1547005);
     vec2 r = vec2(1.0, 1.7320508);
     vec2 h = r * 0.5;
     vec2 a = mod(p, r) - h;
@@ -134,7 +134,7 @@ const matrixFragmentShader = `
     float border = smoothstep(0.42, 0.495, hd);
     float glowEdge = smoothstep(0.32, 0.50, hd);
 
-    float pulse = 0.5 + 0.5 * sin(uv.x * 46.0 - t * 2.8);
+    float pulse = 0.5 + 0.5 * sin(uv.x * 46.0 + t * 2.8);
     float pulseBoost = pow(clamp(pulse, 0.0, 1.0), 2.2);
 
     float wrappedX = mod(floor(id.x * 2.0 + 0.5), 48.0);
@@ -146,7 +146,7 @@ const matrixFragmentShader = `
     vec3 laserCyan = vec3(0.04, 0.82, 0.98);
     vec3 deepTeal = vec3(0.01, 0.14, 0.18);
 
-    float hueMix = clamp(0.5 + 0.5 * sin(uv.y * TAU * 2.0 + uv.x * 8.0 - t * 0.9), 0.0, 1.0);
+    float hueMix = clamp(0.5 + 0.5 * sin(uv.y * TAU * 2.0 + uv.x * 8.0 + t * 0.9), 0.0, 1.0);
     vec3 lineColor = mix(emerald, laserCyan, hueMix);
 
     float edgeDist = clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0);
@@ -160,9 +160,9 @@ const matrixFragmentShader = `
   }
 
   vec3 designWarp(vec2 uv, float t) {
-    vec3 solarGold = vec3(1.0, 0.78, 0.28);
-    vec3 starCyan = vec3(0.55, 0.94, 1.0);
-    vec3 hyperIndigo = vec3(0.03, 0.08, 0.30);
+    vec3 iceBlue = vec3(0.76, 0.90, 1.0);          // #c2e5ff starlight highlight
+    vec3 sentaientBlue = vec3(0.376, 0.663, 1.0);  // #60a9ff primary warp streaks
+    vec3 deepSapphire = vec3(0.015, 0.075, 0.26);  // Deep SentAIent sapphire backing
 
     // Primary warp streak layer (72 seamless columns)
     float cols1 = 72.0;
@@ -174,7 +174,7 @@ const matrixFragmentShader = `
     float fy1 = 1.0 - fract(uv.x * 3.6 + t * sp1 + h1 * 7.0);
     float streak1 = smoothstep(0.0, 0.82, fy1) * smoothstep(1.0, 0.88, fy1);
     float head1 = smoothstep(0.76, 0.90, fy1) * smoothstep(1.0, 0.91, fy1);
-    vec3 col1 = mix(starCyan, solarGold, step(0.62, h1));
+    vec3 col1 = mix(sentaientBlue, iceBlue, step(0.62, h1));
     vec3 layer1 = col1 * lineMask1 * (streak1 * 1.05 + head1 * 1.85) * step(0.34, h1);
 
     // Secondary high-density streak layer (128 seamless columns)
@@ -186,13 +186,13 @@ const matrixFragmentShader = `
     float lineMask2 = smoothstep(0.28, 0.0, abs(fx2 - 0.5));
     float fy2 = 1.0 - fract(uv.x * 6.0 + t * sp2 + h2 * 13.0);
     float streak2 = smoothstep(0.2, 0.88, fy2) * smoothstep(1.0, 0.92, fy2);
-    vec3 col2 = mix(starCyan, solarGold, step(0.78, h2));
+    vec3 col2 = mix(sentaientBlue, iceBlue, step(0.78, h2));
     vec3 layer2 = col2 * lineMask2 * streak2 * 0.95 * step(0.56, h2);
 
     float edgeDist = clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0);
     float radial = 0.35 + 0.65 * edgeDist;
 
-    vec3 color = hyperIndigo * (0.42 + 0.58 * edgeDist * edgeDist);
+    vec3 color = deepSapphire * (0.42 + 0.58 * edgeDist * edgeDist);
     color += (layer1 + layer2) * radial;
     return color;
   }
@@ -209,15 +209,15 @@ const matrixFragmentShader = `
     float caustic = pow(clamp(1.0 - abs(waveA * waveB + waveC * 0.35), 0.0, 1.0), 3.6);
     float glowField = pow(inter, 1.65);
 
-    vec3 royalPlum = vec3(0.14, 0.02, 0.24);
-    vec3 roseCoral = vec3(0.98, 0.28, 0.48);
-    vec3 solarAmber = vec3(1.0, 0.68, 0.14);
+    vec3 deepCobalt = vec3(0.02, 0.08, 0.26);      // Deep SentAIent cobalt
+    vec3 sentaientBlue = vec3(0.376, 0.663, 1.0);  // #60a9ff
+    vec3 brightSky = vec3(0.72, 0.88, 1.0);        // #b8e0ff caustic ridges
 
     float edgeDist = clamp(1.0 - abs(uv.x - 0.5) * 2.0, 0.0, 1.0);
     float radial = 0.35 + 0.65 * edgeDist * edgeDist;
 
-    vec3 color = mix(royalPlum, roseCoral, glowField) * radial * 1.08;
-    color += mix(roseCoral, solarAmber, clamp(0.5 + 0.5 * waveC, 0.0, 1.0)) * caustic * 1.35 * radial;
+    vec3 color = mix(deepCobalt, sentaientBlue, glowField) * radial * 1.08;
+    color += mix(sentaientBlue, brightSky, clamp(0.5 + 0.5 * waveC, 0.0, 1.0)) * caustic * 1.35 * radial;
     return color;
   }
 

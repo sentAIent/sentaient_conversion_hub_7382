@@ -122,3 +122,19 @@ test('single active WebGL context and Safe Mode GPU guards are enforced', () => 
   assert.equal(stageSrc.includes('isSafePerformanceMode'), true);
   assert.equal(stageSrc.includes('safeMode ? [1, 1.25] : [1, 1.5]'), true);
 });
+
+test('tablet Chrome full-viewport CanvasViewportGuard and root sizing are enforced', () => {
+  const sceneSrc = fs.readFileSync(
+    path.join(ROOT, 'src/pages/demo3d/components/Scene3D.jsx'),
+    'utf8'
+  );
+  const cssSrc = fs.readFileSync(
+    path.join(ROOT, 'src/styles/index.css'),
+    'utf8'
+  );
+
+  assert.equal(sceneSrc.includes('CanvasViewportGuard'), true);
+  assert.equal(sceneSrc.includes("position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block'"), true);
+  assert.equal(cssSrc.includes('html, body, #root'), true);
+  assert.equal(cssSrc.includes('width: 100%;'), true);
+});

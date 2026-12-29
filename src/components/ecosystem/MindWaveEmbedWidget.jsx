@@ -36,6 +36,12 @@ import {
 } from '../../mindwave/embedPresets';
 import { MindWaveEmbedAudioEngine } from '../../mindwave/embedAudioEngine';
 import {
+  EXCLUSIVE_WIDGET_OPEN_EVENT,
+  WORLD_ENTERED_EVENT,
+  emitExclusiveWidgetOpen,
+  resolveWorldWidgetAction,
+} from '../../services/worldWidgetCoordinator';
+import {
   createMindWaveVisualState,
   renderMindWaveVisualFrame,
 } from '../../mindwave/embedVisualEngine';
@@ -51,11 +57,13 @@ function hexToRgba(hex, alpha) {
 export const MINDWAVE_LAUNCHER_COLLAPSED_KEY = 'sentaient_mindwave_launcher_collapsed_v1';
 
 function readCollapsedPref() {
-  if (typeof localStorage === 'undefined') return false;
+  if (typeof localStorage === 'undefined') return true;
   try {
-    return localStorage.getItem(MINDWAVE_LAUNCHER_COLLAPSED_KEY) === '1';
+    const saved = localStorage.getItem(MINDWAVE_LAUNCHER_COLLAPSED_KEY);
+    if (saved === null) return true;
+    return saved !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -142,7 +150,7 @@ export function MindWaveLauncherButton({
         ...(style || {}),
       }}
       data-tint-exempt="mindwave-embed"
-      className={`fixed z-[94] max-w-[calc(100vw-24px)] flex items-center gap-1.5 ${className}`}
+      className={`fixed z-[9991] max-w-[calc(100vw-24px)] flex items-center gap-1.5 ${className}`}
     >
       {isCollapsed ? (
         <div
@@ -424,6 +432,13 @@ export function MindWaveEmbedWindow({
   const bandLabel = useMemo(() => getBrainwaveBandLabel(beatHz), [beatHz]);
   const isFullscreen = windowMode === 'fullscreen';
   const isMinimized = windowMode === 'minimized';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('sentaient:exempt-sync'));
+    });
+  }, [windowMode]);
 
   const embedSnippet = useMemo(() => {
     const origin =
@@ -842,17 +857,20 @@ export function MindWaveEmbedWindow({
   const wrapperClass = embedded
     ? 'relative w-full h-full flex flex-col overflow-hidden bg-[#060b16] text-white'
     : isFullscreen
-    ? 'fixed inset-0 z-[130] w-screen h-[100dvh] flex flex-col overflow-hidden bg-[#060b16] text-white'
-    : `fixed z-[125] flex flex-col overflow-hidden rounded-2xl border backdrop-blur-2xl bg-[#070d1b]/95 text-white shadow-[0_24px_70px_rgba(2,6,23,0.72)] w-[min(404px,calc(100vw-24px))] h-[min(590px,calc(100dvh-36px))]`;
+    ? 'fixed inset-0 z-[9993] w-screen h-[100dvh] flex flex-col overflow-hidden bg-[#060b16] text-white'
+    : `fixed z-[9992] flex flex-col overflow-hidden rounded-2xl border bg-[#060b16] text-white shadow-[0_24px_70px_rgba(2,6,23,0.85)] w-[min(404px,calc(100vw-24px))] h-[min(590px,calc(100dvh-36px))]`;
 
+  const opaquePanelBg = 'linear-gradient(155deg, rgba(6, 11, 22, 0.985) 0%, rgba(4, 8, 17, 0.995) 100%)';
   const wrapperStyle = isHiddenInNativeMode
     ? { display: 'none' }
     : embedded || isFullscreen
-    ? undefined
+    ? { background: opaquePanelBg, backgroundColor: '#050a16' }
     : {
         bottom: `${bottomOffset}px`,
         ...(position === 'bottom-right' ? { right: '16px' } : { left: '16px' }),
-        borderColor: hexToRgba(accentColor, 0.45),
+        borderColor: hexToRgba(accentColor, 0.52),
+        background: opaquePanelBg,
+        backgroundColor: '#050a16',
       };
 
   return (
@@ -868,10 +886,10 @@ export function MindWaveEmbedWindow({
       {!(isFullscreen && hudHidden) && (
         <header
           style={{
-            background: `linear-gradient(180deg, ${hexToRgba(accentColor, 0.16)}, rgba(7, 13, 27, 0.92))`,
-            borderColor: 'rgba(255, 255, 255, 0.08)',
+            background: `linear-gradient(180deg, ${hexToRgba(accentColor, 0.22)}, rgba(7, 13, 27, 0.98))`,
+            borderColor: 'rgba(255, 255, 255, 0.1)',
           }}
-          className="shrink-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b backdrop-blur-xl"
+          className="shrink-0 z-20 flex items-center justify-between gap-2 px-3 py-2 border-b"
         >
           <div className="flex items-center gap-2 min-w-0">
             <div
@@ -995,6 +1013,7 @@ export function MindWaveEmbedWindow({
 
       {/* Visual Canvas Stage */}
       <div
+        style={{ backgroundColor: '#050a16' }}
         className={`relative overflow-hidden ${
           isFullscreen ? 'flex-1 min-h-0' : 'shrink-0 h-[196px]'
         }`}
@@ -1121,7 +1140,8 @@ export function MindWaveEmbedWindow({
       {/* Control Deck (Compact Scrollable Tray / Fullscreen Glass Dock) */}
       {!(isFullscreen && hudHidden) && (
         <div
-          className={`z-20 border-t border-white/10 bg-[#070d1b]/92 backdrop-blur-xl ${
+          style={{ backgroundColor: 'rgba(7, 13, 27, 0.98)' }}
+          className={`z-20 border-t border-white/10 ${
             isFullscreen
               ? 'shrink-0 px-4 sm:px-6 py-3 grid grid-cols-1 lg:grid-cols-3 gap-4 items-start max-h-[42vh] overflow-y-auto'
               : 'flex-1 min-h-0 overflow-y-auto px-3 py-2.5 space-y-3'
@@ -1356,6 +1376,7 @@ export default function SentaientMindWaveEmbed({
     beatHz: getMindWavePresetById(preset).beatHz,
   });
   const commandRef = useRef(null);
+  const autoExpandedRef = useRef(false);
 
   const initialConfig = useMemo(
     () => ({
@@ -1371,13 +1392,46 @@ export default function SentaientMindWaveEmbed({
   );
 
   const handleModeChange = useCallback(
-    (nextMode) => {
+    (nextMode, opts = {}) => {
       const clean = sanitizeWindowMode(nextMode, 'minimized');
+      if (clean !== 'minimized') {
+        autoExpandedRef.current = Boolean(opts.fromWorldAuto);
+        emitExclusiveWidgetOpen('mindwave');
+      } else {
+        autoExpandedRef.current = false;
+      }
       setWindowMode(clean);
       onModeChange?.(clean);
     },
     [onModeChange]
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onWorldEntered = (ev) => {
+      const action = resolveWorldWidgetAction(
+        'mindwave',
+        ev?.detail?.worldId || null,
+        autoExpandedRef.current
+      );
+      if (action === 'expand') {
+        handleModeChange('compact', { fromWorldAuto: true });
+      } else if (action === 'collapse') {
+        handleModeChange('minimized');
+      }
+    };
+    const onExclusiveOpen = (ev) => {
+      if (ev?.detail?.source && ev.detail.source !== 'mindwave') {
+        handleModeChange('minimized');
+      }
+    };
+    window.addEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+    window.addEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
+    return () => {
+      window.removeEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+      window.removeEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
+    };
+  }, [handleModeChange]);
 
   const handleStateChange = useCallback(
     (snapshot) => {

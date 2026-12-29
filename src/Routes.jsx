@@ -169,15 +169,6 @@ const GlobalMayaConciergeHost = () => {
 
   const activeAppId = detectAppIdFromPathname(path);
   const firstPartyAppConfig = activeAppId !== 'sentaient' ? resolveFirstPartyAppConfig(activeAppId) : null;
-  const mayaAnalyticsContext = React.useMemo(
-    () => ({
-      embedSource: activeAppId === 'sentaient' ? 'sentaient_site' : 'first_party_embed',
-      appId: activeAppId,
-      hostOrigin: typeof window !== 'undefined' ? window.location.origin : 'https://sentaient.com',
-      hostPath: path,
-    }),
-    [activeAppId, path]
-  );
 
   return (
     <>
@@ -186,7 +177,6 @@ const GlobalMayaConciergeHost = () => {
         onClick={() => setMayaOpen(true)}
         appId={activeAppId}
         launcherConfig={firstPartyAppConfig?.launcher || null}
-        analyticsContext={mayaAnalyticsContext}
       />
       <AskMayaConcierge
         isOpen={mayaOpen}
@@ -194,7 +184,6 @@ const GlobalMayaConciergeHost = () => {
         appId={activeAppId}
         siteConfig={firstPartyAppConfig}
         hostContext={{ route: path, entityType: activeAppId }}
-        analyticsContext={mayaAnalyticsContext}
         pendingAppBriefing={pendingAppBriefing}
         onConsumedAppBriefing={() => setPendingAppBriefing(null)}
         pendingPrompt={pendingPrompt}
@@ -237,7 +226,7 @@ const GlobalMindWaveHost = () => {
     const computeOffset = () => {
       try {
         const candidates = document.querySelectorAll(
-          'button[aria-label*="Ask Maya"], button[aria-label*="Close Maya"], [data-testid="maya-launcher-minimized-lotus"]'
+          'button[aria-label*="Ask Maya"], button[aria-label*="Close Maya"], [data-testid="maya-launcher-minimized-lotus"], [data-testid="maya-launcher-expanded"]'
         );
         let nextOffset = 20;
         const vh = window.innerHeight || 800;
@@ -347,7 +336,7 @@ const GlobalSphinxHost = () => {
     const computeOffset = () => {
       try {
         const candidates = document.querySelectorAll(
-          'button[aria-label*="Open MindWave"], button[aria-label*="Minimize MindWave"], button[aria-label*="Expand MindWave"], [data-testid="mindwave-launcher-minimized"], button[aria-label*="Ask Maya"], [data-testid="maya-launcher-minimized-lotus"]'
+          'button[aria-label*="Open MindWave"], button[aria-label*="Minimize MindWave"], button[aria-label*="Expand MindWave"], [data-testid="mindwave-launcher-minimized"], [data-testid="mindwave-launcher-collapsed-circle"], [data-testid="mindwave-launcher-expanded"], button[aria-label*="Ask Maya"], [data-testid="maya-launcher-minimized-lotus"], [data-testid="maya-launcher-expanded"]'
         );
         let nextOffset = 20;
         const vh = window.innerHeight || 800;

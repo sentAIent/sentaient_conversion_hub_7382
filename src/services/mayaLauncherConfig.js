@@ -85,7 +85,7 @@ export const DEFAULT_LAUNCHER_CONFIG = {
   mobileOffsetX: 12,
   mobileOffsetY: 14,
   size: 'md', // 'sm' | 'md' | 'lg'
-  zIndex: 95,
+  zIndex: 9991,
   allowMinimize: true,
   defaultState: 'expanded', // 'expanded' | 'minimized'
   minimizedEdge: 'auto', // 'auto' | 'left' | 'right'

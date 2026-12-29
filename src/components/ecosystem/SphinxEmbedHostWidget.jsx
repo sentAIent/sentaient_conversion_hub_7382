@@ -10,8 +10,28 @@ import {
   X,
 } from 'lucide-react';
 import { createSphinxAnalyticsTracker } from '../../sphinx/embedAnalytics';
+import {
+  EXCLUSIVE_WIDGET_OPEN_EVENT,
+  WORLD_ENTERED_EVENT,
+  emitExclusiveWidgetOpen,
+  resolveWorldWidgetAction,
+} from '../../services/worldWidgetCoordinator';
 
-const COLLAPSE_STORAGE_KEY = 'sentaient_sphinx_launcher_collapsed';
+const COLLAPSE_STORAGE_KEY = 'sentaient_sphinx_launcher_collapsed_v1';
+const LEGACY_COLLAPSE_STORAGE_KEY = 'sentaient_sphinx_launcher_collapsed';
+
+function readSphinxCollapsedPref() {
+  if (typeof localStorage === 'undefined') return true;
+  try {
+    const saved = localStorage.getItem(COLLAPSE_STORAGE_KEY);
+    if (saved !== null) return saved !== '0';
+    const legacy = localStorage.getItem(LEGACY_COLLAPSE_STORAGE_KEY);
+    if (legacy !== null) return legacy !== '0';
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 function createChannelToken() {
   if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
@@ -36,13 +56,7 @@ export default function SphinxEmbedHostWidget({
   onLocalFeature,
 }) {
   const [windowMode, setWindowMode] = useState(defaultMode);
-  const [pillCollapsed, setPillCollapsed] = useState(() => {
-    try {
-      return typeof localStorage !== 'undefined' && localStorage.getItem(COLLAPSE_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [pillCollapsed, setPillCollapsed] = useState(readSphinxCollapsedPref);
   const [iframeMounted, setIframeMounted] = useState(defaultMode !== 'minimized');
   const [activeTab, setActiveTab] = useState('alerts');
   const [locationLabel, setLocationLabel] = useState(null);
@@ -51,6 +65,7 @@ export default function SphinxEmbedHostWidget({
   if (!channelTokenRef.current) channelTokenRef.current = createChannelToken();
   const trackerRef = useRef(null);
   const impressionFiredRef = useRef(false);
+  const autoExpandedRef = useRef(false);
 
   const dockEdge = position === 'bottom-left' ? 'left' : 'right';
   const sideStyle = dockEdge === 'right' ? { right: '16px' } : { left: '16px' };
@@ -108,6 +123,7 @@ export default function SphinxEmbedHostWidget({
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(COLLAPSE_STORAGE_KEY, next ? '1' : '0');
+        localStorage.setItem(LEGACY_COLLAPSE_STORAGE_KEY, next ? '1' : '0');
       }
     } catch {}
     if (typeof window !== 'undefined') {
@@ -117,13 +133,16 @@ export default function SphinxEmbedHostWidget({
     }
   }, []);
 
-  const transitionMode = useCallback((nextMode) => {
+  const transitionMode = useCallback((nextMode, opts = {}) => {
     setWindowMode((prev) => {
       if (prev === nextMode) return prev;
       if (nextMode !== 'minimized') {
+        autoExpandedRef.current = Boolean(opts.fromWorldAuto);
+        emitExclusiveWidgetOpen('sphinx');
         setIframeMounted(true);
         trackerRef.current?.startOpenSession({ windowMode: nextMode });
       } else {
+        autoExpandedRef.current = false;
         trackerRef.current?.stopOpenSession({ windowMode: 'minimized' });
       }
       trackerRef.current?.track('sphinx_mode_changed', {
@@ -139,6 +158,33 @@ export default function SphinxEmbedHostWidget({
       });
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onWorldEntered = (ev) => {
+      const action = resolveWorldWidgetAction(
+        'sphinx',
+        ev?.detail?.worldId || null,
+        autoExpandedRef.current
+      );
+      if (action === 'expand') {
+        transitionMode('compact', { fromWorldAuto: true });
+      } else if (action === 'collapse') {
+        transitionMode('minimized');
+      }
+    };
+    const onExclusiveOpen = (ev) => {
+      if (ev?.detail?.source && ev.detail.source !== 'sphinx') {
+        transitionMode('minimized');
+      }
+    };
+    window.addEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+    window.addEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
+    return () => {
+      window.removeEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+      window.removeEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
+    };
+  }, [transitionMode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -190,20 +236,73 @@ export default function SphinxEmbedHostWidget({
 
   return (
     <>
-      {/* Minimized floating launcher (matches MindWave pill + collapse-to-logo arrow) */}
+      {/* Minimized floating launcher (exact MindWave parity pill + collapsed orb & glowing chevron) */}
       {windowMode === 'minimized' && (
         <div
           data-testid="sphinx-launcher-root"
+          data-tint-exempt="sphinx-embed"
           style={{
             position: 'fixed',
             bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px))`,
             ...sideStyle,
-            zIndex: 92,
+            zIndex: 9991,
           }}
           className="flex items-center pointer-events-auto"
         >
           {pillCollapsed ? (
-            <div className="relative inline-flex items-center">
+            <div
+              data-testid="sphinx-launcher-collapsed-circle"
+              data-dock-edge={dockEdge}
+              data-tint-exempt="sphinx-embed"
+              className={`group relative w-12 h-12 rounded-full select-none transition-transform duration-200 shrink-0 ${
+                dockEdge === 'right' ? 'hover:-translate-x-0.5' : 'hover:translate-x-0.5'
+              }`}
+              style={{
+                background: 'radial-gradient(circle at 50% 42%, #0a2538, #040914)',
+                boxShadow: '0 0 18px rgba(6, 182, 212, 0.36), 0 6px 20px rgba(2, 6, 23, 0.55)',
+              }}
+            >
+              {/* Open circular SVG border ring around Sphinx logo */}
+              <svg
+                viewBox="0 0 48 48"
+                className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+                aria-hidden="true"
+              >
+                <path
+                  d={
+                    dockEdge === 'right'
+                      ? 'M 4.1 15.9 A 21.5 21.5 0 1 1 4.1 32.1'
+                      : 'M 43.9 32.1 A 21.5 21.5 0 1 1 43.9 15.9'
+                  }
+                  fill="none"
+                  stroke="#06b6d4"
+                  strokeWidth="1.75"
+                  strokeOpacity="0.9"
+                  strokeLinecap="round"
+                  style={{ filter: 'drop-shadow(0 0 4px rgba(6, 182, 212, 0.55))' }}
+                />
+              </svg>
+
+              {/* Full circle click target to open compact Sphinx window */}
+              <button
+                type="button"
+                onClick={() => transitionMode('compact')}
+                aria-label="Open Sphinx Threat Intelligence Window"
+                title="Open Sphinx Threat Intelligence Window"
+                className="absolute inset-0 rounded-full flex items-center justify-center cursor-pointer"
+              >
+                <img
+                  src="/sphinx_logo_final.png"
+                  alt="Sphinx"
+                  className="w-7 h-7 object-contain transition-transform duration-200 group-hover:scale-110"
+                  style={{
+                    transform: dockEdge === 'right' ? 'translateX(1px)' : 'translateX(-1px)',
+                    filter: 'drop-shadow(0 0 6px rgba(6, 182, 212, 0.48))',
+                  }}
+                />
+              </button>
+
+              {/* Glowing expand arrow built directly into the circular border gap */}
               <button
                 type="button"
                 data-testid="sphinx-launcher-expand-btn"
@@ -214,30 +313,53 @@ export default function SphinxEmbedHostWidget({
                 }}
                 aria-label="Expand Sphinx button"
                 title="Expand Sphinx button"
-                className="mr-1 w-6 h-6 rounded-full bg-slate-950/90 hover:bg-slate-900 border border-cyan-400/50 text-cyan-300 flex items-center justify-center shadow-lg cursor-pointer transition-all"
+                className={`absolute top-1/2 -translate-y-1/2 z-20 w-[18px] h-8 bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer transition-transform duration-200 ${
+                  dockEdge === 'right' ? '-left-[1px] hover:-translate-x-0.5' : '-right-[1px] hover:translate-x-0.5'
+                }`}
               >
-                {dockEdge === 'right' ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                <svg viewBox="0 0 12 18" className="w-3 h-[18px] overflow-visible" aria-hidden="true">
+                  <path
+                    d={
+                      dockEdge === 'right'
+                        ? 'M 8.4 3.4 L 2.8 9 L 8.4 14.6'
+                        : 'M 3.6 3.4 L 9.2 9 L 3.6 14.6'
+                    }
+                    fill="none"
+                    stroke="#e0f2fe"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      filter: 'drop-shadow(0 0 5px #06b6d4) drop-shadow(0 0 11px #06b6d4)',
+                    }}
+                  />
+                </svg>
               </button>
-              <button
-                type="button"
-                onClick={() => transitionMode('compact')}
-                aria-label="Open Sphinx Threat Intelligence Window"
-                title="Open Sphinx Threat Intelligence Window"
-                className="group relative w-11 h-11 rounded-full border border-cyan-400/75 bg-slate-950/95 shadow-[0_10px_28px_rgba(6,182,212,0.32)] flex items-center justify-center overflow-hidden cursor-pointer hover:scale-105 transition-transform"
+
+              {/* Live status dot tucked on outer lower rim */}
+              <span
+                className={`absolute bottom-0.5 flex h-2 w-2 pointer-events-none ${
+                  dockEdge === 'right' ? 'right-0.5' : 'left-0.5'
+                }`}
               >
-                <img
-                  src="/sphinx_logo_final.png"
-                  alt="Sphinx"
-                  className="w-7 h-7 object-contain"
+                <span
+                  style={{
+                    backgroundColor: '#22d3ee',
+                    boxShadow: '0 0 6px #06b6d4',
+                  }}
+                  className="relative inline-flex rounded-full h-2 w-2 border border-[#040914]"
                 />
-              </button>
+              </span>
             </div>
           ) : (
             <div
+              data-testid="sphinx-launcher-expanded"
+              data-dock-edge={dockEdge}
+              data-tint-exempt="sphinx-embed"
               style={{
-                borderColor: 'rgba(34, 211, 238, 0.58)',
-                background: 'linear-gradient(135deg, rgba(2, 6, 23, 0.94), rgba(6, 24, 38, 0.92))',
-                boxShadow: '0 10px 30px rgba(6, 182, 212, 0.24), 0 4px 16px rgba(2, 6, 23, 0.58)',
+                borderColor: 'rgba(6, 182, 212, 0.65)',
+                background: 'linear-gradient(135deg, rgba(2, 6, 23, 0.96), rgba(6, 24, 38, 0.94))',
+                boxShadow: '0 10px 30px rgba(6, 182, 212, 0.25), 0 4px 16px rgba(2, 6, 23, 0.5)',
                 flexDirection: dockEdge === 'left' ? 'row-reverse' : 'row',
               }}
               className="group flex items-stretch overflow-hidden p-0 rounded-full border backdrop-blur-xl text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
@@ -249,21 +371,35 @@ export default function SphinxEmbedHostWidget({
                 title="Open Sphinx Threat Intelligence Window"
                 className="flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 text-left cursor-pointer"
               >
-                <div className="relative w-9 h-9 shrink-0 rounded-full overflow-hidden border border-cyan-400/75 bg-slate-950/95 flex items-center justify-center p-1">
-                  <img
-                    src="/sphinx_logo_final.png"
-                    alt="Sphinx"
-                    className="w-full h-full object-contain"
-                  />
+                <div className="relative w-10 h-10 shrink-0">
+                  <div
+                    style={{ borderColor: 'rgba(6, 182, 212, 0.78)' }}
+                    className="w-full h-full rounded-full overflow-hidden border bg-slate-950/90 shadow-inner flex items-center justify-center p-1"
+                  >
+                    <img
+                      src="/sphinx_logo_final.png"
+                      alt="Sphinx"
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
+                    <span
+                      style={{
+                        backgroundColor: '#22d3ee',
+                        boxShadow: '0 0 8px #06b6d4',
+                      }}
+                      className="relative inline-flex rounded-full h-2.5 w-2.5 border border-[#040914]"
+                    />
+                  </span>
                 </div>
-                <div className="flex flex-col leading-tight pr-0.5">
-                  <span className="text-[11px] font-bold tracking-tight text-white flex items-center gap-1.5">
+                <div className="text-left leading-tight">
+                  <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-tight">
                     <span>Sphinx</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
-                  </span>
-                  <span className="text-[9px] font-medium text-cyan-200/85 tracking-wide whitespace-nowrap">
+                    <ShieldAlert className="w-3 h-3 shrink-0 text-cyan-400" />
+                  </div>
+                  <div className="text-[10px] font-mono whitespace-nowrap text-cyan-300/90">
                     Threat Intel • Security
-                  </span>
+                  </div>
                 </div>
               </button>
               <button
@@ -275,10 +411,33 @@ export default function SphinxEmbedHostWidget({
                   setCollapsedState(true);
                 }}
                 aria-label="Minimize Sphinx button to logo"
-                title="Minimize Sphinx button to logo"
-                className="px-2 flex items-center justify-center border-l border-cyan-400/25 text-cyan-200/70 hover:text-white hover:bg-cyan-500/15 transition-colors cursor-pointer"
+                title="Minimize to Sphinx Logo"
+                style={{
+                  background: 'linear-gradient(180deg, rgba(6, 182, 212, 0.16), rgba(6, 182, 212, 0.08))',
+                  borderColor: 'rgba(255,255,255,0.14)',
+                  color: '#e0f2fe',
+                }}
+                className={`w-7 shrink-0 self-stretch flex items-center justify-center transition-colors hover:bg-white/15 cursor-pointer ${
+                  dockEdge === 'left' ? 'border-r' : 'border-l'
+                }`}
               >
-                {dockEdge === 'right' ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+                {dockEdge === 'left' ? (
+                  <ChevronLeft
+                    className="w-3.5 h-3.5"
+                    style={{
+                      color: '#e0f2fe',
+                      filter: 'drop-shadow(0 0 5px #06b6d4) drop-shadow(0 0 10px #06b6d4)',
+                    }}
+                  />
+                ) : (
+                  <ChevronRight
+                    className="w-3.5 h-3.5"
+                    style={{
+                      color: '#e0f2fe',
+                      filter: 'drop-shadow(0 0 5px #06b6d4) drop-shadow(0 0 10px #06b6d4)',
+                    }}
+                  />
+                )}
               </button>
             </div>
           )}
@@ -291,13 +450,17 @@ export default function SphinxEmbedHostWidget({
           role="dialog"
           aria-label="Sphinx Threat Intelligence & Security"
           data-testid="sphinx-embed-window"
+          data-window-mode={windowMode}
+          data-tint-exempt="sphinx-embed"
           style={
             isFullscreen
               ? {
                   position: 'fixed',
                   inset: '16px',
-                  zIndex: 130,
+                  zIndex: 9993,
                   display: 'flex',
+                  backgroundColor: '#040914',
+                  background: 'linear-gradient(155deg, rgba(4, 9, 20, 0.985) 0%, rgba(3, 7, 16, 0.995) 100%)',
                 }
               : isCompact
               ? {
@@ -306,8 +469,10 @@ export default function SphinxEmbedHostWidget({
                   ...sideStyle,
                   width: 'min(430px, calc(100vw - 24px))',
                   height: 'min(610px, calc(100dvh - 180px))',
-                  zIndex: 125,
+                  zIndex: 9992,
                   display: 'flex',
+                  backgroundColor: '#040914',
+                  background: 'linear-gradient(155deg, rgba(4, 9, 20, 0.985) 0%, rgba(3, 7, 16, 0.995) 100%)',
                 }
               : {
                   display: 'none',
@@ -316,7 +481,12 @@ export default function SphinxEmbedHostWidget({
           className="flex-col rounded-2xl overflow-hidden bg-[#040914] border border-cyan-400/55 shadow-[0_24px_64px_rgba(0,0,0,0.88),0_0_32px_rgba(6,182,212,0.22)]"
         >
           {/* Window Chrome */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gradient-to-r from-slate-950 via-[#07182a] to-slate-950 border-b border-cyan-400/30 shrink-0">
+          <div
+            style={{
+              background: 'linear-gradient(90deg, rgba(2, 6, 23, 0.99) 0%, rgba(7, 24, 42, 0.99) 50%, rgba(2, 6, 23, 0.99) 100%)',
+            }}
+            className="flex items-center justify-between gap-2 px-3 py-2 border-b border-cyan-400/30 shrink-0"
+          >
             <div className="flex items-center gap-2 min-w-0">
               <img
                 src="/sphinx_logo_final.png"
@@ -379,6 +549,7 @@ export default function SphinxEmbedHostWidget({
             src={embedSrc}
             title="Sphinx Threat Intelligence & Security"
             allow="geolocation; clipboard-write"
+            style={{ backgroundColor: '#040914' }}
             className="flex-1 w-full border-0 bg-[#040914]"
           />
         </div>

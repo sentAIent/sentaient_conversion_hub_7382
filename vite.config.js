@@ -143,7 +143,9 @@ function createStaticSubappsMiddleware(isPreview) {
       req.url = `/mindwave.html${query}`;
       return next();
     }
-    if (urlPath.startsWith('/avatars/') || urlPath.startsWith('/maya/')) {
+    if (urlPath.startsWith('/avatars/')) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    } else if (urlPath.startsWith('/maya/')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
     if (isPreview && (urlPath === '/embed/maya' || urlPath === '/embed/maya/')) {
@@ -369,6 +371,11 @@ export default defineConfig(({ command }) => ({
         '**/logo_env/**',
         '**/onnx_env/**',
         '**/testenv/**',
+        '**/tests/**',
+        '**/scripts/**',
+        '**/netlify/**',
+        '**/*.log',
+        '**/*.md',
       ],
     },
     proxy: {

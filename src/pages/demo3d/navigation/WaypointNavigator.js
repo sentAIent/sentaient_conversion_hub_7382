@@ -2,6 +2,12 @@
 // Discrete waypoint transit engine for controlled cinematic 3D navigation
 import { useEffect } from 'react';
 import { WORLD_PAUSE_STATIONS, startWorldPause, clearActiveWorldPause } from './WorldPauseManager';
+import {
+  isInteractiveOrScrollableTarget,
+  resolveTouchAxis,
+  resolveTouchSwipeDirection,
+  normalizeWheelDeltaY,
+} from './touchNavigation';
 
 export const STATIONS = [
   { id: 'hub', name: 'Home Hub', p: 0.000, entryP: 0.000, duration: 3200, color: '#60A9FF' },
@@ -988,7 +994,25 @@ export const useWaypointControls = (scroll) => {
       window._scrollEl = scroll.el;
       window._scrollObj = scroll;
     }
+    const prevOverscroll = scroll?.el ? scroll.el.style.overscrollBehavior : '';
+    const prevTouchAction = scroll?.el ? scroll.el.style.touchAction : '';
+    if (scroll?.el) {
+      scroll.el.style.overscrollBehavior = 'none';
+      scroll.el.style.touchAction = 'pan-x pinch-zoom';
+    }
     let lastWheelTime = 0;
+    let lastTouchStepTime = 0;
+    let touchState = null;
+
+    const isWheelTargetBlocked = (target) => {
+      if (!target || typeof target.closest !== 'function') return false;
+      return Boolean(
+        target.closest(
+          'input, textarea, select, [role="dialog"], [role="menu"], [role="listbox"], .scrollable-modal, .demo3d-side-dossier-card, .mini-world-card, [data-tint-exempt], [data-no-3d-swipe="true"]'
+        )
+      );
+    };
+
     const onWheel = (e) => {
       if (!window._isProgrammaticScroll && window._warpProgress !== undefined) {
         window._warpProgress = undefined;
@@ -998,7 +1022,13 @@ export const useWaypointControls = (scroll) => {
           activeAnimId = null;
         }
       }
-      if (e.target.closest && (e.target.closest('input') || e.target.closest('textarea') || e.target.closest('.scrollable-modal'))) return;
+      if (isWheelTargetBlocked(e.target)) return;
+
+      const normalizedDelta = normalizeWheelDeltaY(
+        e.deltaY,
+        e.deltaMode,
+        typeof window !== 'undefined' ? window.innerHeight : 800
+      );
 
       const curP = (window._isTransitActive && window._warpProgress !== undefined)
         ? window._warpProgress
@@ -1011,9 +1041,7 @@ export const useWaypointControls = (scroll) => {
         if (window._isWorldActionActive) {
           clearActiveWorldPause();
         }
-        const scale = e.deltaMode === 1 ? 28 : (e.deltaMode === 2 ? 320 : 1);
-        const clampedDelta = Math.max(-120, Math.min(120, e.deltaY * scale));
-        const zoomDelta = e.ctrlKey ? -clampedDelta : clampedDelta;
+        const zoomDelta = e.ctrlKey ? -normalizedDelta : normalizedDelta;
         if (Math.abs(zoomDelta) < 0.5) return;
 
         const now = performance.now();
@@ -1102,12 +1130,91 @@ export const useWaypointControls = (scroll) => {
         return;
       }
 
-      if (Math.abs(e.deltaY) < 12) return;
+      if (Math.abs(normalizedDelta) < 12) return;
       e.preventDefault();
       const now = performance.now();
       if (now - lastWheelTime < 320) return;
       lastWheelTime = now;
-      if (window._stepStation) window._stepStation(e.deltaY > 0 ? 1 : -1);
+      if (window._stepStation) window._stepStation(normalizedDelta > 0 ? 1 : -1);
+    };
+
+    const onTouchStart = (e) => {
+      if (!e.touches || e.touches.length !== 1) {
+        touchState = null;
+        return;
+      }
+      if (isInteractiveOrScrollableTarget(e.target)) {
+        touchState = { blocked: true };
+        return;
+      }
+      const touch = e.touches[0];
+      touchState = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        lockedAxis: null,
+        blocked: false,
+        ts: performance.now(),
+      };
+    };
+
+    const onTouchMove = (e) => {
+      if (!touchState || touchState.blocked) return;
+      if (!e.touches || e.touches.length !== 1) {
+        touchState.blocked = true;
+        return;
+      }
+      const touch = e.touches[0];
+      if (!touchState.lockedAxis) {
+        touchState.lockedAxis = resolveTouchAxis(
+          touchState.startX,
+          touchState.startY,
+          touch.clientX,
+          touch.clientY,
+          8
+        );
+      }
+      if (touchState.lockedAxis === 'y' && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = (e) => {
+      const state = touchState;
+      touchState = null;
+      if (!state || state.blocked) return;
+      if (!e.changedTouches || e.changedTouches.length < 1) return;
+
+      const touch = e.changedTouches[0];
+      const dir = resolveTouchSwipeDirection(
+        state.startY,
+        touch.clientY,
+        state.startX,
+        touch.clientX,
+        32
+      );
+      if (dir === 0) return;
+
+      const now = performance.now();
+      if (now - lastTouchStepTime < 320) return;
+      if (window._isTransitActive || window._isWorldActionActive) return;
+
+      lastTouchStepTime = now;
+
+      const curP = window._currentProgress !== undefined ? window._currentProgress : (scroll?.offset || 0);
+      if (curP < 0.022 || curP >= 0.968) {
+        resetToroidalZoom();
+      }
+
+      if (window._stepStation) {
+        window._stepStation(dir);
+      }
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('sentaient:touch-step', { detail: { direction: dir } }));
+      }
+    };
+
+    const onTouchCancel = () => {
+      touchState = null;
     };
 
     const onScroll = () => {
@@ -1135,14 +1242,24 @@ export const useWaypointControls = (scroll) => {
     };
     const el = scroll?.el || window;
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
     if (scroll?.el) {
       scroll.el.addEventListener('scroll', onScroll, { passive: true });
     }
     window.addEventListener('keydown', onKeyDown);
     return () => {
       el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchCancel);
       if (scroll?.el) {
         scroll.el.removeEventListener('scroll', onScroll);
+        scroll.el.style.overscrollBehavior = prevOverscroll;
+        scroll.el.style.touchAction = prevTouchAction;
       }
       window.removeEventListener('keydown', onKeyDown);
     };

@@ -1249,19 +1249,8 @@ export default function AskMayaConcierge({
   });
   const [isThinking, setIsThinking] = useState(false);
   const [attachments, setAttachments] = useState([]);
-
-  // Pre-warm speech voices & top avatar GLB/VRM buffers immediately for zero-pause flow
-  useEffect(() => {
-    prewarmSpeechVoices();
-    prewarmAvatarBuffers([
-      initialAvatarUrlForBoot,
-      '/avatars/vrm1-sample.vrm',
-      '/avatars/enterprise/business-female-01.glb',
-      '/avatars/enterprise/business-female-02.glb',
-      '/avatars/enterprise/business-male-04.glb',
-      '/avatars/enterprise/business-female-04.glb',
-    ]);
-  }, []);
+  const prewarmedVoicesRef = useRef(false);
+  const prewarmedAvatarRef = useRef(false);
 
   // Agentic & Avatar controls
   const userSelectedAvatarRef = useRef(false);
@@ -1349,6 +1338,19 @@ export default function AskMayaConcierge({
       setMini3dOptIn(false);
     }
   }, [isOpen, isMiniView]);
+
+  // Lazily pre-warm speech voices & active avatar only when Maya actually opens
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!prewarmedVoicesRef.current) {
+      prewarmedVoicesRef.current = true;
+      prewarmSpeechVoices();
+    }
+    if (!isStagePausedForGpu && !prewarmedAvatarRef.current) {
+      prewarmedAvatarRef.current = true;
+      prewarmAvatarBuffers([avatarUrl || initialAvatarUrlForBoot]);
+    }
+  }, [isOpen, isStagePausedForGpu, avatarUrl, initialAvatarUrlForBoot]);
 
   // Guard runtime state if feature flags turn off language learning or 4-voice council
   useEffect(() => {
@@ -3820,10 +3822,10 @@ export default function AskMayaConcierge({
         embedded
           ? 'fixed inset-0 z-[120] flex flex-col bg-transparent'
           : isMiniView
-            ? 'fixed inset-0 z-[125] pointer-events-none flex items-end justify-end'
+            ? 'fixed inset-0 z-[9992] pointer-events-none flex items-end justify-end'
             : isFullExpanded
-              ? 'fixed inset-0 z-[120] flex items-center justify-center bg-[#02050d] transition-colors duration-200'
-              : 'fixed inset-0 z-[120] flex items-end justify-center sm:justify-end bg-[#02050d]/[0.92] backdrop-blur-2xl transition-colors duration-200'
+              ? 'fixed inset-0 z-[9996] flex items-center justify-center bg-[#02050d] transition-colors duration-200'
+              : 'fixed inset-0 z-[9996] flex items-end justify-center sm:justify-end bg-[#02050d]/[0.92] backdrop-blur-2xl transition-colors duration-200'
       }
     >
       <div

@@ -26,7 +26,7 @@ const _logoView = new THREE.Vector3();
 const _logoNdc = new THREE.Vector3();
 
 const DEFAULT_ECOSYSTEM_LOGO_URLS = [
-  '/cloveh2o_logo.png',
+  '/cloveh2o_logo.png?v=2',
   '/mindwave-ring-logo.png',
   '/icebreaker_logo.png',
   '/interstellar_logo_final.png',
@@ -1097,36 +1097,6 @@ export default function ToroidalSentaientCore({
         ref={emblemRef}
         position={[0, emblemBaseY, 20]}
       >
-        {/* Holographic Backing Glow Aura for Central Logo */}
-        {glowTex && (
-          <group position={[0, 0, -2]}>
-            {/* Subtle SentAIent Electric Cyan Halo */}
-            <mesh scale={[emblemW * 1.25, emblemH * 1.8, 1]}>
-              <planeGeometry args={[1, 1]} />
-              <meshBasicMaterial
-                map={glowTex}
-                color="#00e5ff"
-                transparent
-                opacity={0.12}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-              />
-            </mesh>
-            {/* Soft Ambient Sapphire Bloom */}
-            <mesh scale={[emblemW * 1.6, emblemH * 2.4, 1]}>
-              <planeGeometry args={[1, 1]} />
-              <meshBasicMaterial
-                map={glowTex}
-                color="#0055ff"
-                transparent
-                opacity={0.075}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-              />
-            </mesh>
-          </group>
-        )}
-
         <mesh
           ref={emblemMeshRef}
           position={[0, 0, 0]}
@@ -1326,22 +1296,6 @@ export default function ToroidalSentaientCore({
         ref={taglineRef}
         position={[0, taglineBaseY, 20]}
       >
-        {glowTex && (
-          <mesh
-            position={[0, 0, -2]}
-            scale={[emblemW * 1.35, emblemH * 1.15, 1]}
-          >
-            <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial
-              map={glowTex}
-              color="#60A9FF"
-              transparent
-              opacity={0.14}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
-        )}
         <Text
           ref={taglineTextRef}
           font="/fonts/Roboto.woff"

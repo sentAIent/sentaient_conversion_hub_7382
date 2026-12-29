@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Palette, X, RotateCcw, Pause, Play, RotateCw, ChevronLeft, ChevronRight, Timer, Lock, Check } from 'lucide-react';
+import { Palette, X, RotateCcw, Pause, Play, RotateCw, ChevronLeft, ChevronRight, Timer, Lock, Check, Sparkles } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -24,6 +24,7 @@ import {
   RAINBOW_SWATCH_BG,
   USER_PREFS_EVENT,
   VALID_HUB_BACKGROUND_MODES,
+  VALID_TINT_AUTO_DISENGAGE_MODES,
   loadAccountPageTint,
   loadSessionPageTint,
   loadUserPreferences,
@@ -45,10 +46,10 @@ const HUB_BG_DESIGN_META = {
   },
   nebula: {
     label: 'Nebula',
-    accent: '#C084FC',
-    secondary: '#38BDF8',
-    glow: 'rgba(192,132,252,0.26)',
-    textClass: 'text-purple-100',
+    accent: '#60A9FF',
+    secondary: '#93C5FD',
+    glow: 'rgba(96,169,255,0.26)',
+    textClass: 'text-sky-100',
     desc: 'Cosmic aurora ribbons & twinkling stardust',
   },
   prism: {
@@ -61,19 +62,19 @@ const HUB_BG_DESIGN_META = {
   },
   warp: {
     label: 'Warp',
-    accent: '#FBBF24',
-    secondary: '#60A9FF',
-    glow: 'rgba(251,191,36,0.24)',
-    textClass: 'text-amber-100',
+    accent: '#60A9FF',
+    secondary: '#BFDBFE',
+    glow: 'rgba(96,169,255,0.25)',
+    textClass: 'text-sky-100',
     desc: 'Hyperspace starlight streaks',
   },
   plasma: {
     label: 'Plasma',
-    accent: '#FB7185',
-    secondary: '#F59E0B',
-    glow: 'rgba(251,113,133,0.25)',
-    textClass: 'text-rose-100',
-    desc: 'Harmonic solar & rose-coral energy caustics',
+    accent: '#60A9FF',
+    secondary: '#3B82F6',
+    glow: 'rgba(96,169,255,0.25)',
+    textClass: 'text-sky-100',
+    desc: 'Harmonic SentAIent blue energy caustics',
   },
   void: {
     label: 'Void',
@@ -397,10 +398,17 @@ function punchRoundedPillCutout(ctx, rect, canvasScale = 1) {
   const y = rect.top - 1;
   const w = rect.width + 2;
   const h = rect.height + 2;
-  const r = Math.min(h / 2, w / 2);
+  const r =
+    typeof rect.radius === 'number'
+      ? Math.max(0, Math.min(rect.radius, h / 2, w / 2))
+      : Math.min(h / 2, w / 2);
 
   ctx.setTransform(canvasScale, 0, 0, canvasScale, 0, 0);
   ctx.fillStyle = '#000';
+  if (r === 0) {
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);
@@ -475,6 +483,11 @@ export default function GlobalPageTint() {
   const isLoggedIn = Boolean(accountKey);
 
   const [tint, setTint] = useState(() => readEffectivePageTint(currentUser, accountKey));
+  const [tintAutoDisengage, setTintAutoDisengage] = useState(
+    () => loadUserPreferences().tintAutoDisengage || 'ask'
+  );
+  const [tintSuspendedForExplore, setTintSuspendedForExplore] = useState(false);
+  const [explorePromptOpen, setExplorePromptOpen] = useState(false);
   const [ringDir, setRingDir] = useState(() => normalizeRingDir(loadUserPreferences().ringRotationDirection));
   const [bgMode, setBgMode] = useState(() => resolveHubBgModeFromPrefs(loadUserPreferences()));
   const [bgAutoScroll, setBgAutoScroll] = useState(
@@ -511,11 +524,24 @@ export default function GlobalPageTint() {
   safeModeRef.current = safeMode;
   const containerRef = useRef(null);
   const pickerRef = useRef(null);
+  const explorePromptRef = useRef(null);
   const tintCanvasRef = useRef(null);
+  const tintRef = useRef(tint);
+  tintRef.current = tint;
+  const tintAutoDisengageRef = useRef(tintAutoDisengage);
+  tintAutoDisengageRef.current = tintAutoDisengage;
+  const tintSuspendedRef = useRef(tintSuspendedForExplore);
+  tintSuspendedRef.current = tintSuspendedForExplore;
+  const promptDismissedForTripRef = useRef(false);
+  const prevAutoTourActiveRef = useRef(false);
+  const prevHubRingVisibleRef = useRef(true);
+  const forwardWheelAccRef = useRef(0);
+  const lastWheelTsRef = useRef(0);
   const logoTransformsRef = useRef({});
   const coreCutoutsRef = useRef({});
   const headerRectRef = useRef(null);
   const askMayaRectRef = useRef(null);
+  const mindwaveRectsRef = useRef([]);
   const worldCardLogoRectRef = useRef(null);
   const sideCardLogoRectRef = useRef(null);
   const redrawTintRef = useRef(null);
@@ -553,6 +579,10 @@ export default function GlobalPageTint() {
 
   useEffect(() => {
     setTint(readEffectivePageTint(currentUser, accountKey));
+    const remoteMode = currentUser?.preferences?.tintAutoDisengage;
+    if (VALID_TINT_AUTO_DISENGAGE_MODES.has(remoteMode)) {
+      setTintAutoDisengage(remoteMode);
+    }
   }, [accountKey, currentUser]);
 
   useEffect(() => {
@@ -588,6 +618,9 @@ export default function GlobalPageTint() {
         );
         setBgAutoSeconds(clamped);
       }
+      if (VALID_TINT_AUTO_DISENGAGE_MODES.has(ev?.detail?.tintAutoDisengage)) {
+        setTintAutoDisengage(ev.detail.tintAutoDisengage);
+      }
       if (!isLoggedIn) return;
       if (ev?.detail?.pageTint) {
         setTint(sanitizePageTintPrefs(ev.detail.pageTint));
@@ -604,6 +637,11 @@ export default function GlobalPageTint() {
       setBgMode(resolveHubBgModeFromPrefs(storedPrefs));
       setBgAutoScroll(Boolean(storedPrefs.hubBackgroundAutoScroll));
       setBgAutoSeconds(storedPrefs.hubBackgroundAutoSeconds || HUB_BG_AUTO_DEFAULT_SECONDS);
+      setTintAutoDisengage(
+        VALID_TINT_AUTO_DISENGAGE_MODES.has(storedPrefs.tintAutoDisengage)
+          ? storedPrefs.tintAutoDisengage
+          : 'ask'
+      );
     };
 
     window.addEventListener(PAGE_TINT_EVENT, onTintEvent);
@@ -645,6 +683,8 @@ export default function GlobalPageTint() {
 
   const path = (location?.pathname || '/').toLowerCase();
   const isHomeHub = path === '/';
+  const is3DHubRoute = isHomeHub || path.startsWith('/demo3d') || path.startsWith('/landing3d');
+  const isHeaderDockedTint = !is3DHubRoute;
   const ringLogos = Array.isArray(ringMask?.logos) ? ringMask.logos : [];
   const showHubControls = isHomeHub && ringMask?.visible !== false;
 
@@ -700,12 +740,122 @@ export default function GlobalPageTint() {
 
     return () => window.clearInterval(id);
   }, [bgAutoScroll, bgAutoSeconds, showHubControls]);
+  const effectiveTintEnabled = Boolean(tint.enabled && !tintSuspendedForExplore);
   const isTintActive = Boolean(
     typeof document !== 'undefined' &&
       !path.startsWith('/embed') &&
-      tint.enabled &&
+      effectiveTintEnabled &&
       tint.intensity > 0
   );
+
+  // Prompt or auto-disengage tint when starting Auto Tour or scrolling off the Home screen
+  useEffect(() => {
+    if (!isHomeHub) {
+      setExplorePromptOpen(false);
+      setTintSuspendedForExplore(false);
+      return undefined;
+    }
+
+    const triggerExploreTintCheck = (reason) => {
+      if (!tintRef.current?.enabled || tintSuspendedRef.current) return;
+      const mode = tintAutoDisengageRef.current;
+      if (mode === 'keep') return;
+      if (mode === 'auto') {
+        if (reason === 'autotour' || reason === 'leave-hub') {
+          setTintSuspendedForExplore(true);
+          setExplorePromptOpen(false);
+        }
+        return;
+      }
+      if (!promptDismissedForTripRef.current) {
+        setPickerOpen(false);
+        setBgTimerOpen(false);
+        setExplorePromptOpen(true);
+      }
+    };
+
+    const onAutoTourUpdate = (ev) => {
+      const active = Boolean(ev?.detail?.isActive);
+      const wasActive = prevAutoTourActiveRef.current;
+      prevAutoTourActiveRef.current = active;
+      if (!wasActive && active) {
+        triggerExploreTintCheck('autotour');
+      } else if (wasActive && !active && window.__sentaientRingMask?.visible !== false) {
+        promptDismissedForTripRef.current = false;
+        forwardWheelAccRef.current = 0;
+        setExplorePromptOpen(false);
+        setTintSuspendedForExplore(false);
+      }
+    };
+
+    const onWheel = (e) => {
+      if (!tintRef.current?.enabled || tintSuspendedRef.current) return;
+      if (window._isAutoTourActive) return;
+      if (window.__sentaientRingMask?.visible === false) return;
+      if (tintAutoDisengageRef.current !== 'ask' || promptDismissedForTripRef.current) return;
+      if (e.ctrlKey) return;
+      const target = e.target;
+      if (
+        target?.closest?.('input, textarea, .scrollable-modal') ||
+        pickerRef.current?.contains(target) ||
+        bgTimerRef.current?.contains(target) ||
+        explorePromptRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - lastWheelTsRef.current > 700) {
+        forwardWheelAccRef.current = 0;
+      }
+      lastWheelTsRef.current = now;
+
+      const scale = e.deltaMode === 1 ? 28 : e.deltaMode === 2 ? 320 : 1;
+      const deltaY = e.deltaY * scale;
+      if (deltaY > 0) {
+        forwardWheelAccRef.current += Math.min(120, deltaY);
+        if (forwardWheelAccRef.current >= 120) {
+          forwardWheelAccRef.current = 0;
+          triggerExploreTintCheck('home-scroll');
+        }
+      } else if (deltaY < -20) {
+        forwardWheelAccRef.current = 0;
+      }
+    };
+
+    window.addEventListener('autotour:update', onAutoTourUpdate);
+    window.addEventListener('wheel', onWheel, { passive: true });
+    return () => {
+      window.removeEventListener('autotour:update', onAutoTourUpdate);
+      window.removeEventListener('wheel', onWheel);
+    };
+  }, [isHomeHub]);
+
+  useEffect(() => {
+    if (!isHomeHub) return;
+    const hubVisible = ringMask?.visible !== false;
+    const wasVisible = prevHubRingVisibleRef.current;
+    prevHubRingVisibleRef.current = hubVisible;
+
+    if (wasVisible && !hubVisible) {
+      if (tintRef.current?.enabled && !tintSuspendedRef.current) {
+        const mode = tintAutoDisengageRef.current;
+        if (mode === 'auto') {
+          setTintSuspendedForExplore(true);
+          setExplorePromptOpen(false);
+        } else if (mode === 'ask' && !promptDismissedForTripRef.current) {
+          setPickerOpen(false);
+          setBgTimerOpen(false);
+          setExplorePromptOpen(true);
+        }
+      }
+    } else if (!wasVisible && hubVisible && !window._isAutoTourActive) {
+      promptDismissedForTripRef.current = false;
+      forwardWheelAccRef.current = 0;
+      setExplorePromptOpen(false);
+      setTintSuspendedForExplore(false);
+    }
+  }, [isHomeHub, ringMask?.visible]);
   const usePerLogoCanvasMask = Boolean(
     isTintActive && isHomeHub && ringMask?.visible && ringLogos.length > 0
   );
@@ -759,6 +909,46 @@ export default function GlobalPageTint() {
       } else {
         askMayaRectRef.current = null;
       }
+
+      const nextMindwaveRects = [];
+      const mindwaveTargets = document.querySelectorAll(
+        '[data-tint-exempt="mindwave-embed"], [data-tint-exempt="sphinx-embed"], [data-tint-exempt="ask-maya-window"]'
+      );
+      for (let i = 0; i < mindwaveTargets.length; i += 1) {
+        const el = mindwaveTargets[i];
+        if (!el) continue;
+        const testId = el.getAttribute('data-testid');
+        if (
+          testId === 'mindwave-embed-window' ||
+          testId === 'sphinx-embed-window' ||
+          testId === 'maya-mini-window'
+        ) {
+          const wr = el.getBoundingClientRect();
+          if (wr.width > 2 && wr.height > 2) {
+            nextMindwaveRects.push({
+              left: wr.left - 2,
+              top: wr.top - 2,
+              width: wr.width + 4,
+              height: wr.height + 4,
+              radius: el.getAttribute('data-window-mode') === 'fullscreen' ? 0 : 16,
+            });
+          }
+        } else {
+          const children = el.children && el.children.length > 0 ? el.children : [el];
+          for (let j = 0; j < children.length; j += 1) {
+            const cr = children[j].getBoundingClientRect();
+            if (cr.width > 2 && cr.height > 2) {
+              nextMindwaveRects.push({
+                left: cr.left,
+                top: cr.top,
+                width: cr.width,
+                height: cr.height,
+              });
+            }
+          }
+        }
+      }
+      mindwaveRectsRef.current = nextMindwaveRects;
 
       const cardLogoTarget = document.querySelector('img[data-tint-exempt="world-card-logo"]');
       if (cardLogoTarget && cardLogoTarget.style.display !== 'none') {
@@ -1077,6 +1267,10 @@ export default function GlobalPageTint() {
         punchHeaderLogoCutout(ctx, sideCardLogoRectRef.current, drawOnce, canvasScale);
       }
       punchRoundedPillCutout(ctx, askMayaRectRef.current, canvasScale);
+      const mwRects = mindwaveRectsRef.current;
+      for (let i = 0; i < mwRects.length; i += 1) {
+        punchRoundedPillCutout(ctx, mwRects[i], canvasScale);
+      }
       resetTransform();
     };
 
@@ -1182,6 +1376,13 @@ export default function GlobalPageTint() {
       analytics.trackExperimentOverride('tint', prevKey, nextKey);
     }
     setTint(next);
+    setTintSuspendedForExplore(false);
+    setExplorePromptOpen(false);
+    if (next.enabled && isHomeHub && ringMask?.visible === false) {
+      promptDismissedForTripRef.current = true;
+    } else if (!next.enabled) {
+      promptDismissedForTripRef.current = false;
+    }
     if (isLoggedIn) {
       saveAccountPageTint(accountKey, next);
       if (currentUser?.uid && db) {
@@ -1189,6 +1390,23 @@ export default function GlobalPageTint() {
       }
     } else {
       saveSessionPageTint(next);
+    }
+  };
+
+  const handleSetTintAutoDisengage = (nextMode) => {
+    const valid = VALID_TINT_AUTO_DISENGAGE_MODES.has(nextMode) ? nextMode : 'ask';
+    setTintAutoDisengage(valid);
+    saveUserPreferences({ tintAutoDisengage: valid });
+    if (valid === 'keep') {
+      setTintSuspendedForExplore(false);
+      setExplorePromptOpen(false);
+    }
+    if (isLoggedIn && currentUser?.uid && db) {
+      setDoc(
+        doc(db, 'users', currentUser.uid),
+        { preferences: { tintAutoDisengage: valid } },
+        { merge: true }
+      ).catch(() => {});
     }
   };
 
@@ -1252,7 +1470,7 @@ export default function GlobalPageTint() {
   };
 
   const renderOverlay = () => {
-    if (!tint.enabled || tint.intensity <= 0) return null;
+    if (!effectiveTintEnabled || tint.intensity <= 0) return null;
 
     const blendStyle = avoidCanvasMixBlend
       ? undefined
@@ -1288,9 +1506,11 @@ export default function GlobalPageTint() {
           role="dialog"
           aria-label="Page Color Tint Picker"
           className={`fixed ${
-            isHomeHub && ringMask?.visible !== false
-              ? 'bottom-[172px] left-2.5 md:bottom-[138px] md:left-5'
-              : 'bottom-[98px] left-2.5 md:bottom-[62px] md:left-5'
+            isHeaderDockedTint
+              ? 'top-12 left-2.5 sm:top-14 sm:left-5 md:top-16 md:left-6'
+              : isHomeHub && ringMask?.visible !== false
+                ? 'bottom-[172px] left-2.5 md:bottom-[138px] md:left-5'
+                : 'bottom-[98px] left-2.5 md:bottom-[62px] md:left-5'
           } z-[9995] w-[min(18rem,calc(100vw-20px))] max-h-[calc(100dvh-120px)] overflow-y-auto rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.88),0_0_32px_rgba(96,169,255,0.2)] p-3.5 text-white space-y-3`}
         >
             {/* Header */}
@@ -1433,6 +1653,44 @@ export default function GlobalPageTint() {
               </div>
             </div>
 
+            {/* Auto-Disengage During Auto Tour / Scrolling */}
+            <div className="space-y-1.5" data-testid="tint-auto-disengage-control">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-300 font-medium">Tour &amp; Scroll</span>
+                <span className="text-[10px] font-mono text-[#99C8FF]">Maximize experience</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: 'ask', label: 'Ask' },
+                  { id: 'auto', label: 'Auto Off' },
+                  { id: 'keep', label: 'Keep On' },
+                ].map((opt) => {
+                  const active = tintAutoDisengage === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSetTintAutoDisengage(opt.id)}
+                      className={`px-2 py-1.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer truncate ${
+                        active
+                          ? 'bg-[#60A9FF]/20 border-[#60A9FF] text-white'
+                          : 'bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-slate-400 leading-snug">
+                {tintAutoDisengage === 'auto'
+                  ? 'Auto-disengages tint during Auto Tour or scrolling off Home.'
+                  : tintAutoDisengage === 'keep'
+                    ? 'Keeps tint on throughout Auto Tour and 3D worlds.'
+                    : 'Prompts to disengage tint when starting Auto Tour or scrolling off Home.'}
+              </p>
+            </div>
+
             {/* Footer: Reset & Account Persistence Status */}
             <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
               <button
@@ -1462,6 +1720,85 @@ export default function GlobalPageTint() {
             </div>
           </div>
         )}
+
+      {explorePromptOpen && isHomeHub && tint.enabled && !tintSuspendedForExplore && (
+        <div
+          ref={explorePromptRef}
+          role="dialog"
+          aria-label="Maximize 3D Experience"
+          data-testid="tint-explore-prompt"
+          className={`fixed ${
+            showHubControls
+              ? 'bottom-[172px] left-2.5 md:bottom-[142px] md:left-5'
+              : 'bottom-[98px] left-2.5 md:bottom-[68px] md:left-5'
+          } z-[9996] w-[min(19.5rem,calc(100vw-20px))] rounded-2xl bg-[#070d1b]/95 backdrop-blur-xl border border-[#60A9FF]/45 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.9),0_0_28px_rgba(96,169,255,0.22)] p-3.5 text-white space-y-2.5`}
+        >
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#60A9FF] shrink-0" />
+              <span className="text-xs font-bold tracking-wide text-white truncate">
+                Maximize 3D Experience?
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                promptDismissedForTripRef.current = true;
+                setExplorePromptOpen(false);
+              }}
+              aria-label="Dismiss tint prompt"
+              className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-300 leading-relaxed">
+            Disengage color tint while touring or scrolling off the home screen to see every 3D world in full native color? (Tint restores when you return home.)
+          </p>
+
+          <div className="flex flex-col gap-1.5">
+            <button
+              type="button"
+              data-testid="tint-explore-auto-off"
+              onClick={() => {
+                handleSetTintAutoDisengage('auto');
+                setTintSuspendedForExplore(true);
+                setExplorePromptOpen(false);
+              }}
+              className="w-full py-1.5 px-3 rounded-xl bg-gradient-to-r from-[#60A9FF] to-[#38BDF8] hover:brightness-110 text-slate-950 text-[11px] font-bold transition-all cursor-pointer"
+            >
+              Auto-Disengage &amp; Turn Off
+            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-testid="tint-explore-once-off"
+                onClick={() => {
+                  promptDismissedForTripRef.current = true;
+                  setTintSuspendedForExplore(true);
+                  setExplorePromptOpen(false);
+                }}
+                className="py-1.5 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                Turn Off Once
+              </button>
+              <button
+                type="button"
+                data-testid="tint-explore-keep"
+                onClick={() => {
+                  promptDismissedForTripRef.current = true;
+                  handleSetTintAutoDisengage('keep');
+                  setExplorePromptOpen(false);
+                }}
+                className="py-1.5 px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-[11px] font-medium transition-colors cursor-pointer"
+              >
+                Keep Tint On
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {bgTimerOpen && showHubControls && (
         <div
@@ -1579,53 +1916,67 @@ export default function GlobalPageTint() {
 
       <div
         ref={containerRef}
-        className="fixed bottom-[58px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex flex-col items-start gap-2"
+        className={
+          isHeaderDockedTint
+            ? 'fixed top-1.5 left-2.5 sm:top-3 sm:left-5 md:top-3.5 md:left-6 z-[9985] flex flex-row items-center gap-2'
+            : 'fixed bottom-[58px] left-2.5 md:bottom-5 md:left-5 z-[9985] flex flex-col items-start gap-2'
+        }
       >
-        {/* Safe Mode / HD Visual Mode Indicator & 1-Click Toggle */}
-        <button
-          type="button"
-          onClick={() => setSafePerformanceModeOverride(safeMode ? 'hd' : 'safe')}
-          aria-pressed={safeMode}
-          aria-label={safeMode ? 'Safe Mode active. Click to switch to Full HD' : 'Full HD mode active. Click to switch to Safe Mode'}
-          title={
-            safeMode
-              ? 'Safe Mode active (lighter GPU/RAM). Click to switch to Full HD.'
-              : 'Full HD mode active. Click to switch to Safe Mode.'
-          }
-          data-testid="safe-mode-badge-toggle"
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold tracking-wider uppercase shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all cursor-pointer ${
-            safeMode
-              ? 'bg-[#070d1b]/90 border-amber-400/50 text-amber-200 hover:border-amber-300/80'
-              : 'bg-[#070d1b]/85 border-cyan-400/45 text-cyan-200 hover:border-cyan-300/80'
-          }`}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
+        {/* Safe Mode / HD Visual Mode Indicator & 1-Click Toggle (3D hub routes only) */}
+        {is3DHubRoute && (
+          <button
+            type="button"
+            onClick={() => setSafePerformanceModeOverride(safeMode ? 'hd' : 'safe')}
+            aria-pressed={safeMode}
+            aria-label={safeMode ? 'Safe Mode active. Click to switch to Full HD' : 'Full HD mode active. Click to switch to Safe Mode'}
+            title={
               safeMode
-                ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
-                : 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+                ? 'Safe Mode active (lighter GPU/RAM). Click to switch to Full HD.'
+                : 'Full HD mode active. Click to switch to Safe Mode.'
+            }
+            data-testid="safe-mode-badge-toggle"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold tracking-wider uppercase shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all cursor-pointer ${
+              safeMode
+                ? 'bg-[#070d1b]/90 border-amber-400/50 text-amber-200 hover:border-amber-300/80'
+                : 'bg-[#070d1b]/85 border-cyan-400/45 text-cyan-200 hover:border-cyan-300/80'
             }`}
-          />
-          <span>{safeMode ? 'Safe Mode' : 'HD'}</span>
-        </button>
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                safeMode
+                  ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                  : 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+              }`}
+            />
+            <span>{safeMode ? 'Safe Mode' : 'HD'}</span>
+          </button>
+        )}
 
         {/* Floating Universal Page Tint Button */}
         <button
           type="button"
           onClick={() => {
             setBgTimerOpen(false);
+            setExplorePromptOpen(false);
             setPickerOpen((prev) => !prev);
           }}
           aria-expanded={pickerOpen}
           aria-label="Open Page Color Tint Picker"
-          title="Page Color Tint"
+          title={
+            tint.enabled && tintSuspendedForExplore
+              ? 'Page Color Tint (Paused for 3D Tour — click to resume)'
+              : 'Page Color Tint'
+          }
+          data-testid="global-tint-trigger"
           className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#070d1b]/85 hover:bg-[#0d172e]/95 border border-white/20 hover:border-[#60A9FF]/70 text-slate-200 hover:text-white text-[11px] font-semibold backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all cursor-pointer"
         >
           <Palette className="w-3.5 h-3.5 text-[#60A9FF] group-hover:scale-110 transition-transform" />
           <span className="hidden sm:inline">Tint</span>
           {tint.enabled && (
             <span
-              className="w-2.5 h-2.5 rounded-full border border-white/60 shadow-[0_0_8px_currentColor]"
+              className={`w-2.5 h-2.5 rounded-full border border-white/60 ${
+                tintSuspendedForExplore ? 'opacity-40' : 'shadow-[0_0_8px_currentColor]'
+              }`}
               style={{
                 background: tint.rainbow ? RAINBOW_SWATCH_BG : tint.color,
                 color: tint.rainbow ? '#A855F7' : tint.color,

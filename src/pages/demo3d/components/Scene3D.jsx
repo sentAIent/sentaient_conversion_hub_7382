@@ -11,6 +11,7 @@ import analytics from '../../../services/ComprehensiveAnalytics';
 import { useAutoTour } from '../navigation/useAutoTour';
 import SentaientLogoSideCard from './SentaientLogoSideCard';
 import { isSafePerformanceMode, isUltraLowMemoryDevice } from '../../../utils/devicePerformance';
+import { emitWorldEntered, normalizeWorldWidgetId } from '../../../services/worldWidgetCoordinator';
 
 const WORLD_BRAND_LOGO_RE = /(sentaient_logo_final|cloveh2o_logo|mindwave-ring-logo|mindwave-lotus-clean|icebreaker_logo|interstellar_logo_final|elevate_logo_final|fantasyquant_wizard_bright|sphinx_logo_final|maya_logo_final|legal_eagle_logo|lightspeed_logo_gold|liquid_logo_gold|contango_quant_logo_new|pyramid_logo_final|matrix_logo_bright|autopilot_logo)\.png/i;
 
@@ -37,6 +38,63 @@ const TabVisibilityBridge = ({ isTabVisible }) => {
       invalidate();
     }
   }, [isTabVisible, invalidate]);
+  return null;
+};
+
+/**
+ * Forces R3F WebGL canvas & viewport to match the full screen on mobile/tablet Chrome,
+ * preventing top-left quadrant rendering after initial mount, orientation change, or address-bar resize.
+ */
+const CanvasViewportGuard = () => {
+  const { gl, camera, size, invalidate } = useThree();
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const dom = gl?.domElement;
+      if (!dom) return;
+      dom.style.position = 'absolute';
+      dom.style.top = '0';
+      dom.style.left = '0';
+      dom.style.width = '100%';
+      dom.style.height = '100%';
+      dom.style.display = 'block';
+
+      const parent = dom.parentElement;
+      const rect = parent?.getBoundingClientRect?.();
+      const targetW = Math.max(1, Math.round(rect?.width || window.innerWidth || size.width || 1));
+      const targetH = Math.max(1, Math.round(rect?.height || window.innerHeight || size.height || 1));
+
+      if (typeof gl.setSize === 'function') {
+        gl.setSize(targetW, targetH, false);
+      }
+      if (typeof gl.setViewport === 'function') {
+        gl.setViewport(0, 0, targetW, targetH);
+      }
+      if (camera && camera.isPerspectiveCamera) {
+        const nextAspect = targetW / targetH;
+        if (!Number.isFinite(camera.aspect) || Math.abs(camera.aspect - nextAspect) > 0.001) {
+          camera.aspect = nextAspect;
+          camera.updateProjectionMatrix();
+        }
+      }
+      invalidate();
+    };
+
+    syncViewport();
+    const t1 = window.setTimeout(syncViewport, 150);
+    const t2 = window.setTimeout(syncViewport, 600);
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
+    };
+  }, [gl, camera, size.width, size.height, invalidate]);
+
   return null;
 };
 
@@ -343,6 +401,7 @@ const HTMLStations = () => {
   const overlayRef = useRef();
   const cardRef = useRef();
   const hubTourRef = useRef();
+  const mobileHintRef = useRef();
   const logoImgRef = useRef();
   const statusDotRef = useRef();
   const categoryRef = useRef();
@@ -357,6 +416,7 @@ const HTMLStations = () => {
   
   // Keep track of the currently active world to avoid redundant DOM updates
   const activeWorldRef = useRef(null);
+  const emittedWorldIdRef = useRef(null);
 
   useWaypointControls(scroll);
 
@@ -370,7 +430,13 @@ const HTMLStations = () => {
     }
     const handleResize = () => { activeWorldRef.current = null; };
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (emittedWorldIdRef.current !== null) {
+        emittedWorldIdRef.current = null;
+        emitWorldEntered(null);
+      }
+    };
   }, []);
 
   useFrame(() => {
@@ -387,12 +453,16 @@ const HTMLStations = () => {
         backRef.current.style.transform = show ? 'translateY(0px)' : 'translateY(-10px)';
     }
 
-    // Hub Auto Tour Launcher visibility
+    // Hub Auto Tour Launcher & Mobile Scroll Hint visibility
+    const showHub = progress < 0.008 && !hubZoomedIn && !tour.isActive;
     if (hubTourRef.current) {
-        const showHub = progress < 0.008 && !hubZoomedIn && !tour.isActive;
         hubTourRef.current.style.opacity = showHub ? '1' : '0';
         hubTourRef.current.style.pointerEvents = showHub ? 'auto' : 'none';
         hubTourRef.current.style.transform = showHub ? 'translate(-50%, 0)' : 'translate(-50%, 15px)';
+    }
+    if (mobileHintRef.current) {
+        mobileHintRef.current.style.opacity = showHub ? '1' : '0';
+        mobileHintRef.current.style.transform = showHub ? 'translate(-50%, 0)' : 'translate(-50%, 10px)';
     }
 
     // World overlay visibility and content
@@ -416,6 +486,11 @@ const HTMLStations = () => {
             // Only update DOM if the world changed
             if (activeWorldRef.current !== world.name) {
                 activeWorldRef.current = world.name;
+                const nextWorldId = normalizeWorldWidgetId(world.name);
+                if (emittedWorldIdRef.current !== nextWorldId) {
+                  emittedWorldIdRef.current = nextWorldId;
+                  emitWorldEntered(world.name);
+                }
                 const conf = WORLD_CONFIG[world.name] || {
                   category: 'AUTONOMOUS WORLD EXPERIENCE',
                   index: 'SYSTEM',
@@ -645,6 +720,10 @@ const HTMLStations = () => {
             overlayRef.current.style.pointerEvents = 'none';
             if (activeWorldRef.current !== null) {
               activeWorldRef.current = null;
+              if (emittedWorldIdRef.current !== null) {
+                emittedWorldIdRef.current = null;
+                emitWorldEntered(null);
+              }
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new Event('sentaient:exempt-sync'));
               }
@@ -1203,7 +1282,7 @@ const HTMLStations = () => {
       {/* Home Hub Auto Tour Floating Launcher Bar */}
       <div 
         ref={hubTourRef}
-        className="demo3d-hub-tour-bar"
+        className="demo3d-hub-tour-bar demo3d-autotour-bar-pulse"
         style={{
           position: 'fixed',
           bottom: '16px',
@@ -1221,13 +1300,12 @@ const HTMLStations = () => {
           background: 'linear-gradient(135deg, rgba(8, 14, 28, 0.92) 0%, rgba(3, 7, 18, 0.97) 100%)',
           backdropFilter: 'blur(24px) saturate(190%)',
           WebkitBackdropFilter: 'blur(24px) saturate(190%)',
-          border: '1px solid rgba(56, 189, 248, 0.45)',
-          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.85), 0 0 20px rgba(56, 189, 248, 0.25)',
           pointerEvents: 'auto',
           transition: 'opacity 0.35s ease, transform 0.35s ease'
         }}
       >
         <button
+          className="demo3d-autotour-attention"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -1238,7 +1316,6 @@ const HTMLStations = () => {
             alignItems: 'center',
             gap: '8px',
             background: 'transparent',
-            border: 'none',
             color: '#ffffff',
             fontFamily: "'Space Grotesk', 'Inter', sans-serif",
             fontSize: '11.5px',
@@ -1250,7 +1327,10 @@ const HTMLStations = () => {
           onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.03)'}
           onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1.0)'}
         >
+          <span aria-hidden="true" className="demo3d-autotour-glow-bg" />
           <span style={{ 
+            position: 'relative',
+            zIndex: 1,
             width: '26px', 
             height: '26px', 
             borderRadius: '50%', 
@@ -1262,7 +1342,7 @@ const HTMLStations = () => {
           }}>
             <span style={{ color: '#fff', fontSize: '11px', marginLeft: '1px' }}>▶</span>
           </span>
-          <span>
+          <span style={{ position: 'relative', zIndex: 1 }}>
             <span className="demo3d-hub-tour-start-prefix">START </span>
             <span>AUTO TOUR</span>
           </span>
@@ -1325,6 +1405,20 @@ const HTMLStations = () => {
             +
           </button>
         </div>
+      </div>
+
+      {/* Mobile & Tablet Scroll Direction Hint */}
+      <div
+        ref={mobileHintRef}
+        className="demo3d-mobile-scroll-hint"
+        data-testid="mobile-scroll-hint"
+        aria-live="polite"
+      >
+        <span className="demo3d-scroll-hint-arrow">↑</span>
+        <span>Scroll up: Forward</span>
+        <span className="demo3d-scroll-hint-sep">•</span>
+        <span className="demo3d-scroll-hint-arrow">↓</span>
+        <span>Scroll down: Back</span>
       </div>
 
       {/* Toroidal Field Showcase Controls (Home Hub & SentAIent World Close-Up) */}
@@ -1451,6 +1545,8 @@ const Scene3D = () => {
       : false
   );
   const [safeMode, setSafeMode] = useState(() => isSafePerformanceMode());
+  const [webglContextLost, setWebglContextLost] = useState(false);
+  const canvasCleanupRef = useRef(null);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -1467,6 +1563,8 @@ const Scene3D = () => {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('sentaient:maya-expanded-change', onMayaExpanded);
       window.removeEventListener('sentaient:safe-mode-change', onSafeModeChange);
+      canvasCleanupRef.current?.();
+      canvasCleanupRef.current = null;
     };
   }, []);
 
@@ -1480,7 +1578,27 @@ const Scene3D = () => {
       frameloop={isSceneActive ? 'always' : 'never'}
       camera={{ fov: 55, near: 2, far: 25000, position: [0, 0, 1210] }}
       dpr={canvasDpr} 
+      resize={{ scroll: false, debounce: { scroll: 50, resize: 0 } }}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
       gl={{ antialias: false, alpha: true, powerPreference: safeMode ? 'default' : 'high-performance' }}
+      onCreated={({ gl }) => {
+        canvasCleanupRef.current?.();
+        const canvas = gl?.domElement;
+        if (!canvas) return;
+        const onContextLost = (e) => {
+          e.preventDefault();
+          setWebglContextLost(true);
+        };
+        const onContextRestored = () => {
+          setWebglContextLost(false);
+        };
+        canvas.addEventListener('webglcontextlost', onContextLost, false);
+        canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+        canvasCleanupRef.current = () => {
+          canvas.removeEventListener('webglcontextlost', onContextLost, false);
+          canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
+        };
+      }}
     >
       {/* Background color removed for transparency */}
       
@@ -1488,6 +1606,7 @@ const Scene3D = () => {
         
         {/* The 3D World */}
         <TabVisibilityBridge isTabVisible={isSceneActive} />
+        <CanvasViewportGuard />
         <React.Suspense fallback={null}>
           <CameraController />
           <TimelineManager />
@@ -1503,15 +1622,15 @@ const Scene3D = () => {
 
       </ScrollControls>
       
-      {/* Lightweight half-res Bloom in Safe Mode; bypassed only on ultra-low-memory (<=3GB) devices */}
-      {!ultraLowMem && (
+      {/* Bypass multi-pass float16 Bloom in Safe Mode, ultra-low-memory devices, or lost WebGL context */}
+      {!safeMode && !ultraLowMem && !webglContextLost && (
         <EffectComposer disableNormalPass multisampling={0}>
           <Bloom 
             luminanceThreshold={0.90} 
             mipmapBlur 
             intensity={0.88}
-            resolutionScale={safeMode ? 0.5 : 1}
-            levels={safeMode ? 4 : 8}
+            resolutionScale={1}
+            levels={8}
           />
         </EffectComposer>
       )}

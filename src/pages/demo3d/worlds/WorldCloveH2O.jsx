@@ -150,7 +150,7 @@ const WorldCloveH2O = ({ position, rotation, visible }) => {
 
   useEffect(() => {
     const loader = new THREE.TextureLoader();
-    loader.load('/cloveh2o_logo.png', (texture) => {
+    loader.load('/cloveh2o_logo.png?v=2', (texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       setLogoTexture(texture);
     });

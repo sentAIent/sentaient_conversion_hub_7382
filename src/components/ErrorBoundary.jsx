@@ -4,7 +4,7 @@ import analytics from '../services/ComprehensiveAnalytics';
 const CHUNK_ERROR_RE =
   /Failed to fetch dynamically imported module|ChunkLoadError|Loading chunk|Importing a module script failed/i;
 const CHUNK_HEAL_KEY = 'ls_chunk_heal_ts';
-const CHUNK_HEAL_COOLDOWN_MS = 15_000;
+const CHUNK_HEAL_COOLDOWN_MS = 60_000;
 
 function isChunkLoadError(message) {
   return CHUNK_ERROR_RE.test(String(message || ''));
@@ -66,15 +66,20 @@ export class LightSpeedRecoveryShield extends React.Component {
     });
 
     if (chunkFailure && typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
-      try {
-        const lastAttempt = Number(sessionStorage.getItem(CHUNK_HEAL_KEY) || 0);
-        const now = Date.now();
-        if (!Number.isFinite(lastAttempt) || now - lastAttempt > CHUNK_HEAL_COOLDOWN_MS) {
-          sessionStorage.setItem(CHUNK_HEAL_KEY, String(now));
-          window.location.reload();
+      const host = String(window.location?.hostname || '').toLowerCase();
+      const isLocalDev =
+        Boolean(import.meta?.env?.DEV) || host === 'localhost' || host === '127.0.0.1';
+      if (!isLocalDev) {
+        try {
+          const lastAttempt = Number(sessionStorage.getItem(CHUNK_HEAL_KEY) || 0);
+          const now = Date.now();
+          if (!Number.isFinite(lastAttempt) || now - lastAttempt > CHUNK_HEAL_COOLDOWN_MS) {
+            sessionStorage.setItem(CHUNK_HEAL_KEY, String(now));
+            window.location.reload();
+          }
+        } catch {
+          // Ignore sessionStorage restrictions and keep manual recovery UI visible
         }
-      } catch {
-        // Ignore sessionStorage restrictions and keep manual recovery UI visible
       }
     }
   }

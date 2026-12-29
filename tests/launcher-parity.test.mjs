@@ -96,3 +96,21 @@ test('Routes stacking observers track both collapsed and expanded launcher state
   assert.equal(routes.includes('[data-testid="mindwave-launcher-collapsed-circle"]'), true);
   assert.equal(routes.includes('[data-testid="mindwave-launcher-expanded"]'), true);
 });
+
+test('MindWave and Sphinx launchers and windows sit above Page Tint with opaque dark backgrounds', () => {
+  const mw = read('src/components/ecosystem/MindWaveEmbedWidget.jsx');
+  const sx = read('src/components/ecosystem/SphinxEmbedHostWidget.jsx');
+
+  assert.equal(mw.includes('z-[9991]'), true);
+  assert.equal(mw.includes('z-[9992]'), true);
+  assert.equal(mw.includes('z-[9993]'), true);
+  assert.equal(mw.includes('0.985'), true);
+  assert.equal(mw.includes('rgba(7, 13, 27, 0.98)'), true);
+  assert.equal(mw.includes('data-tint-exempt="mindwave-embed"'), true);
+
+  assert.equal(sx.includes('zIndex: 9991'), true);
+  assert.equal(sx.includes('zIndex: 9992'), true);
+  assert.equal(sx.includes('zIndex: 9993'), true);
+  assert.equal(sx.includes('0.985'), true);
+  assert.equal(sx.includes('data-tint-exempt="sphinx-embed"'), true);
+});

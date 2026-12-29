@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Helmet } from 'react-helmet';
 import { LayoutGrid, KeyRound } from 'lucide-react';
 import Header from '../../components/ui/Header';
@@ -12,6 +12,12 @@ import MiniSandboxDrawer from '../../components/ecosystem/MiniSandboxDrawer';
 import { usePassport } from '../../context/PassportContext';
 import { MAYA_EXPLAIN_APP_EVENT } from '../../services/mayaEngine';
 import { navigateToWorldByApp, controlUniverseTour } from '../../services/ecosystemBridge';
+import {
+  EXCLUSIVE_WIDGET_OPEN_EVENT,
+  WORLD_ENTERED_EVENT,
+  emitExclusiveWidgetOpen,
+  resolveWorldWidgetAction,
+} from '../../services/worldWidgetCoordinator';
 
 const ReturnToHubButton = () => {
   const [visible, setVisible] = useState(false);
@@ -104,10 +110,19 @@ const ReturnToHubButton = () => {
 const Demo3DHome = () => {
   const { passport } = usePassport();
   const [mayaOpen, setMayaOpen] = useState(false);
+  const [mayaViewMode, setMayaViewMode] = useState('mini');
   const [pendingAppBriefing, setPendingAppBriefing] = useState(null);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [sandboxApp, setSandboxApp] = useState(null);
+  const mayaAutoExpandedRef = useRef(false);
+
+  const openMayaManually = () => {
+    mayaAutoExpandedRef.current = false;
+    setMayaViewMode((window._currentProgress || 0) > 0.015 ? 'mini' : 'standard');
+    emitExclusiveWidgetOpen('maya');
+    setMayaOpen(true);
+  };
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
@@ -121,8 +136,31 @@ const Demo3DHome = () => {
       }
     };
     window._openEcosystemDirectory = () => setDirectoryOpen(true);
-    window._openMayaConcierge = () => setMayaOpen(true);
+    window._openMayaConcierge = openMayaManually;
     window._openPassportModal = () => setPassportOpen(true);
+
+    const onWorldEntered = (ev) => {
+      const action = resolveWorldWidgetAction(
+        'maya',
+        ev?.detail?.worldId || null,
+        mayaAutoExpandedRef.current
+      );
+      if (action === 'expand') {
+        mayaAutoExpandedRef.current = true;
+        setMayaViewMode('mini');
+        emitExclusiveWidgetOpen('maya');
+        setMayaOpen(true);
+      } else if (action === 'collapse') {
+        mayaAutoExpandedRef.current = false;
+        setMayaOpen(false);
+      }
+    };
+    const onExclusiveOpen = (ev) => {
+      if (ev?.detail?.source && ev.detail.source !== 'maya') {
+        mayaAutoExpandedRef.current = false;
+        setMayaOpen(false);
+      }
+    };
 
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -135,14 +173,18 @@ const Demo3DHome = () => {
       if (!appId) return;
       setPendingAppBriefing(appId);
       if (ev?.detail?.openModal !== false) {
-        setMayaOpen(true);
+        openMayaManually();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener(MAYA_EXPLAIN_APP_EVENT, onExplainApp);
+    window.addEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+    window.addEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(MAYA_EXPLAIN_APP_EVENT, onExplainApp);
+      window.removeEventListener(WORLD_ENTERED_EVENT, onWorldEntered);
+      window.removeEventListener(EXCLUSIVE_WIDGET_OPEN_EVENT, onExclusiveOpen);
       delete window._openEcosystemSandbox;
       delete window._openEcosystemDirectory;
       delete window._openMayaConcierge;
@@ -191,7 +233,7 @@ const Demo3DHome = () => {
   }, []);
 
   return (
-    <div className="relative w-full h-[100dvh] bg-gradient-to-b from-[#0a0a1a] to-[#020205] font-sans text-white overflow-hidden">
+    <div className="fixed inset-0 w-full h-[100dvh] min-h-[100dvh] bg-gradient-to-b from-[#0a0a1a] to-[#020205] font-sans text-white overflow-hidden">
       <Helmet>
         <title>sentAIent | Quantum Wormhole Experience</title>
         <meta
@@ -210,7 +252,7 @@ const Demo3DHome = () => {
       </div>
 
       {/* Full screen 3D Canvas */}
-      <div className="absolute inset-0 z-0">
+      <div className="absolute inset-0 w-full h-full z-0">
         <Scene3D />
       </div>
 
@@ -252,7 +294,7 @@ const Demo3DHome = () => {
       {/* Bottom-Right Maya Concierge Launcher */}
       <MayaLauncherButton
         isOpen={mayaOpen}
-        onClick={() => setMayaOpen(true)}
+        onClick={openMayaManually}
         appId="sentaient"
         analyticsContext={{
           embedSource: 'sentaient_site',
@@ -265,7 +307,12 @@ const Demo3DHome = () => {
       {/* Ecosystem Overlays */}
       <AskMayaConcierge
         isOpen={mayaOpen}
-        onClose={() => setMayaOpen(false)}
+        viewMode={mayaViewMode}
+        onViewModeChange={setMayaViewMode}
+        onClose={() => {
+          mayaAutoExpandedRef.current = false;
+          setMayaOpen(false);
+        }}
         appId="sentaient"
         analyticsContext={{
           embedSource: 'sentaient_site',

@@ -1361,8 +1361,8 @@ exports.handler = async (event) => {
       }
 
       if (tasks.length > 0) {
-        const results = await Promise.all(tasks);
-        persisted = results.some((r) => r.ok);
+        const results = await Promise.allSettled(tasks);
+        persisted = results.some((r) => r.status === 'fulfilled' && r.value?.ok);
       }
     }
 

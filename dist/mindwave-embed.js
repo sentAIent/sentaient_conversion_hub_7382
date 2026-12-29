@@ -214,9 +214,16 @@
   // Launcher row (expanded pill or collapsed logo circle + optional quick pause button while playing)
   var dockEdge = position === 'bottom-right' ? 'right' : 'left';
   var COLLAPSED_STORAGE_KEY = 'sentaient_mindwave_launcher_collapsed_v1';
-  var isPillCollapsed = false;
+  var attrStartExpanded = scriptEl && scriptEl.getAttribute('data-mindwave-start-expanded');
+  var defaultCollapsed = !(attrStartExpanded === 'true' || attrStartExpanded === '1' || parsedConfig.startExpanded === true);
+  var isPillCollapsed = defaultCollapsed;
   try {
-    isPillCollapsed = window.localStorage && window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === '1';
+    if (window.localStorage) {
+      var savedCollapsed = window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      if (savedCollapsed !== null) {
+        isPillCollapsed = savedCollapsed !== '0';
+      }
+    }
   } catch (e) {}
 
   var launcherRow = document.createElement('div');

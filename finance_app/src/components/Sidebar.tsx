@@ -21,7 +21,8 @@ export default function Sidebar() {
 
   return (
     <div className="flex flex-col w-64 bg-gray-900 text-white min-h-screen print-hide">
-      <div className="p-6">
+      <div className="p-6 flex items-center gap-3">
+        <img src="/logo.png" alt="Liquid" className="w-8 h-8 object-contain" />
         <h2 className="text-2xl font-bold text-blue-400">Liquid</h2>
       </div>
       

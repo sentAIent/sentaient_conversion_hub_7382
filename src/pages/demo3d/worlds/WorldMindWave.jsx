@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useScroll, Text } from '@react-three/drei';
+import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import HologramGuide from '../components/HologramGuide';
 
@@ -132,27 +132,41 @@ const HologramText = ({ position, visible }) => {
 };
 
 const WorldMindWave = ({ position, visible }) => {
-  const scroll = useScroll();
   const waterMaterialRef = useRef();
   const skyMaterialRef = useRef();
   const logoRef = useRef();
   const sunRef = useRef();
   const [logoTex, setLogoTex] = useState(null);
   const [sunTex, setSunTex] = useState(null);
-  const [textLocked, setTextLocked] = useState(false);
-  const textLockRef = useRef({ triggered: false, timer: 0 });
   
   useEffect(() => {
-    window.mindwaveLocked = false;
+    let cancelled = false;
+    let loadedLogo = null;
+    let loadedSun = null;
     new THREE.TextureLoader().load('/mindwave-lotus-clean.png', (tex) => {
+      if (cancelled) {
+        tex.dispose();
+        return;
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
+      loadedLogo = tex;
       setLogoTex(tex);
     });
     new THREE.TextureLoader().load('/tribal-sun.png', (tex) => {
+      if (cancelled) {
+        tex.dispose();
+        return;
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
+      loadedSun = tex;
       setSunTex(tex);
     });
+    return () => {
+      cancelled = true;
+      loadedLogo?.dispose();
+      loadedSun?.dispose();
+    };
   }, []);
   
   // Extract Z from position prop
@@ -168,34 +182,8 @@ const WorldMindWave = ({ position, visible }) => {
     uOpacity: { value: 1.0 }
   }), []);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     if (!visible) return;
-    
-    const p = scroll.offset;
-    
-    // Trigger text lock in MindWave
-    if (!window._isTransitActive && !textLockRef.current.triggered && p >= 0.075) {
-      textLockRef.current.triggered = true;
-      setTextLocked(true);
-      window.mindwaveLocked = true;
-      if (scroll.el) {
-        scroll.el.style.overflow = 'hidden';
-        scroll.el.scrollTop = 0.08 * (scroll.el.scrollHeight - scroll.el.clientHeight);
-      }
-    }
-    
-    if (window.mindwaveLocked) {
-      if (scroll.el) {
-        scroll.el.scrollTop = 0.08 * (scroll.el.scrollHeight - scroll.el.clientHeight);
-      }
-      textLockRef.current.timer += delta;
-      // Unlock after 1.5 seconds
-      if (textLockRef.current.timer > 1.5) {
-        window.mindwaveLocked = false;
-        setTextLocked(false);
-        if (scroll.el) scroll.el.style.overflow = 'auto';
-      }
-    }
     
     const time = state.clock.elapsedTime;
     const worldFade = THREE.MathUtils.smoothstep(-state.camera.position.z, 510, 740);
@@ -239,7 +227,7 @@ const WorldMindWave = ({ position, visible }) => {
   return (
     <group visible={visible} position={position}>
       {/* Sky / Horizon Dome */}
-      <mesh rotation={[0, 0, 0]} position={[0, 0, 0]}>
+      <mesh rotation={[0, 0, 0]} position={[0, 0, 0]} renderOrder={-10}>
         <cylinderGeometry args={[680, 680, 4000, 64, 1, true]} />
         <shaderMaterial
           ref={skyMaterialRef}
@@ -253,7 +241,7 @@ const WorldMindWave = ({ position, visible }) => {
       </mesh>
 
       {/* Cymatic Lake Floor - Contained cleanly behind Toroidal Field */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, -230]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, -230]} renderOrder={2}>
         <planeGeometry args={[1600, 1400, 128, 128]} />
         <shaderMaterial
           ref={waterMaterialRef}
@@ -268,7 +256,7 @@ const WorldMindWave = ({ position, visible }) => {
       
       {/* Tribal Sun glowing behind logo */}
       {sunTex && (
-        <mesh ref={sunRef} position={[0, 245, -85]}>
+        <mesh ref={sunRef} position={[0, 245, -85]} renderOrder={5}>
           <planeGeometry args={[260, 260]} />
           <meshBasicMaterial 
             map={sunTex} 
@@ -284,13 +272,14 @@ const WorldMindWave = ({ position, visible }) => {
 
       {/* MindWave Logo (Nestled perfectly inside tribal sun inner circle) */}
       {logoTex && (
-        <mesh ref={logoRef} position={[0, 245, -80]}>
+        <mesh ref={logoRef} position={[0, 245, -80]} renderOrder={10}>
           <planeGeometry args={[143, 143]} />
           <meshBasicMaterial 
             map={logoTex} 
             transparent={true} 
             side={THREE.DoubleSide} 
             depthWrite={false}
+            toneMapped={false}
           />
         </mesh>
       )}

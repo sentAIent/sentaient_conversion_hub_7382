@@ -9,6 +9,7 @@ export const USER_PREFS_EVENT = 'sentaient:user-prefs-changed';
 export const PAGE_TINT_EVENT = 'sentaient:page-tint-changed';
 
 export const VALID_PAGE_TINT_MODES = new Set(['ambient', 'color', 'soft-light']);
+export const VALID_TINT_AUTO_DISENGAGE_MODES = new Set(['ask', 'auto', 'keep']);
 
 export const PAGE_TINT_SWATCHES = [
   '#60A9FF',
@@ -92,6 +93,7 @@ export const DEFAULT_USER_PREFS = Object.freeze({
   hubBackgroundVortex: true,
   hubBackgroundAutoScroll: true,
   hubBackgroundAutoSeconds: HUB_BG_AUTO_DEFAULT_SECONDS,
+  tintAutoDisengage: 'ask',
   cursor: DEFAULT_CURSOR_PREFS,
   pageTint: DEFAULT_PAGE_TINT,
 });
@@ -245,6 +247,7 @@ export function applyUserPreferencesToDocument(prefs) {
     document.documentElement.dataset.cursorShape = prefs.cursor?.shape || 'sun2';
     document.documentElement.dataset.pageTintColor = prefs.pageTint?.color || DEFAULT_PAGE_TINT.color;
     document.documentElement.dataset.pageTintEnabled = prefs.pageTint?.enabled ? 'true' : 'false';
+    document.documentElement.dataset.tintAutoDisengage = prefs.tintAutoDisengage || 'ask';
     window.__sentaientPrefs = { ...prefs, hubBackgroundMode: bgMode, hubBackgroundVortex: bgMode !== 'void' };
   } catch {
     // ignore DOM write restrictions
@@ -283,6 +286,9 @@ export function loadUserPreferences() {
     const pageTint = isCurrentDefaults && parsed?.pageTint
       ? sanitizePageTintPrefs(parsed.pageTint)
       : expDefaults.pageTint;
+    const tintAutoDisengage = VALID_TINT_AUTO_DISENGAGE_MODES.has(parsed?.tintAutoDisengage)
+      ? parsed.tintAutoDisengage
+      : 'ask';
 
     return {
       defaultsVersion: USER_PREFS_DEFAULTS_VERSION,
@@ -298,6 +304,7 @@ export function loadUserPreferences() {
       hubBackgroundVortex: hubBackgroundMode !== 'void',
       hubBackgroundAutoScroll,
       hubBackgroundAutoSeconds: sanitizeHubBgAutoSeconds(parsed?.hubBackgroundAutoSeconds),
+      tintAutoDisengage,
       cursor: sanitizeCursorPrefs(parsed?.cursor),
       pageTint,
     };
@@ -323,6 +330,9 @@ export function saveUserPreferences(patch = {}) {
   }
   if (!VALID_RING_ROTATION_DIRECTIONS.has(next.ringRotationDirection)) {
     next.ringRotationDirection = DEFAULT_USER_PREFS.ringRotationDirection;
+  }
+  if (!VALID_TINT_AUTO_DISENGAGE_MODES.has(next.tintAutoDisengage)) {
+    next.tintAutoDisengage = DEFAULT_USER_PREFS.tintAutoDisengage;
   }
   let nextBgMode;
   if (VALID_HUB_BACKGROUND_MODES.has(patch?.hubBackgroundMode)) {

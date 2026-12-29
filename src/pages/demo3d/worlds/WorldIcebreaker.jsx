@@ -465,41 +465,24 @@ const preventInputEvent = (e) => {
 };
 
 let isInputLocked = false;
+let activeMeltSafetyTimer = null;
 
-export const lockIcebreakerInput = () => {
-  if (typeof document === 'undefined' || isInputLocked) return;
-  isInputLocked = true;
-
-  let blocker = document.getElementById('icebreaker-input-lock');
-  if (!blocker) {
-    blocker = document.createElement('div');
-    blocker.id = 'icebreaker-input-lock';
-    blocker.style.position = 'fixed';
-    blocker.style.top = '0';
-    blocker.style.left = '0';
-    blocker.style.width = '100vw';
-    blocker.style.height = '100dvh';
-    blocker.style.zIndex = '999999';
-    blocker.style.pointerEvents = 'all';
-    blocker.style.cursor = 'wait';
-    blocker.style.userSelect = 'none';
-    blocker.style.touchAction = 'none';
-    blocker.style.background = 'transparent';
-    document.body.appendChild(blocker);
-  }
-
-  const events = ['wheel', 'touchmove', 'touchstart', 'touchend', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'keydown'];
-  events.forEach((evt) => {
-    window.addEventListener(evt, preventInputEvent, { passive: false, capture: true });
-  });
-
-  if (window._scrollEl) {
-    window._scrollEl.style.overflow = 'hidden';
+const clearMeltSafetyTimer = () => {
+  if (activeMeltSafetyTimer !== null) {
+    clearTimeout(activeMeltSafetyTimer);
+    activeMeltSafetyTimer = null;
   }
 };
 
+export const lockIcebreakerInput = () => {
+  if (typeof document === 'undefined' || isInputLocked) return;
+  // Non-destructive guard only: avoid overflow:'hidden' or capturing full-screen
+  // touch blockers that can deadlock Chrome/Safari on mobile & tablet mid-wormhole.
+  isInputLocked = true;
+};
+
 export const unlockIcebreakerInput = () => {
-  if (typeof document === 'undefined' || !isInputLocked) return;
+  if (typeof document === 'undefined') return;
   isInputLocked = false;
 
   const blocker = document.getElementById('icebreaker-input-lock');
@@ -510,7 +493,7 @@ export const unlockIcebreakerInput = () => {
     window.removeEventListener(evt, preventInputEvent, { capture: true });
   });
 
-  if (window._scrollEl) {
+  if (window._scrollEl && window._scrollEl.style.overflow === 'hidden') {
     window._scrollEl.style.overflow = 'auto';
   }
 };
@@ -559,21 +542,38 @@ export const runIcebreakerMelt = (onComplete) => {
   const easeOutCubic = (t) => 1.0 - Math.pow(1.0 - t, 3);
   const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1.0 - Math.pow(-2 * t + 2, 3) / 2);
 
+  clearMeltSafetyTimer();
+  const finishMeltCleanly = (invokeCallback = true) => {
+    clearMeltSafetyTimer();
+    window.icebreakerThaw = 1.0;
+    if (window._icebreakerCam) {
+      window._icebreakerCam.active = false;
+      window._icebreakerCam = null;
+    }
+    window._icebreakerMeltState = 'completed';
+    window.icebreakerThawLocked = false;
+    window._icebreakerLockCamera = false;
+    window._isWorldActionActive = false;
+    unlockIcebreakerInput();
+    if (invokeCallback && typeof onComplete === 'function') onComplete();
+  };
+
+  // Hard safety timeout so backgrounded/throttled mobile & tablet tabs can never deadlock navigation
+  activeMeltSafetyTimer = setTimeout(() => {
+    if (window._icebreakerMeltState === 'running') {
+      finishMeltCleanly(true);
+    }
+  }, 9500);
+
   const step = (now) => {
-    if (window._icebreakerMeltState !== 'running') return;
+    if (window._icebreakerMeltState !== 'running') {
+      clearMeltSafetyTimer();
+      return;
+    }
 
     // If user or tour advances to another world, cleanly finish Icebreaker and exit immediately
     if (window._isTransitActive && window._currentStationIndex !== 2) {
-      window.icebreakerThaw = 1.0;
-      if (window._icebreakerCam) {
-        window._icebreakerCam.active = false;
-        window._icebreakerCam = null;
-      }
-      window._icebreakerMeltState = 'completed';
-      window.icebreakerThawLocked = false;
-      window._icebreakerLockCamera = false;
-      window._isWorldActionActive = false;
-      unlockIcebreakerInput();
+      finishMeltCleanly(false);
       return;
     }
 
@@ -628,15 +628,6 @@ export const runIcebreakerMelt = (onComplete) => {
       requestAnimationFrame(step);
     } else {
       // Phase 4: Completed - keep fully thawed, hand off to master timeline at elevated campfire position
-      window.icebreakerThaw = 1.0;
-      if (window._icebreakerCam) {
-        window._icebreakerCam.active = false;
-        window._icebreakerCam = null;
-      }
-      window._icebreakerMeltState = 'completed';
-      window.icebreakerThawLocked = false;
-      window._icebreakerLockCamera = false;
-      window._isWorldActionActive = false;
       window._currentProgress = 0.135;
       if (window._scrollObj) {
         window._scrollObj.offset = 0.135;
@@ -647,8 +638,7 @@ export const runIcebreakerMelt = (onComplete) => {
           window._scrollEl.scrollTop = 0.135 * maxScroll;
         }
       }
-      unlockIcebreakerInput();
-      if (typeof onComplete === 'function') onComplete();
+      finishMeltCleanly(true);
     }
   };
   requestAnimationFrame(step);
@@ -670,6 +660,7 @@ const IcebreakerController = () => {
     }
 
     return () => {
+      clearMeltSafetyTimer();
       unlockIcebreakerInput();
     };
   }, [scroll]);
