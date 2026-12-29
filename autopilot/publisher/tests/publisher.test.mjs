@@ -5124,3 +5124,33 @@ test('publishDirectLinkedIn self-heals comment HTTP 403 via PARTIAL_UPDATE and c
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('buildPersonalLinkedInVariant deduplicates inline hook, compacts bullets, and enforces canonical footer order', async () => {
+  const { buildPersonalLinkedInVariant } = await import('../src/direct-publishers.mjs');
+  const inlineMaya =
+    'Meet your expressive 3D AI concierge. Natural voice replies with lifelike 3D facial expression. What stands out in Maya:\n' +
+    '• Natural voice replies with lifelike 3D facial expression\n' +
+    '• Guides visitors, answers questions & explains apps live\n' +
+    '• Works directly inside your web browser in seconds Which step slows your team down most right now? Link in the comments below. Produced by AutoPilot AI. #MayaAI #3DAvatar #SentAIent';
+
+  const result = buildPersonalLinkedInVariant(inlineMaya, {
+    brand: { id: 'maya', name: 'Maya', webUrl: 'https://sentaient.com/maya' },
+    copy: { hook: 'Meet your expressive 3D AI concierge', primaryWebUrl: 'https://sentaient.com/maya' },
+    allowFirstComment: false,
+  });
+
+  const hookMatches = result.match(/Meet your expressive 3D AI concierge/gi) || [];
+  assert.equal(hookMatches.length, 1, 'Hook must appear only once in founder lead');
+  assert.equal(/link in the comments/i.test(result), false, 'Must strip comment promise when comments disabled');
+  assert.equal(/https?:\/\//i.test(result), false, 'Must not include raw https URL');
+  assert.ok(
+    result.includes('• Natural voice replies with lifelike 3D facial expression\n• Guides visitors, answers questions & explains apps live\n• Works directly inside your web browser in seconds'),
+    'Consecutive bullets must be joined with single newline'
+  );
+
+  const ctaIdx = result.indexOf('Explore Maya live in your browser: sentaient.com/maya');
+  const discIdx = result.indexOf('Produced by AutoPilot AI.');
+  const tagIdx = result.indexOf('#MayaAI #3DAvatar #SentAIent');
+  assert.ok(ctaIdx > 0 && discIdx > 0 && tagIdx > 0, 'CTA, disclosure, and hashtags must all be present');
+  assert.ok(ctaIdx < discIdx && discIdx < tagIdx, 'Order must be strictly: plain-domain CTA -> Produced by AutoPilot AI. -> hashtags');
+});

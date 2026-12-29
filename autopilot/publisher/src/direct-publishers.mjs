@@ -492,40 +492,90 @@ export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy, allo
   });
   if (!base) return '';
 
-  const lines = base.split(/\r?\n/);
-  const hashtagLines = lines.filter((l) => /^(#[A-Za-z0-9_]+\s*)+$/.test(l.trim()));
-  const bodyLines = lines
-    .map((l) => l.trim())
-    .filter(
-      (l) =>
-        l &&
-        !/^(#[A-Za-z0-9_]+\s*)+$/.test(l) &&
-        !/^link in the (?:first )?comments?/i.test(l) &&
-        !/^produced by autopilot ai\.?$/i.test(l) &&
-        !/^explore .+ live in your browser:/i.test(l) &&
-        !/^https?:\/\/\S+$/i.test(l)
-    );
+  const tags = [];
+  const addTag = (tag) => {
+    const t = String(tag || '').trim();
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) {
+      tags.push(t);
+    }
+  };
+
+  const bodyLines = [];
+  for (const rawLine of base.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line) continue;
+
+    // Collect standalone hashtag-only lines
+    if (/^(#[A-Za-z0-9_]+\s*)+$/.test(line)) {
+      line.match(/#[A-Za-z0-9_]+/g)?.forEach(addTag);
+      continue;
+    }
+
+    // Extract trailing inline hashtags from the end of a body line
+    const trailingTags = line.match(/(?:\s+#[A-Za-z0-9_]+)+\s*$/);
+    if (trailingTags) {
+      trailingTags[0].match(/#[A-Za-z0-9_]+/g)?.forEach(addTag);
+      line = line.slice(0, trailingTags.index).trim();
+    }
+
+    // Strip inline disclosure, comment-promise, plain-domain CTA, and bare URLs
+    line = line
+      .replace(/\s*produced by autopilot ai\.?\s*/gi, ' ')
+      .replace(/\s*link in the (?:first )?comments?(?: below)?\.?\s*/gi, ' ')
+      .replace(/\s*explore .+ live in your browser:\s*\S+\s*/gi, ' ')
+      .replace(/\s*https?:\/\/\S+\s*/gi, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+
+    if (line) bodyLines.push(line);
+  }
 
   const hookLine = copy?.hook ? String(copy.hook).replace(/[.!?]+$/, '').trim() : '';
   const lead = hookLine
     ? `Sharing what we just shipped at ${brandName} — ${hookLine}.`
     : `Quick founder note on what we're building inside ${brandName}:`;
 
-  const remaining = bodyLines.filter(
+  let remaining = bodyLines.filter(
     (l) => !hookLine || l.toLowerCase().replace(/[.!?]+$/, '') !== hookLine.toLowerCase()
   );
-  const core = remaining.slice(0, 4).join('\n\n');
+
+  // Deduplicate an inline leading hook prefix on the first remaining line
+  if (hookLine && remaining.length > 0) {
+    const escapedHook = hookLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const prefixRe = new RegExp(`^${escapedHook}[.!?:—–-]*\\s*`, 'i');
+    if (prefixRe.test(remaining[0])) {
+      const stripped = remaining[0].replace(prefixRe, '').trim();
+      if (stripped) {
+        remaining[0] = stripped;
+      } else {
+        remaining = remaining.slice(1);
+      }
+    }
+  }
+
+  const keptLines = remaining.slice(0, 6);
+  let core = '';
+  const isBullet = (l) => /^[•\-*]\s/.test(l);
+  for (let i = 0; i < keptLines.length; i += 1) {
+    if (i === 0) {
+      core = keptLines[i];
+    } else if (isBullet(keptLines[i]) && isBullet(keptLines[i - 1])) {
+      core += `\n${keptLines[i]}`;
+    } else {
+      core += `\n\n${keptLines[i]}`;
+    }
+  }
+
   const ctaLine = allowFirstComment
     ? 'Link in the comments below.'
     : buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
-  const footerParts = [ctaLine];
-  if (hashtagLines.length > 0) {
-    footerParts.push(hashtagLines[hashtagLines.length - 1]);
-  }
-  const combined = appendAutopilotCaptionDisclosure(
-    [lead, core, ...footerParts].filter(Boolean).join('\n\n').trim(),
+  const withDisclosure = appendAutopilotCaptionDisclosure(
+    [lead, core, ctaLine].filter(Boolean).join('\n\n').trim(),
     { platform: 'linkedin' }
   );
+  const combined = tags.length > 0
+    ? `${withDisclosure}\n\n${tags.join(' ')}`
+    : withDisclosure;
   return combined.slice(0, 2900);
 }
 
