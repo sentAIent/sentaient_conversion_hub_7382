@@ -245,9 +245,88 @@ export function stripBrokenTemplateLines(text = '') {
   return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+export function formatCleanDisplayDomain({ brandId = 'sentaient', primaryWebUrl = '' } = {}) {
+  const raw = String(primaryWebUrl || '').trim();
+  if (raw) {
+    const cleaned = raw
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .split(/[?#]/)[0]
+      .replace(/\/+$/, '');
+    if (cleaned) return cleaned;
+  }
+  const key = String(brandId || 'sentaient').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return !key || key === 'sentaient' ? 'sentaient.com' : `sentaient.com/${key}`;
+}
+
+export function buildLinkedinPlainDomainCta({
+  brandName = 'SentAIent',
+  brandId = 'sentaient',
+  primaryWebUrl = '',
+} = {}) {
+  const cleanName = String(brandName || 'SentAIent').trim();
+  const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+  return `Explore ${cleanName} live in your browser: ${cleanDomain}`;
+}
+
+const LINKEDIN_COMMENT_PROMISE_LINE_RE = /^\s*link in the (?:first )?comments?(?: below)?\.?\s*$/i;
+const LINKEDIN_COMMENT_PROMISE_INLINE_RE = /\blink in the (?:first )?comments?(?: below)?\.?/gi;
+
+export function replaceLinkedinCommentPromiseWithDomain(
+  commentary = '',
+  { brandName = 'SentAIent', brandId = 'sentaient', primaryWebUrl = '' } = {}
+) {
+  const raw = String(commentary || '').trim();
+  const cta = buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+  const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+  if (!raw) return cta;
+
+  let replaced = false;
+  const lines = raw.split(/\r?\n/);
+  const updatedLines = [];
+  for (const line of lines) {
+    if (LINKEDIN_COMMENT_PROMISE_LINE_RE.test(line)) {
+      updatedLines.push(cta);
+      replaced = true;
+    } else if (LINKEDIN_COMMENT_PROMISE_INLINE_RE.test(line)) {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      const next = line.replace(LINKEDIN_COMMENT_PROMISE_INLINE_RE, cta).replace(/[ \t]{2,}/g, ' ').trim();
+      updatedLines.push(next);
+      replaced = true;
+    } else {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      updatedLines.push(line);
+    }
+  }
+
+  if (replaced) {
+    return updatedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  if (raw.toLowerCase().includes(cleanDomain.toLowerCase())) {
+    return raw;
+  }
+
+  const tagIdx = updatedLines.findIndex(
+    (l, i) => i >= Math.max(0, updatedLines.length - 3) && HASHTAG_ONLY_LINE_RE.test(l.trim())
+  );
+  if (tagIdx !== -1) {
+    const before = updatedLines.slice(0, tagIdx).join('\n').trim();
+    const after = updatedLines.slice(tagIdx).join('\n').trim();
+    return [before, cta, after].filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return `${raw}\n\n${cta}`.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function stripLinksForPlatform(
   text = '',
-  { platform = 'instagram', brandName = 'SentAIent', brandId = 'sentaient' } = {}
+  {
+    platform = 'instagram',
+    brandName = 'SentAIent',
+    brandId = 'sentaient',
+    allowFirstComment = true,
+    primaryWebUrl = '',
+  } = {}
 ) {
   const plat = String(platform || '').trim().toLowerCase();
   const raw = String(text || '');
@@ -275,6 +354,9 @@ export function stripLinksForPlatform(
     if (BARE_URL_LINE_RE.test(trimmed) || URL_INTRO_LINE_RE.test(trimmed)) {
       continue;
     }
+    if (plat === 'linkedin' && allowFirstComment === false && LINKEDIN_COMMENT_PROMISE_LINE_RE.test(trimmed)) {
+      continue;
+    }
     if (URL_RE.test(trimmed)) {
       URL_RE.lastIndex = 0;
       const withoutUrl = trimmed
@@ -288,6 +370,13 @@ export function stripLinksForPlatform(
       continue;
     }
     URL_RE.lastIndex = 0;
+    if (plat === 'linkedin' && allowFirstComment === false && LINKEDIN_COMMENT_PROMISE_INLINE_RE.test(line)) {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      const cleaned = line.replace(LINKEDIN_COMMENT_PROMISE_INLINE_RE, '').replace(/[ \t]{2,}/g, ' ').trim();
+      if (cleaned) bodyLines.push(cleaned);
+      continue;
+    }
+    LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
     bodyLines.push(line);
   }
 
@@ -313,7 +402,12 @@ export function stripLinksForPlatform(
       ctaLine = 'Link in the first comment.';
     }
   } else if (plat === 'linkedin') {
-    if (!/\bin the comments\b|\bfirst comment\b|\bcomment below\b/i.test(lower)) {
+    if (allowFirstComment === false) {
+      const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+      if (!lower.includes(cleanDomain.toLowerCase())) {
+        ctaLine = buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+      }
+    } else if (!/\bin the comments\b|\bfirst comment\b|\bcomment below\b/i.test(lower)) {
       ctaLine = 'Link in the comments below.';
     }
   }
@@ -415,6 +509,106 @@ export function resolveNonCannibalizingIgPlacements({
   return ordered;
 }
 
+/**
+ * Splits Instagram placements across multiple linked Business Manager accounts so
+ * ZERO byte-identical media assets are uploaded simultaneously across accounts.
+ * - Account 0 (primary hub/account): gets primary non-cannibalizing placements (e.g. ['reel', 'story'] or ['post', 'story'])
+ * - Account 1 (secondary): gets strictly DIFFERENT media type (e.g. ['post'] 4:5 cover/carousel if primary got Reel, or ['reel'] if primary got Carousel)
+ * - Account 2+: gets unused 'story' only, or skipped
+ */
+export function resolveMultiAccountIgPlacements({
+  accountIds = [],
+  requestedPlacements = [],
+  formatId = '',
+  hasCarousel = false,
+  hasCard = false,
+  hasVideo = false,
+  hasStory = false,
+  allowSimultaneousPostAndReel = false,
+  allowIdenticalPixelCrosspost = false,
+} = {}) {
+  const ids = Array.isArray(accountIds) ? accountIds.filter(Boolean) : [];
+  const plan = {};
+  if (ids.length === 0) return plan;
+
+  if (ids.length === 1 || allowIdenticalPixelCrosspost) {
+    const per = resolveNonCannibalizingIgPlacements({
+      requestedPlacements,
+      formatId,
+      hasCarousel,
+      hasVideo,
+      allowSimultaneousPostAndReel,
+    });
+    for (const id of ids) plan[id] = [...per];
+    return plan;
+  }
+
+  const ordered = ['post', 'reel', 'story'].filter((p) =>
+    (Array.isArray(requestedPlacements) ? requestedPlacements : [])
+      .map((x) => String(x || '').trim().toLowerCase())
+      .includes(p)
+  );
+  const wantPost = ordered.includes('post') && (hasCard || hasCarousel);
+  const wantReel = ordered.includes('reel') && hasVideo;
+  const wantStory = ordered.includes('story') && (hasStory || hasCard);
+
+  const primary = resolveNonCannibalizingIgPlacements({
+    requestedPlacements: ordered,
+    formatId,
+    hasCarousel,
+    hasVideo,
+    allowSimultaneousPostAndReel,
+  });
+  const used = new Set(primary);
+  plan[ids[0]] = primary;
+
+  if (ids[1]) {
+    const secondary = [];
+    if (primary.includes('reel') && wantPost && !used.has('post')) {
+      secondary.push('post');
+      used.add('post');
+    } else if (primary.includes('post') && wantReel && !used.has('reel')) {
+      secondary.push('reel');
+      used.add('reel');
+    } else if (wantStory && !used.has('story')) {
+      secondary.push('story');
+      used.add('story');
+    } else if (wantStory && primary.includes('story') && primary.length >= 2) {
+      // Move Story from primary to secondary so both accounts get distinct media
+      plan[ids[0]] = primary.filter((p) => p !== 'story');
+      secondary.push('story');
+    }
+    plan[ids[1]] = secondary;
+  }
+
+  for (let i = 2; i < ids.length; i += 1) {
+    if (wantStory && !used.has('story')) {
+      plan[ids[i]] = ['story'];
+      used.add('story');
+    } else {
+      plan[ids[i]] = [];
+    }
+  }
+
+  return plan;
+}
+
+function findConsecutiveDuplicateSentences(text = '') {
+  const sentences = String(text || '')
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 24 && !/^#[A-Za-z0-9_]+/.test(s));
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 42);
+  for (let i = 1; i < sentences.length; i += 1) {
+    const prev = norm(sentences[i - 1]);
+    const curr = norm(sentences[i]);
+    if (prev.length >= 20 && prev === curr) {
+      return sentences[i];
+    }
+  }
+  return null;
+}
+
 export function auditPlatformGrowthCompliance({ captions = {}, creative = null } = {}) {
   const violations = [];
   for (const plat of ['instagram', 'facebook', 'linkedin']) {
@@ -438,6 +632,10 @@ export function auditPlatformGrowthCompliance({ captions = {}, creative = null }
       if (rule.regex.test(body)) {
         violations.push(`${plat}: ${rule.reason}`);
       }
+    }
+    const dupSentence = findConsecutiveDuplicateSentences(body);
+    if (dupSentence) {
+      violations.push(`${plat}: contains consecutive duplicate sentence ("${dupSentence.slice(0, 60)}").`);
     }
   }
 

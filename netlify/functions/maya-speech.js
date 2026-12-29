@@ -208,16 +208,33 @@ async function tryElevenLabsTtsWithTimestamps(spokenText, voiceName) {
 }
 
 const DEFAULT_PRONUNCIATION_RULES = [
+  { term: 'sentaient.com/contangoquant', spoken: 'sentient dot com, slash Contango Quant', enabled: true },
+  { term: 'sentaient.com/fantasyquant', spoken: 'sentient dot com, slash Fantasy Quant', enabled: true },
+  { term: 'sentaient.com/legaleagle', spoken: 'sentient dot com, slash Legal Eagle', enabled: true },
+  { term: 'sentaient.com/mindwave', spoken: 'sentient dot com, slash Mind Wave', enabled: true },
+  { term: 'sentaient.com/icebreaker', spoken: 'sentient dot com, slash Icebreaker', enabled: true },
+  { term: 'sentaient.com/autopilot', spoken: 'sentient dot com, slash AutoPilot', enabled: true },
+  { term: 'sentaient.com/interstellar', spoken: 'sentient dot com, slash Interstellar', enabled: true },
+  { term: 'sentaient.com/lightspeed', spoken: 'sentient dot com, slash Light Speed', enabled: true },
+  { term: 'sentaient.com/sphinx', spoken: 'sentient dot com, slash Sphinx', enabled: true },
+  { term: 'sentaient.com/maya', spoken: 'sentient dot com, slash Maya', enabled: true },
+  { term: 'sentaient.com/elevate', spoken: 'sentient dot com, slash Elevate', enabled: true },
+  { term: 'sentaient.com/liquid', spoken: 'sentient dot com, slash Liquid', enabled: true },
+  { term: 'sentaient.com/matrix', spoken: 'sentient dot com, slash Matrix', enabled: true },
+  { term: 'sentaient.com/pyramid', spoken: 'sentient dot com, slash Pyramid', enabled: true },
   { term: 'sentAIent.com', spoken: 'sentient dot com', enabled: true },
   { term: 'sentAIent.ai', spoken: 'sentient dot A I', enabled: true },
   { term: 'sent-AI-ent', spoken: 'sentient', enabled: true },
   { term: 'sent AI ent', spoken: 'sentient', enabled: true },
   { term: 'sentAIent', spoken: 'sentient', enabled: true },
-  { term: 'Contango', spoken: 'con-tang-go', enabled: true },
+  { term: 'ContangoQuant', spoken: 'Contango Quant', enabled: true },
+  { term: 'contangoquant', spoken: 'Contango Quant', enabled: true },
   { term: 'MindWave', spoken: 'Mind Wave', enabled: true },
   { term: 'FantasyQuant', spoken: 'Fantasy Quant', enabled: true },
   { term: 'LegalEagle', spoken: 'Legal Eagle', enabled: true },
   { term: 'LightSpeed', spoken: 'Light Speed', enabled: true },
+  { term: 'AutoPilot', spoken: 'AutoPilot', enabled: true },
+  { term: 'Icebreaker', spoken: 'Icebreaker', enabled: true },
   { term: 'GAAP', spoken: 'gap', enabled: true },
   { term: 'SPHINX', spoken: 'Sphinx', enabled: true },
   { term: 'OSINT', spoken: 'oh-sint', enabled: true },
@@ -307,6 +324,12 @@ function applyPronunciationRules(text, customRules, knowledgeBaseEntries) {
     const pattern = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi');
     out = out.replace(pattern, spoken);
   }
+
+  // Never pass a raw slash right after "sentient dot com" to TTS engines
+  out = out.replace(/sentient dot com\/([A-Za-z0-9_-]+)/gi, (_, slug) => {
+    const spaced = String(slug).replace(/[-_]+/g, ' ');
+    return `sentient dot com, slash ${spaced}`;
+  });
 
   return out;
 }
@@ -478,44 +501,53 @@ exports.handler = async (event) => {
     : 'Read the following text naturally and warmly. Do not answer questions or add extra words:';
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-
-    const upstreamController = new AbortController();
-    const upstreamTimer = setTimeout(() => upstreamController.abort('upstream_timeout'), 28000);
-    let res;
-    try {
-      res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: upstreamController.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `${deliveryDirection}\n\n${spokenText}`,
+    const geminiTtsModels = [
+      'gemini-3.8-flash-tts',
+      'gemini-3.1-flash-tts-preview',
+      'gemini-2.5-flash-preview-tts',
+    ];
+    let res = null;
+    let data = {};
+    for (const model of geminiTtsModels) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const upstreamController = new AbortController();
+      const upstreamTimer = setTimeout(() => upstreamController.abort('upstream_timeout'), 28000);
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: upstreamController.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: `${deliveryDirection}\n\n${spokenText}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
                 },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName },
               },
             },
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(upstreamTimer);
+          }),
+        });
+      } finally {
+        clearTimeout(upstreamTimer);
+      }
+      data = await res.json().catch(() => ({}));
+      if (res.ok && data?.candidates?.[0]?.content?.parts?.some((p) => p?.inlineData?.data)) {
+        break;
+      }
     }
-
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const errMsg = data?.error?.message || `Gemini TTS HTTP ${res.status}`;
       const isQuota = res.status === 429 || /quota|rate[- ]?limit/i.test(errMsg);

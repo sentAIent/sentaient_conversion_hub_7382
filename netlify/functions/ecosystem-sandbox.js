@@ -111,27 +111,32 @@ async function callGeminiJson(prompt) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 14_000);
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 900,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: controller.signal,
-      }
-    );
+    const models = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+    let res = null;
+    for (const model of models) {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.25,
+              maxOutputTokens: 900,
+              responseMimeType: 'application/json',
+            },
+          }),
+          signal: controller.signal,
+        }
+      );
+      if (res.ok) break;
+    }
     clearTimeout(timeout);
-    if (!res.ok) {
-      return { configured: true, error: `Upstream Gemini HTTP ${res.status}` };
+    if (!res || !res.ok) {
+      return { configured: true, error: `Upstream Gemini HTTP ${res ? res.status : 0}` };
     }
     const json = await res.json().catch(() => null);
     let raw = (json?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('').trim();
