@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Map, { Source, Layer, Marker, NavigationControl } from 'react-map-gl/maplibre';
+import Map, { Source, Layer, Marker, NavigationControl, AttributionControl } from 'react-map-gl/maplibre';
 import {
   MapPin,
   Navigation,
@@ -16,6 +16,9 @@ import {
   Maximize2,
   Minimize2,
   UnfoldVertical,
+  ChevronsUp,
+  ChevronsDown,
+  RotateCcw,
   X,
   UserCheck,
   Link2,
@@ -40,6 +43,7 @@ import {
   PRESET_DEFAULT_TAB,
   SphinxEmbedConfig,
   SphinxEmbedMode,
+  SphinxEmbedPaneMode,
   SphinxEmbedTab,
   SphinxEmbedWindowMode,
 } from '../lib/embed/sphinxEmbedConfig';
@@ -124,25 +128,39 @@ export function SphinxEmbedWidget() {
     parseSphinxEmbedParams(typeof window !== 'undefined' ? window.location.search : '')
   );
   const [mode, setMode] = useState<SphinxEmbedMode>(embedCfg.mode);
+  const [paneMode, setPaneMode] = useState<SphinxEmbedPaneMode>(() =>
+    embedCfg.mode === 'compact' ? 'data_full' : 'auto'
+  );
+  const [manualSplitRatio, setManualSplitRatio] = useState<number | null>(null);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [activeTab, setActiveTab] = useState<SphinxEmbedTab>(PRESET_DEFAULT_TAB[embedCfg.preset]);
   const [hostWindowMode, setHostWindowMode] = useState<SphinxEmbedWindowMode>('compact');
   const hostChrome = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hostChrome') === '1',
     []
   );
-  const [layoutMetrics, setLayoutMetrics] = useState<{ mapHeight: number; hasOverflow: boolean }>({
+  const [layoutMetrics, setLayoutMetrics] = useState<{
+    mapHeight: number;
+    bodyHeight: number;
+    hasOverflow: boolean;
+    effectivePaneMode: SphinxEmbedPaneMode;
+  }>({
     mapHeight: 220,
+    bodyHeight: 260,
     hasOverflow: false,
+    effectivePaneMode: embedCfg.mode === 'compact' ? 'data_full' : 'auto',
   });
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const searchBarRef = useRef<HTMLDivElement | null>(null);
   const profileDrawerRef = useRef<HTMLDivElement | null>(null);
+  const splitterRef = useRef<HTMLDivElement | null>(null);
   const tabBarRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const tabBodyContentRef = useRef<HTMLDivElement | null>(null);
+  const dragStartRef = useRef<{ startY: number; startMapHeight: number; available: number } | null>(null);
   const mapRef = useRef<any>(null);
   const lastPostedHeightRef = useRef<number>(0);
 
@@ -301,6 +319,8 @@ export function SphinxEmbedWidget() {
         setActiveTab(PRESET_DEFAULT_TAB[d.preset as keyof typeof PRESET_DEFAULT_TAB]);
       } else if (d.type === 'sphinx:set-mode' && (d.mode === 'map' || d.mode === 'compact')) {
         setMode(d.mode);
+        setPaneMode(d.mode === 'compact' ? 'data_full' : 'auto');
+        if (d.mode === 'map') setManualSplitRatio(null);
       } else if (
         d.type === 'sphinx:window-mode' &&
         (d.windowMode === 'compact' || d.windowMode === 'tall' || d.windowMode === 'fullscreen')
@@ -325,6 +345,7 @@ export function SphinxEmbedWidget() {
         (headerRef.current?.offsetHeight || 0) +
         (searchBarRef.current?.offsetHeight || 0) +
         (profileDrawerRef.current?.offsetHeight || 0) +
+        (splitterRef.current?.offsetHeight || 0) +
         (tabBarRef.current?.offsetHeight || 0) +
         (footerRef.current?.offsetHeight || 0);
       const tabContentHeight = tabBodyContentRef.current?.offsetHeight || 0;
@@ -334,16 +355,30 @@ export function SphinxEmbedWidget() {
         fixedChromeHeight,
         tabContentHeight,
         hostWindowMode,
+        paneMode,
+        manualSplitRatio,
       });
 
       setLayoutMetrics((prev) => {
-        if (Math.abs(prev.mapHeight - computed.mapHeight) < 2 && prev.hasOverflow === computed.hasOverflow) {
+        if (
+          Math.abs(prev.mapHeight - computed.mapHeight) < 2 &&
+          Math.abs(prev.bodyHeight - computed.bodyHeight) < 2 &&
+          prev.hasOverflow === computed.hasOverflow &&
+          prev.effectivePaneMode === computed.effectivePaneMode
+        ) {
           return prev;
         }
-        return { mapHeight: computed.mapHeight, hasOverflow: computed.hasOverflow };
+        return {
+          mapHeight: computed.mapHeight,
+          bodyHeight: computed.bodyHeight,
+          hasOverflow: computed.hasOverflow,
+          effectivePaneMode: computed.effectivePaneMode,
+        };
       });
 
-      if (Math.abs(lastPostedHeightRef.current - computed.preferredWindowHeight) >= 6) {
+      // Only ask the outer compact host window to resize in balanced 'auto' mode
+      // so dragging the internal splitter or toggling Full Map / Full Data never jumps the outer frame.
+      if (paneMode === 'auto' && Math.abs(lastPostedHeightRef.current - computed.preferredWindowHeight) >= 6) {
         lastPostedHeightRef.current = computed.preferredWindowHeight;
         postToParent('sphinx:content-height', {
           preferredHeight: computed.preferredWindowHeight,
@@ -367,6 +402,7 @@ export function SphinxEmbedWidget() {
         headerRef.current,
         searchBarRef.current,
         profileDrawerRef.current,
+        splitterRef.current,
         tabBarRef.current,
         footerRef.current,
         tabBodyContentRef.current,
@@ -383,6 +419,8 @@ export function SphinxEmbedWidget() {
     };
   }, [
     hostWindowMode,
+    paneMode,
+    manualSplitRatio,
     activeTab,
     mode,
     showProfileDrawer,
@@ -394,16 +432,116 @@ export function SphinxEmbedWidget() {
     postToParent,
   ]);
 
-  // Keep MapLibre canvas synced whenever dynamic map height changes
+  // Keep MapLibre canvas synced whenever dynamic map height changes (> 0 only)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || layoutMetrics.mapHeight <= 0) return;
     const raf = requestAnimationFrame(() => {
       try {
         mapRef.current?.resize?.();
       } catch {}
     });
     return () => cancelAnimationFrame(raf);
-  }, [layoutMetrics.mapHeight, hostWindowMode, mode]);
+  }, [layoutMetrics.mapHeight, hostWindowMode, paneMode, mode]);
+
+  const handleSplitterPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if ((e.target as HTMLElement | null)?.closest('button')) return;
+      e.preventDefault();
+      const rootEl = rootRef.current;
+      const containerHeight = rootEl?.clientHeight || window.innerHeight || 0;
+      const fixedChromeHeight =
+        (headerRef.current?.offsetHeight || 0) +
+        (searchBarRef.current?.offsetHeight || 0) +
+        (profileDrawerRef.current?.offsetHeight || 0) +
+        (splitterRef.current?.offsetHeight || 0) +
+        (tabBarRef.current?.offsetHeight || 0) +
+        (footerRef.current?.offsetHeight || 0);
+      const available = Math.max(0, containerHeight - fixedChromeHeight);
+      dragStartRef.current = {
+        startY: e.clientY,
+        startMapHeight: layoutMetrics.mapHeight,
+        available,
+      };
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {}
+      setIsDraggingSplit(true);
+    },
+    [layoutMetrics.mapHeight]
+  );
+
+  const handleSplitterPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start || start.available <= 0) return;
+    const nextMapHeight = start.startMapHeight + (e.clientY - start.startY);
+    if (nextMapHeight <= 44) {
+      setPaneMode('data_full');
+      setManualSplitRatio(0);
+    } else if (nextMapHeight >= start.available - 44) {
+      setPaneMode('map_full');
+      setManualSplitRatio(1);
+    } else {
+      setPaneMode('custom');
+      setManualSplitRatio(Math.max(0.08, Math.min(0.92, nextMapHeight / start.available)));
+    }
+  }, []);
+
+  const handleSplitterPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {}
+    dragStartRef.current = null;
+    setIsDraggingSplit(false);
+  }, []);
+
+  const handleSplitterKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Home') {
+        e.preventDefault();
+        setPaneMode('data_full');
+        setManualSplitRatio(0);
+        return;
+      }
+      if (e.key === 'End') {
+        e.preventDefault();
+        setPaneMode('map_full');
+        setManualSplitRatio(1);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === '0') {
+        e.preventDefault();
+        setPaneMode('auto');
+        setManualSplitRatio(null);
+        return;
+      }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const total = Math.max(1, layoutMetrics.mapHeight + layoutMetrics.bodyHeight);
+        const currentRatio =
+          paneMode === 'map_full'
+            ? 1
+            : paneMode === 'data_full'
+              ? 0
+              : manualSplitRatio !== null
+                ? manualSplitRatio
+                : layoutMetrics.mapHeight / total;
+        const delta = e.key === 'ArrowUp' ? -0.1 : 0.1;
+        const nextRatio = Math.max(0, Math.min(1, currentRatio + delta));
+        if (nextRatio < 0.12) {
+          setPaneMode('data_full');
+          setManualSplitRatio(0);
+        } else if (nextRatio > 0.88) {
+          setPaneMode('map_full');
+          setManualSplitRatio(1);
+        } else {
+          setPaneMode('custom');
+          setManualSplitRatio(nextRatio);
+        }
+      }
+    },
+    [layoutMetrics.mapHeight, layoutMetrics.bodyHeight, paneMode, manualSplitRatio]
+  );
 
   const loadAllForLocation = useCallback(async (loc: ActiveLocation, force = false) => {
     const key = `${loc.lat.toFixed(3)}_${loc.lon.toFixed(3)}`;
@@ -773,17 +911,18 @@ export function SphinxEmbedWidget() {
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() =>
-              setMode((m) => {
-                const nextMode = m === 'map' ? 'compact' : 'map';
-                trackEmbed('embed_mode_toggle', { mode: nextMode });
-                return nextMode;
-              })
-            }
+            onClick={() => {
+              const nextPane: SphinxEmbedPaneMode =
+                paneMode === 'data_full' || paneMode === 'map_full' ? 'auto' : 'data_full';
+              setPaneMode(nextPane);
+              setManualSplitRatio(null);
+              setMode(nextPane === 'data_full' ? 'compact' : 'map');
+              trackEmbed('embed_mode_toggle', { mode: nextPane === 'data_full' ? 'compact' : 'map' });
+            }}
             className="px-1.5 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] text-gray-300 cursor-pointer"
-            title="Switch map / compact mode"
+            title="Toggle full data panel or balanced split"
           >
-            {mode === 'map' ? 'COMPACT' : 'MAP'}
+            {paneMode === 'data_full' || paneMode === 'map_full' ? 'SPLIT' : 'DATA FULL'}
           </button>
           <button
             type="button"
@@ -1020,33 +1159,34 @@ export function SphinxEmbedWidget() {
         </div>
       ) : (
         <>
-          {/* Compact Interactive Map */}
-          {mode === 'map' && (
-            <div
-              ref={mapContainerRef}
-              style={{ height: `${layoutMetrics.mapHeight}px` }}
-              className="relative w-full shrink-0 border-b border-white/10 transition-[height] duration-150"
+          {/* Resizable Interactive Map (stays mounted in data_full for instant restore) */}
+          <div
+            ref={mapContainerRef}
+            style={{ height: `${layoutMetrics.mapHeight}px` }}
+            className={`relative w-full shrink-0 overflow-hidden ${layoutMetrics.mapHeight > 0 ? 'border-b border-white/10' : ''} ${isDraggingSplit ? '' : 'transition-[height] duration-150'}`}
+          >
+            <Map
+              ref={mapRef}
+              key={`${location.lat.toFixed(2)}_${location.lon.toFixed(2)}`}
+              initialViewState={{
+                latitude: location.lat,
+                longitude: location.lon,
+                zoom: 8.5,
+              }}
+              minZoom={1}
+              maxZoom={18}
+              attributionControl={false}
+              mapStyle={CARTO_DARK_STYLE}
+              transformRequest={(url) => ({ url: guardTileRequestUrl(url) })}
+              style={{ width: '100%', height: '100%' }}
+              interactiveLayerIds={['embed-pins-layer']}
+              onClick={(e) => {
+                const info = e.features?.[0]?.properties?.info;
+                setSelectedPinInfo(info ? String(info) : null);
+              }}
             >
-              <Map
-                ref={mapRef}
-                key={`${location.lat.toFixed(2)}_${location.lon.toFixed(2)}`}
-                initialViewState={{
-                  latitude: location.lat,
-                  longitude: location.lon,
-                  zoom: 8.5,
-                }}
-                minZoom={1}
-                maxZoom={18}
-                mapStyle={CARTO_DARK_STYLE}
-                transformRequest={(url) => ({ url: guardTileRequestUrl(url) })}
-                style={{ width: '100%', height: '100%' }}
-                interactiveLayerIds={['embed-pins-layer']}
-                onClick={(e) => {
-                  const info = e.features?.[0]?.properties?.info;
-                  setSelectedPinInfo(info ? String(info) : null);
-                }}
-              >
-                <NavigationControl position="bottom-right" showCompass={false} />
+              <AttributionControl compact={true} position="bottom-left" />
+              <NavigationControl position="bottom-right" showCompass={false} />
                 <Marker longitude={location.lon} latitude={location.lat}>
                   <div
                     className="w-3.5 h-3.5 rounded-full border-2 border-white shadow-lg"
@@ -1115,7 +1255,91 @@ export function SphinxEmbedWidget() {
                 </div>
               )}
             </div>
-          )}
+
+          {/* Draggable Splitter Bar + One-Click Full Data / Full Map Toggles */}
+          <div
+            ref={splitterRef}
+            role="separator"
+            tabIndex={0}
+            aria-orientation="horizontal"
+            aria-label="Drag to resize map and data panels"
+            data-testid="embed-split-handle"
+            data-pane-mode={paneMode}
+            title="Drag up/down to resize • Double-click to reset"
+            onPointerDown={handleSplitterPointerDown}
+            onPointerMove={handleSplitterPointerMove}
+            onPointerUp={handleSplitterPointerUp}
+            onPointerCancel={handleSplitterPointerUp}
+            onKeyDown={handleSplitterKeyDown}
+            onDoubleClick={() => {
+              setPaneMode('auto');
+              setManualSplitRatio(null);
+            }}
+            className="h-7 px-2 bg-[#071225] hover:bg-[#0b1b36] border-b border-cyan-500/25 flex items-center justify-between gap-2 shrink-0 cursor-row-resize touch-none select-none focus:outline-none focus:ring-1 focus:ring-cyan-400/60"
+          >
+            <button
+              type="button"
+              data-testid="embed-pane-data-full"
+              onClick={() => {
+                setPaneMode((prev) => {
+                  const next: SphinxEmbedPaneMode = prev === 'data_full' ? 'auto' : 'data_full';
+                  setManualSplitRatio(null);
+                  setMode(next === 'data_full' ? 'compact' : 'map');
+                  return next;
+                });
+              }}
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold flex items-center gap-0.5 border cursor-pointer transition-colors ${
+                paneMode === 'data_full'
+                  ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60'
+                  : 'bg-white/5 text-gray-300 border-white/10 hover:text-white'
+              }`}
+              title={paneMode === 'data_full' ? 'Restore balanced split' : 'Expand data to full window'}
+            >
+              <ChevronsUp size={10} />
+              <span>Full Data</span>
+            </button>
+
+            <div className="flex items-center gap-1.5 pointer-events-none">
+              <div className="w-10 h-1 rounded-full bg-cyan-400/60" />
+              {paneMode !== 'auto' && (
+                <button
+                  type="button"
+                  data-testid="embed-pane-auto"
+                  onClick={() => {
+                    setPaneMode('auto');
+                    setManualSplitRatio(null);
+                    setMode('map');
+                  }}
+                  className="pointer-events-auto p-0.5 rounded bg-white/5 hover:bg-white/15 border border-white/15 text-cyan-200 cursor-pointer"
+                  title="Reset balanced split"
+                >
+                  <RotateCcw size={9} />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-testid="embed-pane-map-full"
+              onClick={() => {
+                setPaneMode((prev) => {
+                  const next: SphinxEmbedPaneMode = prev === 'map_full' ? 'auto' : 'map_full';
+                  setManualSplitRatio(null);
+                  setMode('map');
+                  return next;
+                });
+              }}
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold flex items-center gap-0.5 border cursor-pointer transition-colors ${
+                paneMode === 'map_full'
+                  ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60'
+                  : 'bg-white/5 text-gray-300 border-white/10 hover:text-white'
+              }`}
+              title={paneMode === 'map_full' ? 'Restore balanced split' : 'Expand map to full window'}
+            >
+              <span>Full Map</span>
+              <ChevronsDown size={10} />
+            </button>
+          </div>
 
           {/* 5-Tab Live Sector Brief */}
           <div ref={tabBarRef} className="flex items-center gap-1 px-2 py-1.5 bg-black/60 border-b border-white/10 overflow-x-auto shrink-0 text-[10px]">
@@ -1135,6 +1359,10 @@ export function SphinxEmbedWidget() {
                   data-testid={`embed-tab-${tab.id}`}
                   onClick={() => {
                     setActiveTab(tab.id);
+                    if (paneMode === 'map_full') {
+                      setPaneMode('auto');
+                      setManualSplitRatio(null);
+                    }
                     trackEmbed('embed_tab_change', { tab: tab.id });
                   }}
                   className={`flex-1 min-w-[66px] px-2 py-1 rounded-lg font-bold flex items-center justify-center gap-1 border cursor-pointer whitespace-nowrap ${
@@ -1153,7 +1381,11 @@ export function SphinxEmbedWidget() {
           <div
             data-testid="embed-tab-body"
             data-has-overflow={layoutMetrics.hasOverflow ? 'true' : 'false'}
-            className={`flex-1 p-3 text-[11px] ${layoutMetrics.hasOverflow ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+            className={
+              paneMode === 'map_full'
+                ? 'h-0 overflow-hidden p-0 text-[11px]'
+                : `flex-1 p-3 text-[11px] ${layoutMetrics.hasOverflow ? 'overflow-y-auto' : 'overflow-y-hidden'}`
+            }
           >
             <div ref={tabBodyContentRef} className="space-y-2">
             {activeTab === 'alerts' && (

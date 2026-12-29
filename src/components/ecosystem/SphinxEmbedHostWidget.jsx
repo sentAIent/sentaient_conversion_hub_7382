@@ -249,6 +249,7 @@ export default function SphinxEmbedHostWidget({
       {windowMode === 'minimized' && (
         <div
           data-testid="sphinx-launcher-root"
+          data-tint-exempt="sphinx-embed"
           style={{
             position: 'fixed',
             bottom: `calc(${bottomOffset}px + env(safe-area-inset-bottom, 0px))`,
@@ -347,12 +348,13 @@ export default function SphinxEmbedHostWidget({
           aria-label="Sphinx Threat Intelligence & Security"
           data-testid="sphinx-embed-window"
           data-window-mode={windowMode}
+          data-tint-exempt="sphinx-embed"
           style={
             isFullscreen
               ? {
                   position: 'fixed',
                   inset: '16px',
-                  zIndex: 130,
+                  zIndex: 200002,
                   display: 'flex',
                   transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
                 }
@@ -364,7 +366,7 @@ export default function SphinxEmbedHostWidget({
                   ...sideStyle,
                   width: 'min(480px, calc(100vw - 24px))',
                   height: 'calc(100dvh - 24px - env(safe-area-inset-bottom, 0px))',
-                  zIndex: 128,
+                  zIndex: 200001,
                   display: 'flex',
                   transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
                 }
@@ -376,7 +378,7 @@ export default function SphinxEmbedHostWidget({
                   width: 'min(440px, calc(100vw - 24px))',
                   height: `${compactHeightPx}px`,
                   maxHeight: 'calc(100dvh - 32px)',
-                  zIndex: 125,
+                  zIndex: 200000,
                   display: 'flex',
                   transition: 'width 0.2s ease, height 0.2s ease, top 0.2s ease, bottom 0.2s ease',
                 }
