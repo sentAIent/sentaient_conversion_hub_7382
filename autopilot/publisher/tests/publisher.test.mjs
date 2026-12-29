@@ -5154,3 +5154,89 @@ test('buildPersonalLinkedInVariant deduplicates inline hook, compacts bullets, a
   assert.ok(ctaIdx > 0 && discIdx > 0 && tagIdx > 0, 'CTA, disclosure, and hashtags must all be present');
   assert.ok(ctaIdx < discIdx && discIdx < tagIdx, 'Order must be strictly: plain-domain CTA -> Produced by AutoPilot AI. -> hashtags');
 });
+
+test('applyPronunciationRules pronounces SentAIent and all brand URLs cleanly without hyphenated Contango or raw slashes', async () => {
+  const cq = applyPronunciationRules('Read futures curves and volatility regimes. Try Contango Quant live at sentaient.com/contangoquant.');
+  assert.equal(/con-tang-go/i.test(cq), false, 'Must not hyphenate Contango');
+  assert.equal(cq.includes('/'), false, 'Must not leave raw slash in spoken URL');
+  assert.ok(cq.includes('Contango Quant'), 'Must pronounce Contango Quant cleanly');
+  assert.ok(cq.includes('sentient dot com, slash Contango Quant'), `Unexpected spoken output: ${cq}`);
+
+  const camel = applyPronunciationRules('Explore ContangoQuant at sentAIent.com/legaleagle and sentAIent.com/fantasyquant.');
+  assert.ok(camel.includes('Contango Quant'));
+  assert.ok(camel.includes('sentient dot com, slash Legal Eagle'));
+  assert.ok(camel.includes('sentient dot com, slash Fantasy Quant'));
+  assert.equal(camel.includes('/'), false);
+
+  const unknownSlug = applyPronunciationRules('Visit sentaient.com/new-tool today.');
+  assert.ok(unknownSlug.includes('sentient dot com, slash new tool'));
+  assert.equal(unknownSlug.includes('/'), false);
+});
+
+test('synthesizeSpeechSegment tries gemini-3.8-flash-tts first and never falls back to robotic google_tts by default', async () => {
+  const { synthesizeSpeechSegment, GEMINI_TTS_MODELS, buildWavFromPcm } = await import('../src/maya-voice.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_tts_test_'));
+  const prevFetch = globalThis.fetch;
+
+  try {
+    assert.equal(GEMINI_TTS_MODELS[0], 'gemini-3.8-flash-tts', 'Fastest neural TTS model must be tried first');
+
+    // Case A: First model succeeds -> returns gemini_tts:gemini-3.8-flash-tts with pronunciation hints
+    const seenUrls = [];
+    const seenPrompts = [];
+    const fakePcm = Buffer.alloc(4800, 0);
+    globalThis.fetch = async (url, opts = {}) => {
+      seenUrls.push(String(url));
+      seenPrompts.push(String(opts.body || ''));
+      if (String(url).includes('gemini-3.8-flash-tts')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [{
+              content: {
+                parts: [{ inlineData: { mimeType: 'audio/L16;rate=24000', data: buildWavFromPcm(fakePcm).toString('base64') } }],
+              },
+            }],
+          }),
+        };
+      }
+      return { ok: false, status: 500, json: async () => ({}) };
+    };
+
+    const hit = await synthesizeSpeechSegment({
+      text: 'Try Contango Quant live at sentaient.com/contangoquant.',
+      voiceName: 'Aoede',
+      outBasePath: path.join(tmpDir, 'ok_vo'),
+      geminiApiKey: 'fake_test_key_123456',
+      openAiApiKey: '',
+    });
+    assert.equal(hit.provider, 'gemini_tts:gemini-3.8-flash-tts:Aoede');
+    assert.equal(hit.usedFallbackAudio, false);
+    assert.equal(seenUrls.length, 1);
+    assert.ok(seenPrompts[0].includes('SEN-shunt'), 'Director prompt must include sentient pronunciation hint');
+    assert.ok(seenPrompts[0].includes('con-TANG-go kwahnt'), 'Director prompt must include Contango Quant pronunciation hint');
+
+    // Case B: All Gemini models fail & no OpenAI key -> refuses google_tts and returns silent_aac fallback
+    const failUrls = [];
+    globalThis.fetch = async (url) => {
+      failUrls.push(String(url));
+      return { ok: false, status: 503, json: async () => ({}) };
+    };
+
+    const fallback = await synthesizeSpeechSegment({
+      text: 'Test fallback safety.',
+      voiceName: 'Aoede',
+      outBasePath: path.join(tmpDir, 'fail_vo'),
+      geminiApiKey: 'fake_test_key_123456',
+      openAiApiKey: '',
+      fallbackDurationSec: 4,
+    });
+    assert.equal(failUrls.some((u) => u.includes('translate.google.com')), false, 'Must NEVER call robotic Google Translate TTS by default');
+    assert.equal(fallback.provider, 'silent_aac');
+    assert.equal(fallback.usedFallbackAudio, true);
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

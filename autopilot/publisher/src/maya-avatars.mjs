@@ -242,16 +242,33 @@ export const MAYA_SCRIPT_TONES = [
 ];
 
 export const DEFAULT_PRONUNCIATION_RULES = [
+  { term: 'sentaient.com/contangoquant', spoken: 'sentient dot com, slash Contango Quant' },
+  { term: 'sentaient.com/fantasyquant', spoken: 'sentient dot com, slash Fantasy Quant' },
+  { term: 'sentaient.com/legaleagle', spoken: 'sentient dot com, slash Legal Eagle' },
+  { term: 'sentaient.com/mindwave', spoken: 'sentient dot com, slash Mind Wave' },
+  { term: 'sentaient.com/icebreaker', spoken: 'sentient dot com, slash Icebreaker' },
+  { term: 'sentaient.com/autopilot', spoken: 'sentient dot com, slash AutoPilot' },
+  { term: 'sentaient.com/interstellar', spoken: 'sentient dot com, slash Interstellar' },
+  { term: 'sentaient.com/lightspeed', spoken: 'sentient dot com, slash Light Speed' },
+  { term: 'sentaient.com/sphinx', spoken: 'sentient dot com, slash Sphinx' },
+  { term: 'sentaient.com/maya', spoken: 'sentient dot com, slash Maya' },
+  { term: 'sentaient.com/elevate', spoken: 'sentient dot com, slash Elevate' },
+  { term: 'sentaient.com/liquid', spoken: 'sentient dot com, slash Liquid' },
+  { term: 'sentaient.com/matrix', spoken: 'sentient dot com, slash Matrix' },
+  { term: 'sentaient.com/pyramid', spoken: 'sentient dot com, slash Pyramid' },
   { term: 'sentAIent.com', spoken: 'sentient dot com' },
   { term: 'sentAIent.ai', spoken: 'sentient dot A I' },
   { term: 'sent-AI-ent', spoken: 'sentient' },
   { term: 'sent AI ent', spoken: 'sentient' },
   { term: 'sentAIent', spoken: 'sentient' },
-  { term: 'Contango', spoken: 'con-tang-go' },
+  { term: 'ContangoQuant', spoken: 'Contango Quant' },
+  { term: 'contangoquant', spoken: 'Contango Quant' },
   { term: 'MindWave', spoken: 'Mind Wave' },
   { term: 'FantasyQuant', spoken: 'Fantasy Quant' },
   { term: 'LegalEagle', spoken: 'Legal Eagle' },
   { term: 'LightSpeed', spoken: 'Light Speed' },
+  { term: 'AutoPilot', spoken: 'AutoPilot' },
+  { term: 'Icebreaker', spoken: 'Icebreaker' },
   { term: 'GAAP', spoken: 'gap' },
 ];
 
@@ -274,6 +291,11 @@ export function applyPronunciationRules(text, customRules = []) {
     const pattern = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'gi');
     out = out.replace(pattern, String(rule.spoken).trim());
   }
+  // Never pass a raw slash right after "sentient dot com" to TTS engines
+  out = out.replace(/sentient dot com\/([A-Za-z0-9_-]+)/gi, (_, slug) => {
+    const spaced = String(slug).replace(/[-_]+/g, ' ');
+    return `sentient dot com, slash ${spaced}`;
+  });
   return out;
 }
 

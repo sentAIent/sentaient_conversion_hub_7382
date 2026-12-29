@@ -2249,6 +2249,7 @@ export async function renderEditorialMotionReel({
   );
 
   let audioPath = null;
+  let voiceProvider = null;
   let totalDur = 14.0;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
@@ -2258,7 +2259,15 @@ export async function renderEditorialMotionReel({
         outBasePath: path.join(outDir, 'reel_voiceover'),
         lang: 'en',
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
         totalDur = Math.max(11, Math.min(20, vo.durationSec + 1.2));
       }
@@ -2405,6 +2414,7 @@ export async function renderEditorialMotionReel({
     storyBeatPngPath: framePaths[0],
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
+    voiceProvider,
     usedAppDemoVideo,
     backgroundAsset,
   };
@@ -2511,6 +2521,7 @@ export async function renderProductDemoReel({
   );
 
   let audioPath = null;
+  let voiceProvider = null;
   if (includeVoiceover && creative?.voiceoverScript) {
     try {
       const vo = await synthesizeSpeechSegment({
@@ -2519,7 +2530,15 @@ export async function renderProductDemoReel({
         outBasePath: path.join(outDir, 'demo_reel_voiceover'),
         lang: 'en',
       });
-      if (vo?.audioPath && fs.existsSync(vo.audioPath) && vo.durationSec >= 4) {
+      voiceProvider = vo?.provider || null;
+      if (
+        vo?.audioPath &&
+        fs.existsSync(vo.audioPath) &&
+        vo.durationSec >= 4 &&
+        !vo.usedFallbackAudio &&
+        !vo.isRoboticFallback &&
+        vo.provider !== 'google_tts'
+      ) {
         audioPath = vo.audioPath;
       }
     } catch {
@@ -2609,6 +2628,7 @@ export async function renderProductDemoReel({
     storyBeatPngPath: hookPngPath,
     durationSec: totalDur,
     hasVoiceover: Boolean(audioPath),
+    voiceProvider,
     usedAppDemoVideo: true,
     backgroundAsset,
   };
