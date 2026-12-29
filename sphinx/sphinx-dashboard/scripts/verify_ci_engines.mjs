@@ -1019,7 +1019,58 @@ if (!globalThis.CustomEvent) {
   });
   assert.equal(shortOverflow.hasOverflow, true);
   assert.ok(shortOverflow.mapHeight >= 150, `Expected short mapHeight >= 150, got ${shortOverflow.mapHeight}`);
-  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, snippets, dynamic 3-size layout) verified');
+
+  // Full Map / Full Data / Custom drag split modes across all 3 window sizes (compact, tall, fullscreen)
+  for (const wMode of ['compact', 'tall', 'fullscreen']) {
+    const mapFull = computeEmbedLayout({
+      containerHeight: 800,
+      fixedChromeHeight: 200,
+      tabContentHeight: 320,
+      hostWindowMode: wMode,
+      paneMode: 'map_full',
+    });
+    assert.equal(mapFull.mapHeight, 600, `${wMode} map_full must fill full available height`);
+    assert.equal(mapFull.bodyHeight, 0);
+    assert.equal(mapFull.hasOverflow, false);
+    assert.equal(mapFull.effectivePaneMode, 'map_full');
+
+    const dataFull = computeEmbedLayout({
+      containerHeight: 800,
+      fixedChromeHeight: 200,
+      tabContentHeight: 320,
+      hostWindowMode: wMode,
+      paneMode: 'data_full',
+    });
+    assert.equal(dataFull.mapHeight, 0, `${wMode} data_full must collapse map to 0`);
+    assert.equal(dataFull.bodyHeight, 600);
+    assert.equal(dataFull.hasOverflow, false);
+    assert.equal(dataFull.effectivePaneMode, 'data_full');
+  }
+
+  const customHigh = computeEmbedLayout({
+    containerHeight: 800,
+    fixedChromeHeight: 200,
+    tabContentHeight: 320,
+    hostWindowMode: 'tall',
+    paneMode: 'custom',
+    manualSplitRatio: 0.7,
+  });
+  assert.equal(customHigh.mapHeight, 420);
+  assert.equal(customHigh.bodyHeight, 180);
+  assert.equal(customHigh.hasOverflow, true);
+
+  const customLow = computeEmbedLayout({
+    containerHeight: 800,
+    fixedChromeHeight: 200,
+    tabContentHeight: 320,
+    hostWindowMode: 'compact',
+    paneMode: 'custom',
+    manualSplitRatio: 0.25,
+  });
+  assert.equal(customLow.mapHeight, 150);
+  assert.equal(customLow.bodyHeight, 450);
+  assert.equal(customLow.hasOverflow, false);
+  console.log('[PASS] SphinxEmbedConfig (params, sanitizer, URLs, snippets, dynamic 3-size layout + drag/full modes) verified');
 
   // Embedded Chatbot Analytics Engine tests (window.sphinx / window.sphinxAnalytics + MayaConcierge bridge)
   const sentPayloads = [];
