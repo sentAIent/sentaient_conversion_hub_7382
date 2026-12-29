@@ -4963,3 +4963,164 @@ test('all 15 brand deterministic creative packages have zero duplicate consecuti
     assert.ok(pkg.captions.instagram.includes('• '), `${id} IG caption should include bulleted value playbook`);
   }
 });
+
+test('detectCompositorWrapArtifact detects top-to-bottom viewport wrap seams without false-positiving on solid headers', async () => {
+  const { detectCompositorWrapArtifact } = await import('../src/editorial-studio.mjs');
+  const { default: sharp } = await import('sharp');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_wrap_check_'));
+  const width = 1080;
+  const height = 1350;
+  const channels = 3;
+  try {
+    // 1. Clean image with varied top band (simulating logo + text header)
+    const cleanBuf = Buffer.alloc(width * height * channels);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * channels;
+        if (y < 90) {
+          cleanBuf[i] = (x * 7 + y * 3) % 256;
+          cleanBuf[i + 1] = (x * 3 + y * 11) % 256;
+          cleanBuf[i + 2] = (x * 5 + y * 13) % 256;
+        } else {
+          cleanBuf[i] = 18;
+          cleanBuf[i + 1] = 22;
+          cleanBuf[i + 2] = 34;
+        }
+      }
+    }
+    const cleanPath = path.join(tmpDir, 'clean.png');
+    await sharp(cleanBuf, { raw: { width, height, channels } }).png().toFile(cleanPath);
+    const cleanRes = await detectCompositorWrapArtifact(cleanPath);
+    assert.equal(cleanRes.corrupted, false, 'Clean varied-header image must not trigger wrap detector');
+
+    // 2. Corrupted image reproducing exact Maya cover wrap (rows 0..86 copied to y=1263..1349)
+    const wrappedBuf = Buffer.from(cleanBuf);
+    const stride = width * channels;
+    wrappedBuf.copy(wrappedBuf, 1263 * stride, 0, 87 * stride);
+    const wrappedPath = path.join(tmpDir, 'wrapped.png');
+    await sharp(wrappedBuf, { raw: { width, height, channels } }).png().toFile(wrappedPath);
+    const wrappedRes = await detectCompositorWrapArtifact(wrappedPath);
+    assert.equal(wrappedRes.corrupted, true, 'Wrapped viewport image must be detected');
+    assert.equal(wrappedRes.seamY, 1263, 'Seam Y must pinpoint exact wrap start row');
+
+    // 3. Solid uniform color image must NOT false-positive
+    const solidPath = path.join(tmpDir, 'solid.png');
+    await sharp({
+      create: { width, height, channels: 3, background: { r: 20, g: 24, b: 36 } },
+    }).png().toFile(solidPath);
+    const solidRes = await detectCompositorWrapArtifact(solidPath);
+    assert.equal(solidRes.corrupted, false, 'Solid uniform image must never false-positive');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('publishDirectLinkedIn self-heals comment HTTP 403 via PARTIAL_UPDATE and caches capability for 24h', async () => {
+  const { publishDirectLinkedIn, buildPersonalLinkedInVariant } = await import('../src/direct-publishers.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap_li_403_'));
+  const tmpCard = path.join(tmpDir, 'card.png');
+  const cachePath = path.join(tmpDir, 'li-comment-cache.json');
+  fs.writeFileSync(tmpCard, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+  const prevFetch = globalThis.fetch;
+
+  const env = {
+    LINKEDIN_ORG_ACCESS_TOKEN: 'org_tok_123456',
+    LINKEDIN_ORG_ID: '103042291',
+    LINKEDIN_COMMENT_CACHE_PATH: cachePath,
+  };
+  const brand = { id: 'maya', name: 'Maya', webUrl: 'https://sentaient.com/maya' };
+  const copy = {
+    hook: 'Meet your expressive 3D AI concierge',
+    primaryWebUrl: 'https://sentaient.com/maya',
+    linkedinPost: 'Meet your expressive 3D AI concierge.\n\nNatural voice replies with lifelike 3D facial expression.\n\nLink in the comments below.\n\nProduced by AutoPilot AI.\n\n#MayaAI #SentAIent',
+    firstComments: {
+      linkedin: 'Try Maya live in your browser: https://sentaient.com/maya?utm_source=linkedin',
+    },
+  };
+
+  try {
+    // Verify personal variant preserves Produced by AutoPilot AI. and respects allowFirstComment=false
+    const personalPlain = buildPersonalLinkedInVariant(copy.linkedinPost, {
+      brand,
+      copy,
+      allowFirstComment: false,
+    });
+    assert.ok(personalPlain.includes('Produced by AutoPilot AI.'), 'Personal variant must retain AutoPilot disclosure');
+    assert.ok(personalPlain.includes('Explore Maya live in your browser: sentaient.com/maya'), 'Personal variant must use plain domain when comments disabled');
+    assert.equal(/link in the comments/i.test(personalPlain), false, 'Personal variant must not promise unavailable comments');
+    assert.equal(/https?:\/\//i.test(personalPlain), false, 'Personal variant must not include raw https URL');
+
+    // Run 1: Comment returns HTTP 403 -> PARTIAL_UPDATE self-heals immediately
+    const calls1 = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      calls1.push({ url: u, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body });
+      if (u.includes('rest/images?action=initializeUpload')) {
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://li.upload.test/img', image: 'urn:li:image:1' } }) };
+      }
+      if (u === 'https://li.upload.test/img') {
+        return { ok: true, status: 201 };
+      }
+      if (u === 'https://api.linkedin.com/rest/posts') {
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:maya403' : null) }, text: async () => '' };
+      }
+      if (u.includes('/socialActions/') && u.endsWith('/comments')) {
+        return { ok: false, status: 403, text: async () => '{"code":"ACCESS_DENIED"}' };
+      }
+      if (u.includes('/rest/posts/urn%3Ali%3Ashare%3Amaya403') && opts.headers?.['X-RestLi-Method'] === 'PARTIAL_UPDATE') {
+        return { ok: true, status: 204, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const res1 = await publishDirectLinkedIn({ brand, copy, media: { cardPath: tmpCard }, env });
+    assert.equal(res1.success, true);
+    assert.equal(res1.accountResults[0].firstCommentPosted, false);
+    assert.equal(res1.accountResults[0].firstCommentStatus, 403);
+    assert.equal(res1.accountResults[0].commentFallbackApplied, true);
+    assert.equal(res1.accountResults[0].partialUpdateStatus, 204);
+
+    const commentReq = calls1.find((c) => c.url.includes('/socialActions/') && c.url.endsWith('/comments'));
+    assert.ok(commentReq, 'First run should attempt comment creation once');
+    const commentBody = JSON.parse(commentReq.body);
+    assert.equal(commentBody.object, 'urn:li:share:maya403', 'Comment payload must include object URN');
+
+    const patchReq = calls1.find((c) => c.headers?.['X-RestLi-Method'] === 'PARTIAL_UPDATE');
+    assert.ok(patchReq, 'HTTP 403 on comment must trigger PARTIAL_UPDATE self-heal');
+    const patchCommentary = JSON.parse(patchReq.body).patch.$set.commentary;
+    assert.equal(/link in the comments/i.test(patchCommentary), false, 'Self-healed commentary must drop broken comment promise');
+    assert.ok(patchCommentary.includes('Explore Maya live in your browser: sentaient.com/maya'), 'Self-healed commentary must use clean plain-domain CTA');
+    assert.equal(/https?:\/\//i.test(patchCommentary), false, 'Self-healed commentary must not add raw https:// URL');
+
+    // Run 2: Cached 403 -> skips wasted comment API call and publishes plain domain upfront
+    const calls2 = [];
+    globalThis.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      calls2.push({ url: u, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body });
+      if (u.includes('rest/images?action=initializeUpload')) {
+        return { ok: true, status: 200, json: async () => ({ value: { uploadUrl: 'https://li.upload.test/img', image: 'urn:li:image:2' } }) };
+      }
+      if (u === 'https://li.upload.test/img') {
+        return { ok: true, status: 201 };
+      }
+      if (u === 'https://api.linkedin.com/rest/posts') {
+        return { ok: true, status: 201, headers: { get: (k) => (k.toLowerCase() === 'x-restli-id' ? 'urn:li:share:maya_cached' : null) }, text: async () => '' };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    };
+
+    const res2 = await publishDirectLinkedIn({ brand, copy, media: { cardPath: tmpCard }, env });
+    assert.equal(res2.success, true);
+    assert.equal(res2.accountResults[0].firstCommentSkippedReason, 'cached_or_disabled_using_plain_domain');
+    assert.equal(res2.accountResults[0].commentFallbackApplied, true);
+    assert.equal(calls2.some((c) => c.url.includes('/socialActions/')), false, 'Cached 403 must skip wasted comment call');
+    const postReq2 = calls2.find((c) => c.url === 'https://api.linkedin.com/rest/posts');
+    const postCommentary2 = JSON.parse(postReq2.body).commentary;
+    assert.equal(/link in the comments/i.test(postCommentary2), false, 'Cached-403 post must never promise unavailable comments');
+    assert.ok(postCommentary2.includes('Explore Maya live in your browser: sentaient.com/maya'));
+    assert.ok(postCommentary2.includes('Produced by AutoPilot AI.'));
+  } finally {
+    globalThis.fetch = prevFetch;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

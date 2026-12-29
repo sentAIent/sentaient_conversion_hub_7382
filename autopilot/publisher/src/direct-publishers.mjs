@@ -13,6 +13,9 @@ import {
   resolveNonCannibalizingIgPlacements,
   resolveMultiAccountIgPlacements,
   buildAiProvenanceXmp,
+  buildLinkedinPlainDomainCta,
+  replaceLinkedinCommentPromiseWithDomain,
+  appendAutopilotCaptionDisclosure,
 } from './platform-growth-rules.mjs';
 
 const PLACEHOLDER_RE = /^(your[_-]|placeholder|dummy|xxx|test[_-]|replace[_-]|changeme|null$|undefined$)/i;
@@ -419,24 +422,89 @@ export async function resolveLinkedinAuthorUrns(token, env = process.env, routin
   return resolved.length > 0 ? resolved : [await resolveLinkedinAuthorUrn(token, env)];
 }
 
+const LINKEDIN_COMMENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function getLinkedinCommentCachePath(env = process.env) {
+  if (env.LINKEDIN_COMMENT_CACHE_PATH) {
+    return String(env.LINKEDIN_COMMENT_CACHE_PATH).trim();
+  }
+  if (process.env.NODE_TEST_CONTEXT) {
+    return null;
+  }
+  return path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'logs',
+    'linkedin-comment-capability.json'
+  );
+}
+
+function readLinkedinCommentCapabilityCache(env = process.env) {
+  const cachePath = getLinkedinCommentCachePath(env);
+  if (!cachePath || !fs.existsSync(cachePath)) return {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLinkedinCommentCapabilityCache(accountType, entry, env = process.env) {
+  const cachePath = getLinkedinCommentCachePath(env);
+  if (!cachePath) return;
+  try {
+    const current = readLinkedinCommentCapabilityCache(env);
+    const next = { ...current, [accountType]: entry };
+    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+    fs.writeFileSync(cachePath, JSON.stringify(next, null, 2));
+  } catch {
+    // Non-fatal cache write failure
+  }
+}
+
+function resolveLinkedinAllowFirstComment(accountType, env = process.env) {
+  const explicit = String(env.LINKEDIN_FIRST_COMMENT_ENABLED || '').trim().toLowerCase();
+  if (explicit === 'false') return false;
+  if (explicit === 'true') return true;
+  const cache = readLinkedinCommentCapabilityCache(env);
+  const rec = cache[accountType];
+  if (!rec || !rec.checkedAt) return true;
+  const ageMs = Date.now() - Date.parse(rec.checkedAt);
+  if (!Number.isFinite(ageMs) || ageMs > LINKEDIN_COMMENT_CACHE_TTL_MS) return true;
+  return rec.canComment !== false;
+}
+
 /**
  * Generates a distinct founder-voice LinkedIn variant for personal profile cross-posting
  * so Company Page and Personal Profile never publish identical duplicate copy simultaneously.
  */
-export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy } = {}) {
+export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy, allowFirstComment = true } = {}) {
+  const brandName = brand?.name || 'SentAIent';
+  const brandId = brand?.id || 'sentaient';
+  const primaryWebUrl = copy?.primaryWebUrl || brand?.webUrl || '';
   const base = stripLinksForPlatform(String(baseCommentary || '').trim(), {
     platform: 'linkedin',
-    brandName: brand?.name || 'SentAIent',
-    brandId: brand?.id || 'sentaient',
+    brandName,
+    brandId,
+    allowFirstComment,
+    primaryWebUrl,
   });
-  const brandName = brand?.name || 'SentAIent';
   if (!base) return '';
 
   const lines = base.split(/\r?\n/);
   const hashtagLines = lines.filter((l) => /^(#[A-Za-z0-9_]+\s*)+$/.test(l.trim()));
   const bodyLines = lines
     .map((l) => l.trim())
-    .filter((l) => l && !/^(#[A-Za-z0-9_]+\s*)+$/.test(l) && !/^link in the comments/i.test(l) && !/^https?:\/\/\S+$/i.test(l));
+    .filter(
+      (l) =>
+        l &&
+        !/^(#[A-Za-z0-9_]+\s*)+$/.test(l) &&
+        !/^link in the (?:first )?comments?/i.test(l) &&
+        !/^produced by autopilot ai\.?$/i.test(l) &&
+        !/^explore .+ live in your browser:/i.test(l) &&
+        !/^https?:\/\/\S+$/i.test(l)
+    );
 
   const hookLine = copy?.hook ? String(copy.hook).replace(/[.!?]+$/, '').trim() : '';
   const lead = hookLine
@@ -447,11 +515,17 @@ export function buildPersonalLinkedInVariant(baseCommentary, { brand, copy } = {
     (l) => !hookLine || l.toLowerCase().replace(/[.!?]+$/, '') !== hookLine.toLowerCase()
   );
   const core = remaining.slice(0, 4).join('\n\n');
-  const footerParts = ['Link in the comments below.'];
+  const ctaLine = allowFirstComment
+    ? 'Link in the comments below.'
+    : buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+  const footerParts = [ctaLine];
   if (hashtagLines.length > 0) {
     footerParts.push(hashtagLines[hashtagLines.length - 1]);
   }
-  const combined = [lead, core, ...footerParts].filter(Boolean).join('\n\n').trim();
+  const combined = appendAutopilotCaptionDisclosure(
+    [lead, core, ...footerParts].filter(Boolean).join('\n\n').trim(),
+    { platform: 'linkedin' }
+  );
   return combined.slice(0, 2900);
 }
 
@@ -503,15 +577,25 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
         'LinkedIn-Version': getLinkedinApiVersion(env),
         'X-Restli-Protocol-Version': '2.0.0',
       };
+      const accountType = isPerson ? 'person' : 'organization';
+      const allowFirstComment = resolveLinkedinAllowFirstComment(accountType, env);
+      const brandName = brand?.name || 'SentAIent';
+      const brandId = brand?.id || 'sentaient';
+      const primaryWebUrl = copy?.primaryWebUrl || brand?.webUrl || '';
       const rawCommentary =
         authors.length > 1 && isPerson
-          ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy })
+          ? buildPersonalLinkedInVariant(baseCommentary, { brand, copy, allowFirstComment })
           : baseCommentary;
-      const commentary = stripLinksForPlatform(rawCommentary, {
-        platform: 'linkedin',
-        brandName: brand?.name || 'SentAIent',
-        brandId: brand?.id || 'sentaient',
-      });
+      const commentary = appendAutopilotCaptionDisclosure(
+        stripLinksForPlatform(rawCommentary, {
+          platform: 'linkedin',
+          brandName,
+          brandId,
+          allowFirstComment,
+          primaryWebUrl,
+        }),
+        { platform: 'linkedin' }
+      );
 
       let mediaUrn = null;
       if (imageBytes && imageMime) {
@@ -591,17 +675,25 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
       const postId = res.headers.get('x-restli-id') || null;
       const postUrl = postId ? `https://www.linkedin.com/feed/update/${encodeURIComponent(postId)}/` : null;
 
-      // Auto-post tracked UTM link as the first comment to avoid LinkedIn outbound-link reach throttling
+      // Auto-post tracked UTM link as the first comment to avoid LinkedIn outbound-link reach throttling.
+      // If LinkedIn denies comment permission (HTTP 403/401), cache it for 24h and immediately self-heal
+      // the live post commentary via PARTIAL_UPDATE so it never leaves a broken "Link in the comments below." promise.
       let firstCommentPosted = false;
       let firstCommentStatus = null;
+      let commentFallbackApplied = false;
+      let partialUpdateStatus = null;
+      let firstCommentSkippedReason = null;
       const liCommentText =
         copy?.firstComments?.linkedin ||
         buildFirstCommentText({
-          brandName: brand?.name || 'SentAIent',
-          trackingUrl: copy?.trackingUrls?.linkedin || copy?.primaryWebUrl || '',
+          brandName,
+          trackingUrl: copy?.trackingUrls?.linkedin || primaryWebUrl || '',
           platform: 'linkedin',
         });
-      if (postId && liCommentText) {
+      if (!allowFirstComment) {
+        firstCommentSkippedReason = 'cached_or_disabled_using_plain_domain';
+        commentFallbackApplied = true;
+      } else if (postId && liCommentText) {
         try {
           const cRes = await fetch(
             `https://api.linkedin.com/rest/socialActions/${encodeURIComponent(postId)}/comments`,
@@ -610,12 +702,49 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
               headers: liHeaders,
               body: JSON.stringify({
                 actor: author,
+                object: postId,
                 message: { text: liCommentText },
               }),
             }
           );
           firstCommentStatus = cRes.status;
           firstCommentPosted = cRes.ok;
+          if (cRes.ok) {
+            writeLinkedinCommentCapabilityCache(
+              accountType,
+              { canComment: true, status: cRes.status, checkedAt: new Date().toISOString() },
+              env
+            );
+          } else {
+            if (cRes.status === 401 || cRes.status === 403) {
+              writeLinkedinCommentCapabilityCache(
+                accountType,
+                { canComment: false, status: cRes.status, checkedAt: new Date().toISOString() },
+                env
+              );
+            }
+            const fallbackCommentary = replaceLinkedinCommentPromiseWithDomain(commentary, {
+              brandName,
+              brandId,
+              primaryWebUrl,
+            });
+            try {
+              const patchRes = await fetch(
+                `https://api.linkedin.com/rest/posts/${encodeURIComponent(postId)}`,
+                {
+                  method: 'POST',
+                  headers: { ...liHeaders, 'X-RestLi-Method': 'PARTIAL_UPDATE' },
+                  body: JSON.stringify({
+                    patch: { $set: { commentary: fallbackCommentary } },
+                  }),
+                }
+              );
+              partialUpdateStatus = patchRes.status;
+              commentFallbackApplied = patchRes.ok;
+            } catch {
+              commentFallbackApplied = false;
+            }
+          }
         } catch {
           firstCommentPosted = false;
         }
@@ -623,13 +752,16 @@ export async function publishDirectLinkedIn({ brand, copy, media, env = process.
 
       accountResults.push({
         accountId: author,
-        accountType: isPerson ? 'person' : 'organization',
+        accountType,
         success: true,
         postId,
         postUrl,
         mediaAttached: Boolean(mediaUrn),
         firstCommentPosted,
         firstCommentStatus,
+        commentFallbackApplied,
+        partialUpdateStatus,
+        firstCommentSkippedReason,
         status: res.status,
       });
     }

@@ -245,9 +245,88 @@ export function stripBrokenTemplateLines(text = '') {
   return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+export function formatCleanDisplayDomain({ brandId = 'sentaient', primaryWebUrl = '' } = {}) {
+  const raw = String(primaryWebUrl || '').trim();
+  if (raw) {
+    const cleaned = raw
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .split(/[?#]/)[0]
+      .replace(/\/+$/, '');
+    if (cleaned) return cleaned;
+  }
+  const key = String(brandId || 'sentaient').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return !key || key === 'sentaient' ? 'sentaient.com' : `sentaient.com/${key}`;
+}
+
+export function buildLinkedinPlainDomainCta({
+  brandName = 'SentAIent',
+  brandId = 'sentaient',
+  primaryWebUrl = '',
+} = {}) {
+  const cleanName = String(brandName || 'SentAIent').trim();
+  const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+  return `Explore ${cleanName} live in your browser: ${cleanDomain}`;
+}
+
+const LINKEDIN_COMMENT_PROMISE_LINE_RE = /^\s*link in the (?:first )?comments?(?: below)?\.?\s*$/i;
+const LINKEDIN_COMMENT_PROMISE_INLINE_RE = /\blink in the (?:first )?comments?(?: below)?\.?/gi;
+
+export function replaceLinkedinCommentPromiseWithDomain(
+  commentary = '',
+  { brandName = 'SentAIent', brandId = 'sentaient', primaryWebUrl = '' } = {}
+) {
+  const raw = String(commentary || '').trim();
+  const cta = buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+  const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+  if (!raw) return cta;
+
+  let replaced = false;
+  const lines = raw.split(/\r?\n/);
+  const updatedLines = [];
+  for (const line of lines) {
+    if (LINKEDIN_COMMENT_PROMISE_LINE_RE.test(line)) {
+      updatedLines.push(cta);
+      replaced = true;
+    } else if (LINKEDIN_COMMENT_PROMISE_INLINE_RE.test(line)) {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      const next = line.replace(LINKEDIN_COMMENT_PROMISE_INLINE_RE, cta).replace(/[ \t]{2,}/g, ' ').trim();
+      updatedLines.push(next);
+      replaced = true;
+    } else {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      updatedLines.push(line);
+    }
+  }
+
+  if (replaced) {
+    return updatedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  if (raw.toLowerCase().includes(cleanDomain.toLowerCase())) {
+    return raw;
+  }
+
+  const tagIdx = updatedLines.findIndex(
+    (l, i) => i >= Math.max(0, updatedLines.length - 3) && HASHTAG_ONLY_LINE_RE.test(l.trim())
+  );
+  if (tagIdx !== -1) {
+    const before = updatedLines.slice(0, tagIdx).join('\n').trim();
+    const after = updatedLines.slice(tagIdx).join('\n').trim();
+    return [before, cta, after].filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return `${raw}\n\n${cta}`.replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function stripLinksForPlatform(
   text = '',
-  { platform = 'instagram', brandName = 'SentAIent', brandId = 'sentaient' } = {}
+  {
+    platform = 'instagram',
+    brandName = 'SentAIent',
+    brandId = 'sentaient',
+    allowFirstComment = true,
+    primaryWebUrl = '',
+  } = {}
 ) {
   const plat = String(platform || '').trim().toLowerCase();
   const raw = String(text || '');
@@ -275,6 +354,9 @@ export function stripLinksForPlatform(
     if (BARE_URL_LINE_RE.test(trimmed) || URL_INTRO_LINE_RE.test(trimmed)) {
       continue;
     }
+    if (plat === 'linkedin' && allowFirstComment === false && LINKEDIN_COMMENT_PROMISE_LINE_RE.test(trimmed)) {
+      continue;
+    }
     if (URL_RE.test(trimmed)) {
       URL_RE.lastIndex = 0;
       const withoutUrl = trimmed
@@ -288,6 +370,13 @@ export function stripLinksForPlatform(
       continue;
     }
     URL_RE.lastIndex = 0;
+    if (plat === 'linkedin' && allowFirstComment === false && LINKEDIN_COMMENT_PROMISE_INLINE_RE.test(line)) {
+      LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
+      const cleaned = line.replace(LINKEDIN_COMMENT_PROMISE_INLINE_RE, '').replace(/[ \t]{2,}/g, ' ').trim();
+      if (cleaned) bodyLines.push(cleaned);
+      continue;
+    }
+    LINKEDIN_COMMENT_PROMISE_INLINE_RE.lastIndex = 0;
     bodyLines.push(line);
   }
 
@@ -313,7 +402,12 @@ export function stripLinksForPlatform(
       ctaLine = 'Link in the first comment.';
     }
   } else if (plat === 'linkedin') {
-    if (!/\bin the comments\b|\bfirst comment\b|\bcomment below\b/i.test(lower)) {
+    if (allowFirstComment === false) {
+      const cleanDomain = formatCleanDisplayDomain({ brandId, primaryWebUrl });
+      if (!lower.includes(cleanDomain.toLowerCase())) {
+        ctaLine = buildLinkedinPlainDomainCta({ brandName, brandId, primaryWebUrl });
+      }
+    } else if (!/\bin the comments\b|\bfirst comment\b|\bcomment below\b/i.test(lower)) {
       ctaLine = 'Link in the comments below.';
     }
   }
