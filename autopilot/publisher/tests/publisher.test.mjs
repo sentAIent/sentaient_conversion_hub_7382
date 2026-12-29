@@ -2434,12 +2434,12 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       SUPABASE_SECRET_KEY: 'sb_secret_real_test_key_123456',
     };
 
-    // 1) Story-only: zero caption parameter allowed on STORIES
+    // 1) Story-only: zero caption parameter allowed on STORIES (explicit allowIdenticalPixelCrosspost=true for 2-account test)
     calls.length = 0;
     const storyOnly = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'Caption should NOT appear on stories' },
-      media: { cardPath, storyPath, instagramPlacements: ['story'] },
+      media: { cardPath, storyPath, instagramPlacements: ['story'], allowIdenticalPixelCrosspost: true },
       runId: 'story_only_test',
       env: baseEnv,
     });
@@ -2452,28 +2452,33 @@ test('publishDirectInstagram publishes Story-only, Story+Reel, and All-3 (Post+S
       assert.equal(sc.body.includes('caption='), false, 'STORIES container must omit caption param');
     }
 
-    // 2) Non-cannibalizing default: ['post', 'story', 'reel'] with video drops duplicate Feed image post -> Reel owns Feed (share_to_feed=true) + Story
+    // 2) Anti-identical-pixel default: 2 linked accounts get STRICTLY different media types (Hub -> Reel+Story, App -> 4:5 Post)
     calls.length = 0;
-    const nonCannibal = await publishDirectInstagram({
+    const splitMedia = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
-      copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
+      copy: { shortPost: 'Split placement test', videoCaption: 'Split video caption' },
       media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'] },
       runId: 'all3_default_noncannibal',
       env: baseEnv,
     });
-    assert.equal(nonCannibal.success, true);
-    assert.deepEqual(nonCannibal.placementsPublished.sort(), ['reel', 'story']);
-    assert.equal(nonCannibal.accountResults.length, 4);
+    assert.equal(splitMedia.success, true);
+    assert.equal(splitMedia.accountResults.length, 3);
+    const acctsByPlacement = splitMedia.accountResults.map((r) => `${r.accountId}:${r.placement}`);
+    assert.equal(new Set(acctsByPlacement).size, 3);
+    const acct0Placements = splitMedia.accountResults.filter((r) => r.accountId === splitMedia.accountResults[0].accountId).map((r) => r.placement).sort();
+    const acct1Placements = splitMedia.accountResults.filter((r) => r.accountId !== splitMedia.accountResults[0].accountId).map((r) => r.placement).sort();
+    assert.deepEqual(acct0Placements, ['reel', 'story']);
+    assert.deepEqual(acct1Placements, ['post']);
     const soloReels = calls.filter((c) => c.url.endsWith('/media') && c.body.includes('media_type=REELS'));
-    assert.equal(soloReels.length, 2);
-    assert.ok(soloReels.every((r) => r.body.includes('share_to_feed=true')));
+    assert.equal(soloReels.length, 1);
+    assert.ok(soloReels[0].body.includes('share_to_feed=true'));
 
-    // 2b) Explicit allowSimultaneousPostAndReel=true still sends all 3 (6 publishes); Reel sets share_to_feed=false
+    // 2b) Explicit allowSimultaneousPostAndReel=true + allowIdenticalPixelCrosspost=true still sends all 3 across both (6 publishes); Reel sets share_to_feed=false
     calls.length = 0;
     const allThree = await publishDirectInstagram({
       brand: { id: 'sentaient', name: 'SentAIent' },
       copy: { shortPost: 'All 3 placement test', videoCaption: 'All 3 video caption' },
-      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true },
+      media: { cardPath, storyPath, videoPath, instagramPlacements: ['post', 'story', 'reel'], allowSimultaneousPostAndReel: true, allowIdenticalPixelCrosspost: true },
       runId: 'all3_test',
       env: baseEnv,
     });
@@ -4858,5 +4863,103 @@ test('auditPlatformGrowthCompliance blocks deceptive synthetic claims and direct
   for (const plat of ['instagram', 'facebook', 'linkedin']) {
     assert.ok(pkg.captions[plat].includes('Produced by AutoPilot AI.'), `${plat} caption missing Produced by AutoPilot AI. disclosure`);
     assert.equal(/https?:\/\//i.test(pkg.captions[plat]), false, `${plat} caption must remain URL-free`);
+  }
+});
+
+test('direct Meta comment-responder matches all 15 brand keywords, sends IG Private Reply DM + clean public reply, and replies on FB', async () => {
+  const { detectTriggeredBrandKeyword, classifyCommentIntent, runDirectMetaCommentResponder } = await import('../src/comment-responder.mjs');
+  const { BRAND_COMMENT_KEYWORDS } = await import('../src/platform-growth-rules.mjs');
+
+  for (const [brandId, kw] of Object.entries(BRAND_COMMENT_KEYWORDS)) {
+    const hit = detectTriggeredBrandKeyword(kw);
+    assert.ok(hit && hit.brandId === brandId, `Keyword ${kw} must map to ${brandId}`);
+    assert.equal(classifyCommentIntent(kw), 'keyword_trigger');
+  }
+  assert.equal(detectTriggeredBrandKeyword('whatsapp crypto promo https://spam.invalid'), null);
+
+  const calls = [];
+  const fakeFetch = async (url, opts) => {
+    const u = String(url);
+    calls.push({ url: u, method: opts?.method || 'GET', body: opts?.body ? String(opts.body) : '' });
+    if (u.includes('/17841467094169108/media')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'ig_m1', caption: 'Contract review playbook' }] }) };
+    }
+    if (u.includes('/ig_m1/comments')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: 'c_legal', text: 'LEGAL', username: 'founder_jane', replies: { data: [] } },
+            { id: 'c_self', text: 'LEGAL', username: 'sentaient.ai', replies: { data: [] } },
+          ],
+        }),
+      };
+    }
+    if (u.includes('/17841467094169108/messages')) {
+      return { ok: true, status: 200, json: async () => ({ recipient_id: 'founder_jane', message_id: 'dm_1' }) };
+    }
+    if (u.includes('/c_legal/replies')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'rep_1' }) };
+    }
+    if (u.includes('fields=access_token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'fb_page_tok' }) };
+    }
+    if (u.includes('/215095011697482/posts')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ id: 'fb_p1', message: 'Legal Eagle demo' }] }) };
+    }
+    if (u.includes('/fb_p1/comments')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: 'fbc_own', message: 'Explore Legal Eagle live in your browser: https://sentaient.com/legaleagle', from: { id: '215095011697482' } },
+            { id: 'fbc_user', message: 'How do I try this? CALM', from: { id: '999888' } },
+          ],
+        }),
+      };
+    }
+    if (u.includes('/fbc_user/comments')) {
+      return { ok: true, status: 200, json: async () => ({ id: 'fbc_rep_1' }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const res = await runDirectMetaCommentResponder({
+    dryRun: false,
+    env: { META_PAGE_ACCESS_TOKEN: 'meta_tok_test_123456' },
+    fetchImpl: fakeFetch,
+    repliedIdsOverride: new Set(),
+    accountsOverride: {
+      igAccounts: [{ igId: '17841467094169108', handle: 'sentaient.ai', brandId: 'sentaient', isHub: true }],
+      fbPageId: '215095011697482',
+    },
+  });
+  assert.equal(res.mode, 'direct_meta_graph');
+  assert.equal(res.dmSentCount, 1);
+  assert.equal(res.repliedCount, 2);
+  const dmCall = calls.find((c) => c.url.includes('/17841467094169108/messages'));
+  assert.ok(dmCall && dmCall.body.includes('sentaient.com/legaleagle'), 'DM must route LEGAL keyword to Legal Eagle URL');
+  const igRepCall = calls.find((c) => c.url.includes('/c_legal/replies'));
+  assert.ok(igRepCall && !/https?:\/\//i.test(decodeURIComponent(igRepCall.body)), 'IG public reply must remain URL-free');
+});
+
+test('all 15 brand deterministic creative packages have zero duplicate consecutive sentences and pass CMO audit with bulleted IG playbooks', async () => {
+  const { auditCmoCreativePackage } = await import('../src/cmo-guardrails.mjs');
+  const { loadBrandCreativeDna } = await import('../src/editorial-studio.mjs');
+  const { auditPlatformGrowthCompliance } = await import('../src/platform-growth-rules.mjs');
+  const brands = ['sentaient', 'legaleagle', 'mindwave', 'icebreaker', 'maya', 'autopilot', 'sphinx', 'interstellar', 'elevate', 'lightspeed', 'fantasyquant', 'contangoquant', 'liquid', 'matrix', 'pyramid'];
+  for (const id of brands) {
+    const bodyText = 'Your next decision moves faster when you replace slow manual guesswork. Open directly in your browser with zero installs required.';
+    const pkg = buildDeterministicCreativePackage({
+      candidate: { libraryId: `dup_${id}`, title: `Upgrade ${id} workflow speed`, bodyText },
+      brandMeta: { id, name: id.toUpperCase(), webUrl: `https://sentaient.com/${id}`, category: 'AI Web App', tagline: 'Built for instant browser access.', hashtags: ['#SentAIent', '#AI', `#${id}`] },
+    });
+    const growth = auditPlatformGrowthCompliance({ captions: pkg.captions, creative: pkg });
+    assert.equal(growth.passed, true, `${id} failed growth compliance: ${growth.violations.join(' | ')}`);
+    const cmo = auditCmoCreativePackage({ brandId: id, brandName: id.toUpperCase(), creative: pkg, dna: loadBrandCreativeDna(id) });
+    assert.equal(cmo.passed, true, `${id} failed CMO audit: ${cmo.violations.join(' | ')}`);
+    assert.ok(pkg.captions.instagram.includes('• '), `${id} IG caption should include bulleted value playbook`);
   }
 });

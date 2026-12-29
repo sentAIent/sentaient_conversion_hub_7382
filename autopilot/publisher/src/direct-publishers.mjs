@@ -11,6 +11,7 @@ import {
   buildFirstCommentText,
   buildDifferentiatedInstagramCaption,
   resolveNonCannibalizingIgPlacements,
+  resolveMultiAccountIgPlacements,
   buildAiProvenanceXmp,
 } from './platform-growth-rules.mjs';
 
@@ -999,8 +1000,38 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
     let hostedStoryVideo = null;
     let tempStoryJpg = null;
 
+    // Order hub account first when present so hub gets primary Reel discovery and app account gets distinct 4:5 Post/Carousel
+    const HUB_IG_SET = new Set(['17841467094169108', '17841466889608731']);
+    const allowMapPre = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
+      ? media.allowedInstagramAccountPlacements
+      : null;
+    const eligibleIgIds = igIds
+      .filter((id) => !allowMapPre || (Array.isArray(allowMapPre[id]) && allowMapPre[id].length > 0))
+      .sort((a, b) => (HUB_IG_SET.has(a) ? -1 : 0) - (HUB_IG_SET.has(b) ? -1 : 0));
+
+    const multiAccountPlan = resolveMultiAccountIgPlacements({
+      accountIds: eligibleIgIds,
+      requestedPlacements: requestedPlacementsOrdered,
+      formatId: media?.formatId,
+      hasCarousel: carouselFiles.length >= 2,
+      hasCard: hasCardFile,
+      hasVideo: hasVideoFile,
+      hasStory: hasStoryFile,
+      allowSimultaneousPostAndReel: Boolean(media?.allowSimultaneousPostAndReel),
+      allowIdenticalPixelCrosspost: Boolean(media?.allowIdenticalPixelCrosspost),
+    });
+    // Intersect each account's plan with safe-ceiling allowances
+    if (allowMapPre) {
+      for (const id of eligibleIgIds) {
+        multiAccountPlan[id] = (multiAccountPlan[id] || []).filter((p) => allowMapPre[id].includes(p));
+      }
+    }
+    const needPostUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('post'));
+    const needReelUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('reel'));
+    const needStoryUpload = Object.values(multiAccountPlan).some((arr) => arr.includes('story'));
+
     try {
-      if (hasPost) {
+      if (needPostUpload) {
         if (carouselFiles.length >= 2) {
           for (let i = 0; i < carouselFiles.length; i += 1) {
             const up = await uploadMediaToPublicUrl({ filePath: carouselFiles[i], runId: `${runId || 'ig'}_s${i + 1}`, env });
@@ -1013,7 +1044,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      if (hasReel && hasVideoFile) {
+      if (needReelUpload && hasVideoFile) {
         const up = await uploadMediaToPublicUrl({ filePath: media.videoPath, runId: `${runId || 'ig'}_reel`, env });
         if (up.ok && up.url) hostedReelVideo = up;
         if (hasCardFile) {
@@ -1022,7 +1053,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      if (hasStory) {
+      if (needStoryUpload) {
         if (wantVideoStory && hasVideoFile) {
           hostedStoryVideo =
             hostedReelVideo ||
@@ -1048,27 +1079,9 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
         }
       }
 
-      for (let accountIndex = 0; accountIndex < igIds.length; accountIndex += 1) {
-        const igId = igIds[accountIndex];
-        const allowMap = media?.allowedInstagramAccountPlacements && typeof media.allowedInstagramAccountPlacements === 'object'
-          ? media.allowedInstagramAccountPlacements
-          : null;
-        if (allowMap) {
-          const allowedForThis = allowMap[igId];
-          if (!Array.isArray(allowedForThis) || allowedForThis.length === 0) {
-            continue;
-          }
-        }
-        const rawPlacementsForAccount = allowMap
-          ? requestedPlacementsOrdered.filter((p) => allowMap[igId].includes(p))
-          : requestedPlacementsOrdered;
-        const placementsForAccount = resolveNonCannibalizingIgPlacements({
-          requestedPlacements: rawPlacementsForAccount,
-          formatId: media?.formatId,
-          hasCarousel: hostedFeedCarousel.length >= 2,
-          hasVideo: Boolean(hostedReelVideo?.url),
-          allowSimultaneousPostAndReel: Boolean(media?.allowSimultaneousPostAndReel),
-        });
+      for (let accountIndex = 0; accountIndex < eligibleIgIds.length; accountIndex += 1) {
+        const igId = eligibleIgIds[accountIndex];
+        const placementsForAccount = multiAccountPlan[igId] || [];
         if (placementsForAccount.length === 0) continue;
 
         // Stagger multi-account publishes to avoid simultaneous duplicate bursts under one Business Manager
@@ -1076,7 +1089,7 @@ export async function publishDirectInstagram({ brand, copy, media, runId, env = 
           await new Promise((r) => setTimeout(r, Math.min(60000, Number(media.crosspostStaggerMs))));
         }
 
-        const isHubAccount = igId === '17841467094169108' || igId === '17841466889608731';
+        const isHubAccount = HUB_IG_SET.has(igId);
         const accountCaption = buildDifferentiatedInstagramCaption({
           baseCaption: caption,
           brand,

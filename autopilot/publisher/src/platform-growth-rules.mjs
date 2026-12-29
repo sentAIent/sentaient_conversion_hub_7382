@@ -415,6 +415,106 @@ export function resolveNonCannibalizingIgPlacements({
   return ordered;
 }
 
+/**
+ * Splits Instagram placements across multiple linked Business Manager accounts so
+ * ZERO byte-identical media assets are uploaded simultaneously across accounts.
+ * - Account 0 (primary hub/account): gets primary non-cannibalizing placements (e.g. ['reel', 'story'] or ['post', 'story'])
+ * - Account 1 (secondary): gets strictly DIFFERENT media type (e.g. ['post'] 4:5 cover/carousel if primary got Reel, or ['reel'] if primary got Carousel)
+ * - Account 2+: gets unused 'story' only, or skipped
+ */
+export function resolveMultiAccountIgPlacements({
+  accountIds = [],
+  requestedPlacements = [],
+  formatId = '',
+  hasCarousel = false,
+  hasCard = false,
+  hasVideo = false,
+  hasStory = false,
+  allowSimultaneousPostAndReel = false,
+  allowIdenticalPixelCrosspost = false,
+} = {}) {
+  const ids = Array.isArray(accountIds) ? accountIds.filter(Boolean) : [];
+  const plan = {};
+  if (ids.length === 0) return plan;
+
+  if (ids.length === 1 || allowIdenticalPixelCrosspost) {
+    const per = resolveNonCannibalizingIgPlacements({
+      requestedPlacements,
+      formatId,
+      hasCarousel,
+      hasVideo,
+      allowSimultaneousPostAndReel,
+    });
+    for (const id of ids) plan[id] = [...per];
+    return plan;
+  }
+
+  const ordered = ['post', 'reel', 'story'].filter((p) =>
+    (Array.isArray(requestedPlacements) ? requestedPlacements : [])
+      .map((x) => String(x || '').trim().toLowerCase())
+      .includes(p)
+  );
+  const wantPost = ordered.includes('post') && (hasCard || hasCarousel);
+  const wantReel = ordered.includes('reel') && hasVideo;
+  const wantStory = ordered.includes('story') && (hasStory || hasCard);
+
+  const primary = resolveNonCannibalizingIgPlacements({
+    requestedPlacements: ordered,
+    formatId,
+    hasCarousel,
+    hasVideo,
+    allowSimultaneousPostAndReel,
+  });
+  const used = new Set(primary);
+  plan[ids[0]] = primary;
+
+  if (ids[1]) {
+    const secondary = [];
+    if (primary.includes('reel') && wantPost && !used.has('post')) {
+      secondary.push('post');
+      used.add('post');
+    } else if (primary.includes('post') && wantReel && !used.has('reel')) {
+      secondary.push('reel');
+      used.add('reel');
+    } else if (wantStory && !used.has('story')) {
+      secondary.push('story');
+      used.add('story');
+    } else if (wantStory && primary.includes('story') && primary.length >= 2) {
+      // Move Story from primary to secondary so both accounts get distinct media
+      plan[ids[0]] = primary.filter((p) => p !== 'story');
+      secondary.push('story');
+    }
+    plan[ids[1]] = secondary;
+  }
+
+  for (let i = 2; i < ids.length; i += 1) {
+    if (wantStory && !used.has('story')) {
+      plan[ids[i]] = ['story'];
+      used.add('story');
+    } else {
+      plan[ids[i]] = [];
+    }
+  }
+
+  return plan;
+}
+
+function findConsecutiveDuplicateSentences(text = '') {
+  const sentences = String(text || '')
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 24 && !/^#[A-Za-z0-9_]+/.test(s));
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 42);
+  for (let i = 1; i < sentences.length; i += 1) {
+    const prev = norm(sentences[i - 1]);
+    const curr = norm(sentences[i]);
+    if (prev.length >= 20 && prev === curr) {
+      return sentences[i];
+    }
+  }
+  return null;
+}
+
 export function auditPlatformGrowthCompliance({ captions = {}, creative = null } = {}) {
   const violations = [];
   for (const plat of ['instagram', 'facebook', 'linkedin']) {
@@ -438,6 +538,10 @@ export function auditPlatformGrowthCompliance({ captions = {}, creative = null }
       if (rule.regex.test(body)) {
         violations.push(`${plat}: ${rule.reason}`);
       }
+    }
+    const dupSentence = findConsecutiveDuplicateSentences(body);
+    if (dupSentence) {
+      violations.push(`${plat}: contains consecutive duplicate sentence ("${dupSentence.slice(0, 60)}").`);
     }
   }
 
